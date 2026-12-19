@@ -150,6 +150,22 @@ struct CityShortlistTests {
     #expect(list.picks == [places[0]])
   }
 
+  @Test func editedPicksStayUniqueWhenMetadataMergesTwoVenues() throws {
+    let data = Data("""
+      [{"_id":"guide","_creationTime":0,"status":"ready","placePins":[
+        {"name":"Cafe","appleId":"a","lat":1,"lng":1},{"name":"Coffee","appleId":"a","lat":1,"lng":1}]}]
+      """.utf8)
+    let live = CityVoteIndex(saves: try JSONDecoder().decode([LibrarySave].self, from: data))
+    let cached = ["Cafe", "Coffee"].map { CityPlace(itemID: "guide", name: $0, lat: 1, lng: 1) }
+    var list = CityShortlist(index: CityVoteIndex(cached + [places[0]]), votes: nil)
+    list.toggle(places[0])
+    list.updatePlaces(live, votes: nil)
+    #expect(live.pins.count == 1)
+    #expect(list.picks == live.pins)
+    #expect(list.places == live.pins)
+    #expect(!list.hasVoteConflict)
+  }
+
   @Test func lateSavesCompleteOnlyAnUntouchedBallot() {
     let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000, places: [
       .init(key: "p0", name: places[0].name, itemId: places[0].itemID, picks: 1, passes: 0),

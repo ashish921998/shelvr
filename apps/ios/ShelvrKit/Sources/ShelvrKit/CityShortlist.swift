@@ -35,7 +35,8 @@ public struct CityShortlist: Sendable {
 
   public mutating func updatePlaces(_ next: CityVoteIndex, votes: CityVotes?) {
     index = next
-    picks = picks.compactMap { next.refreshedPin(for: $0) }
+    var seen = Set<CityPlace>()
+    picks = picks.compactMap { next.refreshedPin(for: $0) }.filter { seen.insert($0).inserted }
     places = next.pins
     showPicksFirst()
     restore(votes)
