@@ -6,6 +6,8 @@ struct ShortlistPhoto: View {
   let saves: [LibrarySave]
   @Environment(\.palette) private var palette
 
+  @ScaledMetric(relativeTo: .largeTitle) private var glyphSide: CGFloat = 34
+
   var body: some View {
     let place = pin.mapPlace
     palette.frame.overlay {
@@ -14,8 +16,12 @@ struct ShortlistPhoto: View {
           let side = min(proxy.size.width, proxy.size.height)
           ZStack {
             LinearGradient(colors: [palette.honey.opacity(0.26), palette.frame], startPoint: .topLeading, endPoint: .bottomTrailing)
-            if let emoji = place.emoji { Text(emoji).font(.system(size: side * 0.48)) }
-            else { ClayArtwork(icon: .pin, side: side * 0.62) }
+            if let emoji = place.emoji {
+              Text(emoji).font(.largeTitle).fixedSize().scaleEffect(side * 0.48 / glyphSide)
+                .frame(width: side, height: side)
+            } else {
+              ClayArtwork(icon: .pin, side: side * 0.62)
+            }
           }
         }
       }
