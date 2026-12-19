@@ -29,6 +29,7 @@ describe("Shelvr help", () => {
       en["common.add"],
       en["addSheet.title"],
       en["plan.goOut"],
+      en["calendar.planDateOrTrip"],
       en["search.placeholder"],
       en["navigation.profile"],
       en["homePlaces.cities"],

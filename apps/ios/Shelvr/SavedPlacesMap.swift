@@ -7,7 +7,6 @@ struct SavedPlacesMap: View {
   let open: (String) -> Void
   @Binding var cityInView: String?
   @Binding var focus: MapFocus?
-  @Binding var inspected: MapPlace?
   var barHeight: CGFloat = 0
   let searchFocusChanged: (Bool) -> Void
   @Environment(Backend.self) private var backend
@@ -104,7 +103,6 @@ struct SavedPlacesMap: View {
       .onChange(of: saved == nil ? nil : focus, initial: true) { _, request in
         if let request { show(request) }
       }
-      .onChange(of: selectedLabelID.flatMap { id in saved?.first { $0.id == id } }, initial: true) { _, place in inspected = place }
       .onChange(of: saved) {
         if let review = scopedReview {
           let kept = filters.keepingScope(of: review, saved: saved ?? [])

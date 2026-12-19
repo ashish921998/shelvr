@@ -83,16 +83,16 @@ extension AppLink {
     AppLink(path: ["date-plan"], query: [URLQueryItem(name: "city", value: city)] + dateItem(date))
   }
 
-  public static func goOut(city: String? = nil, date: PlanDay? = nil, first: DateStart? = nil, include: TripInclude? = nil) -> AppLink {
-    AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date)
-      + (city == nil ? [] : (first?.queryItems ?? []) + includeItem(first == nil ? nil : include)))
+  public static func goOut(city: String? = nil, date: PlanDay? = nil) -> AppLink {
+    AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date))
   }
 
-  public static func goOut(inView city: String?, inspected: MapPlace?) -> AppLink {
-    guard let inspected, inspected.isSaved, let place = inspected.city, !place.isEmpty else { return goOut(city: city) }
-    let chosen = city ?? place
-    guard PassportSection.cityKey(chosen) == PassportSection.cityKey(place) else { return goOut(city: chosen) }
-    return goOut(city: chosen, first: DateStart(place: inspected), include: TripInclude(place: inspected))
+  public static func goOutRoute(from place: MapPlace) -> String? {
+    guard let city = place.city, !city.isEmpty, let include = TripInclude(place: place) else { return nil }
+    var route = URLComponents()
+    route.path = "/go-out"
+    route.queryItems = goOut(city: city).query + DateStart(place: place).queryItems + includeItem(include)
+    return route.string
   }
 
   public static func calendar(_ day: PlanDay? = nil, city: String? = nil) -> AppLink {

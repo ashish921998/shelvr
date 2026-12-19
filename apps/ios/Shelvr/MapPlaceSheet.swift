@@ -61,6 +61,17 @@ struct MapPlaceSheet: View {
           VStack(spacing: 18) {
             titleBlock(palette, address: address?.isEmpty == false ? address : nil, hours: hours)
             actionTiles(palette)
+            if let route = AppLink.goOutRoute(from: place) {
+              Button {
+                dismiss()
+                open(route)
+              } label: {
+                Label(copy("calendar.planDateOrTrip"), systemImage: "signpost.right.and.left.fill")
+                  .font(.subheadline.bold())
+                  .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+              }
+              .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+            }
             tabs(palette)
             switch tab {
             case .saves: savesList(palette)

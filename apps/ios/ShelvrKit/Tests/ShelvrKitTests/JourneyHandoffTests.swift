@@ -89,21 +89,21 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   #expect(!focus.reshows(after: focus.target(in: onMap), in: []))
 }
 
-@Test func goOutFromTheMapKeepsTheCityInViewAndOffersOnlyASavedPlaceInIt() throws {
+@Test func cityGoOutHasNoPlaceAndOnlySavedPlaceActionsOfferOne() throws {
+  let cityLink = AppLink.goOut(city: "Miami")
+  #expect(cityLink == AppLink("/go-out?city=Miami"))
+  #expect(PlanRoutes.firstSpot(cityLink) == nil)
+  #expect(PlanRoutes.tripInclude(cityLink) == nil)
   let (_, pins) = try revealed()
   let wynwood = try mine(pins[0])
-  let start = DateStart(place: wynwood)
-  let link = AppLink.goOut(inView: "Miami", inspected: wynwood)
+  let route = try #require(AppLink.goOutRoute(from: wynwood))
+  let link = try #require(AppLink(route))
+  #expect(link.path == ["go-out"])
   #expect(link.query.first { $0.name == "city" }?.value == "Miami")
-  #expect(PlanRoutes.firstSpot(link) == start)
-  #expect(PlanRoutes.firstSpot(AppLink.goOut(inView: nil, inspected: wynwood)) == start)
-  #expect(AppLink.goOut(inView: nil, inspected: wynwood).query.first { $0.name == "city" }?.value == "Miami")
-  #expect(AppLink.goOut(inView: "New York", inspected: wynwood) == .goOut(city: "New York"))
+  #expect(PlanRoutes.firstSpot(link) == DateStart(place: wynwood))
   let discover = MapPlace(source: .discover(placeID: "p", features: []), name: "Wynwood Walls", lat: 25.8010, lng: -80.1994,
     appleId: "w1", city: "Miami", category: nil, cuisine: nil, kinds: [])
-  #expect(AppLink.goOut(inView: "Miami", inspected: discover) == .goOut(city: "Miami"))
-  #expect(AppLink.goOut(inView: nil, inspected: nil) == .goOut())
-  #expect(AppLink.goOut(city: nil, first: start) == .goOut())
+  #expect(AppLink.goOutRoute(from: discover) == nil)
 }
 
 @Test func aChosenFirstStopAndDaySurviveTheLinkToTheDatePlanner() throws {
@@ -161,12 +161,12 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   let (_, pins) = try revealed()
   let wynwood = try mine(pins[0])
   let include = try #require(TripInclude(place: wynwood))
-  let goOut = AppLink.goOut(inView: "Miami", inspected: wynwood)
+  let route = try #require(AppLink.goOutRoute(from: wynwood))
+  let goOut = try #require(AppLink(route))
   #expect(PlanRoutes.tripInclude(goOut) == include)
   #expect(include.itemID == "s1")
   #expect(include.name == wynwood.name)
   #expect(include.lat == wynwood.lat && include.lng == wynwood.lng)
-  #expect(PlanRoutes.tripInclude(AppLink.goOut(inView: "New York", inspected: wynwood)) == nil)
   let day = try #require(PlanDay("2026-12-18"))
   let chosen = AppLink.plan(.trip(day), city: "Miami", include: include)
   #expect(PlanRoutes.tripInclude(chosen) == include)
