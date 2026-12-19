@@ -247,10 +247,20 @@ type Registration = Infer<typeof registrationValidator>;
 async function releaseUnregistered(
   ctx: MutationCtx,
   userId: string,
+  stored: Recipient[] | undefined,
   recipients: Recipient[],
 ) {
+  const released = new Set(
+    (stored ?? []).flatMap((recipient) =>
+      recipient.error === "DeviceNotRegistered" ? [recipient.token] : [],
+    ),
+  );
   for (const recipient of recipients) {
-    if (recipient.error !== "DeviceNotRegistered") continue;
+    if (
+      recipient.error !== "DeviceNotRegistered" ||
+      released.has(recipient.token)
+    )
+      continue;
     const device = await ctx.db
       .query("notificationDevices")
       .withIndex("by_token", (q) => q.eq("token", recipient.token))
@@ -473,7 +483,12 @@ export const finish = internalMutation({
       digest.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(ctx, digest.userId, args.recipients);
+    await releaseUnregistered(
+      ctx,
+      digest.userId,
+      digest.deliveryRecipients,
+      args.recipients,
+    );
     const now = Date.now();
     const { status, fields } = settle(
       args.recipients,
@@ -848,7 +863,12 @@ export const finishReminder = internalMutation({
       reminder.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(ctx, reminder.userId, args.recipients);
+    await releaseUnregistered(
+      ctx,
+      reminder.userId,
+      reminder.deliveryRecipients,
+      args.recipients,
+    );
     const now = Date.now();
     const { status, fields } = settle(
       args.recipients,
@@ -1046,7 +1066,12 @@ export const finishTripEve = internalMutation({
       reminder.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(ctx, reminder.userId, args.recipients);
+    await releaseUnregistered(
+      ctx,
+      reminder.userId,
+      reminder.deliveryRecipients,
+      args.recipients,
+    );
     const now = Date.now();
     const { status, fields } = settle(
       args.recipients,
@@ -1276,7 +1301,12 @@ export const finishPlanVote = internalMutation({
       return null;
     const share = await ctx.db.get(notice.shareId);
     if (share !== null) {
-      await releaseUnregistered(ctx, share.userId, args.recipients);
+      await releaseUnregistered(
+        ctx,
+        share.userId,
+        notice.deliveryRecipients,
+        args.recipients,
+      );
     }
     const now = Date.now();
     const { status, fields } = settle(
