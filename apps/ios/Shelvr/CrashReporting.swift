@@ -10,6 +10,11 @@ enum CrashReporting {
       options.dsn = dsn
       options.environment = AppEnvironment.current.variant == .production ? "production" : "development"
       options.sendDefaultPii = false
+      options.enableNetworkTracking = false
+      options.enableNetworkBreadcrumbs = false
+      options.enableCaptureFailedRequests = false
+      options.enableFileIOTracing = false
+      options.tracePropagationTargets = []
       #if DEBUG
       options.tracesSampleRate = 1.0
       #else
