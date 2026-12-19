@@ -10,15 +10,12 @@ export async function enabledDevices(
   ctx: QueryCtx,
   userId: string,
   include: (device: Device) => boolean = () => true,
-): Promise<{ enabled: Device[]; selected: Device[] }> {
+): Promise<Device[]> {
   const enabled = await ctx.db
     .query("notificationDevices")
     .withIndex("by_user_and_enabled", (q) =>
       q.eq("userId", userId).eq("enabled", true),
     )
     .take(DEVICE_SCAN_LIMIT);
-  return {
-    enabled,
-    selected: enabled.filter(include).slice(0, MAX_DEVICES_PER_NOTIFICATION),
-  };
+  return enabled.filter(include).slice(0, MAX_DEVICES_PER_NOTIFICATION);
 }
