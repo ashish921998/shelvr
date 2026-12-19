@@ -1,7 +1,7 @@
 import { internal } from "../_generated/api";
 import { env } from "../_generated/server";
 import type { ActionCtx } from "../_generated/server";
-import { logEvent } from "./log";
+import { errorName, logEvent } from "./log";
 
 const CAPTURE_TIMEOUT_MS = 3000;
 
@@ -29,12 +29,21 @@ export async function deliverAccountEvent(
   ctx: Pick<ActionCtx, "runQuery">,
   request: PostHogEvent,
 ): Promise<PostHogDelivery | { status: "owner_unavailable" }> {
-  const live = await ctx.runQuery(internal.users.isLiveOwner, {
-    userId: request.distinctId,
-  });
+  let live: boolean;
+  try {
+    live = await ctx.runQuery(internal.users.isLiveOwner, {
+      userId: request.distinctId,
+    });
+  } catch (error) {
+    logEvent("warn", "posthog_owner_check_failed", {
+      capture_event: request.event,
+      error_name: errorName(error),
+    });
+    return { status: "retryable", error };
+  }
   if (!live) {
     logEvent("info", "posthog_capture_skipped", {
-      event: request.event,
+      capture_event: request.event,
       reason: "owner_unavailable",
     });
     return { status: "owner_unavailable" };
