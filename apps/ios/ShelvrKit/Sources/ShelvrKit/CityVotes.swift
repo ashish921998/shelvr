@@ -22,8 +22,29 @@ public struct CityVotes: Decodable, Sendable {
   public func sameSelection(_ selected: [CityPlace], among index: CityVoteIndex) -> Bool {
     let selection = Set(selected)
     guard selection.count == places.count, !CityVoteIndex.hasConflict(Array(selection)) else { return false }
-    let matched = places.compactMap { index.candidates(for: $0).first(where: selection.contains) }
-    return Set(matched) == selection
+    let matched = resolve { index.candidates(for: $0).filter(selection.contains) }
+    return matched.count == selection.count
+  }
+
+  func resolve(candidates: (Place) -> [CityPlace]) -> [String: CityPlace] {
+    let options = places.map(candidates)
+    var owner = [CityPlace: Int]()
+    func assign(_ entry: Int, visited: inout Set<Int>) -> Bool {
+      guard visited.insert(entry).inserted else { return false }
+      for pin in options[entry] {
+        if let other = owner[pin], !assign(other, visited: &visited) { continue }
+        owner[pin] = entry
+        return true
+      }
+      return false
+    }
+    for entry in places.indices {
+      var visited = Set<Int>()
+      _ = assign(entry, visited: &visited)
+    }
+    var matched = [String: CityPlace]()
+    for (pin, entry) in owner { matched[places[entry].key] = pin }
+    return matched
   }
 }
 
@@ -82,13 +103,8 @@ public struct CityVoteIndex: Equatable, Sendable {
     return matches.count == 1 ? matches.first : nil
   }
 
-  fileprivate func candidates(for place: CityVotes.Place) -> [CityPlace] {
+  func candidates(for place: CityVotes.Place) -> [CityPlace] {
     bySave[Key(itemID: place.itemId, name: place.name)] ?? []
-  }
-
-  func ballotPin(for place: CityVotes.Place) -> CityPlace? {
-    let matches = candidates(for: place)
-    return matches.first { $0.name == place.name } ?? matches.first
   }
 
   static func hasConflict(_ selected: [CityPlace]) -> Bool {

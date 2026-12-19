@@ -19,10 +19,11 @@ public struct CityShortlist: Sendable {
   public mutating func restore(_ votes: CityVotes?, now: Date = .now) {
     guard !edited, let votes, votes.isOpen(at: now) else { return }
     let previous = restored?.token == votes.token ? restored?.pins : nil
-    var resolved = [String: CityPlace]()
-    for entry in votes.places {
+    let resolved = votes.resolve { entry in
+      let candidates = index.candidates(for: entry)
       let current = previous?[entry.key].flatMap { index.refreshedPin(for: $0) }
-      resolved[entry.key] = current ?? index.ballotPin(for: entry)
+      guard let preferred = current ?? candidates.first(where: { $0.name == entry.name }) else { return candidates }
+      return [preferred] + candidates.filter { $0 != preferred }
     }
     restored = (votes.token, resolved)
     let selected = Set(resolved.values)
