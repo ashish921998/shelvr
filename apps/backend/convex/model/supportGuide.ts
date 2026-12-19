@@ -4,7 +4,7 @@ Shelvr is an iPhone app for saving the places people find in Instagram Reels, Ti
 
 The floating bar has three buttons. On Map, tap the bookmark on the left to open Library. In Library, tap the folded map on the left to return to Map. Tap the plus (+) in the middle to open Add spots. The signpost on the right opens "Go out" to start a plan for a city.
 
-On versions with labels below the icons, tap Library or Map on the left to switch views, Add in the middle to save something, or Go out below the walking figure on the right to start a plan.
+On versions with a walking figure instead of a signpost, tap Library or Map on the left to switch views, Add in the middle to save something, or Go out below the walking figure on the right to start a plan.
 
 To search, open Library and tap the magnifying glass just left of Profile at the top right. On versions with a "Search your saves" bar, tap that bar. Enter a place name and optionally tap a city to filter results. In Library, tap a city photo to open it or "See all" beside Cities to browse every city. Tap "All saves" beside Recents for the full list.
 
