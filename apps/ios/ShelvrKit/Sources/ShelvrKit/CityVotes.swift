@@ -44,15 +44,14 @@ public struct CityVoteIndex: Sendable {
 
   public let pins: [CityPlace]
   private var bySave: [Key: [CityPlace]] = [:]
-  private var byName: [String: [CityPlace]] = [:]
+  private var byAppleID: [String: CityPlace] = [:]
 
   public init(_ places: [CityPlace]) {
     var seen = Set<CityPlace>()
     pins = places.filter { seen.insert($0).inserted }
     for pin in pins {
-      let key = Key(pin)
-      bySave[key, default: []].append(pin)
-      byName[key.name, default: []].append(pin)
+      bySave[Key(pin), default: []].append(pin)
+      if let id = pin.appleID { byAppleID[id] = pin }
     }
   }
 
@@ -63,8 +62,8 @@ public struct CityVoteIndex: Sendable {
   }
 
   public func refreshedPin(for pin: CityPlace) -> CityPlace? {
+    if let id = pin.appleID, let exact = byAppleID[id] { return exact }
     guard let candidates = bySave[Key(pin)] else { return nil }
-    if let id = pin.appleID, let exact = candidates.first(where: { $0.appleID == id }) { return exact }
     let matches = candidates.filter {
       $0.lat == pin.lat && $0.lng == pin.lng && (pin.appleID == nil || $0.appleID == nil)
     }
@@ -73,11 +72,8 @@ public struct CityVoteIndex: Sendable {
 
   func ballotPin(for place: CityVotes.Place) -> CityPlace? {
     let key = Key(itemID: place.itemId, name: place.name)
-    if let matches = bySave[key] {
-      return matches.first { $0.name == place.name } ?? matches.first
-    }
-    guard let matches = byName[key.name], matches.count == 1 else { return nil }
-    return matches.first
+    guard let matches = bySave[key] else { return nil }
+    return matches.first { $0.name == place.name } ?? matches.first
   }
 
   static func hasConflict(_ selected: [CityPlace]) -> Bool {

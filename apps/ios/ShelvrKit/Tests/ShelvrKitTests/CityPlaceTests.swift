@@ -93,7 +93,7 @@ import Testing
   let extra = CityPlace(itemID: "c", name: "Museum", lat: 1, lng: 1)
   #expect(!votes.sameSelection([exact, extra], among: CityVoteIndex([exact, extra])))
   #expect(votes.sameSelection([exact], among: CityVoteIndex([exact, extra])))
-  #expect(votes.sameSelection([replacement], among: CityVoteIndex([replacement])))
+  #expect(!votes.sameSelection([replacement], among: CityVoteIndex([replacement])))
   #expect(!votes.sameSelection([replacement], among: CityVoteIndex([exact, replacement])))
   #expect(votes.isOpen(at: Date(timeIntervalSince1970: 0.9)))
   #expect(!votes.isOpen(at: Date(timeIntervalSince1970: 1)))

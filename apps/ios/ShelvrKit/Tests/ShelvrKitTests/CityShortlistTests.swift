@@ -121,6 +121,18 @@ struct CityShortlistTests {
     #expect(list.picks.isEmpty)
   }
 
+  @Test func aNewSaveCanRepresentTheSameSelectedVenue() {
+    let old = CityPlace(itemID: "old", name: "Cafe", lat: 1, lng: 1, appleID: "a")
+    let current = CityPlace(itemID: "new", name: "Cafe", lat: 1, lng: 1, appleID: "a")
+    let other = CityPlace(itemID: "old", name: "Cafe", lat: 1, lng: 1, appleID: "b")
+    var list = CityShortlist(index: CityVoteIndex([old, places[0]]), votes: nil)
+    list.toggle(places[0])
+    let live = CityVoteIndex([other, current])
+    list.updatePlaces(live, votes: nil)
+    #expect(list.picks == [current])
+    #expect(live.refreshedPin(for: old) == current)
+  }
+
   @Test func lateSavesCompleteOnlyAnUntouchedBallot() {
     let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000, places: [
       .init(key: "p0", name: places[0].name, itemId: places[0].itemID, picks: 1, passes: 0),
@@ -137,6 +149,20 @@ struct CityShortlistTests {
     #expect(list.picks == [places[0], places[6]])
     #expect(votes.sameSelection(list.picks, among: live))
     #expect(edited.picks == [places[0], places[2]])
+  }
+
+  @Test func aDeletedBallotPlaceDoesNotSwitchToANamesakeFromAnotherSave() {
+    let first = CityPlace(itemID: "first", name: "Cafe", lat: 1, lng: 1)
+    let other = CityPlace(itemID: "other", name: "Cafe", lat: 2, lng: 2)
+    let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000, places: [
+      .init(key: "p0", name: first.name, itemId: first.itemID, picks: 1, passes: 0)
+    ])
+    var list = CityShortlist(index: CityVoteIndex([first, other]), votes: votes)
+    #expect(list.picks == [first])
+    let live = CityVoteIndex([other])
+    list.updatePlaces(live, votes: votes)
+    #expect(list.picks.isEmpty)
+    #expect(!votes.sameSelection([other], among: live))
   }
 
   @Test func deletedSavesLeaveTheOpenShortlistWithoutReplacingManualPicks() {
