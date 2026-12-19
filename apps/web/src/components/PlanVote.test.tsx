@@ -200,6 +200,35 @@ describe("PlanVote", () => {
     ).toEqual({ choices: { p0: "pick" }, revision: sent.revision });
   });
 
+  it.each([200, 404])(
+    "settles votes sent when a page enters the back-forward cache (%i)",
+    async (status) => {
+      fetchMock.mockResolvedValue(
+        new Response(
+          JSON.stringify({ message: "This shortlist has closed." }),
+          { status },
+        ),
+      );
+      render();
+      tap("Yes to Bastian");
+      act(() => {
+        window.dispatchEvent(
+          new PageTransitionEvent("pagehide", { persisted: true }),
+        );
+        window.dispatchEvent(
+          new PageTransitionEvent("pageshow", { persisted: true }),
+        );
+      });
+      await settle();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true });
+      expect(container.textContent).toContain(
+        status === 200 ? "Saved." : "This shortlist has closed.",
+      );
+      expect(container.textContent).not.toContain("Saving…");
+    },
+  );
+
   it("shows and resends a ballot that left with the last visit", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     window.localStorage.setItem(

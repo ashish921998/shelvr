@@ -140,14 +140,16 @@ export default function PlanVote({
     nameRef.current = typed ?? remembered;
   });
 
-  const send = (next: Choices, revision: number, name: string | undefined) => {
+  const send = (
+    next: Choices,
+    revision: number,
+    name: string | undefined,
+    immediate = false,
+  ) => {
     voter.current ??= voterId();
     const body = ballot(token, voter.current, next, revision, name);
     storeIfNewer(pendingKey(token), { choices: next, revision });
-    queued.current = { choices: next, revision };
-    queue.current = queue.current.then(async () => {
-      if (revision <= sentOnLeave.current) return;
-      if (queued.current?.revision === revision) queued.current = undefined;
+    const transmit = async () => {
       try {
         const response = await fetch("/api/plan-vote", {
           method: "POST",
@@ -177,6 +179,16 @@ export default function PlanVote({
         setStatus("error");
         setMessage(undefined);
       }
+    };
+    if (immediate) {
+      void transmit();
+      return;
+    }
+    queued.current = { choices: next, revision };
+    queue.current = queue.current.then(() => {
+      if (revision <= sentOnLeave.current) return;
+      if (queued.current?.revision === revision) queued.current = undefined;
+      return transmit();
     });
   };
   const sendRef = useRef(send);
@@ -205,13 +217,17 @@ export default function PlanVote({
   }, [token]);
 
   useEffect(() => {
-    const leave = () => {
+    const leave = (event?: PageTransitionEvent) => {
       clearTimeout(timer.current);
       const next = pending.current ?? queued.current;
       pending.current = undefined;
       queued.current = undefined;
       if (!next) return;
       sentOnLeave.current = Math.max(sentOnLeave.current, next.revision);
+      if (event?.persisted) {
+        sendRef.current(next.choices, next.revision, nameRef.current, true);
+        return;
+      }
       voter.current ??= voterId();
       storeIfNewer(pendingKey(token), next);
       void fetch("/api/plan-vote", {
