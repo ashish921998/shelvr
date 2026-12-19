@@ -329,7 +329,7 @@ async function closeBetweenAttempts(
   attempted: Recipient[] | undefined,
   deliveryError: string,
   event: {
-    userId: string;
+    userId: string | undefined;
     notificationId: string;
     kind: string;
     itemCount: number;
@@ -346,7 +346,7 @@ async function closeBetweenAttempts(
     deliveryError,
     ...(sentAt !== undefined && { deliverySentAt: sentAt }),
   });
-  if (attempted !== undefined)
+  if (attempted !== undefined && event.userId !== undefined)
     await ctx.scheduler.runAfter(0, internal.analytics.captureNotification, {
       userId: event.userId,
       notificationId: event.notificationId,
@@ -1176,14 +1176,23 @@ export const claimPlanVote = internalMutation({
     )
       return null;
     const share = await ctx.db.get(notice.shareId);
-    const linkGone = () =>
-      ctx.db.patch(noticeId, {
-        deliveryStatus: "failed",
-        deliveryNextAttemptAt: undefined,
-        deliveryError: "link_gone",
-      });
+    const votes = share === null ? [] : await shareVotes(ctx, share._id);
+    const fail = (deliveryError: string) =>
+      closeBetweenAttempts(
+        ctx,
+        (fields) => ctx.db.patch(noticeId, fields),
+        notice.deliveryRecipients,
+        deliveryError,
+        {
+          userId: share?.userId,
+          notificationId: noticeId,
+          kind: PLAN_VOTE_KIND,
+          itemCount: votes.length,
+          sentAt: notice.deliverySentAt,
+        },
+      );
     if (share === null) {
-      await linkGone();
+      await fail("link_gone");
       return null;
     }
     if ((await liveOwner(ctx, share.userId)) === null) {
@@ -1192,7 +1201,7 @@ export const claimPlanVote = internalMutation({
     }
     const space = await ctx.db.get(share.spaceId);
     if (space === null || space.userId !== share.userId) {
-      await linkGone();
+      await fail("link_gone");
       return null;
     }
     const preferences = await ctx.db
@@ -1200,7 +1209,6 @@ export const claimPlanVote = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", share.userId))
       .unique();
     const live = await liveSharePlaces(ctx, share);
-    const votes = await shareVotes(ctx, share._id);
     const newest =
       share.city === undefined
         ? null
@@ -1210,20 +1218,6 @@ export const claimPlanVote = internalMutation({
       notice.voterId,
       live.map(({ place }) => place),
     );
-    const fail = (deliveryError: string) =>
-      closeBetweenAttempts(
-        ctx,
-        (fields) => ctx.db.patch(noticeId, fields),
-        notice.deliveryRecipients,
-        deliveryError,
-        {
-          userId: share.userId,
-          notificationId: noticeId,
-          kind: PLAN_VOTE_KIND,
-          itemCount: votes.length,
-          sentAt: notice.deliverySentAt,
-        },
-      );
     const reason = planVoteRefusal({
       live: planVotePushLive(),
       disabled: preferences !== null && !remindersOn(preferences),

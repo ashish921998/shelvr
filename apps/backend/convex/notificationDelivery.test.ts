@@ -1153,6 +1153,59 @@ describe("first-vote push", () => {
     expect(await link.telemetry()).toEqual([]);
   });
 
+  it.each<[string, (link: Link) => Promise<unknown>, boolean]>([
+    [
+      "the link",
+      (link) => link.t.run((ctx) => ctx.db.delete(link.shareId)),
+      false,
+    ],
+    [
+      "the link's space",
+      (link) => link.t.run((ctx) => ctx.db.delete(link.spaceId)),
+      true,
+    ],
+  ])(
+    "counts a push Expo accepted as delivered when %s is gone",
+    async (_, remove, ownerKnown) => {
+      const link = await voteLink();
+      await link.vote("maya", ["p0"], [], "Maya");
+      const fetchMock = stubExpo();
+      await link.send();
+      const ticketed = await link.notice();
+      expect(ticketed).toMatchObject({
+        deliveryStatus: "pending",
+        deliveryRecipients: [{ state: "receipt", ticketId: "ticket-a" }],
+      });
+
+      await remove(link);
+      await link.send();
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const closed = await link.notice();
+      expect(closed).toMatchObject({
+        deliveryStatus: "complete",
+        deliveryError: "link_gone",
+        deliveredAt: Date.now(),
+        deliverySentAt: ticketed.deliverySentAt,
+      });
+      expect(closed.deliveryNextAttemptAt).toBeUndefined();
+      expect((await link.telemetry()).map((job) => job.args[0])).toEqual(
+        ownerKnown
+          ? [
+              {
+                userId: link.userId,
+                notificationId: closed._id,
+                kind: "plan_vote",
+                itemCount: 1,
+                delivered: true,
+                sentAt: ticketed.deliverySentAt,
+              },
+            ]
+          : [],
+      );
+    },
+  );
+
   it("sends when the owner has no preferences row", async () => {
     const link = await voteLink();
     await link.vote("maya", ["p0"], [], "Maya");
