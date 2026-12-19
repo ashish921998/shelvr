@@ -40,7 +40,7 @@ import {
 import { sanitizeRecipe } from "./model/recipeMarkup";
 import { type Classification, type Reading } from "./model/settlement";
 import {
-  deliverPostHogEvent,
+  deliverServiceEvent,
   newDeliveryId,
   scheduleCaptureRetry,
 } from "./model/posthogCapture";
@@ -103,7 +103,7 @@ async function captureCategorizationTelemetry(
   args: CategorizationTelemetry,
 ): Promise<void> {
   const deliveryId = args.deliveryId ?? newDeliveryId();
-  const delivery = await deliverPostHogEvent({
+  const delivery = await deliverServiceEvent({
     event: `ai_categorization_${args.outcome}`,
     distinctId: "shelvr-convex-ai",
     deliveryId,

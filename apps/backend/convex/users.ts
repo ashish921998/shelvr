@@ -118,6 +118,12 @@ async function scheduleAppleRevoke(
   }
 }
 
+export const isLiveOwner = internalQuery({
+  args: { userId: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { userId }) => (await liveOwner(ctx, userId)) !== null,
+});
+
 export const appleTokenForRevoke = internalQuery({
   args: { tokenId: v.id("appleTokens") },
   returns: v.union(

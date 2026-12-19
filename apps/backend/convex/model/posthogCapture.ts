@@ -1,4 +1,7 @@
+import { internal } from "../_generated/api";
 import { env } from "../_generated/server";
+import type { ActionCtx } from "../_generated/server";
+import { logEvent } from "./log";
 
 const CAPTURE_TIMEOUT_MS = 3000;
 
@@ -22,7 +25,24 @@ export function newDeliveryId(): string {
   return crypto.randomUUID();
 }
 
-export async function deliverPostHogEvent(
+export async function deliverAccountEvent(
+  ctx: Pick<ActionCtx, "runQuery">,
+  request: PostHogEvent,
+): Promise<PostHogDelivery | { status: "owner_unavailable" }> {
+  const live = await ctx.runQuery(internal.users.isLiveOwner, {
+    userId: request.distinctId,
+  });
+  if (!live) {
+    logEvent("info", "posthog_capture_skipped", {
+      event: request.event,
+      reason: "owner_unavailable",
+    });
+    return { status: "owner_unavailable" };
+  }
+  return deliverServiceEvent(request);
+}
+
+export async function deliverServiceEvent(
   request: PostHogEvent,
 ): Promise<PostHogDelivery> {
   const apiKey = env.POSTHOG_PROJECT_TOKEN;

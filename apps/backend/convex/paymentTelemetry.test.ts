@@ -21,6 +21,11 @@ const event = {
   country_code: "IN",
 };
 
+async function ownedEvent(t: ReturnType<typeof newConvexTest>) {
+  const userId = await t.run((ctx) => ctx.db.insert("users", {}));
+  return { ...event, app_user_id: userId };
+}
+
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   vi.clearAllTimers();
@@ -39,7 +44,9 @@ describe("server-confirmed payments", () => {
         vi.fn().mockResolvedValue(new Response(null, { status })),
       );
       const t = newConvexTest();
-      const payment = parsePaymentTelemetry({ event });
+      const payment = parsePaymentTelemetry({
+        event: await ownedEvent(t),
+      });
       if (!payment) throw new Error("Invalid test payment");
       await expect(
         t.action(internal.analytics.capturePayment, { payment }),
@@ -61,7 +68,9 @@ describe("server-confirmed payments", () => {
         .mockResolvedValue(new Response(null, { status }));
       vi.stubGlobal("fetch", fetchMock);
       const t = newConvexTest();
-      const payment = parsePaymentTelemetry({ event });
+      const payment = parsePaymentTelemetry({
+        event: await ownedEvent(t),
+      });
       if (!payment) throw new Error("Invalid test payment");
       for (let attempt = 0; attempt < 5; attempt++) {
         await t.action(internal.analytics.capturePayment, {
@@ -95,7 +104,7 @@ describe("server-confirmed payments", () => {
       .mockResolvedValue(new Response(null, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const t = newConvexTest();
-    const payment = parsePaymentTelemetry({ event });
+    const payment = parsePaymentTelemetry({ event: await ownedEvent(t) });
     if (!payment) throw new Error("Invalid test payment");
     await t.action(internal.analytics.capturePayment, { payment });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -345,7 +354,7 @@ describe("server-confirmed payments", () => {
     vi.stubGlobal("fetch", fetchMock);
     const t = newConvexTest();
     const payment = parsePaymentTelemetry({
-      event: { ...event, environment: "SANDBOX" },
+      event: { ...(await ownedEvent(t)), environment: "SANDBOX" },
     });
     if (!payment) throw new Error("Invalid fixture");
     await t.action(internal.analytics.capturePayment, { payment });
@@ -368,9 +377,10 @@ describe("server-confirmed payments", () => {
       .mockResolvedValue(new Response("{}", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const t = newConvexTest();
+    const owned = await ownedEvent(t);
     const cancelled = parsePaymentTelemetry({
       event: {
-        ...event,
+        ...owned,
         type: "CANCELLATION",
         period_type: "TRIAL",
         event_timestamp_ms: 1700000100000,
@@ -385,14 +395,14 @@ describe("server-confirmed payments", () => {
       timestamp: new Date(1700000100000).toISOString(),
     });
     expect(body.properties).toMatchObject({
-      distinct_id: "user-1",
+      distinct_id: owned.app_user_id,
       store_environment: "production",
       payment_kind: "trial",
       cancel_reason: "UNSUBSCRIBE",
       cancel_category: "voluntary",
     });
     expect(body.properties).not.toHaveProperty("revenue_usd");
-    const purchase = parsePaymentTelemetry({ event });
+    const purchase = parsePaymentTelemetry({ event: owned });
     if (!purchase) throw new Error("Invalid test fixture");
     await t.action(internal.analytics.capturePayment, { payment: purchase });
     const purchaseBody = JSON.parse(fetchMock.mock.calls[1][1].body);

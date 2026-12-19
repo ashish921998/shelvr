@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  deliverPostHogEvent,
+  deliverServiceEvent,
   newDeliveryId,
   scheduleCaptureRetry,
 } from "./posthogCapture";
@@ -24,12 +24,12 @@ function request(overrides: Record<string, unknown> = {}) {
   };
 }
 
-describe("deliverPostHogEvent", () => {
+describe("deliverServiceEvent", () => {
   it("sends nothing when the deployment has no project token", async () => {
     vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    expect(await deliverPostHogEvent(request())).toEqual({
+    expect(await deliverServiceEvent(request())).toEqual({
       status: "unconfigured",
     });
     expect(fetchMock).not.toHaveBeenCalled();
@@ -41,7 +41,7 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("OBSERVABILITY_ENV", "production");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    expect(await deliverPostHogEvent(request({ timestamp: 1000 }))).toEqual({
+    expect(await deliverServiceEvent(request({ timestamp: 1000 }))).toEqual({
       status: "delivered",
     });
     const [url, init] = fetchMock.mock.calls[0];
@@ -65,8 +65,8 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("OBSERVABILITY_ENV", "preview");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    await deliverPostHogEvent(request());
-    await deliverPostHogEvent(
+    await deliverServiceEvent(request());
+    await deliverServiceEvent(
       request({ properties: { environment: "sandbox" } }),
     );
     const environments = fetchMock.mock.calls.map(
@@ -79,7 +79,7 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
     const fetchMock = ok();
     vi.stubGlobal("fetch", fetchMock);
-    await deliverPostHogEvent(request());
+    await deliverServiceEvent(request());
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).not.toHaveProperty(
       "timestamp",
     );
@@ -93,7 +93,7 @@ describe("deliverPostHogEvent", () => {
         "fetch",
         vi.fn().mockResolvedValue(new Response(null, { status })),
       );
-      expect(await deliverPostHogEvent(request())).toEqual({
+      expect(await deliverServiceEvent(request())).toEqual({
         status: "rejected",
         httpStatus: status,
       });
@@ -106,7 +106,7 @@ describe("deliverPostHogEvent", () => {
       "fetch",
       vi.fn().mockResolvedValue(new Response(null, { status })),
     );
-    expect(await deliverPostHogEvent(request())).toEqual({
+    expect(await deliverServiceEvent(request())).toEqual({
       status: "retryable",
       httpStatus: status,
     });
@@ -116,7 +116,7 @@ describe("deliverPostHogEvent", () => {
     vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
     const error = new Error("socket closed");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(error));
-    expect(await deliverPostHogEvent(request())).toEqual({
+    expect(await deliverServiceEvent(request())).toEqual({
       status: "retryable",
       error,
     });

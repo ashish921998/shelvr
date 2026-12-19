@@ -10,6 +10,24 @@ import { newConvexTest } from "./test.setup";
 const RUNS = 25;
 const MAX_FAILURES = 3;
 
+const SENDERS = Object.entries(
+  import.meta.glob<string>(
+    [
+      "./**/*.ts",
+      "!./**/*.test.ts",
+      "!./_generated/**",
+      "!./model/posthogCapture.ts",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  ),
+);
+
+function callSites(name: string): string[] {
+  return SENDERS.flatMap(([path, source]) =>
+    Array<string>(source.split(`${name}(`).length - 1).fill(path),
+  ).sort();
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "phc_test");
@@ -164,6 +182,11 @@ async function runUntilNoRetry(
 }
 
 describe("PostHog capture and the account's owner", () => {
+  it("covers every sender: only ai.ts sends without an owner check", () => {
+    expect(callSites("deliverServiceEvent")).toEqual(["./ai.ts"]);
+    expect(callSites("deliverAccountEvent")).toHaveLength(CAPTURES.length);
+  });
+
   it.each(CAPTURES)(
     "$name sends nothing and retries nothing once its owner is deleting or gone",
     async (capture) => {
