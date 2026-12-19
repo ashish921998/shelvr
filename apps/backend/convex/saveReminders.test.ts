@@ -1168,6 +1168,42 @@ describe("delivering a save reminder", () => {
     });
   });
 
+  it("does not remind about a save twice when the phone signed out before the receipt came", async () => {
+    const { t, reminder, prepare, due, reminders } = await queued();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
+        .mockResolvedValue(json({ "ticket-a": { status: "ok" } })),
+    );
+    const send = () =>
+      t.action(internal.notificationDelivery.sendReminder, {
+        reminderId: reminder._id,
+      });
+    const signedIn = (enabled: boolean) =>
+      t.run(async (ctx) => {
+        const device = await ctx.db
+          .query("notificationDevices")
+          .withIndex("by_token", (q) => q.eq("token", "token-a"))
+          .unique();
+        await ctx.db.patch(device!._id, { enabled });
+      });
+    await send();
+    await signedIn(false);
+    const row = await t.run((ctx) => ctx.db.get(reminder._id));
+    vi.setSystemTime(row!.deliveryNextAttemptAt!);
+    await send();
+    expect(await t.run((ctx) => ctx.db.get(reminder._id))).toMatchObject({
+      deliveryStatus: "complete",
+      deliveryRecipients: [{ token: "token-a", state: "delivered" }],
+    });
+    await signedIn(true);
+    await due(NOW + DAY);
+    await prepare(NOW + DAY);
+    expect(await reminders()).toHaveLength(1);
+  });
+
   it("sends nothing for a save deleted or a switch turned off since", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

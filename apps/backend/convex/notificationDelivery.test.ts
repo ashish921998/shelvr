@@ -531,6 +531,52 @@ describe("durable digest delivery", () => {
     });
   });
 
+  it.each([
+    [
+      "a delivered receipt",
+      { status: "ok" },
+      "complete",
+      { state: "delivered" },
+    ],
+    [
+      "an unregistered device",
+      { status: "error", details: { error: "DeviceNotRegistered" } },
+      "failed",
+      { state: "failed", error: "DeviceNotRegistered" },
+    ],
+    [
+      "a receipt Expo would retry",
+      { status: "error", details: { error: "MessageRateExceeded" } },
+      "failed",
+      { state: "failed", error: "device_unavailable" },
+    ],
+  ])(
+    "reads a ticket issued before the device was turned off, without sending again: %s",
+    async (_, receipt, deliveryStatus, recipient) => {
+      const { t, digestId, digest, advance } = await seed();
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
+        .mockResolvedValueOnce(json({ "ticket-a": receipt }));
+      vi.stubGlobal("fetch", fetchMock);
+      await t.action(internal.notificationDelivery.send, { digestId });
+      await t.run(async (ctx) => {
+        const device = await ctx.db
+          .query("notificationDevices")
+          .withIndex("by_token", (q) => q.eq("token", "token-a"))
+          .unique();
+        await ctx.db.patch(device!._id, { enabled: false });
+      });
+      await advance();
+      await t.action(internal.notificationDelivery.send, { digestId });
+      expect(await digest()).toMatchObject({
+        deliveryStatus,
+        deliveryRecipients: [{ token: "token-a", ...recipient }],
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("recovers an interrupted attempt after its lease and rejects stale completion", async () => {
     const { t, digestId, advance, digest } = await seed();
     const first = await t.mutation(internal.notificationDelivery.claim, {
