@@ -108,7 +108,8 @@ struct SoloPickView: View {
     .navigationTitle(city)
     .navigationBarTitleDisplayMode(.inline)
     .onChange(of: shortlist.index.pins) {
-      if !shortlist.places.contains(place) { dismiss() }
+      guard let current = shortlist.index.refreshedPin(for: place) else { dismiss(); return }
+      place = current
     }
   }
 

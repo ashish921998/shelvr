@@ -105,14 +105,48 @@ struct CityShortlistTests {
     #expect(shuffled.picks == manual)
   }
 
+  @Test func metadataRefreshKeepsTheChosenBranchAndUsesItsLatestValues() {
+    let cafe = CityPlace(itemID: "guide", name: "Cafe", lat: 1, lng: 1)
+    let other = CityPlace(itemID: "guide", name: "Cafe", lat: 2, lng: 2)
+    var enriched = cafe
+    enriched.appleID = "a"
+    enriched.category = "Cafe"
+    var list = CityShortlist(index: CityVoteIndex([cafe, other]), votes: nil)
+    list.toggle(other)
+    list.updatePlaces(CityVoteIndex([other, enriched]), votes: nil)
+    #expect(list.picks == [enriched])
+    list.updatePlaces(CityVoteIndex([other, cafe]), votes: nil)
+    #expect(list.picks == [cafe])
+    list.updatePlaces(CityVoteIndex([other]), votes: nil)
+    #expect(list.picks.isEmpty)
+  }
+
+  @Test func lateSavesCompleteOnlyAnUntouchedBallot() {
+    let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000, places: [
+      .init(key: "p0", name: places[0].name, itemId: places[0].itemID, picks: 1, passes: 0),
+      .init(key: "p1", name: places[6].name, itemId: places[6].itemID, picks: 1, passes: 0)
+    ])
+    let cached = CityVoteIndex(Array(places.prefix(4)))
+    var list = CityShortlist(index: cached, votes: votes)
+    #expect(list.picks == [places[0]])
+    var edited = list
+    edited.toggle(places[2])
+    let live = CityVoteIndex(places)
+    list.updatePlaces(live, votes: votes)
+    edited.updatePlaces(live, votes: votes)
+    #expect(list.picks == [places[0], places[6]])
+    #expect(votes.sameSelection(list.picks, among: live))
+    #expect(edited.picks == [places[0], places[2]])
+  }
+
   @Test func deletedSavesLeaveTheOpenShortlistWithoutReplacingManualPicks() {
     var list = CityShortlist(index: CityVoteIndex(places), votes: nil)
     list.toggle(places[5])
-    list.updatePlaces(CityVoteIndex(Array(places.dropFirst(2))))
+    list.updatePlaces(CityVoteIndex(Array(places.dropFirst(2))), votes: nil)
     #expect(list.picks == [places[2], places[5]])
     #expect(Set(list.places) == Set(places.dropFirst(2)))
     #expect(list.index.pins == Array(places.dropFirst(2)))
-    list.updatePlaces(CityVoteIndex([places[7]]))
+    list.updatePlaces(CityVoteIndex([places[7]]), votes: nil)
     #expect(list.places == [places[7]])
     #expect(list.picks.isEmpty)
     #expect(list.pick() == nil)

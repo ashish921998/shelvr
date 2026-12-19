@@ -24,12 +24,12 @@ public struct CityShortlist: Sendable {
     showPicksFirst()
   }
 
-  public mutating func updatePlaces(_ next: CityVoteIndex) {
+  public mutating func updatePlaces(_ next: CityVoteIndex, votes: CityVotes?) {
     index = next
-    let available = Set(next.pins)
-    picks.removeAll { !available.contains($0) }
+    picks = picks.compactMap { next.refreshedPin(for: $0) }
     places = next.pins
     showPicksFirst()
+    restore(votes)
   }
 
   public var hasVoteConflict: Bool { CityVoteIndex.hasConflict(picks) }

@@ -22,8 +22,8 @@ public struct CityVotes: Decodable, Sendable {
   public func sameSelection(_ selected: [CityPlace], among index: CityVoteIndex) -> Bool {
     let matched = Set(places.compactMap { index.ballotPin(for: $0) }.map(CityVoteIndex.Key.init))
     let selection = Set(selected)
-    return matched.count == places.count && selection.count == matched.count
-      && selection.allSatisfy { matched.contains(CityVoteIndex.Key($0)) }
+    let keys = Set(selection.map(CityVoteIndex.Key.init))
+    return matched.count == places.count && keys.count == selection.count && keys == matched
   }
 }
 
@@ -60,6 +60,15 @@ public struct CityVoteIndex: Sendable {
     let key = Key(itemID: place.itemId, name: place.name)
     guard let matches = bySave[key], matches.count == 1 else { return nil }
     return matches.first
+  }
+
+  public func refreshedPin(for pin: CityPlace) -> CityPlace? {
+    guard let candidates = bySave[Key(pin)] else { return nil }
+    if let id = pin.appleID, let exact = candidates.first(where: { $0.appleID == id }) { return exact }
+    let matches = candidates.filter {
+      $0.lat == pin.lat && $0.lng == pin.lng && (pin.appleID == nil || $0.appleID == nil)
+    }
+    return matches.count == 1 ? matches.first : nil
   }
 
   func ballotPin(for place: CityVotes.Place) -> CityPlace? {
