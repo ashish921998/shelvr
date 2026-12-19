@@ -1217,7 +1217,13 @@ describe("first-vote push", () => {
     expect(await link.notice()).toMatchObject({ deliveryStatus: "pending" });
   });
 
-  it("reports a close that follows an attempt", async () => {
+  it.each<[string, (link: Link) => Promise<unknown>]>([
+    [
+      "pushes_paused",
+      async () => vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false"),
+    ],
+    ["link_gone", (link) => link.t.run((ctx) => ctx.db.delete(link.spaceId))],
+  ])("reports a %s close that follows an attempt", async (error, arrange) => {
     const link = await voteLink();
     await link.vote("maya", ["p0"], [], "Maya");
     vi.stubGlobal(
@@ -1233,12 +1239,12 @@ describe("first-vote push", () => {
     await link.send();
     expect(await link.notice()).toMatchObject({ deliveryStatus: "pending" });
 
-    vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "false");
+    await arrange(link);
     await link.send();
 
     expect(await link.notice()).toMatchObject({
       deliveryStatus: "failed",
-      deliveryError: "pushes_paused",
+      deliveryError: error,
     });
     const jobs = await link.telemetry();
     expect(jobs).toHaveLength(1);
