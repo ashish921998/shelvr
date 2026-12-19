@@ -43,13 +43,20 @@ struct HomeBar: View {
 
   private func actionButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Image(systemName: symbol)
-        .font(.title2.weight(.semibold))
-        .dynamicTypeSize(...DynamicTypeSize.xLarge)
-        .frame(width: 64, height: buttonSide)
-        .id(symbol)
-        .transition(.blurReplace)
-        .contentShape(Rectangle())
+      VStack(spacing: 2) {
+        Image(systemName: symbol)
+          .font(.headline.weight(.semibold))
+        Text(title)
+          .font(.caption.weight(.semibold))
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
+      }
+      .dynamicTypeSize(...DynamicTypeSize.xLarge)
+      .frame(width: 84)
+      .frame(minHeight: buttonSide)
+      .id(symbol)
+      .transition(.blurReplace)
+      .contentShape(Rectangle())
     }
     .accessibilityLabel(title)
     .accessibilityShowsLargeContentViewer { Label(title, systemImage: symbol) }

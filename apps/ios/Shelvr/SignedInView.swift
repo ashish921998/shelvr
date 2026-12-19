@@ -26,7 +26,6 @@ struct SignedInView: View {
   @State private var returnedTo: [AppLink]?
   @State private var returnedTab: HomeTab?
   @Environment(\.scenePhase) private var scenePhase
-  @State private var inspected: MapPlace?
   @State private var homeBarHeight: CGFloat = 0
   @State private var returnedFromSave = false
   @State private var cancelSurveyShowing = false
@@ -34,7 +33,7 @@ struct SignedInView: View {
   private var homeViews: some View {
     TabView(selection: $tab) {
       Tab(value: HomeTab.map) {
-        SavedPlacesMap(open: open, cityInView: $mapCity, focus: $mapFocus, inspected: $inspected, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
+        SavedPlacesMap(open: open, cityInView: $mapCity, focus: $mapFocus, barHeight: homeBarHeight, searchFocusChanged: { mapSearchFocused = $0 })
           .safeAreaInset(edge: .bottom) { homeBarSlot }
           .toolbar(.hidden, for: .tabBar)
       }
@@ -105,7 +104,7 @@ struct SignedInView: View {
 
   private func goOut() {
     librarySearchSeed = nil
-    setPath(path + [.goOut(inView: mapCity, inspected: tab == .map ? inspected : nil)])
+    setPath(path + [.goOut(city: mapCity)])
   }
 
   private var readyPersonalRequest: UUID? {
@@ -348,7 +347,6 @@ struct SignedInView: View {
       parkedShares = []
       returnedTo = nil
       returnedTab = nil
-      inspected = nil
     }
     .onChange(of: pendingLink, initial: true) { _, link in
       guard let link else { return }
