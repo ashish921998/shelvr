@@ -347,6 +347,32 @@ public final class Backend {
     fetchedPublisher(name, with: args, as: type).values
   }
 
+  func current<T: Decodable & Sendable>(_ name: String, as type: T.Type, within seconds: Double) async throws
+    -> Fetched<T>? {
+    try await withDeadline(seconds) { [self] in
+      var held: Fetched<T>?
+      do {
+        for try await fetched in fetchedQuery(name, as: type) {
+          held = fetched
+          if !fetched.cached { return fetched }
+        }
+      } catch {
+        if held == nil, !Task.isCancelled { throw error }
+      }
+      return held
+    }
+  }
+
+  func withDeadline<T: Sendable>(_ seconds: Double, _ read: @escaping () async throws -> T) async throws -> T {
+    let work = Task { try await read() }
+    let timer = Task {
+      try? await Task.sleep(for: .seconds(seconds))
+      work.cancel()
+    }
+    defer { timer.cancel() }
+    return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+  }
+
   private func fetchedPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?], as type: T.Type)
     -> AnyPublisher<Fetched<T>, any Error> {
     guard QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {

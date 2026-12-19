@@ -155,23 +155,6 @@ struct QueryCacheTests {
   #expect(sources.cached["tripPlannerData:getSharedTripPlan"] == nil)
 }
 
-private final class LiveRowsFFI: FakeFFI {
-  let rows: String
-
-  init(_ rows: String) { self.rows = rows }
-
-  func subscribe(name: String, args: [String: String], subscriber: any QuerySubscriber) async throws
-    -> SubscriptionHandle
-  {
-    nonisolated(unsafe) let subscriber = subscriber
-    _ = Task { [rows] in
-      try await Task.sleep(for: .milliseconds(100))
-      subscriber.onUpdate(value: rows)
-    }
-    return FakeSubscription()
-  }
-}
-
 private let staleMapRows = #"[{"itemId":"old","name":"Old","lat":38.7,"lng":-9.1,"city":"Lisbon","kinds":[]}]"#
 private let liveMapRows = #"[{"itemId":"new","name":"New","lat":41.1,"lng":-8.6,"city":"Porto","kinds":[]}]"#
 
@@ -198,6 +181,13 @@ private let liveMapRows = #"[{"itemId":"new","name":"New","lat":41.1,"lng":-8.6,
 
 @MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesFallsBackToTheCacheWhenTheServerIsSilent() async throws {
   let backend = try await mapPlacesBackend(stale: true)
+  let fetched = try #require(try await backend.currentSavedMapPlaces(within: 0.3))
+  #expect(fetched.cached == true)
+  #expect(fetched.value.map(\.city) == ["Lisbon"])
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesKeepsTheCacheWhenTheServerAnswersAfterTheDeadline() async throws {
+  let backend = try await mapPlacesBackend(stale: true, ffi: LiveRowsFFI(after: .seconds(2), liveMapRows))
   let fetched = try #require(try await backend.currentSavedMapPlaces(within: 0.3))
   #expect(fetched.cached == true)
   #expect(fetched.value.map(\.city) == ["Lisbon"])

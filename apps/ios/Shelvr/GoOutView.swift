@@ -119,10 +119,11 @@ struct GoOutView: View {
     do {
       let loaded = try await backend.currentSavedMapPlaces(within: 2)
       guard !Task.isCancelled else { return }
+      guard let loaded else { pickFailed = true; return }
       let key = PassportSection.cityKey(city)
-      let spot = loaded?.value.filter { $0.isSaved && PassportSection.cityKey($0.city) == key }.randomElement()
+      let spot = loaded.value.filter { $0.isSaved && PassportSection.cityKey($0.city) == key }.randomElement()
       guard let spot, case let .saved(itemID) = spot.source else {
-        if loaded?.cached == false { noSpot = true } else { pickFailed = true }
+        if loaded.cached { pickFailed = true } else { noSpot = true }
         return
       }
       Analytics.capture("go_out_spot_opened")
