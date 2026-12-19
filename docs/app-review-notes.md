@@ -54,10 +54,11 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 ## Vote links
 
-- A city page with places shows "Ask someone" under the place count. Making a vote link needs Pro, and without Pro the row opens the paywall.
-- The sheet lists the city's places, and up to 5 can be picked. "Send vote link" opens the share sheet with a link to `https://tryshelvr.app/p/<token>`.
+- A city page with places shows "Help me pick" near the city name. Pick up to 5 places. "Shuffle" suggests a different set of three when there are more than three places.
+- "Pick for me" chooses one selected place. "Pick again" draws a different place when more than one is selected. "View save" opens the original save.
+- "Ask friends" opens the share sheet with a link to `https://tryshelvr.app/p/<token>`. Making a vote link needs Pro. Without Pro, "Ask friends" opens the paywall.
 - Voters need no app or account. They tap ✓ or ✕ on each place and may type a first name. The page shows the sender's first name, the city and the places, with a saved link's cover image but never a photo save.
-- Votes appear on the city page as they land, with the newest vote, how many people voted, the days left, and a tally on each place. While the link is open, "Share" sends it again.
+- Tap the results card on the city page to see the votes. "Everyone said yes" lists every place all voters picked once at least two people have voted. Tap a place to open its save. While the link is open, "Ask friends" with the same places shares it again.
 - A link closes after 7 days and is deleted a week later with its votes and names.
 - The first vote on a link sends the sender one notification, at most once per link. Android files it under "Plan votes", and turning off "Save reminder notifications" in Profile → Settings stops it too.
 

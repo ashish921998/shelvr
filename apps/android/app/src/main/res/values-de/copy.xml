@@ -378,7 +378,14 @@
     <string name="plan_failedTitle" formatted="false">Plan konnte nicht erstellt werden</string>
     <string name="plan_shareIntro" formatted="false">Unsere Auswahl aus %{space}:</string>
     <string name="plan_shareFooter" formatted="false">Erstellt mit Shelvr %{url}</string>
-    <string name="plan_ask" formatted="false">Jemanden fragen</string>
+    <string name="plan_helpPick" formatted="false">Auswahlhilfe</string>
+    <string name="plan_pickHint" formatted="false">Wähle bis zu %{limit} Orte. Freunde können ohne App abstimmen.</string>
+    <string name="plan_yourSaves" formatted="false">Deine Inhalte</string>
+    <string name="plan_shuffle" formatted="false">Mischen</string>
+    <string name="plan_pickForMe" formatted="false">Für mich wählen</string>
+    <string name="plan_todayPick" formatted="false">Tipp des Tages</string>
+    <string name="plan_pickAgain" formatted="false">Neu auswählen</string>
+    <string name="plan_ask" formatted="false">Freunde fragen</string>
     <string name="plan_askText" formatted="false">Wohin sollen wir gehen? Tippe ✓ bei den Orten, zu denen du mitkommen würdest: %{url}</string>
     <string name="plan_askFailedTitle" formatted="false">Abstimmungslink konnte nicht erstellt werden</string>
     <plurals name="plan_voterCount" tools:ignore="ImpliedQuantity,UnusedQuantity">
@@ -396,10 +403,18 @@
     <string name="plan_someoneWouldGo" formatted="false">Jemand wäre bei %{place} dabei.</string>
     <string name="plan_someoneWouldPass" formatted="false">Jemand würde %{place} auslassen.</string>
     <string name="plan_askHint" formatted="false">Schick einen Link. Sie wählen die Orte, zu denen sie gehen würden.</string>
-    <string name="plan_askBody" formatted="false">Wähle bis zu %{limit} Orte aus. Sie tippen ✓ bei denen, zu denen sie gehen würden, und die Stimmen erscheinen hier.</string>
+    <string name="plan_askBody" formatted="false">Wähle bis zu %{limit} Orte aus und lass deine Freunde abstimmen.</string>
+    <string name="plan_voteConflict" formatted="false">Um Freunde zu fragen, wähle nur einen der gleichnamigen Orte aus diesem Inhalt.</string>
+    <string name="plan_askSelected" formatted="false">%{selected} von %{limit} ausgewählt</string>
     <string name="plan_askSend" formatted="false">Abstimmungslink senden</string>
     <string name="plan_newLinkHint" formatted="false">Wenn du die Orte änderst, entsteht ein neuer Link. Stimmen zum alten werden hier nicht mehr angezeigt.</string>
     <string name="plan_shareLink" formatted="false">Abstimmungslink teilen</string>
+    <string name="plan_results" formatted="false">Abstimmung</string>
+    <string name="plan_agreed" formatted="false">Alle haben zugestimmt</string>
+    <string name="plan_noMatch" formatted="false">Keine einstimmige Wahl</string>
+    <string name="plan_others" formatted="false">Weitere Orte</string>
+    <string name="plan_yesOf" formatted="false">%{yes} von %{total} haben zugestimmt</string>
+    <string name="plan_unanswered" formatted="false">Ohne Antwort: %{number}</string>
     <string name="plan_noVotesYet" formatted="false">Noch keine Stimmen</string>
     <string name="plan_votedPick" formatted="false">%{name} hat bei %{place} ✓ getippt</string>
     <string name="plan_votedPass" formatted="false">%{name} hat bei %{place} ✕ getippt</string>

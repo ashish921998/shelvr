@@ -90,7 +90,7 @@ struct SkeletonCityPlaces: View {
             Text(verbatim: "12 places · 3 visited").font(.caption.weight(.semibold))
           }
           .redacted(reason: .placeholder).accessibilityHidden(true)
-          block(height: 76, corner: ShelvrStyle.Radius.action)
+          Text(copy("cityMap.placesList")).displayFont(.title3).redacted(reason: .placeholder)
           LazyVGrid(columns: [GridItem(.flexible(), spacing: ShelvrStyle.Space.row), GridItem(.flexible())],
             spacing: ShelvrStyle.Space.screen) {
             ForEach(0..<4, id: \.self) { _ in
@@ -115,11 +115,6 @@ struct SkeletonCityPlaces: View {
     }
     .scrollDisabled(true)
     .ignoresSafeArea(.container, edges: showsPhoto ? Edge.Set.top : Edge.Set())
-  }
-
-  private func block(height: CGFloat, corner: CGFloat) -> some View {
-    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(palette.frame)
-      .frame(height: height).accessibilityHidden(true)
   }
 }
 

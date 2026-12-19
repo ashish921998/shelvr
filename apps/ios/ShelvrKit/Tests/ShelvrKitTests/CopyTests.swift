@@ -98,3 +98,10 @@ struct CopyTests {
     .replacingOccurrences(of: "%{formattedCount}", with: 1_000_000.formatted(.number.locale(Locale(identifier: "es-ES"))))
     .replacingOccurrences(of: "%{city}", with: "Madrid"))
 }
+
+@Test(arguments: [0, 3, 5])
+func voteSelectionShowsTheCurrentCountAndLimit(_ selected: Int) throws {
+  let bundle = try #require(Bundle(url: CopyTests.locales))
+  let copy = Copy(bundle: bundle, preferredLanguages: ["en"])
+  #expect(copy("plan.askSelected", ["selected": String(selected), "limit": "5"]) == "\(selected) of 5 selected")
+}
