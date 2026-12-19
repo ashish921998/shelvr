@@ -113,7 +113,7 @@ struct CityPlacesView: View {
       failed = false
       do {
         for try await saves in backend.citySaves(city) {
-          content = (saves, CityVoteIndex(CityPlace.pins(in: saves)))
+          content = (saves, CityVoteIndex(saves: saves))
           if !opened { opened = true; onOpen(saves.count) }
         }
       } catch { if !Task.isCancelled { failed = true } }

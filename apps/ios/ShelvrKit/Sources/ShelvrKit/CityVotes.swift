@@ -27,7 +27,7 @@ public struct CityVotes: Decodable, Sendable {
   }
 }
 
-public struct CityVoteIndex: Sendable {
+public struct CityVoteIndex: Equatable, Sendable {
   fileprivate struct Key: Hashable, Sendable {
     let itemID: String
     let name: String
@@ -46,6 +46,18 @@ public struct CityVoteIndex: Sendable {
   private var bySave: [Key: [CityPlace]] = [:]
   private var byAppleID: [String: CityPlace] = [:]
 
+  public init(saves: [LibrarySave]) {
+    var merged = [(Key, Int)]()
+    let places = CityPlace.pins(in: saves) { itemID, name, position in
+      merged.append((Key(itemID: itemID, name: name), position))
+    }
+    self.init(places)
+    for (key, position) in merged {
+      let pin = places[position]
+      if bySave[key]?.contains(pin) != true { bySave[key, default: []].append(pin) }
+    }
+  }
+
   public init(_ places: [CityPlace]) {
     var seen = Set<CityPlace>()
     pins = places.filter { seen.insert($0).inserted }
@@ -57,8 +69,8 @@ public struct CityVoteIndex: Sendable {
 
   public func pin(for place: CityVotes.Place) -> CityPlace? {
     let key = Key(itemID: place.itemId, name: place.name)
-    guard let matches = bySave[key], matches.count == 1 else { return nil }
-    return matches.first
+    guard let matches = bySave[key], matches.count == 1, let pin = matches.first, Key(pin) == key else { return nil }
+    return pin
   }
 
   public func refreshedPin(for pin: CityPlace) -> CityPlace? {

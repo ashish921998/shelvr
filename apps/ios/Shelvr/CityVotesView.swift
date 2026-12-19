@@ -165,7 +165,7 @@ private struct HelpMePickSheet: View {
       }
       .interactiveDismissDisabled(linkGate.busy)
     }
-    .onChange(of: index.pins) {
+    .onChange(of: index) {
       shortlist.updatePlaces(index, votes: votes)
       message = ""
       if chosen.isEmpty { reviewing = false }
