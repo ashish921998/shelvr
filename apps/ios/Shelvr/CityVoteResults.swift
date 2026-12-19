@@ -83,6 +83,11 @@ private struct VoteBreakdown: View {
   var body: some View {
     let agreed = votes.agreed
     let remaining = votes.remaining
+    let remainingTitle = if votes.voters < 2 {
+      "plan.title"
+    } else {
+      agreed.isEmpty ? "plan.noMatch" : "plan.others"
+    }
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
@@ -119,11 +124,6 @@ private struct VoteBreakdown: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar { Button(copy("common.done")) { dismiss() } }
     }
-  }
-
-  private var remainingTitle: String {
-    if votes.voters < 2 { return "plan.title" }
-    return votes.agreed.isEmpty ? "plan.noMatch" : "plan.others"
   }
 
   @ViewBuilder private func photo(_ place: CityVotes.Place) -> some View {

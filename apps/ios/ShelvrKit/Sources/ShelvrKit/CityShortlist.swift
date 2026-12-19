@@ -9,15 +9,12 @@ public struct CityShortlist: Sendable {
   public init(places: [CityPlace], votes: CityVotes?, now: Date = .now) {
     let available = CityVotes.unique(places)
     self.places = available
-    if let votes, votes.isOpen(at: now) {
-      let matched = available.filter { votes.match($0, among: available) != nil }
-      if !matched.isEmpty {
-        picks = Array(matched.prefix(Self.limit))
-        showPicksFirst()
-        return
-      }
-    }
     picks = Array(available.prefix(Self.suggestedCount))
+    guard let votes, votes.isOpen(at: now) else { return }
+    let matched = available.filter { votes.match($0, among: available) != nil }
+    guard !matched.isEmpty else { return }
+    picks = Array(matched.prefix(Self.limit))
+    showPicksFirst()
   }
 
   public var canShuffle: Bool { places.count > Self.suggestedCount }

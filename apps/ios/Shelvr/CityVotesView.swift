@@ -88,7 +88,7 @@ struct CityVotesView<Leading: View>: View {
     } label: {
       CityActionLabel(title: copy("plan.helpPick"), symbol: "shuffle", palette: palette)
     }
-    .disabled(pins.isEmpty || (!loaded && !failed))
+    .disabled(!loaded && !failed)
   }
 }
 
@@ -129,28 +129,12 @@ private struct HelpMePickSheet: View {
           Text(copy("goOut.question")).displayFont(.title).accessibilityAddTraits(.isHeader)
           Text(copy("plan.pickHint", ["limit": CityShortlist.limit.formatted()]))
             .font(.subheadline).foregroundStyle(palette.muted)
-          if !chosen.isEmpty {
-            ShortlistPostcards(picks: chosen, saves: saves)
-          } else {
+          if chosen.isEmpty {
             ClayArtwork(icon: .map, side: 98).frame(height: 164)
+          } else {
+            ShortlistPostcards(picks: chosen, saves: saves)
           }
-          HStack {
-            Text(copy(reviewing ? "plan.title" : "plan.yourSaves")).displayFont(.title3).accessibilityAddTraits(.isHeader)
-            Spacer()
-            if reviewing {
-              Button(copy("common.seeAll")) { reviewing = false }
-                .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
-                .frame(minHeight: ShelvrStyle.hitTarget)
-            } else if shortlist.canShuffle {
-              Button {
-                changeSelection { shortlist.shuffle() }
-              } label: {
-                Label(copy("plan.shuffle"), systemImage: "shuffle")
-                  .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
-                  .frame(minHeight: ShelvrStyle.hitTarget)
-              }
-            }
-          }
+          shortlistHeader
           LazyVStack(spacing: 0) {
             ForEach(reviewing ? chosen : shortlist.places) { pin in
               Divider().overlay(palette.border)
@@ -185,6 +169,26 @@ private struct HelpMePickSheet: View {
     .socialOperation(linkGate, failure: copy("plan.askFailedTitle"), close: copy("common.close"))
   }
 
+  private var shortlistHeader: some View {
+    HStack {
+      Text(copy(reviewing ? "plan.title" : "plan.yourSaves")).displayFont(.title3).accessibilityAddTraits(.isHeader)
+      Spacer()
+      if reviewing {
+        Button(copy("common.seeAll")) { reviewing = false }
+          .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
+          .frame(minHeight: ShelvrStyle.hitTarget)
+      } else if shortlist.canShuffle {
+        Button {
+          changeSelection { shortlist.shuffle() }
+        } label: {
+          Label(copy("plan.shuffle"), systemImage: "shuffle")
+            .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
+            .frame(minHeight: ShelvrStyle.hitTarget)
+        }
+      }
+    }
+  }
+
   private func changeSelection(_ update: () -> Void) {
     message = ""
     withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
@@ -194,8 +198,8 @@ private struct HelpMePickSheet: View {
   }
 
   private func pickRow(_ pin: CityPlace) -> some View {
-    let picked = shortlist.picks.contains(pin)
-    let full = !picked && shortlist.picks.count == CityShortlist.limit
+    let picked = chosen.contains(pin)
+    let full = !picked && chosen.count == CityShortlist.limit
     return Button {
       changeSelection { shortlist.toggle(pin) }
     } label: {
@@ -254,8 +258,8 @@ private struct HelpMePickSheet: View {
       .accessibilityHint(copy(reviewing ? "common.seeAll" : "plan.title"))
       Button {
         Analytics.capture("plan_ask_opened", ["has_link": openLink != nil])
-        if access.pro { linkGate.run { try await presentVoteLink() } }
-        else { linkGate.askToPurchase { try await presentVoteLink() } }
+        if access.pro { linkGate.run(presentVoteLink) }
+        else { linkGate.askToPurchase(then: presentVoteLink) }
       } label: {
         if linkGate.busy { ProgressView() }
         else { Label(copy("plan.ask"), systemImage: "paperplane.fill") }

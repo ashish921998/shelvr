@@ -32,6 +32,23 @@ function ballot(
   });
 }
 
+function postVote(body: string) {
+  return fetch("/api/plan-vote", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+    keepalive: true,
+  });
+}
+
+function voteNote(status: Status, who: string, message?: string) {
+  if (status === "error")
+    return message ?? "Couldn't save your vote. Try again.";
+  if (status === "saving") return "Saving…";
+  const note = `${who} will see your picks in the app.`;
+  return status === "saved" ? `Saved. ${note}` : note;
+}
+
 function storeQuietly(key: string, value: unknown) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
@@ -151,12 +168,7 @@ export default function PlanVote({
     storeIfNewer(pendingKey(token), { choices: next, revision });
     const transmit = async () => {
       try {
-        const response = await fetch("/api/plan-vote", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body,
-          keepalive: true,
-        });
+        const response = await postVote(body);
         if (response.ok) {
           storeIfNewer(savedKey(token), { choices: next, revision });
           if ((storedBallot(pendingKey(token))?.revision ?? 0) <= revision) {
@@ -230,18 +242,14 @@ export default function PlanVote({
       }
       voter.current ??= voterId();
       storeIfNewer(pendingKey(token), next);
-      void fetch("/api/plan-vote", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: ballot(
-          token,
-          voter.current,
-          next.choices,
-          next.revision,
-          nameRef.current,
-        ),
-        keepalive: true,
-      }).catch(() => undefined);
+      const body = ballot(
+        token,
+        voter.current,
+        next.choices,
+        next.revision,
+        nameRef.current,
+      );
+      void postVote(body).catch(() => undefined);
     };
     window.addEventListener("pagehide", leave);
     return () => {
@@ -308,16 +316,6 @@ export default function PlanVote({
 
   const yes = places.filter((place) => choices[place.key] === "pick").length;
   const passes = places.filter((place) => choices[place.key] === "pass").length;
-  const who = senderName ?? "They";
-  const note =
-    status === "error"
-      ? (message ?? "Couldn't save your vote. Try again.")
-      : status === "saving"
-        ? "Saving…"
-        : status === "saved"
-          ? `Saved. ${who} will see your picks in the app.`
-          : `${who} will see your picks in the app.`;
-
   return (
     <div>
       <PlanVoteCards places={places} choices={choices} onChoose={choose} />
@@ -360,7 +358,7 @@ export default function PlanVote({
         <p
           className={`mt-0.5 text-sm [overflow-wrap:anywhere] ${status === "error" ? "text-ember-light" : "text-line-strong"}`}
         >
-          {note}
+          {voteNote(status, senderName ?? "They", message)}
         </p>
       </div>
     </div>
