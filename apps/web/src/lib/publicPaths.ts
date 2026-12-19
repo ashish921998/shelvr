@@ -8,6 +8,7 @@ export const PUBLIC_PATHS = [
   "/save-tiktok-places-to-map",
   "/import-google-maps-list",
   "/save-youtube-shorts-places",
+  "/save-instagram-collection-to-map",
   "/alternatives",
   "/alternatives/plotline",
   "/alternatives/feedtrip",

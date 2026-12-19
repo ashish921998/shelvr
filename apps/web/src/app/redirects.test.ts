@@ -21,6 +21,7 @@ describe("legacy marketing URLs", () => {
         "/save-tiktok-places-to-map",
         "/import-google-maps-list",
         "/save-youtube-shorts-places",
+        "/save-instagram-collection-to-map",
         "/date-night-planner",
         "/trip-planner",
         "/support",
