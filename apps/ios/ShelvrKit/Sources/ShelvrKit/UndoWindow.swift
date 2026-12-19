@@ -15,6 +15,7 @@ public struct TripUndoPlacement: Equatable, Sendable {
   public let from: Int
   public let shown: Int?
   public private(set) var landed = false
+  private var waiting = false
 
   public init(day: Int, from: Int, shown: Int? = nil) {
     self.day = day
@@ -25,11 +26,13 @@ public struct TripUndoPlacement: Equatable, Sendable {
   public func shows(_ now: Int?) -> Bool { now == day }
 
   public mutating func offered(_ now: Int?) -> Bool {
-    if now == day, now == shown, from != day { return true }
-    return keeps(now)
+    waiting = now == day && now == shown && from != day
+    return waiting || keeps(now)
   }
 
   public mutating func keeps(_ now: Int?) -> Bool {
+    if waiting, now == day { return true }
+    waiting = false
     if now == day { landed = true }
     return now == day || (!landed && (now == nil || now == from || now == shown))
   }
