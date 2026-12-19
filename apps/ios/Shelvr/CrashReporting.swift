@@ -14,6 +14,8 @@ enum CrashReporting {
       options.enableNetworkBreadcrumbs = false
       options.enableCaptureFailedRequests = false
       options.enableFileIOTracing = false
+      options.enableMetricKit = true
+      options.enableAppHangTracking = false
       options.tracePropagationTargets = []
       options.beforeBreadcrumb = { breadcrumb in
         breadcrumb.setData(value: nil, key: "title")
