@@ -13,6 +13,8 @@ struct PhotoSaveView: View {
   @State private var billing: BillingDestination?
   @State private var offered: String?
   @State private var failure: String?
+  @State private var picking = false
+  @State private var offeredPicker = false
 
   var body: some View {
     let title = copy("item.photo")
@@ -39,9 +41,19 @@ struct PhotoSaveView: View {
         if offered == operationID, selection != nil { request = UUID() }
       })
     }
+    .photosPicker(isPresented: $picking, selection: $selection, matching: .images)
+    .onAppear {
+      guard !offeredPicker else { return }
+      offeredPicker = true
+      picking = true
+    }
+    .onChange(of: picking) {
+      if !picking, selection == nil { dismiss() }
+    }
     .onChange(of: selection) {
       operationID = UUID().uuidString
       failure = nil
+      if selection != nil { request = UUID() }
     }
     .onDisappear { request = nil }
     .task(id: request) {
