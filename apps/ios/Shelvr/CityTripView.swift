@@ -25,6 +25,7 @@ struct CityTripView: View {
   @State private var undo: (String, TripPosition, String, TripUndoPlacement)?
   @State private var opened = false
   @State private var undoGeneration = 0
+  @State private var hidden = false
   @State private var renaming = false
   @State private var changingStart: TripStartChange?
   @State private var newName = ""
@@ -197,7 +198,8 @@ struct CityTripView: View {
       else if backend.isOffline { Text(copy("errors.connection")) }
       else { ProgressView() }
     }
-    .onDisappear { undo = nil }
+    .onAppear { hidden = false }
+    .onDisappear { hidden = true; undo = nil }
     .onChange(of: undo.flatMap { trip?.day(of: $0.0) }) { _, day in
       if undo?.3.keeps(day) == false { undo = nil }
     }
@@ -518,7 +520,7 @@ struct CityTripView: View {
   private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, shown: Int, kind: String, message: String, settled: String) {
     undoGeneration += 1
     var placement = TripUndoPlacement(day: day, from: position.day, shown: shown)
-    guard placement.offered(trip?.day(of: id)) else {
+    guard !hidden, placement.offered(trip?.day(of: id)) else {
       undo = nil
       if voiceOver { AccessibilityNotification.Announcement(settled).post() }
       return
