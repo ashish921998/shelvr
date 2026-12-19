@@ -30,6 +30,7 @@ struct SignedInView: View {
   @State private var returnedFromSave = false
   @State private var cancelSurveyShowing = false
   @State private var addSpotsShowing = false
+  @State private var billingAfterAddSpots: BillingDestination?
 
   private var homeViews: some View {
     TabView(selection: $tab) {
@@ -310,7 +311,9 @@ struct SignedInView: View {
     .environment(access)
     .environment(support)
     .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
-    .sheet(isPresented: $addSpotsShowing) {
+    .sheet(isPresented: $addSpotsShowing, onDismiss: {
+      if let next = billingAfterAddSpots { billingAfterAddSpots = nil; billing = next }
+    }) {
       AddSpotsView { route in
         addSpotsShowing = false
         guard let link = AppLink(route + "?via=add-spots") else { return }
@@ -374,6 +377,8 @@ struct SignedInView: View {
 
   private func navigate(to link: AppLink, fromPersonalIntent: Bool = false) {
     librarySearchSeed = nil
+    let closingAddSpots = addSpotsShowing
+    addSpotsShowing = false
     if fromPersonalIntent, access.pro || access.loading, link.path == ["home"],
       let term = link.query.first(where: { $0.name == "query" })?.value {
       librarySearchSeed = LibrarySearchView.SearchSeed(term: term)
@@ -387,7 +392,7 @@ struct SignedInView: View {
     case ["home"]:
       tab = .explore
       path = librarySearchSeed == nil ? [] : [.librarySearch]
-    case ["paywall"]: billing = .paywall
+    case ["paywall"]: if closingAddSpots { billingAfterAddSpots = .paywall } else { billing = .paywall }
     case ["sign-in"]: break
     case _ where SaveSpotReveal.fromShare(link):
       let landed = SaveSpotReveal.arrive(link, over: path, returnedTo: returnedTo, sameTab: returnedTab.map { $0 == tab } ?? true,

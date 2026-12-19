@@ -48,7 +48,11 @@ struct PhotoSaveView: View {
       picking = true
     }
     .onChange(of: picking) {
-      if !picking, selection == nil { dismiss() }
+      guard !picking else { return }
+      Task {
+        await Task.yield()
+        if !picking, selection == nil, request == nil { dismiss() }
+      }
     }
     .onChange(of: selection) {
       operationID = UUID().uuidString

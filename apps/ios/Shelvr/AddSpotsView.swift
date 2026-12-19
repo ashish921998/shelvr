@@ -121,6 +121,6 @@ struct AddSpotsView: View {
 
 private extension View {
   func card(_ palette: HomeChromePalette) -> some View {
-    background(palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    background(palette.surface, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card, style: .continuous))
   }
 }

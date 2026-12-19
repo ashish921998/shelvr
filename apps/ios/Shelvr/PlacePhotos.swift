@@ -29,6 +29,7 @@ import SwiftUI
   private let images: NSCache<NSString, UIImage> = {
     let cache = NSCache<NSString, UIImage>()
     cache.countLimit = 150
+    cache.totalCostLimit = 64 << 20
     return cache
   }()
   private var missing = Set<String>()
@@ -57,7 +58,11 @@ import SwiftUI
     let result = await task.result
     pending[id] = nil
     guard case .success(let image) = result else { return nil }
-    if let image { images.setObject(image, forKey: id as NSString) } else { missing.insert(id) }
+    if let image {
+      let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+      images.setObject(image, forKey: id as NSString, cost: cost)
+    } else if case .cover = source {
+    } else { missing.insert(id) }
     return image
   }
 
