@@ -201,9 +201,6 @@ struct CityTripView: View {
     }
     .onAppear { hidden = false }
     .onDisappear { hidden = true; undo = nil }
-    .onChange(of: undo.flatMap { trip?.day(of: $0.0) }) { _, day in
-      if undo?.3.keeps(day) == false { undo = nil }
-    }
     .onChange(of: undoShown) { _, shown in
       guard shown, undoUnannounced else { return }
       undoUnannounced = false
@@ -221,6 +218,7 @@ struct CityTripView: View {
       do {
         for try await trip in backend.cityTrip(id, sharedOnly: sharedOnly) {
           try Task.checkCancellation()
+          if let stop = undo?.0, undo?.3.keeps(trip?.day(of: stop)) == false { undo = nil }
           self.trip = trip
           loaded = true
           if let trip, case .day(let day) = focus, day > trip.days.count, !trip.days.isEmpty { focus = .day(trip.days.count) }
