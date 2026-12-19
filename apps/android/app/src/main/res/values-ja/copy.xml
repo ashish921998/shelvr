@@ -286,6 +286,7 @@
     <string name="addSheet_googleMapsList" formatted="false">Google マップのリスト</string>
     <string name="addSheet_saveWithSiri" formatted="false">Siriで保存</string>
     <string name="addSheet_organize" formatted="false">整理する</string>
+    <string name="addSheet_placeHint" formatted="false">世界中どこでも</string>
     <string name="siri_lead" formatted="false">Siriに次のどれかを話しかけてください。</string>
     <string name="siri_saveLinkTitle" formatted="false">リンクを保存</string>
     <string name="siri_saveLinkBody" formatted="false">ウェブページをShelvrに保存します。Shelvrが読み取って、タグを付けます。</string>

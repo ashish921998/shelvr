@@ -29,6 +29,7 @@ struct SignedInView: View {
   @State private var homeBarHeight: CGFloat = 0
   @State private var returnedFromSave = false
   @State private var cancelSurveyShowing = false
+  @State private var addSpotsShowing = false
 
   private var homeViews: some View {
     TabView(selection: $tab) {
@@ -152,7 +153,6 @@ struct SignedInView: View {
         case "settings": AccountSettingsView()
         case "profile": AccountView().navigationTitle(copy("navigation.profile"))
         case "support": SupportChatView()
-        case "add-spots": AddSpotsView(open: open)
         case "add-place":
           AddPlaceView { city in
             guard path.last == link else { return }
@@ -310,6 +310,14 @@ struct SignedInView: View {
     .environment(access)
     .environment(support)
     .sheet(item: $billing) { BillingSheet(destination: $0, confirmed: { access.retry += 1 }) }
+    .sheet(isPresented: $addSpotsShowing) {
+      AddSpotsView { route in
+        addSpotsShowing = false
+        guard let link = AppLink(route + "?via=add-spots") else { return }
+        setPath(path + [link])
+      }
+      .environment(\.palette, palette.raised)
+    }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }
     .task(id: access.plan?.expiresAt) {
@@ -404,7 +412,10 @@ struct SignedInView: View {
   }
 
   private func setPath(_ next: [AppLink]) {
-    if let link = next.last, link.query.isEmpty, link.path == ["map"] || link.path == ["home"] {
+    if next.last?.path == ["add-spots"] {
+      path = Array(next.dropLast())
+      addSpotsShowing = true
+    } else if let link = next.last, link.query.isEmpty, link.path == ["map"] || link.path == ["home"] {
       tab = link.path == ["map"] ? .map : .explore
       path = []
     } else {

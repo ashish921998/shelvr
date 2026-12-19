@@ -286,6 +286,7 @@
     <string name="addSheet_googleMapsList" formatted="false">Google 지도 목록</string>
     <string name="addSheet_saveWithSiri" formatted="false">Siri로 저장</string>
     <string name="addSheet_organize" formatted="false">정리하기</string>
+    <string name="addSheet_placeHint" formatted="false">전 세계 어디든</string>
     <string name="siri_lead" formatted="false">Siri에게 다음 중 하나를 말해 보세요.</string>
     <string name="siri_saveLinkTitle" formatted="false">링크 저장</string>
     <string name="siri_saveLinkBody" formatted="false">웹페이지를 Shelvr에 저장해요. Shelvr가 읽고 태그를 달아 줘요.</string>

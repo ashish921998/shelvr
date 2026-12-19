@@ -151,7 +151,7 @@ struct LibrarySaveRow: View {
       let side: CGFloat = featured ? 64 : 48
       palette.frame.frame(width: side, height: side)
         .overlay {
-          AsyncImage(url: save.coverURL) { phase in
+          RemoteImage(url: save.coverURL, pixels: 900) { phase in
             if let image = phase.image {
               image.resizable().scaledToFill()
             } else if style == .recent {

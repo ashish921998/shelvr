@@ -26,7 +26,7 @@ struct LibraryCityPhoto: View {
     if source.isFileURL, let image = UIImage(contentsOfFile: source.path) {
       Image(uiImage: image).resizable().scaledToFill()
     } else {
-      AsyncImage(url: source) { phase in
+      RemoteImage(url: source, pixels: 1200) { phase in
         switch phase {
         case let .success(image): image.resizable().scaledToFill()
         case .failure: Color.clear.task { failures.insert(source) }
