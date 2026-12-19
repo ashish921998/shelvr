@@ -5,6 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import {
+  failureReasonValidator,
+  enrichmentValidator,
+} from "./model/itemFields";
+import { paymentTelemetryValidator } from "./model/paymentTelemetry";
+import { saveSourceValidator } from "./model/saveSource";
 import { newConvexTest } from "./test.setup";
 
 const RUNS = 25;
@@ -99,6 +105,10 @@ const CAPTURES: Capture[] = [
         environment: "production",
         product_id: "monthly",
         payment_kind: "trial",
+        revenue_usd: 4.99,
+        country_code: "US",
+        cancel_reason: "UNSUBSCRIBE",
+        cancel_category: "voluntary",
       },
     }),
   },
@@ -110,6 +120,9 @@ const CAPTURES: Capture[] = [
       userId,
       itemType: "note",
       savedAt: 1000,
+      saveSource: "share_extension",
+      photoCount: 1,
+      storedBytes: 2048,
       ...client,
     }),
   },
@@ -125,7 +138,9 @@ const CAPTURES: Capture[] = [
       itemId: await seedItem(t, userId),
       userId,
       itemType: "note",
-      outcome: "ready",
+      outcome: "failed",
+      failureReason: "not_found",
+      enrichment: "partial",
       processingMs: 10,
       finishedAt: 1000,
     }),
@@ -281,6 +296,12 @@ const CLIENT_ID = new RegExp(
   "i",
 );
 
+function literals(validator: {
+  members: readonly { value: unknown }[];
+}): string[] {
+  return validator.members.map((member) => String(member.value));
+}
+
 type Leaf =
   | "number"
   | "boolean"
@@ -313,12 +334,23 @@ const LEAVES: Record<string, Leaf> = {
   "properties.revenuecat_event_id": "server",
   "properties.product_id": "server",
   "properties.payment_kind": "server",
+  "properties.country_code": "server",
+  "properties.cancel_reason": "server",
+  "properties.revenue_usd": "number",
+  "properties.cancel_category": literals(
+    paymentTelemetryValidator.fields.cancel_category,
+  ),
   "properties.item_id": "row",
   "properties.item_type": ["image", "link", "note"],
   "properties.saved_at": "number",
   "properties.save_session_id": "client",
+  "properties.save_source": literals(saveSourceValidator),
+  "properties.photo_count": "number",
+  "properties.stored_bytes": "number",
   "properties.operation_id": "client",
   "properties.outcome": ["ready", "failed"],
+  "properties.failure_reason": literals(failureReasonValidator),
+  "properties.enrichment": literals(enrichmentValidator),
   "properties.processing_ms": "number",
   "properties.notification_id": "server",
   "properties.notification_kind": "server",
