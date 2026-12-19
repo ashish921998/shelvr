@@ -29,7 +29,7 @@ Setting up the workflow for the first time has to happen in Xcode. Because the b
 
 Before Xcode archives, `ci_scripts/ci_post_clone.sh` writes the gitignored `Config/Secrets.xcconfig` from the workflow's secret environment variables (`EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `POSTHOG_PROJECT_TOKEN` and the optional `POSTHOG_HOST`) and sets `CURRENT_PROJECT_VERSION` to the Xcode Cloud build number. It fails the build when a value is missing or malformed, or when the build number is 73 or lower: 73 is the last build made on a Mac. It never prints the values. The workflow archives the Shelvr scheme for iOS with TestFlight and App Store deployment preparation, and its post-action sends the build to internal testers.
 
-Sentry crash reporting is off in Release: `SHELVR_SENTRY_DSN` is empty in `Config/Release.xcconfig`, so both release paths ship without it. Set it to the `shelvr-ios` DSN from `Config/Debug.xcconfig` only after the privacy policy (`apps/web/src/app/(en)/privacy/page.tsx`) names Sentry and the App Store privacy label lists Crash Data and Performance Data.
+Both Debug and Release report crashes and errors to the `shelvr-ios` Sentry project, separated by environment (`SHELVR_SENTRY_DSN` in `Config/Shared.xcconfig`). The privacy policy and the App Store privacy label (Crash Data, Performance Data) disclose it; keep them in step with any change to what `Shelvr/CrashReporting.swift` sends.
 
 ### Fallback: building on a Mac
 
