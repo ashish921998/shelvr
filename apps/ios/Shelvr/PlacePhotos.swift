@@ -30,7 +30,7 @@ import SwiftUI
     cache.totalCostLimit = 64 << 20
     return cache
   }()
-  private var missing = Set<String>()
+  private var missing: [String: ContinuousClock.Instant] = [:]
   private var pending: [String: Task<UIImage?, any Error>] = [:]
   private static let snapshots = CallbackLimit(width: 2)
 
@@ -39,7 +39,7 @@ import SwiftUI
   func photo(for source: Source) async -> UIImage? {
     let id = source.id
     if let image = cached(source) { return image }
-    if missing.contains(id) { return nil }
+    if let since = missing[id], since.duration(to: .now) < .seconds(600) { return nil }
     if let task = pending[id] { return try? await task.value }
     let task = Task {
       switch source {
@@ -58,7 +58,7 @@ import SwiftUI
     if let image {
       let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
       images.setObject(image, forKey: id as NSString, cost: cost)
-    } else { missing.insert(id) }
+    } else { missing[id] = .now }
     return image
   }
 
