@@ -1,8 +1,8 @@
 // @vitest-environment edge-runtime
 import translations from "./model/notificationTranslations.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { internal } from "./_generated/api";
-import { newConvexTest } from "./test.setup";
+import { api, internal } from "./_generated/api";
+import { newConvexTest, signedInUser } from "./test.setup";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -340,6 +340,105 @@ describe("durable digest delivery", () => {
       devices.filter((device) => device.enabled).map((device) => device.token),
     ).toEqual(["token-a"]);
   });
+
+  it.each([
+    ["that stayed signed in", false],
+    ["that signed out first", true],
+  ])(
+    "keeps a device %s and registered again after its receipt said it was not registered",
+    async (_, signOut) => {
+      const t = newConvexTest();
+      const { t: me, userId } = await signedInUser(t);
+      const registrations = new Map<string, string>();
+      const register = (token: string) => {
+        const registrationId = crypto.randomUUID();
+        registrations.set(token, registrationId);
+        return me.mutation(api.notifications.registerDevice, {
+          token,
+          platform: "android",
+          installSecret: `install-${token}`,
+          registrationId,
+        });
+      };
+      await register("token-a");
+      await register("token-b");
+      const digestId = await t.run(async (ctx) => {
+        const preferences = await ctx.db
+          .query("notificationPreferences")
+          .withIndex("by_user", (q) => q.eq("userId", userId))
+          .unique();
+        await ctx.db.patch(preferences!._id, { weeklyShelfEnabled: true });
+        const itemId = await ctx.db.insert("items", {
+          userId,
+          type: "note",
+          status: "ready",
+          title: "A note",
+          tags: [],
+          searchText: "note",
+        });
+        return ctx.db.insert("weeklyDigests", {
+          userId,
+          weekStart: Date.now(),
+          createdAt: Date.now(),
+          itemIds: [itemId],
+          deliveryStatus: "pending",
+          deliveryNextAttemptAt: Date.now(),
+        });
+      });
+      const digest = () => t.run((ctx) => ctx.db.get(digestId));
+      const round = async () => {
+        const row = await digest();
+        if (row?.deliveryNextAttemptAt)
+          vi.setSystemTime(row.deliveryNextAttemptAt);
+        await t.action(internal.notificationDelivery.send, { digestId });
+      };
+      const enabled = async (token: string) =>
+        (
+          await t.run((ctx) =>
+            ctx.db
+              .query("notificationDevices")
+              .withIndex("by_token", (q) => q.eq("token", token))
+              .unique(),
+          )
+        )?.enabled;
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn()
+          .mockResolvedValueOnce(
+            json([
+              { status: "ok", id: "ticket-a" },
+              { status: "ok", id: "ticket-b" },
+            ]),
+          )
+          .mockResolvedValueOnce(
+            json({
+              "ticket-a": {
+                status: "error",
+                details: { error: "DeviceNotRegistered" },
+              },
+            }),
+          )
+          .mockResolvedValueOnce(json({ "ticket-b": { status: "ok" } })),
+      );
+
+      await round();
+      if (signOut)
+        await t.mutation(api.notifications.unregisterInstallation, {
+          token: "token-a",
+          installSecret: "install-token-a",
+          registrationId: registrations.get("token-a")!,
+        });
+      await round();
+      expect(await enabled("token-a")).toBe(false);
+      await register("token-a");
+      await round();
+
+      expect(await digest()).toMatchObject({ deliveryStatus: "complete" });
+      expect(await enabled("token-a")).toBe(true);
+      expect(await enabled("token-b")).toBe(true);
+    },
+  );
 
   it("targets enabled devices when many disabled rows precede them", async () => {
     const { t, userId, digestId } = await seed([]);
