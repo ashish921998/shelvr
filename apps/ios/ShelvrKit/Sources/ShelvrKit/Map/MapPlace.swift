@@ -258,7 +258,7 @@ extension Backend {
   }
 
   public func currentSavedMapPlaces(within seconds: Double) async throws -> Fetched<[MapPlace]>? {
-    let read = Task {
+    try await withDeadline(seconds) { [self] in
       var held: Fetched<[MapPlace]>?
       do {
         for try await fetched in fetchedQuery("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self) {
@@ -270,12 +270,6 @@ extension Backend {
       }
       return held
     }
-    let timer = Task {
-      try? await Task.sleep(for: .seconds(seconds))
-      read.cancel()
-    }
-    defer { timer.cancel() }
-    return try await withTaskCancellationHandler { try await read.value } onCancel: { read.cancel() }
   }
 
   public func discover(in box: DiscoverBox) -> some AsyncSequence<AreaPlaces, any Error> {

@@ -347,6 +347,16 @@ public final class Backend {
     fetchedPublisher(name, with: args, as: type).values
   }
 
+  func withDeadline<T: Sendable>(_ seconds: Double, _ read: @escaping () async throws -> T) async throws -> T {
+    let work = Task { try await read() }
+    let timer = Task {
+      try? await Task.sleep(for: .seconds(seconds))
+      work.cancel()
+    }
+    defer { timer.cancel() }
+    return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+  }
+
   private func fetchedPublisher<T: Decodable>(_ name: String, with args: [String: ConvexEncodable?], as type: T.Type)
     -> AnyPublisher<Fetched<T>, any Error> {
     guard QueryCache.browsing.contains(name), let account = userID, let key = QueryCache.key(name, args: args) else {
