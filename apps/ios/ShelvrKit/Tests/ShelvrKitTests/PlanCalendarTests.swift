@@ -145,3 +145,9 @@ private func stop(_ lat: Double, _ lng: Double) -> EveningStop {
   #expect(PlanDay.span(from: nil, count: 2) == nil)
   #expect(PlanDay.span(from: "not a day", count: 2) == nil)
 }
+
+@Test func aTripListRangeSharesItsMonthAndYear() {
+  #expect(PlanDay.span(from: "2026-12-22", count: 2)?.compactText(locale: "en") == "Dec 22\u{2009}–\u{2009}23, 2026")
+  #expect(PlanDay.span(from: "2026-12-30", count: 3)?.compactText(locale: "en") == "Dec 30, 2026\u{2009}–\u{2009}Jan 1, 2027")
+  #expect(PlanDay.span(from: "2026-12-22", count: 1)?.compactText(locale: "en") == "Dec 22, 2026")
+}

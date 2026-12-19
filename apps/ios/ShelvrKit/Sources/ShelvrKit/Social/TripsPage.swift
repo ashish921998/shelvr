@@ -20,6 +20,18 @@ public struct TripsPage: Decodable {
   }
 }
 
+extension Array where Element == TripsPage.Trip {
+  public func nextTripFirst(today: PlanDay = .today()) -> [TripsPage.Trip] {
+    let upcoming = enumerated().compactMap { index, trip in
+      trip.days.flatMap { $0.upperBound >= today ? (index, $0.lowerBound) : nil }
+    }
+    guard let next = upcoming.min(by: { $0.1 < $1.1 })?.0 else { return self }
+    var list = self
+    list.insert(list.remove(at: next), at: 0)
+    return list
+  }
+}
+
 extension Backend {
   public func tripsPage(after cursor: String?, live: Bool = false) -> some AsyncSequence<TripsPage, any Error> {
     let options: [String: ConvexEncodable?] = ["numItems": 20.0, "cursor": cursor]

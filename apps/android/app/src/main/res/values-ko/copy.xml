@@ -1067,6 +1067,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">아직 여행이 없어요</string>
     <string name="tripPlanner_emptyBody" formatted="false">저장한 장소로 하루 단위 여행 일정을 만들어 보세요.</string>
     <string name="tripPlanner_tripTitle" formatted="false">%{city} 여행</string>
+    <string name="tripPlanner_noDates" formatted="false">날짜 미정</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start}~%{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">%{date}에 계획함</string>

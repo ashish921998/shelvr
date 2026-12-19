@@ -1118,6 +1118,7 @@
   "tripPlanner.emptyTitle": "Todavía no hay viajes",
   "tripPlanner.emptyBody": "Organiza tus lugares guardados en un itinerario día a día.",
   "tripPlanner.tripTitle": "Viaje a %{city}",
+  "tripPlanner.noDates": "Sin fechas todavía",
   "tripPlanner.dateRange": "%{start} – %{end}",
   "tripPlanner.lengthWithDates": "%{days} · %{dates}",
   "tripPlanner.plannedDate": "Planeado el %{date}",

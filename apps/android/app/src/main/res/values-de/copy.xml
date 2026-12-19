@@ -1094,6 +1094,7 @@
     <string name="tripPlanner_emptyTitle" formatted="false">Noch keine Reisen</string>
     <string name="tripPlanner_emptyBody" formatted="false">Mach aus gespeicherten Orten einen Reiseplan für jeden Tag.</string>
     <string name="tripPlanner_tripTitle" formatted="false">Reise nach %{city}</string>
+    <string name="tripPlanner_noDates" formatted="false">Noch keine Reisedaten</string>
     <string name="tripPlanner_dateRange" formatted="false">%{start} – %{end}</string>
     <string name="tripPlanner_lengthWithDates" formatted="false">%{days} · %{dates}</string>
     <string name="tripPlanner_plannedDate" formatted="false">Geplant am %{date}</string>

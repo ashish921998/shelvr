@@ -1118,6 +1118,7 @@
   "tripPlanner.emptyTitle": "Pas encore de voyage",
   "tripPlanner.emptyBody": "Créez un itinéraire jour par jour à partir de vos lieux enregistrés.",
   "tripPlanner.tripTitle": "Voyage à %{city}",
+  "tripPlanner.noDates": "Pas encore de dates",
   "tripPlanner.dateRange": "%{start} – %{end}",
   "tripPlanner.lengthWithDates": "%{days} · %{dates}",
   "tripPlanner.plannedDate": "Planifié le %{date}",
