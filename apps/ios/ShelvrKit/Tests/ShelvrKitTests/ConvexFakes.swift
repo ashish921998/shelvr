@@ -46,10 +46,10 @@ final class OfflineFFI: FakeFFI {
 
 @MainActor func offlineBackend(
   _ session: AuthSession = AuthSession(transport: FakeTransport([]), vault: MemoryVault()),
-  convexURL: String = "http://127.0.0.1:1", cache: QueryCache? = nil
+  convexURL: String = "http://127.0.0.1:1", cache: QueryCache? = nil, ffi: any MobileConvexClientProtocol = OfflineFFI()
 ) throws -> Backend {
   let environment = try AppEnvironment(variant: .development, convexURL: URL(string: convexURL)!)
-  let sdk = ConvexClientWithAuth(ffiClient: OfflineFFI(), authProvider: SessionAuthProvider(session: session))
+  let sdk = ConvexClientWithAuth(ffiClient: ffi, authProvider: SessionAuthProvider(session: session))
   guard let cache else { return Backend(environment: environment, session: session, sdk: sdk) }
   return Backend(environment: environment, session: session, sdk: sdk, cache: cache)
 }

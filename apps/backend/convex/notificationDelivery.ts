@@ -150,11 +150,7 @@ async function liveRecipients(
   stored: Recipient[] | undefined,
   include: (device: Doc<"notificationDevices">) => boolean = () => true,
 ): Promise<{ recipients: Recipient[]; registrations: Registration[] }> {
-  const { enabled, selected: devices } = await enabledDevices(
-    ctx,
-    userId,
-    include,
-  );
+  const devices = await enabledDevices(ctx, userId, include);
   const registrations = devices.map(
     ({ token, registrationId, nativeToken, nativeKind }) => ({
       token,
@@ -164,7 +160,6 @@ async function liveRecipients(
     }),
   );
   const tokens = new Set(devices.map((device) => device.token));
-  const ticketed = new Set(enabled.map((device) => device.token));
   const recipients = (
     stored ??
     devices.map((device) => ({
@@ -173,8 +168,7 @@ async function liveRecipients(
       state: "pending" as const,
     }))
   ).map((recipient): Recipient => {
-    const reachable = recipient.state === "receipt" ? ticketed : tokens;
-    if (awaitingOutcome(recipient) && !reachable.has(recipient.token)) {
+    if (recipient.state === "pending" && !tokens.has(recipient.token)) {
       return {
         token: recipient.token,
         locale: recipient.locale,

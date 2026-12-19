@@ -794,7 +794,7 @@ export const prepareSaveReminder = internalMutation({
       .take(2);
     const shelfReachable =
       preferences.weeklyShelfEnabled &&
-      (await enabledDevices(ctx, userId, showsWeeklyShelf)).selected.length > 0;
+      (await enabledDevices(ctx, userId, showsWeeklyShelf)).length > 0;
     const shelvesSent = digests
       .filter(
         (digest) =>
