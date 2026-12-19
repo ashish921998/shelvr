@@ -26,6 +26,7 @@ struct CityTripView: View {
   @State private var opened = false
   @State private var undoGeneration = 0
   @State private var hidden = false
+  @State private var undoUnannounced = false
   @State private var renaming = false
   @State private var changingStart: TripStartChange?
   @State private var newName = ""
@@ -202,6 +203,11 @@ struct CityTripView: View {
     .onDisappear { hidden = true; undo = nil }
     .onChange(of: undo.flatMap { trip?.day(of: $0.0) }) { _, day in
       if undo?.3.keeps(day) == false { undo = nil }
+    }
+    .onChange(of: undoShown) { _, shown in
+      guard shown, undoUnannounced else { return }
+      undoUnannounced = false
+      if voiceOver { AccessibilityNotification.Announcement(copy("common.undo")).post() }
     }
     .task(id: "\(undoGeneration):\(voiceOver || switchControl):\(undoShown)") {
       guard undoShown, let expiry = UndoWindow.expiry(after: 10, voiceOver: voiceOver, switchControl: switchControl) else { return }
@@ -519,6 +525,7 @@ struct CityTripView: View {
 
   private func offerUndo(_ id: String, _ position: TripPosition, to day: Int, shown: Int, kind: String, message: String, settled: String) {
     undoGeneration += 1
+    undoUnannounced = false
     var placement = TripUndoPlacement(day: day, from: position.day, shown: shown)
     guard !hidden, placement.offered(trip?.day(of: id)) else {
       undo = nil
@@ -526,7 +533,9 @@ struct CityTripView: View {
       return
     }
     undo = (id, position, kind, placement)
-    if voiceOver { AccessibilityNotification.Announcement(UndoWindow.announcement(message, copy: copy)).post() }
+    let visible = placement.shows(trip?.day(of: id))
+    undoUnannounced = !visible
+    if voiceOver { AccessibilityNotification.Announcement(visible ? UndoWindow.announcement(message, copy: copy) : message).post() }
   }
 
   private func move(_ stop: CityTrip.Stop, from: Int, day: Int, index: Int) {
