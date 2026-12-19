@@ -20,46 +20,96 @@ public struct CityVotes: Decodable, Sendable {
   public func isOpen(at date: Date) -> Bool { expiresAt > date.timeIntervalSince1970 * 1000 }
 
   public func sameSelection(_ selected: [CityPlace], among index: CityVoteIndex) -> Bool {
-    let matched = Set(places.compactMap { index.match($0) })
-    return matched.count == places.count && matched == Set(selected)
+    let selection = Set(selected)
+    guard selection.count == places.count, !CityVoteIndex.hasConflict(Array(selection)) else { return false }
+    let matched = resolve { index.candidates(for: $0).filter(selection.contains) }
+    return matched.count == selection.count
+  }
+
+  func resolve(candidates: (Place) -> [CityPlace]) -> [String: CityPlace] {
+    let options = places.map(candidates)
+    var owner = [CityPlace: Int]()
+    func assign(_ entry: Int, visited: inout Set<Int>) -> Bool {
+      guard visited.insert(entry).inserted else { return false }
+      for pin in options[entry] {
+        if let other = owner[pin], !assign(other, visited: &visited) { continue }
+        owner[pin] = entry
+        return true
+      }
+      return false
+    }
+    for entry in places.indices {
+      var visited = Set<Int>()
+      _ = assign(entry, visited: &visited)
+    }
+    var matched = [String: CityPlace]()
+    for (pin, entry) in owner { matched[places[entry].key] = pin }
+    return matched
   }
 }
 
-public struct CityVoteIndex: Sendable {
+public struct CityVoteIndex: Equatable, Sendable {
   private struct Key: Hashable, Sendable {
     let itemID: String
     let name: String
+
+    init(itemID: String, name: String) {
+      self.itemID = itemID
+      self.name = PlaceIdentity.key(name)
+    }
+
+    init(_ pin: CityPlace) {
+      self.init(itemID: pin.itemID, name: pin.name)
+    }
   }
 
   public let pins: [CityPlace]
   private var bySave: [Key: [CityPlace]] = [:]
-  private var byName: [String: [CityPlace]] = [:]
+  private var byAppleID: [String: CityPlace] = [:]
+
+  public init(saves: [LibrarySave]) {
+    var merged = [(Key, Int)]()
+    let places = CityPlace.pins(in: saves) { itemID, name, position in
+      merged.append((Key(itemID: itemID, name: name), position))
+    }
+    self.init(places)
+    for (key, position) in merged {
+      let pin = places[position]
+      if bySave[key]?.contains(pin) != true { bySave[key, default: []].append(pin) }
+    }
+  }
 
   public init(_ places: [CityPlace]) {
     var seen = Set<CityPlace>()
     pins = places.filter { seen.insert($0).inserted }
     for pin in pins {
-      let name = PlaceIdentity.key(pin.name)
-      bySave[Key(itemID: pin.itemID, name: name), default: []].append(pin)
-      byName[name, default: []].append(pin)
+      bySave[Key(pin), default: []].append(pin)
+      if let id = pin.appleID { byAppleID[id] = pin }
     }
   }
 
   public func pin(for place: CityVotes.Place) -> CityPlace? {
-    let key = Key(itemID: place.itemId, name: PlaceIdentity.key(place.name))
-    guard let matches = bySave[key], matches.count == 1 else { return nil }
-    return matches.first
+    let key = Key(itemID: place.itemId, name: place.name)
+    guard let matches = bySave[key], matches.count == 1, let pin = matches.first, Key(pin) == key else { return nil }
+    return pin
   }
 
-  func match(_ place: CityVotes.Place) -> CityPlace? {
-    if let exact = pin(for: place) { return exact }
-    guard let matches = byName[PlaceIdentity.key(place.name)], matches.count == 1 else { return nil }
-    return matches.first
+  public func refreshedPin(for pin: CityPlace) -> CityPlace? {
+    if let id = pin.appleID, let exact = byAppleID[id] { return exact }
+    guard let candidates = bySave[Key(pin)] else { return nil }
+    let matches = candidates.filter {
+      $0.lat == pin.lat && $0.lng == pin.lng && (pin.appleID == nil || $0.appleID == nil)
+    }
+    return matches.count == 1 ? matches.first : nil
+  }
+
+  func candidates(for place: CityVotes.Place) -> [CityPlace] {
+    bySave[Key(itemID: place.itemId, name: place.name)] ?? []
   }
 
   static func hasConflict(_ selected: [CityPlace]) -> Bool {
     var seen = Set<Key>()
-    return selected.contains { !seen.insert(Key(itemID: $0.itemID, name: PlaceIdentity.key($0.name))).inserted }
+    return selected.contains { !seen.insert(Key($0)).inserted }
   }
 }
 

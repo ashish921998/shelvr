@@ -37,6 +37,43 @@ import Testing
   #expect(pins.map(\.mapPlace.appleId) == ["jo", nil])
 }
 
+@Test func aBallotStillFindsItsOriginalSaveBehindANewerDuplicate() throws {
+  let data = Data("""
+    [{"_id":"new","_creationTime":3,"status":"ready","placePins":[
+      {"name":"Cafe","appleId":"a","lat":1,"lng":1},{"name":"Cafe","appleId":"b","lat":2,"lng":2}]},
+     {"_id":"old","_creationTime":2,"status":"ready","placePins":[{"name":"Café","appleId":"a","lat":1,"lng":1}]}]
+    """.utf8)
+  let saves = try JSONDecoder().decode([LibrarySave].self, from: data)
+  let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000,
+    places: [.init(key: "p0", name: "Café", itemId: "old", picks: 1, passes: 0)])
+  let index = CityVoteIndex(saves: saves)
+  let list = CityShortlist(index: index, votes: votes)
+  #expect(list.picks.map(\.appleID) == ["a"])
+  #expect(votes.sameSelection(list.picks, among: index))
+  #expect(!votes.sameSelection([index.pins[1]], among: index))
+  let deleted = CityVoteIndex(saves: saves.filter { $0.id != "old" })
+  #expect(index.pins == deleted.pins)
+  #expect(index != deleted)
+  #expect(!votes.sameSelection([index.pins[0]], among: deleted))
+}
+
+@Test func overlappingSavesRequireOneDistinctPickForEachBallotEntry() throws {
+  let data = Data("""
+    [{"_id":"b","_creationTime":3,"status":"ready","placePins":[{"name":"Café","appleId":"b","lat":2,"lng":2}]},
+     {"_id":"a","_creationTime":2,"status":"ready","placePins":[{"name":"Cafe","appleId":"a","lat":1,"lng":1}]},
+     {"_id":"guide","_creationTime":1,"status":"ready","placePins":[
+      {"name":"Cafe","appleId":"a","lat":1,"lng":1},{"name":"Café","appleId":"b","lat":2,"lng":2}]}]
+    """.utf8)
+  let index = CityVoteIndex(saves: try JSONDecoder().decode([LibrarySave].self, from: data))
+  let votes = CityVotes(token: "example", voters: 1, expiresAt: Date.distantFuture.timeIntervalSince1970 * 1000, places: [
+    .init(key: "p0", name: "Café", itemId: "guide", picks: 1, passes: 0),
+    .init(key: "p1", name: "Cafe", itemId: "a", picks: 1, passes: 0)
+  ])
+  let list = CityShortlist(index: index, votes: votes)
+  #expect(list.picks.count == 2)
+  #expect(votes.sameSelection(list.picks, among: index))
+}
+
 @Test func aPlaceSheetListsOnlySavesOfThatBranch() throws {
   let data = Data("""
     [{"_id":"same","_creationTime":0,"status":"ready","placePins":[{"name":"Starbucks","lat":41.39,"lng":2.17,"appleId":"a"}]},
@@ -93,7 +130,7 @@ import Testing
   let extra = CityPlace(itemID: "c", name: "Museum", lat: 1, lng: 1)
   #expect(!votes.sameSelection([exact, extra], among: CityVoteIndex([exact, extra])))
   #expect(votes.sameSelection([exact], among: CityVoteIndex([exact, extra])))
-  #expect(votes.sameSelection([replacement], among: CityVoteIndex([replacement])))
+  #expect(!votes.sameSelection([replacement], among: CityVoteIndex([replacement])))
   #expect(!votes.sameSelection([replacement], among: CityVoteIndex([exact, replacement])))
   #expect(votes.isOpen(at: Date(timeIntervalSince1970: 0.9)))
   #expect(!votes.isOpen(at: Date(timeIntervalSince1970: 1)))

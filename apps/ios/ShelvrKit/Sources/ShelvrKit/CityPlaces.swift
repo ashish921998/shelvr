@@ -17,6 +17,10 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
   }
 
   public static func pins(in saves: [LibrarySave]) -> [Self] {
+    pins(in: saves, onMerge: { _, _, _ in })
+  }
+
+  static func pins(in saves: [LibrarySave], onMerge: (String, String, Int) -> Void) -> [Self] {
     var kept = [Self]()
     var byName = [String: [Int]]()
     var byApple = [String: Int]()
@@ -26,6 +30,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
         let key = PlaceIdentity.key(place.name)
         if let id = place.appleId, let index = byApple[id] {
           if !(byName[key] ?? []).contains(index) { byName[key, default: []].append(index) }
+          onMerge(save.id, place.name, index)
           continue
         }
         if let index = byName[key]?.first(where: { index in
@@ -34,6 +39,7 @@ public struct CityPlace: Decodable, Identifiable, Hashable, Sendable {
             && PlaceIdentity.km(lat, lng, old.lat, old.lng) <= 0.3
         }) {
           if let id = place.appleId { kept[index].appleID = id; byApple[id] = index }
+          onMerge(save.id, place.name, index)
           continue
         }
         if let id = place.appleId { byApple[id] = kept.count }

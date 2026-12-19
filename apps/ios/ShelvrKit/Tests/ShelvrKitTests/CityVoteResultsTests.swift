@@ -29,6 +29,16 @@ struct CityVoteResultsTests {
     #expect(results(2, [(2, 0)]).remaining.isEmpty)
   }
 
+  @Test func twoBranchesCannotStandInForTwoDifferentBallotEntries() {
+    let votes = results(2, [(2, 0), (1, 1)])
+    let first = CityPlace(itemID: "save", name: "Place 0", lat: 0, lng: 0)
+    let branch = CityPlace(itemID: "save", name: "Place 0", lat: 1, lng: 1)
+    let second = CityPlace(itemID: "save", name: "Place 1", lat: 2, lng: 2)
+    let index = CityVoteIndex([first, branch, second])
+    #expect(!votes.sameSelection([first, branch], among: index))
+    #expect(votes.sameSelection([second, branch], among: index))
+  }
+
   @Test func photosMatchBothTheSaveAndThePlace() {
     let votes = results(3, [(3, 0)])
     let other = CityPlace(itemID: "other", name: "Place 0", lat: 0, lng: 0)
@@ -38,6 +48,9 @@ struct CityVoteResultsTests {
     #expect(CityVoteIndex([other, sameSave, match]).pin(for: votes.places[0]) == match)
     let branch = CityPlace(itemID: "save", name: "Place 0", lat: 1, lng: 1)
     #expect(CityVoteIndex([match, branch]).pin(for: votes.places[0]) == nil)
-    #expect(!votes.sameSelection([branch], among: CityVoteIndex([match, branch])))
+    let index = CityVoteIndex([match, branch])
+    #expect(votes.sameSelection([branch], among: index))
+    #expect(votes.sameSelection([match], among: index))
+    #expect(!votes.sameSelection([match, branch], among: index))
   }
 }
