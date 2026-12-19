@@ -34,9 +34,9 @@ describe("save telemetry delivery", () => {
       userId,
       itemType: "note" as const,
       savedAt: 1000,
-      sessionId: "save-session",
+      sessionId: "0193f1c2-5d6e-7a8b-9c0d-1e2f3a4b5c6d",
       saveSource: "share_extension" as const,
-      operationId: "share:session-1:0",
+      operationId: "share:7c9e6679-7425-40de-944b-e07fc1f90ae7:0",
     };
     await t.action(internal.analytics.captureSave, args);
     const jobs = await t.run((ctx) =>
@@ -55,9 +55,13 @@ describe("save telemetry delivery", () => {
       eventId: firstBody.uuid,
     });
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual(firstBody);
-    expect(firstBody.properties.save_session_id).toBe("save-session");
+    expect(firstBody.properties.save_session_id).toBe(
+      "0193f1c2-5d6e-7a8b-9c0d-1e2f3a4b5c6d",
+    );
     expect(firstBody.properties.save_source).toBe("share_extension");
-    expect(firstBody.properties.operation_id).toBe("share:session-1:0");
+    expect(firstBody.properties.operation_id).toBe(
+      "share:7c9e6679-7425-40de-944b-e07fc1f90ae7:0",
+    );
     expect(firstBody.properties.environment).toBe("development");
   });
 
