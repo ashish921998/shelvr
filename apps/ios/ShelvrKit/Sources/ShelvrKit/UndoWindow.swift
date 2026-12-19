@@ -24,6 +24,11 @@ public struct TripUndoPlacement: Equatable, Sendable {
 
   public func shows(_ now: Int?) -> Bool { now == day }
 
+  public mutating func offered(_ now: Int?) -> Bool {
+    if now == day, now == shown, from != day { return true }
+    return keeps(now)
+  }
+
   public mutating func keeps(_ now: Int?) -> Bool {
     if now == day { landed = true }
     return now == day || (!landed && (now == nil || now == from || now == shown))

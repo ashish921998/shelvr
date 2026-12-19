@@ -43,3 +43,17 @@ import Testing
   let leaving = placement.keeps(1)
   #expect(stale && landing && !leaving)
 }
+
+@Test func aSameDayUndoOnAStaleScreenWaitsForTheServerBeforeLanding() {
+  var stale = TripUndoPlacement(day: 1, from: 3, shown: 1)
+  let offered = stale.offered(1)
+  let otherDevice = stale.keeps(3)
+  let landing = stale.keeps(1)
+  let leaving = stale.keeps(3)
+  #expect(offered && otherDevice && landing && !leaving)
+
+  var current = TripUndoPlacement(day: 1, from: 1, shown: 1)
+  let reordered = current.offered(1)
+  let removedElsewhere = current.keeps(nil)
+  #expect(reordered && !removedElsewhere)
+}
