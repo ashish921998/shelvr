@@ -1,52 +1,891 @@
-# Places: one shared catalog
+# Places: one global catalog
 
-Decided on 2026-11-20. Built in phases; phase 1 is PR #789.
+This is the authoritative design for Shelvr's places: the shared catalog, a person's private links to
+it, and the order in which they are built. The [save migration plan](../plans/save-venue-migration.md)
+covers only how existing saves get linked, and it follows this design.
+
+Status, 20 December 2026: a revision of the design decided on 2026-11-20. What is built is listed
+under [Today](#today). Everything under [Proposed schema](#proposed-schema) is a proposal for
+review: `schema.ts` does not have it yet, and no phase after Phase 1 has started.
 
 ## Goal
 
-Every real venue is stored once. Every feature that shows, counts or plans a place points at that
-row instead of copying a name and a point. The design holds at any number of people and places: no
-row is written by every save that names it, and no query reads every place.
+Every verified public venue has one Shelvr identity: its `places` row. Every feature that shows,
+counts, ranks or plans a place points at that row instead of copying a name and a point. Each person
+benefits from the shared catalog, and their saves, notes, wording, corrections and private points stay
+theirs.
+
+The catalog must eventually power these features without another large migration:
+
+- Discovery: a map of places worth going to, Shelvr Picks, popular, trending and hidden-gem lists,
+  and nearby suggestions.
+- A full page for each place: descriptions, photos, hours, booking, and what it is good for.
+- Links from saves: places read from Instagram, TikTok and other saves point at catalog rows.
+- Date and trip plans that work with no personal saves at all.
+- Editorial guides and public city pages.
+- An internal dashboard to curate places by hand and import them in bulk.
+- Later, published tips and reviews, and creator recommendations.
+
+The design holds at any number of people and places: no row is written by every save that names it,
+no query reads every place, and no map pin loads a description, a photo gallery or a review.
+
+## Reference product: Corner
+
+The 2026-12-20 revision set out to study six public Corner pages: one guide, three place pages, the
+guide index and the Milan "popular" chart. **None of them were observed.** Every automated request
+met a Vercel bot check (HTTP 429), and opening them in a browser was not permitted in this session.
+This section is therefore written from the list of things to examine, and every statement in it is
+an assumption to check against the real pages before Phase 8.
+
+| What to examine                                           | Assumed behaviour (not observed)                        | Where this design covers it                              |
+| --------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
+| One page per venue, with an opaque id such as `p6J88KyL…` | Each branch of a business has its own page and id       | `places` row per branch; `brandKey` groups branches      |
+| Neighbourhood, category, cuisine, price, hours, booking   | Shown as structured facts on the page                   | `places` and `placeDetails`                              |
+| Vibes, best occasions, typical crowd, insider tips        | A mix of chips (structured) and short written text      | Chips in `placeDetails`, text in `placeTexts`            |
+| Photo gallery                                             | Several photos per place with some attribution          | `placeMedia`, with rights and moderation on every row    |
+| Community saves                                           | A count, and possibly faces of people who saved it      | `placeStats`, bucketed counts only; no faces (see below) |
+| Editorial guides by city and occasion                     | A titled list with a blurb per place, under a city path | `guides` and `guidePlaces`                               |
+| Popular, trending and hidden-gem charts per city          | Ranked lists over a recent time window                  | `placeStats` scores, read by `cityKey`                   |
+
+Two choices differ from what a social product would do, on purpose. Shelvr shows no list of who
+saved a place, because saves are private and the app has no profiles (see
+[Community statistics](#community-statistics)). And no text is copied from Corner or any other
+product: our descriptions are written by us, by a reviewed AI draft from public sources, or by a
+person who chose to publish them.
 
 ## Today
 
-- A save keeps its places on its own document: `items.places` (names), `items.placePins` (name,
-  point, city, Apple id, category, cuisine), `items.placeLocations` and `items.placeCuisines`.
-- `tripStops`, `sharedListPlaces`, `placeVisits`, `placeRemovals` and place corrections copy a name
-  and a point into their own rows, and match places by a normalized name.
-- The Map reads the person's newest ready saves, at most 1,000 saves or 4 MB of save documents
-  (`rawReadySavesNewestFirst` in `convex/items.ts`). Past that, older saves' places drop off the Map,
-  Home and city pages. A link save can hold about 100k characters of page text.
-- `places` holds the places we pick by hand for Discover (`convex/places.ts`).
+What exists on `main` on 20 December 2026:
 
-## Tables
-
-| Table                                                           | One row per                               | Holds                                                                                                                                                                    | Written by                                                                     |
-| --------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| `places`                                                        | real venue that anyone saved or we picked | provider ids (Apple now, others later), a copy of the provider's name, point, city and category, our "picked by hand" mark, sources, reviewed cuisine, kind and features | a save (only to add a missing venue), the imports, the refresh job, moderation |
-| `savedPlaces`                                                   | place that a save names                   | a link to `places` when matched, the save's own name for the place, its city, the model's category and cuisine, and a point only when unmatched or corrected             | the save pipeline and corrections                                              |
-| `placeStats`                                                    | venue                                     | how many people saved it                                                                                                                                                 | a scheduled job                                                                |
-| `placeVisits`, `placeRemovals`, `tripStops`, `sharedListPlaces` | as today                                  | as today, plus a link to `places`                                                                                                                                        | as today                                                                       |
-
-`savedPlaces` replaces `items.placePins`, `items.places`, `items.placeLocations` and
-`items.placeCuisines`. A matched row reads its point from `places`, so each fact has one owner and no
-save keeps a permanent copy of a provider's point. A person's correction is the one exception: a matched
-row with a corrected point keeps that point, and it wins over the one in `places`. A place the provider cannot match has a
-`savedPlaces` row with no link and its own point.
+- **A save keeps its places on its own document**: `items.places` (names), `items.placePins`
+  (name, point, city, Apple id, category, cuisine), `items.placeLocations` and `items.placeCuisines`.
+  `savePlaces` holds one lightweight copy per ready save for the map, city pages and planners
+  (`model/savePlaces.ts:writeSavePlace`).
+- **`places` holds two kinds of venue**, told apart by `status`:
+  - `live`: hand-picked Discover places with an Apple id, shown on everyone's Map through the
+    geospatial index (`places:inArea`), filled by `places:addByName`,
+    `placesImport:importGoogleMapsList` and `places:store`.
+  - `catalog`: open-data venues imported from Overture for search only (`places:storeCatalog`),
+    returned by `places:searchCatalog` and never shown as Discover pins.
+  - `hidden`: a Discover place taken off the Map. Hiding never removes a place from a person's own
+    Map.
+- **The `places` fields** are `name`, `searchName` (folded for search), `city`, `lat`, `lng`,
+  `appleId`, `overtureId`, `source` (`overture`), `category` (Apple's), `cuisine`, `kind`, `features`
+  (four values), `sources` (up to three URLs), `status` and `addedAt`. Its indexes are `by_status`,
+  `by_apple_id`, `by_overture_id` and `by_city_and_name_and_lat`, and two search indexes.
+- **`tripStops`, `sharedListPlaces`, `placeVisits`, `placeRemovals`, `savedDatePlans.stops` and
+  `planShares.places`** copy a name and a point into their own rows, and match places by a
+  normalized name.
+- **No link** exists between a save and a `places` row. Phase 1 (PR #1249) adds a read-only preview
+  of those links and writes nothing.
 
 ## Rules
 
-1. A shared row never holds one person's input. A save's wording, a list's coordinates, a
-   correction and the model's guesses live on that person's `savedPlaces` row.
-2. A provider id is a permanent key. A provider's name, point and category are a copy that we
-   refresh.
-3. A save adds a `places` row only when the venue is missing. It never edits an existing row.
-4. Being in `places` shows nothing to anyone. Discover shows rows that we picked by hand, and later
-   rows that at least a minimum number of people saved.
-5. Every query is bounded: by person, by save, by place or by map area.
-6. Hiding a `places` row hides it from Discover only, never from a person's own Map.
-7. Account deletion removes the person's `savedPlaces`, visits and removals. `places` rows hold no
-   personal data and stay. Every `savedPlaces` write checks `liveOwner` in the mutation that writes.
+These rules bind every phase. A change that breaks one needs its own decision.
+
+1. **A shared row never holds one person's input.** A save's wording, a list's points, a correction,
+   a note and the model's guesses from a save live on that person's private rows. Save content never
+   enriches the public catalog, even with AI permission.
+2. **Shelvr's id is the identity.** A `places` `_id` never changes. A provider id is an optional,
+   replaceable reference to it, held in `placeProviderRefs`. A provider's name, point and category are
+   a copy that we refresh, under that provider's terms.
+3. **A save never edits a shared row.** In Phase 5 a save links to an existing row or stays
+   unresolved. New public venues come only from a reviewed import or an editor.
+4. **Being in `places` shows nothing to anyone.** `status` decides what Discover and search show,
+   and `pickedAt` what Shelvr Picks shows. Counts show only above a minimum.
+5. **Every query is bounded**: by person, by save, by place, by city or by map area.
+6. **Hiding a `places` row hides it from Discover and search only**, never from a person's own Map.
+7. **Account deletion removes everything a person owns**: links, visits, removals, published reviews
+   and contributed photos. `places` rows hold no personal data and stay. Every write for a person
+   checks `liveOwner` in the mutation that writes.
+8. **Unknown stays unknown.** An optional field that is absent means we do not know. A boolean is
+   written only when the answer is known, so `outdoor: false` means "no outdoor seating", never "not
+   checked".
+9. **An editor's decision wins.** A field group an editor set is locked, and no import, refresh or
+   AI pass writes it again. A person's correction wins on their own link and never reaches the
+   shared row.
+
+## Entities and relationships
+
+Each table has one job, and each ships in the first phase that writes it. The split follows one
+Convex fact: a query reads whole documents, and a patch re-runs every query that read the patched
+document. So the row that map pins read stays small and changes rarely, and the heavy or busy parts
+live beside it.
+
+| Table               | One row per                                      | Public?              | Ships in | Why it is separate                                                             |
+| ------------------- | ------------------------------------------------ | -------------------- | -------- | ------------------------------------------------------------------------------ |
+| `places`            | venue (one per physical branch)                  | when `status` allows | exists   | The map projection: small, read hundreds at a time                             |
+| `placeProviderRefs` | (venue, provider id)                             | no                   | 2        | Several ids per provider, merges, history, new providers with no schema change |
+| `placeFieldSources` | (venue, field group)                             | no                   | 3        | Provenance and refresh dates without a copy per field                          |
+| `placeMatchReviews` | identity question for a person to decide         | no                   | 3        | Ambiguous matches wait for an editor instead of guessing                       |
+| `placeDetails`      | venue                                            | yes                  | 3        | Structured facts for the place page and ranking; too heavy for pins            |
+| `placeTexts`        | (venue, language)                                | yes, once reviewed   | 4        | Written descriptions, one row per language                                     |
+| `placeMedia`        | photo or video of a venue                        | yes, once approved   | 4        | A gallery per place, with rights and moderation on each item                   |
+| `savePlaceLinks`    | place on a person's save                         | no                   | 5        | The private relationship; designed in Phase 1                                  |
+| `placeStatsQueue`   | change to recount                                | no                   | 7        | Append-only, so a save never contends on a popular row                         |
+| `placeStats`        | venue with enough savers                         | bucketed only        | 7        | Written by one job, read by charts                                             |
+| `guides`            | editorial guide, per language                    | yes, once published  | 10       | Reusable lists by city and occasion                                            |
+| `guidePlaces`       | place in a guide                                 | with its guide       | 10       | The same venue in many guides, with a blurb per guide                          |
+| `placeReviews`      | tip, review or recommendation a person published | yes, once approved   | 10       | Explicitly published content, never derived from saves                         |
+
+Tables and fields considered and not added: a separate `brands` table (a `brandKey` string
+groups branches until a brand needs its own page), a `tags` field (search reads the labels of the
+type, features, vibes and cuisines instead), a per-field provenance copy (one `placeFieldSources` row
+per field group instead), and star ratings (see `placeReviews`).
+
+```mermaid
+erDiagram
+    users ||--o{ items : owns
+    items ||--o{ savePlaceLinks : "names places"
+    users ||--o{ savePlaceLinks : owns
+    places |o--o{ savePlaceLinks : "matched by"
+    places ||--o{ placeProviderRefs : "known to providers as"
+    places ||--o| placeDetails : "described by"
+    places ||--o{ placeTexts : "written up in"
+    places ||--o{ placeMedia : "shown by"
+    places ||--o{ placeFieldSources : "sourced from"
+    places ||--o| placeStats : "counted in"
+    places ||--o{ placeStatsQueue : "recount requested"
+    places ||--o{ guidePlaces : "listed in"
+    guides ||--o{ guidePlaces : contains
+    placeMedia |o--o{ guides : "covers"
+    places ||--o{ placeReviews : "reviewed in"
+    users ||--o{ placeReviews : writes
+    users |o--o{ placeMedia : contributes
+    places |o--o{ placeVisits : "visited as"
+    places |o--o{ placeMatchReviews : "questioned in"
+```
+
+Private tables are on the left of each relationship that starts at `users` or `items`. No arrow
+runs from a public table back to a private one: a public row never names a save, a link or a person,
+except `placeReviews.userId` and `placeMedia.contributorId`, which a person chose to publish.
+
+## Proposed schema
+
+This is the target shape. Each table is added, in full or in part, by the phase named above. Every
+new field on `places` is `v.optional`, because existing rows lack it. Vocabularies that will grow
+(types, vibes, occasions, dietary needs) are plain strings checked by lists in code, so a new value
+never fails a deploy (see "A table field is a one-way door" in `CLAUDE.md`). Closed unions are kept
+only for small sets whose meaning is fixed.
+
+```ts
+// Shared shapes. Lists of allowed strings live in code (model/placeVocab.ts, Phase 3).
+const providerValidator = v.union(
+  v.literal("apple"),
+  v.literal("overture"),
+  v.literal("google"),
+  v.literal("foursquare"),
+);
+const sourceValidator = v.union(
+  v.literal("editor"), // a person at Shelvr, through the dashboard
+  v.literal("official"), // the venue's own website or account
+  v.literal("overture"),
+  v.literal("foursquare"),
+  v.literal("apple"), // temporary: see "Provider data"
+  v.literal("ai_draft"), // a model reading public sources; never shown unreviewed
+  v.literal("community"), // something a person chose to publish
+);
+const timeRangeValidator = v.object({
+  opens: v.number(), // minutes after local midnight, 0 to 1,439
+  closes: v.number(), // may pass 1,440 for a range that ends after midnight
+});
+
+// places: the existing table. Existing fields keep their validators and meaning,
+// except `features`, which widens from a closed union to strings (Phase 2).
+places: defineTable({
+  // existing
+  name: v.string(),
+  searchName: v.optional(v.string()),
+  city: v.string(),
+  lat: v.number(),
+  lng: v.number(),
+  appleId: v.optional(v.string()), // mirror of the active Apple ref
+  overtureId: v.optional(v.string()), // mirror of the active Overture ref
+  source: v.optional(v.literal("overture")),
+  category: v.optional(v.string()), // Apple's point-of-interest category
+  cuisine: v.optional(cuisineValidator), // primary cuisine; drives today's emoji
+  kind: v.optional(placeKindValidator),
+  features: v.optional(v.array(v.string())), // was v.array(placeFeatureValidator)
+  sources: v.optional(v.array(v.object({ url: v.string() }))),
+  status: v.union(v.literal("live"), v.literal("hidden"), v.literal("catalog")),
+  addedAt: v.number(), // the created timestamp
+
+  // identity (Phase 2)
+  slug: v.optional(v.string()), // set at first publication, never reused
+  aliases: v.optional(v.array(v.string())), // public alternative names, at most 10
+  brandKey: v.optional(v.string()), // folded brand name shared by branches
+  mergedInto: v.optional(v.id("places")), // set on the losing row of a merge
+
+  // location (Phase 2 fields, filled from Phase 3)
+  address: v.optional(v.string()), // street and number, public venues only
+  neighborhood: v.optional(v.string()),
+  region: v.optional(v.string()), // state, province or region
+  countryCode: v.optional(v.string()), // ISO 3166-1 alpha-2
+  postalCode: v.optional(v.string()),
+  timezone: v.optional(v.string()), // IANA, such as "Europe/Lisbon"
+  cityKey: v.optional(v.string()), // "lisbon:pt": placeKey(city) and country
+
+  // classification (Phase 2 fields, filled from Phase 3)
+  type: v.optional(v.string()), // ours: an Overture taxonomy id
+  sourceType: v.optional(v.string()), // Overture's type, refreshed
+  cuisines: v.optional(v.array(v.string())), // every cuisine, `cuisine` first
+  emoji: v.optional(v.string()), // an editor's override; otherwise derived from type
+  priceLevel: v.optional(v.number()), // 1 to 4
+
+  // lifecycle (Phase 2)
+  verification: v.optional(v.union(v.literal("matched"), v.literal("editor"))),
+  verifiedAt: v.optional(v.number()),
+  operatingStatus: v.optional(
+    v.union(
+      v.literal("open"),
+      v.literal("temporarily_closed"),
+      v.literal("closed"),
+    ),
+  ),
+  pickedAt: v.optional(v.number()), // a Shelvr Pick since this time
+  updatedAt: v.optional(v.number()),
+})
+  // existing indexes stay
+  .index("by_status", ["status"])
+  .index("by_apple_id", ["appleId"])
+  .index("by_overture_id", ["overtureId"])
+  .index("by_city_and_name_and_lat", ["city", "name", "lat"])
+  // new (Phase 2), declared staged because the table is not empty
+  .index("by_slug", ["slug"])
+  .index("by_city_key_and_type", ["cityKey", "type"])
+  .index("by_city_key_and_picked_at", ["cityKey", "pickedAt"])
+  .index("by_brand_key", ["brandKey"])
+  .searchIndex("search_name", {
+    searchField: "name",
+    filterFields: ["status", "searchName"],
+  })
+  .searchIndex("search_folded_name", {
+    searchField: "searchName",
+    filterFields: ["status", "cityKey"], // cityKey added in Phase 2
+  }),
+
+placeProviderRefs: defineTable({
+  placeId: v.id("places"),
+  provider: providerValidator,
+  ref: v.string(), // the provider's id, exactly as the provider gives it
+  state: v.union(v.literal("active"), v.literal("retired")),
+  matchedBy: v.union(
+    v.literal("import"), // came with the imported record
+    v.literal("checked_search"), // one candidate passed the name and distance check
+    v.literal("editor"),
+  ),
+  matchedAt: v.number(),
+  checkedAt: v.optional(v.number()), // last time the ref was confirmed
+})
+  .index("by_provider_and_ref", ["provider", "ref"])
+  .index("by_place_and_provider", ["placeId", "provider"]),
+
+placeFieldSources: defineTable({
+  placeId: v.id("places"),
+  field: v.string(), // a field group: "identity", "point", "address", "type", "hours", ...
+  source: sourceValidator,
+  sourceUrl: v.optional(v.string()), // public page the value came from
+  confidence: v.optional(v.number()), // 0 to 1, for model and fuzzy sources only
+  observedAt: v.number(),
+  refreshAt: v.optional(v.number()), // when to read the source again
+  expiresAt: v.optional(v.number()), // when the value must be deleted (provider terms)
+  locked: v.optional(v.literal(true)), // an editor's decision: never overwritten
+})
+  .index("by_place_and_field", ["placeId", "field"])
+  .index("by_refresh_at", ["refreshAt"])
+  .index("by_expires_at", ["expiresAt"]),
+
+placeMatchReviews: defineTable({
+  reason: v.union(
+    v.literal("ambiguous_match"),
+    v.literal("provider_conflict"), // a ref already belongs to another place
+    v.literal("possible_duplicate"),
+    v.literal("value_conflict"), // two sources of equal rank disagree
+  ),
+  placeIds: v.array(v.id("places")), // at most 5
+  provider: v.optional(providerValidator),
+  ref: v.optional(v.string()),
+  field: v.optional(v.string()),
+  status: v.union(v.literal("open"), v.literal("resolved"), v.literal("dismissed")),
+  createdAt: v.number(),
+  resolvedAt: v.optional(v.number()),
+}).index("by_status_and_created_at", ["status", "createdAt"]),
+
+placeDetails: defineTable({
+  placeId: v.id("places"),
+  // recommendation attributes: words from lists in code
+  vibes: v.optional(v.array(v.string())), // "cozy", "romantic", "buzzy", "minimal"
+  occasions: v.optional(v.array(v.string())), // "date_night", "first_date", "brunch", "celebration"
+  groups: v.optional(v.array(v.string())), // "solo", "couple", "friends", "family", "large_group"
+  dayparts: v.optional(v.array(v.string())), // "morning", "lunch", "afternoon", "evening", "late_night"
+  seasons: v.optional(v.array(v.string())), // "spring", "summer", "autumn", "winter"
+  visitMinutes: v.optional(v.object({ min: v.number(), max: v.number() })),
+  noise: v.optional(
+    v.union(v.literal("quiet"), v.literal("moderate"), v.literal("lively"), v.literal("loud")),
+  ),
+  seating: v.optional(
+    v.object({ indoor: v.optional(v.boolean()), outdoor: v.optional(v.boolean()) }),
+  ),
+  accessibility: v.optional(
+    v.object({
+      stepFreeEntrance: v.optional(v.boolean()),
+      accessibleRestroom: v.optional(v.boolean()),
+      accessibleSeating: v.optional(v.boolean()),
+    }),
+  ),
+  dietary: v.optional(v.array(v.string())), // "vegetarian", "vegan", "halal", "gluten_free"
+  reservations: v.optional(
+    v.union(
+      v.literal("required"),
+      v.literal("recommended"),
+      v.literal("accepted"),
+      v.literal("not_taken"),
+    ),
+  ),
+  walkIns: v.optional(v.boolean()),
+  dressCode: v.optional(
+    v.union(v.literal("casual"), v.literal("smart_casual"), v.literal("formal")),
+  ),
+  costPerPerson: v.optional(
+    v.object({ min: v.number(), max: v.number(), currency: v.string() }), // ISO 4217
+  ),
+  // contact and booking
+  website: v.optional(v.string()),
+  instagram: v.optional(v.string()), // handle, no URL
+  tiktok: v.optional(v.string()), // handle, no URL
+  phone: v.optional(v.string()), // E.164
+  menuUrl: v.optional(v.string()),
+  booking: v.optional(v.object({ url: v.string(), provider: v.optional(v.string()) })),
+  // hours, in the place's timezone
+  hours: v.optional(
+    v.object({
+      weekly: v.array(
+        v.object({ day: v.number(), ranges: v.array(timeRangeValidator) }), // day 1 = Monday
+      ),
+      exceptions: v.optional(
+        v.array(
+          v.object({
+            date: v.string(), // YYYY-MM-DD
+            ranges: v.array(timeRangeValidator), // empty = closed that day
+            note: v.optional(v.string()),
+          }),
+        ),
+      ),
+      verifiedAt: v.number(),
+    }),
+  ),
+  updatedAt: v.number(),
+}).index("by_place", ["placeId"]),
+
+placeTexts: defineTable({
+  placeId: v.id("places"),
+  locale: v.string(), // a locale from locales/localization.config.json
+  summary: v.optional(v.string()), // one line, at most 160 characters
+  description: v.optional(v.string()), // at most 1,200 characters
+  vibe: v.optional(v.string()),
+  crowd: v.optional(v.string()),
+  bestFor: v.optional(v.string()),
+  tips: v.optional(v.array(v.string())), // at most 5
+  source: sourceValidator, // "editor", "ai_draft" or "official"
+  reviewedAt: v.optional(v.number()), // absent: never shown
+  updatedAt: v.number(),
+}).index("by_place_and_locale", ["placeId", "locale"]),
+
+placeMedia: defineTable({
+  placeId: v.id("places"),
+  type: v.union(v.literal("photo"), v.literal("video")),
+  storageId: v.optional(v.id("_storage")), // our copy, when the rights allow one
+  url: v.optional(v.string()), // a permitted external file, when they do not
+  width: v.number(),
+  height: v.number(),
+  role: v.union(v.literal("cover"), v.literal("gallery")),
+  order: v.number(),
+  source: sourceValidator,
+  rights: v.union(
+    v.literal("owned"), // taken or commissioned by Shelvr
+    v.literal("licensed"), // under a written licence
+    v.literal("open_licence"), // such as CC BY 4.0; see attribution
+    v.literal("contributor"), // a person uploaded it and granted us a licence
+    v.literal("official"), // supplied by the venue for this use
+  ),
+  licence: v.optional(v.string()), // "CC-BY-4.0", a contract reference, ...
+  attribution: v.optional(v.object({ text: v.string(), url: v.optional(v.string()) })),
+  contributorId: v.optional(v.id("users")),
+  moderation: v.union(v.literal("pending"), v.literal("approved"), v.literal("rejected")),
+  verifiedAt: v.optional(v.number()),
+  expiresAt: v.optional(v.number()), // a licence end or a refresh deadline
+  addedAt: v.number(),
+})
+  .index("by_place_and_moderation_and_order", ["placeId", "moderation", "order"])
+  .index("by_contributor", ["contributorId"])
+  .index("by_expires_at", ["expiresAt"]),
+
+// Phase 1 design, adjusted (see the migration plan).
+savePlaceLinks: defineTable({
+  userId: v.id("users"),
+  itemId: v.id("items"),
+  savedAt: v.number(),
+  key: v.string(),
+  order: v.number(),
+  name: v.string(),
+  aliases: v.optional(v.array(v.string())),
+  pinName: v.optional(v.string()),
+  city: v.optional(v.string()),
+  point: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+  appleId: v.optional(v.string()),
+  category: v.optional(v.string()), // the pin's, for today's readers
+  cuisine: v.optional(cuisineValidator), // the pin's, for today's readers
+  corrected: v.boolean(),
+  sources: v.array(
+    v.object({
+      kind: v.union(v.literal("name"), v.literal("pin"), v.literal("intent")),
+      index: v.number(),
+    }),
+  ),
+  placeId: v.optional(v.id("places")),
+  resolution: v.union(
+    v.literal("matched"),
+    v.literal("candidate"),
+    v.literal("ambiguous"),
+    v.literal("missing_id"),
+    v.literal("name_only"),
+    v.literal("excluded"),
+  ),
+  reason: v.optional(v.string()), // "save_conflict", "excluded_address", ...
+  resolvedAt: v.number(),
+})
+  .index("by_item_and_key", ["itemId", "key"])
+  .index("by_user_and_saved_at", ["userId", "savedAt"])
+  .index("by_place_and_user", ["placeId", "userId"]),
+
+placeStatsQueue: defineTable({ placeId: v.id("places") }),
+
+placeStats: defineTable({
+  placeId: v.id("places"),
+  cityKey: v.string(), // copied so a chart reads one index
+  savers: v.number(), // distinct live accounts with a matched link
+  saveRefs: v.number(), // matched links, repeats included
+  visitors: v.number(), // distinct accounts that marked "We went"
+  savers7d: v.number(), // accounts whose first link is at most 7 days old
+  savers30d: v.number(),
+  visits7d: v.number(),
+  visits30d: v.number(),
+  popularity: v.number(),
+  trending: v.number(),
+  computedAt: v.number(),
+})
+  .index("by_place", ["placeId"])
+  .index("by_city_key_and_popularity", ["cityKey", "popularity"])
+  .index("by_city_key_and_trending", ["cityKey", "trending"]),
+
+placeReviews: defineTable({
+  placeId: v.id("places"),
+  userId: v.id("users"),
+  kind: v.union(v.literal("tip"), v.literal("review"), v.literal("recommendation")),
+  body: v.string(), // at most 2,000 characters
+  reaction: v.optional(
+    v.union(v.literal("loved"), v.literal("liked"), v.literal("not_for_me")),
+  ),
+  visitedOn: v.optional(v.string()), // YYYY-MM
+  occasion: v.optional(v.string()),
+  group: v.optional(v.string()),
+  locale: v.string(),
+  visibility: v.union(v.literal("public"), v.literal("friends")),
+  moderation: v.union(
+    v.literal("pending"),
+    v.literal("approved"),
+    v.literal("rejected"),
+    v.literal("removed"),
+  ),
+  createdAt: v.number(),
+  updatedAt: v.number(),
+})
+  .index("by_place_and_moderation_and_created_at", ["placeId", "moderation", "createdAt"])
+  .index("by_user_and_place", ["userId", "placeId"]),
+
+guides: defineTable({
+  slug: v.string(),
+  locale: v.string(),
+  translationOf: v.optional(v.id("guides")),
+  cityKey: v.string(),
+  area: v.optional(v.string()), // a neighbourhood or region inside the city
+  title: v.string(),
+  description: v.string(),
+  category: v.optional(v.string()), // a kind or type
+  occasion: v.optional(v.string()),
+  tags: v.array(v.string()),
+  coverMediaId: v.optional(v.id("placeMedia")),
+  author: v.object({
+    kind: v.union(v.literal("editorial"), v.literal("creator")),
+    name: v.string(),
+    userId: v.optional(v.id("users")),
+  }),
+  status: v.union(v.literal("draft"), v.literal("published"), v.literal("archived")),
+  publishedAt: v.optional(v.number()),
+  updatedAt: v.number(),
+})
+  .index("by_locale_and_slug", ["locale", "slug"])
+  .index("by_city_key_and_status_and_published_at", ["cityKey", "status", "publishedAt"]),
+
+guidePlaces: defineTable({
+  guideId: v.id("guides"),
+  placeId: v.id("places"),
+  position: v.number(),
+  blurb: v.optional(v.string()), // this guide's words for the place
+  mediaId: v.optional(v.id("placeMedia")),
+  rationale: v.optional(v.string()), // why it is in the guide; internal
+})
+  .index("by_guide_and_position", ["guideId", "position"])
+  .index("by_place", ["placeId"]),
+
+// Additions to existing tables (Phase 7)
+placeVisits: { placeId: v.optional(v.id("places")) } // index by_place_and_user
+```
+
+Notes on the schema:
+
+- **`places.status` keeps its meaning.** `live` shows on Discover, `catalog` shows only in search,
+  `hidden` shows nowhere public. The other lifecycle states are fields beside it:
+  publication is `status`, editorial selection is `pickedAt`, verification is `verification` and
+  `verifiedAt`, business state is `operatingStatus`, and enrichment state lives on
+  `placeFieldSources`. A permanently closed venue stays `live` until an editor hides it, so a
+  person's link never dangles; its page says it has closed.
+- **`features` widens to strings in Phase 2.** Every stored value is already a string, so the
+  widening needs no data change. The public `returns` validators (`mapPlaceValidator`,
+  `catalogPlaceValidator`) keep the closed list of four, and `placeCard` drops any other value, so an
+  installed app never meets a feature it cannot decode.
+- **`kind` and `cuisine` stay closed.** The installed apps decode both, and the seven kinds already
+  cover every venue: a park, a museum, a viewpoint or a beach is `activities`, and its `type`
+  says which. `cuisines` holds the full list as strings, with `cuisine` first when set.
+- **No `createdAt`.** `addedAt` and Convex's `_creationTime` already record creation.
+- **Emoji and display labels are derived** from `type` in code, so they can change without a data
+  pass. `emoji` exists only for an editor's override.
+- **`appleId` and `overtureId` stay on `places`.** `inArea`, `discoverCards`, `storeCatalogPlace`
+  and the installed apps read them. From Phase 2 they are a mirror of the active
+  `placeProviderRefs` row, written by the same helper, so they never disagree. A Google or Foursquare
+  id lives only in `placeProviderRefs`.
+- **Indexes added to `places` are declared `staged`** so a deploy does not wait for the backfill, and
+  are read only after a later deploy removes the flag.
+
+## Data dictionary
+
+Ownership says who may write the field. "Ours" fields are never written by an import or a refresh.
+
+### `places`
+
+| Field                   | Meaning                                                  | Owner               | Filled from                                  | Refresh                                         |
+| ----------------------- | -------------------------------------------------------- | ------------------- | -------------------------------------------- | ----------------------------------------------- |
+| `_id`                   | Shelvr's permanent venue id                              | Convex              | insert                                       | never                                           |
+| `slug`                  | Public URL name, such as `nami-counter-los-angeles`      | ours                | the first publication                        | never reused; a rename adds a redirect          |
+| `name`                  | Display name                                             | source, then editor | the import's record                          | each open-data release, unless locked           |
+| `searchName`            | `name` folded for search                                 | derived             | `name` and `aliases`                         | with `name`                                     |
+| `aliases`               | Other public names: an old name, a local spelling        | editor              | imports and the dashboard                    | by hand                                         |
+| `brandKey`              | Groups branches of one business                          | editor              | an import's brand field, or the dashboard    | by hand                                         |
+| `mergedInto`            | Set on a duplicate after a merge; readers follow it      | editor              | the merge action                             | never cleared                                   |
+| `address`, `postalCode` | Street address of a public venue                         | source              | open data, the official site                 | each release                                    |
+| `neighborhood`          | Area name people use                                     | source, then editor | open data; editor for well-known areas       | each release, unless locked                     |
+| `city`, `cityKey`       | City name, and `placeKey(city):countryCode`              | source, then editor | the import                                   | each release, unless locked                     |
+| `region`, `countryCode` | Region name, and ISO 3166-1 alpha-2 code                 | source              | open data                                    | each release                                    |
+| `lat`, `lng`            | The pin                                                  | source              | open data; Apple points are temporary        | each release; Apple points within 30 days       |
+| `timezone`              | IANA zone that hours are read in                         | derived             | the point, at import                         | when the point moves                            |
+| `kind`                  | What you go there for: one of seven                      | ours                | the type's kind, or an editor                | by hand                                         |
+| `type`                  | What it is exactly: an Overture taxonomy id              | ours                | `sourceType` at first import, then an editor | by hand                                         |
+| `sourceType`            | Overture's type                                          | source              | Overture                                     | each release                                    |
+| `category`              | Apple's category                                         | source              | Apple lookups (today)                        | temporary with other Apple data                 |
+| `cuisine`, `cuisines`   | Primary and all cuisines                                 | ours                | the type, an AI draft reviewed by an editor  | by hand                                         |
+| `features`              | What it is like: rooftop, terrace, view, in hotel, …     | ours                | guide titles, reviewed AI drafts, editors    | by hand                                         |
+| `priceLevel`            | 1 to 4, relative to the city                             | ours                | official menus, editors                      | yearly                                          |
+| `emoji`                 | Override of the type's emoji                             | editor              | the dashboard                                | by hand                                         |
+| `status`                | Who can see the row                                      | editor              | the import (`catalog`) or an editor          | by hand                                         |
+| `pickedAt`              | A Shelvr Pick since this time                            | editor              | the dashboard                                | by hand                                         |
+| `verification`          | `matched` by a checked provider match, or by an `editor` | derived             | the match or the review                      | with each check                                 |
+| `verifiedAt`            | When identity and point were last confirmed              | derived             | the same                                     | yearly, sooner for busy places                  |
+| `operatingStatus`       | Open, temporarily closed or closed                       | source, then editor | open data's operating status, official sites | monthly for picked places, each release for all |
+| `appleId`, `overtureId` | Mirrors of the active provider refs                      | derived             | `placeProviderRefs`                          | with the ref                                    |
+| `addedAt`, `updatedAt`  | Created, and last changed by any writer                  | derived             | the writer                                   | each write                                      |
+
+### Other tables
+
+| Table and field                                                              | Meaning                                                     | Owner               | Filled from                                          | Refresh                                  |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------- | ---------------------------------------------------- | ---------------------------------------- |
+| `placeProviderRefs.ref`                                                      | A provider's id for the venue                               | source              | the import, a checked search, an editor              | `checkedAt` yearly; Google per its terms |
+| `placeProviderRefs.state`                                                    | `retired` after a merge or a provider id change             | derived             | the merge or refresh                                 | kept for history                         |
+| `placeFieldSources.*`                                                        | Which source last set a field group, and when to look again | derived             | every writer of a field group                        | drives the refresh job                   |
+| `placeDetails.vibes`, `occasions`, `groups`                                  | Recommendation words, from lists in code                    | ours                | reviewed AI drafts from public text, editors         | yearly, or on a reported change          |
+| `placeDetails.noise`, `seating`, `dressCode`                                 | Practical facts                                             | ours                | official sites, editors, published reviews (counted) | yearly                                   |
+| `placeDetails.accessibility`, `dietary`                                      | Facts people rely on                                        | source, then editor | official sites, open data, editors                   | yearly; never inferred by a model alone  |
+| `placeDetails.costPerPerson`                                                 | Range per person in local currency                          | ours                | official menus, editors                              | yearly                                   |
+| `placeDetails.website`, `instagram`, `tiktok`, `phone`, `menuUrl`, `booking` | Public contact and booking links                            | source, then editor | open data, official sites                            | each release; a dead link is cleared     |
+| `placeDetails.hours`                                                         | Weekly hours and dated exceptions                           | source, then editor | official sites, open data; never Google              | monthly for picked places                |
+| `placeTexts.*`                                                               | Written description per language                            | ours                | editors; reviewed AI drafts; translations            | when the facts change                    |
+| `placeMedia.*`                                                               | A photo or video with its rights                            | ours or contributor | editors, licensed sources, people who upload         | by `expiresAt`                           |
+| `savePlaceLinks.*`                                                           | A place on a person's save                                  | the person          | their save, through the mapping                      | on every change to the save              |
+| `placeStats.*`                                                               | Counts and scores                                           | derived             | `savePlaceLinks` and `placeVisits`                   | daily                                    |
+| `placeReviews.*`                                                             | What a person published                                     | the person          | the person                                           | when they edit it                        |
+| `guides.*`, `guidePlaces.*`                                                  | Editorial lists                                             | editor or creator   | the dashboard                                        | by hand                                  |
+
+## Example records
+
+All four are invented: the names, points and links describe no real venue.
+
+A sushi counter in Los Angeles, picked by an editor:
+
+```json
+{
+  "places": {
+    "_id": "places:k17a",
+    "name": "Nami Counter",
+    "slug": "nami-counter-los-angeles",
+    "city": "Los Angeles",
+    "cityKey": "los angeles:us",
+    "region": "California",
+    "countryCode": "US",
+    "neighborhood": "Sawtelle",
+    "address": "100 Example Blvd",
+    "postalCode": "90025",
+    "lat": 34.0401,
+    "lng": -118.4432,
+    "timezone": "America/Los_Angeles",
+    "kind": "food",
+    "type": "sushi_restaurant",
+    "sourceType": "japanese_restaurant",
+    "cuisine": "sushi",
+    "cuisines": ["sushi", "japanese"],
+    "priceLevel": 3,
+    "features": ["counter seating"],
+    "status": "live",
+    "pickedAt": 1766102400000,
+    "verification": "editor",
+    "verifiedAt": 1766102400000,
+    "operatingStatus": "open",
+    "overtureId": "08f0-example-nami",
+    "addedAt": 1765843200000
+  },
+  "placeDetails": {
+    "vibes": ["intimate", "minimal"],
+    "occasions": ["date_night"],
+    "groups": ["couple", "solo"],
+    "dayparts": ["evening"],
+    "noise": "quiet",
+    "seating": { "indoor": true, "outdoor": false },
+    "reservations": "recommended",
+    "walkIns": true,
+    "costPerPerson": { "min": 60, "max": 90, "currency": "USD" },
+    "website": "https://nami.example",
+    "booking": {
+      "url": "https://book.example/nami",
+      "provider": "example-booking"
+    },
+    "hours": {
+      "weekly": [
+        { "day": 2, "ranges": [{ "opens": 1050, "closes": 1320 }] },
+        { "day": 3, "ranges": [{ "opens": 1050, "closes": 1320 }] }
+      ],
+      "verifiedAt": 1766102400000
+    }
+  },
+  "placeTexts": {
+    "locale": "en",
+    "summary": "Twelve seats around one chef, omakase or hand rolls.",
+    "source": "editor",
+    "reviewedAt": 1766102400000
+  },
+  "placeProviderRefs": [
+    {
+      "provider": "overture",
+      "ref": "08f0-example-nami",
+      "state": "active",
+      "matchedBy": "import"
+    }
+  ]
+}
+```
+
+Only two days have hours, so the place is closed on the other five, and `walkIns: true` is known.
+`accessibility` is absent: nobody has checked it, so the page says nothing about it.
+
+A café in Lisbon, imported from open data and not yet reviewed:
+
+```json
+{
+  "places": {
+    "name": "Café Exemplo",
+    "city": "Lisbon",
+    "cityKey": "lisbon:pt",
+    "countryCode": "PT",
+    "neighborhood": "Príncipe Real",
+    "lat": 38.7166,
+    "lng": -9.1488,
+    "timezone": "Europe/Lisbon",
+    "kind": "coffee",
+    "type": "cafe",
+    "sourceType": "cafe",
+    "status": "catalog",
+    "verification": "matched",
+    "overtureId": "08f0-example-cafe"
+  },
+  "placeFieldSources": [
+    {
+      "field": "identity",
+      "source": "overture",
+      "observedAt": 1765843200000,
+      "refreshAt": 1768435200000
+    },
+    {
+      "field": "hours",
+      "source": "official",
+      "sourceUrl": "https://cafe.example/horario",
+      "observedAt": 1765843200000,
+      "refreshAt": 1768435200000
+    }
+  ]
+}
+```
+
+It has no `placeDetails` row beyond its hours and no `placeTexts` row, so it can appear in search
+and in a plan's candidates, but not as a Pick or in a guide.
+
+A museum in Porto, an attraction:
+
+```json
+{
+  "places": {
+    "name": "Museu do Exemplo",
+    "city": "Porto",
+    "cityKey": "porto:pt",
+    "kind": "activities",
+    "type": "museum",
+    "status": "live",
+    "timezone": "Europe/Lisbon"
+  },
+  "placeDetails": {
+    "occasions": ["rainy_day", "first_visit"],
+    "groups": ["solo", "couple", "family"],
+    "dayparts": ["morning", "afternoon"],
+    "visitMinutes": { "min": 60, "max": 120 },
+    "accessibility": { "stepFreeEntrance": true },
+    "reservations": "accepted",
+    "costPerPerson": { "min": 12, "max": 12, "currency": "EUR" },
+    "hours": {
+      "weekly": [{ "day": 2, "ranges": [{ "opens": 600, "closes": 1080 }] }],
+      "exceptions": [
+        { "date": "2026-12-25", "ranges": [], "note": "Closed for the holiday" }
+      ],
+      "verifiedAt": 1766102400000
+    }
+  }
+}
+```
+
+A museum has no `cuisine`, `dressCode` or `noise`: they are absent, not false. `visitMinutes`
+lets a trip plan budget the stop.
+
+A park in Lisbon:
+
+```json
+{
+  "places": {
+    "name": "Jardim do Exemplo",
+    "city": "Lisbon",
+    "cityKey": "lisbon:pt",
+    "kind": "activities",
+    "type": "park",
+    "features": ["view"],
+    "status": "live"
+  },
+  "placeDetails": {
+    "occasions": ["picnic", "sunset"],
+    "groups": ["friends", "family", "couple"],
+    "dayparts": ["afternoon", "evening"],
+    "seasons": ["spring", "summer", "autumn"],
+    "visitMinutes": { "min": 30, "max": 90 },
+    "seating": { "outdoor": true },
+    "costPerPerson": { "min": 0, "max": 0, "currency": "EUR" }
+  },
+  "placeMedia": [
+    {
+      "type": "photo",
+      "role": "cover",
+      "order": 0,
+      "source": "editor",
+      "rights": "owned",
+      "moderation": "approved",
+      "width": 1600,
+      "height": 1200
+    }
+  ]
+}
+```
+
+A park with no `hours` is unknown, not "always open". Free entry is a known fact, so it is stored
+as a zero cost.
+
+## Identity, provider references and deduplication
+
+**One row per physical branch.** Two branches of one business are two `places` rows with the same
+`brandKey`. A venue that moves to a new address is a new row; the old one becomes `closed`. A
+renamed venue keeps its row and gains an alias.
+
+**Provider ids are references.** Each id is one `placeProviderRefs` row, unique by
+`by_provider_and_ref`. The helper that writes a ref (`setProviderRef`, Phase 2) reads that index in
+the same mutation and refuses a ref that another place holds; the conflict becomes a
+`placeMatchReviews` row instead of a second owner. A venue can hold several refs from one provider
+(Apple sometimes issues a new id for the same venue), but only one `active` ref per provider, which
+the helper mirrors into `appleId` or `overtureId`. Dropping a provider retires its refs and changes
+no Shelvr id.
+
+**Matching a new record to an existing venue**, in this order, stopping at the first that decides:
+
+1. The same provider ref: it is that venue.
+2. Another provider ref the record carries, such as an Overture record's Apple or Foursquare id:
+   that venue, if the name and point agree.
+3. One candidate within 50 m by `by_city_key_and_type` and the geospatial index whose folded name
+   matches, with no contradicting ref: the same venue, recorded as `checked_search`.
+4. Otherwise it is new. When more than one candidate fits, or a name matches beyond 50 m, it
+   becomes a `placeMatchReviews` row and no link is made.
+
+A name alone never merges two venues, and neither does distance alone. `placeKey` is not a safe
+identity across saves (`Bar Tola` and `Bart Ola` share one), so the matcher folds names word by
+word, as `foldedSearchName` does.
+
+**Merging duplicates.** An editor merges B into A: B's refs move to A, B gets `mergedInto: A` and
+`status: "hidden"`, and a job re-points B's `savePlaceLinks`, `guidePlaces`, `placeMedia`,
+`placeReviews` and `placeVisits` to A in bounded batches. A reader that meets a row with
+`mergedInto` follows it once. Merges are never undone by deleting A; an unmerge moves refs back and
+clears `mergedInto`.
+
+**The Phase 1 rules still decide links.** Only an Apple id can link a save today, a second catalog
+row with that id makes the occurrence ambiguous, and an id with no row is a `candidate` that is
+never inserted. When Phase 5 writes links it resolves through `placeProviderRefs` by
+`by_provider_and_ref`, which returns the same answer as today's `places.by_apple_id` because the
+mirror is written by the same helper.
+
+## Private and public data
+
+| Data                                                                                 | Class    | Who can read it                                      |
+| ------------------------------------------------------------------------------------ | -------- | ---------------------------------------------------- |
+| `items`, `savePlaces`, `savePlaceLinks`, `placeVisits`, `placeRemovals`, corrections | private  | the owner                                            |
+| `tripStops`, `savedDatePlans`, `sharedListPlaces`                                    | private  | the owner, or the list's members under today's rules |
+| `placeProviderRefs`, `placeFieldSources`, `placeMatchReviews`, `placeStatsQueue`     | internal | backend and editors                                  |
+| `places` with `status: "live"` or `"catalog"`, `placeDetails`                        | public   | anyone signed in; later, the web                     |
+| `placeTexts` with `reviewedAt`, `placeMedia` with `moderation: "approved"`           | public   | anyone signed in; later, the web                     |
+| `placeStats`                                                                         | public   | bucketed counts and ranks only                       |
+| `placeReviews` with `moderation: "approved"`, `guides` with `status: "published"`    | public   | as their `visibility` says                           |
+
+Private data reaches public tables only through three bridges, each one way:
+
+1. **A link points at a public row.** `savePlaceLinks.placeId` points at `places`. Nothing points
+   back: a public read never returns a link, a save id or a user id.
+2. **Counts above a minimum.** `placeStats` counts distinct accounts, shows buckets, and exists only
+   for places with at least `MIN_SAVERS` savers (see below).
+3. **Something a person chose to publish**: a review, a tip or a photo, through its own public
+   function, with its own moderation. A reel thumbnail, a photo save, a note or a correction is
+   never copied into `placeMedia` or `placeTexts`.
+
+A person's private point is never written to the catalog, and a candidate Apple id from a save never
+creates a `places` row. The privacy rules in `CLAUDE.md` still hold, notably that public item reads
+strip `places` and `placeLocations`, and that a shared list's place search sends Apple only the city
+name.
 
 ## Labels: kind, type and features
 
@@ -64,8 +903,8 @@ The kind drives the Map's filter chips, as it does today. The type is the sub-ca
 kind. Features cut across kinds: a rooftop can be a bar, a restaurant or a hotel pool.
 
 Only the kind, the cuisine and four features exist today (PR #794). The type, the rest of the
-features and everything under "Who fills them" and "What the app shows" are planned; "Order" says
-when.
+features and everything under "Who fills them" and "What the app shows" are planned; the
+[Roadmap](#roadmap) says when.
 
 ### Type
 
@@ -102,7 +941,7 @@ through the first two levels of its taxonomy path:
 A type will also give the pin's emoji (`pizza_restaurant` 🍕, `wine_bar` 🍷), replacing most of
 today's guessing from the cuisine and the name.
 
-The `places` schema has no type field yet. When it gets one, the type will be stored as a plain string, not a fixed list, so a new or renamed Overture category never
+The `places` schema has no type field yet; Phase 2 adds it. The type will be stored as a plain string, not a fixed list, so a new or renamed Overture category never
 fails a deploy (see "A table field is a one-way door" in `CLAUDE.md`). Code will keep a list of the
 types we show, about 60, each with a label in every language. A type outside that list will show
 only its kind.
@@ -115,8 +954,8 @@ A fixed starter list, as plain strings for the same reason:
 - **Where:** in hotel, hidden or speakeasy, food hall
 - **When and how:** late night, brunch, live music, date night, good for groups, counter seating
 
-PR #794 ships the first four (rooftop, terrace, view, in hotel) as a fixed list. Its schema fields
-move to plain strings before the list grows.
+PR #794 ships the first four (rooftop, terrace, view, in hotel) as a fixed list. Phase 2 widens the
+stored field to plain strings, and the public returns keep the four until a client can show more.
 
 ### Who fills them
 
@@ -126,8 +965,8 @@ move to plain strings before the list grows.
   still wrong. A Discover import holds no person's content, so it needs no AI permission check.
 - **A person's saves.** The classifier already returns a cuisine for each place it names
   (`placeCuisines` in `convex/ai.ts`). It also returns a type, from the 60 we show, and features,
-  for each place. They stay on that person's save, and later on their `savedPlaces` row (rule 1).
-  A model's guess never writes to `places` (rule 7 of the earlier objections).
+  for each place. They stay on that person's save, and later on their `savePlaceLinks` rows (rule 1).
+  A model's guess from a save never writes to `places` (objection 7 below).
 - **By hand.** `places:curate` sets the kind, cuisine and features today; it gains the type.
 
 ### What the app shows
@@ -139,35 +978,167 @@ move to plain strings before the list grows.
 - Search matches type and feature labels in the person's language. Today it matches the English
   feature words only.
 
-### Order
+## Enrichment and provenance
 
-1. PR #794: kind, cuisine and four features, set by hand.
-2. Store an Overture id, type and `googlePlaceId` on `places`, matched at import. Move the stored
-   point to Overture.
-3. The full-screen place page with our own data and an "Open in Google Maps" button (see "First
-   version" under "Provider data"). It has no map, so it can ship before the Mapbox map. Not needed
-   while Apple's place card covers it (see "Until then we stay on Apple").
-4. The Mapbox map, once open data finds the places people save (see "Until then we stay on
-   Apple"). It needs a store build. Apple drops out.
-5. The type list, its labels in every language, and pin emoji from the type.
-6. Type and features from the classifier for saves.
-7. The second row of chips on the Map, and the type and features on the place page.
+A venue's facts come from these sources, ranked from strongest to weakest. A writer may replace a
+field group only when its source ranks at least as high as the one recorded in `placeFieldSources`,
+and never when that row is `locked`.
 
-### Open questions
+| Rank | Source                   | Used for                                                  | Notes                                                                |
+| ---- | ------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------- |
+| 1    | `editor`                 | anything                                                  | Locks the field group                                                |
+| 2    | `official`               | hours, contact, booking, menu, prices, dietary            | The venue's own site or account, read by a fetch through `safeFetch` |
+| 3    | `overture`, `foursquare` | identity, point, address, type, operating status, contact | Open data under its licence; see "Provider data"                     |
+| 4    | `community`              | noise, seating, groups, through counted published reviews | Never from a single review; at least three agreeing ones             |
+| 5    | `ai_draft`               | vibes, occasions, groups, dayparts, written texts         | Read from public pages only; an editor reviews before it shows       |
+| —    | `apple`, Google          | temporary display only                                    | Never a stored fact past its terms (see "Provider data")             |
 
-- **Overture attribution.** What the app must show when it uses Overture data.
-- **Matching** an Overture place to its Google id, and what to do when the two disagree on the
-  point or Google finds a different venue.
-- **Google's written confirmation** of rules 1 and 2 under "Provider data".
-- **Which 60 types.** The Lisbon counts above are a first cut; a second city should confirm them.
+A person's save never appears in this table. The classifier still reads a person's save, with
+their AI permission, for their own links, and its output stays on those links (rule 1).
 
-## Shared search rollout
+**One provenance row per field group, not per field.** Field groups are `identity` (name, aliases,
+brand), `point`, `address` (address, neighbourhood, postal code), `type`, `operatingStatus`,
+`hours`, `contact`, `booking`, `price`, `attributes` (the structured `placeDetails` words) and one
+row per locale of `placeTexts`. That keeps provenance to about a dozen small rows per place, read
+only by writers and the dashboard, never by the app.
 
-Deploy the catalog backend before shipping the Swift search client in PR #911. Run
-`places:backfillSearchName` with `{"cursor":null}` on the target deployment and wait for
-`places_search_names_backfilled` with `done: true`. The job fills the folded search index
-for existing places in batches and can be restarted. During the rollout, search also reads
-the raw-name index for rows awaiting backfill. Discover remains limited to curated rows.
+**Conflicts.** A writer whose value differs from the stored one, from a source of the same rank,
+writes nothing and opens a `value_conflict` review. A higher-ranked source replaces the value. A
+lower-ranked one is ignored. So a model can fill a blank, but never overwrite a fact a person at
+Shelvr or the venue itself gave.
+
+**Refresh.** Each writer sets `refreshAt` from the source's cadence, and a daily cron reads
+`by_refresh_at` in pages of 50 and schedules one refresh per place. `expiresAt` marks data that a
+provider's terms let us keep only for a while: a job deletes the value when it passes and clears the
+row, which is how Apple points are removed within 30 days. A refresh patches a row only when a value
+changed, because each patch re-runs the queries that read it.
+
+**AI enrichment.** A model reads public pages about a public venue (its site, open-data records,
+pages an editor attached) and writes drafts: `placeTexts` with `source: "ai_draft"` and no
+`reviewedAt`, and `placeDetails` words with a `confidence`. Drafts show nothing to anyone until an
+editor reviews them in the dashboard. No user content is sent, so no AI permission check applies,
+but every page is fetched through `safeFetch`.
+
+## Community statistics
+
+**What is counted.** For each venue: `savers`, the distinct live accounts with a `matched` link;
+`saveRefs`, all matched links; `visitors`, the distinct accounts with a visit linked to it; and the
+same over 7 and 30 days. An account that saves one venue from three reels is one saver and three
+refs. Only accounts at least 7 days old with at least 3 ready saves count, which makes a forged
+count cost several real-looking accounts.
+
+**How it is written without contention.** No save writes a shared row. The link writer (Phase 5)
+inserts a `placeStatsQueue` row for each venue whose links changed; an insert that reads nothing
+never conflicts with another. A job drains the queue oldest first, collapses repeats, and recomputes
+each venue from scratch: it walks `savePlaceLinks` `by_place_and_user` in pages of 1,000, which
+returns one user's links together, so distinct savers are counted without a set in memory, and it
+carries the running counts across pages in its arguments. A daily pass also recomputes every venue
+with a 7- or 30-day count above zero, because windows move even when nothing is saved.
+
+Recomputing from the links, not adding and subtracting events, settles every hard case the same way:
+
+- **Duplicate saves** of one venue by one person count once in `savers`.
+- **A removed save** deletes its links, and the recount drops it.
+- **Account deletion** drains the person's links; the drain queues each venue it touches, and the
+  recount drops them.
+- **A replayed or duplicated job** recomputes the same numbers.
+- **A link that changes venue** queues both venues.
+
+**What is shown.** A `placeStats` row exists only while `savers` is at least `MIN_SAVERS` (5); below
+that it is deleted. Public reads see buckets ("Saved by 5+", "10+", "25+", "50+", "100+"), ranks and
+scores, never raw counts, never faces or names, and never a link to a save. Counts are recomputed
+daily for public display, not on each save, so a person who watches a place move from 4 to 5 cannot
+pin the change on one friend's save that hour. Trending needs at least `MIN_SAVERS` new savers in
+the window. This replaces `placeSavers` and `placeSaveCounts` in
+[the social Map plan](../plans/social-map.md), whose privacy reasoning it keeps.
+
+**Scores**, all computed by the job:
+
+- `popularity`: savers plus twice the visitors, damped by age: a save counts less each month after
+  its link's `savedAt`, halving every 12 months.
+- `trending`: savers in 7 days against the place's own 30-day weekly average, so a small place that
+  doubles ranks above a large one that grows a little.
+- **Hidden gems** are not a stored score. A chart reads places in the city's lower half by
+  `popularity` whose visitors-to-savers ratio is in the top quarter, or that an editor tagged with
+  the `hidden` feature.
+
+**Local popularity** needs to know who is local, and Shelvr does not ask where a person lives. It is
+left out until there is a privacy-safe signal, such as a person's own choice of home city.
+
+## Recommendations
+
+No recommendation engine is built until Phase 7. The data model is shaped so that one can be added
+without a migration. Every recommendation is the same four steps over bounded reads:
+
+1. **Read the request.** Chips in the app give structured filters directly. Free text, such as
+   "quiet romantic sushi in Los Angeles for two under $100", is turned into the same filters by a
+   model call; the text is the person's own words, so the call checks `aiAllowed` first. With AI
+   declined, the chips still work.
+2. **Pick candidates.** By city and type (`by_city_key_and_type`), or by area through the
+   geospatial index, capped at 300. A Pick or a guide adds its places to the pool.
+3. **Score each candidate**, reading its `placeDetails` and `placeStats` (at most 300 point reads):
+   - **Fit**: how many of the request's filters it meets, and none it breaks. Unknown values neither
+     meet nor break a filter, but rank below a known match.
+   - **Quality**: a Pick, a place in a published guide, complete reviewed details.
+   - **Community**: the place's popularity and trending percentile in its city, only where a
+     `placeStats` row exists.
+   - **Personal**: how close the place is to the person's own saves: the types, cuisines, vibes and
+     areas of their matched links, computed when they ask and never stored on a shared row.
+4. **Arrange the answer.** A date is two or three places near each other whose hours fit the
+   evening. A trip groups a day's stops by neighbourhood, fits them to their hours and
+   `visitMinutes`, and spreads kinds across days.
+
+The three example requests read like this:
+
+| Request                                                            | Filters                                                                                                                                 | Candidates                                            |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Quiet romantic sushi restaurants in Los Angeles for two under $100 | `cityKey` los angeles:us, `type` sushi_restaurant, `noise` quiet, `occasions` date_night, `groups` couple, `costPerPerson.max` ≤ 50 USD | `by_city_key_and_type`                                |
+| Three days in Tokyo with coffee, culture and hidden gems           | `cityKey` tokyo:jp, kinds coffee and activities (museum, gallery, temple types), the hidden-gem rule                                    | `by_city_key_and_type` per type, then the day planner |
+| Outdoor activities near me suitable for a group of friends         | the person's area, `kind` activities, `seating.outdoor` or an outdoor type, `groups` friends                                            | geospatial index around the area                      |
+
+**Cold start.** A person with no saves gets no personal score, and everything else still works. A
+city with little community activity is ranked by editorial quality and the completeness of its
+details. A city with neither is served from open data alone, labelled as such, and is the first
+place to send an editor. This is why Phase 9 (plans with zero saves) depends on Phases 3 and 4,
+not on Phase 7.
+
+## Performance and scale
+
+**Sizes.** A `places` row with every Phase 2 field is about 1 KB, so a million rows are about 1 GB.
+A `placeDetails` row is 1 to 3 KB, a `placeTexts` row up to 4 KB, and a `savePlaceLinks` row about
+0.5 KB. At 100,000 people with 50 links each, links are about 2.5 GB.
+
+**Main reads**, each bounded:
+
+| Path                       | Reads                                                                                                                    | Cost at 1M places                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| Map pins (`places:inArea`) | at most two geospatial calls, at most 300 `places` rows                                                                  | about 300 KB; unchanged by catalog size |
+| Place page                 | one `places`, one `placeDetails`, one `placeTexts`, up to 20 `placeMedia`, one `placeStats`, 5 `guidePlaces`, 10 reviews | about 40 documents                      |
+| City chart                 | `placeStats` `by_city_key_and_popularity`, take 50, then 50 `places`                                                     | about 100 documents                     |
+| Guide page                 | one `guides`, up to 50 `guidePlaces`, their `places` and covers                                                          | about 150 documents                     |
+| Recommendation             | at most 300 `places`, `placeDetails` and `placeStats` each                                                               | about 1.5 MB, inside one query's limits |
+| A person's links           | `savePlaceLinks` `by_user_and_saved_at`, paginated                                                                       | by person, never by catalog             |
+| Search                     | `search_folded_name`, filtered by `status` and `cityKey`                                                                 | the search index's own limits           |
+
+**Main writes:**
+
+| Path                     | Writes                                                                     | Contention                                            |
+| ------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| A save settles (Phase 5) | its own links (at most 30), one queue insert per venue it touches          | none: rows are the person's own, inserts read nothing |
+| Stats job                | one `placeStats` row per venue, from one job at a time                     | none                                                  |
+| Import or refresh        | batches of 100 places, each `places` row patched only when a value changed | only with an editor on the same row                   |
+| Editor in the dashboard  | one place and its provenance rows                                          | none in practice                                      |
+
+**At each scale:**
+
+- **10,000 places**: everything above works as is.
+- **100,000 places**: the geospatial index keeps only Discover-visible rows, so `catalog` rows never
+  slow the Map. A city chart reads one index. Search needs the `cityKey` filter so one city's
+  results are not crowded out.
+- **1 million places and millions of links**: imports run as a scheduled chain, never one action
+  over a whole file. The stats job's queue stays proportional to changes, not to the catalog. The
+  wide-box Map read (2,000 live rows in insertion order) must be replaced by a per-cell sample or the
+  counts, as "Known limits" below already says.
 
 ## Reading by area
 
@@ -233,7 +1204,10 @@ change do.
 ## Provider data
 
 Decided on 2026-11-20: **Mapbox draws the map, Google gives a place's live details, and open data
-is what we store.** Apple drops out once the Mapbox map ships.
+is what we store.** Apple drops out once the Mapbox map ships. The terms below were checked against
+the providers' published documents on 20 December 2026. This reads the published terms; it is not
+legal advice, and the items under "Needs legal confirmation" must be settled before the phase that
+depends on them.
 
 **Until then we stay on Apple, decided the same day.** The app keeps Apple's map and Apple's place
 data together, as it does today, which Apple's terms allow. The Mapbox map waits until open data
@@ -244,153 +1218,483 @@ filed two hotel bars as hotels, which our own `kind` fixes.
 
 While we stay on Apple, Apple's own place card (`MKMapItemDetailViewController` on iOS 18 and
 later) shows Apple's live hours, photos and ratings at no cost and within Apple's terms. The
-SwiftUI app opens it with `.mapItemDetailSheet` in `StampPlacesView.swift`.
+SwiftUI app opens it with `.mapItemDetailSheet` in `StampPlacesView.swift`. Our own place page
+(Phase 8) replaces it when the Mapbox map replaces Apple.
 
-So the place page in step 3 of "Order" is not needed yet. It becomes needed when the Mapbox map
-replaces Apple; it would then replace the card wherever the app shows it.
+### What each provider allows
 
-**First version, decided the same day: no Google API call on the place page.** The page shows our
-own data (name, type, kind, features, the save it came from) and an "Open in Google Maps" button.
-The button is a [Maps URL](https://developers.google.com/maps/documentation/urls/get-started):
-`https://www.google.com/maps/search/?api=1&query=<name, city>`, with `&query_place_id=<googlePlaceId>`
-when the row has one, so it opens the exact place. Opening a link is not a Places API request: it
-costs nothing and stores nothing, and the person sees hours, photos and reviews in Google Maps
-itself. Live details on our own page, under rules 2 to 4 below, come later and only if people ask
-for them, behind a monthly spending cap.
+| Provider                    | Store permanently                       | Cache for a while                       | Fetch live, never store                           | Show on another provider's map? |
+| --------------------------- | --------------------------------------- | --------------------------------------- | ------------------------------------------------- | ------------------------------- |
+| Overture places             | everything we import                    | —                                       | —                                                 | yes                             |
+| Foursquare open places      | everything we import                    | —                                       | —                                                 | yes                             |
+| Apple Maps                  | the Place ID (`appleId`)                | other Map Data, "temporary and limited" | everything else                                   | no: Apple maps only             |
+| Google Places (New)         | the `place_id`                          | a point, up to 30 consecutive days      | names, addresses, hours, ratings, reviews, photos | no                              |
+| Mapbox Search Box           | nothing                                 | results, temporarily                    | —                                                 | Mapbox map only                 |
+| OpenStreetMap               | only under ODbL share-alike (see below) | —                                       | —                                                 | yes, with credit                |
+| Instagram and TikTok embeds | nothing                                 | —                                       | the embed itself, shown with its creator          | —                               |
 
-| Provider             | Used for                                       | May we store it?                         | May it sit on a Mapbox map? |
-| -------------------- | ---------------------------------------------- | ---------------------------------------- | --------------------------- |
-| Overture open places | Every pin: name, point, type                   | Yes                                      | Yes                         |
-| Google Places (New)  | A place's page: photos, rating, hours, details | Only the place id; a point for 30 days   | No                          |
-| Mapbox               | Drawing the map                                | Search results are temporary only        | Yes                         |
-| Apple Maps (today)   | Today's lookups and map                        | Temporary only (DPLA Att. 6, §2.2, §2.5) | No: Apple maps only (§2.4)  |
+The sources, all read on 2026-12-20:
 
-Google's terms say "No use with a non-Google map"
-([service terms](https://cloud.google.com/maps-platform/terms/maps-service-terms), §14.2) and allow
-its content without a map ([Places policies](https://developers.google.com/maps/documentation/places/web-service/policies)).
-Mapbox's place search is "only available for temporary use"
-([Search Box API](https://docs.mapbox.com/api/search/search-box/)). So the app keeps these rules:
+- **Apple** ([DPLA](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/),
+  Attachment 6). Map Data may be stored only "on a temporary and limited basis" (§2.5), with no
+  number of days. Place IDs are exempt: Apple's
+  [Place ID guide](https://developer.apple.com/documentation/mapkit/identifying-unique-locations-with-place-ids)
+  allows keeping them as a primary key. A Place ID is not unique per venue (one venue can have
+  several) and can stop resolving when the venue is gone. §2.2 forbids bulk extraction and use in a
+  "secondary or derived database"; §2.3 forbids comparing Apple data to build or improve another
+  mapping service; §2.4 allows Map Data on a map only on an Apple map, and not without the
+  corresponding Apple map. The Server API and MapKit JS share 25,000 calls a day per team.
+- **Google** ([Service Specific Terms](https://cloud.google.com/maps-platform/terms/maps-service-terms),
+  modified 2026-12-16; [Terms of Service](https://cloud.google.com/maps-platform/terms);
+  [Places policies](https://developers.google.com/maps/documentation/places/web-service/policies)).
+  `place_id` may be kept indefinitely (SST General §3). A point may be cached for up to 30
+  consecutive days (SST §15.3). Places content may be shown without a map (§15.1) but not with a
+  non-Google map (§15.2), and the ToS (§3.2.3(e)) also says not "near" one. The ToS forbids copying
+  business names, addresses or reviews (§3.2.3(a)(iii)), creating content from Google content
+  (§3.2.3(c)), and using Core Services, which include Places, "in a listings or directory service"
+  (§3.2.3(d)(iii)). Photo names must not be cached. On termination, content from the Services must
+  be deleted (§10.6(c)).
+- **Overture** ([attribution](https://docs.overturemaps.org/attribution/)). The places theme mixes
+  licences by source: CDLA Permissive 2.0 for most, Apache 2.0 for Foursquare (keep its NOTICE when
+  we redistribute), CC0 for AllThePlaces, and no ODbL source. We may store, change and combine it.
+  Overture's divisions, base, transportation and buildings themes are ODbL, so a neighbourhood or
+  city boundary taken from them is OpenStreetMap data. [GERS ids](https://docs.overturemaps.org/gers/)
+  are meant to stay stable across releases with no time guarantee; a rebrand or a move of a few
+  hundred metres can change one, and after a split or merge the old id simply disappears, so a
+  refresh must re-match rather than trust the id alone.
+- **Foursquare open places** (Apache 2.0): name, point, address, phone, website, social handles,
+  categories, and flags such as `privatevenue`, `duplicate` and `doesnt_exist`. Hours, photos and
+  tips are not in the open data. Whether `fsq_place_id` is stable across releases was not checked.
+- **OpenStreetMap** (ODbL, [copyright](https://www.openstreetmap.org/copyright)). Mixing OSM data
+  into `places` makes a derivative database, and once it is used publicly the share-alike terms can
+  reach our other data. The OSMF Collective Database Guideline allows a field group that is all OSM
+  or all non-OSM within a region. Until that is reviewed, **no OSM data is stored**, including
+  Overture's ODbL themes.
+- **Mapbox**: Search Box results are temporary only ([Search Box API](https://docs.mapbox.com/api/search/search-box/));
+  permanent geocoding exists but returns no venues. The map needs the Mapbox logo and its credits.
+- **Instagram** oEmbed allows use only in a front-end view and forbids persisting its content or
+  metadata. TikTok's embed terms were not reached. So a reel's thumbnail is never `placeMedia`.
 
-1. **A pin never comes from Google.** Its name and point come from our `places` row, filled from
-   open data. A Google point never places a pin, cached or not.
+### Rules for the app
+
+1. **A pin never comes from Google, and never from Apple once the Mapbox map ships.** Its name and
+   point come from our `places` row, filled from open data. A Google point never places a pin,
+   cached or not.
 2. **Google's details show on a full-screen place page with no map on it.** Not in a sheet over the
    Mapbox map, and with no small map inside the page.
 3. **Google's block is labelled and set apart.** The Google Maps logo sits beside it, each photo
    shows its author credit, the request asks for the place's `attributions` and the page shows
    any it returns, and our own name and type stay visibly separate from it.
-4. **Only Google's place id is stored.** A row keeps an optional, indexed `googlePlaceId`. Photos,
-   rating and hours are fetched when the page opens and never written to our database.
+4. **Only Google's place id is stored**, as a `placeProviderRefs` row with `provider: "google"`.
+   Photos, rating and hours are fetched when the page opens and never written to our database.
 5. **The id comes from a checked search.** An import asks Text Search for each candidate's id, name
-   and point (the Pro tier: $32 per 1,000, 5,000 free a month). It keeps an id only when exactly
-   one candidate's name matches ours with its point within 100 m of our point. With none, or more
-   than one, the row has no `googlePlaceId` and its page shows only our own data. The name and
-   point are used for the check and never stored. A place is checked again only when its name or
-   point changes, so the cost stays small. A search that fails, such as a timeout or an error from
-   Google, decides nothing: the row is marked as still to check, and the next import or refresh
-   runs the check again.
+   and point. It keeps an id only when exactly one candidate's name matches ours with its point
+   within 100 m of our point. With none, or more than one, the place has no Google ref and its page
+   shows only our own data. The name and point are used for the check and never stored. A place is
+   checked again only when its name or point changes. A search that fails, such as a timeout or an
+   error from Google, decides nothing: the place is marked as still to check.
+6. **No provider's data is mixed into another provider's field.** Each field group records its
+   source in `placeFieldSources`, so a provider change can find and remove exactly what came from
+   that provider.
 
-Google's key stays on the server: a Convex action fetches the details and returns them to the page.
-For a place from a person's own save it checks `aiAllowed` first, like every other path that sends
-a person's place to a third party. Its field mask asks only for what the page shows, because a call is billed at its most expensive
-field. At list prices, one opened page costs about 2 to 3 cents after the free monthly amount:
-Place Details with rating and hours is $20 per 1,000 (1,000 free), and a photo $7 per 1,000
-(1,000 free) ([pricing](https://developers.google.com/maps/billing-and-pricing/pricing), read
-2026-11-20).
+**First version of the place page: no Google API call.** The page shows our own data and an "Open
+in Google Maps" button. The button is a [Maps URL](https://developers.google.com/maps/documentation/urls/get-started):
+`https://www.google.com/maps/search/?api=1&query=<name, city>`, with `&query_place_id=<place id>`
+when the place has one. Opening a link is not a Places API request: it needs no key, costs nothing
+and stores nothing. Live details on our own page, under rules 2 to 4, come later and only if people
+ask for them, behind a monthly spending cap. Google's key stays on the server, a Convex action
+fetches the details, and for a place from a person's own save it checks `aiAllowed` first, like every
+other path that sends a person's place to a third party. Its field mask asks only for what the page
+shows, because a call is billed at its most expensive field. The prices this doc gave on 2026-11-20
+($20 per 1,000 Place Details with hours, $7 per 1,000 photos, $32 per 1,000 Text Search Pro, each
+with a free monthly amount) were not checked again.
 
-A refresh reads each new Overture release and updates the rows whose name, point or `sourceType`
-changed. It never writes `type`, `kind` or `features`, which are ours. A change to a row's name or
-point clears its `googlePlaceId` and runs the check above again. It patches a `places` row only when something changed, because a patch re-runs every query that
-read the row.
+### If a provider changes
 
-**Points that came from Apple** are kept at most 30 days once the open-data match (step 2 under
-"Order") exists. Apple's terms allow only temporary storage and name no number, so 30 days is our
-own limit, the same as Google's limit for a cached point. Today nothing removes them, so a point
-stored more than 30 days before the match's first run is kept longer than that. This is a known exception:
-meeting the limit sooner means deleting every Apple point now, which would remove every saved pin
-before there is anything to replace it with. The first run handles every
-Apple point at once and is due as soon as it is built, by 31 December 2026 at the latest and before
-the Mapbox map ships. After that it runs daily on every Apple point 29 days old or more, so a point
-missed by one run is at most 30 days old at the next, since saves keep using Apple until the Mapbox
-map ships. At cutover, the backend deploy that comes before the Mapbox
-build's release stops every Apple lookup for every build, old ones included, and changes `withListPins`
-(`model/placeList.ts`), which both `pinListPlaces` and `addPlaceListParts` use, to match each list place's Google point to an open-data point and store that point instead, the way
-the import uses it only to find a match, so a list saved later never stores a Google point. The same deploy makes the mutations that write
-a point (`placePins.storePins`, `withListPins` and any other) refuse an Apple or Google point. A
-mutation always runs the deployed code, so a lookup that started before the deploy and finishes
-after it is refused at the write, and no draining is needed. Then one last run
-handles every remaining Apple or Google point whatever its age. The Mapbox build is released only after that
-run finishes, so a Mapbox map never shows an Apple or Google point. It replaces each `places` row's
-point with Overture's, and deletes a row with no match together with its index entry, so no Apple
-point stays behind. It also re-points each saved place to its open-data match and drops the Apple
-point of one with no match, keeping its name and city; the place then shows in lists but not as a
-pin until the person sets a point. The pass does the same to every other copy of a point:
-`tripStops`, `sharedListPlaces`, `placeVisits`, `placeRemovals` and place corrections. Each copy is
-re-pointed to its open-data match; a copy with no match keeps its name and city and loses its
-point, and a visit or removal then matches by name and city only. Every point stored today came from a provider,
-so the pass treats all of them alike and needs no rule to tell them apart: a pin has no origin
-field and `appleId` is optional, but no point was set by a person. Most come from Apple: the
-automatic lookups, and a correction, which searches Apple Maps (`placeCorrectionSearch`). The rest come
-from a Google Maps list: its reader (`model/readers/googleMaps.ts`) gives each place Google's
-point, and `withListPins` copies that point into the save's pins (for the first city through
-`pinListPlaces`, for the rest through `addPlaceListParts`), even when the pin also carries
-an `appleId`. `placesImport:importGoogleMapsList` is different: it uses Google's point only to find
-an Apple match and stores Apple's point in the `places` row. Those list pins get the same pass and
-the same 30-day limit. Google's 30-day allowance covers its API results, not points read from a
-list page, so whether list points may be kept at all is for the owner to confirm with Google or
-counsel before the first pass. Once the Mapbox map lets
-a person pick a point from open data or drop one, each pin records where its point came from, and a
-point the person set that way stays. Until the pass runs,
-these tables, `items.placePins` and the `places` rows still hold Apple points.
+Our ids never change. What a change costs, by provider:
 
-This reads the published terms; it is not legal advice. Before the place page ships, ask Google to
-confirm rules 1 and 2 in writing.
+- **Leaving Apple** (planned): delete every stored Apple point and category within 30 days
+  (below), keep the Place IDs as retired refs, and re-point pins to open data.
+- **Leaving Google**: delete the Google refs (whether stored ids survive §10.6(c) is unclear),
+  and the place page falls back to our own data.
+- **Changing the map from Mapbox**: nothing stored changes, because no Mapbox data is stored.
+- **Leaving Overture**: nothing to delete. Its refs are retired, and the stored facts stay ours.
 
-## Counts
+### Points that came from Apple
 
-A save appends an entry to a queue. A scheduled job folds the queue into `placeStats` in batches, so
-no row is written by every save. The job updates a place's Discover sort order only when its count
-moves enough to change the order. "Saved by N people" shows only above a minimum count, so a count
-never points at one person.
+`places.store` and the saves' pins keep Apple's name, point and category today. That is the
+"temporary and limited" storage §2.5 allows, and §2.2 makes it a hard limit: these copies must not
+become a permanent catalog.
+
+**Points that came from Apple** are kept at most 30 days once the open-data match (Phase 3) exists.
+Apple's terms allow only temporary storage and name no number, so 30 days is our own limit, the
+same as Google's limit for a cached point. Today nothing removes them, so a point stored more than
+30 days before the match's first run is kept longer than that. This is a known exception: meeting
+the limit sooner means deleting every Apple point now, which would remove every saved pin before
+there is anything to replace it with. This design decided on 2026-11-20 that the first run is due
+as soon as it is built, by 31 December 2026 at the latest and before the Mapbox map ships. **That
+date falls before Phase 3 can be built, so it needs a new decision** (see "Decisions needed").
+After the first run it runs daily on every Apple point 29 days old or more, so a point missed by
+one run is at most 30 days old at the next, since saves keep using Apple until the Mapbox map
+ships.
+
+At cutover, the backend deploy that comes before the Mapbox build's release stops every Apple lookup
+for every build, old ones included, and changes `withListPins` (`model/placeList.ts`), which both
+`pinListPlaces` and `addPlaceListParts` use, to match each list place's Google point to an open-data
+point and store that point instead, the way the import uses it only to find a match, so a list saved
+later never stores a Google point. The same deploy makes the mutations that write a point
+(`placePins.storePins`, `withListPins` and any other) refuse an Apple or Google point. A mutation
+always runs the deployed code, so a lookup that started before the deploy and finishes after it is
+refused at the write, and no draining is needed. Then one last run handles every remaining Apple or
+Google point whatever its age. The Mapbox build is released only after that run finishes, so a
+Mapbox map never shows an Apple or Google point. It replaces each `places` row's point with
+Overture's, and deletes a row with no match together with its index entry, so no Apple point stays
+behind. It also re-points each saved place to its open-data match and drops the Apple point of one
+with no match, keeping its name and city; the place then shows in lists but not as a pin until the
+person sets a point. The pass does the same to every other copy of a point: `tripStops`,
+`sharedListPlaces`, `placeVisits`, `placeRemovals` and place corrections. Each copy is re-pointed to
+its open-data match; a copy with no match keeps its name and city and loses its point, and a visit
+or removal then matches by name and city only.
+
+Every point stored today came from a provider, so the pass treats all of them alike and needs no
+rule to tell them apart: a pin has no origin field and `appleId` is optional, but no point was set
+by a person. Most come from Apple: the automatic lookups, and a correction, which searches Apple
+Maps (`placeCorrectionSearch`). The rest come from a Google Maps list: its reader
+(`model/readers/googleMaps.ts`) gives each place Google's point, and `withListPins` copies that
+point into the save's pins (for the first city through `pinListPlaces`, for the rest through
+`addPlaceListParts`), even when the pin also carries an `appleId`.
+`placesImport:importGoogleMapsList` is different: it uses Google's point only to find an Apple match
+and stores Apple's point in the `places` row. Those list pins get the same pass and the same 30-day
+limit. Google's 30-day allowance covers its API results, not points read from a list page. Once the
+Mapbox map lets a person pick a point from open data or drop one, each pin records where its point
+came from, and a point the person set that way stays. Until the pass runs, these tables,
+`items.placePins` and the `places` rows still hold Apple points.
+
+### Needs legal confirmation
+
+- **Google's directory clause.** Whether a public catalog, city guide or chart is a "listings or
+  directory service" under ToS §3.2.3(d)(iii) when Google powers its place pages. Settle it before
+  Phase 8 shows any Google data.
+- **Google rules 1 and 2** in writing, and whether a checked search that feeds our own catalog is
+  "creating content from Google content" (§3.2.3(c)).
+- **Google `place_id` on termination** (§10.6(c)), and which Service Specific Terms apply if the
+  billing address is in the EEA.
+- **Apple §2.3.** Whether matching Apple points to open data, to replace them, counts as comparing
+  Apple data to improve another mapping service. Settle it before Phase 3's match runs on Apple
+  points.
+- **Google Maps list points**, which are read from a list page and are not Places API results.
+- **OpenStreetMap**: whether a field group under the Collective Database Guideline is worth using.
+- **Reel and TikTok media**: whether any of it may be stored or shown as venue media. Until then, no.
+- **Overture attribution**: what the app shows. None is required for places beyond the licence
+  texts, and a credit to the Overture Maps Foundation is suggested.
+
+## Roadmap
+
+This replaces the earlier "Phases" (1 to 6) and "Order" (1 to 7) lists. What they called phases 1 and
+2, the hand-picked Discover places (PR #789) and Discover by area, are built and listed under
+[Today](#today). The kind, cuisine and four features (PR #794) are built too.
+
+### Order and why
+
+The phases run in the order the revision asked for, with two changes of dependency, not of number:
+
+- **Phase 9 depends on Phases 3 and 4, not on Phase 7.** A plan with no saves needs catalog places
+  with details and editorial quality. Community counts only re-rank them. Phase 9 can start once
+  Phase 4 has filled a city.
+- **Phase 8's map and place page do not wait for Phase 7.** They ship with Picks, and the Popular
+  and Trending tabs turn on when Phase 7's counts exist.
+
+Two orderings are kept on purpose:
+
+- **Phase 5 (ongoing links) before Phase 6 (history).** Copying history first would go stale while
+  people keep saving. This is the Phase 1 plan's "capture ongoing changes before copying history".
+- **Phase 3 before Phase 4.** The dashboard reviews what ingestion produces. Phase 3 ships its
+  review queue with `convex run` functions so nothing waits on the dashboard.
+
+Each table ships with the first phase that writes it, so no phase adds an unused table. Every phase
+is backend first: a deploy adds fields, tables and internal functions, and a client reads them only
+after it is released.
+
+| Phase | Title                                       | Size | Depends on         |
+| ----- | ------------------------------------------- | ---- | ------------------ |
+| 1     | Architecture, migration audit and preview   | done | —                  |
+| 2     | Global place schema and canonical identity  | M    | 1                  |
+| 3     | Ingestion, provider matching and enrichment | L    | 2                  |
+| 4     | Internal dashboard and editorial curation   | L    | 3                  |
+| 5     | Ongoing saves linked through private links  | L    | 2                  |
+| 6     | Historical migration and rollback rehearsal | M    | 5                  |
+| 7     | Community statistics and ranking            | M    | 6                  |
+| 8     | Discovery map and rich place pages          | XL   | 3, 4; 7 for charts |
+| 9     | Date and trip plans from the catalog        | L    | 3, 4               |
+| 10    | Public city guides and community discovery  | XL   | 4, 7, 8            |
+
+Size is a rough guide for one engineer: S is under a week, M one to two weeks, L two to four weeks,
+XL more than a month or several PRs that each need a store build.
+
+### Phase 1: architecture, migration audit and preview
+
+- **Goal:** know what linking existing saves would produce, before any write, and agree the design.
+- **Scope:** this document, the [save migration plan](../plans/save-venue-migration.md), the pure
+  mapping `model/saveVenues.ts`, the internal preview `saveVenuePreview:preview`, and their tests.
+- **Non-goals:** any table, index, public function or writer; any production run.
+- **Tables and indexes:** none.
+- **Backend changes:** internal queries and one internal action, read only.
+- **Client changes:** none.
+- **Dependencies:** none.
+- **Testing:** mapping property tests, preview tests with metered reads, readiness tests.
+- **Migration:** none. The preview runs on production after this PR deploys.
+- **Acceptance:** the PR is reviewed and merged; after its deploy, the preview's `readiness.ready`
+  is true and every investigate counter is explained.
+- **Rollback:** revert the PR; nothing else changed.
+- **PR boundaries:** PR #1249.
+- **User-visible impact:** none.
+
+### Phase 2: global place schema and canonical identity
+
+- **Goal:** `places` can hold every field a venue needs, and provider ids become references.
+- **Scope:** the new optional `places` fields and indexes; `placeProviderRefs`; one helper,
+  `setProviderRef`, that is the only writer of refs and of the `appleId` and `overtureId` mirrors;
+  `features` widened to strings with the public returns kept closed; `mergedInto` handling in
+  readers; a backfill that writes one ref row for every existing `appleId` and `overtureId`.
+- **Non-goals:** filling the new fields, any new public function, any client change,
+  `savePlaceLinks`.
+- **Tables and indexes:** `places` fields and staged indexes; `placeProviderRefs` with
+  `by_provider_and_ref` and `by_place_and_provider`.
+- **Backend changes:** `places.store`, `storeCatalogPlace` and `addByName` write refs through the
+  helper; `placeCard` filters features; a ref backfill with a cursor, safe to restart.
+- **Client changes:** none.
+- **Dependencies:** Phase 1 merged.
+- **Testing:** the helper refuses a ref another place holds; mirrors equal the active refs after
+  every writer (a full-scan oracle like `expectSavePlacesMatch`); public returns unchanged
+  (`verify-convex-api` passes with no trailer); the preview gives the same report before and after.
+- **Migration:** the ref backfill; then an audit query that every `appleId` and `overtureId` has
+  exactly one active ref.
+- **Acceptance:** zero mirror differences on production; PLACE-01 holds through the refs table.
+- **Rollback:** stop calling the helper; the mirrors are the old fields, so readers never noticed.
+  The new fields stay declared and optional.
+- **PR boundaries:** 1. fields and staged indexes; 2. refs table, helper and backfill; 3. remove the
+  staged flags.
+- **User-visible impact:** none.
+
+### Phase 3: ingestion, provider matching and enrichment
+
+- **Goal:** fill the catalog from open data and official sources, with provenance, for a first set
+  of cities.
+- **Scope:** an Overture and Foursquare importer that runs as a scheduled chain of batches; the
+  matcher (see "Identity"); `placeFieldSources` and its refresh and expiry crons; `placeDetails`
+  from official sites and open data; `placeMatchReviews`; AI drafts of details from public pages;
+  the vocabulary lists in `model/placeVocab.ts`; the first Apple-point expiry run.
+- **Non-goals:** publishing anything new to Discover (imports stay `catalog`), Google calls,
+  linking saves, any client change.
+- **Tables and indexes:** `placeFieldSources`, `placeMatchReviews`, `placeDetails`.
+- **Backend changes:** internal actions and mutations only; fetches through `safeFetch`; imports in
+  batches of 100; a patch only when a value changed.
+- **Client changes:** none.
+- **Dependencies:** Phase 2; the legal answer on Apple §2.3 before the Apple-point match runs.
+- **Testing:** source ranking and locks as a property test (no lower source ever replaces a higher
+  one, and no locked group changes); importer idempotence (a second run writes nothing); matcher
+  examples for branches, renames, moves and splits; expiry deletes exactly what expired.
+- **Migration:** the first import per city, then the Apple-point pass under "Provider data".
+- **Acceptance:** for each first city, at least 95% of the places people saved there have a
+  `catalog` match, no Apple point is older than 30 days, and the review queue is triaged.
+- **Rollback:** pause the crons; imported rows are `catalog` and show only in search, so hiding a bad
+  batch is a status change.
+- **PR boundaries:** 1. provenance and refresh; 2. importer and matcher; 3. details and AI drafts; 4. the Apple-point pass.
+- **User-visible impact:** search finds more places.
+
+### Phase 4: internal dashboard and editorial curation
+
+- **Goal:** editors can review, fix, merge, pick and describe places, and import lists in bulk.
+- **Scope:** an internal web dashboard behind staff sign-in; the review queue; edit and lock; merge
+  and unmerge; Picks; `placeTexts` and `placeMedia` with upload and moderation; bulk import from a
+  file or a Google Maps list, through the matcher.
+- **Non-goals:** anything a member of the public sees; guides (Phase 10).
+- **Tables and indexes:** `placeTexts`, `placeMedia`.
+- **Backend changes:** staff-only functions, each checking a staff role server-side, listed in
+  `PUBLIC_ON_PURPOSE` only if they cannot use the auth builders.
+- **Client changes:** none in the apps; the dashboard is a new internal web app or a route in
+  `apps/web` behind sign-in, which is a decision (see below).
+- **Dependencies:** Phase 3.
+- **Testing:** role checks on every staff function; merge moves every reference and an unmerge
+  restores it; a locked field survives an import.
+- **Migration:** none.
+- **Acceptance:** an editor can take a city from import to a reviewed set of Picks without a
+  `convex run`.
+- **Rollback:** the dashboard writes only through the same helpers as imports; revert the UI.
+- **PR boundaries:** 1. staff role and review queue; 2. edit, lock, merge; 3. texts and media; 4. bulk import.
+- **User-visible impact:** none until Phase 8 shows the results.
+
+### Phase 5: ongoing saves linked through private links
+
+- **Goal:** every new or changed save keeps `savePlaceLinks` in step, with no visible change.
+- **Scope:** `savePlaceLinks` with the account-deletion drain in the same PR; reconcile from
+  `model/savePlaces.ts` on every writer; links resolve through `placeProviderRefs`; controls default
+  off. Detailed in the [save migration plan](../plans/save-venue-migration.md).
+- **Non-goals:** history, any reader switch, any public function.
+- **Tables and indexes:** `savePlaceLinks` with `by_item_and_key`, `by_user_and_saved_at`,
+  `by_place_and_user`.
+- **Backend changes:** the link writer, its queue of item ids, and a bounded sweep.
+- **Client changes:** none.
+- **Dependencies:** Phase 2, and the Phase 1 readiness steps.
+- **Testing:** `accountDeletion.test.ts` covers the table before any writer is on; replay,
+  out-of-order and concurrent-deletion tests; the mapping property tests.
+- **Migration:** none; only new changes are linked.
+- **Acceptance:** with sync on in production, a daily audit of linked saves against the mapping shows
+  zero differences for two weeks.
+- **Rollback:** turn the control off; deletion cleanup stays on.
+- **PR boundaries:** 1. table, drain and tests; 2. writer behind a control; 3. sweep and audit.
+- **User-visible impact:** none.
+
+### Phase 6: historical migration and rollback rehearsal
+
+- **Goal:** every existing ready save has its links, verified twice.
+- **Scope:** the resumable backfill, the reverse audit, the parity reports and a rehearsed rollback,
+  as in the migration plan.
+- **Non-goals:** switching readers, removing `items` fields.
+- **Tables and indexes:** a checkpoint row for the job, nothing else.
+- **Backend changes:** internal jobs only.
+- **Client changes:** none.
+- **Dependencies:** Phase 5 stable.
+- **Testing:** a second run writes nothing; the reverse sweep finds no orphan.
+- **Migration:** this phase is the migration.
+- **Acceptance:** the migration plan's step 4 criteria.
+- **Rollback:** links are additive; delete them by the job's checkpoint range and rerun.
+- **PR boundaries:** 1. backfill; 2. audits and parity report.
+- **User-visible impact:** none.
+
+### Phase 7: community statistics and ranking
+
+- **Goal:** bucketed counts and city rankings from links and visits.
+- **Scope:** `placeStatsQueue`, `placeStats`, the recount job, `placeVisits.placeId`, the scores,
+  and "Saved by 5+" on a person's own pins. Supersedes step 1 of the social Map plan.
+- **Non-goals:** profiles, any list of savers, local popularity.
+- **Tables and indexes:** `placeStatsQueue`; `placeStats` with its three indexes;
+  `placeVisits.by_place_and_user`.
+- **Backend changes:** the queue writes in the link writer and the deletion drain; a daily job.
+- **Client changes:** the count on a person's own pins, in a store build.
+- **Dependencies:** Phase 6, so counts cover history.
+- **Testing:** recount equals a full recomputation for any sequence of saves, deletions and account
+  deletions (a property test); no row below the minimum.
+- **Migration:** one full recount.
+- **Acceptance:** counts match an offline recount on production.
+- **Rollback:** stop the job and delete `placeStats`; nothing else reads it yet.
+- **PR boundaries:** 1. queue and job; 2. visits link; 3. the client count.
+- **User-visible impact:** "Saved by 5+" on popular pins.
+
+### Phase 8: discovery map and rich place pages
+
+- **Goal:** a map worth opening with no saves, and a full page for every public place.
+- **Scope:** our own place page (details, texts, media, open-in-Google button); Picks and charts on
+  the Map; the Mapbox map with open-data pins once Phase 3's coverage holds; the second row of chips.
+- **Non-goals:** Google live details (a later, separate decision), reviews.
+- **Tables and indexes:** none new.
+- **Backend changes:** new public queries for the page and the charts; `inArea` gains Picks and
+  type filters through the geospatial index's filter keys, as a new function so the old one stays.
+- **Client changes:** store builds on iOS and Android.
+- **Dependencies:** Phases 3 and 4; Phase 7 for Popular and Trending; the Google legal answer before
+  any Google data shows.
+- **Testing:** public returns tested for privacy (no link, save or user id); map reads bounded.
+- **Migration:** the Apple-point cutover under "Provider data", before the Mapbox build ships.
+- **Acceptance:** a new account with no saves sees Picks in its city; the map's reads stay within
+  today's budget.
+- **Rollback:** the old map and Apple's card stay in old builds; a remote switch hides the new tabs.
+- **PR boundaries:** backend page and charts; iOS page; Android page; the Mapbox map per platform.
+- **User-visible impact:** large: a full Discover experience.
+
+### Phase 9: date and trip plans from the catalog
+
+- **Goal:** Plan a date and Plan a trip work with zero saves, using the catalog.
+- **Scope:** candidates from the catalog beside a person's saves, the four-step ranking under
+  "Recommendations", hours and visit length in the day planner.
+- **Non-goals:** changing the planners' public `args` or `returns` (expand first).
+- **Tables and indexes:** none new.
+- **Backend changes:** the planners read catalog candidates; the request parser checks `aiAllowed`.
+- **Client changes:** a store build to show catalog places as such in a plan.
+- **Dependencies:** Phases 3 and 4; Phase 7 improves ranking but is not required.
+- **Testing:** planner output with zero saves; privacy of a shared plan (no other person's data).
+- **Migration:** none.
+- **Acceptance:** a plan for a first city with zero saves has every stop open at its time.
+- **Rollback:** a control returns the planners to saves only.
+- **PR boundaries:** backend candidates; ranking; client.
+- **User-visible impact:** plans for people who have not saved anything yet.
+
+### Phase 10: public city guides and community discovery
+
+- **Goal:** editorial guides on the web and in the app, then published tips and reviews.
+- **Scope:** `guides` and `guidePlaces` with the dashboard's editor; public guide and place pages on
+  the web; later `placeReviews` with moderation, and creator guides.
+- **Non-goals:** turning saves or notes into reviews; follows (the social Map plan's step 3).
+- **Tables and indexes:** `guides`, `guidePlaces`, `placeReviews`.
+- **Backend changes:** public reads for published guides; review writes with moderation and rate
+  limits; account deletion drains reviews and contributed media.
+- **Client changes:** web pages in `apps/web`; app screens in store builds.
+- **Dependencies:** Phases 4, 7 and 8; the Google directory answer for any page that shows Google
+  data.
+- **Testing:** unpublished guides never public; a deleted account's reviews disappear.
+- **Migration:** none.
+- **Acceptance:** guides for the first cities are live and indexed.
+- **Rollback:** unpublish; reviews can be hidden by moderation status.
+- **PR boundaries:** guides backend; web pages; app pages; reviews.
+- **User-visible impact:** guides, and later tips from other people.
+
+## Decisions needed
+
+1. **The Apple-point deadline.** This design committed the first 30-day expiry run by 31 December 2026. It needs Phase 3's open-data match, which cannot be ready by then. Choose: move the date
+   (and accept that Apple points are kept longer), or delete Apple points on catalog rows now and
+   keep the saves' pins until the match exists.
+2. **Google's directory clause** before Phase 8 shows Google data, and Apple §2.3 before Phase 3's
+   match runs on Apple points (see "Needs legal confirmation").
+3. **First cities** for Phases 3 and 4.
+4. **Where the dashboard lives**: a route in `apps/web` behind staff sign-in, or a separate internal
+   app.
+5. **`MIN_SAVERS`** (5 here, as in the social Map plan) and the account-age bar for counting.
+6. **Whether to ever use OpenStreetMap data**, given ODbL share-alike.
+7. **Whether published reviews carry a reaction** (loved, liked, not for me) or nothing; this design
+   proposes no star ratings, because sparse ratings mislead more than they help.
 
 ## The earlier objections
 
 "The larger design, and why not now" in [places.md](places.md) rejected a shared catalog for eight
 reasons. Each one is a constraint on this design:
 
-| Objection                                       | Answer                                                                                                       |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| 1. The catalog would hold personal data         | Rule 1. `places` takes only provider data and our curation.                                                  |
-| 2. One city per person per place is wrong       | The city lives on each `savedPlaces` row, per save.                                                          |
-| 3. One removal time loses today's removal rules | `placeRemovals` and its matching stay. The `places` link becomes one more way to match.                      |
-| 4. Unmatched places have no safe identity       | An unmatched place has no `places` row, only a `savedPlaces` row without a link.                             |
-| 5. The rollout has two sources of truth         | Readers move first, then `placePins` is emptied and dropped. Few people use the app, so the window is short. |
-| 6. Every save writes a popular place's row      | Rule 3, and counts come from a scheduled job.                                                                |
-| 7. The first model guess becomes everyone's     | The model's category and cuisine stay on `savedPlaces`. `places` takes the provider's category.              |
-| 8. Late writes after the account deletion drain | Rule 7.                                                                                                      |
+| Objection                                       | Answer                                                                                                      |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1. The catalog would hold personal data         | Rule 1. `places` takes only provider data and our curation.                                                 |
+| 2. One city per person per place is wrong       | The city lives on each `savePlaceLinks` row, per save.                                                      |
+| 3. One removal time loses today's removal rules | `placeRemovals` and its matching stay. The `places` link becomes one more way to match.                     |
+| 4. Unmatched places have no safe identity       | An unmatched place has no `places` row, only a `savePlaceLinks` row without a link.                         |
+| 5. The rollout has two sources of truth         | Readers move one at a time, each behind a parity check. The embedded fields stay until a separate decision. |
+| 6. Every save writes a popular place's row      | Rule 3, and counts come from a scheduled job.                                                               |
+| 7. The first model guess becomes everyone's     | The model's category and cuisine stay on `savePlaceLinks`. `places` takes the provider's category.          |
+| 8. Late writes after the account deletion drain | Rule 7.                                                                                                     |
 
 ## Open questions
 
 - **How "We went" matches.** A visit matches today by normalized name and a nearby point. If one
   save of a venue is matched and another is not, a visit must not split in two, and a place that
   gains a match later must keep its visit. The plan is to keep today's matching and add the `places`
-  link as one more match. The merge rule is not designed yet.
-- **Apple's daily quota.** Saves share it until the Mapbox map ships and Apple drops out.
+  link as one more match (Phase 7). The merge rule is not designed yet.
+- **Apple's daily quota.** Saves share 25,000 Server API and MapKit JS calls a day per team until the
+  Mapbox map ships and Apple drops out.
+- **Matching** an Overture place to its Google id, and what to do when the two disagree on the
+  point or Google finds a different venue.
+- **Which 60 types.** The Lisbon counts above are a first cut; a second city should confirm them.
+- **Timezones.** The point gives the zone, but no lookup table is in the repository yet. Phase 3
+  picks one, preferably as data rather than a dependency.
+- **Corner.** The reference pages were not observed (see "Reference product"). Check the assumptions
+  there before Phase 8's design.
 
-## Phases
+## Runbooks
 
-1. **Hand-picked Discover places (PR #789, merged).** `places`, the two imports, and `forMap`
-   returning up to 3,000 live rows (`MAX_MAP_PLACES`).
-2. **Discover by area.** The geospatial index and `inArea({ box })`, which the Map reads.
-   `forMap` was removed once no client called it.
-3. **`savedPlaces`.** Copy every save's pins into it. Saving writes it and adds or links `places`
-   rows. The Map reads it.
-4. **Everything else moves.** City pages, trips, shared lists, visits, removals and corrections
-   read `savedPlaces` and `places`. Then `placePins` is emptied and its declaration dropped.
-5. **Counts.** `placeStats`, "Saved by N people", and Discover sorted by them. This replaces step 1
-   of [the social Map plan](../plans/social-map.md).
-6. **Provider refresh,** and a second provider when one is needed.
+### Shared search rollout
 
-## Search catalog import
+Deploy the catalog backend before shipping the Swift search client in PR #911. Run
+`places:backfillSearchName` with `{"cursor":null}` on the target deployment and wait for
+`places_search_names_backfilled` with `done: true`. The job fills the folded search index
+for existing places in batches and can be restarted. During the rollout, search also reads
+the raw-name index for rows awaiting backfill. Discover remains limited to curated rows.
+
+### Search catalog import
 
 Download a bounded city area from the official Overture places release. Prepare a batch file and inspect it before any database write.
 

@@ -130,8 +130,8 @@ to 60 places each. With the Google Maps import, a city takes about an hour.
 
 - `places:forMap`: `authedQuery`, returns `live` rows (id, name, point, city, Apple id, category,
   cuisine and kinds), up to 3,000. Step 0 shipped it with `args: {}` and no `Convex-Api: changed`
-  trailer, because it was new. Phase 2 of [place-catalog.md](../architecture/place-catalog.md)
-  leaves it unchanged for the phase 1 client.
+  trailer, because it was new. The Discover-by-area change in
+  [place-catalog.md](../architecture/place-catalog.md) left it unchanged for the client of the time.
 - `places:inArea`: `authedQuery`, takes a `box` and returns `{ places, complete }`: the same rows as
   `forMap`, and whether the read covered the whole area. Added in phase 2; the Map reads it.
 
@@ -198,8 +198,9 @@ allowed, keep the name and city we typed and look the point up on the device whe
 ## Constraints from earlier decisions
 
 The long-term place model is now [place-catalog.md](../architecture/place-catalog.md): one
-`places` row per venue and a `savedPlaces` row per place a save names. Its counts phase replaces
-step 1 below.
+`places` row per venue and a private `savePlaceLinks` row per place a save names. Its Phase 7
+(`placeStats`) replaces step 1 below and keeps its privacy reasoning, and its Phase 10 covers
+editorial guides.
 
 `docs/architecture/places.md` ("The larger design, and why not now") rejected a shared place catalog
 for eight reasons. Its last paragraph names the conditions for revisiting it: admit only

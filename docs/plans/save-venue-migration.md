@@ -1,12 +1,14 @@
 # Link existing saves to the shared place catalog
 
-Proposed rollout for Shelvr, 19 December 2026. Reviewed against main at `558108ee1`. No migration has run.
+Proposed rollout for Shelvr, 19 December 2026, revised 20 December 2026. Reviewed against main at `558108ee1`. No migration has run.
+
+This plan covers how saves get linked to the shared catalog: Phase 1 (this PR), Phase 5 (link new and changed saves) and Phase 6 (link history) of the roadmap in the [place catalog design](../architecture/place-catalog.md#roadmap). That design is the authority for the tables, the identity rules for venues and the order of the phases; this plan does not repeat them.
 
 ## Decision
 
 Keep every save ID. Add a private relationship for each place on a save. Keep the current reads and writes working throughout. A successful first release changes which questions the backend can answer, with no visible change to people's maps or plans. Publishing places, ranking them and changing planner results are separate releases.
 
-The [catalog design](../architecture/place-catalog.md) calls the new relationships `savedPlaces`. Use **`savePlaceLinks`** to distinguish them from the existing **`savePlaces`** table, which contains one lightweight copy per ready save. Do not rename or repurpose that table. The current sync helper replaces whole rows and would erase extra fields on them.
+The relationships are **`savePlaceLinks`**, named to distinguish them from the existing **`savePlaces`** table, which contains one lightweight copy per ready save. Do not rename or repurpose that table. The current sync helper replaces whole rows and would erase extra fields on them.
 
 ## Baseline and acceptance criteria
 
@@ -20,10 +22,10 @@ Phase 1 adds a pure mapping and a read-only preview. It adds no table, no index,
 
 ### What the audit found
 
-These facts shape the schema and constrain Phase 2.
+These facts shape the schema and constrain Phase 5.
 
 - **Three sources describe one save's places.** They are the names in `items.places`, the pins in `items.placePins`, and the `open_maps` intents that readers use as labels. A pin's `name` is the save's own wording, not Apple's. `items.latitude` and `items.longitude` hold a photo's capture point, never a place.
-- **Pairing rules differ between readers.** The map, the planners and `savePlaces` each pair a name with its pin in a slightly different way. The removal code matches a name to a pin on the part before the first comma, so `Joe's Pizza, Soho` names the pin `Joe's Pizza`. The mapping does the same when exactly one free pin fits. The preview counts the names it still leaves without a pin while some pin has the same venue name (`unpairedNamesWithPin`), one per name, not per save. Phase 2 must choose one rule and keep the old readers on theirs until each one switches.
+- **Pairing rules differ between readers.** The map, the planners and `savePlaces` each pair a name with its pin in a slightly different way. The removal code matches a name to a pin on the part before the first comma, so `Joe's Pizza, Soho` names the pin `Joe's Pizza`. The mapping does the same when exactly one free pin fits. The preview counts the names it still leaves without a pin while some pin has the same venue name (`unpairedNamesWithPin`), one per name, not per save. Phase 5 must choose one rule and keep the old readers on theirs until each one switches.
 - **`placeKey` has no word boundaries.** It folds case and accents and keeps only letters and digits, so `Bar Tola` and `Bart Ola` share a key. Inside one save this is acceptable. It is not a safe identity across saves.
 - **Removals apply at read time.** `visibleItemPlaces` hides a `placeRemovals` venue only on saves created at or before the removal. No code path has written a removal since #1165 (PLACE-03). A link must keep a hidden place and mark it hidden. Dropping it would lose the place for good if the removal is later restored.
 - **A correction lives on the save.** `placesEdited: true` replaces the names and pins, and `completionPatch` keeps them across a retry. A link must copy the corrected pin, never the classifier's.
@@ -33,7 +35,7 @@ These facts shape the schema and constrain Phase 2.
 - **The catalog's Apple ID index is not unique.** `places.store` reads `by_apple_id` with `.first()`, and `storeCatalogPlace` uses `.unique()`, which throws on a duplicate. The mapping reads two rows and treats a second row as ambiguous.
 - **Catalog rows are searchable.** `places:searchCatalog` returns `live` and `catalog` rows. Linking a private occurrence to a new catalog row would publish it. Phase 1 never writes `places`.
 - **`places:inArea` needs an Apple ID.** A pin without one can never become a Discover pin through a link.
-- **`spaceItems` intents are not mapped.** `placesFromAnySource` also reads a space membership's intents. They belong to the hidden space behind a city's plans, not to the save, so the mapping leaves them out. Phase 2 must keep that reader on its current source.
+- **`spaceItems` intents are not mapped.** `placesFromAnySource` also reads a space membership's intents. They belong to the hidden space behind a city's plans, not to the save, so the mapping leaves them out. Phase 5 must keep that reader on its current source.
 
 ### Proposed `savePlaceLinks` schema
 
@@ -52,12 +54,18 @@ One row per place occurrence on a ready save of a live owner. A save with no pla
 | `city`       | `string?`         | From the pin, else the only city of the save, else the one save city that its name, pin and map labels name between them. Labels that name two cities leave it empty. Never guessed for an unlabelled pin in a multi-city save. |
 | `point`      | `{lat, lng}?`     | The save's pin, corrected if the person corrected it.                                                                                                                                                                           |
 | `appleId`    | `string?`         | From the pin.                                                                                                                                                                                                                   |
+| `category`   | `string?`         | The pin's Apple category, so readers that filter by it today can read the link.                                                                                                                                                 |
+| `cuisine`    | `Cuisine?`        | The pin's cuisine, for the same reason.                                                                                                                                                                                         |
 | `corrected`  | `boolean`         | Copied from `placesEdited`.                                                                                                                                                                                                     |
 | `sources`    | `{kind, index}[]` | Which names, pins and intents this occurrence came from, in that order and each by index.                                                                                                                                       |
 | `placeId`    | `Id<"places">?`   | Set only for a `matched` resolution.                                                                                                                                                                                            |
-| `resolution` | `string`          | `matched`, `candidate`, `ambiguous`, `missing_id`, `name_only` or `excluded`, with the reason.                                                                                                                                  |
+| `resolution` | union             | `matched`, `candidate`, `ambiguous`, `missing_id`, `name_only` or `excluded`.                                                                                                                                                   |
+| `reason`     | `string?`         | Why an `ambiguous` or `excluded` occurrence did not link, such as `save_conflict` or `excluded_address`.                                                                                                                        |
+| `resolvedAt` | `number`          | When the writer last resolved it, so a sweep can find links resolved before a catalog change.                                                                                                                                   |
 
-Indexes are `by_item_and_key` (`itemId`, `key`), `by_user_and_saved_at` (`userId`, `savedAt`) and `by_place_and_user` (`placeId`, `userId`). The schema change goes in the second pull request, with the account-deletion drain and its tests. The `hidden` flag is not stored, because removals are applied when a reader reads.
+Indexes are `by_item_and_key` (`itemId`, `key`), `by_user_and_saved_at` (`userId`, `savedAt`) and `by_place_and_user` (`placeId`, `userId`). The schema change goes in Phase 5's first pull request, with the account-deletion drain and its tests. The `hidden` flag is not stored, because removals are applied when a reader reads. The validators are in the design's [proposed schema](../architecture/place-catalog.md#proposed-schema).
+
+The 20 December revision changed three things here. It added `category` and `cuisine`, which today's map filters and emoji read from a pin. It split the reason out of `resolution`, so a reader can filter by `resolution` with one closed set. It added `resolvedAt`. Nothing else in the mapping changed.
 
 ### Identity rules
 
@@ -84,17 +92,17 @@ The function is not deployed. After the deploy that carries it, run it from `app
 pnpm exec convex run --prod saveVenuePreview:preview '{}'
 ```
 
-Read `readiness` first. `scanComplete` says only that every row was read. `readiness.ready` is true only when the scan is complete, no blocking counter fired and no required counter is missing. `readiness.blocking` names each blocking counter that fired and `readiness.missing` each required counter the report lacks. `readiness.investigate` names the counters to explain before Phase 2; they do not block. `evaluateReadiness` in `convex/model/venuePreviewCounters.ts` decides this from one table that gives each counter its class:
+Read `readiness` first. `scanComplete` says only that every row was read. `readiness.ready` is true only when the scan is complete, no blocking counter fired and no required counter is missing. `readiness.blocking` names each blocking counter that fired and `readiness.missing` each required counter the report lacks. `readiness.investigate` names the counters to explain before Phase 5; they do not block. `evaluateReadiness` in `convex/model/venuePreviewCounters.ts` decides this from one table that gives each counter its class:
 
 | Class       | Counters                                                                                                                                                                                                                 | Why                                                                                                                                                          |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Blocks      | `projectionMissing`, `projectionStale`, `projectionDuplicate`, `projectionOwnerMismatch`, `projectionForNonReady` (both passes), `projectionOrphans`, `removalsTruncated`, `unrepresentedSources`, `sourcesClaimedTwice` | The projection or the mapping disagrees with the save. `writeSavePlace` deletes a non-ready save's row, so a failed save that keeps one is an inconsistency. |
-| Investigate | `readySavesWithoutLiveOwner`, `projectionWithoutLiveOwner` (both passes), `matched_hidden`, `ambiguous_catalog_duplicate`, `excluded_address`, `unpairedNamesWithPin`                                                    | Expected while an account deletion drains, or a decision listed under Phase 2 readiness.                                                                     |
+| Investigate | `readySavesWithoutLiveOwner`, `projectionWithoutLiveOwner` (both passes), `matched_hidden`, `ambiguous_catalog_duplicate`, `excluded_address`, `unpairedNamesWithPin`                                                    | Expected while an account deletion drains, or a decision listed under Phase 5 readiness.                                                                     |
 | Info        | Everything else: sizes, statuses, resolutions and coverage                                                                                                                                                               | Compared with the baseline, not with 0.                                                                                                                      |
 
 The two passes count different things. The saves section counts saves: it reads at most two `savePlaces` rows for each save, which is enough to see a duplicate, and counts each problem those rows show once for the save. The projection section reads every row and classifies each one. A save with a third row is still caught by `projectionDuplicate`; read the projection section for what each row holds.
 
-Then compare `pins`, `pinsWithAppleId`, `pinsWithoutAppleId`, `savesWithNamesNoPins` and `providerIds.distinct` with the baseline above, and explain every difference before Phase 2.
+Then compare `pins`, `pinsWithAppleId`, `pinsWithoutAppleId`, `savesWithNamesNoPins` and `providerIds.distinct` with the baseline above, and explain every difference before Phase 5.
 
 The production baseline was not repeated in Phase 1. Production reads need a deploy or a production-data permission that this phase did not have.
 
@@ -111,29 +119,33 @@ The production baseline was not repeated in Phase 1. Production reads need a dep
 | The address rule drops a real venue whose name holds a number.                            | The occurrence stays private and unresolved, not lost. The preview counts `excluded_address` so the rule can be tuned.                                                                                                                                         |
 | Readers disagree on how names pair with pins.                                             | `unpairedNamesWithPin` measures what the mapping leaves unpaired. Each reader switches only after a side-by-side check.                                                                                                                                        |
 | A deleting account's saves are linked.                                                    | The preview and the future writer act only for `liveOwner`. The preview counts `readySavesWithoutLiveOwner`.                                                                                                                                                   |
-| One user's removals exceed a page.                                                        | For each save the preview reads up to 201 of the owner's removals made since the save and applies the first 200. If there are more, it counts `removalsTruncated` and reports `scanComplete: false`. The Phase 2 writer must read them by index without a cap. |
+| One user's removals exceed a page.                                                        | For each save the preview reads up to 201 of the owner's removals made since the save and applies the first 200. If there are more, it counts `removalsTruncated` and reports `scanComplete: false`. The Phase 5 writer must read them by index without a cap. |
 
-### Phase 2 readiness
+### Phase 5 readiness
 
 The mapping and its rules are ready to back a writer. The tests cover two accounts and one venue, one account with several saves of a venue, several venues in one save, same-named places in different cities, two branches in one city, missing IDs, points and cities, conflicting IDs, corrections, removals, deleted saves, deleting accounts, legacy saves, Google Maps list imports, multi-city saves and saves without places. Property tests show that every source is claimed exactly once, that keys are distinct, that the mapping is deterministic and that nothing links without an Apple ID.
 
-Phase 2 should not start until these steps are done:
+Phase 5 should not start until these steps are done:
 
 1. Deploy this change and run the preview on production. `readiness.ready` must be true, every `readiness.investigate` counter and every difference from the baseline must be explained.
 2. Decide what to do with `catalog_duplicate` rows and with the `excluded_address` count.
 3. Choose one name-to-pin pairing rule and list each reader that keeps its own until it switches.
 4. Write the account-deletion drain for `savePlaceLinks` and its tests before any writer is enabled.
+5. Ship roadmap Phase 2, so links resolve through `placeProviderRefs` (`by_provider_and_ref`) and the mirrors on `places` equal the active refs.
 
-## 1. Define the private relationships and prove the mapping
+### Compatibility with the revised design
+
+The preview needs no change for the revised design, and none was made. Its one catalog read is `places.by_apple_id`, which Phase 2 keeps: `appleId` stays on `places` as the mirror of the active Apple ref, so the lookup gives the same answer before and after `placeProviderRefs` exists. Its resolution names are the proposed `resolution` values and `reason` strings, one for one. The mapping in `model/saveVenues.ts` is unchanged, so no differential run against the earlier head was needed.
+
+## Phase 5: link new and changed saves
 
 - Keep `items` authoritative and `savePlaces` as the existing read model. Reuse `places` for verified public venues. Leave `users` unchanged.
-- Add `savePlaceLinks` with owner from the item, item ID, saved time, stable per-item occurrence key, original order, private name and city, any local correction, and optional `placeId`. Index by item and occurrence, by owner and saved time, and by place and owner. Keep the source positions for names and pins so an audit can detect omissions, duplicate matches and reordering. No new public endpoint needs to return these rows.
-- Derive occurrences using the existing save parsing and city rules. A name and its matching pin represent one occurrence. Preserve distinct branches, repeated source positions, pins without names in the names array, name-only entries and intent-only places used by current readers. Preserve original city, cuisine, corrected pin and display wording on private reads. Never infer a city from a multi-city save when the pin is unlabelled.
-- Link only a unique, consistent provider ID match to a verified public venue. Resolve by indexed lookup inside the writing mutation. For a missing venue, insert only from independently verified public catalog facts with approved provenance. Recheck identity before insertion, including other provider IDs when available. Ambiguous matches, conflicting cities, private addresses and unverified entries stay private with no `placeId`. Never merge on name or distance alone. Defer enrichment to a separate pass. Do not send save content to providers or permanently copy provider coordinates into the shared catalog.
-- **Privacy gate** — `places:searchCatalog` already returns both `live` and `catalog` rows. A catalog row is searchable. The first backfill only links existing verified venues and records unresolved private occurrences. Populate missing public venues through a separately reviewed import, then rerun linking. Never promote a hidden venue, add a private source URL or expose a save through search, Suggestions, a list or a count.
-- The read-only preview is done. See [Phase 1 result](#phase-1-result).
+- Add `savePlaceLinks` with owner from the item, item ID, saved time, stable per-item occurrence key, original order, private name and city, the pin's category and cuisine, any local correction, and optional `placeId`. Index by item and occurrence, by owner and saved time, and by place and owner. Keep the source positions for names and pins so an audit can detect omissions, duplicate matches and reordering. No new public endpoint needs to return these rows.
+- Derive occurrences with `saveOccurrences`, the Phase 1 mapping. A name and its matching pin represent one occurrence. Preserve distinct branches, repeated source positions, pins without names in the names array, name-only entries and intent-only places used by current readers. Never infer a city from a multi-city save when the pin is unlabelled.
+- Link only a unique, consistent provider ID match to a verified public venue, resolved by an indexed lookup on `placeProviderRefs` inside the writing mutation. A save never inserts or edits a `places` row (rule 3 of the design): an ID with no venue stays a `candidate`, and a later sweep links it once Phase 3's import or an editor adds the venue. Ambiguous matches, conflicting cities, private addresses and unverified entries stay private with no `placeId`. Never merge on name or distance alone. Do not send save content to providers or copy a save's coordinates into the shared catalog.
+- **Privacy gate** — `places:searchCatalog` already returns both `live` and `catalog` rows, so a catalog row is searchable. Linking records which public venue a private occurrence names and changes nothing about that venue. Never promote a hidden venue, add a private source URL or expose a save through search, Suggestions, a list or a count.
 
-## 2. Capture ongoing changes before copying history
+### Capture ongoing changes before copying history
 
 Deploy the additive schema, account deletion support and disabled controls first. Keep separate controls for link synchronization, the historical job and each new reader. Account and item deletion cleanup stays active even with all controls off.
 
@@ -143,7 +155,7 @@ For isolation, enqueue small reconciliation jobs transactionally with the existi
 
 Track failures and reconcile missed jobs with a bounded sweep. Until a reader can verify freshness against the source, it must keep using the existing data. Test scheduling failure, retry, duplicate delivery, out-of-order completion and concurrent deletion. Enable synchronization in development first, then production with all reads unchanged.
 
-## 3. Backfill and verify
+## Phase 6: backfill and verify history
 
 1. Verify a recent protected backup and rehearse recovery in isolation. Run the preview against production. Stop on unexplained baseline differences or privacy exposure.
 2. Follow the cursor pattern in `convex/savePlaces.ts` with a separate internal job and a saved checkpoint. Start with 10 items, one batch in flight, and bound both bytes and fan-out. Re-read each current source in the reconciliation mutation. Advance the checkpoint after successful work. Pause on errors, unexpected mismatches or increased save latency. Retry from the last checkpoint. Restarting from zero must also be safe.
@@ -151,7 +163,7 @@ Track failures and reconcile missed jobs with a bounded sweep. Until a reader ca
 4. Require zero missing or duplicated occurrences, wrong owners, orphan links, unexpected public results or changes to existing save projections. Count unresolved matches separately. A preserved unresolved name is a valid result.
 5. Compare old and proposed outputs side by side for the same account and filters. Check map pin identity, images, order, edits, removals, city counts, search, visits, Passport, shared lists, trip and date candidates. Compare planner inputs before any external lookup. Include zero saves and offline/reconnect behavior. Check bounded query costs and latency against baseline. Do not log actual user content.
 
-## 4. Switch readers only where it helps
+## Switch readers only where it helps
 
 Start with an internal venue lookup. Keep existing map and planner responses until there is a demonstrated reason to switch. For each change, use a compatibility adapter with identical arguments, response fields, IDs, ordering and limits. When links are incomplete, stale or unresolved, use the original source for that save. Never combine two partial lists and double-count places.
 
@@ -165,9 +177,9 @@ Removing embedded fields is outside this migration. Consider it only after all r
 
 ## Proposed pull requests
 
-1. Read-only preview, mapping rules and synthetic fixtures (Phase 1). The production baseline comparison runs after its deploy.
-2. Additive schema, private reconciliation, deletion tests, writer coverage and controls defaulted off.
-3. Resumable backfill, reverse audit, parity reports and rollback rehearsal.
-4. Verified catalog import and re-linking, then one optional reader change per PR.
+1. Phase 1: read-only preview, mapping rules and synthetic fixtures, and the revised design (PR #1249). The production baseline comparison runs after its deploy.
+2. Phase 5: the table with the account-deletion drain and tests; then the writer behind a control that defaults off; then the sweep and the daily audit.
+3. Phase 6: the resumable backfill; then the reverse audit, the parity reports and the rollback rehearsal.
+4. After Phase 6: one optional reader change per PR.
 
 Review each against [the repository procedure](../../REVIEW.md). Deploy backend changes in order. Record production verification separately from merge and CI status.
