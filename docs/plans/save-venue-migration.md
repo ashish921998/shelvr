@@ -1,0 +1,160 @@
+# Link existing saves to the shared place catalog
+
+Proposed rollout for Shelvr, 19 December 2026. Reviewed against main at `558108ee1`. No migration has run.
+
+## Decision
+
+Keep every save ID. Add a private relationship for each place on a save. Keep the current reads and writes working throughout. A successful first release changes which questions the backend can answer, with no visible change to people's maps or plans. Publishing places, ranking them and changing planner results are separate releases.
+
+The [catalog design](../architecture/place-catalog.md) calls the new relationships `savedPlaces`. Use **`savePlaceLinks`** to distinguish them from the existing **`savePlaces`** table, which contains one lightweight copy per ready save. Do not rename or repurpose that table. The current sync helper replaces whole rows and would erase extra fields on them.
+
+## Baseline and acceptance criteria
+
+A read-only production check on 19 December found 410 items, 408 ready, and 408 distinct matching `savePlaces` rows. There were zero differences in owner, cities, names or pins. Of 1,115 pins, 960 carried 598 distinct Apple IDs and 155 lacked an ID. Another 35 ready saves had place names but no pins. The largest save had 30 names and the largest pin array had 28 pins. These are observations, not limits. The earlier estimate of 710 venues used a proximity heuristic. Never use it as a merge rule or expected row count.
+
+Repeat the baseline immediately before launch. Compare against current data in the same transaction per item, since people can keep saving. A save with no places needs no links. A save with three different places needs three links even if another save mentions the same three. Count distinct accounts per venue only when calculating popularity later.
+
+## Phase 1 result
+
+Phase 1 adds a pure mapping and a read-only preview. It adds no table, no index, no public function and no writer. No row changes and nothing is scheduled.
+
+### What the audit found
+
+These facts shape the schema and constrain Phase 2.
+
+- **Three sources describe one save's places.** They are the names in `items.places`, the pins in `items.placePins`, and the `open_maps` intents that readers use as labels. A pin's `name` is the save's own wording, not Apple's. `items.latitude` and `items.longitude` hold a photo's capture point, never a place.
+- **Pairing rules differ between readers.** The map, the planners and `savePlaces` each pair a name with its pin in a slightly different way. The preview counts the saves where a looser pairing disagrees with the mapping (`looseNamePairs`). Phase 2 must choose one rule and keep the old readers on theirs until each one switches.
+- **`placeKey` has no word boundaries.** It folds case and accents and keeps only letters and digits, so `Bar Tola` and `Bart Ola` share a key. Inside one save this is acceptable. It is not a safe identity across saves.
+- **Removals apply at read time.** `visibleItemPlaces` hides a `placeRemovals` venue only on saves created at or before the removal. No code path has written a removal since #1165 (PLACE-03). A link must keep a hidden place and mark it hidden. Dropping it would lose the place for good if the removal is later restored.
+- **A correction lives on the save.** `placesEdited: true` replaces the names and pins, and `completionPatch` keeps them across a retry. A link must copy the corrected pin, never the classifier's.
+- **A retry deletes the `savePlaces` row** while the save processes and writes a new one when it settles. Links built from the same rule flap the same way. A reader that switches to links must treat a processing save as "no answer", not as "no places".
+- **Clients send raw identities back.** The map's place ID is `saved-apple:<appleId>` or `<itemId>:<name>:<lat>:<lng>`. `setVisited`, `markVisitedBefore`, `addSavePlaces` and `addTripStop` take `{itemId, name}`. A link must never rename a place or move its pin, or those calls stop matching.
+- **Several tables copy a place and never re-sync it.** They are `sharedListPlaces`, `tripStops`, `savedDatePlans.stops`, `planShares.places` and `placeVisits.stampPlaces`. Deleting a save keeps them, as the rules require. Links must not try to repair them.
+- **The catalog's Apple ID index is not unique.** `places.store` reads `by_apple_id` with `.first()`, and `storeCatalogPlace` uses `.unique()`, which throws on a duplicate. The mapping reads two rows and treats a second row as ambiguous.
+- **Catalog rows are searchable.** `places:searchCatalog` returns `live` and `catalog` rows. Linking a private occurrence to a new catalog row would publish it. Phase 1 never writes `places`.
+- **`places:inArea` needs an Apple ID.** A pin without one can never become a Discover pin through a link.
+- **`spaceItems` intents are not mapped.** `placesFromAnySource` also reads a space membership's intents. They belong to the hidden space behind a city's plans, not to the save, so the mapping leaves them out. Phase 2 must keep that reader on its current source.
+
+### Proposed `savePlaceLinks` schema
+
+One row per place occurrence on a ready save of a live owner. A save with no places has no rows.
+
+| Field        | Type              | Notes                                                                                                                                                        |
+| ------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `userId`     | `Id<"users">`     | The save's owner. Never from a client.                                                                                                                       |
+| `itemId`     | `Id<"items">`     | The save.                                                                                                                                                    |
+| `savedAt`    | `number`          | The save's `_creationTime`, so removals can be applied by date.                                                                                              |
+| `key`        | `string`          | The occurrence key: the place key, with `#2`, `#3` for repeats in one save. `~` when the name has no letters or digits.                                      |
+| `order`      | `number`          | Position in the save.                                                                                                                                        |
+| `name`       | `string`          | The save's own wording. Private.                                                                                                                             |
+| `city`       | `string?`         | From the pin, else the only city of the save, else a `, City` suffix that names one of its cities. Never guessed for an unlabelled pin in a multi-city save. |
+| `point`      | `{lat, lng}?`     | The save's pin, corrected if the person corrected it.                                                                                                        |
+| `appleId`    | `string?`         | From the pin.                                                                                                                                                |
+| `corrected`  | `boolean`         | Copied from `placesEdited`.                                                                                                                                  |
+| `sources`    | `{kind, index}[]` | Which names, pins and intents this occurrence came from.                                                                                                     |
+| `placeId`    | `Id<"places">?`   | Set only for a `matched` resolution.                                                                                                                         |
+| `resolution` | `string`          | `matched`, `candidate`, `ambiguous`, `missing_id`, `name_only` or `excluded`, with the reason.                                                               |
+
+Indexes are `by_item_and_key` (`itemId`, `key`), `by_user_and_saved_at` (`userId`, `savedAt`) and `by_place_and_user` (`placeId`, `userId`). The schema change goes in the second pull request, with the account-deletion drain and its tests. The `hidden` flag is not stored, because removals are applied when a reader reads.
+
+### Identity rules
+
+`saveOccurrences` in `convex/model/saveVenues.ts` builds the occurrences and `resolveOccurrence` resolves each one. The rules are as follows.
+
+1. Each name pairs with the first unclaimed pin that has the same `savedPlaceKey`. A name with no pin joins an earlier occurrence with that key, else it becomes name-only. Every pin left over becomes its own occurrence. Each `open_maps` intent joins the first occurrence with its key, else it becomes intent-only.
+2. Every source position belongs to exactly one occurrence. A name and its pin count once. Two pins with one name stay two occurrences, so branches stay apart.
+3. An occurrence is excluded and stays private when it is hidden by a removal, looks like a street address (including a leading or trailing house number), is a generic name, names one of the save's own cities, or has a sensitive category (`Hospital`, `Pharmacy`, `Police`, `School`).
+4. Only an Apple ID can link. With no ID the occurrence is `missing_id` when it has a point and `name_only` when it has none.
+5. One Apple ID under two different place keys in one save is a `save_conflict`. Two catalog rows with the ID are a `catalog_duplicate`. A catalog row in another city is a `city_conflict`, and one more than `SAME_PLACE_KM` (0.3 km) from the pin is a `point_conflict`. All four stay unresolved.
+6. An ID with no catalog row is a `candidate`. It is never inserted automatically.
+7. Names and distance never link on their own.
+
+The house-number rule is conservative. A name such as `Studio 54` is excluded as an address. Losing a link costs less than publishing an address.
+
+### Running the preview
+
+`saveVenuePreview:preview` is an internal action. It pages through `users`, `items` and `savePlaces` with internal queries of at most 100 rows and 4 MB each, folds the counts in memory and returns one report. It reads the catalog only by `by_apple_id`, makes no provider call, writes nothing and schedules nothing. It logs one `save_venue_preview` line with counts only. The report holds counts, the largest save's sizes and, for each city with at least five saves, that city's key and counts. Smaller cities are added up into one `smallCities` entry. It holds no names, Apple IDs, user IDs or item IDs. `pageSize` sets the rows per page (1 to 100, default 25). `maxPages` sets a budget per pass (default 2,000). A report with `complete: false` ran out of budget. The counts do not depend on the page size, so a rerun on unchanged data gives the same report.
+
+The function is not deployed. After the deploy that carries it, run it from `apps/backend`:
+
+```bash
+pnpm exec convex run --prod saveVenuePreview:preview '{}'
+```
+
+Check that `complete` is `true`. Then check that `projectionMissing`, `projectionStale`, `projectionDuplicate`, `projectionOwnerMismatch`, `projectionOrphans`, `unrepresentedSources` and `sourcesClaimedTwice` are all 0. Compare `pins`, `pinsWithAppleId`, `pinsWithoutAppleId`, `savesWithNamesNoPins` and `providerIds.distinct` with the baseline above, and explain every difference before Phase 2.
+
+The production baseline was not repeated in Phase 1. Production reads need a deploy or a production-data permission that this phase did not have.
+
+### Risks and mitigations
+
+| Risk                                                                                      | Mitigation                                                                                                                                |
+| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| A link renames or moves a place and breaks `setVisited`, `addTripStop` or a map place ID. | A link stores the save's own name and pin, never the catalog's. A reader keeps returning the save's fields.                               |
+| A retry removes the projection, and a reader shows a save as having no places.            | A reader falls back to the save while it processes. The preview counts `status_processing`.                                               |
+| A removal is lost, or applied to a newer save.                                            | Hidden occurrences are kept and flagged. Removals stay read-time, keyed by `savedAt`.                                                     |
+| A private place becomes searchable through the catalog.                                   | No automatic insert into `places`. Only `matched` links to an existing row. A catalog import is its own reviewed change.                  |
+| Duplicate catalog rows for one Apple ID link a save to the wrong row.                     | Read two rows; a second row makes the occurrence ambiguous. Fix the duplicates before linking.                                            |
+| Apple's terms limit storing its coordinates.                                              | Links store the save's existing pin. The shared catalog gets no new Apple coordinates from this migration.                                |
+| The address rule drops a real venue whose name holds a number.                            | The occurrence stays private and unresolved, not lost. The preview counts `excluded_address` so the rule can be tuned.                    |
+| Readers disagree on how names pair with pins.                                             | `looseNamePairs` measures the disagreement. Each reader switches only after a side-by-side check.                                         |
+| A deleting account's saves are linked.                                                    | The preview and the future writer act only for `liveOwner`. The preview counts `readySavesWithoutLiveOwner`.                              |
+| One user's removals exceed a page.                                                        | The preview reads at most 200 removals per user and counts `removalsTruncated`. The Phase 2 writer must read them by index without a cap. |
+
+### Phase 2 readiness
+
+The mapping and its rules are ready to back a writer. The tests cover two accounts and one venue, one account with several saves of a venue, several venues in one save, same-named places in different cities, two branches in one city, missing IDs, points and cities, conflicting IDs, corrections, removals, deleted saves, deleting accounts, legacy saves, Google Maps list imports, multi-city saves and saves without places. Property tests show that every source is claimed exactly once, that keys are distinct, that the mapping is deterministic and that nothing links without an Apple ID.
+
+Phase 2 should not start until these steps are done:
+
+1. Deploy this change and run the preview on production. All the zero checks above must pass, and every difference from the baseline must be explained.
+2. Decide what to do with `catalog_duplicate` rows and with the `excluded_address` count.
+3. Choose one name-to-pin pairing rule and list each reader that keeps its own until it switches.
+4. Write the account-deletion drain for `savePlaceLinks` and its tests before any writer is enabled.
+
+## 1. Define the private relationships and prove the mapping
+
+- Keep `items` authoritative and `savePlaces` as the existing read model. Reuse `places` for verified public venues. Leave `users` unchanged.
+- Add `savePlaceLinks` with owner from the item, item ID, saved time, stable per-item occurrence key, original order, private name and city, any local correction, and optional `placeId`. Index by item and occurrence, by owner and saved time, and by place and owner. Keep the source positions for names and pins so an audit can detect omissions, duplicate matches and reordering. No new public endpoint needs to return these rows.
+- Derive occurrences using the existing save parsing and city rules. A name and its matching pin represent one occurrence. Preserve distinct branches, repeated source positions, pins without names in the names array, name-only entries and intent-only places used by current readers. Preserve original city, cuisine, corrected pin and display wording on private reads. Never infer a city from a multi-city save when the pin is unlabelled.
+- Link only a unique, consistent provider ID match to a verified public venue. Resolve by indexed lookup inside the writing mutation. For a missing venue, insert only from independently verified public catalog facts with approved provenance. Recheck identity before insertion, including other provider IDs when available. Ambiguous matches, conflicting cities, private addresses and unverified entries stay private with no `placeId`. Never merge on name or distance alone. Defer enrichment to a separate pass. Do not send save content to providers or permanently copy provider coordinates into the shared catalog.
+- **Privacy gate** — `places:searchCatalog` already returns both `live` and `catalog` rows. A catalog row is searchable. The first backfill only links existing verified venues and records unresolved private occurrences. Populate missing public venues through a separately reviewed import, then rerun linking. Never promote a hidden venue, add a private source URL or expose a save through search, Suggestions, a list or a count.
+- The read-only preview is done. See [Phase 1 result](#phase-1-result).
+
+## 2. Capture ongoing changes before copying history
+
+Deploy the additive schema, account deletion support and disabled controls first. Keep separate controls for link synchronization, the historical job and each new reader. Account and item deletion cleanup stays active even with all controls off.
+
+Use `model/savePlaces.ts` as the common integration point. Audit every item writer, including direct picked places, settlement, retries, later pin lookup and identification, multi-city list splits, corrections, removal, re-save and deletion. Reconcile the complete desired set by item and occurrence key. Insert missing links, update changed links and remove stale ones. No provider calls on the save path.
+
+For isolation, enqueue small reconciliation jobs transactionally with the existing save write, carrying only item ID. Each worker re-reads current state, checks `liveOwner` inside the mutation and reconciles from scratch. A missing, non-ready or deleting item cannot recreate links. Stale jobs cannot replay an earlier pin or undo a correction. On item deletion remove links in the deletion transaction. Extend the bounded `users.ts` deletion drain and account-deletion tests before enabling any link writes. Preserve trip stops and shared-list snapshots that intentionally outlive deleted saves.
+
+Track failures and reconcile missed jobs with a bounded sweep. Until a reader can verify freshness against the source, it must keep using the existing data. Test scheduling failure, retry, duplicate delivery, out-of-order completion and concurrent deletion. Enable synchronization in development first, then production with all reads unchanged.
+
+## 3. Backfill and verify
+
+1. Verify a recent protected backup and rehearse recovery in isolation. Run the preview against production. Stop on unexplained baseline differences or privacy exposure.
+2. Follow the cursor pattern in `convex/savePlaces.ts` with a separate internal job and a saved checkpoint. Start with 10 items, one batch in flight, and bound both bytes and fan-out. Re-read each current source in the reconciliation mutation. Advance the checkpoint after successful work. Pause on errors, unexpected mismatches or increased save latency. Retry from the last checkpoint. Restarting from zero must also be safe.
+3. Audit the first batch, complete remaining pages, drain queued work and run a second full reconciliation. Unchanged input must produce zero inserts, updates or deletes. Sweep links in reverse to catch deleted items and dangling venue IDs. A missing venue should leave the private occurrence intact and unresolved.
+4. Require zero missing or duplicated occurrences, wrong owners, orphan links, unexpected public results or changes to existing save projections. Count unresolved matches separately. A preserved unresolved name is a valid result.
+5. Compare old and proposed outputs side by side for the same account and filters. Check map pin identity, images, order, edits, removals, city counts, search, visits, Passport, shared lists, trip and date candidates. Compare planner inputs before any external lookup. Include zero saves and offline/reconnect behavior. Check bounded query costs and latency against baseline. Do not log actual user content.
+
+## 4. Switch readers only where it helps
+
+Start with an internal venue lookup. Keep existing map and planner responses until there is a demonstrated reason to switch. For each change, use a compatibility adapter with identical arguments, response fields, IDs, ordering and limits. When links are incomplete, stale or unresolved, use the original source for that save. Never combine two partial lists and double-count places.
+
+Roll out one reader at a time to internal accounts, a small stable cohort, then everyone after parity checks. Run backend regression and account-deletion suites, the public Convex contract check, and old Expo, iOS and Android compatibility checks before expanding. Verify save, edit, retry, delete and planning on device. No forced update. Preserve existing request permissions, Pro checks and AI preferences.
+
+## Stop and roll back
+
+On any ownership, privacy, deletion or result mismatch, switch the affected reads back immediately. Pause backfill and disable new synchronization if it is implicated. Workers check the control before writing. Keep deletion cleanup deployed. Existing item fields and projections have continued receiving changes. Repair the mapping, replay current items and repeat both audits before resuming. Do not restore an old production snapshot over newer saves.
+
+Removing embedded fields is outside this migration. Consider it only after all readers and writers are inventoried, old client contracts are supported, provider provenance and fallback data are resolved, and rollback no longer depends on the old fields. Keep the projection if it remains faster.
+
+## Proposed pull requests
+
+1. Read-only preview, mapping rules and synthetic fixtures (Phase 1). The production baseline comparison runs after its deploy.
+2. Additive schema, private reconciliation, deletion tests, writer coverage and controls defaulted off.
+3. Resumable backfill, reverse audit, parity reports and rollback rehearsal.
+4. Verified catalog import and re-linking, then one optional reader change per PR.
+
+Review each against [the repository procedure](../../REVIEW.md). Deploy backend changes in order. Record production verification separately from merge and CI status.
