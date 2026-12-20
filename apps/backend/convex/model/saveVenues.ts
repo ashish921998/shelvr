@@ -6,6 +6,7 @@ import {
 } from "./itemFields";
 import type { Cuisine } from "./placeKinds";
 import {
+  type Label,
   namesPin,
   parseLabel,
   type Removal,
@@ -128,6 +129,20 @@ function venueKey(label: string): string {
   return placeKey(splitSavedPlace(label).name);
 }
 
+function sameVenue(
+  label: Label,
+  other: { name: string; city?: string },
+  cities: readonly string[],
+): boolean {
+  if (!namesPin(label, other, cities)) return false;
+  const own = parseLabel(other.name, [...cities, other.city ?? ""]);
+  return (
+    label.cities.length === 0 ||
+    own.cities.length === 0 ||
+    own.cities.some((city) => label.cities.includes(city))
+  );
+}
+
 function loosePin(
   name: string,
   pins: readonly Pin[],
@@ -137,7 +152,7 @@ function loosePin(
   const label = parseLabel(name, cities);
   if (label.key === "") return -1;
   const matches = pins.flatMap((pin, at) =>
-    !taken[at] && namesPin(label, pin, cities) ? [at] : [],
+    !taken[at] && sameVenue(label, pin, cities) ? [at] : [],
   );
   return matches.length === 1 ? matches[0] : -1;
 }
@@ -150,7 +165,7 @@ function looseDraft(
   const label = parseLabel(value, cities);
   if (label.key === "") return undefined;
   const matches = drafts.filter((draft) =>
-    namesPin(label, { name: draft.name, city: draft.pin?.city }, cities),
+    sameVenue(label, { name: draft.name, city: draft.pin?.city }, cities),
   );
   return matches.length === 1 ? matches[0] : undefined;
 }
