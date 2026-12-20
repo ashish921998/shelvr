@@ -152,6 +152,18 @@ async function startBackend() {
     const set = convexCli(["env", "set", name, "--", value]);
     if (set.status !== 0) throw new Error(`convex env set ${name} failed`);
   }
+  let stop;
+  for (let attempt = 1; !stop; attempt += 1) {
+    try {
+      stop = await tailBackend(flags);
+    } catch (error) {
+      if (attempt === 3) throw error;
+    }
+  }
+  return { url, stop };
+}
+
+async function tailBackend(flags) {
   const logPath = join(WORK, "convex.log");
   const log = spawn(
     join(ROOT, "node_modules/.bin/convex"),
@@ -184,7 +196,7 @@ async function startBackend() {
     }
     await new Promise((done) => setTimeout(done, 1000));
   }
-  return { url, stop };
+  return stop;
 }
 
 function runTests(udid, url, selectors) {
