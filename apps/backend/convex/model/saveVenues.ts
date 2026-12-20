@@ -110,13 +110,22 @@ function cityFromLabel(
 }
 
 function resolvedCity(
-  label: string,
+  labels: readonly string[],
   pin: Pin | undefined,
   cities: readonly string[],
 ): string | undefined {
   if (pin?.city) return tidyCity(pin.city);
   if (cities.length === 1) return cities[0];
-  return cityFromLabel(label, cities);
+  const named = new Set(
+    labels.flatMap((label) => cityFromLabel(label, cities) ?? []),
+  );
+  return named.size === 1 ? [...named][0] : undefined;
+}
+
+function sourceLabel(save: VenueSave, source: SourceRef): string {
+  if (source.kind === "name") return (save.places ?? [])[source.index];
+  if (source.kind === "pin") return (save.placePins ?? [])[source.index].name;
+  return (save.intents ?? [])[source.index].value;
 }
 
 type Draft = { base: string; name: string; pin?: Pin; sources: SourceRef[] };
@@ -287,7 +296,11 @@ export function saveOccurrences(
   return drafts.map((draft, order) => {
     const { pin } = draft;
     const pinRef = draft.sources.find((source) => source.kind === "pin");
-    const city = resolvedCity(draft.name, pin, cities);
+    const city = resolvedCity(
+      draft.sources.map((source) => sourceLabel(save, source)),
+      pin,
+      cities,
+    );
     const cuisine = pin?.cuisine ?? cuisines.get(draft.base);
     return {
       key: keys[order],

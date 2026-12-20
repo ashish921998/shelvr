@@ -412,6 +412,30 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("takes the city from a paired pin or map label that names it", () => {
+    const fromPin = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Tigre"],
+      placePins: [
+        pin("Tigre, Lisbon", 38.71, -9.13, { appleId: "apple-tigre" }),
+      ],
+    });
+    const pinned = saveOccurrences(fromPin);
+    expect(pinned.map((row) => [row.name, row.appleId, row.city])).toEqual([
+      ["Tigre", "apple-tigre", "Lisbon"],
+    ]);
+    const fromLabel = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Tigre"],
+      intents: [{ kind: "open_maps", label: "Map", value: "Tigre, Lisbon" }],
+    });
+    const labelled = saveOccurrences(fromLabel);
+    expect(labelled.map((row) => [row.name, row.city])).toEqual([
+      ["Tigre", "Lisbon"],
+    ]);
+    expectNothingLost(fromLabel, labelled);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],
