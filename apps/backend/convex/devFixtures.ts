@@ -334,9 +334,10 @@ async function seedFixtures(
       },
       {
         name: "Marlowe's",
-        lat: 29.7604,
-        lng: -95.3698,
+        lat: 29.7549,
+        lng: -95.3624,
         city: "Houston",
+        category: "Nightlife",
         cuisine: "cocktails",
       },
     ],
