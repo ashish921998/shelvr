@@ -534,6 +534,23 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("pairs a name naming the pin's city even when the save omits it", () => {
+    const item = save({
+      cities: ["Porto"],
+      places: ["Tigre, Alfama, Lisbon"],
+      placePins: [
+        pin("Tigre, Alfama", 38.71, -9.13, {
+          city: "Lisbon",
+          appleId: "alfama",
+        }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]).toMatchObject({ appleId: "alfama", city: "Lisbon" });
+    expectNothingLost(item, occurrences);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],

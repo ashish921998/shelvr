@@ -172,16 +172,16 @@ function loosePin(
   taken: readonly boolean[],
   cities: readonly string[],
 ): number {
-  const label = parseLabel(name, cities);
-  if (label.key === "") return -1;
   const named = labelCities(name, cities);
-  const matches = pins.flatMap((pin, at) =>
-    !taken[at] &&
-    sameVenue(label, pin, cities) &&
-    fits(named, pinCities(pin, cities))
+  const matches = pins.flatMap((pin, at) => {
+    if (taken[at]) return [];
+    const label = parseLabel(name, [...cities, pin.city ?? ""]);
+    return label.key !== "" &&
+      sameVenue(label, pin, cities) &&
+      fits(named, pinCities(pin, cities))
       ? [at]
-      : [],
-  );
+      : [];
+  });
   return matches.length === 1 ? matches[0] : -1;
 }
 
