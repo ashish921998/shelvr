@@ -1242,8 +1242,9 @@ or a save's pin gives them:
    point is within 50 km of its centre. A name alone confirms nothing, and this applies to a single
    candidate too, so a Portland, Maine record never lands on Portland, Oregon because only Oregon is
    seeded, with or without a region on file.
-4. One confirmed candidate: that city. Several: keep the one whose centre is nearest the point. A
-   tie, or none confirmed: the place gets no `cityId`, which is unknown, not wrong (rule 8), and the
+4. One confirmed candidate: that city. Several with a point: keep the one whose centre is nearest
+   it. Several with no point (two cities that share a name and a region), a tie, or none confirmed:
+   the place gets no `cityId`, which is unknown, not wrong (rule 8), and the
    import's review queue lists it.
 5. No row: no `cityId`. A new `cities` row is added by an editor or a reviewed seed, never by an
    import or a save, the same way a save never adds a `places` row.
