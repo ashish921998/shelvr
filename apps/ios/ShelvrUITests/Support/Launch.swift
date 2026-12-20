@@ -2,11 +2,12 @@ import XCTest
 
 @MainActor
 enum Launch {
-  static func app(seed: Bool = false, onboarding: Bool = false) -> XCUIApplication {
+  static func app(seed: Bool = false, free: Bool = false, onboarding: Bool = false) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-ShelvrE2EReset"]
     if !onboarding { app.launchArguments.append("-ShelvrE2ESkipOnboarding") }
     if seed { app.launchArguments.append("-ShelvrE2ESeed") }
+    if free { app.launchArguments.append("-ShelvrE2EFree") }
     app.launch()
     return app
   }

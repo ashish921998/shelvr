@@ -20,8 +20,10 @@ enum DebugLaunch {
   }
 
   @MainActor static func seed(_ backend: Backend) async {
-    guard has("-ShelvrE2ESeed") else { return }
+    let free = has("-ShelvrE2EFree")
+    guard has("-ShelvrE2ESeed") || free else { return }
     let _: Seeded? = try? await backend.client.mutation("devFixtures:resetCurrentUser")
+    if free { let _: Seeded? = try? await backend.client.mutation("devFixtures:lapseProForE2e") }
   }
   #else
   static func prepare() {}
