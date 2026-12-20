@@ -155,19 +155,21 @@ function namesDraft(
   );
 }
 
-function match(
+function exactMatch(part: Draft, drafts: readonly Draft[]): Draft | undefined {
+  if (part.base === "") return undefined;
+  return drafts.find(
+    (draft) => draft.base === part.base && fits(draft.named, part.named),
+  );
+}
+
+function looseMatch(
   part: Draft,
   drafts: readonly Draft[],
   cities: readonly string[],
-  loose: boolean,
 ): Draft | undefined {
-  const fitting = drafts.filter((draft) => fits(draft.named, part.named));
-  const exact =
-    part.base === ""
-      ? undefined
-      : fitting.find((draft) => draft.base === part.base);
-  if (exact || !loose) return exact;
-  const named = fitting.filter((draft) => namesDraft(draft, part, cities));
+  const named = drafts.filter(
+    (draft) => fits(draft.named, part.named) && namesDraft(draft, part, cities),
+  );
   return named.length === 1 ? named[0] : undefined;
 }
 
@@ -203,46 +205,119 @@ function sameName(a: Draft, b: Draft): boolean {
   return a.base !== "" && a.base === b.base && fits(a.named, b.named);
 }
 
-function pairUnique(
+type Strategy = {
+  joins: (name: Draft, pin: Draft) => boolean;
+  choose: (
+    open: readonly Draft[],
+    fitting: readonly Draft[],
+  ) => Draft | undefined;
+};
+
+const EXACT: Strategy = { joins: sameName, choose: (open) => open[0] };
+
+function loose(cities: readonly string[]): Strategy {
+  return {
+    joins: (name, pin) =>
+      fits(pin.named, name.named) && namesDraft(pin, name, cities),
+    choose: (open, fitting) => (fitting.length === 1 ? open[0] : undefined),
+  };
+}
+
+type Candidate = { name: Draft; pins: Draft[] };
+
+function candidates(
   names: readonly Draft[],
   pins: readonly Draft[],
-  joins: (name: Draft, pin: Draft) => boolean,
-  paired: Map<Draft, Draft>,
-  refused: Set<Draft>,
-  loose: boolean,
-): void {
-  const taken = new Set([...paired.values(), ...refused]);
-  const options = names
-    .filter((name) => !paired.has(name))
-    .map((name) => ({
-      name,
-      pins: pins.filter((pin) => !taken.has(pin) && joins(name, pin)),
-    }));
-  for (const pin of pins) {
-    const named = new Set(
-      options
-        .filter((option) => option.pins.includes(pin))
-        .flatMap((option) => [...option.name.named.keys()]),
-    );
-    if (named.size > 1) {
-      refused.add(pin);
-      taken.add(pin);
-    }
-  }
+  unavailable: ReadonlySet<Draft>,
+  joins: Strategy["joins"],
+): Candidate[] {
+  return names.map((name) => ({
+    name,
+    pins: pins.filter((pin) => !unavailable.has(pin) && joins(name, pin)),
+  }));
+}
+
+function contestedPins(options: readonly Candidate[]): Set<Draft> {
+  const named = new Map<Draft, Set<string>>();
+  for (const option of options)
+    for (const pin of option.pins)
+      named.set(
+        pin,
+        new Set([...(named.get(pin) ?? []), ...option.name.named.keys()]),
+      );
+  return new Set(
+    [...named].flatMap(([pin, cities]) => (cities.size > 1 ? [pin] : [])),
+  );
+}
+
+function rivalled(
+  option: Candidate,
+  pin: Draft,
+  options: readonly Candidate[],
+): boolean {
+  return options.some(
+    (other) =>
+      other.name !== option.name &&
+      other.pins.includes(pin) &&
+      !sameName(other.name, option.name),
+  );
+}
+
+function pairRound(
+  options: readonly Candidate[],
+  blocked: ReadonlySet<Draft>,
+  choose: Strategy["choose"],
+): Map<Draft, Draft> {
+  const taken = new Set(blocked);
+  const paired = new Map<Draft, Draft>();
   for (const option of options) {
-    const open = option.pins.filter((pin) => !taken.has(pin));
-    const pin = loose && option.pins.length > 1 ? undefined : open[0];
-    if (!pin) continue;
-    const rival = options.some(
-      (other) =>
-        other.name !== option.name &&
-        other.pins.includes(pin) &&
-        !sameName(other.name, option.name),
+    const pin = choose(
+      option.pins.filter((each) => !taken.has(each)),
+      option.pins,
     );
-    if (rival) continue;
+    if (!pin || rivalled(option, pin, options)) continue;
     paired.set(option.name, pin);
     taken.add(pin);
   }
+  return paired;
+}
+
+type Pairing = { paired: Map<Draft, Draft>; refused: Set<Draft> };
+
+function pairPass(
+  { paired, refused }: Pairing,
+  names: readonly Draft[],
+  pins: readonly Draft[],
+  strategy: Strategy,
+): Pairing {
+  const unavailable = new Set([...paired.values(), ...refused]);
+  const options = candidates(
+    names.filter((name) => !paired.has(name)),
+    pins,
+    unavailable,
+    strategy.joins,
+  );
+  const contested = contestedPins(options);
+  const round = pairRound(
+    options,
+    new Set([...unavailable, ...contested]),
+    strategy.choose,
+  );
+  return {
+    paired: new Map([...paired, ...round]),
+    refused: new Set([...refused, ...contested]),
+  };
+}
+
+function pairNames(
+  names: readonly Draft[],
+  pins: readonly Draft[],
+  cities: readonly string[],
+): Map<Draft, Draft> {
+  return [EXACT, loose(cities)].reduce<Pairing>(
+    (state, strategy) => pairPass(state, names, pins, strategy),
+    { paired: new Map(), refused: new Set() },
+  ).paired;
 }
 
 function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
@@ -252,17 +327,7 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
   const names = (save.places ?? [])
     .map((text, index) => draftOf(text, { kind: "name", index }, cities))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  const paired = new Map<Draft, Draft>();
-  const refused = new Set<Draft>();
-  pairUnique(names, pins, sameName, paired, refused, false);
-  pairUnique(
-    names,
-    pins,
-    (name, pin) => fits(pin.named, name.named) && namesDraft(pin, name, cities),
-    paired,
-    refused,
-    true,
-  );
+  const paired = pairNames(names, pins, cities);
   const drafts: Draft[] = [];
   for (const name of names) {
     const pin = paired.get(name);
@@ -270,7 +335,7 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
       drafts.push(absorb({ ...name, pin: pin.pin }, pin));
       continue;
     }
-    const earlier = match(name, drafts, cities, false);
+    const earlier = exactMatch(name, drafts);
     if (earlier) absorb(earlier, name);
     else drafts.push(name);
   }
@@ -278,7 +343,8 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
   drafts.push(...pins.filter((pin) => !claimed.has(pin)));
   for (const { value, index } of openMapsIntents(save)) {
     const part = draftOf(value, { kind: "intent", index }, cities);
-    const earlier = match(part, drafts, cities, true);
+    const earlier =
+      exactMatch(part, drafts) ?? looseMatch(part, drafts, cities);
     if (earlier) absorb(earlier, part);
     else drafts.push(part);
   }
