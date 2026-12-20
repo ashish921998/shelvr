@@ -198,7 +198,9 @@ function looseDraft(
     return (
       label.key !== "" &&
       fits(draft.named, named) &&
-      labelsOf(draft).every((other) => sameVenue(label, other, cities))
+      labelsOf(draft).every((other) =>
+        sameVenue(label, other, [...cities, draft.pin?.city ?? ""]),
+      )
     );
   });
   return matches.length === 1 ? matches[0] : undefined;
