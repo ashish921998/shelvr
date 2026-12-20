@@ -8,7 +8,7 @@ import Testing
     (["/space/abc", "/digest/d1?from=push", "/(app)/(tabs)/(spaces)", "/(tabs)/(search)",
       "/new-space", "/manage-spaces?itemId=1", "/camera", "/trip/abc", "/plan/abc",
       "/(app)/plan/abc", "shelvr://space/abc", "shelvr-dev:///digest/d1?x=1",
-      "shelvr://save-with-siri"], ["home"]),
+      "shelvr://save-with-siri", "shelvr://SAVE-WITH-SIRI", "/Plan/abc"], ["home"]),
     (["/passport", "/(passport)", "/(app)/(tabs)/(passport)"], ["passport"]),
     (["shelvr://auth/callback?code=test", "shelvr-preview:///auth/callback?code=test",
       "https://tryshelvr.app/auth/callback", "https://shelvr-web.vercel.app/auth/callback"], ["sign-in"]),
