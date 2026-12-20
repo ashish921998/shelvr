@@ -95,4 +95,45 @@ describe("saveVenuePreview readiness", () => {
       "saves.readySavesWithoutLiveOwner",
     ]);
   });
+
+  it("stops a save's catalog reads at the read budget, under the real limit", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const appleIds = Array.from({ length: 20 }, (_, index) => `apple-${index}`);
+    for (const appleId of appleIds)
+      await backend.run(async (ctx) => {
+        await ctx.db.insert("places", {
+          name: "x".repeat(900_000),
+          city: "Lisbon",
+          lat: 38.71,
+          lng: -9.14,
+          appleId,
+          status: "live",
+          addedAt: 0,
+        });
+      });
+    await backend.run(async (ctx) => {
+      const ana = await ctx.db.insert("users", {});
+      await insertSave(
+        ctx,
+        placeSave(ana, {
+          places: [],
+          placePins: appleIds.map((appleId, index) => ({
+            name: `Venue ${index}`,
+            lat: 38.71,
+            lng: -9.14,
+            city: "Lisbon",
+            appleId,
+          })),
+        }),
+      );
+    });
+    const page = await backend.query(
+      internal.saveVenuePreview.previewSavesPage,
+      { cursor: null, pageSize: 1 },
+    );
+    expect(page.kind).toBe("overBudget");
+    const report = await backend.action(internal.saveVenuePreview.preview, {});
+    expect(report.scanComplete).toBe(false);
+    expect(report.readiness.ready).toBe(false);
+  });
 });

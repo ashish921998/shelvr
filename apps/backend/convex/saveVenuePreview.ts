@@ -64,7 +64,8 @@ async function previewSave(
   const conflicts = conflictingAppleIds(occurrences);
   const cities = saveCities(item);
   const resolutions: Resolution[] = [];
-  for (const occurrence of occurrences)
+  for (const occurrence of occurrences) {
+    if (await overBudget(ctx)) return;
     resolutions.push(
       resolveOccurrence(occurrence, {
         cities,
@@ -75,6 +76,7 @@ async function previewSave(
             : await catalog(occurrence.appleId),
       }),
     );
+  }
   noteOccurrences(tally, item, occurrences, resolutions);
 }
 
