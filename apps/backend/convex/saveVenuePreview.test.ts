@@ -149,7 +149,7 @@ describe("saveVenuePreview.preview", () => {
     const report = await backend.action(internal.saveVenuePreview.preview, {});
 
     expect(await snapshot(backend)).toEqual(before);
-    expect(report.complete).toBe(true);
+    expect(report.scanComplete).toBe(true);
     expect(report.users).toEqual({
       users: 4,
       deletingUsers: 1,
@@ -177,14 +177,17 @@ describe("saveVenuePreview.preview", () => {
       nameOnly: 1,
       unrepresentedSources: 0,
       sourcesClaimedTwice: 0,
-      projectionUnexpected: 1,
+      projectionWithoutLiveOwner: 1,
+      projectionForNonReady: 0,
+      projectionMissing: 0,
+      projectionStale: 0,
     });
-    expect(report.saves.projectionMissing).toBeUndefined();
-    expect(report.saves.projectionStale).toBeUndefined();
     expect(report.projection).toEqual({
       projectionRows: 6,
       projectionWithoutLiveOwner: 1,
       projectionOrphans: 1,
+      projectionForNonReady: 0,
+      projectionOwnerMismatch: 0,
     });
     expect(report.providerIds).toEqual({
       distinct: 2,
@@ -220,7 +223,7 @@ describe("saveVenuePreview.preview", () => {
       pageSize: 1,
       maxPages: 3,
     });
-    expect(report.complete).toBe(false);
+    expect(report.scanComplete).toBe(false);
     expect(report.pages).toBe(3);
   });
 
@@ -280,8 +283,8 @@ describe("saveVenuePreview.preview", () => {
     const [item] = await backend.run((ctx) => ctx.db.query("items").collect());
     await asUser.mutation(api.items.deleteItem, { id: item._id });
     const report = await backend.action(internal.saveVenuePreview.preview, {});
-    expect(report.saves.saves ?? 0).toBe(0);
-    expect(report.projection.projectionRows ?? 0).toBe(0);
+    expect(report.saves.saves).toBe(0);
+    expect(report.projection.projectionRows).toBe(0);
   });
 
   it("never maps a photo's capture point, and applies a stored removal", async () => {
@@ -344,7 +347,7 @@ describe("saveVenuePreview.preview", () => {
     });
     const report = await backend.action(internal.saveVenuePreview.preview, {});
     expect(report.saves.removalsTruncated).toBe(1);
-    expect(report.complete).toBe(false);
+    expect(report.scanComplete).toBe(false);
   });
 
   it("splits a page that would read too much and still gives the full answer", async () => {
@@ -377,7 +380,7 @@ describe("saveVenuePreview.preview", () => {
     const single = await backend.action(internal.saveVenuePreview.preview, {
       pageSize: 1,
     });
-    expect(whole.complete).toBe(true);
+    expect(whole.scanComplete).toBe(true);
     expect(whole.saves).toEqual(single.saves);
     expect(whole.saves.eligibleSaves).toBe(12);
     expect(whole.pages).toBeGreaterThan(3);
@@ -406,7 +409,7 @@ describe("saveVenuePreview.preview", () => {
         });
     });
     const report = await backend.action(internal.saveVenuePreview.preview, {});
-    expect(report.complete).toBe(false);
+    expect(report.scanComplete).toBe(false);
   });
 
   it("counts two spellings of one city in one coverage row", async () => {
