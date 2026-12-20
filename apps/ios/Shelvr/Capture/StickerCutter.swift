@@ -63,11 +63,6 @@ public nonisolated final class StickerCutter {
     self.observation = request.results?.first
   }
 
-  /// False when Vision found no foreground subject at all.
-  public var hasSubject: Bool {
-    return !(observation?.allInstances.isEmpty ?? true)
-  }
-
   /// Every object Vision separated, each classified on its own (masked, cropped to itself).
   public func objects() throws -> [DetectedObject] {
     guard let observation, !observation.allInstances.isEmpty else { return [] }

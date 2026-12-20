@@ -284,14 +284,8 @@
     <string name="addSheet_pasteLinkHint" formatted="false">リール、TikTok、ウェブページ</string>
     <string name="addSheet_howToShare" formatted="false">共有のしかた</string>
     <string name="addSheet_googleMapsList" formatted="false">Google マップのリスト</string>
-    <string name="addSheet_saveWithSiri" formatted="false">Siriで保存</string>
     <string name="addSheet_organize" formatted="false">整理する</string>
     <string name="addSheet_placeHint" formatted="false">世界中どこでも</string>
-    <string name="siri_lead" formatted="false">Siriに次のどれかを話しかけてください。</string>
-    <string name="siri_saveLinkTitle" formatted="false">リンクを保存</string>
-    <string name="siri_saveLinkBody" formatted="false">ウェブページをShelvrに保存します。Shelvrが読み取って、タグを付けます。</string>
-    <string name="siri_saveNoteTitle" formatted="false">メモを保存</string>
-    <string name="siri_saveNoteBody" formatted="false">話した内容をメモとして保存します。</string>
     <string name="legal_continueFragment" formatted="false">続けると、次の規約に同意し、</string>
     <string name="legal_privacyFragment" formatted="false">次の方針を確認したものとします：</string>
     <string name="feedback_invitationTitle" formatted="false">Shelvrの使い心地はいかがですか？</string>

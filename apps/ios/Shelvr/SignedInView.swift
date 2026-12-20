@@ -293,7 +293,6 @@ struct SignedInView: View {
             initialDay: link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
         case "photo": PhotoSaveView()
         case "how-to-share": HowToShareView(open: open)
-        case "save-with-siri": SaveInstructions()
         case "plan-gate", "paywall": PlanGateView()
         default: ShellDestination(link: link)
         } }
@@ -446,8 +445,7 @@ private struct ShellDestination: View {
   var body: some View {
     let titles = ["saves": "homePlaces.allSaves", "cities": "homePlaces.cities",
       "add": "addSheet.pasteLink", "add-place": "placeSearch.title", "how-to-share": "addSheet.howToShare",
-      "save-with-siri": "addSheet.saveWithSiri", "passport": "passport.title",
-      "trips": "navigation.trips", "date-plan": "homePlaces.planDate"]
+      "passport": "passport.title", "trips": "navigation.trips", "date-plan": "homePlaces.planDate"]
     ContentUnavailableView(copy("common.unavailable"), systemImage: "rectangle.dashed")
       .navigationTitle(titles[link.path.first ?? ""].map { copy($0) } ?? "")
   }
