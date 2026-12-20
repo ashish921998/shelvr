@@ -1119,9 +1119,11 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
 2. Another provider ref the record carries, such as an Overture record's Apple or Foursquare id:
    that venue, if the name and point agree.
 3. One candidate within 50 m whose folded name matches, found through `search_folded_name` with the
-   record's folded name, filtered by `cityId` when the record has one and unfiltered otherwise, and
-   never by `status`, so `catalog` rows are candidates too (the geospatial index holds only
-   Discover-visible rows and cannot be used here). The search returns rows by name; the 50 m test is
+   record's folded name and never filtered by `status`. A record with a `cityId` runs two searches,
+   one filtered by that `cityId` and one by an unset `cityId`, because rows written before Phase 3,
+   and rows the city lookup could not place, have none; a record without one searches unfiltered.
+   Both searches feed one candidate list. With no `status` filter, `catalog` rows are candidates too
+   (the geospatial index holds only Discover-visible rows and cannot be used here). The search returns rows by name; the 50 m test is
    applied to each, with no contradicting ref: the same venue, recorded as `checked_search`.
 4. Otherwise it is new. When more than one candidate fits, or a name matches beyond 50 m, it
    becomes a `placeMatchReviews` row and no link is made.
@@ -1309,8 +1311,11 @@ keys to the reconciler, because `addListSpot` adds no spot when the spot is alre
 most `shareClaim` records the second list in that stamp's `alsoListPlaceIds`, which is the same
 branch and gets no key of its own. When the first list's claim goes, `withoutClaim` promotes the next
 claim to `listPlaceId`. That is still the same branch, so the reconciler patches the link's key from
-`list:<old>` to `list:<new>` and keeps its date and resolution; it never deletes the link and inserts
-an undated one. Such a mark also dates an existing link that has no
+`list:<old>` to `list:<new>` and keeps its date; it never deletes the link and inserts an undated
+one. The two list places can differ in identity (a stamp matches a second list by name and point when
+one of them has no Apple id, `matchesVisitSpot`), so when the promoted list place's Apple id differs
+from the link's `appleId`, the reconciler also re-resolves the link from the new id, keeping the
+date. Such a mark also dates an existing link that has no
 date, and leaves a link that has one as it is, so a retry never moves a known date. Otherwise it stays unset: a branch from `markVisitedBefore` (a past visit with no date), a
 branch that appears because the person edited the save's pins, and every link the Phase 7 backfill
 writes, because a row's stored date cannot be pinned to one branch. Taking a branch back deletes its
