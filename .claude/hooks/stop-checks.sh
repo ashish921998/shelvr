@@ -11,14 +11,18 @@ max_bounces=3
 
 root=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$root" || exit 0
-state="${TMPDIR:-/tmp}/shelvr-stop-hook-$session"
-mkdir -p "$state"
+base_dir="${XDG_CACHE_HOME:-$HOME/.cache}/shelvr-stop-hook"
+mkdir -p "$base_dir" && chmod 700 "$base_dir" || exit 0
+state="$base_dir/${session//[^A-Za-z0-9_-]/_}"
+mkdir -p "$state" || exit 0
 
 # A stop the user's turn caused (not this hook) starts a fresh run of bounces.
 [ "$active" = "true" ] || echo 0 >"$state/bounces"
 bounces=$(cat "$state/bounces" 2>/dev/null || echo 0)
 
-changed=$({ git diff --name-only HEAD; git ls-files --others --exclude-standard; } \
+# Diff from where this branch left main, so changes Claude already committed are still checked.
+baseline=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
+changed=$({ git diff --name-only "$baseline"; git ls-files --others --exclude-standard; } \
   | sort -u | grep -E '^apps/(backend|web)/.*\.(ts|tsx|js|mjs)$' | grep -v '/_generated/')
 [ -n "$changed" ] || exit 0
 existing=()
