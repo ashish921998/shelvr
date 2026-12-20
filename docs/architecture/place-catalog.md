@@ -1390,15 +1390,20 @@ geospatial index, so the links, guides and visits that name it stay valid and an
 a point later; no Apple point stays behind. It also re-points each saved place to its open-data match and drops the Apple point of one
 with no match, keeping its name and city; the place then shows in lists but not as a pin until the
 person sets a point. The pass does the same to every other copy of a point: `tripStops`,
-`sharedListPlaces`, `placeVisits`, `placeRemovals` and place corrections. Each copy is re-pointed to
+`sharedListPlaces`, `savedDatePlans.stops`, `placeVisits`, `placeRemovals` and place corrections.
+`savePlaces.placePins` is a copy of `items.placePins` that changes only through `syncSavePlace`, so
+the pass writes each save's pins through the item writer that calls it, never `savePlaces` directly.
+Each copy is re-pointed to
 its open-data match; a copy with no match keeps its name and city and loses its point, and a visit
 or removal then matches by name and city only.
 
 **Point-free copies need a contract change first.** Every copy the pass may leave without a point
 requires one today, in the schema and in the public returns that installed apps read: `places.lat`
-and `lng`, `items.placePins` (`placePinsValidator` in `model/itemFields.ts`), `tripStops`,
-`sharedListPlaces`, `placeVisits.spots` (`visitSpotValidator`) and `placeVisits.stampPlaces`,
-`placeRemovals`, and place corrections. Before the last pass, an expand step makes each point optional in storage, adds
+and `lng`, `items.placePins` and its copy `savePlaces.placePins` (`placePinsValidator` in
+`model/itemFields.ts`), `tripStops`, `sharedListPlaces`, `savedDatePlans.stops`
+(`savedDateStopValidator` in `model/datePlan.ts`), `placeVisits.spots` (`visitSpotValidator`) and
+`placeVisits.stampPlaces`, `placeRemovals`, and place corrections. The expand step starts by listing
+every `lat` that `schema.ts` and its validators require, so a copy added later is not missed. Before the last pass, an expand step makes each point optional in storage, adds
 functions whose returns allow a missing point, and moves the clients to them. The old functions
 leave out a point-free row, so an old build stops showing it; that visible change is part of
 decision 1 under "Decisions needed".
