@@ -1234,11 +1234,15 @@ spelling, one row each, folded by `placeKey` and keyed with the country, so a lo
 or a save's pin gives them:
 
 1. Read `cityNames` `by_folded_and_country_code` with `placeKey(name)` and the country.
-2. One row: that city. Several (Portland, US): keep the one whose `regionCode` or region name
-   matches; if that leaves several or none, keep the one whose centre is nearest the point, within
-   50 km. Still several, or none: the place gets no `cityId`, which is unknown, not wrong (rule 8),
-   and the import's review queue lists it.
-3. No row: no `cityId`. A new `cities` row is added by an editor or a reviewed seed, never by an
+2. Group the rows by `cityId`: two spellings of one city ("São Paulo" and "Sao Paulo") are one
+   candidate, not two. Then drop every candidate the evidence contradicts: a region that matches
+   neither its `regionCode` nor its region name, or a point more than 50 km from its centre. This
+   applies to a single candidate too, so a Portland, Maine record never lands on Portland, Oregon
+   because only Oregon is seeded.
+3. One candidate left: that city. Several left: keep the one whose centre is nearest the point. A
+   tie, no point, or no candidate left: the place gets no `cityId`, which is unknown, not wrong
+   (rule 8), and the import's review queue lists it.
+4. No row: no `cityId`. A new `cities` row is added by an editor or a reviewed seed, never by an
    import or a save, the same way a save never adds a `places` row.
 
 **What reads it.** `places.cityId`, `placeStats.cityId` and `guides.cityId` replace the earlier
@@ -1992,7 +1996,7 @@ XL more than a month or several PRs that each need a store build.
 - **Client changes:** none.
 - **Dependencies:** Phase 1 merged.
 - **Testing:** the helper refuses a ref another place holds, active or retired; the city lookup
-  keeps Portland, Oregon and Portland, Maine apart and returns no city when it cannot tell; for every id held by one row that has an active ref, mirrors
+  keeps Portland, Oregon and Portland, Maine apart, resolves two spellings of one city to it, refuses a sole candidate whose region or centre contradicts the record, and returns no city when it cannot tell; for every id held by one row that has an active ref, mirrors
   equal the active refs after every writer (a full-scan oracle like `expectSavePlacesMatch`); public returns unchanged
   (`verify-convex-api` passes with no trailer); the preview gives the same report before and after.
 - **Migration:** the ref backfill; then an audit query that every `appleId` and `overtureId` held by
