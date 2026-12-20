@@ -256,6 +256,7 @@ places: defineTable({
   .index("by_city_key_and_type", ["cityKey", "type"])
   .index("by_city_key_and_picked_at", ["cityKey", "pickedAt"])
   .index("by_brand_key", ["brandKey"])
+  .index("by_merged_into", ["mergedInto"])
   .searchIndex("search_name", {
     searchField: "name",
     filterFields: ["status", "searchName"],
@@ -291,6 +292,7 @@ placeFieldSources: defineTable({
   refreshAt: v.optional(v.number()), // when to read the source again
   expiresAt: v.optional(v.number()), // when the value must be deleted (provider terms)
   locked: v.optional(v.literal(true)), // an editor's decision: never overwritten
+  draft: v.optional(v.array(v.string())), // AI-drafted detail words awaiting review; never read by the app
 })
   .index("by_place_and_field", ["placeId", "field"])
   .index("by_refresh_at", ["refreshAt"])
@@ -584,7 +586,7 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 | `searchName`            | `name` folded for search                                 | derived             | `name` and `aliases`                         | with `name`                                     |
 | `aliases`               | Other public names: an old name, a local spelling        | editor              | imports and the dashboard                    | by hand                                         |
 | `brandKey`              | Groups branches of one business                          | editor              | an import's brand field, or the dashboard    | by hand                                         |
-| `mergedInto`            | Set on a duplicate after a merge; readers follow it      | editor              | the merge action                             | never cleared                                   |
+| `mergedInto`            | Set on a duplicate after a merge; readers follow it      | editor              | the merge action                             | changed by a later merge; cleared by a split    |
 | `address`, `postalCode` | Street address of a public venue                         | source              | open data, the official site                 | each release                                    |
 | `neighborhood`          | Area name people use                                     | source, then editor | open data; editor for well-known areas       | each release, unless locked                     |
 | `city`, `cityKey`       | City name, and `placeKey(city):countryCode`              | source, then editor | the import                                   | each release, unless locked                     |
@@ -851,10 +853,15 @@ A name alone never merges two venues, and neither does distance alone. `placeKey
 identity across saves (`Bar Tola` and `Bart Ola` share one), so the matcher folds names word by
 word, as `foldedSearchName` does.
 
-**Merging duplicates.** An editor merges B into A: B's refs move to A, B gets `mergedInto: A` and
-`status: "hidden"`, and a job re-points B's `savePlaceLinks`, `guidePlaces`, `placeMedia`,
-`placeReviews` and `placeVisits` to A in bounded batches. A reader that meets a row with
-`mergedInto` follows it once.
+**Merging duplicates.** An editor merges B into A. A merge into a row that itself has `mergedInto` is
+refused, so the target is always a surviving row. B's refs move to A, B gets `mergedInto: A` and
+`status: "hidden"`, and every row whose `mergedInto` is B (read by `by_merged_into`) is re-pointed
+to A, so no chain forms and a reader follows `mergedInto` once. A job re-points B's
+`savePlaceLinks`, `guidePlaces`, `placeMedia`, `placeReviews` and `placeVisits` to A in bounded
+batches. B's other rows stay on B and show nowhere, because B is hidden: `placeDetails`,
+`placeTexts` and `placeFieldSources` (the merge view lets the editor copy what A lacks), and
+`placeStats` (deleted, and A is queued for the next daily recount). Open `placeMatchReviews` that
+name B are closed, and the stats job follows `mergedInto` for a queued B.
 
 A merge is not undone, because the job keeps no record of which rows came from B. A mistaken merge is
 fixed by a split: the editor creates a new row, or clears B's `mergedInto`, and moves the wrong refs
@@ -1032,8 +1039,10 @@ changed, because each patch re-runs the queries that read it.
 
 **AI enrichment.** A model reads public pages about a public venue (its site, open-data records,
 pages an editor attached) and writes drafts: `placeTexts` with `source: "ai_draft"` and no
-`reviewedAt`, and `placeDetails` words with a `confidence`. Drafts show nothing to anyone until an
-editor reviews them in the dashboard. No user content is sent, so no AI permission check applies,
+`reviewedAt`, and detail words in a `placeFieldSources` row's `draft` field, with a `confidence`.
+Draft words never reach `placeDetails`: an editor accepts them in the dashboard, which writes them
+there, so every value in `placeDetails` is reviewed and readers need no review state. Drafts show
+nothing to anyone until then. No user content is sent, so no AI permission check applies,
 but every page is fetched through `safeFetch`.
 
 ## Community statistics
@@ -1373,13 +1382,21 @@ always runs the deployed code, so a lookup that started before the deploy and fi
 refused at the write, and no draining is needed. Then one last run handles every remaining Apple or
 Google point whatever its age. The Mapbox build is released only after that run finishes, so a
 Mapbox map never shows an Apple or Google point. It replaces each `places` row's point with
-Overture's, and deletes a row with no match together with its index entry, so no Apple point stays
-behind. It also re-points each saved place to its open-data match and drops the Apple point of one
+Overture's. A row with no match keeps its Shelvr id and becomes `hidden` with no point, leaving the
+geospatial index, so the links, guides and visits that name it stay valid and an editor can give it
+a point later; no Apple point stays behind. It also re-points each saved place to its open-data match and drops the Apple point of one
 with no match, keeping its name and city; the place then shows in lists but not as a pin until the
 person sets a point. The pass does the same to every other copy of a point: `tripStops`,
 `sharedListPlaces`, `placeVisits`, `placeRemovals` and place corrections. Each copy is re-pointed to
 its open-data match; a copy with no match keeps its name and city and loses its point, and a visit
 or removal then matches by name and city only.
+
+**Point-free copies need a contract change first.** `places.lat` and `lng`, and the points on
+`tripStops` and `sharedListPlaces`, are required in the schema and in the public returns that
+installed apps read. Before the last pass, an expand step makes each point optional in storage, adds
+functions whose returns allow a missing point, and moves the clients to them. The old functions
+leave out a point-free row, so an old build stops showing it; that visible change is part of
+decision 1 under "Decisions needed".
 
 Every point stored today came from a provider, so the pass treats all of them alike and needs no
 rule to tell them apart: a pin has no origin field and `appleId` is optional, but no point was set
@@ -1675,7 +1692,9 @@ XL more than a month or several PRs that each need a store build.
 
 1. **The Apple-point deadline.** This design committed the first 30-day expiry run by 31 December 2026. It needs Phase 3's open-data match, which cannot be ready by then. Choose: move the date
    (and accept that Apple points are kept longer), or delete Apple points on catalog rows now and
-   keep the saves' pins until the match exists.
+   keep the saves' pins until the match exists. Either way, the last pass first needs the
+   point-free contract change described under "Points that came from Apple", and old builds stop showing places
+   with no open-data match.
 2. **Google's directory clause** before Phase 8 shows Google data, and Apple §2.3 before Phase 3's
    match runs on Apple points (see "Needs legal confirmation").
 3. **First cities** for Phases 3 and 4.
