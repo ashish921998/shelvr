@@ -551,6 +551,23 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("never pairs a name's unknown area with a pin placed in a city", () => {
+    const item = save({
+      cities: ["Porto"],
+      places: ["Tigre, Lisbon"],
+      placePins: [
+        pin("Tigre", 41.15, -8.61, { city: "Porto", appleId: "apple-tigre" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.name, row.appleId])).toEqual([
+      ["Tigre, Lisbon", undefined],
+      ["Tigre", "apple-tigre"],
+    ]);
+    expect(unpairedNamesWithPin(item, occurrences)).toBe(1);
+    expectNothingLost(item, occurrences);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],

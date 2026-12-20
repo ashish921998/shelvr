@@ -159,6 +159,7 @@ function sameVenue(
 ): boolean {
   if (!namesPin(label, other, cities)) return false;
   const own = parseLabel(other.name, [...cities, other.city ?? ""]);
+  if (other.city && label.area && !own.area) return false;
   return (
     label.cities.length === 0 ||
     own.cities.length === 0 ||
