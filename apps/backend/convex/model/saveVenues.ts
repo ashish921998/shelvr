@@ -1,24 +1,17 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import {
-  normalizeCities,
-  savedPlaceKey,
-  withoutCitySuffix,
-} from "./itemFields";
+import { normalizeCities } from "./itemFields";
 import type { Cuisine } from "./placeKinds";
-import {
-  type Label,
-  namesPin,
-  parseLabel,
-  type Removal,
-  visibleItemPlaces,
-} from "./placeRemovals";
-import {
-  isGenericPlaceName,
-  isStreetAddress,
-  placeKey,
-  splitSavedPlace,
-} from "./plan";
+import { type Removal, visibleItemPlaces } from "./placeRemovals";
+import { isGenericPlaceName, isStreetAddress, placeKey } from "./plan";
 import { distanceKm, SAME_PLACE_KM, tidyCity } from "./trip";
+import {
+  looseLabel,
+  type Named,
+  namesSameVenue,
+  readLabel,
+  venueKey,
+  venueName,
+} from "./venueLabel";
 
 export type VenueSave = Pick<
   Doc<"items">,
@@ -110,8 +103,6 @@ function resolvedCity(
   return undefined;
 }
 
-type Named = Map<string, string>;
-
 type Labelled = { name: string; city?: string };
 
 type Draft = {
@@ -123,53 +114,8 @@ type Draft = {
   sources: SourceRef[];
 };
 
-function labelCities(label: string, cities: readonly string[]): Named {
-  const { area } = splitSavedPlace(label);
-  const areaKeys = new Set(area.split(",").map(placeKey).filter(Boolean));
-  const suffixKeys = new Set(
-    label
-      .split(",")
-      .map((_, at, parts) => placeKey(parts.slice(at + 1).join(",")))
-      .filter(Boolean),
-  );
-  return new Map(
-    cities
-      .filter(
-        (city) =>
-          withoutCitySuffix(label, city) !== null ||
-          areaKeys.has(placeKey(city)) ||
-          suffixKeys.has(placeKey(city)),
-      )
-      .map((city) => [placeKey(city), city]),
-  );
-}
-
 function fits(a: Named, b: Named): boolean {
   return new Set([...a.keys(), ...b.keys()]).size <= 1;
-}
-
-function venueKey(label: string): string {
-  return placeKey(splitSavedPlace(label).name);
-}
-
-function sameVenue(
-  label: Label,
-  other: Labelled,
-  cities: readonly string[],
-): boolean {
-  if (!namesPin(label, other, cities)) return false;
-  const own = parseLabel(other.name, [...cities, other.city ?? ""]);
-  return !(other.city && label.area && !own.area);
-}
-
-function baseKey(text: string, cities: readonly string[]): string {
-  if (cities.length === 1)
-    for (let cut = text.lastIndexOf(","); cut > 0; ) {
-      if (placeKey(text.slice(cut + 1)) === placeKey(cities[0]))
-        return savedPlaceKey(text.slice(0, cut));
-      cut = text.lastIndexOf(",", cut - 1);
-    }
-  return savedPlaceKey(text, cities);
 }
 
 function draftOf(
@@ -178,7 +124,7 @@ function draftOf(
   cities: readonly string[],
   pin?: Pin,
 ): Draft {
-  const named = labelCities(text, cities);
+  const { base, named } = readLabel(text, cities);
   if (pin?.city) {
     const key = placeKey(pin.city);
     named.set(
@@ -187,7 +133,7 @@ function draftOf(
     );
   }
   return {
-    base: baseKey(text, cities),
+    base,
     name: text,
     ...(pin ? { pin } : {}),
     named,
@@ -196,28 +142,16 @@ function draftOf(
   };
 }
 
-function cityLabel(text: string, cities: readonly string[]): string {
-  for (let cut = text.lastIndexOf(","); cut > 0; ) {
-    const suffix = placeKey(text.slice(cut + 1));
-    const city = cities.find((each) => each && placeKey(each) === suffix);
-    if (city) return `${text.slice(0, cut)}, ${city.replaceAll(",", " ")}`;
-    cut = text.lastIndexOf(",", cut - 1);
-  }
-  return text;
-}
-
 function namesDraft(
   draft: Draft,
   part: Draft,
   cities: readonly string[],
 ): boolean {
   const known = [...cities, draft.pin?.city ?? ""];
-  const label = parseLabel(cityLabel(part.name, known), known);
+  const label = looseLabel(part.name, known);
   return (
     label.key !== "" &&
-    draft.labels.every((other) =>
-      sameVenue(label, { ...other, name: cityLabel(other.name, known) }, known),
-    )
+    draft.labels.every((other) => namesSameVenue(label, other, known))
   );
 }
 
@@ -396,7 +330,7 @@ export function saveOccurrences(
   const isHidden = hiddenSources(save, removals);
   const cuisines = new Map(
     (save.placeCuisines ?? []).map((row) => [
-      baseKey(row.name, cities),
+      readLabel(row.name, cities).base,
       row.cuisine,
     ]),
   );
@@ -465,7 +399,7 @@ function exclusion(
     ...(occurrence.aliases ?? []),
     ...(occurrence.pinName ? [occurrence.pinName] : []),
   ];
-  const names = labels.map((text) => splitSavedPlace(text).name);
+  const names = labels.map(venueName);
   if (names.some((name) => isStreetAddress(name) || HOUSE_NUMBER.test(name)))
     return "address";
   if (names.some(isGenericPlaceName)) return "generic";
