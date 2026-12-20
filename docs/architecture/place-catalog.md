@@ -211,8 +211,8 @@ places: defineTable({
   city: v.string(),
   lat: v.number(),
   lng: v.number(),
-  appleId: v.optional(v.string()), // mirror of the active Apple ref
-  overtureId: v.optional(v.string()), // mirror of the active Overture ref
+  appleId: v.optional(v.string()), // mirror of the active Apple ref, or the last one after a provider exit
+  overtureId: v.optional(v.string()), // mirror of the active Overture ref, likewise
   source: v.optional(v.literal("overture")),
   category: v.optional(v.string()), // Apple's point-of-interest category
   cuisine: v.optional(cuisineValidator), // primary cuisine; drives today's emoji
@@ -321,7 +321,8 @@ placeProviderRefs: defineTable({
   checkedAt: v.optional(v.number()), // last time the ref was confirmed
 })
   .index("by_provider_and_ref", ["provider", "ref"])
-  .index("by_place_and_provider", ["placeId", "provider"]),
+  .index("by_place_and_provider", ["placeId", "provider"])
+  .index("by_matched_at", ["matchedAt"]), // the sweep reads refs written since its last run
 
 placeFieldSources: defineTable({
   placeId: v.id("places"),
@@ -502,7 +503,8 @@ savePlaceLinks: defineTable({
 })
   .index("by_item_and_key", ["itemId", "key"])
   .index("by_user_and_saved_at", ["userId", "savedAt"])
-  .index("by_place_and_user", ["placeId", "userId"]),
+  .index("by_place_and_user", ["placeId", "userId"])
+  .index("by_apple_id_and_resolution", ["appleId", "resolution"]), // the sweep finds unresolved links
 
 // placeVisitLinks: one row per visited branch on a "We went" mark (Phase 7).
 placeVisitLinks: defineTable({
@@ -510,6 +512,7 @@ placeVisitLinks: defineTable({
   visitId: v.id("placeVisits"),
   key: v.string(), // the branch: "apple:<id>", "list:<listPlaceId>", "at:<lat>,<lng>" or "name"
   visitedAt: v.number(), // copied from the visit
+  appleId: v.optional(v.string()), // the branch's Apple id, when it has one
   placeId: v.optional(v.id("places")),
   matchedRef: v.optional(v.object({ provider: providerValidator, ref: v.string() })),
   resolution: v.union(
@@ -524,7 +527,8 @@ placeVisitLinks: defineTable({
 })
   .index("by_visit_and_key", ["visitId", "key"])
   .index("by_user", ["userId"])
-  .index("by_place_and_user", ["placeId", "userId"]),
+  .index("by_place_and_user", ["placeId", "userId"])
+  .index("by_apple_id_and_resolution", ["appleId", "resolution"]),
 
 placeStatsQueue: defineTable({ placeId: v.id("places") }),
 
@@ -587,7 +591,7 @@ guides: defineTable({
     kind: v.union(v.literal("editorial"), v.literal("creator")),
     name: v.string(),
   }),
-  authorId: v.optional(v.id("users")), // the creator's account; absent for editorial guides
+  authorId: v.optional(v.id("users")), // the creator's account, on translations too; absent for editorial guides
   status: v.union(v.literal("draft"), v.literal("published"), v.literal("archived")),
   publishedAt: v.optional(v.number()),
   updatedAt: v.number(),
@@ -628,8 +632,8 @@ Notes on the schema:
   pass. `emoji` exists only for an editor's override.
 - **`appleId` and `overtureId` stay on `places`.** `inArea`, `discoverCards`, `storeCatalogPlace`
   and the installed apps read them. From Phase 2 they are a mirror of the active
-  `placeProviderRefs` row, written by the same helper, so they never disagree for an id held by one
-  row. An Apple id held by two rows keeps its mirrors and has no active ref until an editor merges
+  `placeProviderRefs` row, written by the same helper, so while an active ref exists they never
+  disagree for an id held by one row. An Apple id held by two rows keeps its mirrors and has no active ref until an editor merges
   them (see "Identity"). Leaving a provider retires its refs but keeps the mirror, because Apple
   Place IDs and Overture ids may be stored permanently and installed apps read them; a mirror is
   cleared only when its ref moves to another place. A Google or Foursquare id lives only in
@@ -1069,6 +1073,7 @@ One "We went" mark that holds two branches of one coffee chain, as `placeVisits.
       "visitId": "placeVisits:v1",
       "key": "apple:A",
       "visitedAt": 1766102400000,
+      "appleId": "A",
       "placeId": "places:b1",
       "matchedRef": { "provider": "apple", "ref": "A" },
       "resolution": "matched",
@@ -1080,6 +1085,7 @@ One "We went" mark that holds two branches of one coffee chain, as `placeVisits.
       "visitId": "placeVisits:v1",
       "key": "apple:B",
       "visitedAt": 1766102400000,
+      "appleId": "B",
       "resolution": "candidate",
       "mappingVersion": 1,
       "resolvedAt": 1766102400000
@@ -1184,9 +1190,11 @@ deleted except where a provider's terms require it (Google, under "If a provider
    records the one that matched in `matchedRef`. Two ids that name two different places make the
    occurrence `ambiguous` with reason `ref_conflict`.
 5. **Unresolved links are retried; resolved ones are not.** After an import, a merge, an editor's new
-   place or a new ref, the sweep re-resolves `candidate` and `ambiguous` links whose ids now have a
-   ref (read from the refs written since the last sweep, not by scanning links). It never touches a
-   `matched` link except for rule 2's reasons.
+   place or a new ref, a sweep reads the refs written since its last run (`by_matched_at`), and for
+   each Apple ref reads the `candidate` and `ambiguous` save and visit links with that id
+   (`by_apple_id_and_resolution`) and resolves them again. It never scans links, and it never touches
+   a `matched` link except for rule 2's reasons. When pins gain an Overture id, both link tables gain
+   an `overtureId` field and the same index in that expand step.
 
 How a save's Apple id comes to name an Overture-imported row: when Phase 3's matcher matches a
 Discover place, or the Apple-point pass matches a saved pin, to an open-data record, it attaches the
@@ -1196,8 +1204,8 @@ Apple id to that row as a ref (`matchedBy: "checked_search"`). An Apple id that 
 the rows that already hold their Apple id: today's Discover places.
 
 Each link and visit link records `mappingVersion`, the version of the mapping that wrote it. A
-mapping change that should alter existing links raises the version, and the reconciler, which runs
-per save inside the save's own mutation, rewrites any link with an older version the next time it
+mapping change that should alter existing links raises the version, and the reconciler, which
+reconciles one save per mutation and re-reads the save there, rewrites any link with an older version the next time it
 reconciles that save. A run over history (Phase 6) is the same reconciler applied to every save, so
 it never needs its own delete.
 
@@ -1257,21 +1265,25 @@ row, and taking one back keeps the other. A shared list's mark adds `stampPlaces
 `listPlaceId`. So a single `placeId` on the row cannot say which venue was visited.
 
 Each visited branch therefore gets a `placeVisitLinks` row, the visit's equivalent of
-`savePlaceLinks`. It is derived from the `placeVisits` row and reconciled whenever that row is
-written, by the same functions that write it today (`setVisited`, `markVisitedBefore`,
-`stampListPlace` and their removals). One row per branch, keyed by what identifies it:
+`savePlaceLinks`. Its branches come from `rowSpots` (`model/placeVisits.ts`), the function Passport
+reads: the row's `spots`, or, for an older mark with an `itemId` and no spots, the save's pins of
+that name, Apple ids included. They are reconciled whenever the visit row is written, by the same
+functions that write it today (`setVisited`, `markVisitedBefore`, `stampListPlace` and their
+removals), and, for a mark with no spots, whenever its save's pins change: the item writer reads the
+person's visit rows for the save's name keys (`by_user_and_key`, at most one per name) and
+reconciles those. One row per branch, keyed by what identifies it:
 
-| Branch on the visit row                  | Key                  | Resolves by                          |
-| ---------------------------------------- | -------------------- | ------------------------------------ |
-| A spot with an Apple id                  | `apple:<appleId>`    | that id, through `placeProviderRefs` |
-| A stamp from a shared-list place         | `list:<listPlaceId>` | the list place's Apple id, if any    |
-| A spot or stamp with a point and no id   | `at:<lat>,<lng>`     | nothing: `missing_id`                |
-| A mark made by name alone, with no spots | `name`               | nothing: `name_only`                 |
+| Branch on the visit row                | Key                  | Resolves by                          |
+| -------------------------------------- | -------------------- | ------------------------------------ |
+| A spot with an Apple id                | `apple:<appleId>`    | that id, through `placeProviderRefs` |
+| A stamp from a shared-list place       | `list:<listPlaceId>` | the list place's Apple id, if any    |
+| A spot or stamp with a point and no id | `at:<lat>,<lng>`     | nothing: `missing_id`                |
+| A mark with no spots and no save pins  | `name`               | nothing: `name_only`                 |
 
 Resolution follows the save rules: only a provider id links, names and distance never do, and a
 matched visit link keeps its place across a provider change, exactly as in
-[A link outlives its provider id](#a-link-outlives-its-provider-id). A branch present both as a spot
-and as a stamp may give two rows for one place; counts are by distinct account, so it counts once.
+[A link outlives its provider id](#a-link-outlives-its-provider-id). A list stamp writes both a spot and
+a stamp, so it gives two rows for one place; counts are by distinct account, so it counts once.
 
 What stays as it is:
 
@@ -1329,8 +1341,9 @@ an index that starts with that person, so the drain in `users.ts` can page throu
 
 No other proposed table names a person: `places`, `cities`, `cityNames`, `placeProviderRefs`,
 `placeFieldSources`, `placeMatchReviews`, `placeDetails`, `placeTexts`, `placeStatsQueue` and
-`placeStats` hold public or derived data. `guides.author.name` is the creator's chosen display
-name, deleted with the guide; an editorial guide has no `authorId` and stays.
+`placeStats` hold public or derived data. A creator guide's translations carry its `authorId` too,
+so the drain finds them. `guides.author.name` is the creator's chosen display name, deleted with the
+guide; an editorial guide has no `authorId` and stays.
 
 The drain stays bounded: each step deletes at most 100 rows and schedules the next, as
 `users.ts` does today. A creator guide is deleted in two steps, its `guidePlaces` 100 at a time and
@@ -1961,7 +1974,7 @@ XL more than a month or several PRs that each need a store build.
 - **Client changes:** none.
 - **Dependencies:** Phase 1 merged.
 - **Testing:** the helper refuses a ref another place holds, active or retired; the city lookup
-  keeps Portland, Oregon and Portland, Maine apart and returns no city when it cannot tell; for every id held by one row, mirrors
+  keeps Portland, Oregon and Portland, Maine apart and returns no city when it cannot tell; for every id held by one row that has an active ref, mirrors
   equal the active refs after every writer (a full-scan oracle like `expectSavePlacesMatch`); public returns unchanged
   (`verify-convex-api` passes with no trailer); the preview gives the same report before and after.
 - **Migration:** the ref backfill; then an audit query that every `appleId` and `overtureId` held by
@@ -2043,7 +2056,8 @@ XL more than a month or several PRs that each need a store build.
   off. Detailed in the [save migration plan](../plans/save-venue-migration.md).
 - **Non-goals:** history, any reader switch, any public function.
 - **Tables and indexes:** `savePlaceLinks` with `by_item_and_key`, `by_user_and_saved_at`,
-  `by_place_and_user`.
+  `by_place_and_user` and `by_apple_id_and_resolution`; `placeProviderRefs.by_matched_at` for the
+  sweep.
 - **Backend changes:** the link writer, its queue of item ids, and a bounded sweep.
 - **Client changes:** none.
 - **Dependencies:** Phase 2, and the Phase 1 readiness steps.
@@ -2090,7 +2104,8 @@ XL more than a month or several PRs that each need a store build.
   and "Saved by 5+" on a person's own pins. Supersedes step 1 of the social Map plan.
 - **Non-goals:** profiles, any list of savers, local popularity.
 - **Tables and indexes:** `placeStatsQueue`; `placeStats` with its three indexes;
-  `placeVisitLinks` with `by_visit_and_key`, `by_user` and `by_place_and_user`.
+  `placeVisitLinks` with `by_visit_and_key`, `by_user`, `by_place_and_user` and
+  `by_apple_id_and_resolution`.
 - **Backend changes:** the queue writes in the link writer and the deletion drain; a daily job.
 - **Client changes:** the count on a person's own pins, in a store build.
 - **Dependencies:** Phase 6, so counts cover history.
@@ -2127,12 +2142,21 @@ XL more than a month or several PRs that each need a store build.
 - **Goal:** Plan a date and Plan a trip work with zero saves, using the catalog.
 - **Scope:** candidates from the catalog beside a person's saves, the four-step ranking under
   "Recommendations", hours and visit length in the day planner.
-- **Non-goals:** changing the planners' public `args` or `returns` (expand first).
-- **Tables and indexes:** none new.
+- **Non-goals:** changing an existing planner's `args` or `returns` in place: new arguments come
+  through an expand step.
+- **Tables and indexes:** none new; the city lookup reads `cityNames` by its folded name alone
+  (`by_folded_and_country_code`, without a country).
 - **Backend changes:** the planners read catalog candidates; the request parser checks `aiAllowed`.
-- **Client changes:** a store build to show catalog places as such in a plan.
+  A planner needs a `cityId`, and today's planners take only a city name (`makeDatePlan` takes
+  `city: v.string()`). So an expand step adds planners that also accept an optional `cityId`, and a
+  public city search returns `cities` rows (name, region, country) for the app's picker. A bare name
+  resolves only when it is unambiguous: one `cities` row for that spelling in any country, or one
+  that the person's own saved pins in that city fall within 50 km of. Otherwise the planner answers
+  with the candidate cities and the app asks which one; it never guesses.
+- **Client changes:** a store build to show catalog places as such in a plan, and to ask "which
+  Portland?" when a city name is ambiguous.
 - **Dependencies:** Phases 3 and 4; Phase 7 improves ranking but is not required.
-- **Testing:** planner output with zero saves; privacy of a shared plan (no other person's data).
+- **Testing:** planner output with zero saves; "Portland" with no saves asks rather than picks; privacy of a shared plan (no other person's data).
 - **Migration:** none.
 - **Acceptance:** a plan for a first city with zero saves has every stop open at its time.
 - **Rollback:** a control returns the planners to saves only.
@@ -2182,22 +2206,22 @@ XL more than a month or several PRs that each need a store build.
 Each requirement under [Goal](#goal), and each behaviour that exists today, against what carries it
 in this design:
 
-| Requirement                                   | Carried by                                                                                                   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Discovery map, nearby suggestions             | `places.status`, the geospatial index (`inArea`), `by_city_id_and_type`                                      |
-| Shelvr Picks, popular, trending, hidden gems  | `pickedAt` (`by_city_id_and_picked_at`), `placeStats` by `cityId`, the hidden-gem rule                       |
-| A full page per place                         | `placeDetails`, `placeTexts`, `placeMedia`, bucketed `placeStats`, `guidePlaces` `by_place`                  |
-| Links from saves                              | `savePlaceLinks`, kept across provider changes                                                               |
-| Plans with no saves                           | catalog candidates by `cityId` and type, `hours` and `visitMinutes` in `placeDetails`                        |
-| Editorial guides and public city pages        | `guides` and `guidePlaces` by `cityId`; `cities.slug` for the path                                           |
-| Dashboard and bulk import                     | `placeMatchReviews`, locks in `placeFieldSources`, `setProviderRef`, the matcher                             |
-| Published tips, reviews, creator guides       | `placeReviews`; `guides` with `authorId`                                                                     |
-| Saves, corrections and removals work as today | `items` and `savePlaces` stay authoritative; links are private and copy the save's own name and pin          |
-| Passport and "We went" work as today          | `placeVisits` unchanged; `placeVisitLinks` derived per branch                                                |
-| Shared lists, trips and date plans            | their copies unchanged until the point-free expand step at the Apple cutover                                 |
-| Account deletion                              | an owner index on every table that names a person (see [Account deletion](#account-deletion))                |
-| AI permission                                 | no save content reaches the catalog; declined accounts count for nothing; request parsing checks `aiAllowed` |
-| Installed apps keep working                   | public returns stay closed; `appleId` and `overtureId` mirrors stay; `places.city` stays a string            |
+| Requirement                                   | Carried by                                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Discovery map, nearby suggestions             | `places.status`, the geospatial index (`inArea`), `by_city_id_and_type`                                            |
+| Shelvr Picks, popular, trending, hidden gems  | `pickedAt` (`by_city_id_and_picked_at`), `placeStats` by `cityId`, the hidden-gem rule                             |
+| A full page per place                         | `placeDetails`, `placeTexts`, `placeMedia`, bucketed `placeStats`, `guidePlaces` `by_place`                        |
+| Links from saves                              | `savePlaceLinks`, kept across provider changes                                                                     |
+| Plans with no saves                           | catalog candidates by `cityId` and type, `hours` and `visitMinutes`; the Phase 9 city picker for an ambiguous name |
+| Editorial guides and public city pages        | `guides` and `guidePlaces` by `cityId`; `cities.slug` for the path                                                 |
+| Dashboard and bulk import                     | `placeMatchReviews`, locks in `placeFieldSources`, `setProviderRef`, the matcher                                   |
+| Published tips, reviews, creator guides       | `placeReviews`; `guides` with `authorId`                                                                           |
+| Saves, corrections and removals work as today | `items` and `savePlaces` stay authoritative; links are private and copy the save's own name and pin                |
+| Passport and "We went" work as today          | `placeVisits` unchanged; `placeVisitLinks` derived per branch                                                      |
+| Shared lists, trips and date plans            | their copies unchanged until the point-free expand step at the Apple cutover                                       |
+| Account deletion                              | an owner index on every table that names a person (see [Account deletion](#account-deletion))                      |
+| AI permission                                 | no save content reaches the catalog; declined accounts count for nothing; request parsing checks `aiAllowed`       |
+| Installed apps keep working                   | public returns stay closed; `appleId` and `overtureId` mirrors stay; `places.city` stays a string                  |
 
 ## The earlier objections
 
