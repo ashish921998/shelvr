@@ -279,8 +279,7 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
   const pins = (save.placePins ?? []).map((pin, index) =>
     draftOf(pin.name, { kind: "pin", index }, cities, pin),
   );
-  const texts = save.places ?? [];
-  const names = texts
+  const names = (save.places ?? [])
     .map((text, index) => draftOf(text, { kind: "name", index }, cities))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const paired = new Map<Draft, Draft>();
@@ -318,12 +317,10 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
       ),
     );
   drafts.sort((a, b) => first(a) - first(b));
-  for (const draft of drafts) {
+  for (const draft of drafts)
     draft.sources.sort(
       (a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.index - b.index,
     );
-    if (first(draft) < Infinity) draft.name = texts[first(draft)];
-  }
   return drafts;
 }
 

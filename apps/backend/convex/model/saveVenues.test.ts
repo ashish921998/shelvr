@@ -189,6 +189,21 @@ describe("saveOccurrences", () => {
     ]);
   });
 
+  it("classifies names that share a key the same in either order", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Tigre12", "Tigre 12"],
+      placePins: [pin("Tigre12", 38.71, -9.14, { appleId: "apple-tigre" })],
+    });
+    const reversed = { ...item, places: ["Tigre 12", "Tigre12"] };
+    const catalog = { "apple-tigre": [catalogRow("a")] };
+    expect(resolveAll(reversed)).toEqual(resolveAll(item));
+    expect(resolveAll(reversed, catalog)).toEqual(resolveAll(item, catalog));
+    expect(saveOccurrences(reversed).map((row) => row.name)).toEqual(
+      saveOccurrences(item).map((row) => row.name),
+    );
+  });
+
   it("keeps the pin's own name beside the save's wording", () => {
     const item = save({
       cities: ["Lisbon"],
