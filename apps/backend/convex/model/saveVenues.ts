@@ -41,6 +41,7 @@ export type Occurrence = {
   key: string;
   order: number;
   name: string;
+  pinName?: string;
   city?: string;
   point?: { lat: number; lng: number };
   appleId?: string;
@@ -357,6 +358,7 @@ export function saveOccurrences(
       key: keys[order],
       order,
       name: draft.name,
+      ...(pin ? { pinName: pin.name } : {}),
       ...(city ? { city } : {}),
       ...(pin ? { point: { lat: pin.lat, lng: pin.lng } } : {}),
       ...(pin?.appleId ? { appleId: pin.appleId } : {}),
@@ -409,17 +411,30 @@ function exclusion(
   return undefined;
 }
 
+function sameVenueReference(a: Occurrence, b: Occurrence): boolean {
+  if (a.key.replace(/#\d+$/, "") !== b.key.replace(/#\d+$/, "")) return false;
+  if (a.city && b.city && placeKey(a.city) !== placeKey(b.city)) return false;
+  return !(a.point && b.point && distanceKm(a.point, b.point) > SAME_PLACE_KM);
+}
+
 export function conflictingAppleIds(
   occurrences: readonly Occurrence[],
 ): Set<string> {
-  const names = new Map<string, Set<string>>();
-  for (const { appleId, key } of occurrences) {
-    if (appleId === undefined) continue;
-    const base = key.replace(/#\d+$/, "");
-    names.set(appleId, (names.get(appleId) ?? new Set()).add(base));
-  }
+  const byId = new Map<string, Occurrence[]>();
+  for (const occurrence of occurrences)
+    if (occurrence.appleId !== undefined)
+      byId.set(occurrence.appleId, [
+        ...(byId.get(occurrence.appleId) ?? []),
+        occurrence,
+      ]);
   return new Set(
-    [...names].flatMap(([appleId, keys]) => (keys.size > 1 ? [appleId] : [])),
+    [...byId].flatMap(([appleId, group]) =>
+      group.some((a, at) =>
+        group.slice(at + 1).some((b) => !sameVenueReference(a, b)),
+      )
+        ? [appleId]
+        : [],
+    ),
   );
 }
 

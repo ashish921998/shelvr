@@ -154,6 +154,22 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("keeps the pin's own name beside the save's wording", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Orchid, Alfama", "Tasca"],
+      placePins: [pin("Orchid", 38.71, -9.13, { appleId: "apple-orchid" })],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map(({ name, pinName }) => ({ name, pinName }))).toEqual(
+      [
+        { name: "Orchid, Alfama", pinName: "Orchid" },
+        { name: "Tasca", pinName: undefined },
+      ],
+    );
+    expectNothingLost(item, occurrences);
+  });
+
   it("keeps a repeated name as one occurrence with both source positions", () => {
     const item = save({
       cities: ["Lisbon"],
@@ -841,6 +857,57 @@ describe("resolveOccurrence", () => {
       { status: "ambiguous", reason: "save_conflict" },
       { status: "ambiguous", reason: "save_conflict" },
     ]);
+  });
+
+  it("refuses one Apple id named in two cities or far apart in one save", () => {
+    const twoCities = save({
+      cities: ["Porto", "Lisbon"],
+      placePins: [
+        pin("Orchid", 41, -8, { city: "Porto", appleId: "apple-orchid" }),
+        pin("Orchid", 38, -9, { city: "Lisbon", appleId: "apple-orchid" }),
+      ],
+    });
+    const conflicted = [
+      { status: "ambiguous", reason: "save_conflict" },
+      { status: "ambiguous", reason: "save_conflict" },
+    ];
+    expect(resolveAll(twoCities)).toEqual(conflicted);
+    expect(
+      resolveAll(twoCities, {
+        "apple-orchid": [catalogRow("a", { city: "Porto", lat: 41, lng: -8 })],
+      }),
+    ).toEqual(conflicted);
+    const farApart = save({
+      cities: ["Lisbon"],
+      placePins: [
+        pin("Orchid", 38.71, -9.14, { appleId: "apple-orchid" }),
+        pin("Orchid", 38.75, -9.14, { appleId: "apple-orchid" }),
+      ],
+    });
+    expect(resolveAll(farApart)).toEqual(conflicted);
+  });
+
+  it("keeps repeated pins of one venue linkable", () => {
+    const repeated = save({
+      cities: ["Lisbon"],
+      placePins: [
+        pin("Orchid", 38.71, -9.14, {
+          city: "Lisbon",
+          appleId: "apple-orchid",
+        }),
+        pin("Orchid", 38.7101, -9.1401, { appleId: "apple-orchid" }),
+      ],
+    });
+    expect(resolveAll(repeated)).toEqual([
+      { status: "candidate", appleId: "apple-orchid" },
+      { status: "candidate", appleId: "apple-orchid" },
+    ]);
+    expect(resolveAll(repeated, { "apple-orchid": [catalogRow("a")] })).toEqual(
+      [
+        { status: "matched", placeId: "a", placeStatus: "live" },
+        { status: "matched", placeId: "a", placeStatus: "live" },
+      ],
+    );
   });
 
   it("never links by name or distance alone", () => {
