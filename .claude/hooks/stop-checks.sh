@@ -22,7 +22,7 @@ bounces=$(cat "$state/bounces" 2>/dev/null || echo 0)
 
 # Diff from where this branch left main, so changes Claude already committed are still checked.
 baseline=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
-changed=$({ git diff --name-only "$baseline"; git ls-files --others --exclude-standard; } \
+changed=$({ git diff --no-renames --name-only "$baseline"; git ls-files --others --exclude-standard; } \
   | sort -u | grep -E '^apps/(backend|web)/.*\.(ts|tsx|js|mjs)$' | grep -v '/_generated/')
 [ -n "$changed" ] || exit 0
 existing=()
