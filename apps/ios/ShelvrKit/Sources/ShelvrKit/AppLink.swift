@@ -33,7 +33,7 @@ public struct AppLink: Hashable, Sendable {
 
     var keepParameters = true
     let retired = ["(spaces)", "(search)", "spaces", "search", "space", "digest",
-      "new-space", "manage-spaces", "camera", "trip", "plan"]
+      "new-space", "manage-spaces", "camera", "trip", "plan", "save-with-siri"]
     if let first = route.first, retired.contains(first) {
       path = ["home"]
       keepParameters = false
