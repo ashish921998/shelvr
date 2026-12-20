@@ -309,6 +309,24 @@ describe("saveOccurrences", () => {
     ).toEqual([{ status: "ambiguous", reason: "city_conflict" }]);
   });
 
+  it("pairs an area-qualified name whose city suffix holds a comma", () => {
+    const item = save({
+      cities: ["Washington DC", "New York"],
+      places: ["Tigre, Georgetown, Washington, DC"],
+      placePins: [
+        pin("Tigre, Georgetown", 38.9, -77.06, { city: "Washington DC" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => row.sources)).toEqual([
+      [
+        { kind: "name", index: 0 },
+        { kind: "pin", index: 0 },
+      ],
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
   it("keeps the pin's own name beside the save's wording", () => {
     const item = save({
       cities: ["Lisbon"],

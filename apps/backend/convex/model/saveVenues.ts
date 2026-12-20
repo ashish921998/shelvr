@@ -196,16 +196,27 @@ function draftOf(
   };
 }
 
+function cityLabel(text: string, cities: readonly string[]): string {
+  for (let cut = text.lastIndexOf(","); cut > 0; ) {
+    const suffix = placeKey(text.slice(cut + 1));
+    const city = cities.find((each) => each && placeKey(each) === suffix);
+    if (city) return `${text.slice(0, cut)}, ${city.replaceAll(",", " ")}`;
+    cut = text.lastIndexOf(",", cut - 1);
+  }
+  return text;
+}
+
 function namesDraft(
   draft: Draft,
   part: Draft,
   cities: readonly string[],
 ): boolean {
-  const label = parseLabel(part.name, [...cities, draft.pin?.city ?? ""]);
+  const known = [...cities, draft.pin?.city ?? ""];
+  const label = parseLabel(cityLabel(part.name, known), known);
   return (
     label.key !== "" &&
     draft.labels.every((other) =>
-      sameVenue(label, other, [...cities, draft.pin?.city ?? ""]),
+      sameVenue(label, { ...other, name: cityLabel(other.name, known) }, known),
     )
   );
 }
