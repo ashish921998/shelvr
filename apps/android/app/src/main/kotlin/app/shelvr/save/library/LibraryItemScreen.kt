@@ -356,8 +356,8 @@ private fun ItemBody(
 }
 
 private suspend fun share(context: Context, save: LibrarySave, link: String?, name: String): Boolean {
-    val image = save.imageUrl?.takeIf { save.type != "note" && save.type != "link" }
-    val send = if (image != null) {
+    val send = if (save.type == "image") {
+        val image = save.imageUrl ?: return false
         val (file, mime) = imageFile(context, save.id, image) ?: return false
         val uri = FileProvider.getUriForFile(context, context.packageName + ".cityshare", file)
         Intent(Intent.ACTION_SEND)
