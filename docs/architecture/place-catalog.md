@@ -301,7 +301,7 @@ placeMatchReviews: defineTable({
     v.literal("ambiguous_match"),
     v.literal("provider_conflict"), // a ref already belongs to another place
     v.literal("possible_duplicate"),
-    v.literal("value_conflict"), // two sources of equal rank disagree
+    v.literal("value_conflict"), // two different sources of equal rank disagree
   ),
   placeIds: v.array(v.id("places")), // at most 5
   provider: v.optional(providerValidator),
@@ -854,8 +854,16 @@ word, as `foldedSearchName` does.
 **Merging duplicates.** An editor merges B into A: B's refs move to A, B gets `mergedInto: A` and
 `status: "hidden"`, and a job re-points B's `savePlaceLinks`, `guidePlaces`, `placeMedia`,
 `placeReviews` and `placeVisits` to A in bounded batches. A reader that meets a row with
-`mergedInto` follows it once. Merges are never undone by deleting A; an unmerge moves refs back and
-clears `mergedInto`.
+`mergedInto` follows it once.
+
+A merge is not undone, because the job keeps no record of which rows came from B. A mistaken merge is
+fixed by a split: the editor creates a new row, or clears B's `mergedInto`, and moves the wrong refs
+to it. The rows that are derived from saves and refs then re-resolve. These are `savePlaceLinks`,
+which a sweep re-resolves from the save and the refs, `placeVisits`, which re-link by their key and
+point, and `placeStats`, which the next daily run recounts. Editorial rows (`guidePlaces` and
+`placeMedia`) and published `placeReviews` are few per place, and an editor moves each one by hand.
+So the dashboard asks for a merge to be confirmed, with both places' refs, points and photos side by
+side.
 
 **The Phase 1 rules still decide links.** Only an Apple id can link a save today, a second catalog
 row with that id makes the occurrence ambiguous, and an id with no row is a `candidate` that is
@@ -1010,9 +1018,10 @@ brand), `point`, `address` (address, neighbourhood, postal code), `type`, `opera
 row per locale of `placeTexts`. That keeps provenance to about a dozen small rows per place, read
 only by writers and the dashboard, never by the app.
 
-**Conflicts.** A writer whose value differs from the stored one, from a source of the same rank,
-writes nothing and opens a `value_conflict` review. A higher-ranked source replaces the value. A
-lower-ranked one is ignored. So a model can fill a blank, but never overwrite a fact a person at
+**Conflicts.** A newer observation from the source already recorded for a field group replaces the
+value, unless the group is locked: that is how a venue's changed hours or an updated Overture record
+reach the catalog. A different source of the same rank whose value differs writes nothing and opens
+a `value_conflict` review. A higher-ranked source replaces the value. A lower-ranked one is ignored. So a model can fill a blank, but never overwrite a fact a person at
 Shelvr or the venue itself gave.
 
 **Refresh.** Each writer sets `refreshAt` from the source's cadence, and a daily cron reads
@@ -1035,7 +1044,10 @@ same over 7 and 30 days. An account that saves one venue from three reels is one
 refs. Only accounts at least 7 days old with at least 3 ready saves count, which makes a forged
 count cost several real-looking accounts. An account whose AI permission is declined (`aiAllowed`
 false) counts for nothing, as in the social Map plan; a change to that setting queues a recount of
-every venue the person links to, in bounded batches.
+every venue the person links to, in bounded batches. Becoming eligible changes no link, so it queues
+too: the daily job reads `users` by creation time for the accounts that turned 7 days old since the
+last run, and the link writer notices when an account's ready saves reach 3; each queues every venue
+the account links to.
 
 **How it is written without contention.** No save writes a shared row. The link writer (Phase 5)
 inserts a `placeStatsQueue` row for each venue whose links changed; an insert that reads nothing
@@ -1526,7 +1538,7 @@ XL more than a month or several PRs that each need a store build.
 
 - **Goal:** editors can review, fix, merge, pick and describe places, and import lists in bulk.
 - **Scope:** an internal web dashboard behind staff sign-in; the review queue; edit and lock; merge
-  and unmerge; Picks; `placeTexts` and `placeMedia` with upload and moderation; bulk import from a
+  and split; Picks; `placeTexts` and `placeMedia` with upload and moderation; bulk import from a
   file or a Google Maps list, through the matcher.
 - **Non-goals:** anything a member of the public sees; guides (Phase 10).
 - **Tables and indexes:** `placeTexts`, `placeMedia`.
@@ -1535,8 +1547,8 @@ XL more than a month or several PRs that each need a store build.
 - **Client changes:** none in the apps; the dashboard is a new internal web app or a route in
   `apps/web` behind sign-in, which is a decision (see below).
 - **Dependencies:** Phase 3.
-- **Testing:** role checks on every staff function; merge moves every reference and an unmerge
-  restores it; a locked field survives an import.
+- **Testing:** role checks on every staff function; merge moves every reference, and a split
+  re-resolves every link derived from saves; a locked field survives an import.
 - **Migration:** none.
 - **Acceptance:** an editor can take a city from import to a reviewed set of Picks without a
   `convex run`.
