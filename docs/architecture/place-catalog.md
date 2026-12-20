@@ -352,6 +352,8 @@ placeMatchReviews: defineTable({
   placeIds: v.array(v.id("places")), // at most 5; for incomplete_candidates, the first 5 found
   provider: v.optional(providerValidator), // with ref: the import record in question
   ref: v.optional(v.string()),
+  name: v.optional(v.string()), // the import record's display name
+  city: v.optional(v.string()), // the import record's city, as the source gives it
   searchName: v.optional(v.string()), // the import record's folded name
   lat: v.optional(v.number()), // the import record's point
   lng: v.optional(v.number()),
@@ -1129,15 +1131,14 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    and rows the city lookup could not place, have none; a record without one searches unfiltered.
    Both searches feed one candidate list. Each search takes at most 100 rows, well inside Convex's
    1,024-result scan cap; a search that returns 100 means the list may be incomplete (a common
-   name), so the record becomes an `incomplete_candidates` review (its provider, ref, folded name
-   and point, and the first 5 rows found) and no identity is decided from it. The editor's
+   name), so the record becomes an `incomplete_candidates` review (its provider, ref, name, city,
+   folded name and point, and the first 5 rows found) and no identity is decided from it. The editor's
    answer is stored as a ref, through `setProviderRef`: naming a venue writes the record's provider
-   and ref to that place; marking the record new creates a `catalog` row with the review's name and
-   point and writes the ref to it. Either way the next import run finds the record by rule 1 (the
+   and ref to that place; marking the record new creates a `catalog` row from the review's `name`, `city`
+   and point (every field `places` requires) and writes the ref to it. Either way the next import run finds the record by rule 1 (the
    same provider ref) and refreshes that row, so no answer field is needed and the review closes as
    `resolved`. The import keeps no copy of the source record: each run reads the provider's current
-   release, and the review row's provider, ref, folded name and point are all an editor needs to
-   decide. A record that leaves the source later has its ref retired like any other. Each returned row is
+   release, and the review row holds all an editor needs to decide and to create the row. A record that leaves the source later has its ref retired like any other. Each returned row is
    tested first on its own folded name, its own point and its refs; only a row that passes is then
    replaced by the place its `mergedInto` points to, and candidates are counted by distinct
    surviving place. So a merged row still matches by its own name, and a merged duplicate and its
