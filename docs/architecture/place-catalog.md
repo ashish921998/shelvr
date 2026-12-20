@@ -511,7 +511,7 @@ placeVisitLinks: defineTable({
   userId: v.string(), // as on placeVisits
   visitId: v.id("placeVisits"),
   key: v.string(), // the branch: "apple:<id>", "list:<listPlaceId>", "at:<lat>,<lng>" or "name"
-  visitedAt: v.number(), // copied from the visit
+  visitedAt: v.optional(v.number()), // when the person marked this branch; unset when unknown
   appleId: v.optional(v.string()), // the branch's Apple id, when it has one
   placeId: v.optional(v.id("places")),
   matchedRef: v.optional(v.object({ provider: providerValidator, ref: v.string() })),
@@ -1061,7 +1061,7 @@ One "We went" mark that holds two branches of one coffee chain, as `placeVisits.
     "userId": "users:u1",
     "key": "bluebottlecoffee",
     "name": "Blue Bottle Coffee",
-    "visitedAt": 1766102400000,
+    "visitedAt": 1766188800000,
     "spots": [
       { "lat": 48.8566, "lng": 2.3522, "appleId": "A" },
       { "lat": 48.857, "lng": 2.3525, "appleId": "B" }
@@ -1084,18 +1084,19 @@ One "We went" mark that holds two branches of one coffee chain, as `placeVisits.
       "userId": "users:u1",
       "visitId": "placeVisits:v1",
       "key": "apple:B",
-      "visitedAt": 1766102400000,
+      "visitedAt": 1766188800000,
       "appleId": "B",
       "resolution": "candidate",
       "mappingVersion": 1,
-      "resolvedAt": 1766102400000
+      "resolvedAt": 1766188800000
     }
   ]
 }
 ```
 
-Branch A is in the catalog and branch B is not yet, so the visit counts once for A and once for B
-when B arrives. Taking back branch B deletes only its link.
+Branch A was marked a day before branch B. Marking B moved the row's `visitedAt` to B's day, and A's
+link kept its own date. Branch A is in the catalog and branch B is not yet, so the visit counts once
+for A and once for B when B arrives. Taking back branch B deletes only its link.
 
 ## Identity, provider references and deduplication
 
@@ -1282,6 +1283,19 @@ have no spots, so their branches go with the pins Passport stops showing. One ro
 | A spot or stamp with a point and no id | `at:<lat>,<lng>`     | nothing: `missing_id`                |
 | A mark with no spots and no save pins  | `name`               | nothing: `name_only`                 |
 
+**Each branch keeps its own date.** `placeVisits.visitedAt` is one date for the whole row, and it
+does not say when any branch was marked: `setVisited` sets it to now for every branch on the row
+when one branch is marked, and `addListSpot` keeps the old date when a shared list adds a branch.
+So a link never copies it. The reconciler sets a link's `visitedAt` once, when it inserts the link,
+and keeps it on every later write: another branch marked or taken back, the row's date changing, a
+re-resolution or a `mappingVersion` replay. It is the write's own time only when that write marks the
+branch as visited now: the spot or save pins `setVisited` marks, or the list place `stampListPlace`
+stamps. Otherwise it stays unset: a branch from `markVisitedBefore` (a past visit with no date), a
+branch that appears because the person edited the save's pins, and every link the Phase 7 backfill
+writes, because a row's stored date cannot be pinned to one branch. Taking a branch back deletes its
+link, so marking it again later starts a new date. A link without a date counts in `visitors` and
+never in `visits7d` or `visits30d`; the windows fill from new marks within 30 days of the backfill.
+
 Resolution follows the save rules: only a provider id links, names and distance never do, and a
 matched visit link keeps its place across a provider change, exactly as in
 [A link outlives its provider id](#a-link-outlives-its-provider-id). A list stamp writes both a spot and
@@ -1296,7 +1310,8 @@ What stays as it is:
 - **Shared-list visits** are the `stampPlaces` the list writes into the person's own `placeVisits`
   row; `sharedListPlaces.went` stays the list's own record and gets no link.
 - **Historical visits** are linked by a bounded backfill in Phase 7, the same reconciler run over
-  `placeVisits` by user, with the same rules as Phase 6 for saves.
+  `placeVisits` by user, with the same rules as Phase 6 for saves. Their links have no date (see
+  below).
 - **Account deletion** drains `placeVisitLinks` `by_user` with `placeVisits` (see
   [Account deletion](#account-deletion)).
 
@@ -1496,7 +1511,8 @@ but every page is fetched through `safeFetch`.
 **What is counted.** For each venue: `savers`, the distinct live accounts with a `matched` link;
 `saveRefs`, all matched links; `visitors`, the distinct accounts with a matched `placeVisitLinks`
 row for it; and the
-same over 7 and 30 days. An account that saves one venue from three reels is one saver and three
+same over 7 and 30 days, where a visit counts only by its link's own `visitedAt` (see
+[Visits](#visits)). An account that saves one venue from three reels is one saver and three
 refs. Only accounts at least 7 days old with at least 3 ready saves count, which makes a forged
 count cost several real-looking accounts. An account whose AI permission is declined (`aiAllowed`
 false) counts for nothing, as in the social Map plan; a change to that setting queues a recount of
@@ -2112,7 +2128,9 @@ XL more than a month or several PRs that each need a store build.
 - **Client changes:** the count on a person's own pins, in a store build.
 - **Dependencies:** Phase 6, so counts cover history.
 - **Testing:** recount equals a full recomputation for any sequence of saves, deletions and account
-  deletions (a property test); no row below the minimum.
+  deletions (a property test); no row below the minimum; marking a second branch keeps the first
+  branch's link date, a shared list's new branch gets its own date, and a backfilled or "visited
+  before" link counts as a visitor but in no window.
 - **Migration:** one full recount.
 - **Acceptance:** counts match an offline recount on production.
 - **Rollback:** stop the job and delete `placeStats`; nothing else reads it yet.
