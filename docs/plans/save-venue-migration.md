@@ -92,6 +92,8 @@ Read `readiness` first. `scanComplete` says only that every row was read. `readi
 | Investigate | `readySavesWithoutLiveOwner`, `projectionWithoutLiveOwner` (both passes), `matched_hidden`, `ambiguous_catalog_duplicate`, `excluded_address`, `unpairedNamesWithPin`                                                    | Expected while an account deletion drains, or a decision listed under Phase 2 readiness.                                                                     |
 | Info        | Everything else: sizes, statuses, resolutions and coverage                                                                                                                                                               | Compared with the baseline, not with 0.                                                                                                                      |
 
+The two passes count different things. The saves section counts saves: it reads at most two `savePlaces` rows for each save, which is enough to see a duplicate, and counts each problem those rows show once for the save. The projection section reads every row and classifies each one. A save with a third row is still caught by `projectionDuplicate`; read the projection section for what each row holds.
+
 Then compare `pins`, `pinsWithAppleId`, `pinsWithoutAppleId`, `savesWithNamesNoPins` and `providerIds.distinct` with the baseline above, and explain every difference before Phase 2.
 
 The production baseline was not repeated in Phase 1. Production reads need a deploy or a production-data permission that this phase did not have.
