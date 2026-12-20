@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Stop hook: lint, typecheck and related tests for changed backend/web files.
 # Exit 2 sends Claude back to fix; any other non-zero exit is treated as a broken hook and ignored.
 set -uo pipefail
 
@@ -16,11 +15,9 @@ mkdir -p "$base_dir" && chmod 700 "$base_dir" || exit 0
 state="$base_dir/${session//[^A-Za-z0-9_-]/_}"
 mkdir -p "$state" || exit 0
 
-# A stop the user's turn caused (not this hook) starts a fresh run of bounces.
 [ "$active" = "true" ] || echo 0 >"$state/bounces"
 bounces=$(cat "$state/bounces" 2>/dev/null || echo 0)
 
-# Diff from where this branch left main, so changes Claude already committed are still checked.
 baseline=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null) || {
   echo "stop-checks: no origin/main or main to diff from; checking uncommitted changes only." >&2
   baseline=HEAD
@@ -41,7 +38,6 @@ fingerprint=$({
   printf '%s\0' "${changed[@]}"
   [ ${#existing[@]} -eq 0 ] || git hash-object -- "${existing[@]}"
 } | git hash-object --stdin) || exit 0
-# Settled: passed, or failed max_bounces times; recheck only after the files change again.
 [ "$fingerprint" = "$(cat "$state/settled" 2>/dev/null)" ] && exit 0
 
 if [ "$bounces" -ge "$max_bounces" ]; then
