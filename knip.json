@@ -13,7 +13,6 @@
     },
     ".": {
       "entry": [
-        "tools/e2e-ios.test.mjs",
         "tools/git-trailer.test.mjs",
         "tools/main-module.test.mjs",
         "tools/release-guards.test.mjs",
