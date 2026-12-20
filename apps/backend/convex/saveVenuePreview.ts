@@ -136,12 +136,8 @@ export const previewProjectionPage = internalQuery({
     const live = ownerLiveness(ctx);
     for (const row of page) {
       const item = await ctx.db.get(row.itemId);
-      noteProjectionRow(
-        counts,
-        row,
-        item,
-        item !== null && (await live(item.userId)),
-      );
+      const owned = item?.status === "ready" && item.userId === row.userId;
+      noteProjectionRow(counts, row, item, !owned || (await live(row.userId)));
       if (await overBudget(ctx)) return OVER_BUDGET;
     }
     return { kind: "page" as const, counts, isDone, continueCursor };
