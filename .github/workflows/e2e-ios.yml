@@ -1,0 +1,73 @@
+name: iOS journeys
+
+on:
+  pull_request:
+    paths:
+      - "apps/ios/**"
+      - "apps/backend/convex/**"
+      - "tools/e2e-ios.mjs"
+      - ".github/workflows/e2e-ios.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/ios/**"
+      - "apps/backend/convex/**"
+      - "tools/e2e-ios.mjs"
+      - ".github/workflows/e2e-ios.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-ios-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  journeys:
+    name: iOS journeys on a local backend
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: 10.33.0
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create a simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes available -j | node -p '
+            JSON.parse(require("fs").readFileSync(0)).runtimes
+              .filter((r) => r.platform === "iOS").at(-1).identifier')
+          udid=$(xcrun simctl create e2e "iPhone 17" "$runtime")
+          echo "E2E_DEVICE=$udid" >> "$GITHUB_ENV"
+
+      - name: Run the journeys
+        env:
+          EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
+        run: pnpm e2e:ios
+
+      - name: Keep the logs and result bundle of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: ios-journeys
+          path: |
+            apps/ios/build/e2e/*.log
+            apps/ios/build/e2e/*.xcresult
+          retention-days: 7
