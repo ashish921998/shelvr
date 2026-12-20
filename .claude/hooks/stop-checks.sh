@@ -49,16 +49,18 @@ if [ ${#existing[@]} -gt 0 ]; then
 fi
 
 fingerprint=$(
-  printf 'pnpm-lock.yaml\0%s\n' "$(git hash-object -- pnpm-lock.yaml 2>/dev/null)"
-  i=0
-  for j in "${!changed[@]}"; do
-    if [ "${present[j]}" = 1 ]; then
-      printf '%s\0%s\n' "${changed[j]}" "${hashes[i]}"
-      i=$((i + 1))
-    else
-      printf '%s\0deleted\n' "${changed[j]}"
-    fi
-  done | git hash-object --stdin
+  {
+    printf 'pnpm-lock.yaml\0%s\n' "$(git hash-object -- pnpm-lock.yaml 2>/dev/null)"
+    i=0
+    for j in "${!changed[@]}"; do
+      if [ "${present[j]}" = 1 ]; then
+        printf '%s\0%s\n' "${changed[j]}" "${hashes[i]}"
+        i=$((i + 1))
+      else
+        printf '%s\0deleted\n' "${changed[j]}"
+      fi
+    done
+  } | git hash-object --stdin
 ) || exit 0
 [ "$fingerprint" = "$(cat "$state/settled" 2>/dev/null)" ] && exit 0
 

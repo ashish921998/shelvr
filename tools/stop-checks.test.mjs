@@ -78,7 +78,7 @@ exit 0
     writeFileSync(log, "");
     return lines;
   };
-  return { repo, stop, calls };
+  return { repo, stop, calls, cache: join(scratch, "cache") };
 }
 
 const checksFor = (lines) =>
@@ -278,4 +278,19 @@ hookTest("a markdown change in an app runs no check", (t) => {
   writeFileSync(join(repo.dir, "apps/web/NOTES.md"), "notes\n");
   assert.equal(stop().status, 0);
   assert.deepEqual(calls(), []);
+});
+
+hookTest("the saved fingerprint is a single hash", (t) => {
+  const { repo, stop, cache } = setup(t);
+  writeFileSync(
+    join(repo.dir, "apps/web/src/lib/a.ts"),
+    "export const a = 2;\n",
+  );
+  writeFileSync(join(repo.dir, "pnpm-lock.yaml"), "lockfileVersion: 9\n");
+  assert.equal(stop().status, 0);
+  const settled = readFileSync(
+    join(cache, "shelvr-stop-hook/s/settled"),
+    "utf8",
+  );
+  assert.match(settled, /^[0-9a-f]{40}\n$/);
 });
