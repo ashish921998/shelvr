@@ -18,7 +18,7 @@ import {
   placeKey,
   splitSavedPlace,
 } from "./plan";
-import { cityKey, distanceKm, SAME_PLACE_KM, tidyCity } from "./trip";
+import { distanceKm, SAME_PLACE_KM, tidyCity } from "./trip";
 
 export type VenueSave = Pick<
   Doc<"items">,
@@ -158,7 +158,13 @@ function draftOf(
   pin?: Pin,
 ): Draft {
   const named = labelCities(text, cities);
-  if (pin?.city) named.set(placeKey(pin.city), tidyCity(pin.city));
+  if (pin?.city) {
+    const key = placeKey(pin.city);
+    named.set(
+      key,
+      cities.find((city) => placeKey(city) === key) ?? tidyCity(pin.city),
+    );
+  }
   return {
     base: savedPlaceKey(text, cities),
     name: text,
@@ -382,7 +388,7 @@ export function resolveOccurrence(
     return { status: "ambiguous", reason: "catalog_duplicate" };
   const [row] = context.catalog;
   if (row === undefined) return { status: "candidate", appleId };
-  if (city && cityKey(row.city) !== cityKey(city))
+  if (city && placeKey(row.city) !== placeKey(city))
     return { status: "ambiguous", reason: "city_conflict" };
   if (point && distanceKm(point, row) > SAME_PLACE_KM)
     return { status: "ambiguous", reason: "point_conflict" };

@@ -632,8 +632,46 @@ describe("saveOccurrences", () => {
     });
     const occurrences = saveOccurrences(item);
     expect(occurrences).toHaveLength(1);
-    expect(occurrences[0]).toMatchObject({ appleId: "tigre-sp" });
+    expect(occurrences[0]).toMatchObject({
+      appleId: "tigre-sp",
+      city: "Sao Paulo",
+    });
     expect(occurrences[0].cityConflict).toBeUndefined();
+    expect(
+      resolveAll(item, {
+        "tigre-sp": [
+          catalogRow("place-sp", {
+            city: "São Paulo",
+            lat: -23.55,
+            lng: -46.63,
+          }),
+        ],
+      }),
+    ).toEqual([
+      { status: "matched", placeId: "place-sp", placeStatus: "live" },
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("keeps same-named places in two non-Latin cities apart", () => {
+    const item = save({
+      cities: ["東京", "大阪"],
+      placePins: [
+        pin("Tigre", 35.68, 139.76, { city: "東京", appleId: "tokyo" }),
+        pin("Tigre", 34.69, 135.5, { city: "大阪", appleId: "osaka" }),
+      ],
+      intents: [
+        { kind: "open_maps", label: "Map", value: "Tigre, 東京, 大阪" },
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(
+      occurrences.map((row) => [row.appleId, row.city, row.cityConflict]),
+    ).toEqual([
+      ["tokyo", "東京", undefined],
+      ["osaka", "大阪", undefined],
+      [undefined, undefined, true],
+    ]);
     expectNothingLost(item, occurrences);
   });
 
