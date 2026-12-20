@@ -204,6 +204,32 @@ describe("saveOccurrences", () => {
     );
   });
 
+  it("treats two spellings of a save's one city as one city", () => {
+    const item = save({
+      cities: ["Sao Paulo", "São Paulo"],
+      places: ["Tigre"],
+      placePins: [pin("Tigre", -23.55, -46.63, { appleId: "apple-tigre" })],
+    });
+    expect(saveCities(item)).toEqual(["Sao Paulo"]);
+    expect(saveOccurrences(item).map((row) => row.city)).toEqual(["Sao Paulo"]);
+  });
+
+  it("excludes an address whichever spelling of it names the occurrence", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["12 Main Street", "(12 Main Street)"],
+      placePins: [
+        pin("12 Main Street", 38.71, -9.14, { appleId: "apple-street" }),
+      ],
+    });
+    const reversed = { ...item, places: [...(item.places ?? [])].reverse() };
+    const catalog = { "apple-street": [catalogRow("a")] };
+    for (const each of [item, reversed])
+      expect(resolveAll(each, catalog)).toEqual([
+        { status: "excluded", reason: "address" },
+      ]);
+  });
+
   it("keeps the pin's own name beside the save's wording", () => {
     const item = save({
       cities: ["Lisbon"],

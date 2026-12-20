@@ -43,6 +43,7 @@ export type Occurrence = {
   key: string;
   order: number;
   name: string;
+  aliases?: string[];
   pinName?: string;
   city?: string;
   point?: { lat: number; lng: number };
@@ -352,7 +353,7 @@ export function saveOccurrences(
   save: VenueSave,
   removals: readonly Removal[] = [],
 ): Occurrence[] {
-  const cities = normalizeCities(save.cities);
+  const cities = saveCities(save);
   const drafts = draftOccurrences(save, cities);
   const keys = occurrenceKeys(drafts);
   const isHidden = hiddenSources(save, removals);
@@ -367,10 +368,18 @@ export function saveOccurrences(
     const pinRef = draft.sources.find((source) => source.kind === "pin");
     const city = resolvedCity(draft.named, cities);
     const cuisine = pin?.cuisine ?? cuisines.get(draft.base);
+    const aliases = [
+      ...new Set(
+        draft.sources.flatMap(({ kind, index }) =>
+          kind === "name" ? [(save.places ?? [])[index]] : [],
+        ),
+      ),
+    ].filter((text) => text !== draft.name);
     return {
       key: keys[order],
       order,
       name: draft.name,
+      ...(aliases.length > 0 ? { aliases } : {}),
       ...(pin ? { pinName: pin.name } : {}),
       ...(city ? { city } : {}),
       ...(pin ? { point: { lat: pin.lat, lng: pin.lng } } : {}),
@@ -414,10 +423,17 @@ function exclusion(
   cities: readonly string[],
 ): ExclusionReason | undefined {
   if (occurrence.hidden) return "removed";
-  const { name } = splitSavedPlace(occurrence.name);
-  if (isStreetAddress(name) || HOUSE_NUMBER.test(name)) return "address";
-  if (isGenericPlaceName(name)) return "generic";
-  if (cities.some((city) => placeKey(city) === placeKey(name)))
+  const names = [occurrence.name, ...(occurrence.aliases ?? [])].map(
+    (text) => splitSavedPlace(text).name,
+  );
+  if (names.some((name) => isStreetAddress(name) || HOUSE_NUMBER.test(name)))
+    return "address";
+  if (names.some(isGenericPlaceName)) return "generic";
+  if (
+    names.some((name) =>
+      cities.some((city) => placeKey(city) === placeKey(name)),
+    )
+  )
     return "locality";
   if (occurrence.category && SENSITIVE_CATEGORIES.has(occurrence.category))
     return "sensitive";
@@ -480,5 +496,8 @@ export function resolveOccurrence(
 }
 
 export function saveCities(save: VenueSave): string[] {
-  return normalizeCities(save.cities);
+  const seen = new Set<string>();
+  return normalizeCities(save.cities).filter(
+    (city) => !seen.has(placeKey(city)) && seen.add(placeKey(city)),
+  );
 }
