@@ -97,13 +97,17 @@ async function saveRemovals(
   budget: Budget,
   item: Doc<"items">,
 ): Promise<{ removals: Removal[]; truncated: boolean }> {
-  const rows = await ctx.db
+  const rows: Doc<"placeRemovals">[] = [];
+  const query = ctx.db
     .query("placeRemovals")
     .withIndex("by_user", (q) =>
       q.eq("userId", item.userId).gte("_creationTime", item._creationTime),
-    )
-    .take(MAX_REMOVALS + 1);
-  spend(budget, rows);
+    );
+  for await (const row of query) {
+    rows.push(row);
+    spend(budget, [row]);
+    if (rows.length > MAX_REMOVALS || budget.bytes > READ_BUDGET) break;
+  }
   return {
     removals: rows
       .slice(0, MAX_REMOVALS)
@@ -283,6 +287,7 @@ async function previewSave(
   tallies.maxNames = Math.max(tallies.maxNames, (item.places ?? []).length);
   tallies.maxPins = Math.max(tallies.maxPins, (item.placePins ?? []).length);
   const { removals, truncated } = await saveRemovals(ctx, budget, item);
+  if (budget.bytes > READ_BUDGET) return;
   if (truncated) bump(counts, "removalsTruncated");
   const occurrences = saveOccurrences(item, removals);
   if (occurrences.length === 0) bump(counts, "savesWithoutPlaces");
@@ -291,6 +296,7 @@ async function previewSave(
   const resolutions: Resolution[] = [];
   for (const occurrence of occurrences) {
     const { appleId } = occurrence;
+    if (budget.bytes > READ_BUDGET) return;
     if (appleId !== undefined && !catalog.has(appleId))
       catalog.set(appleId, await catalogRows(ctx, budget, appleId));
     resolutions.push(

@@ -383,6 +383,32 @@ describe("saveVenuePreview.preview", () => {
     expect(whole.pages).toBeGreaterThan(3);
   });
 
+  it("returns a partial report when one save alone reads too much", async () => {
+    const backend = newConvexTest();
+    const hugeName = "x".repeat(100_000);
+    await backend.run(async (ctx) => {
+      const ana = await ctx.db.insert("users", {});
+      await insertSave(
+        ctx,
+        placeSave(ana, {
+          cities: ["Lisbon"],
+          places: ["Taberna Moderna"],
+          placePins: [TABERNA],
+        }),
+      );
+      for (let index = 0; index < 100; index++)
+        await ctx.db.insert("placeRemovals", {
+          userId: ana,
+          name: `${hugeName} ${index}`,
+          city: "Lisbon",
+          lat: 38.7,
+          lng: -9.1,
+        });
+    });
+    const report = await backend.action(internal.saveVenuePreview.preview, {});
+    expect(report.complete).toBe(false);
+  });
+
   it("hides cities with too few saves from the coverage table", async () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {
