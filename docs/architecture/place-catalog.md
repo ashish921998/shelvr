@@ -2055,11 +2055,12 @@ XL more than a month or several PRs that each need a store build.
   measured by an internal, read-only audit in the style of the Phase 1 preview. It reads `savePlaces`
   in pages with each save and its removals, as the preview does, keeps the pins that belong to the
   audited city: a pin stores a point and an optional city name but no country (`placePinsValidator`),
-  so the audit takes the country from the audited city's own `countryCode` and applies the tests of
-  the lookup in [Cities](#cities) directly: it keeps a pin only when its point is within 50 km of
-  that city's centre and its city name folds to one of the city's `cityNames`. Pins within 50 km
-  whose city name is missing or names another place are reported apart, so they never enter the
-  denominator. Of the pins kept, it takes each distinct Apple id (`excluded` occurrences left out, using
+  so the audit runs the whole lookup in [Cities](#cities) on each pin, with the pin's city name and
+  point and the audited city's own `countryCode`, and keeps the pin only when it resolves to the
+  audited `cityId`. Two nearby towns that share a spelling therefore never both claim one pin: the
+  lookup picks the nearer centre or leaves a tie unresolved. Pins within 50 km of the audited
+  city's centre that resolve to another city, or to none (no city name, or a tie), are reported
+  apart, so they never enter the denominator. Of the pins kept, it takes each distinct Apple id (`excluded` occurrences left out, using
   `saveOccurrences`), and asks whether a catalog row holds it as a ref, or would by the matcher's
   rules if the ref were written; it writes nothing and reports counts only. Denominator: distinct
   saved venues with an Apple id in the city. Numerator: those with exactly one catalog row. Venues
