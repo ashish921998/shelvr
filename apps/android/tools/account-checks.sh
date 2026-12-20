@@ -215,10 +215,30 @@ until [[ ,$(find_node city_stamps text), == *,austin,* ]]; do
   sleep 2
 done
 shot 18-profile
+
+log "Profile offers Invite friends and Got an invite code, and the invite sheet shows the slots"
+wait_for open_invite 30
+wait_for open_redeem 30
+shot 18b-profile-invite-rows
+tap open_invite
+wait_for invite_code 60
+has invite_slots || fail "the invite sheet shows no slots" failure-invite-slots
+shot 18c-invite-sheet
+adb shell input keyevent KEYCODE_BACK
+sleep 1
 scroll_profile down
 
 log "4. sign-out returns to sign-in, not the welcome walk-through"
-tap sign_out
+for ((i = 0; i < 3; i++)); do
+  has sign_in_anonymous && break
+  ((i == 0)) || has sign_out || break
+  tap sign_out
+  for ((j = 0; j < 10; j++)); do
+    has sign_in_anonymous && break 2
+    has sign_out_failed && fail "sign-out failed" failure-sign-out
+    sleep 1
+  done
+done
 wait_for sign_in_anonymous 90
 has welcome_sign_in && fail "sign-out reopened the welcome walk-through" failure-welcome-after-sign-out
 has sign_in_back && fail "sign-in after sign-out offers Back" failure-sign-in-back

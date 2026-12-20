@@ -271,12 +271,20 @@ sleep 2
 log "3. sign out and sign in as a second account"
 open_link "shelvr-preview:///profile"
 wait_for account_id "" 60
-for ((i = 0; i < 4; i++)); do
-  has sign_out && break
-  adb shell input swipe 540 1800 540 600 300
-  sleep 1
+for ((i = 0; i < 3; i++)); do
+  has sign_in_anonymous && break
+  ((i == 0)) || has sign_out || break
+  for ((k = 0; k < 3; k++)); do
+    adb shell input swipe 540 1800 540 600 300
+    sleep 1
+  done
+  tap sign_out
+  for ((j = 0; j < 10; j++)); do
+    has sign_in_anonymous && break 2
+    has sign_out_failed && fail sign-out "sign-out failed"
+    sleep 1
+  done
 done
-tap sign_out
 wait_for sign_in_anonymous "" 60
 tap sign_in_anonymous
 signed_in
