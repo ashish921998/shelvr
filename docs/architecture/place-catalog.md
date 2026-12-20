@@ -856,7 +856,10 @@ word, as `foldedSearchName` does.
 **Merging duplicates.** An editor merges B into A. A merge into a row that itself has `mergedInto` is
 refused, so the target is always a surviving row. B's refs move to A, B gets `mergedInto: A` and
 `status: "hidden"`, and every row whose `mergedInto` is B (read by `by_merged_into`) is re-pointed
-to A, so no chain forms and a reader follows `mergedInto` once. A job re-points B's
+to A, so no chain forms and a reader follows `mergedInto` once. Merges run one at a time: a merge that
+touches a place with a merge job still running, as its loser or its target, waits until that job
+finishes, so a later merge never strands links on a row that has just been merged away. A job
+re-points B's
 `savePlaceLinks`, `guidePlaces`, `placeMedia`, `placeReviews` and `placeVisits` to A in bounded
 batches. B's other rows stay on B and show nowhere, because B is hidden: `placeDetails`,
 `placeTexts` and `placeFieldSources` (the merge view lets the editor copy what A lacks), and
@@ -1391,9 +1394,11 @@ person sets a point. The pass does the same to every other copy of a point: `tri
 its open-data match; a copy with no match keeps its name and city and loses its point, and a visit
 or removal then matches by name and city only.
 
-**Point-free copies need a contract change first.** `places.lat` and `lng`, and the points on
-`tripStops` and `sharedListPlaces`, are required in the schema and in the public returns that
-installed apps read. Before the last pass, an expand step makes each point optional in storage, adds
+**Point-free copies need a contract change first.** Every copy the pass may leave without a point
+requires one today, in the schema and in the public returns that installed apps read: `places.lat`
+and `lng`, `items.placePins` (`placePinsValidator` in `model/itemFields.ts`), `tripStops`,
+`sharedListPlaces`, `placeVisits.spots` (`visitSpotValidator`) and `placeVisits.stampPlaces`,
+`placeRemovals`, and place corrections. Before the last pass, an expand step makes each point optional in storage, adds
 functions whose returns allow a missing point, and moves the clients to them. The old functions
 leave out a point-free row, so an old build stops showing it; that visible change is part of
 decision 1 under "Decisions needed".
