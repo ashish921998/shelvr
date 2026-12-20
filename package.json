@@ -21,7 +21,8 @@
     "clean": "turbo run clean && rm -rf node_modules",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\" --ignore-path .gitignore --ignore-path .prettierignore",
     "prepare": "husky",
-    "localization:generate": "node tools/generate-localizations.mjs"
+    "localization:generate": "node tools/generate-localizations.mjs",
+    "e2e:ios": "node tools/e2e-ios.mjs"
   },
   "devDependencies": {
     "husky": "^9.1.7",

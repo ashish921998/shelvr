@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  assertLoopback,
+  envValue,
+  jwtKeys,
+  pickDevice,
+  testSelectors,
+} from "./e2e-ios.mjs";
+
+test("the backend must be on 127.0.0.1", () => {
+  assert.equal(
+    assertLoopback("http://127.0.0.1:3210"),
+    "http://127.0.0.1:3210",
+  );
+  for (const url of [
+    "https://amicable-antelope-639.convex.cloud",
+    "http://localhost:3210",
+    "http://192.168.1.4:3210",
+    "http://127.0.0.1.evil.example:3210",
+    "not a url",
+  ]) {
+    assert.throws(() => assertLoopback(url), /127\.0\.0\.1|not a URL/, url);
+  }
+});
+
+test("an exported E2E_DEVICE wins and the QA simulator is refused", () => {
+  const file = "E2E_DEVICE=file-device\nE2E_QA_DEVICE=qa-device\n";
+  assert.equal(pickDevice({}, file), "file-device");
+  assert.equal(pickDevice({ E2E_DEVICE: "env-device" }, file), "env-device");
+  assert.throws(() => pickDevice({}, "E2E_QA_DEVICE=x\n"), /E2E_DEVICE/);
+  assert.throws(
+    () => pickDevice({ E2E_DEVICE: "qa-device" }, file),
+    /final-QA/,
+  );
+});
+
+test("journey names become -only-testing selectors", () => {
+  assert.deepEqual(testSelectors(["--", "SaveLinkJourney"]), [
+    "-only-testing:ShelvrUITests/SaveLinkJourney",
+  ]);
+  assert.deepEqual(testSelectors([]), []);
+});
+
+test("env files parse quoted values", () => {
+  assert.equal(
+    envValue('CONVEX_URL="http://127.0.0.1:3210"\n', "CONVEX_URL"),
+    "http://127.0.0.1:3210",
+  );
+  assert.equal(envValue("A=1\n", "B"), undefined);
+});
+
+test("generated auth keys have the shape Convex Auth reads", () => {
+  const { privateKey, jwks } = jwtKeys();
+  assert.match(
+    privateKey,
+    /^-----BEGIN PRIVATE KEY----- .* -----END PRIVATE KEY-----$/,
+  );
+  assert.equal(JSON.parse(jwks).keys[0].use, "sig");
+  assert.equal(JSON.parse(jwks).keys[0].kty, "RSA");
+});

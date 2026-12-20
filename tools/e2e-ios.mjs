@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+import { spawn, spawnSync } from "node:child_process";
+import { generateKeyPairSync } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { isMainModule } from "./main-module.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const IOS = join(ROOT, "apps/ios");
+const WORK = join(IOS, "build/e2e");
+const PROJECT = join(WORK, "backend");
+const SCHEME = "ShelvrE2E";
+const TEST_TARGET = "ShelvrUITests";
+const READY = "Convex functions ready";
+
+export function assertLoopback(url) {
+  let host;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    throw new Error(`The e2e backend URL is not a URL: ${url}`);
+  }
+  if (host !== "127.0.0.1") {
+    throw new Error(
+      `Refusing to run: the e2e backend must be on 127.0.0.1, not ${host}`,
+    );
+  }
+  return url;
+}
+
+export function envValue(text, key) {
+  const line = text.split("\n").find((entry) => entry.startsWith(`${key}=`));
+  return line
+    ?.slice(key.length + 1)
+    .trim()
+    .replace(/^["']|["']$/g, "");
+}
+
+export function pickDevice(env, localEnv) {
+  const device = env.E2E_DEVICE || envValue(localEnv, "E2E_DEVICE");
+  const qa = env.E2E_QA_DEVICE || envValue(localEnv, "E2E_QA_DEVICE");
+  if (!device) {
+    throw new Error("Set E2E_DEVICE, or put it in apps/ios/.env.local");
+  }
+  if (device === qa) {
+    throw new Error(
+      "E2E_DEVICE is the final-QA simulator; use the development one",
+    );
+  }
+  return device;
+}
+
+export function testSelectors(names) {
+  return names
+    .filter((name) => name !== "--")
+    .map((name) => `-only-testing:${TEST_TARGET}/${name}`);
+}
+
+export function jwtKeys() {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+  });
+  const jwk = publicKey.export({ format: "jwk" });
+  return {
+    privateKey: privateKey
+      .export({ type: "pkcs8", format: "pem" })
+      .trimEnd()
+      .replace(/\n/g, " "),
+    jwks: JSON.stringify({ keys: [{ use: "sig", ...jwk }] }),
+  };
+}
+
+function run(command, args, options = {}) {
+  return spawnSync(command, args, { encoding: "utf8", ...options });
+}
+
+function convexCli(args, options = {}) {
+  return run(join(ROOT, "node_modules/.bin/convex"), args, {
+    cwd: PROJECT,
+    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
+    ...options,
+  });
+}
+
+function deviceInUse(udid) {
+  const processes = run("ps", ["-axo", "pid=,args="]).stdout.split("\n");
+  return processes.filter(
+    (line) =>
+      /xcodebuild|xctest|XCTRunner/.test(line) &&
+      line.includes(udid) &&
+      !line.includes(`${process.pid} `),
+  );
+}
+
+function prepareDevice(udid) {
+  const listing = JSON.parse(
+    run("xcrun", ["simctl", "list", "devices", "-j"]).stdout,
+  );
+  const known = Object.values(listing.devices)
+    .flat()
+    .find((device) => device.udid === udid);
+  if (!known) throw new Error(`Simulator ${udid} does not exist`);
+  const busy = deviceInUse(udid);
+  if (busy.length > 0) {
+    throw new Error(
+      `Simulator ${udid} is in use by another build:\n${busy.join("\n")}`,
+    );
+  }
+  const booted = run("xcrun", ["simctl", "bootstatus", udid, "-b"]);
+  if (booted.status !== 0) throw new Error(`Could not boot ${udid}`);
+}
+
+async function startBackend() {
+  rmSync(PROJECT, { recursive: true, force: true });
+  mkdirSync(PROJECT, { recursive: true });
+  cpSync(join(ROOT, "apps/backend/convex"), join(PROJECT, "convex"), {
+    recursive: true,
+    filter: (source) => !source.endsWith(".test.ts"),
+  });
+  writeFileSync(
+    join(PROJECT, "package.json"),
+    JSON.stringify({
+      name: "shelvr-e2e-backend",
+      private: true,
+      dependencies: { convex: "1.48.0" },
+    }),
+  );
+  const flags = ["--typecheck", "disable", "--codegen", "disable"];
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    convexCli(["dev", "--once", ...flags]);
+    if (existsSync(join(PROJECT, ".env.local"))) break;
+  }
+  const local = readFileSync(join(PROJECT, ".env.local"), "utf8");
+  const url = assertLoopback(envValue(local, "CONVEX_URL"));
+  const keys = jwtKeys();
+  for (const [name, value] of [
+    ["GOOGLE_GENERATIVE_AI_API_KEY", "ci-no-model"],
+    ["AUTH_ENABLE_ANONYMOUS", "true"],
+    ["E2E_FAKE_AI", "local-v1"],
+    ["JWT_PRIVATE_KEY", keys.privateKey],
+    ["JWKS", keys.jwks],
+  ]) {
+    const set = convexCli(["env", "set", name, "--", value]);
+    if (set.status !== 0) throw new Error(`convex env set ${name} failed`);
+  }
+  const logPath = join(WORK, "convex.log");
+  const log = spawn(
+    join(ROOT, "node_modules/.bin/convex"),
+    ["dev", "--tail-logs", "always", ...flags],
+    {
+      cwd: PROJECT,
+      env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  const chunks = [];
+  for (const stream of [log.stdout, log.stderr]) {
+    stream.on("data", (chunk) => chunks.push(chunk));
+  }
+  const stop = () => {
+    try {
+      process.kill(-log.pid, "SIGTERM");
+    } catch {
+      return;
+    } finally {
+      writeFileSync(logPath, Buffer.concat(chunks));
+    }
+  };
+  const deadline = Date.now() + 240_000;
+  while (!Buffer.concat(chunks).toString().includes(READY)) {
+    if (Date.now() > deadline || log.exitCode !== null) {
+      stop();
+      throw new Error(`The local backend did not start; see ${logPath}`);
+    }
+    await new Promise((done) => setTimeout(done, 1000));
+  }
+  return { url, stop };
+}
+
+function runTests(udid, url, selectors) {
+  const billing = run(join(IOS, "Config/prepare-billing.sh"), ["Debug"]);
+  if (billing.status !== 0) {
+    throw new Error(`prepare-billing.sh failed: ${billing.stderr}`);
+  }
+  const args = [
+    "test",
+    "-project",
+    join(IOS, "Shelvr.xcodeproj"),
+    "-scheme",
+    SCHEME,
+    "-configuration",
+    "Debug",
+    "-destination",
+    `platform=iOS Simulator,id=${udid}`,
+    "-derivedDataPath",
+    join(WORK, "derived"),
+    "-resultBundlePath",
+    join(WORK, `result-${Date.now()}.xcresult`),
+    `SHELVR_CONVEX_URL=${url}`,
+    "SHELVR_POSTHOG_TOKEN=",
+    "SHELVR_SENTRY_DSN=",
+    ...selectors,
+  ];
+  const logPath = join(WORK, "xcodebuild.log");
+  return new Promise((done) => {
+    const child = spawn("xcodebuild", args, {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const chunks = [];
+    let pending = "";
+    const show = /^(Test Case|\*\* TEST|.*error:|Testing failed)/;
+    const onData = (chunk) => {
+      chunks.push(chunk);
+      pending += chunk.toString();
+      const lines = pending.split("\n");
+      pending = lines.pop() ?? "";
+      for (const line of lines) if (show.test(line)) console.log(line);
+    };
+    child.stdout.on("data", onData);
+    child.stderr.on("data", onData);
+    child.on("close", (code) => {
+      writeFileSync(logPath, Buffer.concat(chunks));
+      console.log(`xcodebuild log: ${logPath}`);
+      done(code ?? 1);
+    });
+  });
+}
+
+async function main(argv) {
+  mkdirSync(WORK, { recursive: true });
+  const localEnv = existsSync(join(IOS, ".env.local"))
+    ? readFileSync(join(IOS, ".env.local"), "utf8")
+    : "";
+  const udid = pickDevice(process.env, localEnv);
+  prepareDevice(udid);
+  const started = Date.now();
+  const backend = await startBackend();
+  console.log(`local backend ready at ${backend.url}`);
+  let code = 1;
+  try {
+    code = await runTests(udid, backend.url, testSelectors(argv));
+  } finally {
+    backend.stop();
+  }
+  console.log(`e2e finished in ${Math.round((Date.now() - started) / 1000)}s`);
+  return code;
+}
+
+if (isMainModule(import.meta.url)) {
+  main(process.argv.slice(2)).then(
+    (code) => process.exit(code),
+    (error) => {
+      console.error(error.message);
+      process.exit(1);
+    },
+  );
+}

@@ -53,6 +53,7 @@ private struct OnboardingAccount: View {
   init(account: String, pendingLink: Binding<AppLink?>) {
     self.account = account
     _pendingLink = pendingLink
+    DebugLaunch.skipOnboarding(for: account)
     _complete = AppStorage(wrappedValue: false, "swift.onboarded." + account)
   }
 

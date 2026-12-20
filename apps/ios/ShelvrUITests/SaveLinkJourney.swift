@@ -1,0 +1,33 @@
+import XCTest
+
+@MainActor
+final class SaveLinkJourney: XCTestCase {
+  private let places = ["Taberna da Rua das Flores", "Miradouro da Graça", "Manteigaria"]
+
+  override func setUp() async throws {
+    continueAfterFailure = false
+  }
+
+  func testSavedReelSettlesWithItsCityAndPlaces() {
+    let app = Launch.app()
+    Launch.signInAnonymously(app)
+    app.expect(app.buttons["Add"], "the Add button on Home").tap()
+    app.expect(app.buttons["Paste a link"], "the Paste a link tile in the Add spots sheet").tap()
+    let field = app.expect(app.textFields["Paste or type a link…"], "the link field")
+    field.typeText("https://fixtures.e2e.invalid/lisbon-date-night")
+    app.buttons["Save"].tap()
+
+    app.expect(app.staticTexts["Added to Lisbon"], "the save to settle into Lisbon")
+    for place in places {
+      app.expect(app.staticTexts[place], "\(place) among the places read from the save", timeout: 5)
+    }
+    app.buttons["Done"].firstMatch.tap()
+
+    app.expect(app.buttons["Library"], "the Library button on Home").tap()
+    app.expect(app.buttons["city-Lisbon"], "a Lisbon card among the cities in the Library").tap()
+    let save = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Date night in Lisbon'")).firstMatch
+    app.expect(save, "the saved page listed under Lisbon").tap()
+    app.expect(app.staticTexts["Date night in Lisbon"], "the saved page's title")
+    app.expect(app.staticTexts["Lisbon"], "Lisbon as the saved page's city", timeout: 5)
+  }
+}
