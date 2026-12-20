@@ -119,6 +119,41 @@ function baseKey(name: string, cities: readonly string[]): string {
   return savedPlaceKey(name, cities);
 }
 
+function venueKey(label: string): string {
+  return placeKey(splitSavedPlace(label).name);
+}
+
+function loosePin(
+  name: string,
+  pins: readonly Pin[],
+  taken: readonly boolean[],
+): number {
+  const key = venueKey(name);
+  if (key === "") return -1;
+  const area = placeKey(splitSavedPlace(name).area);
+  const matches = pins.flatMap((pin, at) => {
+    if (taken[at] || venueKey(pin.name) !== key) return [];
+    const own = placeKey(splitSavedPlace(pin.name).area);
+    return !own || !area || own === area ? [at] : [];
+  });
+  return matches.length === 1 ? matches[0] : -1;
+}
+
+export function unpairedNamesWithPin(
+  save: VenueSave,
+  occurrences: readonly Occurrence[],
+): number {
+  const pinKeys = new Set(
+    (save.placePins ?? []).map((pin) => venueKey(pin.name)),
+  );
+  return occurrences.filter(
+    (occurrence) =>
+      !occurrence.point &&
+      occurrence.sources.some((source) => source.kind === "name") &&
+      pinKeys.has(venueKey(occurrence.name)),
+  ).length;
+}
+
 function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
   const pins = save.placePins ?? [];
   const pinKeys = pins.map((pin) => baseKey(pin.name, cities));
@@ -141,6 +176,17 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
         name,
         pin: pins[pinIndex],
         sources: [source, { kind: "pin", index: pinIndex }],
+      });
+      return;
+    }
+    const loose = loosePin(name, pins, pinTaken);
+    if (loose >= 0) {
+      pinTaken[loose] = true;
+      drafts.push({
+        base: key,
+        name,
+        pin: pins[loose],
+        sources: [source, { kind: "pin", index: loose }],
       });
       return;
     }
@@ -209,6 +255,7 @@ export function saveOccurrences(
   );
   return drafts.map((draft, order) => {
     const { pin } = draft;
+    const pinRef = draft.sources.find((source) => source.kind === "pin");
     const city = resolvedCity(draft.name, pin, cities);
     const cuisine = pin?.cuisine ?? cuisines.get(draft.base);
     return {
@@ -221,7 +268,7 @@ export function saveOccurrences(
       ...(pin?.category ? { category: pin.category } : {}),
       ...(cuisine ? { cuisine } : {}),
       corrected: save.placesEdited === true,
-      hidden: draft.sources.every(isHidden),
+      hidden: pinRef ? isHidden(pinRef) : draft.sources.every(isHidden),
       sources: draft.sources,
     };
   });

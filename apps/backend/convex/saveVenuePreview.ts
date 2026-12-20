@@ -16,6 +16,7 @@ import {
   resolveOccurrence,
   saveCities,
   saveOccurrences,
+  unpairedNamesWithPin,
 } from "./model/saveVenues";
 import { cityKey } from "./model/trip";
 
@@ -148,18 +149,6 @@ function countSources(counts: Counts, item: Doc<"items">): void {
   if (saveCities(item).length > 1) bump(counts, "multiCitySaves");
 }
 
-function looseNamePairs(item: Doc<"items">, occurrences: Occurrence[]): number {
-  return occurrences.filter((occurrence) => {
-    const name = occurrence.sources.find((s) => s.kind === "name");
-    const pin = occurrence.sources.find((s) => s.kind === "pin");
-    if (!name || !pin) return false;
-    return (
-      (item.places ?? [])[name.index].toLowerCase() !==
-      (item.placePins ?? [])[pin.index].name.toLowerCase()
-    );
-  }).length;
-}
-
 async function projectionCheck(
   ctx: QueryCtx,
   counts: Counts,
@@ -235,7 +224,7 @@ function tallyOccurrences(
   const audit = auditSources(item, occurrences);
   bump(counts, "unrepresentedSources", audit.unclaimed);
   bump(counts, "sourcesClaimedTwice", audit.claimedTwice);
-  bump(counts, "looseNamePairs", looseNamePairs(item, occurrences));
+  bump(counts, "unpairedNamesWithPin", unpairedNamesWithPin(item, occurrences));
 }
 
 async function previewSave(

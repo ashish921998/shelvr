@@ -10,6 +10,7 @@ import {
   resolveOccurrence,
   saveCities,
   saveOccurrences,
+  unpairedNamesWithPin,
   type VenueSave,
 } from "./saveVenues";
 
@@ -268,6 +269,70 @@ describe("saveOccurrences", () => {
       removal,
     ]);
     expect(newer.every((row) => !row.hidden)).toBe(true);
+  });
+
+  it("hides a removed branch even when its name still names the other branch", () => {
+    const removal: Removal = {
+      name: "Manteigaria",
+      city: "Lisbon",
+      lat: 38.7105,
+      lng: -9.1435,
+      appleId: "apple-chiado",
+      _creationTime: SAVED_AT + 1,
+    };
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Manteigaria"],
+      placePins: [
+        pin("Manteigaria", 38.7105, -9.1435, { appleId: "apple-chiado" }),
+        pin("Manteigaria", 38.7071, -9.1365, { appleId: "apple-baixa" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item, [removal]);
+    expect(occurrences.map((row) => [row.appleId, row.hidden])).toEqual([
+      ["apple-chiado", true],
+      ["apple-baixa", false],
+    ]);
+    expect(resolveAll(item, {}, [removal])[0]).toEqual({
+      status: "excluded",
+      reason: "removed",
+    });
+    expectNothingLost(item, occurrences);
+  });
+
+  it("pairs a name that adds its area with the one pin of that venue", () => {
+    const item = save({
+      cities: ["New York"],
+      places: ["Joe's Pizza, Soho"],
+      placePins: [pin("Joe's Pizza", 40.72, -74.0, { appleId: "apple-joes" })],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]).toMatchObject({
+      name: "Joe's Pizza, Soho",
+      appleId: "apple-joes",
+    });
+    expect(unpairedNamesWithPin(item, occurrences)).toBe(0);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
+    const item = save({
+      cities: ["New York"],
+      places: ["Joe's Pizza, Soho"],
+      placePins: [
+        pin("Joe's Pizza", 40.72, -74.0, { appleId: "apple-joes-soho" }),
+        pin("Joe's Pizza", 40.73, -73.99, { appleId: "apple-joes-village" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => row.appleId)).toEqual([
+      undefined,
+      "apple-joes-soho",
+      "apple-joes-village",
+    ]);
+    expect(unpairedNamesWithPin(item, occurrences)).toBe(1);
+    expectNothingLost(item, occurrences);
   });
 
   it("keeps a Google Maps list part's points without a provider id", () => {
