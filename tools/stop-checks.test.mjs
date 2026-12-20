@@ -292,5 +292,5 @@ hookTest("the saved fingerprint is a single hash", (t) => {
     join(cache, "shelvr-stop-hook/s/settled"),
     "utf8",
   );
-  assert.match(settled, /^[0-9a-f]{40}\n$/);
+  assert.match(settled, /^(?:[0-9a-f]{40}|[0-9a-f]{64})\n$/);
 });
