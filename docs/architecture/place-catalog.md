@@ -1118,8 +1118,8 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
 1. The same provider ref: it is that venue.
 2. Another provider ref the record carries, such as an Overture record's Apple or Foursquare id:
    that venue, if the name and point agree.
-3. One candidate within 50 m by `by_city_id_and_type` and the geospatial index whose folded name
-   matches, with no contradicting ref: the same venue, recorded as `checked_search`.
+3. One candidate within 50 m by `by_city_id_and_type` and the geospatial index (the geospatial
+   index alone when the record has no `cityId`) whose folded name matches, with no contradicting ref: the same venue, recorded as `checked_search`.
 4. Otherwise it is new. When more than one candidate fits, or a name matches beyond 50 m, it
    becomes a `placeMatchReviews` row and no link is made.
 
@@ -1302,8 +1302,9 @@ stamps, and only when that call changes the branch: `setVisited` or `addListSpot
 the row, or `setSharedListPlaceWent` flips the person's own `went` for that list place. A repeated
 mark changes nothing and dates nothing; `setSharedListPlaceWent` calls `stampListPlace` even when
 `went` is unchanged, so the check is on the flip, not the call. The writer passes the changed branch
-keys to the reconciler, because `addListSpot` writes nothing to the row when the spot is already on
-it. Such a mark also dates an existing link that has no
+keys to the reconciler, because `addListSpot` adds no spot when the spot is already on the row: at
+most `shareClaim` records the second list in that stamp's `alsoListPlaceIds`, which is the same
+branch and gets no key of its own. Such a mark also dates an existing link that has no
 date, and leaves a link that has one as it is, so a retry never moves a known date. Otherwise it stays unset: a branch from `markVisitedBefore` (a past visit with no date), a
 branch that appears because the person edited the save's pins, and every link the Phase 7 backfill
 writes, because a row's stored date cannot be pinned to one branch. Taking a branch back deletes its
@@ -1325,7 +1326,7 @@ What stays as it is:
   row; `sharedListPlaces.went` stays the list's own record and gets no link.
 - **Historical visits** are linked by a bounded backfill in Phase 7, the same reconciler run over
   `placeVisits` by user, with the same rules as Phase 6 for saves. Their links have no date (see
-  below).
+  above).
 - **Account deletion** drains `placeVisitLinks` `by_user` with `placeVisits` (see
   [Account deletion](#account-deletion)).
 
@@ -2046,7 +2047,8 @@ XL more than a month or several PRs that each need a store build.
   triaged.
 - **Measuring coverage before any link exists:** links arrive only in Phase 5, so the 95% is
   measured by an internal, read-only audit in the style of the Phase 1 preview. It reads `savePlaces`
-  in pages, as the preview does, keeps the pins in the city, takes each distinct Apple id (`excluded` occurrences left out, using
+  in pages with each save and its removals, as the preview does, keeps the pins whose city, country
+  and point resolve to that `cityId` by the lookup in [Cities](#cities), takes each distinct Apple id (`excluded` occurrences left out, using
   `saveOccurrences`), and asks whether a catalog row holds it as a ref, or would by the matcher's
   rules if the ref were written; it writes nothing and reports counts only. Denominator: distinct
   saved venues with an Apple id in the city. Numerator: those with exactly one catalog row. Venues
@@ -2148,7 +2150,9 @@ XL more than a month or several PRs that each need a store build.
   `went` on a shared list dates nothing, and marking a dated branch again keeps its date.
 - **Migration:** one full recount.
 - **Acceptance:** counts match an offline recount on production.
-- **Rollback:** stop the job and delete `placeStats`; nothing else reads it yet.
+- **Rollback:** stop the job. Before PR 3 ships, delete `placeStats`; nothing else reads it. After
+  it ships, installed builds read the count, so the query that serves it first returns no count for
+  every pin, and `placeStats` is deleted only after that deploy.
 - **PR boundaries:** 1. queue and job; 2. visits link; 3. the client count.
 - **User-visible impact:** "Saved by 5+" on popular pins.
 
