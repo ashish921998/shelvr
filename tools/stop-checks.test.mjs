@@ -228,3 +228,54 @@ hookTest("a run where a check only timed out is not settled", (t) => {
   assert.equal(stop({ fail: "eslint" }).status, 2);
   assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
 });
+
+hookTest(
+  "a file name that looks like an option reaches the tools as a path",
+  (t) => {
+    const { repo, stop, calls } = setup(t);
+    writeFileSync(
+      join(repo.dir, "apps/web/--output-file=x.ts"),
+      "export const x = 1;\n",
+    );
+    assert.equal(stop().status, 0);
+    const lines = calls().filter((line) => !line.includes(" tsc "));
+    assert.equal(lines.length, 2);
+    for (const line of lines) {
+      assert.ok(line.includes(" ./--output-file=x.ts"), line);
+      assert.ok(!line.includes(" --output-file"), line);
+    }
+  },
+);
+
+hookTest(
+  "changing an app's config or the lockfile after a pass checks again",
+  (t) => {
+    const { repo, stop, calls } = setup(t);
+    writeFileSync(
+      join(repo.dir, "apps/web/src/lib/a.ts"),
+      "export const a = 2;\n",
+    );
+    assert.equal(stop().status, 0);
+    calls();
+    writeFileSync(join(repo.dir, "apps/web/tsconfig.json"), "{}\n");
+    assert.equal(stop().status, 0);
+    assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+    writeFileSync(join(repo.dir, "pnpm-lock.yaml"), "lockfileVersion: 9\n");
+    assert.equal(stop().status, 0);
+    assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+  },
+);
+
+hookTest("a config change alone typechecks the app without linting it", (t) => {
+  const { repo, stop, calls } = setup(t);
+  writeFileSync(join(repo.dir, "apps/web/data.json"), "{}\n");
+  assert.equal(stop().status, 0);
+  assert.deepEqual(calls(), ["--dir apps/web exec tsc --noEmit"]);
+});
+
+hookTest("a markdown change in an app runs no check", (t) => {
+  const { repo, stop, calls } = setup(t);
+  writeFileSync(join(repo.dir, "apps/web/NOTES.md"), "notes\n");
+  assert.equal(stop().status, 0);
+  assert.deepEqual(calls(), []);
+});

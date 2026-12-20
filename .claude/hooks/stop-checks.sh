@@ -22,10 +22,11 @@ baseline=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD ma
   echo "stop-checks: no origin/main or main to diff from; checking uncommitted changes only." >&2
   baseline=HEAD
 }
-app_file='^apps/(backend|web)/.*\.(ts|tsx|js|mjs)$'
+app_path='^apps/(backend|web)/'
+code_file='\.(ts|tsx|js|mjs)$'
 changed=()
 while IFS= read -r -d '' f; do
-  [[ "$f" =~ $app_file && "$f" != */_generated/* ]] && changed+=("$f")
+  [[ "$f" =~ $app_path && "$f" != */_generated/* && "$f" != *.md ]] && changed+=("$f")
 done < <({
   git diff -z --no-renames --name-only "$baseline"
   git ls-files -z --others --exclude-standard
@@ -48,6 +49,7 @@ if [ ${#existing[@]} -gt 0 ]; then
 fi
 
 fingerprint=$(
+  printf 'pnpm-lock.yaml\0%s\n' "$(git hash-object -- pnpm-lock.yaml 2>/dev/null)"
   i=0
   for j in "${!changed[@]}"; do
     if [ "${present[j]}" = 1 ]; then
@@ -87,7 +89,7 @@ for app in backend web; do
   for f in "${changed[@]}"; do
     [[ "$f" == "apps/$app/"* ]] || continue
     touched=true
-    [ -f "$f" ] && files+=("${f#"apps/$app/"}")
+    [ -f "$f" ] && [[ "$f" =~ $code_file ]] && files+=("./${f#"apps/$app/"}")
   done
   $touched || continue
   run "$app typecheck" pnpm --dir "apps/$app" exec tsc --noEmit

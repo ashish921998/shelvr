@@ -55,9 +55,12 @@ yarn-error.log*
 !.agents/skills/verify-shelvr
 !.agents/skills/account-deletion
 !.agents/skills/image-import-storage
-.claude/*
-!.claude/settings.json
-!.claude/hooks/
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
+/.claude/hooks/*
+!/.claude/hooks/stop-checks.sh
+*/**/.claude/
 .codex/
 .cursor/
 .gemini/
