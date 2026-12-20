@@ -25,7 +25,7 @@ const MAX_PAGE = 100;
 const PAGE_BYTES = 4 * 1024 * 1024;
 const MAX_REMOVALS = 200;
 const DEFAULT_MAX_PAGES = 2000;
-const ITEM_READS_PER_PAGE = 10;
+const READ_BUDGET = 8 * 1024 * 1024;
 const MIN_CITY_SAVES = 5;
 
 const countsValidator = v.record(v.string(), v.number());
@@ -47,13 +47,19 @@ function pageSizeOf(pageSize: number | undefined): number {
   return size;
 }
 
-function paging(
-  cursor: string | null,
-  pageSize: number | undefined,
-  limit = MAX_PAGE,
-) {
+type Budget = { bytes: number };
+
+const encoder = new TextEncoder();
+
+function spend(budget: Budget, docs: readonly unknown[]): void {
+  for (const doc of docs)
+    if (doc !== null)
+      budget.bytes += encoder.encode(JSON.stringify(doc)).length;
+}
+
+function paging(cursor: string | null, pageSize: number | undefined) {
   return {
-    numItems: Math.min(pageSizeOf(pageSize), limit),
+    numItems: pageSizeOf(pageSize),
     cursor,
     maximumBytesRead: PAGE_BYTES,
   };
@@ -78,6 +84,7 @@ type CityTally = typeof cityValidator.type;
 
 async function saveRemovals(
   ctx: QueryCtx,
+  budget: Budget,
   item: Doc<"items">,
 ): Promise<{ removals: Removal[]; truncated: boolean }> {
   const rows = await ctx.db
@@ -86,6 +93,7 @@ async function saveRemovals(
       q.eq("userId", item.userId).gte("_creationTime", item._creationTime),
     )
     .take(MAX_REMOVALS + 1);
+  spend(budget, rows);
   return {
     removals: rows
       .slice(0, MAX_REMOVALS)
@@ -96,12 +104,14 @@ async function saveRemovals(
 
 async function catalogRows(
   ctx: QueryCtx,
+  budget: Budget,
   appleId: string,
 ): Promise<CatalogRow[]> {
   const rows = await ctx.db
     .query("places")
     .withIndex("by_apple_id", (q) => q.eq("appleId", appleId))
     .take(2);
+  spend(budget, rows);
   return rows.map(({ _id, status, city, lat, lng }) => ({
     _id,
     status,
@@ -156,6 +166,7 @@ function countSources(counts: Counts, item: Doc<"items">): void {
 
 async function projectionCheck(
   ctx: QueryCtx,
+  budget: Budget,
   counts: Counts,
   item: Doc<"items">,
   eligible: boolean,
@@ -164,6 +175,7 @@ async function projectionCheck(
     .query("savePlaces")
     .withIndex("by_item", (q) => q.eq("itemId", item._id))
     .take(2);
+  spend(budget, rows);
   if (rows.length > 1) bump(counts, "projectionDuplicate");
   const [row] = rows;
   if (row === undefined) {
@@ -236,6 +248,7 @@ function tallyOccurrences(
 
 async function previewSave(
   ctx: QueryCtx,
+  budget: Budget,
   tallies: Tallies,
   item: Doc<"items">,
   owners: Map<string, boolean>,
@@ -244,21 +257,24 @@ async function previewSave(
   const { counts } = tallies;
   bump(counts, "saves");
   bump(counts, `status_${item.status}`);
-  if (!owners.has(item.userId))
-    owners.set(item.userId, (await liveOwner(ctx, item.userId)) !== null);
+  if (!owners.has(item.userId)) {
+    const owner = await liveOwner(ctx, item.userId);
+    spend(budget, [owner]);
+    owners.set(item.userId, owner !== null);
+  }
   const live = owners.get(item.userId) === true;
   if (item.status === "ready" && !live)
     bump(counts, "readySavesWithoutLiveOwner");
   const eligible = item.status === "ready" && live;
   if (live) tallies.owners.add(item.userId);
   if (eligible) tallies.eligibleOwners.add(item.userId);
-  await projectionCheck(ctx, counts, item, eligible);
+  await projectionCheck(ctx, budget, counts, item, eligible);
   if (!eligible) return;
   bump(counts, "eligibleSaves");
   countSources(counts, item);
   tallies.maxNames = Math.max(tallies.maxNames, (item.places ?? []).length);
   tallies.maxPins = Math.max(tallies.maxPins, (item.placePins ?? []).length);
-  const { removals, truncated } = await saveRemovals(ctx, item);
+  const { removals, truncated } = await saveRemovals(ctx, budget, item);
   if (truncated) bump(counts, "removalsTruncated");
   const occurrences = saveOccurrences(item, removals);
   if (occurrences.length === 0) bump(counts, "savesWithoutPlaces");
@@ -268,7 +284,7 @@ async function previewSave(
   for (const occurrence of occurrences) {
     const { appleId } = occurrence;
     if (appleId !== undefined && !catalog.has(appleId))
-      catalog.set(appleId, await catalogRows(ctx, appleId));
+      catalog.set(appleId, await catalogRows(ctx, budget, appleId));
     resolutions.push(
       resolveOccurrence(occurrence, {
         cities,
@@ -278,6 +294,21 @@ async function previewSave(
     );
   }
   tallyOccurrences(tallies, item, occurrences, resolutions);
+}
+
+function overBudget() {
+  return {
+    counts: {},
+    maxNames: 0,
+    maxPins: 0,
+    appleIds: [],
+    cities: [],
+    owners: [],
+    eligibleOwners: [],
+    overBudget: true,
+    isDone: false,
+    continueCursor: "",
+  };
 }
 
 export const previewSavesPage = internalQuery({
@@ -290,6 +321,7 @@ export const previewSavesPage = internalQuery({
     cities: v.array(cityValidator),
     owners: v.array(v.string()),
     eligibleOwners: v.array(v.string()),
+    overBudget: v.optional(v.boolean()),
     isDone: v.boolean(),
     continueCursor: v.string(),
   }),
@@ -308,8 +340,12 @@ export const previewSavesPage = internalQuery({
     };
     const owners = new Map<string, boolean>();
     const catalog = new Map<string, CatalogRow[]>();
-    for (const item of page)
-      await previewSave(ctx, tallies, item, owners, catalog);
+    const budget: Budget = { bytes: 0 };
+    spend(budget, page);
+    for (const item of page) {
+      await previewSave(ctx, budget, tallies, item, owners, catalog);
+      if (budget.bytes > READ_BUDGET) return overBudget();
+    }
     return {
       counts: tallies.counts,
       maxNames: tallies.maxNames,
@@ -349,22 +385,36 @@ export const previewProjectionPage = internalQuery({
   returns: v.object({
     counts: countsValidator,
     isDone: v.boolean(),
+    overBudget: v.optional(v.boolean()),
     continueCursor: v.string(),
   }),
   handler: async (ctx, args) => {
     const { page, isDone, continueCursor } = await ctx.db
       .query("savePlaces")
-      .paginate(paging(args.cursor, args.pageSize, ITEM_READS_PER_PAGE));
+      .paginate(paging(args.cursor, args.pageSize));
     const counts: Counts = {};
+    const budget: Budget = { bytes: 0 };
+    spend(budget, page);
     for (const row of page) {
       bump(counts, "projectionRows");
       const item = await ctx.db.get(row.itemId);
+      spend(budget, [item]);
       if (item === null) bump(counts, "projectionOrphans");
       else if (item.status !== "ready") bump(counts, "projectionForNonReady");
       else if (item.userId !== row.userId)
         bump(counts, "projectionOwnerMismatch");
-      else if ((await liveOwner(ctx, row.userId)) === null)
-        bump(counts, "projectionWithoutLiveOwner");
+      else {
+        const owner = await liveOwner(ctx, row.userId);
+        spend(budget, [owner]);
+        if (owner === null) bump(counts, "projectionWithoutLiveOwner");
+      }
+      if (budget.bytes > READ_BUDGET)
+        return {
+          counts: {},
+          overBudget: true,
+          isDone: false,
+          continueCursor: "",
+        };
     }
     return { counts, isDone, continueCursor };
   },
@@ -464,18 +514,33 @@ export const preview = internalAction({
     let names = 0;
     let pins = 0;
 
-    const run = async <P extends { isDone: boolean; continueCursor: string }>(
-      read: (cursor: string | null) => Promise<P>,
+    const run = async <
+      P extends {
+        isDone: boolean;
+        continueCursor: string;
+        overBudget?: boolean;
+      },
+    >(
+      read: (cursor: string | null, pageSize: number) => Promise<P>,
       fold: (page: P) => void,
     ) => {
       let cursor: string | null = null;
+      let size = pageSizeOf(args.pageSize);
       for (;;) {
         if (pages >= maxPages) {
           complete = false;
           return;
         }
-        const page = await read(cursor);
+        const page = await read(cursor, size);
         pages++;
+        if (page.overBudget === true) {
+          if (size === 1) {
+            complete = false;
+            return;
+          }
+          size = Math.ceil(size / 2);
+          continue;
+        }
         fold(page);
         if (page.isDone) return;
         cursor = page.continueCursor;
@@ -483,18 +548,18 @@ export const preview = internalAction({
     };
 
     await run(
-      (cursor) =>
+      (cursor, pageSize) =>
         ctx.runQuery(internal.saveVenuePreview.previewUsersPage, {
           cursor,
-          pageSize: args.pageSize,
+          pageSize,
         }),
       (page) => addCounts(users, page.counts),
     );
     await run(
-      (cursor) =>
+      (cursor, pageSize) =>
         ctx.runQuery(internal.saveVenuePreview.previewSavesPage, {
           cursor,
-          pageSize: args.pageSize,
+          pageSize,
         }),
       (page) => {
         addCounts(saves, page.counts);
@@ -515,10 +580,10 @@ export const preview = internalAction({
       },
     );
     await run(
-      (cursor) =>
+      (cursor, pageSize) =>
         ctx.runQuery(internal.saveVenuePreview.previewProjectionPage, {
           cursor,
-          pageSize: args.pageSize,
+          pageSize,
         }),
       (page) => addCounts(projection, page.counts),
     );

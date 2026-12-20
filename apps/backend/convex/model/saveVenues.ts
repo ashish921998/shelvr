@@ -189,6 +189,7 @@ function looseDraft(
   value: string,
   drafts: readonly Draft[],
   cities: readonly string[],
+  labelsOf: (draft: Draft) => string[],
 ): Draft | undefined {
   const label = parseLabel(value, cities);
   if (label.key === "") return undefined;
@@ -196,7 +197,9 @@ function looseDraft(
   const matches = drafts.filter(
     (draft) =>
       fits(draft.named, named) &&
-      sameVenue(label, { name: draft.name, city: draft.pin?.city }, cities),
+      labelsOf(draft).every((name) =>
+        sameVenue(label, { name, city: draft.pin?.city }, cities),
+      ),
   );
   return matches.length === 1 ? matches[0] : undefined;
 }
@@ -226,6 +229,12 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
     key === ""
       ? undefined
       : drafts.find((draft) => draft.base === key && fits(draft.named, named));
+  const labelsOf = (draft: Draft) =>
+    draft.sources.map((source) => {
+      if (source.kind === "name") return (save.places ?? [])[source.index];
+      if (source.kind === "pin") return pins[source.index].name;
+      return (save.intents ?? [])[source.index].value;
+    });
   const attach = (draft: Draft, source: SourceRef, named: Named) => {
     draft.sources.push(source);
     draft.named = joined(draft.named, named);
@@ -276,7 +285,7 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
     const named = labelCities(value, cities);
     const source: SourceRef = { kind: "intent", index };
     const earlier =
-      firstWithKey(key, named) ?? looseDraft(value, drafts, cities);
+      firstWithKey(key, named) ?? looseDraft(value, drafts, cities, labelsOf);
     if (earlier) attach(earlier, source, named);
     else drafts.push({ base: key, name: value, named, sources: [source] });
   }

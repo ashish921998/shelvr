@@ -347,6 +347,42 @@ describe("saveVenuePreview.preview", () => {
     expect(report.complete).toBe(false);
   });
 
+  it("splits a page that would read too much and still gives the full answer", async () => {
+    const backend = newConvexTest();
+    const longName = "x".repeat(4000);
+    await backend.run(async (ctx) => {
+      for (let owner = 0; owner < 12; owner++) {
+        const user = await ctx.db.insert("users", {});
+        await insertSave(
+          ctx,
+          placeSave(user, {
+            cities: ["Lisbon"],
+            places: ["Taberna Moderna"],
+            placePins: [TABERNA],
+          }),
+        );
+        for (let index = 0; index < 200; index++)
+          await ctx.db.insert("placeRemovals", {
+            userId: user,
+            name: `${longName} ${index}`,
+            city: "Lisbon",
+            lat: 38.7,
+            lng: -9.1,
+          });
+      }
+    });
+    const whole = await backend.action(internal.saveVenuePreview.preview, {
+      pageSize: 100,
+    });
+    const single = await backend.action(internal.saveVenuePreview.preview, {
+      pageSize: 1,
+    });
+    expect(whole.complete).toBe(true);
+    expect(whole.saves).toEqual(single.saves);
+    expect(whole.saves.eligibleSaves).toBe(12);
+    expect(whole.pages).toBeGreaterThan(3);
+  });
+
   it("hides cities with too few saves from the coverage table", async () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {
