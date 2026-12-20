@@ -37,6 +37,9 @@ function setup(t) {
     join(scratch, "pnpm"),
     `#!/bin/sh
 echo "$*" >>"${log}"
+if [ -n "$FAKE_TIMEOUT" ]; then
+  case "$*" in *"$FAKE_TIMEOUT"*) exit 124 ;; esac
+fi
 if [ -n "$FAKE_FAIL" ]; then
   case "$*" in *"$FAKE_FAIL"*) echo "fake $FAKE_FAIL failure"; exit 1 ;; esac
 fi
@@ -50,7 +53,12 @@ exit 0
   });
   repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
 
-  const stop = ({ session = "s", active = false, fail = "" } = {}) => {
+  const stop = ({
+    session = "s",
+    active = false,
+    fail = "",
+    timeout = "",
+  } = {}) => {
     const result = spawnSync("bash", [HOOK], {
       input: JSON.stringify({ session_id: session, stop_hook_active: active }),
       encoding: "utf8",
@@ -60,6 +68,7 @@ exit 0
         CLAUDE_PROJECT_DIR: repo.dir,
         XDG_CACHE_HOME: join(scratch, "cache"),
         FAKE_FAIL: fail,
+        FAKE_TIMEOUT: timeout,
       },
     });
     return result;
@@ -188,4 +197,34 @@ hookTest("a path with a tab or a double quote is still checked", (t) => {
   );
   assert.equal(stop().status, 0);
   assert.ok(calls().some((line) => line.includes('odd\t"name.ts')));
+});
+
+hookTest("swapping which of two changed files exists is checked again", (t) => {
+  const { repo, stop, calls } = setup(t);
+  repo.commit("b", { "apps/web/src/lib/b.ts": "export const b = 1;\n" });
+  repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  const a = join(repo.dir, "apps/web/src/lib/a.ts");
+  const b = join(repo.dir, "apps/web/src/lib/b.ts");
+  rmSync(a);
+  writeFileSync(b, "export const x = 1;\n");
+  assert.equal(stop().status, 0);
+  calls();
+  writeFileSync(a, "export const x = 1;\n");
+  rmSync(b);
+  assert.equal(stop().status, 0);
+  assert.notDeepEqual(calls(), []);
+});
+
+hookTest("a run where a check only timed out is not settled", (t) => {
+  const { repo, stop, calls } = setup(t);
+  writeFileSync(
+    join(repo.dir, "apps/web/src/lib/a.ts"),
+    "export const a = 2;\n",
+  );
+  const timedOut = stop({ timeout: "tsc" });
+  assert.equal(timedOut.status, 0);
+  assert.match(timedOut.stderr, /timed out/);
+  calls();
+  assert.equal(stop({ fail: "eslint" }).status, 2);
+  assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
 });

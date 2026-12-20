@@ -33,11 +33,23 @@ done < <({
 [ ${#changed[@]} -gt 0 ] || exit 0
 existing=()
 for f in "${changed[@]}"; do [ -f "$f" ] && existing+=("$f"); done
+hashes=()
+if [ ${#existing[@]} -gt 0 ]; then
+  while IFS= read -r h; do hashes+=("$h"); done < <(git hash-object -- "${existing[@]}")
+  [ ${#hashes[@]} -eq ${#existing[@]} ] || exit 0
+fi
 
-fingerprint=$({
-  printf '%s\0' "${changed[@]}"
-  [ ${#existing[@]} -eq 0 ] || git hash-object -- "${existing[@]}"
-} | git hash-object --stdin) || exit 0
+fingerprint=$(
+  i=0
+  for f in "${changed[@]}"; do
+    if [ -f "$f" ]; then
+      printf '%s\0%s\n' "$f" "${hashes[i]}"
+      i=$((i + 1))
+    else
+      printf '%s\0deleted\n' "$f"
+    fi
+  done | git hash-object --stdin
+) || exit 0
 [ "$fingerprint" = "$(cat "$state/settled" 2>/dev/null)" ] && exit 0
 
 if [ "$bounces" -ge "$max_bounces" ]; then
@@ -47,12 +59,17 @@ if [ "$bounces" -ge "$max_bounces" ]; then
 fi
 
 failures=""
+timed_out=false
 run() {
   local label=$1 out status
   shift
   out=$(timeout 25 "$@" 2>&1)
   status=$?
-  [ "$status" -eq 0 ] || [ "$status" -eq 124 ] && return
+  if [ "$status" -eq 124 ]; then
+    timed_out=true
+    return
+  fi
+  [ "$status" -eq 0 ] && return
   failures+=$'\n'"### $label failed: $*"$'\n'"$(tail -n 60 <<<"$out")"$'\n'
 }
 
@@ -70,6 +87,11 @@ for app in backend web; do
   run "$app lint" pnpm --dir "apps/$app" exec eslint --max-warnings 0 --no-warn-ignored "${files[@]}"
   run "$app tests" pnpm --dir "apps/$app" exec vitest related --run --passWithNoTests "${files[@]}"
 done
+
+if [ -z "$failures" ] && $timed_out; then
+  echo "stop-checks: a check timed out; these files will be checked again at the next stop." >&2
+  exit 0
+fi
 
 if [ -z "$failures" ]; then
   echo "$fingerprint" >"$state/settled"
