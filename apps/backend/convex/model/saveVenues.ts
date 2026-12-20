@@ -123,16 +123,29 @@ function venueKey(label: string): string {
   return placeKey(splitSavedPlace(label).name);
 }
 
+function namedCities(name: string, cities: readonly string[]): string[] {
+  const parts = new Set(
+    splitSavedPlace(name)
+      .area.split(",")
+      .map((part) => placeKey(part)),
+  );
+  return cities.filter((city) => parts.has(placeKey(city))).map(cityKey);
+}
+
 function loosePin(
   name: string,
   pins: readonly Pin[],
   taken: readonly boolean[],
+  cities: readonly string[],
 ): number {
   const key = venueKey(name);
   if (key === "") return -1;
   const area = placeKey(splitSavedPlace(name).area);
+  const named = namedCities(name, cities);
   const matches = pins.flatMap((pin, at) => {
     if (taken[at] || venueKey(pin.name) !== key) return [];
+    if (pin.city && named.length > 0 && !named.includes(cityKey(pin.city)))
+      return [];
     const own = placeKey(splitSavedPlace(pin.name).area);
     return !own || !area || own === area ? [at] : [];
   });
@@ -179,7 +192,7 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
       });
       return;
     }
-    const loose = loosePin(name, pins, pinTaken);
+    const loose = loosePin(name, pins, pinTaken, cities);
     if (loose >= 0) {
       pinTaken[loose] = true;
       drafts.push({

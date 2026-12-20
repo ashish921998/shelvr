@@ -316,6 +316,27 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("never pairs a name with a pin from the other city it names", () => {
+    const item = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Cantinho do Avillez, Porto", "Cantinho do Avillez, Lisbon"],
+      placePins: [
+        pin("Cantinho do Avillez", 38.71, -9.14, {
+          city: "Lisbon",
+          appleId: "apple-cantinho-lisbon",
+        }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.name, row.appleId, row.city])).toEqual(
+      [
+        ["Cantinho do Avillez, Porto", undefined, "Porto"],
+        ["Cantinho do Avillez, Lisbon", "apple-cantinho-lisbon", "Lisbon"],
+      ],
+    );
+    expectNothingLost(item, occurrences);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],
