@@ -130,3 +130,34 @@ test("deleting or moving a file out of an app still typechecks that app", (t) =>
   assert.equal(stop({ session: "moved" }).status, 0);
   assert.deepEqual(calls(), ["--dir apps/web exec tsc --noEmit"]);
 });
+
+test("a file Claude edits after the third send-back is checked on the next turn", (t) => {
+  const { repo, stop } = setup(t);
+  const file = join(repo.dir, "apps/web/src/lib/a.ts");
+  writeFileSync(file, "export const a = 2;\n");
+  assert.equal(stop({ fail: "tsc" }).status, 2);
+  assert.equal(stop({ active: true, fail: "tsc" }).status, 2);
+  assert.equal(stop({ active: true, fail: "tsc" }).status, 2);
+  writeFileSync(file, "export const a = 3;\n");
+  assert.equal(stop({ active: true, fail: "tsc" }).status, 0);
+  assert.equal(stop({ fail: "tsc" }).status, 2);
+});
+
+test("a path with non-ASCII characters is still checked", (t) => {
+  const { repo, stop, calls } = setup(t);
+  writeFileSync(
+    join(repo.dir, "apps/web/src/lib/café.ts"),
+    "export const c = 1;\n",
+  );
+  assert.equal(stop().status, 0);
+  assert.ok(calls().some((line) => line.includes("café.ts")));
+});
+
+test("without origin/main, committed changes are diffed from main", (t) => {
+  const { repo, stop, calls } = setup(t);
+  repo.git("update-ref", "-d", "refs/remotes/origin/main");
+  repo.git("checkout", "--quiet", "-b", "feature");
+  repo.commit("change", { "apps/web/src/lib/a.ts": "export const a = 2;\n" });
+  assert.equal(stop({ fail: "tsc" }).status, 2);
+  assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+});

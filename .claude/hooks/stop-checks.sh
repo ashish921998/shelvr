@@ -21,23 +21,28 @@ mkdir -p "$state" || exit 0
 bounces=$(cat "$state/bounces" 2>/dev/null || echo 0)
 
 # Diff from where this branch left main, so changes Claude already committed are still checked.
-baseline=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
-changed=$({ git diff --no-renames --name-only "$baseline"; git ls-files --others --exclude-standard; } \
-  | sort -u | grep -E '^apps/(backend|web)/.*\.(ts|tsx|js|mjs)$' | grep -v '/_generated/')
+baseline=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null) || {
+  echo "stop-checks: no origin/main or main to diff from; checking uncommitted changes only." >&2
+  baseline=HEAD
+}
+changed=$({
+  git -c core.quotePath=false diff --no-renames --name-only "$baseline"
+  git -c core.quotePath=false ls-files --others --exclude-standard
+} | sort -u | grep -E '^apps/(backend|web)/.*\.(ts|tsx|js|mjs)$' | grep -v '/_generated/')
 [ -n "$changed" ] || exit 0
 existing=()
 while IFS= read -r f; do [ -f "$f" ] && existing+=("$f"); done <<<"$changed"
 
 fingerprint=$({
   echo "$changed"
-  [ ${#existing[@]} -eq 0 ] || shasum "${existing[@]}"
-} | shasum | cut -d' ' -f1)
+  [ ${#existing[@]} -eq 0 ] || git hash-object -- "${existing[@]}"
+} | git hash-object --stdin) || exit 0
 # Settled: passed, or failed max_bounces times; recheck only after the files change again.
 [ "$fingerprint" = "$(cat "$state/settled" 2>/dev/null)" ] && exit 0
 
 if [ "$bounces" -ge "$max_bounces" ]; then
   echo "stop-checks: still failing after $max_bounces fix attempts; letting Claude stop." >&2
-  echo "$fingerprint" >"$state/settled"
+  [ "$fingerprint" = "$(cat "$state/failed" 2>/dev/null)" ] && echo "$fingerprint" >"$state/settled"
   exit 0
 fi
 
@@ -70,6 +75,7 @@ if [ -z "$failures" ]; then
 fi
 
 echo $((bounces + 1)) >"$state/bounces"
+echo "$fingerprint" >"$state/failed"
 {
   echo "Checks failed on the files you changed (attempt $((bounces + 1)) of $max_bounces). Fix them before finishing:"
   echo "$failures"
