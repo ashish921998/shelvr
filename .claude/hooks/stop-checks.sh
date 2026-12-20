@@ -32,7 +32,15 @@ done < <({
 } | sort -zu)
 [ ${#changed[@]} -gt 0 ] || exit 0
 existing=()
-for f in "${changed[@]}"; do [ -f "$f" ] && existing+=("$f"); done
+present=()
+for f in "${changed[@]}"; do
+  if [ -f "$f" ]; then
+    existing+=("$f")
+    present+=(1)
+  else
+    present+=(0)
+  fi
+done
 hashes=()
 if [ ${#existing[@]} -gt 0 ]; then
   while IFS= read -r h; do hashes+=("$h"); done < <(git hash-object -- "${existing[@]}")
@@ -41,12 +49,12 @@ fi
 
 fingerprint=$(
   i=0
-  for f in "${changed[@]}"; do
-    if [ -f "$f" ]; then
-      printf '%s\0%s\n' "$f" "${hashes[i]}"
+  for j in "${!changed[@]}"; do
+    if [ "${present[j]}" = 1 ]; then
+      printf '%s\0%s\n' "${changed[j]}" "${hashes[i]}"
       i=$((i + 1))
     else
-      printf '%s\0deleted\n' "$f"
+      printf '%s\0deleted\n' "${changed[j]}"
     fi
   done | git hash-object --stdin
 ) || exit 0
