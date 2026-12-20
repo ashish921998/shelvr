@@ -337,6 +337,49 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("never pairs a city-qualified name with an unqualified pin in another city", () => {
+    const item = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Tigre, Lisbon"],
+      placePins: [
+        pin("Tigre", 41.15, -8.61, { city: "Porto", appleId: "apple-tigre" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.name, row.appleId, row.city])).toEqual(
+      [
+        ["Tigre, Lisbon", undefined, "Lisbon"],
+        ["Tigre", "apple-tigre", "Porto"],
+      ],
+    );
+    expectNothingLost(item, occurrences);
+  });
+
+  it("joins a map label that adds the city to the pin it names", () => {
+    const item = save({
+      cities: ["Lisbon", "Porto"],
+      placePins: [
+        pin("Tigre, Alfama", 38.71, -9.13, {
+          city: "Lisbon",
+          appleId: "apple-tigre",
+        }),
+      ],
+      intents: [
+        { kind: "open_maps", label: "Map", value: "Tigre, Alfama, Lisbon" },
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]).toMatchObject({
+      appleId: "apple-tigre",
+      sources: [
+        { kind: "pin", index: 0 },
+        { kind: "intent", index: 0 },
+      ],
+    });
+    expectNothingLost(item, occurrences);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],
