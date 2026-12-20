@@ -409,6 +409,24 @@ describe("saveVenuePreview.preview", () => {
     expect(report.complete).toBe(false);
   });
 
+  it("counts two spellings of one city in one coverage row", async () => {
+    const backend = newConvexTest();
+    await backend.run(async (ctx) => {
+      for (const city of ["Sao Paulo", "São Paulo"])
+        for (let i = 0; i < 3; i++) {
+          const user = await ctx.db.insert("users", {});
+          await insertSave(
+            ctx,
+            placeSave(user, { cities: [city], places: ["Tigre"] }),
+          );
+        }
+    });
+    const report = await backend.action(internal.saveVenuePreview.preview, {});
+    expect(report.cities).toEqual([
+      { city: "saopaulo", saves: 6, occurrences: 6, matched: 0 },
+    ]);
+  });
+
   it("hides cities with too few saves from the coverage table", async () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {

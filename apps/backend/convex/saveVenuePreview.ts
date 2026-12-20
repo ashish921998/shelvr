@@ -18,7 +18,7 @@ import {
   saveOccurrences,
   unpairedNamesWithPin,
 } from "./model/saveVenues";
-import { cityKey } from "./model/trip";
+import { placeKey } from "./model/plan";
 
 const DEFAULT_PAGE = 25;
 const MAX_PAGE = 100;
@@ -241,7 +241,7 @@ function tallyOccurrences(
       if (resolution.status === "matched") tally.matched = true;
       tallies.appleIds.set(occurrence.appleId, tally);
     }
-    const key = occurrence.city ? cityKey(occurrence.city) : "";
+    const key = occurrence.city ? placeKey(occurrence.city) : "";
     if (key === "") return;
     const city = tallies.cities.get(key) ?? {
       city: key,
