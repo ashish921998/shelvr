@@ -653,37 +653,37 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 
 ### `places`
 
-| Field                   | Meaning                                                  | Owner                | Filled from                                  | Refresh                                         |
-| ----------------------- | -------------------------------------------------------- | -------------------- | -------------------------------------------- | ----------------------------------------------- |
-| `_id`                   | Shelvr's permanent venue id                              | Convex               | insert                                       | never                                           |
-| `slug`                  | Public URL name, such as `nami-counter-los-angeles`      | ours                 | the first publication                        | never reused; a rename adds a redirect          |
-| `name`                  | Display name                                             | source, then editor  | the import's record                          | each open-data release, unless locked           |
-| `searchName`            | `name` folded for search                                 | derived              | `name` and `aliases`                         | with `name`                                     |
-| `aliases`               | Other public names: an old name, a local spelling        | editor               | imports and the dashboard                    | by hand                                         |
-| `brandKey`              | Groups branches of one business                          | editor               | an import's brand field, or the dashboard    | by hand                                         |
-| `mergedInto`            | Set on a duplicate after a merge; readers follow it      | editor               | the merge action                             | changed by a later merge; cleared by a split    |
-| `address`, `postalCode` | Street address of a public venue                         | source               | open data, the official site                 | each release                                    |
-| `neighborhood`          | Area name people use                                     | source, then editor  | open data; editor for well-known areas       | each release, unless locked                     |
-| `city`                  | City name as the source gives it                         | source, then editor  | the import                                   | each release, unless locked                     |
-| `cityId`                | The `cities` row the place is in                         | derived, then editor | the import's locality, region and point      | when `city` or the point changes, unless locked |
-| `region`, `countryCode` | Region name, and ISO 3166-1 alpha-2 code                 | source               | open data                                    | each release                                    |
-| `lat`, `lng`            | The pin                                                  | source               | open data; Apple points are temporary        | each release; Apple points within 30 days       |
-| `timezone`              | IANA zone that hours are read in                         | derived              | the point, at import                         | when the point moves                            |
-| `kind`                  | What you go there for: one of seven                      | ours                 | the type's kind, or an editor                | by hand                                         |
-| `type`                  | What it is exactly: an Overture taxonomy id              | ours                 | `sourceType` at first import, then an editor | by hand                                         |
-| `sourceType`            | Overture's type                                          | source               | Overture                                     | each release                                    |
-| `category`              | Apple's category                                         | source               | Apple lookups (today)                        | temporary with other Apple data                 |
-| `cuisine`, `cuisines`   | Primary and all cuisines                                 | ours                 | the type, an AI draft reviewed by an editor  | by hand                                         |
-| `features`              | What it is like: rooftop, terrace, view, in hotel, …     | ours                 | guide titles, reviewed AI drafts, editors    | by hand                                         |
-| `priceLevel`            | 1 to 4, relative to the city                             | ours                 | official menus, editors                      | yearly                                          |
-| `emoji`                 | Override of the type's emoji                             | editor               | the dashboard                                | by hand                                         |
-| `status`                | Who can see the row                                      | editor               | the import (`catalog`) or an editor          | by hand                                         |
-| `pickedAt`              | A Shelvr Pick since this time                            | editor               | the dashboard                                | by hand                                         |
-| `verification`          | `matched` by a checked provider match, or by an `editor` | derived              | the match or the review                      | with each check                                 |
-| `verifiedAt`            | When identity and point were last confirmed              | derived              | the same                                     | yearly, sooner for busy places                  |
-| `operatingStatus`       | Open, temporarily closed or closed                       | source, then editor  | open data's operating status, official sites | monthly for picked places, each release for all |
-| `appleId`, `overtureId` | Mirrors of the active provider refs                      | derived              | `placeProviderRefs`                          | with the ref                                    |
-| `addedAt`, `updatedAt`  | Created, and last changed by any writer                  | derived              | the writer                                   | each write                                      |
+| Field                   | Meaning                                                                  | Owner                | Filled from                                  | Refresh                                         |
+| ----------------------- | ------------------------------------------------------------------------ | -------------------- | -------------------------------------------- | ----------------------------------------------- |
+| `_id`                   | Shelvr's permanent venue id                                              | Convex               | insert                                       | never                                           |
+| `slug`                  | Public URL name, such as `nami-counter-los-angeles`                      | ours                 | the first publication                        | never reused; a rename adds a redirect          |
+| `name`                  | Display name                                                             | source, then editor  | the import's record                          | each open-data release, unless locked           |
+| `searchName`            | `name` folded for search                                                 | derived              | `name` and `aliases`                         | with `name`                                     |
+| `aliases`               | Other public names: an old name, a local spelling                        | editor               | imports and the dashboard                    | by hand                                         |
+| `brandKey`              | Groups branches of one business                                          | editor               | an import's brand field, or the dashboard    | by hand                                         |
+| `mergedInto`            | Set on a duplicate after a merge; readers follow it                      | editor               | the merge action                             | changed by a later merge; cleared by a split    |
+| `address`, `postalCode` | Street address of a public venue                                         | source               | open data, the official site                 | each release                                    |
+| `neighborhood`          | Area name people use                                                     | source, then editor  | open data; editor for well-known areas       | each release, unless locked                     |
+| `city`                  | City name as the source gives it                                         | source, then editor  | the import                                   | each release, unless locked                     |
+| `cityId`                | The `cities` row the place is in                                         | derived, then editor | the import's locality, region and point      | when `city` or the point changes, unless locked |
+| `region`, `countryCode` | Region name, and ISO 3166-1 alpha-2 code                                 | source               | open data                                    | each release                                    |
+| `lat`, `lng`            | The pin                                                                  | source               | open data; Apple points are temporary        | each release; Apple points within 30 days       |
+| `timezone`              | IANA zone that hours are read in                                         | derived              | the point, at import                         | when the point moves                            |
+| `kind`                  | What you go there for: one of seven                                      | ours                 | the type's kind, or an editor                | by hand                                         |
+| `type`                  | What it is exactly: an Overture taxonomy id                              | ours                 | `sourceType` at first import, then an editor | by hand                                         |
+| `sourceType`            | Overture's type                                                          | source               | Overture                                     | each release                                    |
+| `category`              | Apple's category                                                         | source               | Apple lookups (today)                        | temporary with other Apple data                 |
+| `cuisine`, `cuisines`   | Primary and all cuisines                                                 | ours                 | the type, an AI draft reviewed by an editor  | by hand                                         |
+| `features`              | What it is like: rooftop, terrace, view, in hotel, …                     | ours                 | guide titles, reviewed AI drafts, editors    | by hand                                         |
+| `priceLevel`            | 1 to 4, relative to the city                                             | ours                 | official menus, editors                      | yearly                                          |
+| `emoji`                 | Override of the type's emoji                                             | editor               | the dashboard                                | by hand                                         |
+| `status`                | Who can see the row                                                      | editor               | the import (`catalog`) or an editor          | by hand                                         |
+| `pickedAt`              | A Shelvr Pick since this time                                            | editor               | the dashboard                                | by hand                                         |
+| `verification`          | `matched` by a checked provider match, or by an `editor`                 | derived              | the match or the review                      | with each check                                 |
+| `verifiedAt`            | When identity and point were last confirmed                              | derived              | the same                                     | yearly, sooner for busy places                  |
+| `operatingStatus`       | Open, temporarily closed or closed                                       | source, then editor  | open data's operating status, official sites | monthly for picked places, each release for all |
+| `appleId`, `overtureId` | Mirrors of the active provider refs; after a provider exit, the last one | derived              | `placeProviderRefs`                          | with the ref                                    |
+| `addedAt`, `updatedAt`  | Created, and last changed by any writer                                  | derived              | the writer                                   | each write                                      |
 
 ### Other tables
 
@@ -1269,9 +1269,11 @@ Each visited branch therefore gets a `placeVisitLinks` row, the visit's equivale
 reads: the row's `spots`, or, for an older mark with an `itemId` and no spots, the save's pins of
 that name, Apple ids included. They are reconciled whenever the visit row is written, by the same
 functions that write it today (`setVisited`, `markVisitedBefore`, `stampListPlace` and their
-removals), and, for a mark with no spots, whenever its save's pins change: the item writer reads the
-person's visit rows for the save's name keys (`by_user_and_key`, at most one per name) and
-reconciles those. One row per branch, keyed by what identifies it:
+removals), and, for a mark with no spots, whenever its save changes: the item writer reads the
+person's visit rows for the save's name keys before and after the write (`by_user_and_key`, at most
+one per name) and reconciles those, so a renamed place or a removed pin drops its branch. Deleting a
+save does the same in the deletion transaction for the rows whose `itemId` is that save and that
+have no spots, so their branches go with the pins Passport stops showing. One row per branch, keyed by what identifies it:
 
 | Branch on the visit row                | Key                  | Resolves by                          |
 | -------------------------------------- | -------------------- | ------------------------------------ |
@@ -2152,7 +2154,9 @@ XL more than a month or several PRs that each need a store build.
   public city search returns `cities` rows (name, region, country) for the app's picker. A bare name
   resolves only when it is unambiguous: one `cities` row for that spelling in any country, or one
   that the person's own saved pins in that city fall within 50 km of. Otherwise the planner answers
-  with the candidate cities and the app asks which one; it never guesses.
+  with the candidate cities and the app asks which one; it never guesses. The existing planners,
+  whose returns cannot carry that question, read catalog candidates only when the name resolves, and
+  otherwise stay saves-only, as today.
 - **Client changes:** a store build to show catalog places as such in a plan, and to ask "which
   Portland?" when a city name is ambiguous.
 - **Dependencies:** Phases 3 and 4; Phase 7 improves ranking but is not required.
