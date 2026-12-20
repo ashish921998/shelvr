@@ -45,6 +45,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -107,6 +109,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -140,6 +143,9 @@ fun LibraryItemScreen(
     var menu by remember { mutableStateOf(false) }
     var confirming by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var sharing by remember { mutableStateOf<Job?>(null) }
+    val shareFailed = stringResource(R.string.errors_tryAgain)
     LaunchedEffect(id, attempt) {
         state = ItemState.Loading
         repository.save(id).collect { result -> state = result.fold({ ItemState.Loaded(it) }, { ItemState.Failed }) }
@@ -182,6 +188,7 @@ fun LibraryItemScreen(
 
     Scaffold(
         modifier = Modifier.testTag("item_detail"),
+        snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             save?.planRoute?.let { route ->
                 Button(
@@ -207,7 +214,8 @@ fun LibraryItemScreen(
                                 text = { Text(stringResource(R.string.common_share)) },
                                 onClick = {
                                     menu = false
-                                    scope.launch { message = if (share(context, save, link, save.name(untitled))) null else R.string.errors_tryAgain }
+                                    sharing?.cancel()
+                                    sharing = scope.launch { if (!share(context, save, link, save.name(untitled))) snackbar.showSnackbar(shareFailed) }
                                 },
                                 modifier = Modifier.testTag("item_share"),
                             )
