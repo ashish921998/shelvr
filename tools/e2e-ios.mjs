@@ -61,7 +61,7 @@ export function pickDevice(env, localEnv) {
 
 export function testSelectors(names) {
   return names
-    .filter((name) => name !== "--")
+    .filter((name) => name !== "--" && name !== "--serve")
     .map((name) => `-only-testing:${TEST_TARGET}/${name}`);
 }
 
@@ -246,6 +246,15 @@ async function main(argv) {
   const started = Date.now();
   const backend = await startBackend();
   console.log(`local backend ready at ${backend.url}`);
+  if (argv.includes("--serve")) {
+    for (const signal of ["SIGINT", "SIGTERM"]) {
+      process.once(signal, () => {
+        backend.stop();
+        process.exit(0);
+      });
+    }
+    return new Promise(() => {});
+  }
   let code = 1;
   try {
     code = await runTests(udid, backend.url, testSelectors(argv));
