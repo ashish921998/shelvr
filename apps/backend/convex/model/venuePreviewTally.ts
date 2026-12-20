@@ -9,7 +9,12 @@ import {
   saveCities,
   unpairedNamesWithPin,
 } from "./saveVenues";
-import { bump, type Counts, zeroCounts } from "./venuePreviewCounters";
+import {
+  addCounts,
+  bump,
+  type Counts,
+  zeroCounts,
+} from "./venuePreviewCounters";
 
 const MIN_CITY_SAVES = 5;
 
@@ -95,8 +100,7 @@ function mergeCity(into: Map<string, CityTally>, part: CityTally) {
 }
 
 export function mergeSavesPage(total: SavesTally, page: SavesPage): void {
-  for (const name of Object.keys(page.counts) as (keyof Counts<"saves">)[])
-    total.counts[name] += page.counts[name];
+  addCounts(total.counts, page.counts);
   total.maxNames = Math.max(total.maxNames, page.maxNames);
   total.maxPins = Math.max(total.maxPins, page.maxPins);
   for (const id of page.appleIds) mergeAppleId(total.appleIds, id);
@@ -151,7 +155,6 @@ async function projectionIssue(
   if (item.status !== "ready") return "projectionForNonReady";
   if (row.userId !== item.userId) return "projectionOwnerMismatch";
   if (!(await ownerIsLive())) return "projectionWithoutLiveOwner";
-  return undefined;
 }
 
 export async function noteProjection(

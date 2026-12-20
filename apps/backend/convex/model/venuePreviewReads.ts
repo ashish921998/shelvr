@@ -87,7 +87,7 @@ export async function saveRemovals(
   return {
     removals: rows
       .slice(0, MAX_REMOVALS)
-      .map(({ _id: _id, userId: _userId, ...row }) => row),
+      .map(({ _id, userId: _userId, ...row }) => row),
     truncated: rows.length > MAX_REMOVALS,
   };
 }
