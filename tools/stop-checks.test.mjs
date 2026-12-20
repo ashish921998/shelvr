@@ -18,6 +18,12 @@ const HOOK = fileURLToPath(
   new URL("../.claude/hooks/stop-checks.sh", import.meta.url),
 );
 
+const missing = ["bash", "jq", "timeout"].filter(
+  (command) => spawnSync("sh", ["-c", `command -v ${command}`]).status !== 0,
+);
+const skip = missing.length > 0 && `needs ${missing.join(", ")} on PATH`;
+const hookTest = (name, fn) => test(name, { skip }, fn);
+
 function setup(t) {
   const repo = createRepo("stop-checks-");
   const scratch = mkdtempSync(join(tmpdir(), "stop-checks-bin-"));
@@ -69,42 +75,48 @@ exit 0
 const checksFor = (lines) =>
   lines.map((line) => line.split(" exec ")[1].split(" ")[0]);
 
-test("no changed app file lets Claude stop without running a check", (t) => {
-  const { repo, stop, calls } = setup(t);
-  writeFileSync(join(repo.dir, "README.md"), "edited\n");
-  assert.equal(stop().status, 0);
-  assert.deepEqual(calls(), []);
-});
+hookTest(
+  "no changed app file lets Claude stop without running a check",
+  (t) => {
+    const { repo, stop, calls } = setup(t);
+    writeFileSync(join(repo.dir, "README.md"), "edited\n");
+    assert.equal(stop().status, 0);
+    assert.deepEqual(calls(), []);
+  },
+);
 
-test("a failing check sends Claude back three times, then settles until the files change", (t) => {
-  const { repo, stop, calls } = setup(t);
-  writeFileSync(
-    join(repo.dir, "apps/web/src/lib/a.ts"),
-    "export const a = 2;\n",
-  );
+hookTest(
+  "a failing check sends Claude back three times, then settles until the files change",
+  (t) => {
+    const { repo, stop, calls } = setup(t);
+    writeFileSync(
+      join(repo.dir, "apps/web/src/lib/a.ts"),
+      "export const a = 2;\n",
+    );
 
-  const first = stop({ fail: "vitest" });
-  assert.equal(first.status, 2);
-  assert.match(first.stderr, /attempt 1 of 3/);
-  assert.match(first.stderr, /fake vitest failure/);
-  assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+    const first = stop({ fail: "vitest" });
+    assert.equal(first.status, 2);
+    assert.match(first.stderr, /attempt 1 of 3/);
+    assert.match(first.stderr, /fake vitest failure/);
+    assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
 
-  assert.equal(stop({ active: true, fail: "vitest" }).status, 2);
-  assert.equal(stop({ active: true, fail: "vitest" }).status, 2);
-  assert.equal(stop({ active: true, fail: "vitest" }).status, 0);
-  calls();
+    assert.equal(stop({ active: true, fail: "vitest" }).status, 2);
+    assert.equal(stop({ active: true, fail: "vitest" }).status, 2);
+    assert.equal(stop({ active: true, fail: "vitest" }).status, 0);
+    calls();
 
-  assert.equal(stop({ fail: "vitest" }).status, 0);
-  assert.deepEqual(calls(), []);
+    assert.equal(stop({ fail: "vitest" }).status, 0);
+    assert.deepEqual(calls(), []);
 
-  writeFileSync(
-    join(repo.dir, "apps/web/src/lib/a.ts"),
-    "export const a = 3;\n",
-  );
-  assert.equal(stop({ fail: "vitest" }).status, 2);
-});
+    writeFileSync(
+      join(repo.dir, "apps/web/src/lib/a.ts"),
+      "export const a = 3;\n",
+    );
+    assert.equal(stop({ fail: "vitest" }).status, 2);
+  },
+);
 
-test("a passing run is not repeated while the files stay the same", (t) => {
+hookTest("a passing run is not repeated while the files stay the same", (t) => {
   const { repo, stop, calls } = setup(t);
   writeFileSync(
     join(repo.dir, "apps/web/src/lib/b.ts"),
@@ -116,34 +128,40 @@ test("a passing run is not repeated while the files stay the same", (t) => {
   assert.deepEqual(calls(), []);
 });
 
-test("changes committed on the branch are still checked", (t) => {
+hookTest("changes committed on the branch are still checked", (t) => {
   const { repo, stop, calls } = setup(t);
   repo.commit("change", { "apps/web/src/lib/a.ts": "export const a = 2;\n" });
   assert.equal(stop({ fail: "tsc" }).status, 2);
   assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
 });
 
-test("deleting or moving a file out of an app still typechecks that app", (t) => {
-  const { repo, stop, calls } = setup(t);
-  repo.git("mv", "apps/web/src/lib/a.ts", "shared-a.ts");
-  repo.commit("move");
-  assert.equal(stop({ session: "moved" }).status, 0);
-  assert.deepEqual(calls(), ["--dir apps/web exec tsc --noEmit"]);
-});
+hookTest(
+  "deleting or moving a file out of an app still typechecks that app",
+  (t) => {
+    const { repo, stop, calls } = setup(t);
+    repo.git("mv", "apps/web/src/lib/a.ts", "shared-a.ts");
+    repo.commit("move");
+    assert.equal(stop({ session: "moved" }).status, 0);
+    assert.deepEqual(calls(), ["--dir apps/web exec tsc --noEmit"]);
+  },
+);
 
-test("a file Claude edits after the third send-back is checked on the next turn", (t) => {
-  const { repo, stop } = setup(t);
-  const file = join(repo.dir, "apps/web/src/lib/a.ts");
-  writeFileSync(file, "export const a = 2;\n");
-  assert.equal(stop({ fail: "tsc" }).status, 2);
-  assert.equal(stop({ active: true, fail: "tsc" }).status, 2);
-  assert.equal(stop({ active: true, fail: "tsc" }).status, 2);
-  writeFileSync(file, "export const a = 3;\n");
-  assert.equal(stop({ active: true, fail: "tsc" }).status, 0);
-  assert.equal(stop({ fail: "tsc" }).status, 2);
-});
+hookTest(
+  "a file Claude edits after the third send-back is checked on the next turn",
+  (t) => {
+    const { repo, stop } = setup(t);
+    const file = join(repo.dir, "apps/web/src/lib/a.ts");
+    writeFileSync(file, "export const a = 2;\n");
+    assert.equal(stop({ fail: "tsc" }).status, 2);
+    assert.equal(stop({ active: true, fail: "tsc" }).status, 2);
+    assert.equal(stop({ active: true, fail: "tsc" }).status, 2);
+    writeFileSync(file, "export const a = 3;\n");
+    assert.equal(stop({ active: true, fail: "tsc" }).status, 0);
+    assert.equal(stop({ fail: "tsc" }).status, 2);
+  },
+);
 
-test("a path with non-ASCII characters is still checked", (t) => {
+hookTest("a path with non-ASCII characters is still checked", (t) => {
   const { repo, stop, calls } = setup(t);
   writeFileSync(
     join(repo.dir, "apps/web/src/lib/café.ts"),
@@ -153,11 +171,21 @@ test("a path with non-ASCII characters is still checked", (t) => {
   assert.ok(calls().some((line) => line.includes("café.ts")));
 });
 
-test("without origin/main, committed changes are diffed from main", (t) => {
+hookTest("without origin/main, committed changes are diffed from main", (t) => {
   const { repo, stop, calls } = setup(t);
   repo.git("update-ref", "-d", "refs/remotes/origin/main");
   repo.git("checkout", "--quiet", "-b", "feature");
   repo.commit("change", { "apps/web/src/lib/a.ts": "export const a = 2;\n" });
   assert.equal(stop({ fail: "tsc" }).status, 2);
   assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+});
+
+hookTest("a path with a tab or a double quote is still checked", (t) => {
+  const { repo, stop, calls } = setup(t);
+  writeFileSync(
+    join(repo.dir, 'apps/web/src/lib/odd\t"name.ts'),
+    "export const o = 1;\n",
+  );
+  assert.equal(stop().status, 0);
+  assert.ok(calls().some((line) => line.includes('odd\t"name.ts')));
 });

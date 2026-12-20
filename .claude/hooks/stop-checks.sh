@@ -25,16 +25,20 @@ baseline=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD ma
   echo "stop-checks: no origin/main or main to diff from; checking uncommitted changes only." >&2
   baseline=HEAD
 }
-changed=$({
-  git -c core.quotePath=false diff --no-renames --name-only "$baseline"
-  git -c core.quotePath=false ls-files --others --exclude-standard
-} | sort -u | grep -E '^apps/(backend|web)/.*\.(ts|tsx|js|mjs)$' | grep -v '/_generated/')
-[ -n "$changed" ] || exit 0
+app_file='^apps/(backend|web)/.*\.(ts|tsx|js|mjs)$'
+changed=()
+while IFS= read -r -d '' f; do
+  [[ "$f" =~ $app_file && "$f" != */_generated/* ]] && changed+=("$f")
+done < <({
+  git diff -z --no-renames --name-only "$baseline"
+  git ls-files -z --others --exclude-standard
+} | sort -zu)
+[ ${#changed[@]} -gt 0 ] || exit 0
 existing=()
-while IFS= read -r f; do [ -f "$f" ] && existing+=("$f"); done <<<"$changed"
+for f in "${changed[@]}"; do [ -f "$f" ] && existing+=("$f"); done
 
 fingerprint=$({
-  echo "$changed"
+  printf '%s\0' "${changed[@]}"
   [ ${#existing[@]} -eq 0 ] || git hash-object -- "${existing[@]}"
 } | git hash-object --stdin) || exit 0
 # Settled: passed, or failed max_bounces times; recheck only after the files change again.
@@ -57,11 +61,14 @@ run() {
 }
 
 for app in backend web; do
-  grep -q "^apps/$app/" <<<"$changed" || continue
+  touched=false
   files=()
-  for f in ${existing[@]+"${existing[@]}"}; do
-    [[ "$f" == "apps/$app/"* ]] && files+=("${f#"apps/$app/"}")
+  for f in "${changed[@]}"; do
+    [[ "$f" == "apps/$app/"* ]] || continue
+    touched=true
+    [ -f "$f" ] && files+=("${f#"apps/$app/"}")
   done
+  $touched || continue
   run "$app typecheck" pnpm --dir "apps/$app" exec tsc --noEmit
   [ ${#files[@]} -gt 0 ] || continue
   run "$app lint" pnpm --dir "apps/$app" exec eslint --max-warnings 0 --no-warn-ignored "${files[@]}"
