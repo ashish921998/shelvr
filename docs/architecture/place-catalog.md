@@ -563,7 +563,9 @@ Notes on the schema:
   pass. `emoji` exists only for an editor's override.
 - **`appleId` and `overtureId` stay on `places`.** `inArea`, `discoverCards`, `storeCatalogPlace`
   and the installed apps read them. From Phase 2 they are a mirror of the active
-  `placeProviderRefs` row, written by the same helper, so they never disagree. A Google or Foursquare
+  `placeProviderRefs` row, written by the same helper, so they never disagree for an id held by one
+  row. An Apple id held by two rows keeps its mirrors and has no active ref until an editor merges
+  them (see "Identity"). A Google or Foursquare
   id lives only in `placeProviderRefs`.
 - **Indexes added to `places` are declared `staged`** so a deploy does not wait for the backfill, and
   are read only after a later deploy removes the flag.
@@ -861,8 +863,10 @@ never inserted. When Phase 5 writes links it resolves through `placeProviderRefs
 `by_provider_and_ref`, reading only `active` refs. For an Apple id held by one `places` row, that is
 the same answer `places.by_apple_id` gives today. An Apple id held by two rows (`by_apple_id` is not
 unique; `places.store` reads it with `.first()`) gets no ref in Phase 2's backfill: it becomes a
-`possible_duplicate` review, both rows keep their `appleId` and stay on Discover, and links to it stay
-`ambiguous` until an editor merges the rows. A retired ref never resolves a link.
+`possible_duplicate` review, both rows keep their `appleId` and stay on Discover. With no active ref,
+a ref lookup alone would call such an id a `candidate`, so the Phase 5 writer also reads
+`places.by_apple_id` (two rows) whenever the ref lookup finds nothing, and records `ambiguous` with
+reason `catalog_duplicate`, as the preview does, until an editor merges the rows. A retired ref never resolves a link.
 
 ## Private and public data
 
@@ -1477,8 +1481,8 @@ XL more than a month or several PRs that each need a store build.
   helper; `placeCard` filters features; a ref backfill with a cursor, safe to restart.
 - **Client changes:** none.
 - **Dependencies:** Phase 1 merged.
-- **Testing:** the helper refuses a ref another place holds; mirrors equal the active refs after
-  every writer (a full-scan oracle like `expectSavePlacesMatch`); public returns unchanged
+- **Testing:** the helper refuses a ref another place holds; for every id held by one row, mirrors
+  equal the active refs after every writer (a full-scan oracle like `expectSavePlacesMatch`); public returns unchanged
   (`verify-convex-api` passes with no trailer); the preview gives the same report before and after.
 - **Migration:** the ref backfill; then an audit query that every `appleId` and `overtureId` held by
   one row has exactly one active ref, and every one held by more has an open review.
