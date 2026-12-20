@@ -92,3 +92,33 @@ To build, install and drive the SwiftUI app, follow
 - **Reduced motion.**
   `xcrun simctl spawn <udid> defaults write com.apple.Accessibility ReduceMotionEnabled -bool true`,
   then relaunch the app. Set it back to `false` when done.
+
+## End-to-end journeys
+
+`pnpm e2e:ios` from the repository root proves the app's critical journeys with
+no manual steps. It starts a local Convex backend in `apps/ios/build/e2e/backend`
+(fake model, anonymous sign-in, generated auth keys), builds the Debug app with
+`SHELVR_CONVEX_URL` pointing at it, and runs the `ShelvrUITests` target on the
+`E2E_DEVICE` simulator from `apps/ios/.env.local` (an exported `E2E_DEVICE` wins;
+`E2E_QA_DEVICE` is refused). It never touches the shared dev deployment, refuses
+a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
+
+- One journey: `pnpm e2e:ios SaveLinkJourney`. The journeys are
+  `SaveLinkJourney`, `SignInJourney`, `PlanDateJourney`, `PaywallJourney`,
+  `ShareListJourney` and `DeleteAccountJourney`.
+- Keep the backend up for driving the simulator by hand: `node tools/e2e-ios.mjs --serve`.
+- Logs and results: `apps/ios/build/e2e/xcodebuild.log`, `convex.log` and
+  `result-*.xcresult`. The derived-data path is `apps/ios/build/e2e/derived`, reused
+  across runs.
+- Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
+  `-ShelvrE2EReset` clears the Keychain tokens and defaults, `-ShelvrE2ESkipOnboarding`
+  marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs
+  `devFixtures:resetCurrentUser` after sign-in, and `-ShelvrE2EFree` seeds and then
+  takes Pro away through `devFixtures:lapseProForE2e`, which the backend refuses
+  unless it is the local e2e backend.
+- The paywall journey stops at the Test Store purchase sheet. A completed purchase
+  needs RevenueCat's server credentials, which the local backend does not have, and
+  the paywall's steps and copy come from the RevenueCat dashboard, so it needs
+  internet and matches buttons by label only.
+- A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.app` and
+  `app.expect` from `Support/`.

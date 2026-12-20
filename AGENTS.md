@@ -119,6 +119,10 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
   a development device.
 - **Proving a change on the simulator:** `.agents/skills/verify-shelvr`
   builds the SwiftUI app, installs it and drives it through Argent.
+- **Proving the app's critical journeys:** `pnpm e2e:ios` runs the XCUITest
+  suite in `apps/ios/ShelvrUITests` against a throwaway local Convex backend
+  (`tools/e2e-ios.mjs`); `docs/architecture/local-qa.md` covers running one
+  journey and the launch arguments.
 - **Proving account deletion:** `.agents/skills/account-deletion` runs
   `convex/accountDeletion.test.ts` and says how to read a failure. Use it before
   changing the deletion drain in `convex/users.ts`, a table with a user key, an
