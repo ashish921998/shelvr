@@ -251,12 +251,17 @@ export function unpairedNamesWithPin(
   const pinKeys = new Set(
     (save.placePins ?? []).map((pin) => venueKey(pin.name)),
   );
-  return occurrences.filter(
-    (occurrence) =>
-      !occurrence.point &&
-      occurrence.sources.some((source) => source.kind === "name") &&
-      pinKeys.has(venueKey(occurrence.name)),
-  ).length;
+  return occurrences
+    .filter(
+      (occurrence) =>
+        !occurrence.point && pinKeys.has(venueKey(occurrence.name)),
+    )
+    .reduce(
+      (count, occurrence) =>
+        count +
+        occurrence.sources.filter((source) => source.kind === "name").length,
+      0,
+    );
 }
 
 function sameName(a: Draft, b: Draft): boolean {
@@ -278,23 +283,28 @@ function pairUnique(
       name,
       pins: pins.filter((pin) => !taken.has(pin) && joins(name, pin)),
     }));
-  for (const option of options) {
-    const open = option.pins.filter((pin) => !taken.has(pin));
-    const pin = loose && option.pins.length > 1 ? undefined : open[0];
-    if (!pin) continue;
-    const contenders = options.filter((other) => other.pins.includes(pin));
-    const rival = contenders.some(
-      (other) =>
-        other.name !== option.name && !sameName(other.name, option.name),
-    );
+  for (const pin of pins) {
     const named = new Set(
-      contenders.flatMap((other) => [...other.name.named.keys()]),
+      options
+        .filter((option) => option.pins.includes(pin))
+        .flatMap((option) => [...option.name.named.keys()]),
     );
     if (named.size > 1) {
       refused.add(pin);
       taken.add(pin);
     }
-    if (rival || named.size > 1) continue;
+  }
+  for (const option of options) {
+    const open = option.pins.filter((pin) => !taken.has(pin));
+    const pin = loose && option.pins.length > 1 ? undefined : open[0];
+    if (!pin) continue;
+    const rival = options.some(
+      (other) =>
+        other.name !== option.name &&
+        other.pins.includes(pin) &&
+        !sameName(other.name, option.name),
+    );
+    if (rival) continue;
     paired.set(option.name, pin);
     taken.add(pin);
   }

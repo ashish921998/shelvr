@@ -246,38 +246,6 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
-  it("leaves a pin unpaired when the names that fit it name two cities", () => {
-    const item = save({
-      cities: ["London", "East London"],
-      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
-      placePins: [
-        pin("Tigre East London", 51.5, -0.05, { appleId: "apple-tigre" }),
-      ],
-    });
-    const occurrences = saveOccurrences(item);
-    const withPin = occurrences.filter((row) => row.point);
-    expect(withPin.map(({ city, sources }) => ({ city, sources }))).toEqual([
-      { city: undefined, sources: [{ kind: "pin", index: 0 }] },
-    ]);
-    expectNothingLost(item, occurrences);
-  });
-
-  it("leaves every same-named pin unpaired when its names name two cities", () => {
-    const tigre = pin("Tigre East London", 51.5, -0.05);
-    const item = save({
-      cities: ["London", "East London"],
-      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
-      placePins: [tigre, tigre],
-    });
-    const occurrences = saveOccurrences(item);
-    const withPin = occurrences.filter((row) => row.point);
-    expect(withPin.map(({ city, sources }) => ({ city, sources }))).toEqual([
-      { city: undefined, sources: [{ kind: "pin", index: 0 }] },
-      { city: undefined, sources: [{ kind: "pin", index: 1 }] },
-    ]);
-    expectNothingLost(item, occurrences);
-  });
-
   it("excludes an address that only the pin's name spells", () => {
     const item = save({
       cities: ["Lisbon"],
@@ -969,6 +937,76 @@ describe("saveOccurrences", () => {
       }),
     );
     expect(occurrence.cuisine).toBe("seafood");
+  });
+});
+
+describe("contested pins", () => {
+  it("leaves a pin unpaired when the names that fit it name two cities", () => {
+    const item = save({
+      cities: ["London", "East London"],
+      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
+      placePins: [
+        pin("Tigre East London", 51.5, -0.05, { appleId: "apple-tigre" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    const withPin = occurrences.filter((row) => row.point);
+    expect(withPin.map(({ city, sources }) => ({ city, sources }))).toEqual([
+      { city: undefined, sources: [{ kind: "pin", index: 0 }] },
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("leaves every same-named pin unpaired when its names name two cities", () => {
+    const tigre = pin("Tigre East London", 51.5, -0.05);
+    const item = save({
+      cities: ["London", "East London"],
+      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
+      placePins: [tigre, tigre],
+    });
+    const occurrences = saveOccurrences(item);
+    const withPin = occurrences.filter((row) => row.point);
+    expect(withPin.map(({ city, sources }) => ({ city, sources }))).toEqual([
+      { city: undefined, sources: [{ kind: "pin", index: 0 }] },
+      { city: undefined, sources: [{ kind: "pin", index: 1 }] },
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("leaves more contested pins than names unpaired", () => {
+    const tigre = pin("Tigre East London", 51.5, -0.05);
+    const item = save({
+      cities: ["London", "East London"],
+      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
+      placePins: [tigre, tigre, tigre, tigre],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(
+      occurrences
+        .filter((row) => row.point)
+        .map(({ city, sources }) => ({ city, sources })),
+    ).toEqual(
+      [0, 1, 2, 3].map((index) => ({
+        city: undefined,
+        sources: [{ kind: "pin", index }],
+      })),
+    );
+    expectNothingLost(item, occurrences);
+  });
+
+  it("counts every unpaired name, not every unpaired occurrence", () => {
+    const repeated = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Tigre, Lisbon", "Tigre, Lisbon"],
+      placePins: [pin("Tigre", 41.15, -8.61, { city: "Porto" })],
+    });
+    const spelled = save({
+      cities: ["Lisbon"],
+      places: ["Orchid, Alfama", "Orchid, Alfáma"],
+      placePins: [pin("Orchid", 38.71, -9.13, { city: "Lisbon" })],
+    });
+    for (const item of [repeated, spelled])
+      expect(unpairedNamesWithPin(item, saveOccurrences(item))).toBe(2);
   });
 });
 
