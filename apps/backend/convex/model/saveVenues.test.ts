@@ -154,6 +154,41 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("groups names the same way in either order", () => {
+    const groups = (item: VenueSave) =>
+      saveOccurrences(item)
+        .map((row) =>
+          row.sources
+            .map(({ kind, index }) =>
+              kind === "name" ? (item.places ?? [])[index] : `pin ${index}`,
+            )
+            .sort()
+            .join(" + "),
+        )
+        .sort();
+    const londons = save({
+      cities: ["London", "East London"],
+      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
+      placePins: [pin("Tigre East London", 51.5, -0.05)],
+    });
+    const portos = save({
+      cities: ["Porto", "Lisbon"],
+      places: ["Tigre Porto", "Tigre, Porto"],
+      placePins: [
+        pin("Tigre Porto", 41, -8, { city: "Porto", appleId: "apple-porto" }),
+        pin("Tigre Porto", 38, -9, { city: "Lisbon", appleId: "apple-lisbon" }),
+      ],
+    });
+    for (const item of [londons, portos]) {
+      const reversed = { ...item, places: [...(item.places ?? [])].reverse() };
+      expect(groups(reversed)).toEqual(groups(item));
+    }
+    expect(saveOccurrences(portos).map((row) => row.name)).toEqual([
+      "Tigre Porto",
+      "Tigre Porto",
+    ]);
+  });
+
   it("keeps the pin's own name beside the save's wording", () => {
     const item = save({
       cities: ["Lisbon"],
@@ -180,8 +215,8 @@ describe("saveOccurrences", () => {
     expect(occurrences).toHaveLength(1);
     expect(occurrences[0].sources).toEqual([
       { kind: "name", index: 0 },
-      { kind: "pin", index: 0 },
       { kind: "name", index: 1 },
+      { kind: "pin", index: 0 },
     ]);
     expectNothingLost(item, occurrences);
   });
@@ -949,6 +984,8 @@ const name = fc.constantFrom(
   "Taberna Moderna",
   "taberna moderna",
   "Manteigaria",
+  "Manteigaria, Porto",
+  "Manteigaria, Chiado, Lisbon",
   "Pastéis de Belém",
   "Joe's, Soho",
   "Joe's, Tribeca",
@@ -1017,6 +1054,39 @@ describe("mapping properties", () => {
         expect(saveOccurrences(copy)).toEqual(saveOccurrences(item));
         expect(resolveAll(copy)).toEqual(resolveAll(item));
       }),
+    );
+  });
+
+  it("groups the same sources whatever the order of the names", () => {
+    const groups = (item: VenueSave) =>
+      saveOccurrences(item)
+        .map((row) =>
+          JSON.stringify([
+            row.sources
+              .map(({ kind, index }) =>
+                kind === "name"
+                  ? `name:${(item.places ?? [])[index]}`
+                  : `${kind}:${index}`,
+              )
+              .sort(),
+            row.city ?? null,
+            row.appleId ?? null,
+          ]),
+        )
+        .sort();
+    fc.assert(
+      fc.property(
+        arbitrarySave.chain((item) =>
+          fc
+            .shuffledSubarray(item.places ?? [], {
+              minLength: (item.places ?? []).length,
+            })
+            .map((places) => [item, { ...item, places }] as const),
+        ),
+        ([item, shuffled]) => {
+          expect(groups(shuffled)).toEqual(groups(item));
+        },
+      ),
     );
   });
 

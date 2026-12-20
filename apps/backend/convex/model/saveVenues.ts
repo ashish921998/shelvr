@@ -37,6 +37,8 @@ export type SourceKind = "name" | "pin" | "intent";
 
 export type SourceRef = { kind: SourceKind; index: number };
 
+const KIND_RANK: Record<SourceKind, number> = { name: 0, pin: 1, intent: 2 };
+
 export type Occurrence = {
   key: string;
   order: number;
@@ -277,9 +279,10 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
   const pins = (save.placePins ?? []).map((pin, index) =>
     draftOf(pin.name, { kind: "pin", index }, cities, pin),
   );
-  const names = (save.places ?? []).map((text, index) =>
-    draftOf(text, { kind: "name", index }, cities),
-  );
+  const texts = save.places ?? [];
+  const names = texts
+    .map((text, index) => draftOf(text, { kind: "name", index }, cities))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const paired = new Map<Draft, Draft>();
   pairUnique(names, pins, sameName, paired, false);
   pairUnique(
@@ -307,6 +310,19 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
     const earlier = match(part, drafts, cities, true);
     if (earlier) absorb(earlier, part);
     else drafts.push(part);
+  }
+  const first = (draft: Draft) =>
+    Math.min(
+      ...draft.sources.flatMap((source) =>
+        source.kind === "name" ? [source.index] : [],
+      ),
+    );
+  drafts.sort((a, b) => first(a) - first(b));
+  for (const draft of drafts) {
+    draft.sources.sort(
+      (a, b) => KIND_RANK[a.kind] - KIND_RANK[b.kind] || a.index - b.index,
+    );
+    if (first(draft) < Infinity) draft.name = texts[first(draft)];
   }
   return drafts;
 }
