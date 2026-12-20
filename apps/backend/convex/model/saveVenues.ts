@@ -156,13 +156,12 @@ function sameVenue(
 }
 
 function baseKey(text: string, cities: readonly string[]): string {
-  const cut = text.lastIndexOf(",");
-  if (
-    cut > 0 &&
-    cities.length === 1 &&
-    placeKey(text.slice(cut + 1)) === placeKey(cities[0])
-  )
-    return savedPlaceKey(text.slice(0, cut));
+  if (cities.length === 1)
+    for (let cut = text.lastIndexOf(","); cut > 0; ) {
+      if (placeKey(text.slice(cut + 1)) === placeKey(cities[0]))
+        return savedPlaceKey(text.slice(0, cut));
+      cut = text.lastIndexOf(",", cut - 1);
+    }
   return savedPlaceKey(text, cities);
 }
 
@@ -251,9 +250,10 @@ function pairUnique(
   pins: readonly Draft[],
   joins: (name: Draft, pin: Draft) => boolean,
   paired: Map<Draft, Draft>,
+  refused: Set<Draft>,
   loose: boolean,
 ): void {
-  const taken = new Set(paired.values());
+  const taken = new Set([...paired.values(), ...refused]);
   const options = names
     .filter((name) => !paired.has(name))
     .map((name) => ({
@@ -264,13 +264,16 @@ function pairUnique(
     const open = option.pins.filter((pin) => !taken.has(pin));
     const pin = loose && option.pins.length > 1 ? undefined : open[0];
     if (!pin) continue;
-    const rival = options.some(
+    const contenders = options.filter((other) => other.pins.includes(pin));
+    const rival = contenders.some(
       (other) =>
-        other.name !== option.name &&
-        other.pins.includes(pin) &&
-        !sameName(other.name, option.name),
+        other.name !== option.name && !sameName(other.name, option.name),
     );
-    if (rival) continue;
+    const named = new Set(
+      contenders.flatMap((other) => [...other.name.named.keys()]),
+    );
+    if (named.size > 1) refused.add(pin);
+    if (rival || named.size > 1) continue;
     paired.set(option.name, pin);
     taken.add(pin);
   }
@@ -284,12 +287,14 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
     .map((text, index) => draftOf(text, { kind: "name", index }, cities))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const paired = new Map<Draft, Draft>();
-  pairUnique(names, pins, sameName, paired, false);
+  const refused = new Set<Draft>();
+  pairUnique(names, pins, sameName, paired, refused, false);
   pairUnique(
     names,
     pins,
     (name, pin) => fits(pin.named, name.named) && namesDraft(pin, name, cities),
     paired,
+    refused,
     true,
   );
   const drafts: Draft[] = [];
@@ -423,9 +428,11 @@ function exclusion(
   cities: readonly string[],
 ): ExclusionReason | undefined {
   if (occurrence.hidden) return "removed";
-  const names = [occurrence.name, ...(occurrence.aliases ?? [])].map(
-    (text) => splitSavedPlace(text).name,
-  );
+  const names = [
+    occurrence.name,
+    ...(occurrence.aliases ?? []),
+    ...(occurrence.pinName ? [occurrence.pinName] : []),
+  ].map((text) => splitSavedPlace(text).name);
   if (names.some((name) => isStreetAddress(name) || HOUSE_NUMBER.test(name)))
     return "address";
   if (names.some(isGenericPlaceName)) return "generic";

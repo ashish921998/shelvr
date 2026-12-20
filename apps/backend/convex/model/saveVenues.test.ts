@@ -230,6 +230,51 @@ describe("saveOccurrences", () => {
       ]);
   });
 
+  it("reads a city suffix that holds a comma in any spelling", () => {
+    const item = save({
+      cities: ["Washington, D.C."],
+      places: ["Tigre, Washington, DC"],
+      placePins: [pin("Tigre", 38.9, -77.03, { city: "Washington, D.C." })],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => row.sources)).toEqual([
+      [
+        { kind: "name", index: 0 },
+        { kind: "pin", index: 0 },
+      ],
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("leaves a pin unpaired when the names that fit it name two cities", () => {
+    const item = save({
+      cities: ["London", "East London"],
+      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
+      placePins: [
+        pin("Tigre East London", 51.5, -0.05, { appleId: "apple-tigre" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    const withPin = occurrences.filter((row) => row.point);
+    expect(withPin.map(({ city, sources }) => ({ city, sources }))).toEqual([
+      { city: undefined, sources: [{ kind: "pin", index: 0 }] },
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("excludes an address that only the pin's name spells", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["(12 Main Street)"],
+      placePins: [
+        pin("12 Main Street", 38.71, -9.14, { appleId: "apple-street" }),
+      ],
+    });
+    expect(resolveAll(item, { "apple-street": [catalogRow("a")] })).toEqual([
+      { status: "excluded", reason: "address" },
+    ]);
+  });
+
   it("keeps the pin's own name beside the save's wording", () => {
     const item = save({
       cities: ["Lisbon"],
