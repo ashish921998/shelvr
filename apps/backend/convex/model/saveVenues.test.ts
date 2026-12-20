@@ -275,6 +275,40 @@ describe("saveOccurrences", () => {
     ]);
   });
 
+  it("excludes a same-key pin spelled like an address", () => {
+    const item = save({
+      cities: ["New York"],
+      places: ["Studio54"],
+      placePins: [pin("Studio 54", 40.76, -73.98, { appleId: "apple-studio" })],
+    });
+    expect(
+      resolveAll(item, {
+        "apple-studio": [
+          catalogRow("a", { city: "New York", lat: 40.76, lng: -73.98 }),
+        ],
+      }),
+    ).toEqual([{ status: "excluded", reason: "address" }]);
+  });
+
+  it("reads a whole comma city suffix in a label when a save lists two spellings", () => {
+    const item = save({
+      cities: ["Washington DC", "Washington, D.C"],
+      placePins: [
+        pin("Tigre, Washington, D.C", 40.71, -74.0, {
+          city: "New York",
+          appleId: "apple-tigre",
+        }),
+      ],
+    });
+    expect(
+      resolveAll(item, {
+        "apple-tigre": [
+          catalogRow("a", { city: "New York", lat: 40.71, lng: -74.0 }),
+        ],
+      }),
+    ).toEqual([{ status: "ambiguous", reason: "city_conflict" }]);
+  });
+
   it("keeps the pin's own name beside the save's wording", () => {
     const item = save({
       cities: ["Lisbon"],

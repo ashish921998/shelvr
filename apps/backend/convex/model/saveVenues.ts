@@ -126,12 +126,19 @@ type Draft = {
 function labelCities(label: string, cities: readonly string[]): Named {
   const { area } = splitSavedPlace(label);
   const areaKeys = new Set(area.split(",").map(placeKey).filter(Boolean));
+  const suffixKeys = new Set(
+    label
+      .split(",")
+      .map((_, at, parts) => placeKey(parts.slice(at + 1).join(",")))
+      .filter(Boolean),
+  );
   return new Map(
     cities
       .filter(
         (city) =>
           withoutCitySuffix(label, city) !== null ||
-          areaKeys.has(placeKey(city)),
+          areaKeys.has(placeKey(city)) ||
+          suffixKeys.has(placeKey(city)),
       )
       .map((city) => [placeKey(city), city]),
   );
