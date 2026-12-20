@@ -70,6 +70,27 @@ describe("saveVenuePreview readiness", () => {
     });
   });
 
+  it("names a wrong-owner row the same way in both passes when its owner is deleting", async () => {
+    const backend = newConvexTest();
+    await backend.run(async (ctx) => {
+      const ana = await ctx.db.insert("users", {});
+      const bea = await ctx.db.insert("users", {});
+      await insertSave(ctx, placeSave(ana));
+      for (const row of await ctx.db.query("savePlaces").collect())
+        await ctx.db.patch(row._id, { userId: bea });
+      await ctx.db.patch(ana, { deleting: true });
+    });
+    const report = await backend.action(internal.saveVenuePreview.preview, {});
+    expect(report.saves.projectionOwnerMismatch).toBe(1);
+    expect(report.saves.projectionWithoutLiveOwner).toBe(0);
+    expect(report.projection.projectionOwnerMismatch).toBe(1);
+    expect(report.projection.projectionWithoutLiveOwner).toBe(0);
+    expect(report.readiness.blocking).toEqual([
+      "saves.projectionOwnerMismatch",
+      "projection.projectionOwnerMismatch",
+    ]);
+  });
+
   it("counts a deleting owner's document against the read budget", async () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {

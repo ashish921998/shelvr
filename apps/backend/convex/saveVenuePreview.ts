@@ -56,7 +56,12 @@ async function previewSave(
   live: boolean,
   catalog: ReturnType<typeof catalogLookup>,
 ): Promise<void> {
-  noteProjection(tally.counts, item, live, await projectionRows(ctx, item._id));
+  await noteProjection(
+    tally.counts,
+    item,
+    live,
+    await projectionRows(ctx, item._id),
+  );
   if (!noteSave(tally, item, live)) return;
   const { removals, truncated } = await saveRemovals(ctx, item);
   if (truncated) bump(tally.counts, "removalsTruncated");
@@ -138,8 +143,7 @@ export const previewProjectionPage = internalQuery({
     const live = ownerLiveness(ctx);
     for (const row of page) {
       const item = await ctx.db.get(row.itemId);
-      const owned = item?.status === "ready" && item.userId === row.userId;
-      noteProjectionRow(counts, row, item, !owned || (await live(row.userId)));
+      await noteProjectionRow(counts, row, item, live);
       if (await overBudget(ctx)) return OVER_BUDGET;
     }
     return { kind: "page" as const, counts, isDone, continueCursor };

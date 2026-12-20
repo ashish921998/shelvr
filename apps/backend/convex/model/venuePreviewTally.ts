@@ -138,34 +138,49 @@ export function noteSave(
   return true;
 }
 
-export function noteProjection(
+type ProjectionIssue =
+  | "projectionForNonReady"
+  | "projectionOwnerMismatch"
+  | "projectionWithoutLiveOwner";
+
+async function projectionIssue(
+  row: Doc<"savePlaces">,
+  item: Doc<"items">,
+  ownerIsLive: () => boolean | Promise<boolean>,
+): Promise<ProjectionIssue | undefined> {
+  if (item.status !== "ready") return "projectionForNonReady";
+  if (row.userId !== item.userId) return "projectionOwnerMismatch";
+  if (!(await ownerIsLive())) return "projectionWithoutLiveOwner";
+  return undefined;
+}
+
+export async function noteProjection(
   counts: Counts<"saves">,
   item: Doc<"items">,
   live: boolean,
   rows: readonly Doc<"savePlaces">[],
-): void {
+): Promise<void> {
   if (rows.length > 1) bump(counts, "projectionDuplicate");
   const [row] = rows;
-  const eligible = item.status === "ready" && live;
   if (row === undefined) {
-    if (eligible) bump(counts, "projectionMissing");
-  } else if (item.status !== "ready") bump(counts, "projectionForNonReady");
-  else if (!live) bump(counts, "projectionWithoutLiveOwner");
-  else if (row.userId !== item.userId) bump(counts, "projectionOwnerMismatch");
+    if (item.status === "ready" && live) bump(counts, "projectionMissing");
+    return;
+  }
+  const issue = await projectionIssue(row, item, () => live);
+  if (issue !== undefined) bump(counts, issue);
   else if (!savePlaceMatches(row, item)) bump(counts, "projectionStale");
 }
 
-export function noteProjectionRow(
+export async function noteProjectionRow(
   counts: Counts<"projection">,
   row: Doc<"savePlaces">,
   item: Doc<"items"> | null,
-  live: boolean,
-): void {
+  ownerIsLive: (userId: string) => Promise<boolean>,
+): Promise<void> {
   bump(counts, "projectionRows");
-  if (item === null) bump(counts, "projectionOrphans");
-  else if (item.status !== "ready") bump(counts, "projectionForNonReady");
-  else if (item.userId !== row.userId) bump(counts, "projectionOwnerMismatch");
-  else if (!live) bump(counts, "projectionWithoutLiveOwner");
+  if (item === null) return bump(counts, "projectionOrphans");
+  const issue = await projectionIssue(row, item, () => ownerIsLive(row.userId));
+  if (issue !== undefined) bump(counts, issue);
 }
 
 function noteResolution(counts: Counts<"saves">, resolution: Resolution) {
