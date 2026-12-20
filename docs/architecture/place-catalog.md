@@ -1118,8 +1118,11 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
 1. The same provider ref: it is that venue.
 2. Another provider ref the record carries, such as an Overture record's Apple or Foursquare id:
    that venue, if the name and point agree.
-3. One candidate within 50 m by `by_city_id_and_type` and the geospatial index (the geospatial
-   index alone when the record has no `cityId`) whose folded name matches, with no contradicting ref: the same venue, recorded as `checked_search`.
+3. One candidate within 50 m whose folded name matches, found through `search_folded_name` with the
+   record's folded name, filtered by `cityId` when the record has one and unfiltered otherwise, and
+   never by `status`, so `catalog` rows are candidates too (the geospatial index holds only
+   Discover-visible rows and cannot be used here). The search returns rows by name; the 50 m test is
+   applied to each, with no contradicting ref: the same venue, recorded as `checked_search`.
 4. Otherwise it is new. When more than one candidate fits, or a name matches beyond 50 m, it
    becomes a `placeMatchReviews` row and no link is made.
 
@@ -1304,7 +1307,10 @@ mark changes nothing and dates nothing; `setSharedListPlaceWent` calls `stampLis
 `went` is unchanged, so the check is on the flip, not the call. The writer passes the changed branch
 keys to the reconciler, because `addListSpot` adds no spot when the spot is already on the row: at
 most `shareClaim` records the second list in that stamp's `alsoListPlaceIds`, which is the same
-branch and gets no key of its own. Such a mark also dates an existing link that has no
+branch and gets no key of its own. When the first list's claim goes, `withoutClaim` promotes the next
+claim to `listPlaceId`. That is still the same branch, so the reconciler patches the link's key from
+`list:<old>` to `list:<new>` and keeps its date and resolution; it never deletes the link and inserts
+an undated one. Such a mark also dates an existing link that has no
 date, and leaves a link that has one as it is, so a retry never moves a known date. Otherwise it stays unset: a branch from `markVisitedBefore` (a past visit with no date), a
 branch that appears because the person edited the save's pins, and every link the Phase 7 backfill
 writes, because a row's stored date cannot be pinned to one branch. Taking a branch back deletes its
@@ -2047,8 +2053,13 @@ XL more than a month or several PRs that each need a store build.
   triaged.
 - **Measuring coverage before any link exists:** links arrive only in Phase 5, so the 95% is
   measured by an internal, read-only audit in the style of the Phase 1 preview. It reads `savePlaces`
-  in pages with each save and its removals, as the preview does, keeps the pins whose city, country
-  and point resolve to that `cityId` by the lookup in [Cities](#cities), takes each distinct Apple id (`excluded` occurrences left out, using
+  in pages with each save and its removals, as the preview does, keeps the pins that belong to the
+  audited city: a pin stores a point and an optional city name but no country (`placePinsValidator`),
+  so the audit takes the country from the audited city's own `countryCode` and applies the tests of
+  the lookup in [Cities](#cities) directly: it keeps a pin only when its point is within 50 km of
+  that city's centre and its city name folds to one of the city's `cityNames`. Pins within 50 km
+  whose city name is missing or names another place are reported apart, so they never enter the
+  denominator. Of the pins kept, it takes each distinct Apple id (`excluded` occurrences left out, using
   `saveOccurrences`), and asks whether a catalog row holds it as a ref, or would by the matcher's
   rules if the ref were written; it writes nothing and reports counts only. Denominator: distinct
   saved venues with an Apple id in the city. Numerator: those with exactly one catalog row. Venues
