@@ -346,10 +346,15 @@ placeMatchReviews: defineTable({
     v.literal("provider_conflict"), // a ref already belongs to another place
     v.literal("possible_duplicate"),
     v.literal("value_conflict"), // two different sources of equal rank disagree
+    v.literal("incomplete_candidates"), // a matcher search hit its cap, so the list is partial
+    v.literal("unknown_city"), // the city lookup could not place the record
   ),
-  placeIds: v.array(v.id("places")), // at most 5
-  provider: v.optional(providerValidator),
+  placeIds: v.array(v.id("places")), // at most 5; for incomplete_candidates, the first 5 found
+  provider: v.optional(providerValidator), // with ref: the import record in question
   ref: v.optional(v.string()),
+  searchName: v.optional(v.string()), // the import record's folded name
+  lat: v.optional(v.number()), // the import record's point
+  lng: v.optional(v.number()),
   field: v.optional(v.string()),
   status: v.union(v.literal("open"), v.literal("resolved"), v.literal("dismissed")),
   createdAt: v.number(),
@@ -1124,9 +1129,12 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    and rows the city lookup could not place, have none; a record without one searches unfiltered.
    Both searches feed one candidate list. Each search takes at most 100 rows, well inside Convex's
    1,024-result scan cap; a search that returns 100 means the list may be incomplete (a common
-   name), so the record goes to `placeMatchReviews` and no identity is decided from it. A row with
-   `mergedInto` is replaced by the place it points to, and candidates are counted by distinct
-   surviving place, so a merged duplicate and its target are one candidate. With no `status` filter, `catalog` rows are candidates too
+   name), so the record becomes an `incomplete_candidates` review (its provider, ref, folded name
+   and point, and the first 5 rows found) and no identity is decided from it. Each returned row is
+   tested first on its own folded name, its own point and its refs; only a row that passes is then
+   replaced by the place its `mergedInto` points to, and candidates are counted by distinct
+   surviving place. So a merged row still matches by its own name, and a merged duplicate and its
+   target are one candidate. With no `status` filter, `catalog` rows are candidates too
    (the geospatial index holds only Discover-visible rows and cannot be used here). The search returns rows by name; the 50 m test is
    applied to each, with no contradicting ref: the same venue, recorded as `checked_search`.
 4. Otherwise it is new. When more than one candidate fits, or a name matches beyond 50 m, it
@@ -1253,8 +1261,8 @@ or a save's pin gives them:
    seeded, with or without a region on file.
 4. One confirmed candidate: that city. Several with a point: keep the one whose centre is nearest
    it. Several with no point (two cities that share a name and a region), a tie, or none confirmed:
-   the place gets no `cityId`, which is unknown, not wrong (rule 8), and the
-   import's review queue lists it.
+   the place gets no `cityId`, which is unknown, not wrong (rule 8). An import writes an
+   `unknown_city` review naming the place it stored; a save's pin is simply left without one.
 5. No row: no `cityId`. A new `cities` row is added by an editor or a reviewed seed, never by an
    import or a save, the same way a save never adds a `places` row.
 
