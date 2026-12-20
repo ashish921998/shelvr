@@ -48,6 +48,7 @@ export type Occurrence = {
   cuisine?: Cuisine;
   corrected: boolean;
   hidden: boolean;
+  cityConflict?: true;
   sources: SourceRef[];
 };
 
@@ -96,39 +97,52 @@ function openMapsIntents(save: VenueSave): { value: string; index: number }[] {
   );
 }
 
-function cityFromLabel(
-  label: string,
+function resolvedCity(
+  named: Named,
   cities: readonly string[],
 ): string | undefined {
+  if (named.size === 1) return [...named.values()][0];
+  if (named.size === 0 && cities.length === 1) return cities[0];
+  return undefined;
+}
+
+type Named = Map<string, string>;
+
+type Draft = {
+  base: string;
+  name: string;
+  pin?: Pin;
+  named: Named;
+  sources: SourceRef[];
+};
+
+function labelCities(label: string, cities: readonly string[]): Named {
   const { area } = splitSavedPlace(label);
   const areaKeys = new Set(area.split(",").map(cityKey).filter(Boolean));
-  const named = cities.filter(
-    (city) =>
-      withoutCitySuffix(label, city) !== null || areaKeys.has(cityKey(city)),
+  return new Map(
+    cities
+      .filter(
+        (city) =>
+          withoutCitySuffix(label, city) !== null ||
+          areaKeys.has(cityKey(city)),
+      )
+      .map((city) => [cityKey(city), city]),
   );
-  return named.length === 1 ? named[0] : undefined;
 }
 
-function resolvedCity(
-  labels: readonly string[],
-  pin: Pin | undefined,
-  cities: readonly string[],
-): string | undefined {
-  if (pin?.city) return tidyCity(pin.city);
-  if (cities.length === 1) return cities[0];
-  const named = new Set(
-    labels.flatMap((label) => cityFromLabel(label, cities) ?? []),
-  );
-  return named.size === 1 ? [...named][0] : undefined;
+function pinCities(pin: Pin, cities: readonly string[]): Named {
+  const named = labelCities(pin.name, cities);
+  if (pin.city) named.set(cityKey(pin.city), tidyCity(pin.city));
+  return named;
 }
 
-function sourceLabel(save: VenueSave, source: SourceRef): string {
-  if (source.kind === "name") return (save.places ?? [])[source.index];
-  if (source.kind === "pin") return (save.placePins ?? [])[source.index].name;
-  return (save.intents ?? [])[source.index].value;
+function fits(a: Named, b: Named): boolean {
+  return new Set([...a.keys(), ...b.keys()]).size <= 1;
 }
 
-type Draft = { base: string; name: string; pin?: Pin; sources: SourceRef[] };
+function joined(a: Named, b: Named): Named {
+  return new Map([...a, ...b]);
+}
 
 function baseKey(name: string, cities: readonly string[]): string {
   return savedPlaceKey(name, cities);
@@ -160,8 +174,13 @@ function loosePin(
 ): number {
   const label = parseLabel(name, cities);
   if (label.key === "") return -1;
+  const named = labelCities(name, cities);
   const matches = pins.flatMap((pin, at) =>
-    !taken[at] && sameVenue(label, pin, cities) ? [at] : [],
+    !taken[at] &&
+    sameVenue(label, pin, cities) &&
+    fits(named, pinCities(pin, cities))
+      ? [at]
+      : [],
   );
   return matches.length === 1 ? matches[0] : -1;
 }
@@ -173,8 +192,11 @@ function looseDraft(
 ): Draft | undefined {
   const label = parseLabel(value, cities);
   if (label.key === "") return undefined;
-  const matches = drafts.filter((draft) =>
-    sameVenue(label, { name: draft.name, city: draft.pin?.city }, cities),
+  const named = labelCities(value, cities);
+  const matches = drafts.filter(
+    (draft) =>
+      fits(draft.named, named) &&
+      sameVenue(label, { name: draft.name, city: draft.pin?.city }, cities),
   );
   return matches.length === 1 ? matches[0] : undefined;
 }
@@ -197,42 +219,45 @@ export function unpairedNamesWithPin(
 function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
   const pins = save.placePins ?? [];
   const pinKeys = pins.map((pin) => baseKey(pin.name, cities));
+  const pinNamed = pins.map((pin) => pinCities(pin, cities));
   const pinTaken = pins.map(() => false);
   const drafts: Draft[] = [];
-  const firstWithKey = (key: string) =>
-    key === "" ? undefined : drafts.find((draft) => draft.base === key);
+  const firstWithKey = (key: string, named: Named) =>
+    key === ""
+      ? undefined
+      : drafts.find((draft) => draft.base === key && fits(draft.named, named));
+  const attach = (draft: Draft, source: SourceRef, named: Named) => {
+    draft.sources.push(source);
+    draft.named = joined(draft.named, named);
+  };
 
   (save.places ?? []).forEach((name, index) => {
     const key = baseKey(name, cities);
+    const named = labelCities(name, cities);
     const source: SourceRef = { kind: "name", index };
-    const pinIndex =
+    const exact =
       key === ""
         ? -1
-        : pinKeys.findIndex((pinKey, at) => !pinTaken[at] && pinKey === key);
+        : pinKeys.findIndex(
+            (pinKey, at) =>
+              !pinTaken[at] && pinKey === key && fits(named, pinNamed[at]),
+          );
+    const pinIndex =
+      exact >= 0 ? exact : loosePin(name, pins, pinTaken, cities);
     if (pinIndex >= 0) {
       pinTaken[pinIndex] = true;
       drafts.push({
         base: key,
         name,
         pin: pins[pinIndex],
+        named: joined(named, pinNamed[pinIndex]),
         sources: [source, { kind: "pin", index: pinIndex }],
       });
       return;
     }
-    const loose = loosePin(name, pins, pinTaken, cities);
-    if (loose >= 0) {
-      pinTaken[loose] = true;
-      drafts.push({
-        base: key,
-        name,
-        pin: pins[loose],
-        sources: [source, { kind: "pin", index: loose }],
-      });
-      return;
-    }
-    const earlier = firstWithKey(key);
-    if (earlier) earlier.sources.push(source);
-    else drafts.push({ base: key, name, sources: [source] });
+    const earlier = firstWithKey(key, named);
+    if (earlier) attach(earlier, source, named);
+    else drafts.push({ base: key, name, named, sources: [source] });
   });
 
   pins.forEach((pin, index) => {
@@ -241,16 +266,19 @@ function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
       base: pinKeys[index],
       name: pin.name,
       pin,
+      named: pinNamed[index],
       sources: [{ kind: "pin", index }],
     });
   });
 
   for (const { value, index } of openMapsIntents(save)) {
     const key = baseKey(value, cities);
+    const named = labelCities(value, cities);
     const source: SourceRef = { kind: "intent", index };
-    const earlier = firstWithKey(key) ?? looseDraft(value, drafts, cities);
-    if (earlier) earlier.sources.push(source);
-    else drafts.push({ base: key, name: value, sources: [source] });
+    const earlier =
+      firstWithKey(key, named) ?? looseDraft(value, drafts, cities);
+    if (earlier) attach(earlier, source, named);
+    else drafts.push({ base: key, name: value, named, sources: [source] });
   }
   return drafts;
 }
@@ -296,11 +324,7 @@ export function saveOccurrences(
   return drafts.map((draft, order) => {
     const { pin } = draft;
     const pinRef = draft.sources.find((source) => source.kind === "pin");
-    const city = resolvedCity(
-      draft.sources.map((source) => sourceLabel(save, source)),
-      pin,
-      cities,
-    );
+    const city = resolvedCity(draft.named, cities);
     const cuisine = pin?.cuisine ?? cuisines.get(draft.base);
     return {
       key: keys[order],
@@ -313,6 +337,7 @@ export function saveOccurrences(
       ...(cuisine ? { cuisine } : {}),
       corrected: save.placesEdited === true,
       hidden: pinRef ? isHidden(pinRef) : draft.sources.every(isHidden),
+      ...(draft.named.size > 1 ? { cityConflict: true as const } : {}),
       sources: draft.sources,
     };
   });
@@ -386,6 +411,8 @@ export function resolveOccurrence(
     return point ? { status: "missing_id" } : { status: "name_only" };
   if (context.conflicts.has(appleId))
     return { status: "ambiguous", reason: "save_conflict" };
+  if (occurrence.cityConflict)
+    return { status: "ambiguous", reason: "city_conflict" };
   if (context.catalog.length > 1)
     return { status: "ambiguous", reason: "catalog_duplicate" };
   const [row] = context.catalog;

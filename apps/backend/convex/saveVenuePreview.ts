@@ -25,6 +25,7 @@ const MAX_PAGE = 100;
 const PAGE_BYTES = 4 * 1024 * 1024;
 const MAX_REMOVALS = 200;
 const DEFAULT_MAX_PAGES = 2000;
+const ITEM_READS_PER_PAGE = 10;
 const MIN_CITY_SAVES = 5;
 
 const countsValidator = v.record(v.string(), v.number());
@@ -46,9 +47,13 @@ function pageSizeOf(pageSize: number | undefined): number {
   return size;
 }
 
-function paging(cursor: string | null, pageSize: number | undefined) {
+function paging(
+  cursor: string | null,
+  pageSize: number | undefined,
+  limit = MAX_PAGE,
+) {
   return {
-    numItems: pageSizeOf(pageSize),
+    numItems: Math.min(pageSizeOf(pageSize), limit),
     cursor,
     maximumBytesRead: PAGE_BYTES,
   };
@@ -176,6 +181,8 @@ type Tallies = {
   maxPins: number;
   appleIds: Map<string, AppleIdTally>;
   cities: Map<string, CityTally>;
+  owners: Set<string>;
+  eligibleOwners: Set<string>;
 };
 
 function tallyOccurrences(
@@ -243,6 +250,8 @@ async function previewSave(
   if (item.status === "ready" && !live)
     bump(counts, "readySavesWithoutLiveOwner");
   const eligible = item.status === "ready" && live;
+  if (live) tallies.owners.add(item.userId);
+  if (eligible) tallies.eligibleOwners.add(item.userId);
   await projectionCheck(ctx, counts, item, eligible);
   if (!eligible) return;
   bump(counts, "eligibleSaves");
@@ -279,6 +288,8 @@ export const previewSavesPage = internalQuery({
     maxPins: v.number(),
     appleIds: v.array(appleIdValidator),
     cities: v.array(cityValidator),
+    owners: v.array(v.string()),
+    eligibleOwners: v.array(v.string()),
     isDone: v.boolean(),
     continueCursor: v.string(),
   }),
@@ -292,6 +303,8 @@ export const previewSavesPage = internalQuery({
       maxPins: 0,
       appleIds: new Map(),
       cities: new Map(),
+      owners: new Set(),
+      eligibleOwners: new Set(),
     };
     const owners = new Map<string, boolean>();
     const catalog = new Map<string, CatalogRow[]>();
@@ -303,6 +316,8 @@ export const previewSavesPage = internalQuery({
       maxPins: tallies.maxPins,
       appleIds: [...tallies.appleIds.values()],
       cities: [...tallies.cities.values()],
+      owners: [...tallies.owners],
+      eligibleOwners: [...tallies.eligibleOwners],
       isDone,
       continueCursor,
     };
@@ -323,23 +338,7 @@ export const previewUsersPage = internalQuery({
     const counts: Counts = {};
     for (const user of page) {
       bump(counts, "users");
-      if (user.deleting === true) {
-        bump(counts, "deletingUsers");
-        continue;
-      }
-      const any = await ctx.db
-        .query("items")
-        .withIndex("by_user", (q) => q.eq("userId", user._id))
-        .first();
-      if (any === null) continue;
-      bump(counts, "usersWithSaves");
-      const ready = await ctx.db
-        .query("items")
-        .withIndex("by_user_and_status", (q) =>
-          q.eq("userId", user._id).eq("status", "ready"),
-        )
-        .first();
-      if (ready !== null) bump(counts, "usersWithEligibleSaves");
+      if (user.deleting === true) bump(counts, "deletingUsers");
     }
     return { counts, isDone, continueCursor };
   },
@@ -355,7 +354,7 @@ export const previewProjectionPage = internalQuery({
   handler: async (ctx, args) => {
     const { page, isDone, continueCursor } = await ctx.db
       .query("savePlaces")
-      .paginate(paging(args.cursor, args.pageSize));
+      .paginate(paging(args.cursor, args.pageSize, ITEM_READS_PER_PAGE));
     const counts: Counts = {};
     for (const row of page) {
       bump(counts, "projectionRows");
@@ -456,6 +455,8 @@ export const preview = internalAction({
     let pages = 0;
     let complete = true;
     const users: Counts = {};
+    const owners = new Set<string>();
+    const eligibleOwners = new Set<string>();
     const saves: Counts = {};
     const projection: Counts = {};
     const appleIds = new Map<string, AppleIdTally>();
@@ -500,6 +501,8 @@ export const preview = internalAction({
         names = Math.max(names, page.maxNames);
         pins = Math.max(pins, page.maxPins);
         for (const id of page.appleIds) mergeById(appleIds, id.appleId, id);
+        for (const id of page.owners) owners.add(id);
+        for (const id of page.eligibleOwners) eligibleOwners.add(id);
         for (const city of page.cities) {
           const seen = cities.get(city.city);
           if (seen === undefined) cities.set(city.city, { ...city });
@@ -519,6 +522,9 @@ export const preview = internalAction({
         }),
       (page) => addCounts(projection, page.counts),
     );
+    if (owners.size > 0) users.usersWithSaves = owners.size;
+    if (eligibleOwners.size > 0)
+      users.usersWithEligibleSaves = eligibleOwners.size;
 
     const report: PreviewReport = {
       complete,

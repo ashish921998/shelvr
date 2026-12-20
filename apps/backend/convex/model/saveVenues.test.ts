@@ -436,6 +436,69 @@ describe("saveOccurrences", () => {
     expectNothingLost(fromLabel, labelled);
   });
 
+  it("never pairs an exact name with a pin whose city it contradicts", () => {
+    const item = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Tigre, Lisbon"],
+      placePins: [
+        pin("Tigre, Lisbon", 41.15, -8.61, {
+          city: "Porto",
+          appleId: "apple-tigre",
+        }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(
+      occurrences.map((row) => [row.appleId, row.city, row.cityConflict]),
+    ).toEqual([
+      [undefined, "Lisbon", undefined],
+      ["apple-tigre", undefined, true],
+    ]);
+    expect(
+      resolveAll(item, {
+        "apple-tigre": [
+          catalogRow("place-tigre", { city: "Porto", lat: 41.15, lng: -8.61 }),
+        ],
+      })[1],
+    ).toEqual({ status: "ambiguous", reason: "city_conflict" });
+    expectNothingLost(item, occurrences);
+  });
+
+  it("keeps a map label for another city off a place its pin already places", () => {
+    const item = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Tigre"],
+      placePins: [
+        pin("Tigre, Lisbon", 38.71, -9.13, { appleId: "apple-tigre" }),
+      ],
+      intents: [{ kind: "open_maps", label: "Map", value: "Tigre, Porto" }],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.name, row.city])).toEqual([
+      ["Tigre", "Lisbon"],
+      ["Tigre, Porto", "Porto"],
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("flags a label that names two save cities instead of picking one", () => {
+    const item = save({
+      cities: ["Paris", "Lyon"],
+      places: ["Cafe X, Paris"],
+      intents: [
+        { kind: "open_maps", label: "Map", value: "Cafe X, Paris, Lyon" },
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(
+      occurrences.map((row) => [row.name, row.city, row.cityConflict]),
+    ).toEqual([
+      ["Cafe X, Paris", "Paris", undefined],
+      ["Cafe X, Paris, Lyon", undefined, true],
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],
