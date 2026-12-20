@@ -321,6 +321,32 @@ describe("saveVenuePreview.preview", () => {
     });
   });
 
+  it("says the answer is partial when a save has more removals than it reads", async () => {
+    const backend = newConvexTest();
+    await backend.run(async (ctx) => {
+      const ana = await ctx.db.insert("users", {});
+      await insertSave(
+        ctx,
+        placeSave(ana, {
+          cities: ["Lisbon"],
+          places: ["Taberna Moderna"],
+          placePins: [TABERNA],
+        }),
+      );
+      for (let index = 0; index < 201; index++)
+        await ctx.db.insert("placeRemovals", {
+          userId: ana,
+          name: `Removed ${index}`,
+          city: "Lisbon",
+          lat: 38.7,
+          lng: -9.1,
+        });
+    });
+    const report = await backend.action(internal.saveVenuePreview.preview, {});
+    expect(report.saves.removalsTruncated).toBe(1);
+    expect(report.complete).toBe(false);
+  });
+
   it("hides cities with too few saves from the coverage table", async () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {

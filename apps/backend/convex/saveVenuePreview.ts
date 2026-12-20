@@ -522,6 +522,7 @@ export const preview = internalAction({
         }),
       (page) => addCounts(projection, page.counts),
     );
+    if ((saves.removalsTruncated ?? 0) > 0) complete = false;
     if (owners.size > 0) users.usersWithSaves = owners.size;
     if (eligibleOwners.size > 0)
       users.usersWithEligibleSaves = eligibleOwners.size;
