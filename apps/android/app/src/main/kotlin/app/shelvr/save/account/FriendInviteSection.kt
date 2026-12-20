@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -151,7 +153,7 @@ private fun RedeemSheet(client: ConvexClientWithAuth<String>, request: RedeemReq
             request.reset()
             close()
         },
-        modifier = Modifier.testTag("redeem_sheet"),
+        modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("redeem_sheet"),
     ) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.friendInvite_redeemTitle), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -197,7 +199,7 @@ private fun InviteSheet(client: ConvexClientWithAuth<String>, invite: InviteStat
         }
     }
     LaunchedEffect(Unit) { if (invite.code == null) create() }
-    ModalBottomSheet(onDismissRequest = close, modifier = Modifier.testTag("invite_sheet")) {
+    ModalBottomSheet(onDismissRequest = close, modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("invite_sheet")) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.friendInvite_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(stringResource(R.string.friendInvite_body))
