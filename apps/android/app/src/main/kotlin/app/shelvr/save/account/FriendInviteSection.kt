@@ -131,7 +131,7 @@ internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: Str
     }
     when (sheet) {
         InviteSheetKind.SHARE -> InviteSheet(client, invite) { sheet = null }
-        InviteSheetKind.REDEEM -> RedeemSheet(client, viewModel(key = "redeem")) { sheet = null }
+        InviteSheetKind.REDEEM -> RedeemSheet(client, viewModel(key = "redeem:$account")) { sheet = null }
         null -> Unit
     }
 }
