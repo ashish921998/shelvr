@@ -252,14 +252,15 @@ export function unpairedNamesWithPin(
     (save.placePins ?? []).map((pin) => venueKey(pin.name)),
   );
   return occurrences
-    .filter(
-      (occurrence) =>
-        !occurrence.point && pinKeys.has(venueKey(occurrence.name)),
-    )
+    .filter((occurrence) => !occurrence.point)
     .reduce(
       (count, occurrence) =>
         count +
-        occurrence.sources.filter((source) => source.kind === "name").length,
+        occurrence.sources.filter(
+          (source) =>
+            source.kind === "name" &&
+            pinKeys.has(venueKey((save.places ?? [])[source.index])),
+        ).length,
       0,
     );
 }

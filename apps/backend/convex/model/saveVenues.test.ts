@@ -1024,6 +1024,17 @@ describe("contested pins", () => {
     for (const item of [repeated, spelled])
       expect(unpairedNamesWithPin(item, saveOccurrences(item))).toBe(2);
   });
+
+  it("counts an unpaired name by its own key, not the occurrence's wording", () => {
+    const item = save({
+      cities: ["Porto"],
+      places: ["Tigre Alfama", "Tigre, Alfama"],
+      placePins: [pin("Tigre", 41.15, -8.61, { city: "Porto" })],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.filter((row) => !row.point)).toHaveLength(1);
+    expect(unpairedNamesWithPin(item, occurrences)).toBe(1);
+  });
 });
 
 describe("resolveOccurrence", () => {
