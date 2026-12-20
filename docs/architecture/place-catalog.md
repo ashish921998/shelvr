@@ -1408,6 +1408,14 @@ functions whose returns allow a missing point, and moves the clients to them. Th
 leave out a point-free row, so an old build stops showing it; that visible change is part of
 decision 1 under "Decisions needed".
 
+The expand step also changes every comparison that uses a point to tell two places apart. Today
+`sameStops` in `savedDatePlans.ts` treats two stops as one when their points match and their Apple
+ids, or else their names, match. Two same-named stops with no Apple id and no point would then look
+equal, and moving a plan onto another plan's date could delete it as a duplicate. With no point, two
+stops are equal only when both carry the same Apple id or open-data ref; when that is unknown they
+are different, so a plan is never removed as a duplicate on a guess. Stops that keep a point are
+compared as today.
+
 Every point stored today came from a provider, so the pass treats all of them alike and needs no
 rule to tell them apart: a pin has no origin field and `appleId` is optional, but no point was set
 by a person. Most come from Apple: the automatic lookups, and a correction, which searches Apple
