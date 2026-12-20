@@ -2055,12 +2055,14 @@ XL more than a month or several PRs that each need a store build.
   measured by an internal, read-only audit in the style of the Phase 1 preview. It reads `savePlaces`
   in pages with each save and its removals, as the preview does, keeps the pins that belong to the
   audited city: a pin stores a point and an optional city name but no country (`placePinsValidator`),
-  so the audit runs the whole lookup in [Cities](#cities) on each pin, with the pin's city name and
-  point and the audited city's own `countryCode`, and keeps the pin only when it resolves to the
-  audited `cityId`. Two nearby towns that share a spelling therefore never both claim one pin: the
-  lookup picks the nearer centre or leaves a tie unresolved. Pins within 50 km of the audited
-  city's centre that resolve to another city, or to none (no city name, or a tie), are reported
-  apart, so they never enter the denominator. Of the pins kept, it takes each distinct Apple id (`excluded` occurrences left out, using
+  so the audit runs the whole lookup in [Cities](#cities) on each pin, with its city name and point,
+  over every country: it reads `cityNames` by the folded name alone, as Phase 9's planner lookup
+  does, so a same-named city across a border is a candidate too. The pin is kept only when the
+  lookup resolves it to the audited `cityId`. Each pin therefore resolves to at most one city, and
+  enters at most one audit's denominator, whether the other candidate is a nearby town or a city in
+  the next country: the nearer centre wins and a tie stays unresolved. Pins within 50 km of the
+  audited city's centre that resolve to another city, or to none (no city name, or a tie), are
+  reported apart, so they never enter the denominator. Of the pins kept, it takes each distinct Apple id (`excluded` occurrences left out, using
   `saveOccurrences`), and asks whether a catalog row holds it as a ref, or would by the matcher's
   rules if the ref were written; it writes nothing and reports counts only. Denominator: distinct
   saved venues with an Apple id in the city. Numerator: those with exactly one catalog row. Venues
