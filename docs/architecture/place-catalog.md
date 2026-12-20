@@ -95,8 +95,8 @@ These rules bind every phase. A change that breaks one needs its own decision.
    and `pickedAt` what Shelvr Picks shows. Counts show only above a minimum.
 5. **Every query is bounded**: by person, by save, by place, by city or by map area.
 6. **Hiding a `places` row hides it from Discover and search only**, never from a person's own Map.
-7. **Account deletion removes everything a person owns**: links, visits, removals, published reviews
-   and contributed photos. `places` rows hold no personal data and stay. Every write for a person
+7. **Account deletion removes everything a person owns**: links, visits, removals, published reviews,
+   contributed photos and creator guides. `places` rows hold no personal data and stay. Every write for a person
    checks `liveOwner` in the mutation that writes.
 8. **Unknown stays unknown.** An optional field that is absent means we do not know. A boolean is
    written only when the answer is known, so `outdoor: false` means "no outdoor seating", never "not
@@ -117,7 +117,7 @@ live beside it.
 | `places`            | venue (one per physical branch)                  | when `status` allows | exists   | The map projection: small, read hundreds at a time                             |
 | `placeProviderRefs` | (venue, provider id)                             | no                   | 2        | Several ids per provider, merges, history, new providers with no schema change |
 | `placeFieldSources` | (venue, field group)                             | no                   | 3        | Provenance and refresh dates without a copy per field                          |
-| `placeMatchReviews` | identity question for a person to decide         | no                   | 3        | Ambiguous matches wait for an editor instead of guessing                       |
+| `placeMatchReviews` | identity question for a person to decide         | no                   | 2        | Ambiguous matches wait for an editor instead of guessing                       |
 | `placeDetails`      | venue                                            | yes                  | 3        | Structured facts for the place page and ranking; too heavy for pins            |
 | `placeTexts`        | (venue, language)                                | yes, once reviewed   | 4        | Written descriptions, one row per language                                     |
 | `placeMedia`        | photo or video of a venue                        | yes, once approved   | 4        | A gallery per place, with rights and moderation on each item                   |
@@ -158,7 +158,8 @@ erDiagram
 
 Private tables are on the left of each relationship that starts at `users` or `items`. No arrow
 runs from a public table back to a private one: a public row never names a save, a link or a person,
-except `placeReviews.userId` and `placeMedia.contributorId`, which a person chose to publish.
+except `placeReviews.userId`, `placeMedia.contributorId` and a creator guide's `author`, which a
+person chose to publish, and which account deletion removes (rule 7).
 
 ## Proposed schema
 
@@ -451,7 +452,7 @@ savePlaceLinks: defineTable({
     v.literal("name_only"),
     v.literal("excluded"),
   ),
-  reason: v.optional(v.string()), // "save_conflict", "excluded_address", ...
+  reason: v.optional(v.string()), // the mapping's reason: "save_conflict", "address", ...
   resolvedAt: v.number(),
 })
   .index("by_item_and_key", ["itemId", "key"])
@@ -829,7 +830,7 @@ renamed venue keeps its row and gains an alias.
 **Provider ids are references.** Each id is one `placeProviderRefs` row, unique by
 `by_provider_and_ref`. The helper that writes a ref (`setProviderRef`, Phase 2) reads that index in
 the same mutation and refuses a ref that another place holds; the conflict becomes a
-`placeMatchReviews` row instead of a second owner. A venue can hold several refs from one provider
+`placeMatchReviews` row instead of a second owner, so that table ships with the helper in Phase 2. A venue can hold several refs from one provider
 (Apple sometimes issues a new id for the same venue), but only one `active` ref per provider, which
 the helper mirrors into `appleId` or `overtureId`. Dropping a provider retires its refs and changes
 no Shelvr id.
@@ -857,8 +858,11 @@ clears `mergedInto`.
 **The Phase 1 rules still decide links.** Only an Apple id can link a save today, a second catalog
 row with that id makes the occurrence ambiguous, and an id with no row is a `candidate` that is
 never inserted. When Phase 5 writes links it resolves through `placeProviderRefs` by
-`by_provider_and_ref`, which returns the same answer as today's `places.by_apple_id` because the
-mirror is written by the same helper.
+`by_provider_and_ref`, reading only `active` refs. For an Apple id held by one `places` row, that is
+the same answer `places.by_apple_id` gives today. An Apple id held by two rows (`by_apple_id` is not
+unique; `places.store` reads it with `.first()`) gets no ref in Phase 2's backfill: it becomes a
+`possible_duplicate` review, both rows keep their `appleId` and stay on Discover, and links to it stay
+`ambiguous` until an editor merges the rows. A retired ref never resolves a link.
 
 ## Private and public data
 
@@ -1025,15 +1029,19 @@ but every page is fetched through `safeFetch`.
 `saveRefs`, all matched links; `visitors`, the distinct accounts with a visit linked to it; and the
 same over 7 and 30 days. An account that saves one venue from three reels is one saver and three
 refs. Only accounts at least 7 days old with at least 3 ready saves count, which makes a forged
-count cost several real-looking accounts.
+count cost several real-looking accounts. An account whose AI permission is declined (`aiAllowed`
+false) counts for nothing, as in the social Map plan; a change to that setting queues a recount of
+every venue the person links to, in bounded batches.
 
 **How it is written without contention.** No save writes a shared row. The link writer (Phase 5)
 inserts a `placeStatsQueue` row for each venue whose links changed; an insert that reads nothing
-never conflicts with another. A job drains the queue oldest first, collapses repeats, and recomputes
-each venue from scratch: it walks `savePlaceLinks` `by_place_and_user` in pages of 1,000, which
+never conflicts with another. Once a day, a job drains the queue oldest first, collapses repeats, and
+recomputes each venue from scratch: it walks `savePlaceLinks` `by_place_and_user` in pages of 1,000, which
 returns one user's links together, so distinct savers are counted without a set in memory, and it
-carries the running counts across pages in its arguments. A daily pass also recomputes every venue
-with a 7- or 30-day count above zero, because windows move even when nothing is saved.
+carries the running counts across pages in its arguments. The same daily run also recomputes every
+existing `placeStats` row, because windows and the age damping move even when nothing is saved;
+rows exist only for places with at least `MIN_SAVERS` savers, so this stays proportional to popular
+places, not to the catalog. Nothing recounts between daily runs.
 
 Recomputing from the links, not adding and subtracting events, settles every hard case the same way:
 
@@ -1045,10 +1053,11 @@ Recomputing from the links, not adding and subtracting events, settles every har
 - **A link that changes venue** queues both venues.
 
 **What is shown.** A `placeStats` row exists only while `savers` is at least `MIN_SAVERS` (5); below
-that it is deleted. Public reads see buckets ("Saved by 5+", "10+", "25+", "50+", "100+"), ranks and
-scores, never raw counts, never faces or names, and never a link to a save. Counts are recomputed
-daily for public display, not on each save, so a person who watches a place move from 4 to 5 cannot
-pin the change on one friend's save that hour. Trending needs at least `MIN_SAVERS` new savers in
+that it is deleted. Public reads see buckets ("Saved by 5+", "10+", "25+", "50+", "100+") and a
+place's position in a chart, never raw counts, never the `popularity` or `trending` values (a score
+that moves by one saver's weight would show that one person saved), never faces or names, and never
+a link to a save. Counts change only at the daily run, not on each save, so a person who watches a
+place move from 4 to 5 cannot pin the change on one friend's save that hour. Trending needs at least `MIN_SAVERS` new savers in
 the window. This replaces `placeSavers` and `placeSaveCounts` in
 [the social Map plan](../plans/social-map.md), whose privacy reasoning it keeps.
 
@@ -1060,7 +1069,7 @@ the window. This replaces `placeSavers` and `placeSaveCounts` in
   doubles ranks above a large one that grows a little.
 - **Hidden gems** are not a stored score. A chart reads places in the city's lower half by
   `popularity` whose visitors-to-savers ratio is in the top quarter, or that an editor tagged with
-  the `hidden` feature.
+  the "hidden or speakeasy" feature.
 
 **Local popularity** needs to know who is local, and Shelvr does not ask where a person lives. It is
 left out until there is a privacy-safe signal, such as a person's own choice of home city.
@@ -1455,11 +1464,15 @@ XL more than a month or several PRs that each need a store build.
 - **Scope:** the new optional `places` fields and indexes; `placeProviderRefs`; one helper,
   `setProviderRef`, that is the only writer of refs and of the `appleId` and `overtureId` mirrors;
   `features` widened to strings with the public returns kept closed; `mergedInto` handling in
-  readers; a backfill that writes one ref row for every existing `appleId` and `overtureId`.
+  readers; `placeMatchReviews`, where the helper puts every ref it refuses; a backfill that writes
+  one ref row for every `appleId` and `overtureId` held by exactly one row, and a
+  `possible_duplicate` review for each one held by more.
 - **Non-goals:** filling the new fields, any new public function, any client change,
   `savePlaceLinks`.
 - **Tables and indexes:** `places` fields and staged indexes; `placeProviderRefs` with
-  `by_provider_and_ref` and `by_place_and_provider`.
+  `by_provider_and_ref` and `by_place_and_provider`; `placeMatchReviews`. Adding `cityKey` to
+  `search_folded_name` rebuilds that search index; if the deploy would wait on the rebuild, add a
+  new search index instead and switch readers in a later deploy.
 - **Backend changes:** `places.store`, `storeCatalogPlace` and `addByName` write refs through the
   helper; `placeCard` filters features; a ref backfill with a cursor, safe to restart.
 - **Client changes:** none.
@@ -1467,9 +1480,11 @@ XL more than a month or several PRs that each need a store build.
 - **Testing:** the helper refuses a ref another place holds; mirrors equal the active refs after
   every writer (a full-scan oracle like `expectSavePlacesMatch`); public returns unchanged
   (`verify-convex-api` passes with no trailer); the preview gives the same report before and after.
-- **Migration:** the ref backfill; then an audit query that every `appleId` and `overtureId` has
-  exactly one active ref.
-- **Acceptance:** zero mirror differences on production; PLACE-01 holds through the refs table.
+- **Migration:** the ref backfill; then an audit query that every `appleId` and `overtureId` held by
+  one row has exactly one active ref, and every one held by more has an open review.
+- **Acceptance:** zero mirror differences on production for ids held by one row; duplicate ids are
+  listed for review, and their rows keep their `appleId` and stay on Discover until an editor merges
+  them.
 - **Rollback:** stop calling the helper; the mirrors are the old fields, so readers never noticed.
   The new fields stay declared and optional.
 - **PR boundaries:** 1. fields and staged indexes; 2. refs table, helper and backfill; 3. remove the
@@ -1482,11 +1497,12 @@ XL more than a month or several PRs that each need a store build.
   of cities.
 - **Scope:** an Overture and Foursquare importer that runs as a scheduled chain of batches; the
   matcher (see "Identity"); `placeFieldSources` and its refresh and expiry crons; `placeDetails`
-  from official sites and open data; `placeMatchReviews`; AI drafts of details from public pages;
+  from official sites and open data; the matcher's reviews in `placeMatchReviews`; AI drafts of
+  details from public pages;
   the vocabulary lists in `model/placeVocab.ts`; the first Apple-point expiry run.
 - **Non-goals:** publishing anything new to Discover (imports stay `catalog`), Google calls,
   linking saves, any client change.
-- **Tables and indexes:** `placeFieldSources`, `placeMatchReviews`, `placeDetails`.
+- **Tables and indexes:** `placeFieldSources`, `placeDetails`.
 - **Backend changes:** internal actions and mutations only; fetches through `safeFetch`; imports in
   batches of 100; a patch only when a value changed.
 - **Client changes:** none.
@@ -1626,11 +1642,13 @@ XL more than a month or several PRs that each need a store build.
 - **Non-goals:** turning saves or notes into reviews; follows (the social Map plan's step 3).
 - **Tables and indexes:** `guides`, `guidePlaces`, `placeReviews`.
 - **Backend changes:** public reads for published guides; review writes with moderation and rate
-  limits; account deletion drains reviews and contributed media.
+  limits; account deletion drains reviews, contributed media and creator guides (with their
+  `guidePlaces`).
 - **Client changes:** web pages in `apps/web`; app screens in store builds.
 - **Dependencies:** Phases 4, 7 and 8; the Google directory answer for any page that shows Google
   data.
-- **Testing:** unpublished guides never public; a deleted account's reviews disappear.
+- **Testing:** unpublished guides never public; a deleted account's reviews, photos and creator
+  guides disappear (`accountDeletion.test.ts`).
 - **Migration:** none.
 - **Acceptance:** guides for the first cities are live and indexed.
 - **Rollback:** unpublish; reviews can be hidden by moderation status.
