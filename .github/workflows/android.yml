@@ -87,6 +87,9 @@ jobs:
       - name: Test kit and check it against Android 8 APIs
         run: ./gradlew :kit:check :app:testDebugUnitTest
 
+      - name: Lint the app
+        run: ./gradlew :app:lintDebug
+
       - name: Use the shared debug keystore
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
