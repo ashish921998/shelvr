@@ -1122,7 +1122,11 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    record's folded name and never filtered by `status`. A record with a `cityId` runs two searches,
    one filtered by that `cityId` and one by an unset `cityId`, because rows written before Phase 3,
    and rows the city lookup could not place, have none; a record without one searches unfiltered.
-   Both searches feed one candidate list. With no `status` filter, `catalog` rows are candidates too
+   Both searches feed one candidate list. Each search takes at most 100 rows, well inside Convex's
+   1,024-result scan cap; a search that returns 100 means the list may be incomplete (a common
+   name), so the record goes to `placeMatchReviews` and no identity is decided from it. A row with
+   `mergedInto` is replaced by the place it points to, and candidates are counted by distinct
+   surviving place, so a merged duplicate and its target are one candidate. With no `status` filter, `catalog` rows are candidates too
    (the geospatial index holds only Discover-visible rows and cannot be used here). The search returns rows by name; the 50 m test is
    applied to each, with no contradicting ref: the same venue, recorded as `checked_search`.
 4. Otherwise it is new. When more than one candidate fits, or a name matches beyond 50 m, it
