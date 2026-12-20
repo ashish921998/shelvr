@@ -178,12 +178,11 @@ scroll_to_save_row() {
 }
 
 count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
-shows() { local dump; dump=$(ui); grep -qF "text=\"$1\"" <<<"$dump"; }
-
 wait_for_search() {
-  local want=$1 gone=$2
+  local want=$1 gone=$2 dump
   for ((i = 0; i < 30; i += 2)); do
-    if shows "$want" && ! shows "$gone"; then
+    dump=$(ui)
+    if [[ -n $dump ]] && grep -qF "$want" <<<"$dump" && ! grep -qF "$gone" <<<"$dump"; then
       log "search shows '$want' without '$gone'"
       return 0
     fi

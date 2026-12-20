@@ -207,7 +207,7 @@ fun LibraryItemScreen(
                                 text = { Text(stringResource(R.string.common_share)) },
                                 onClick = {
                                     menu = false
-                                    scope.launch { if (!share(context, save, link, save.name(untitled))) message = R.string.errors_tryAgain }
+                                    scope.launch { message = if (share(context, save, link, save.name(untitled))) null else R.string.errors_tryAgain }
                                 },
                                 modifier = Modifier.testTag("item_share"),
                             )
