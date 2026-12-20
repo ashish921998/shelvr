@@ -1237,14 +1237,15 @@ or a save's pin gives them:
 2. Group the rows by `cityId`: two spellings of one city ("São Paulo" and "Sao Paulo") are one
    candidate, not two. Then drop every candidate the evidence contradicts: a region when the city
    has a `regionCode` or `region` and the record's region matches neither, or a point more than
-   50 km from its centre. A city with no region on file is not contradicted by a region, so a
-   seed without one still resolves by its name and point. This
-   applies to a single candidate too, so a Portland, Maine record never lands on Portland, Oregon
-   because only Oregon is seeded.
-3. One candidate left: that city. Several left: keep the one whose centre is nearest the point. A
-   tie, no point, or no candidate left: the place gets no `cityId`, which is unknown, not wrong
-   (rule 8), and the import's review queue lists it.
-4. No row: no `cityId`. A new `cities` row is added by an editor or a reviewed seed, never by an
+   50 km from its centre. A city with no region on file is not contradicted by a region.
+3. Keep only the candidates the evidence confirms: the record's region matches the city's, or the
+   point is within 50 km of its centre. A name alone confirms nothing, and this applies to a single
+   candidate too, so a Portland, Maine record never lands on Portland, Oregon because only Oregon is
+   seeded, with or without a region on file.
+4. One confirmed candidate: that city. Several: keep the one whose centre is nearest the point. A
+   tie, or none confirmed: the place gets no `cityId`, which is unknown, not wrong (rule 8), and the
+   import's review queue lists it.
+5. No row: no `cityId`. A new `cities` row is added by an editor or a reviewed seed, never by an
    import or a save, the same way a save never adds a `places` row.
 
 **What reads it.** `places.cityId`, `placeStats.cityId` and `guides.cityId` replace the earlier
@@ -1296,8 +1297,12 @@ So a link never copies it. The reconciler sets a link's `visitedAt` once, when i
 and keeps it on every later write: another branch marked or taken back, the row's date changing, a
 re-resolution or a `mappingVersion` replay. It is the write's own time only when that write marks the
 branch as visited now: the spot or save pins `setVisited` marks, or the list place `stampListPlace`
-stamps. The writer passes those branch keys to the reconciler, because `addListSpot` writes nothing
-to the row when the spot is already on it. Such a mark also dates an existing link that has no
+stamps, and only when that call changes the branch: `setVisited` or `addListSpot` adds the spot to
+the row, or `setSharedListPlaceWent` flips the person's own `went` for that list place. A repeated
+mark changes nothing and dates nothing; `setSharedListPlaceWent` calls `stampListPlace` even when
+`went` is unchanged, so the check is on the flip, not the call. The writer passes the changed branch
+keys to the reconciler, because `addListSpot` writes nothing to the row when the spot is already on
+it. Such a mark also dates an existing link that has no
 date, and leaves a link that has one as it is, so a retry never moves a known date. Otherwise it stays unset: a branch from `markVisitedBefore` (a past visit with no date), a
 branch that appears because the person edited the save's pins, and every link the Phase 7 backfill
 writes, because a row's stored date cannot be pinned to one branch. Taking a branch back deletes its
@@ -2000,7 +2005,7 @@ XL more than a month or several PRs that each need a store build.
 - **Client changes:** none.
 - **Dependencies:** Phase 1 merged.
 - **Testing:** the helper refuses a ref another place holds, active or retired; the city lookup
-  keeps Portland, Oregon and Portland, Maine apart, resolves two spellings of one city to it, refuses a sole candidate whose region or centre contradicts the record, resolves a city with no region on file by its point, and returns no city when it cannot tell; for every id held by one row that has an active ref, mirrors
+  keeps Portland, Oregon and Portland, Maine apart, resolves two spellings of one city to it, refuses a sole candidate whose region or centre contradicts the record, resolves a city with no region on file by its point, leaves a record with no confirming region or point unresolved, and returns no city when it cannot tell; for every id held by one row that has an active ref, mirrors
   equal the active refs after every writer (a full-scan oracle like `expectSavePlacesMatch`); public returns unchanged
   (`verify-convex-api` passes with no trailer); the preview gives the same report before and after.
 - **Migration:** the ref backfill; then an audit query that every `appleId` and `overtureId` held by
@@ -2138,8 +2143,8 @@ XL more than a month or several PRs that each need a store build.
 - **Testing:** recount equals a full recomputation for any sequence of saves, deletions and account
   deletions (a property test); no row below the minimum; marking a second branch keeps the first
   branch's link date, a shared list's new branch gets its own date, a backfilled or "visited
-  before" link counts as a visitor but in no window until the person marks that branch again, and
-  marking a dated branch again keeps its date.
+  before" link counts as a visitor but in no window until a mark changes that branch, a repeated
+  `went` on a shared list dates nothing, and marking a dated branch again keeps its date.
 - **Migration:** one full recount.
 - **Acceptance:** counts match an offline recount on production.
 - **Rollback:** stop the job and delete `placeStats`; nothing else reads it yet.
