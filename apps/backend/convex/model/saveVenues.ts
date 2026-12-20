@@ -151,6 +151,17 @@ function sameVenue(
   return !(other.city && label.area && !own.area);
 }
 
+function baseKey(text: string, cities: readonly string[]): string {
+  const cut = text.lastIndexOf(",");
+  if (
+    cut > 0 &&
+    cities.length === 1 &&
+    placeKey(text.slice(cut + 1)) === placeKey(cities[0])
+  )
+    return savedPlaceKey(text.slice(0, cut));
+  return savedPlaceKey(text, cities);
+}
+
 function draftOf(
   text: string,
   source: SourceRef,
@@ -166,7 +177,7 @@ function draftOf(
     );
   }
   return {
-    base: savedPlaceKey(text, cities),
+    base: baseKey(text, cities),
     name: text,
     ...(pin ? { pin } : {}),
     named,
@@ -227,24 +238,69 @@ export function unpairedNamesWithPin(
   ).length;
 }
 
+function sameName(a: Draft, b: Draft): boolean {
+  return a.base !== "" && a.base === b.base && fits(a.named, b.named);
+}
+
+function pairUnique(
+  names: readonly Draft[],
+  pins: readonly Draft[],
+  joins: (name: Draft, pin: Draft) => boolean,
+  paired: Map<Draft, Draft>,
+  loose: boolean,
+): void {
+  const taken = new Set(paired.values());
+  const options = names
+    .filter((name) => !paired.has(name))
+    .map((name) => ({
+      name,
+      pins: pins.filter((pin) => !taken.has(pin) && joins(name, pin)),
+    }));
+  for (const option of options) {
+    const open = option.pins.filter((pin) => !taken.has(pin));
+    const pin = loose && option.pins.length > 1 ? undefined : open[0];
+    if (!pin) continue;
+    const rival = options.some(
+      (other) =>
+        other.name !== option.name &&
+        other.pins.includes(pin) &&
+        !sameName(other.name, option.name),
+    );
+    if (rival) continue;
+    paired.set(option.name, pin);
+    taken.add(pin);
+  }
+}
+
 function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
-  const free = (save.placePins ?? []).map((pin, index) =>
+  const pins = (save.placePins ?? []).map((pin, index) =>
     draftOf(pin.name, { kind: "pin", index }, cities, pin),
   );
+  const names = (save.places ?? []).map((text, index) =>
+    draftOf(text, { kind: "name", index }, cities),
+  );
+  const paired = new Map<Draft, Draft>();
+  pairUnique(names, pins, sameName, paired, false);
+  pairUnique(
+    names,
+    pins,
+    (name, pin) => fits(pin.named, name.named) && namesDraft(pin, name, cities),
+    paired,
+    true,
+  );
   const drafts: Draft[] = [];
-  (save.places ?? []).forEach((text, index) => {
-    const part = draftOf(text, { kind: "name", index }, cities);
-    const pin = match(part, free, cities, true);
+  for (const name of names) {
+    const pin = paired.get(name);
     if (pin) {
-      free.splice(free.indexOf(pin), 1);
-      drafts.push(absorb({ ...part, pin: pin.pin }, pin));
-      return;
+      drafts.push(absorb({ ...name, pin: pin.pin }, pin));
+      continue;
     }
-    const earlier = match(part, drafts, cities, false);
-    if (earlier) absorb(earlier, part);
-    else drafts.push(part);
-  });
-  drafts.push(...free);
+    const earlier = match(name, drafts, cities, false);
+    if (earlier) absorb(earlier, name);
+    else drafts.push(name);
+  }
+  const claimed = new Set(paired.values());
+  drafts.push(...pins.filter((pin) => !claimed.has(pin)));
   for (const { value, index } of openMapsIntents(save)) {
     const part = draftOf(value, { kind: "intent", index }, cities);
     const earlier = match(part, drafts, cities, true);
@@ -288,7 +344,7 @@ export function saveOccurrences(
   const isHidden = hiddenSources(save, removals);
   const cuisines = new Map(
     (save.placeCuisines ?? []).map((row) => [
-      savedPlaceKey(row.name, cities),
+      baseKey(row.name, cities),
       row.cuisine,
     ]),
   );

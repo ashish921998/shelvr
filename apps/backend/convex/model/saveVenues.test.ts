@@ -675,6 +675,51 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("leaves a pin with no city unpaired when two names in different cities fit it", () => {
+    for (const places of [
+      ["Tigre, Lisbon", "Tigre, Porto"],
+      ["Tigre, Porto", "Tigre, Lisbon"],
+    ]) {
+      const item = save({
+        cities: ["Lisbon", "Porto"],
+        places,
+        placePins: [pin("Tigre", 41.15, -8.61, { appleId: "tigre-porto" })],
+      });
+      const occurrences = saveOccurrences(item);
+      expect(occurrences.map((row) => [row.name, row.appleId])).toEqual([
+        [places[0], undefined],
+        [places[1], undefined],
+        ["Tigre", "tigre-porto"],
+      ]);
+      expect(occurrences[2].city).toBeUndefined();
+      expectNothingLost(item, occurrences);
+    }
+  });
+
+  it("gives a pin to the name that matches it exactly, wherever it comes", () => {
+    const item = save({
+      cities: ["New York"],
+      places: ["Joe's Pizza", "Joe's Pizza, Soho"],
+      placePins: [pin("Joe's Pizza, Soho", 40.72, -74.0, { appleId: "soho" })],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.name, row.appleId])).toEqual([
+      ["Joe's Pizza", undefined],
+      ["Joe's Pizza, Soho", "soho"],
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("reads a city suffix in any spelling of the save's one city", () => {
+    for (const suffix of ["St. Louis", "St Louis", "st louis"]) {
+      const item = save({
+        cities: ["St. Louis"],
+        places: ["Tigre", `Tigre, ${suffix}`],
+      });
+      expect(saveOccurrences(item)).toHaveLength(1);
+    }
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],
