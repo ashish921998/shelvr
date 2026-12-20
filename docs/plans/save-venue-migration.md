@@ -84,7 +84,7 @@ The function is not deployed. After the deploy that carries it, run it from `app
 pnpm exec convex run --prod saveVenuePreview:preview '{}'
 ```
 
-Check that `complete` is `true`. Then check that `projectionMissing`, `projectionStale`, `projectionDuplicate`, `projectionOwnerMismatch`, `projectionOrphans`, `unrepresentedSources`, `sourcesClaimedTwice` and `removalsTruncated` are all 0. Compare `pins`, `pinsWithAppleId`, `pinsWithoutAppleId`, `savesWithNamesNoPins` and `providerIds.distinct` with the baseline above, and explain every difference before Phase 2.
+Check that `complete` is `true`. Then check that `projectionMissing`, `projectionStale`, `projectionDuplicate`, `projectionOwnerMismatch`, `projectionOrphans`, `unrepresentedSources`, `sourcesClaimedTwice` and `removalsTruncated` are all 0. The report leaves out a counter that never fired, so a missing counter counts as 0. Compare `pins`, `pinsWithAppleId`, `pinsWithoutAppleId`, `savesWithNamesNoPins` and `providerIds.distinct` with the baseline above, and explain every difference before Phase 2.
 
 The production baseline was not repeated in Phase 1. Production reads need a deploy or a production-data permission that this phase did not have.
 

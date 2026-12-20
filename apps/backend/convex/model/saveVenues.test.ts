@@ -262,6 +262,22 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("leaves every same-named pin unpaired when its names name two cities", () => {
+    const tigre = pin("Tigre East London", 51.5, -0.05);
+    const item = save({
+      cities: ["London", "East London"],
+      places: ["Tigre East London", "Tigre East, London", "Tigre, East London"],
+      placePins: [tigre, tigre],
+    });
+    const occurrences = saveOccurrences(item);
+    const withPin = occurrences.filter((row) => row.point);
+    expect(withPin.map(({ city, sources }) => ({ city, sources }))).toEqual([
+      { city: undefined, sources: [{ kind: "pin", index: 0 }] },
+      { city: undefined, sources: [{ kind: "pin", index: 1 }] },
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
   it("excludes an address that only the pin's name spells", () => {
     const item = save({
       cities: ["Lisbon"],

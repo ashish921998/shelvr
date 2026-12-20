@@ -290,7 +290,10 @@ function pairUnique(
     const named = new Set(
       contenders.flatMap((other) => [...other.name.named.keys()]),
     );
-    if (named.size > 1) refused.add(pin);
+    if (named.size > 1) {
+      refused.add(pin);
+      taken.add(pin);
+    }
     if (rival || named.size > 1) continue;
     paired.set(option.name, pin);
     taken.add(pin);
