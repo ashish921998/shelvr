@@ -459,16 +459,17 @@ function exclusion(
   cities: readonly string[],
 ): ExclusionReason | undefined {
   if (occurrence.hidden) return "removed";
-  const names = [
+  const labels = [
     occurrence.name,
     ...(occurrence.aliases ?? []),
     ...(occurrence.pinName ? [occurrence.pinName] : []),
-  ].map((text) => splitSavedPlace(text).name);
+  ];
+  const names = labels.map((text) => splitSavedPlace(text).name);
   if (names.some((name) => isStreetAddress(name) || HOUSE_NUMBER.test(name)))
     return "address";
   if (names.some(isGenericPlaceName)) return "generic";
   if (
-    names.some((name) =>
+    [...labels, ...names].some((name) =>
       cities.some((city) => placeKey(city) === placeKey(name)),
     )
   )

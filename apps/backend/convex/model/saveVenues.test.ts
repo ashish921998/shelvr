@@ -246,6 +246,22 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("excludes a pin named after a city that holds a comma", () => {
+    const item = save({
+      cities: ["Washington, DC"],
+      placePins: [
+        pin("Washington, DC", 38.9, -77.03, { appleId: "apple-city" }),
+      ],
+    });
+    expect(
+      resolveAll(item, {
+        "apple-city": [
+          catalogRow("a", { city: "Washington, DC", lat: 38.9, lng: -77.03 }),
+        ],
+      }),
+    ).toEqual([{ status: "excluded", reason: "locality" }]);
+  });
+
   it("excludes an address that only the pin's name spells", () => {
     const item = save({
       cities: ["Lisbon"],
