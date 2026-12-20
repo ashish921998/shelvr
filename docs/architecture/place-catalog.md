@@ -1132,7 +1132,10 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    name), so the record becomes an `incomplete_candidates` review (its provider, ref, folded name
    and point, and the first 5 rows found) and no identity is decided from it. An editor
    resolves it by naming the venue or marking the record new, and the next import run applies that
-   answer to the record its provider and ref name. Each returned row is
+   answer to the record its provider and ref name. The import keeps no copy of the source record:
+   each run reads the provider's current release, and the review row's provider, ref, folded name
+   and point are all an editor needs to decide. A record missing from the next release is not
+   applied, and its review is dismissed. Each returned row is
    tested first on its own folded name, its own point and its refs; only a row that passes is then
    replaced by the place its `mergedInto` points to, and candidates are counted by distinct
    surviving place. So a merged row still matches by its own name, and a merged duplicate and its
