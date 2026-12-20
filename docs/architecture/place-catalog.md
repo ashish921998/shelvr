@@ -1130,7 +1130,9 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    Both searches feed one candidate list. Each search takes at most 100 rows, well inside Convex's
    1,024-result scan cap; a search that returns 100 means the list may be incomplete (a common
    name), so the record becomes an `incomplete_candidates` review (its provider, ref, folded name
-   and point, and the first 5 rows found) and no identity is decided from it. Each returned row is
+   and point, and the first 5 rows found) and no identity is decided from it. An editor
+   resolves it by naming the venue or marking the record new, and the next import run applies that
+   answer to the record its provider and ref name. Each returned row is
    tested first on its own folded name, its own point and its refs; only a row that passes is then
    replaced by the place its `mergedInto` points to, and candidates are counted by distinct
    surviving place. So a merged row still matches by its own name, and a merged duplicate and its
@@ -1156,7 +1158,9 @@ re-points B's
 batches. B's other rows stay on B and show nowhere, because B is hidden: `placeDetails`,
 `placeTexts` and `placeFieldSources` (the merge view lets the editor copy what A lacks), and
 `placeStats` (deleted, and A is queued for the next daily recount). Open `placeMatchReviews` that
-name B are closed, and the stats job follows `mergedInto` for a queued B.
+ask whether B is a separate venue (`ambiguous_match`, `possible_duplicate`) are closed, because the
+merge answers them. An `incomplete_candidates` or `unknown_city` row stays open, with B replaced by
+A in its `placeIds`: the merge decides neither the import record's identity nor a city. The stats job follows `mergedInto` for a queued B.
 
 A merge is not undone, because the job keeps no record of which rows came from B. A mistaken merge is
 fixed by a split: the editor creates a new row, or clears B's `mergedInto`, and moves the wrong refs
@@ -1263,8 +1267,10 @@ or a save's pin gives them:
    it. Several with no point (two cities that share a name and a region), a tie, or none confirmed:
    the place gets no `cityId`, which is unknown, not wrong (rule 8). An import writes an
    `unknown_city` review naming the place it stored; a save's pin is simply left without one.
-5. No row: no `cityId`. A new `cities` row is added by an editor or a reviewed seed, never by an
-   import or a save, the same way a save never adds a `places` row.
+5. No row: no `cityId`, and the same reviews as step 4: an import writes an `unknown_city` review
+   naming the place it stored, and a save's pin is left without one. A new `cities` row is added by
+   an editor or a reviewed seed, never by an import or a save, the same way a save never adds a
+   `places` row.
 
 **What reads it.** `places.cityId`, `placeStats.cityId` and `guides.cityId` replace the earlier
 `cityKey` in every index: `by_city_id_and_type`, `by_city_id_and_picked_at`,
