@@ -1,0 +1,500 @@
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import type { Id } from "../_generated/dataModel";
+import type { Removal } from "./placeRemovals";
+import {
+  auditSources,
+  type CatalogRow,
+  conflictingAppleIds,
+  type Occurrence,
+  resolveOccurrence,
+  saveCities,
+  saveOccurrences,
+  type VenueSave,
+} from "./saveVenues";
+
+const SAVED_AT = 1_000;
+
+function save(fields: Partial<VenueSave>): VenueSave {
+  return { _creationTime: SAVED_AT, ...fields };
+}
+
+function pin(
+  name: string,
+  lat: number,
+  lng: number,
+  extra: { city?: string; appleId?: string; category?: string } = {},
+) {
+  return { name, lat, lng, ...extra };
+}
+
+function catalogRow(id: string, fields: Partial<CatalogRow> = {}): CatalogRow {
+  return {
+    _id: id as Id<"places">,
+    status: "live",
+    city: "Lisbon",
+    lat: 38.71,
+    lng: -9.14,
+    ...fields,
+  };
+}
+
+function resolveAll(
+  item: VenueSave,
+  catalog: Record<string, CatalogRow[]> = {},
+  removals: Removal[] = [],
+) {
+  const occurrences = saveOccurrences(item, removals);
+  const conflicts = conflictingAppleIds(occurrences);
+  return occurrences.map((occurrence) =>
+    resolveOccurrence(occurrence, {
+      cities: saveCities(item),
+      conflicts,
+      catalog: occurrence.appleId ? (catalog[occurrence.appleId] ?? []) : [],
+    }),
+  );
+}
+
+function expectNothingLost(item: VenueSave, occurrences: Occurrence[]) {
+  expect(auditSources(item, occurrences)).toEqual({
+    unclaimed: 0,
+    claimedTwice: 0,
+  });
+}
+
+const TABERNA = pin("Taberna Moderna", 38.7101, -9.1401, {
+  city: "Lisbon",
+  appleId: "apple-taberna",
+});
+const PASTEIS = pin("Pastéis de Belém", 38.6975, -9.2033, {
+  city: "Lisbon",
+  appleId: "apple-pasteis",
+});
+
+describe("saveOccurrences", () => {
+  it("gives a save without places no occurrences", () => {
+    expect(saveOccurrences(save({ cities: ["Lisbon"] }))).toEqual([]);
+    expect(saveOccurrences(save({ places: [], placePins: [] }))).toEqual([]);
+  });
+
+  it("keeps several venues from one reel in their source order", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Taberna Moderna", "Pastéis de Belém", "Miradouro Secreto"],
+      placePins: [PASTEIS, TABERNA],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.order, row.name])).toEqual([
+      [0, "Taberna Moderna"],
+      [1, "Pastéis de Belém"],
+      [2, "Miradouro Secreto"],
+    ]);
+    expect(occurrences.map((row) => row.appleId)).toEqual([
+      "apple-taberna",
+      "apple-pasteis",
+      undefined,
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("counts a name and its pin once", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Taberna Moderna"],
+      placePins: [TABERNA],
+      intents: [{ kind: "open_maps", label: "Map", value: "Taberna Moderna" }],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0].sources).toEqual([
+      { kind: "name", index: 0 },
+      { kind: "pin", index: 0 },
+      { kind: "intent", index: 0 },
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("keeps a pin whose name the names list lacks, and an intent-only label", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Taberna Moderna"],
+      placePins: [TABERNA, PASTEIS],
+      intents: [
+        { kind: "open_maps", label: "Map", value: "Cervejaria Ramiro" },
+        { kind: "web_search", label: "Search", value: "ignored" },
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => row.name)).toEqual([
+      "Taberna Moderna",
+      "Pastéis de Belém",
+      "Cervejaria Ramiro",
+    ]);
+    expect(occurrences[2].sources).toEqual([{ kind: "intent", index: 0 }]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("keeps two branches of one name in one city apart", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      placesEdited: true,
+      places: ["Manteigaria"],
+      placePins: [
+        pin("Manteigaria", 38.7105, -9.1435, { appleId: "apple-chiado" }),
+        pin("Manteigaria", 38.7071, -9.1365, { appleId: "apple-baixa" }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.key, row.appleId])).toEqual([
+      ["manteigaria", "apple-chiado"],
+      ["manteigaria#2", "apple-baixa"],
+    ]);
+    expect(conflictingAppleIds(occurrences).size).toBe(0);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("keeps a repeated name as one occurrence with both source positions", () => {
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Taberna Moderna", "taberna moderna"],
+      placePins: [TABERNA],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0].sources).toEqual([
+      { kind: "name", index: 0 },
+      { kind: "pin", index: 0 },
+      { kind: "name", index: 1 },
+    ]);
+    expectNothingLost(item, occurrences);
+  });
+
+  it("tells same-named restaurants in two cities apart in a multi-city save", () => {
+    const item = save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Cantinho do Avillez, Lisbon", "Cantinho do Avillez, Porto"],
+      placePins: [
+        pin("Cantinho do Avillez, Lisbon", 38.71, -9.142, {
+          city: "Lisbon",
+          appleId: "apple-cantinho-lisbon",
+        }),
+        pin("Cantinho do Avillez, Porto", 41.146, -8.611, {
+          city: "Porto",
+          appleId: "apple-cantinho-porto",
+        }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences.map((row) => [row.city, row.appleId])).toEqual([
+      ["Lisbon", "apple-cantinho-lisbon"],
+      ["Porto", "apple-cantinho-porto"],
+    ]);
+    expect(new Set(occurrences.map((row) => row.key)).size).toBe(2);
+  });
+
+  it("never gives an unlabelled pin a city in a multi-city save", () => {
+    const item = save({
+      cities: ["Lisbon", "Sintra"],
+      places: ["Tascantiga", "Piriquita, Sintra"],
+      placePins: [pin("Tascantiga", 38.79, -9.39)],
+    });
+    const [unlabelled, named] = saveOccurrences(item);
+    expect(unlabelled.city).toBeUndefined();
+    expect(named.city).toBe("Sintra");
+  });
+
+  it("gives an unlabelled pin the city of a single-city save, and none without cities", () => {
+    const single = saveOccurrences(
+      save({ cities: ["Lisbon"], placePins: [pin("Tascantiga", 38.7, -9.1)] }),
+    );
+    expect(single[0].city).toBe("Lisbon");
+    const legacy = saveOccurrences(
+      save({ placePins: [pin("Tascantiga", 38.7, -9.1)] }),
+    );
+    expect(legacy[0].city).toBeUndefined();
+    expect(legacy[0].point).toEqual({ lat: 38.7, lng: -9.1 });
+  });
+
+  it("keeps a name-only place without coordinates", () => {
+    const item = save({ cities: ["Lisbon"], places: ["Miradouro Secreto"] });
+    const [occurrence] = saveOccurrences(item);
+    expect(occurrence.point).toBeUndefined();
+    expect(occurrence.name).toBe("Miradouro Secreto");
+    expect(resolveAll(item)).toEqual([{ status: "name_only" }]);
+  });
+
+  it("marks a correction and keeps its point", () => {
+    const corrected = pin("Taberna Moderna", 38.7205, -9.1501, {
+      city: "Lisbon",
+      appleId: "apple-taberna",
+    });
+    const [occurrence] = saveOccurrences(
+      save({
+        cities: ["Lisbon"],
+        placesEdited: true,
+        places: ["Taberna Moderna"],
+        placePins: [corrected],
+      }),
+    );
+    expect(occurrence.corrected).toBe(true);
+    expect(occurrence.point).toEqual({ lat: 38.7205, lng: -9.1501 });
+  });
+
+  it("flags a removed place without dropping it, and only for older saves", () => {
+    const removal: Removal = {
+      name: "Taberna Moderna",
+      city: "Lisbon",
+      lat: TABERNA.lat,
+      lng: TABERNA.lng,
+      appleId: "apple-taberna",
+      _creationTime: SAVED_AT + 1,
+    };
+    const item = save({
+      cities: ["Lisbon"],
+      places: ["Taberna Moderna", "Pastéis de Belém"],
+      placePins: [TABERNA, PASTEIS],
+    });
+    const occurrences = saveOccurrences(item, [removal]);
+    expect(occurrences.map((row) => [row.name, row.hidden])).toEqual([
+      ["Taberna Moderna", true],
+      ["Pastéis de Belém", false],
+    ]);
+    expectNothingLost(item, occurrences);
+    expect(resolveAll(item, {}, [removal])[0]).toEqual({
+      status: "excluded",
+      reason: "removed",
+    });
+    const newer = saveOccurrences({ ...item, _creationTime: SAVED_AT + 2 }, [
+      removal,
+    ]);
+    expect(newer.every((row) => !row.hidden)).toBe(true);
+  });
+
+  it("keeps a Google Maps list part's points without a provider id", () => {
+    const item = save({
+      cities: ["Porto"],
+      places: ["Majestic Café", "Livraria Lello"],
+      placePins: [
+        pin("Majestic Café", 41.1468, -8.6067, { city: "Porto" }),
+        pin("Livraria Lello", 41.1469, -8.6149, { city: "Porto" }),
+      ],
+    });
+    expect(resolveAll(item)).toEqual([
+      { status: "missing_id" },
+      { status: "missing_id" },
+    ]);
+  });
+
+  it("reads a cuisine from the save when the pin has none", () => {
+    const [occurrence] = saveOccurrences(
+      save({
+        cities: ["Lisbon"],
+        places: ["Taberna Moderna"],
+        placePins: [TABERNA],
+        placeCuisines: [{ name: "Taberna Moderna", cuisine: "seafood" }],
+      }),
+    );
+    expect(occurrence.cuisine).toBe("seafood");
+  });
+});
+
+describe("resolveOccurrence", () => {
+  const item = save({
+    cities: ["Lisbon"],
+    places: ["Taberna Moderna"],
+    placePins: [TABERNA],
+  });
+
+  it("links a unique, consistent Apple id match", () => {
+    expect(
+      resolveAll(item, {
+        "apple-taberna": [
+          catalogRow("place-taberna", { lat: 38.7102, lng: -9.1402 }),
+        ],
+      }),
+    ).toEqual([
+      { status: "matched", placeId: "place-taberna", placeStatus: "live" },
+    ]);
+  });
+
+  it("reports the catalog status it matched, hidden rows included", () => {
+    for (const status of ["catalog", "hidden"] as const) {
+      expect(
+        resolveAll(item, {
+          "apple-taberna": [catalogRow("p", { status, lat: 38.7101 })],
+        }),
+      ).toEqual([{ status: "matched", placeId: "p", placeStatus: status }]);
+    }
+  });
+
+  it("makes an unknown Apple id a candidate, never a new row", () => {
+    expect(resolveAll(item)).toEqual([
+      { status: "candidate", appleId: "apple-taberna" },
+    ]);
+  });
+
+  it("refuses two catalog rows with one Apple id", () => {
+    expect(
+      resolveAll(item, {
+        "apple-taberna": [catalogRow("a"), catalogRow("b")],
+      }),
+    ).toEqual([{ status: "ambiguous", reason: "catalog_duplicate" }]);
+  });
+
+  it("refuses a match in another city", () => {
+    expect(
+      resolveAll(item, {
+        "apple-taberna": [catalogRow("a", { city: "Porto" })],
+      }),
+    ).toEqual([{ status: "ambiguous", reason: "city_conflict" }]);
+  });
+
+  it("refuses a match far from the pin", () => {
+    expect(
+      resolveAll(item, {
+        "apple-taberna": [catalogRow("a", { lat: 38.75 })],
+      }),
+    ).toEqual([{ status: "ambiguous", reason: "point_conflict" }]);
+  });
+
+  it("refuses one Apple id under two names in one save", () => {
+    const conflicted = save({
+      cities: ["Lisbon"],
+      places: ["Taberna Moderna", "Hotel Moderna"],
+      placePins: [
+        TABERNA,
+        pin("Hotel Moderna", 38.7101, -9.1401, { appleId: "apple-taberna" }),
+      ],
+    });
+    expect(
+      resolveAll(conflicted, { "apple-taberna": [catalogRow("a")] }),
+    ).toEqual([
+      { status: "ambiguous", reason: "save_conflict" },
+      { status: "ambiguous", reason: "save_conflict" },
+    ]);
+  });
+
+  it("never links by name or distance alone", () => {
+    const namesake = save({
+      cities: ["Lisbon"],
+      places: ["Taberna Moderna"],
+      placePins: [pin("Taberna Moderna", 38.7101, -9.1401)],
+    });
+    expect(resolveAll(namesake)).toEqual([{ status: "missing_id" }]);
+  });
+
+  it("keeps private and sensitive places out of the catalog", () => {
+    const privateSave = save({
+      cities: ["Lisbon"],
+      places: ["12 Rua Augusta", "Lisbon", "Restaurant", "Hospital da Luz"],
+      placePins: [
+        pin("12 Rua Augusta", 38.71, -9.137, { appleId: "apple-address" }),
+        pin("Hospital da Luz", 38.75, -9.17, {
+          appleId: "apple-hospital",
+          category: "Hospital",
+        }),
+      ],
+    });
+    expect(resolveAll(privateSave).map((row) => row.status)).toEqual([
+      "excluded",
+      "excluded",
+      "excluded",
+      "excluded",
+    ]);
+    expect(
+      resolveAll(privateSave).map((row) =>
+        row.status === "excluded" ? row.reason : null,
+      ),
+    ).toEqual(["address", "locality", "generic", "sensitive"]);
+  });
+});
+
+const name = fc.constantFrom(
+  "Taberna Moderna",
+  "taberna moderna",
+  "Manteigaria",
+  "Pastéis de Belém",
+  "Joe's, Soho",
+  "Joe's, Tribeca",
+  "Café A Brasileira, Lisbon",
+  "...",
+  "",
+);
+const city = fc.constantFrom("Lisbon", "Porto", "Sintra");
+const arbitrarySave = fc.record({
+  _creationTime: fc.constant(SAVED_AT),
+  cities: fc.option(fc.array(city, { maxLength: 3 }), { nil: undefined }),
+  places: fc.option(fc.array(name, { maxLength: 8 }), { nil: undefined }),
+  placesEdited: fc.option(fc.boolean(), { nil: undefined }),
+  placePins: fc.option(
+    fc.array(
+      fc.record({
+        name,
+        lat: fc.double({ min: 38, max: 42, noNaN: true }),
+        lng: fc.double({ min: -10, max: -8, noNaN: true }),
+        city: fc.option(city, { nil: undefined }),
+        appleId: fc.option(fc.constantFrom("a1", "a2", "a3"), {
+          nil: undefined,
+        }),
+      }),
+      { maxLength: 8 },
+    ),
+    { nil: undefined },
+  ),
+  intents: fc.option(
+    fc.array(
+      fc.record({
+        kind: fc.constantFrom("open_maps", "web_search") as fc.Arbitrary<
+          "open_maps" | "web_search"
+        >,
+        label: fc.constant("Map"),
+        value: name,
+      }),
+      { maxLength: 4 },
+    ),
+    { nil: undefined },
+  ),
+});
+
+describe("mapping properties", () => {
+  it("claims every source position exactly once", () => {
+    fc.assert(
+      fc.property(arbitrarySave, (item) => {
+        expectNothingLost(item, saveOccurrences(item));
+      }),
+    );
+  });
+
+  it("gives every occurrence of a save a distinct key", () => {
+    fc.assert(
+      fc.property(arbitrarySave, (item) => {
+        const keys = saveOccurrences(item).map((row) => row.key);
+        expect(new Set(keys).size).toBe(keys.length);
+      }),
+    );
+  });
+
+  it("is deterministic", () => {
+    fc.assert(
+      fc.property(arbitrarySave, (item) => {
+        const copy = structuredClone(item);
+        expect(saveOccurrences(copy)).toEqual(saveOccurrences(item));
+        expect(resolveAll(copy)).toEqual(resolveAll(item));
+      }),
+    );
+  });
+
+  it("never matches without an Apple id", () => {
+    fc.assert(
+      fc.property(arbitrarySave, (item) => {
+        const occurrences = saveOccurrences(item);
+        resolveAll(item, {
+          a1: [catalogRow("p1")],
+        }).forEach((resolution, index) => {
+          if (resolution.status === "matched")
+            expect(occurrences[index].appleId).toBe("a1");
+        });
+      }),
+    );
+  });
+});

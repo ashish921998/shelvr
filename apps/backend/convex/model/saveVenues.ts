@@ -1,0 +1,311 @@
+import type { Doc, Id } from "../_generated/dataModel";
+import {
+  normalizeCities,
+  savedPlaceKey,
+  withoutCitySuffix,
+} from "./itemFields";
+import type { Cuisine } from "./placeKinds";
+import { type Removal, visibleItemPlaces } from "./placeRemovals";
+import {
+  isGenericPlaceName,
+  isStreetAddress,
+  placeKey,
+  splitSavedPlace,
+} from "./plan";
+import { cityKey, distanceKm, SAME_PLACE_KM, tidyCity } from "./trip";
+
+export type VenueSave = Pick<
+  Doc<"items">,
+  | "_creationTime"
+  | "cities"
+  | "places"
+  | "placePins"
+  | "intents"
+  | "placesEdited"
+  | "placeCuisines"
+>;
+
+type Pin = NonNullable<Doc<"items">["placePins"]>[number];
+
+export type SourceKind = "name" | "pin" | "intent";
+
+export type SourceRef = { kind: SourceKind; index: number };
+
+export type Occurrence = {
+  key: string;
+  order: number;
+  name: string;
+  city?: string;
+  point?: { lat: number; lng: number };
+  appleId?: string;
+  category?: string;
+  cuisine?: Cuisine;
+  corrected: boolean;
+  hidden: boolean;
+  sources: SourceRef[];
+};
+
+export type ExclusionReason =
+  | "removed"
+  | "address"
+  | "generic"
+  | "locality"
+  | "sensitive";
+
+export type AmbiguityReason =
+  | "catalog_duplicate"
+  | "city_conflict"
+  | "point_conflict"
+  | "save_conflict";
+
+export type CatalogRow = Pick<
+  Doc<"places">,
+  "_id" | "status" | "city" | "lat" | "lng"
+>;
+
+export type Resolution =
+  | {
+      status: "matched";
+      placeId: Id<"places">;
+      placeStatus: Doc<"places">["status"];
+    }
+  | { status: "candidate"; appleId: string }
+  | { status: "ambiguous"; reason: AmbiguityReason }
+  | { status: "missing_id" }
+  | { status: "name_only" }
+  | { status: "excluded"; reason: ExclusionReason };
+
+const HOUSE_NUMBER = /^(?:#?\d+[a-z]?\s)|(?:\s\d+[a-z]?$)/i;
+
+const SENSITIVE_CATEGORIES = new Set([
+  "Hospital",
+  "Pharmacy",
+  "Police",
+  "School",
+]);
+
+function openMapsIntents(save: VenueSave): { value: string; index: number }[] {
+  return (save.intents ?? []).flatMap((intent, index) =>
+    intent.kind === "open_maps" ? [{ value: intent.value, index }] : [],
+  );
+}
+
+function cityFromLabel(
+  label: string,
+  cities: readonly string[],
+): string | undefined {
+  const { area } = splitSavedPlace(label);
+  const areaKeys = new Set(area.split(",").map(cityKey).filter(Boolean));
+  const named = cities.filter(
+    (city) =>
+      withoutCitySuffix(label, city) !== null || areaKeys.has(cityKey(city)),
+  );
+  return named.length === 1 ? named[0] : undefined;
+}
+
+function resolvedCity(
+  label: string,
+  pin: Pin | undefined,
+  cities: readonly string[],
+): string | undefined {
+  if (pin?.city) return tidyCity(pin.city);
+  if (cities.length === 1) return cities[0];
+  return cityFromLabel(label, cities);
+}
+
+type Draft = { base: string; name: string; pin?: Pin; sources: SourceRef[] };
+
+function baseKey(name: string, cities: readonly string[]): string {
+  return savedPlaceKey(name, cities);
+}
+
+function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
+  const pins = save.placePins ?? [];
+  const pinKeys = pins.map((pin) => baseKey(pin.name, cities));
+  const pinTaken = pins.map(() => false);
+  const drafts: Draft[] = [];
+  const firstWithKey = (key: string) =>
+    key === "" ? undefined : drafts.find((draft) => draft.base === key);
+
+  (save.places ?? []).forEach((name, index) => {
+    const key = baseKey(name, cities);
+    const source: SourceRef = { kind: "name", index };
+    const pinIndex =
+      key === ""
+        ? -1
+        : pinKeys.findIndex((pinKey, at) => !pinTaken[at] && pinKey === key);
+    if (pinIndex >= 0) {
+      pinTaken[pinIndex] = true;
+      drafts.push({
+        base: key,
+        name,
+        pin: pins[pinIndex],
+        sources: [source, { kind: "pin", index: pinIndex }],
+      });
+      return;
+    }
+    const earlier = firstWithKey(key);
+    if (earlier) earlier.sources.push(source);
+    else drafts.push({ base: key, name, sources: [source] });
+  });
+
+  pins.forEach((pin, index) => {
+    if (pinTaken[index]) return;
+    drafts.push({
+      base: pinKeys[index],
+      name: pin.name,
+      pin,
+      sources: [{ kind: "pin", index }],
+    });
+  });
+
+  for (const { value, index } of openMapsIntents(save)) {
+    const key = baseKey(value, cities);
+    const source: SourceRef = { kind: "intent", index };
+    const earlier = firstWithKey(key);
+    if (earlier) earlier.sources.push(source);
+    else drafts.push({ base: key, name: value, sources: [source] });
+  }
+  return drafts;
+}
+
+function occurrenceKeys(drafts: readonly Draft[]): string[] {
+  const seen = new Map<string, number>();
+  return drafts.map((draft) => {
+    const base = draft.base === "" ? "~" : draft.base;
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return count === 1 ? base : `${base}#${count}`;
+  });
+}
+
+function hiddenSources(save: VenueSave, removals: readonly Removal[]) {
+  const visible = visibleItemPlaces(save, removals);
+  const shownPins = new Set(visible.placePins ?? []);
+  const shownNames = new Set(visible.places ?? []);
+  const shownIntents = new Set(visible.intents ?? []);
+  return (source: SourceRef): boolean => {
+    if (source.kind === "pin")
+      return !shownPins.has((save.placePins ?? [])[source.index]);
+    if (source.kind === "name")
+      return !shownNames.has((save.places ?? [])[source.index]);
+    return !shownIntents.has((save.intents ?? [])[source.index]);
+  };
+}
+
+export function saveOccurrences(
+  save: VenueSave,
+  removals: readonly Removal[] = [],
+): Occurrence[] {
+  const cities = normalizeCities(save.cities);
+  const drafts = draftOccurrences(save, cities);
+  const keys = occurrenceKeys(drafts);
+  const isHidden = hiddenSources(save, removals);
+  const cuisines = new Map(
+    (save.placeCuisines ?? []).map((row) => [
+      baseKey(row.name, cities),
+      row.cuisine,
+    ]),
+  );
+  return drafts.map((draft, order) => {
+    const { pin } = draft;
+    const city = resolvedCity(draft.name, pin, cities);
+    const cuisine = pin?.cuisine ?? cuisines.get(draft.base);
+    return {
+      key: keys[order],
+      order,
+      name: draft.name,
+      ...(city ? { city } : {}),
+      ...(pin ? { point: { lat: pin.lat, lng: pin.lng } } : {}),
+      ...(pin?.appleId ? { appleId: pin.appleId } : {}),
+      ...(pin?.category ? { category: pin.category } : {}),
+      ...(cuisine ? { cuisine } : {}),
+      corrected: save.placesEdited === true,
+      hidden: draft.sources.every(isHidden),
+      sources: draft.sources,
+    };
+  });
+}
+
+export type SourceAudit = { unclaimed: number; claimedTwice: number };
+
+export function auditSources(
+  save: VenueSave,
+  occurrences: readonly Occurrence[],
+): SourceAudit {
+  const counts = new Map<string, number>();
+  for (const occurrence of occurrences)
+    for (const { kind, index } of occurrence.sources)
+      counts.set(`${kind}:${index}`, (counts.get(`${kind}:${index}`) ?? 0) + 1);
+  const expected = [
+    ...(save.places ?? []).map((_, index) => `name:${index}`),
+    ...(save.placePins ?? []).map((_, index) => `pin:${index}`),
+    ...openMapsIntents(save).map(({ index }) => `intent:${index}`),
+  ];
+  const known = new Set(expected);
+  return {
+    unclaimed: expected.filter((key) => !counts.has(key)).length,
+    claimedTwice:
+      [...counts.values()].filter((count) => count > 1).length +
+      [...counts.keys()].filter((key) => !known.has(key)).length,
+  };
+}
+
+function exclusion(
+  occurrence: Occurrence,
+  cities: readonly string[],
+): ExclusionReason | undefined {
+  if (occurrence.hidden) return "removed";
+  const { name } = splitSavedPlace(occurrence.name);
+  if (isStreetAddress(name) || HOUSE_NUMBER.test(name)) return "address";
+  if (isGenericPlaceName(name)) return "generic";
+  if (cities.some((city) => placeKey(city) === placeKey(name)))
+    return "locality";
+  if (occurrence.category && SENSITIVE_CATEGORIES.has(occurrence.category))
+    return "sensitive";
+  return undefined;
+}
+
+export function conflictingAppleIds(
+  occurrences: readonly Occurrence[],
+): Set<string> {
+  const names = new Map<string, Set<string>>();
+  for (const { appleId, key } of occurrences) {
+    if (appleId === undefined) continue;
+    const base = key.replace(/#\d+$/, "");
+    names.set(appleId, (names.get(appleId) ?? new Set()).add(base));
+  }
+  return new Set(
+    [...names].flatMap(([appleId, keys]) => (keys.size > 1 ? [appleId] : [])),
+  );
+}
+
+export function resolveOccurrence(
+  occurrence: Occurrence,
+  context: {
+    cities: readonly string[];
+    conflicts: ReadonlySet<string>;
+    catalog: readonly CatalogRow[];
+  },
+): Resolution {
+  const excluded = exclusion(occurrence, context.cities);
+  if (excluded) return { status: "excluded", reason: excluded };
+  const { appleId, point, city } = occurrence;
+  if (appleId === undefined)
+    return point ? { status: "missing_id" } : { status: "name_only" };
+  if (context.conflicts.has(appleId))
+    return { status: "ambiguous", reason: "save_conflict" };
+  if (context.catalog.length > 1)
+    return { status: "ambiguous", reason: "catalog_duplicate" };
+  const [row] = context.catalog;
+  if (row === undefined) return { status: "candidate", appleId };
+  if (city && cityKey(row.city) !== cityKey(city))
+    return { status: "ambiguous", reason: "city_conflict" };
+  if (point && distanceKm(point, row) > SAME_PLACE_KM)
+    return { status: "ambiguous", reason: "point_conflict" };
+  return { status: "matched", placeId: row._id, placeStatus: row.status };
+}
+
+export function saveCities(save: VenueSave): string[] {
+  return normalizeCities(save.cities);
+}
