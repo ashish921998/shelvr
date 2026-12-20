@@ -91,6 +91,22 @@ describe("saveVenuePreview readiness", () => {
     ]);
   });
 
+  it("counts a save under the issue of any of its duplicate rows", async () => {
+    const backend = newConvexTest();
+    await backend.run(async (ctx) => {
+      const ana = await ctx.db.insert("users", {});
+      const bea = await ctx.db.insert("users", {});
+      await insertSave(ctx, placeSave(ana));
+      const [row] = await ctx.db.query("savePlaces").collect();
+      const { _id, _creationTime, ...fields } = row;
+      await ctx.db.insert("savePlaces", { ...fields, userId: bea });
+    });
+    const report = await backend.action(internal.saveVenuePreview.preview, {});
+    expect(report.saves.projectionDuplicate).toBe(1);
+    expect(report.saves.projectionOwnerMismatch).toBe(1);
+    expect(report.projection.projectionOwnerMismatch).toBe(1);
+  });
+
   it("counts a deleting owner's document against the read budget", async () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {

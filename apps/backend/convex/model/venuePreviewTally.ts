@@ -164,14 +164,15 @@ export async function noteProjection(
   rows: readonly Doc<"savePlaces">[],
 ): Promise<void> {
   if (rows.length > 1) bump(counts, "projectionDuplicate");
-  const [row] = rows;
-  if (row === undefined) {
-    if (item.status === "ready" && live) bump(counts, "projectionMissing");
-    return;
+  if (rows.length === 0 && item.status === "ready" && live)
+    bump(counts, "projectionMissing");
+  const issues = new Set<ProjectionIssue | "projectionStale">();
+  for (const row of rows) {
+    const issue = await projectionIssue(row, item, () => live);
+    if (issue !== undefined) issues.add(issue);
+    else if (!savePlaceMatches(row, item)) issues.add("projectionStale");
   }
-  const issue = await projectionIssue(row, item, () => live);
-  if (issue !== undefined) bump(counts, issue);
-  else if (!savePlaceMatches(row, item)) bump(counts, "projectionStale");
+  for (const issue of issues) bump(counts, issue);
 }
 
 export async function noteProjectionRow(
