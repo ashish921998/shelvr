@@ -63,7 +63,8 @@ async function ownerIsLive(
   userId: string,
 ): Promise<boolean> {
   const id = ctx.db.normalizeId("users", userId);
-  spend(budget, [id === null ? null : await ctx.db.get(id)]);
+  const user = id === null ? null : await ctx.db.get(id);
+  spend(budget, [user, user]);
   return (await liveOwner(ctx, userId)) !== null;
 }
 
