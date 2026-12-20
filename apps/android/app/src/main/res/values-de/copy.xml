@@ -285,14 +285,8 @@
     <string name="addSheet_pasteLinkHint" formatted="false">Ein Reel, TikTok oder eine Webseite</string>
     <string name="addSheet_howToShare" formatted="false">So teilst du</string>
     <string name="addSheet_googleMapsList" formatted="false">Google Maps-Liste</string>
-    <string name="addSheet_saveWithSiri" formatted="false">Mit Siri speichern</string>
     <string name="addSheet_organize" formatted="false">Organisieren</string>
     <string name="addSheet_placeHint" formatted="false">Überall auf der Welt</string>
-    <string name="siri_lead" formatted="false">Sag Siri einen dieser Sätze.</string>
-    <string name="siri_saveLinkTitle" formatted="false">Link speichern</string>
-    <string name="siri_saveLinkBody" formatted="false">Speichert eine Webseite in Shelvr. Shelvr liest sie und versieht sie für dich mit Tags.</string>
-    <string name="siri_saveNoteTitle" formatted="false">Notiz speichern</string>
-    <string name="siri_saveNoteBody" formatted="false">Speichert, was du sagst, als Notiz.</string>
     <string name="legal_continueFragment" formatted="false">Wenn du fortfährst, akzeptierst du unsere</string>
     <string name="legal_privacyFragment" formatted="false">und nimmst Folgendes zur Kenntnis:</string>
     <string name="feedback_invitationTitle" formatted="false">Wie gefällt dir Shelvr bisher?</string>

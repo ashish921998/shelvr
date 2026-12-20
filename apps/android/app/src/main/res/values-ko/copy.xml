@@ -284,14 +284,8 @@
     <string name="addSheet_pasteLinkHint" formatted="false">릴스, TikTok, 웹페이지</string>
     <string name="addSheet_howToShare" formatted="false">공유하는 방법</string>
     <string name="addSheet_googleMapsList" formatted="false">Google 지도 목록</string>
-    <string name="addSheet_saveWithSiri" formatted="false">Siri로 저장</string>
     <string name="addSheet_organize" formatted="false">정리하기</string>
     <string name="addSheet_placeHint" formatted="false">전 세계 어디든</string>
-    <string name="siri_lead" formatted="false">Siri에게 다음 중 하나를 말해 보세요.</string>
-    <string name="siri_saveLinkTitle" formatted="false">링크 저장</string>
-    <string name="siri_saveLinkBody" formatted="false">웹페이지를 Shelvr에 저장해요. Shelvr가 읽고 태그를 달아 줘요.</string>
-    <string name="siri_saveNoteTitle" formatted="false">메모 저장</string>
-    <string name="siri_saveNoteBody" formatted="false">말한 내용을 메모로 저장해요.</string>
     <string name="legal_continueFragment" formatted="false">계속하면 다음에 동의하며</string>
     <string name="legal_privacyFragment" formatted="false">다음 내용을 확인한 것으로 간주돼요</string>
     <string name="feedback_invitationTitle" formatted="false">지금까지 Shelvr는 어떤가요?</string>

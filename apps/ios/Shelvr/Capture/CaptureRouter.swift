@@ -180,27 +180,4 @@ nonisolated enum CaptureRouter {
       destination, source, 0, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
     return CGImageDestinationFinalize(destination) ? output as Data : nil
   }
-
-  /// Types, sizes, and link hosts, never text: shows in the Convex logs which shapes Siri
-  /// sends from each app and browser.
-  static func trace(
-    intent: String, name: String, content: String?, linkAttributes: [URL], attachments: [Attachment], route: Route
-  ) -> String {
-    let files = attachments.map { "\($0.type?.identifier ?? "unknown"):\($0.data.count)" }
-    let routeName: String
-    switch route {
-    case .link: routeName = "link"
-    case .images(let images): routeName = "images(\(images.count))"
-    case .note: routeName = "note"
-    }
-    return [
-      "intent=\(intent)",
-      "name=\(name.count)",
-      "content=\(content?.count ?? -1)",
-      "linkAttributes=\(linkAttributes.map { $0.host() ?? "?" })",
-      "textURLs=\(webURLs(in: [name, content ?? ""].joined(separator: "\n")).count)",
-      "attachments=\(files)",
-      "route=\(routeName)",
-    ].joined(separator: " ")
-  }
 }

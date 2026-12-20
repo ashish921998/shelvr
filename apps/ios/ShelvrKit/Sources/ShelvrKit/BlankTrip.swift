@@ -39,9 +39,4 @@ extension Backend {
     if let include { args["include"] = include.arguments }
     return try await client.mutation("tripPlannerData:createBlankTrip", with: args)
   }
-
-  public func tripStays(_ query: String, countries: [String], city: String, locale: String) async throws -> TripMatches {
-    let args: [String: ConvexEncodable?] = ["query": query, "countries": countries.map { $0 as ConvexEncodable? }, "city": city, "locale": locale]
-    return try await client.readOnlyAction("tripPlanner:searchTripStays", with: args)
-  }
 }
