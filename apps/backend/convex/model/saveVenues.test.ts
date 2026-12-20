@@ -514,6 +514,26 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("joins a map label naming the pin's city even when the save omits it", () => {
+    const item = save({
+      cities: ["Porto"],
+      places: ["Tigre, Alfama"],
+      placePins: [
+        pin("Tigre, Alfama", 38.71, -9.13, {
+          city: "Lisbon",
+          appleId: "alfama",
+        }),
+      ],
+      intents: [
+        { kind: "open_maps", label: "Map", value: "Tigre, Alfama, Lisbon" },
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]).toMatchObject({ appleId: "alfama", city: "Lisbon" });
+    expectNothingLost(item, occurrences);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],

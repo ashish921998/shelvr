@@ -191,16 +191,17 @@ function looseDraft(
   cities: readonly string[],
   labelsOf: (draft: Draft) => string[],
 ): Draft | undefined {
-  const label = parseLabel(value, cities);
-  if (label.key === "") return undefined;
   const named = labelCities(value, cities);
-  const matches = drafts.filter(
-    (draft) =>
+  const matches = drafts.filter((draft) => {
+    const label = parseLabel(value, [...cities, draft.pin?.city ?? ""]);
+    return (
+      label.key !== "" &&
       fits(draft.named, named) &&
       labelsOf(draft).every((name) =>
         sameVenue(label, { name, city: draft.pin?.city }, cities),
-      ),
-  );
+      )
+    );
+  });
   return matches.length === 1 ? matches[0] : undefined;
 }
 

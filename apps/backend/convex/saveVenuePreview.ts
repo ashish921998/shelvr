@@ -57,6 +57,16 @@ function spend(budget: Budget, docs: readonly unknown[]): void {
       budget.bytes += encoder.encode(JSON.stringify(doc)).length;
 }
 
+async function ownerIsLive(
+  ctx: QueryCtx,
+  budget: Budget,
+  userId: string,
+): Promise<boolean> {
+  const id = ctx.db.normalizeId("users", userId);
+  spend(budget, [id === null ? null : await ctx.db.get(id)]);
+  return (await liveOwner(ctx, userId)) !== null;
+}
+
 function paging(cursor: string | null, pageSize: number | undefined) {
   return {
     numItems: pageSizeOf(pageSize),
@@ -258,9 +268,7 @@ async function previewSave(
   bump(counts, "saves");
   bump(counts, `status_${item.status}`);
   if (!owners.has(item.userId)) {
-    const owner = await liveOwner(ctx, item.userId);
-    spend(budget, [owner]);
-    owners.set(item.userId, owner !== null);
+    owners.set(item.userId, await ownerIsLive(ctx, budget, item.userId));
   }
   const live = owners.get(item.userId) === true;
   if (item.status === "ready" && !live)
@@ -404,9 +412,8 @@ export const previewProjectionPage = internalQuery({
       else if (item.userId !== row.userId)
         bump(counts, "projectionOwnerMismatch");
       else {
-        const owner = await liveOwner(ctx, row.userId);
-        spend(budget, [owner]);
-        if (owner === null) bump(counts, "projectionWithoutLiveOwner");
+        if (!(await ownerIsLive(ctx, budget, row.userId)))
+          bump(counts, "projectionWithoutLiveOwner");
       }
       if (budget.bytes > READ_BUDGET)
         return {
