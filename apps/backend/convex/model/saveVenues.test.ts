@@ -607,6 +607,36 @@ describe("saveOccurrences", () => {
     expectNothingLost(item, occurrences);
   });
 
+  it("flags a pin that names a second city, however the save spells it", () => {
+    const item = save({
+      cities: ["St. Louis"],
+      placePins: [
+        pin("Tigre, Lisbon, St Louis", 38.71, -9.14, { city: "Lisbon" }),
+      ],
+    });
+    const [occurrence] = saveOccurrences(item);
+    expect(occurrence.cityConflict).toBe(true);
+    expect(occurrence.city).toBeUndefined();
+  });
+
+  it("treats two spellings of one city as the same city", () => {
+    const item = save({
+      cities: ["Sao Paulo"],
+      places: ["Tigre, São Paulo"],
+      placePins: [
+        pin("Tigre", -23.55, -46.63, {
+          city: "São Paulo",
+          appleId: "tigre-sp",
+        }),
+      ],
+    });
+    const occurrences = saveOccurrences(item);
+    expect(occurrences).toHaveLength(1);
+    expect(occurrences[0]).toMatchObject({ appleId: "tigre-sp" });
+    expect(occurrences[0].cityConflict).toBeUndefined();
+    expectNothingLost(item, occurrences);
+  });
+
   it("leaves a name unpaired when two pins could be its venue, and counts it", () => {
     const item = save({
       cities: ["New York"],

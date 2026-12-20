@@ -108,44 +108,33 @@ function resolvedCity(
 
 type Named = Map<string, string>;
 
+type Labelled = { name: string; city?: string };
+
 type Draft = {
   base: string;
   name: string;
   pin?: Pin;
   named: Named;
+  labels: Labelled[];
   sources: SourceRef[];
 };
 
 function labelCities(label: string, cities: readonly string[]): Named {
   const { area } = splitSavedPlace(label);
-  const areaKeys = new Set(area.split(",").map(cityKey).filter(Boolean));
+  const areaKeys = new Set(area.split(",").map(placeKey).filter(Boolean));
   return new Map(
     cities
       .filter(
         (city) =>
           withoutCitySuffix(label, city) !== null ||
-          areaKeys.has(cityKey(city)),
+          areaKeys.has(placeKey(city)),
       )
-      .map((city) => [cityKey(city), city]),
+      .map((city) => [placeKey(city), city]),
   );
-}
-
-function pinCities(pin: Pin, cities: readonly string[]): Named {
-  const named = labelCities(pin.name, cities);
-  if (pin.city) named.set(cityKey(pin.city), tidyCity(pin.city));
-  return named;
 }
 
 function fits(a: Named, b: Named): boolean {
   return new Set([...a.keys(), ...b.keys()]).size <= 1;
-}
-
-function joined(a: Named, b: Named): Named {
-  return new Map([...a, ...b]);
-}
-
-function baseKey(name: string, cities: readonly string[]): string {
-  return savedPlaceKey(name, cities);
 }
 
 function venueKey(label: string): string {
@@ -154,56 +143,67 @@ function venueKey(label: string): string {
 
 function sameVenue(
   label: Label,
-  other: { name: string; city?: string },
+  other: Labelled,
   cities: readonly string[],
 ): boolean {
   if (!namesPin(label, other, cities)) return false;
   const own = parseLabel(other.name, [...cities, other.city ?? ""]);
-  if (other.city && label.area && !own.area) return false;
+  return !(other.city && label.area && !own.area);
+}
+
+function draftOf(
+  text: string,
+  source: SourceRef,
+  cities: readonly string[],
+  pin?: Pin,
+): Draft {
+  const named = labelCities(text, cities);
+  if (pin?.city) named.set(placeKey(pin.city), tidyCity(pin.city));
+  return {
+    base: savedPlaceKey(text, cities),
+    name: text,
+    ...(pin ? { pin } : {}),
+    named,
+    labels: [pin ?? { name: text }],
+    sources: [source],
+  };
+}
+
+function namesDraft(
+  draft: Draft,
+  part: Draft,
+  cities: readonly string[],
+): boolean {
+  const label = parseLabel(part.name, [...cities, draft.pin?.city ?? ""]);
   return (
-    label.cities.length === 0 ||
-    own.cities.length === 0 ||
-    own.cities.some((city) => label.cities.includes(city))
+    label.key !== "" &&
+    draft.labels.every((other) =>
+      sameVenue(label, other, [...cities, draft.pin?.city ?? ""]),
+    )
   );
 }
 
-function loosePin(
-  name: string,
-  pins: readonly Pin[],
-  taken: readonly boolean[],
-  cities: readonly string[],
-): number {
-  const named = labelCities(name, cities);
-  const matches = pins.flatMap((pin, at) => {
-    if (taken[at]) return [];
-    const label = parseLabel(name, [...cities, pin.city ?? ""]);
-    return label.key !== "" &&
-      sameVenue(label, pin, cities) &&
-      fits(named, pinCities(pin, cities))
-      ? [at]
-      : [];
-  });
-  return matches.length === 1 ? matches[0] : -1;
-}
-
-function looseDraft(
-  value: string,
+function match(
+  part: Draft,
   drafts: readonly Draft[],
   cities: readonly string[],
-  labelsOf: (draft: Draft) => { name: string; city?: string }[],
+  loose: boolean,
 ): Draft | undefined {
-  const named = labelCities(value, cities);
-  const matches = drafts.filter((draft) => {
-    const label = parseLabel(value, [...cities, draft.pin?.city ?? ""]);
-    return (
-      label.key !== "" &&
-      fits(draft.named, named) &&
-      labelsOf(draft).every((other) =>
-        sameVenue(label, other, [...cities, draft.pin?.city ?? ""]),
-      )
-    );
-  });
-  return matches.length === 1 ? matches[0] : undefined;
+  const fitting = drafts.filter((draft) => fits(draft.named, part.named));
+  const exact =
+    part.base === ""
+      ? undefined
+      : fitting.find((draft) => draft.base === part.base);
+  if (exact || !loose) return exact;
+  const named = fitting.filter((draft) => namesDraft(draft, part, cities));
+  return named.length === 1 ? named[0] : undefined;
+}
+
+function absorb(into: Draft, part: Draft): Draft {
+  into.labels.push(...part.labels);
+  into.sources.push(...part.sources);
+  into.named = new Map([...into.named, ...part.named]);
+  return into;
 }
 
 export function unpairedNamesWithPin(
@@ -222,75 +222,28 @@ export function unpairedNamesWithPin(
 }
 
 function draftOccurrences(save: VenueSave, cities: readonly string[]): Draft[] {
-  const pins = save.placePins ?? [];
-  const pinKeys = pins.map((pin) => baseKey(pin.name, cities));
-  const pinNamed = pins.map((pin) => pinCities(pin, cities));
-  const pinTaken = pins.map(() => false);
+  const free = (save.placePins ?? []).map((pin, index) =>
+    draftOf(pin.name, { kind: "pin", index }, cities, pin),
+  );
   const drafts: Draft[] = [];
-  const firstWithKey = (key: string, named: Named) =>
-    key === ""
-      ? undefined
-      : drafts.find((draft) => draft.base === key && fits(draft.named, named));
-  const labelsOf = (draft: Draft) =>
-    draft.sources.map((source) => {
-      if (source.kind === "pin") return pins[source.index];
-      if (source.kind === "name")
-        return { name: (save.places ?? [])[source.index] };
-      return { name: (save.intents ?? [])[source.index].value };
-    });
-  const attach = (draft: Draft, source: SourceRef, named: Named) => {
-    draft.sources.push(source);
-    draft.named = joined(draft.named, named);
-  };
-
-  (save.places ?? []).forEach((name, index) => {
-    const key = baseKey(name, cities);
-    const named = labelCities(name, cities);
-    const source: SourceRef = { kind: "name", index };
-    const exact =
-      key === ""
-        ? -1
-        : pinKeys.findIndex(
-            (pinKey, at) =>
-              !pinTaken[at] && pinKey === key && fits(named, pinNamed[at]),
-          );
-    const pinIndex =
-      exact >= 0 ? exact : loosePin(name, pins, pinTaken, cities);
-    if (pinIndex >= 0) {
-      pinTaken[pinIndex] = true;
-      drafts.push({
-        base: key,
-        name,
-        pin: pins[pinIndex],
-        named: joined(named, pinNamed[pinIndex]),
-        sources: [source, { kind: "pin", index: pinIndex }],
-      });
+  (save.places ?? []).forEach((text, index) => {
+    const part = draftOf(text, { kind: "name", index }, cities);
+    const pin = match(part, free, cities, true);
+    if (pin) {
+      free.splice(free.indexOf(pin), 1);
+      drafts.push(absorb({ ...part, pin: pin.pin }, pin));
       return;
     }
-    const earlier = firstWithKey(key, named);
-    if (earlier) attach(earlier, source, named);
-    else drafts.push({ base: key, name, named, sources: [source] });
+    const earlier = match(part, drafts, cities, false);
+    if (earlier) absorb(earlier, part);
+    else drafts.push(part);
   });
-
-  pins.forEach((pin, index) => {
-    if (pinTaken[index]) return;
-    drafts.push({
-      base: pinKeys[index],
-      name: pin.name,
-      pin,
-      named: pinNamed[index],
-      sources: [{ kind: "pin", index }],
-    });
-  });
-
+  drafts.push(...free);
   for (const { value, index } of openMapsIntents(save)) {
-    const key = baseKey(value, cities);
-    const named = labelCities(value, cities);
-    const source: SourceRef = { kind: "intent", index };
-    const earlier =
-      firstWithKey(key, named) ?? looseDraft(value, drafts, cities, labelsOf);
-    if (earlier) attach(earlier, source, named);
-    else drafts.push({ base: key, name: value, named, sources: [source] });
+    const part = draftOf(value, { kind: "intent", index }, cities);
+    const earlier = match(part, drafts, cities, true);
+    if (earlier) absorb(earlier, part);
+    else drafts.push(part);
   }
   return drafts;
 }
@@ -329,7 +282,7 @@ export function saveOccurrences(
   const isHidden = hiddenSources(save, removals);
   const cuisines = new Map(
     (save.placeCuisines ?? []).map((row) => [
-      baseKey(row.name, cities),
+      savedPlaceKey(row.name, cities),
       row.cuisine,
     ]),
   );
