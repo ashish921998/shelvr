@@ -1,15 +1,10 @@
 import ShelvrKit
 import SwiftUI
 
-struct TripSummaryHeader: View {
+struct TripSummaryHeader<Trailing: View>: View {
   let trip: CityTrip
   let editStay: (() -> Void)?
-  var listId: String?
-  var sharedOnly = false
-  var invite: (() -> Void)?
-  var inviting = false
-  var confirmingInvite: Binding<Bool> = .constant(false)
-  var confirmInvite: () -> Void = {}
+  @ViewBuilder let trailing: () -> Trailing
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -34,41 +29,12 @@ struct TripSummaryHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        if !typeSize.isAccessibilitySize { trailing }
+        if !typeSize.isAccessibilitySize { trailing() }
       }
-      if typeSize.isAccessibilitySize { trailing }
+      if typeSize.isAccessibilitySize { trailing() }
       stayRow
     }
     .padding(.horizontal, 20)
-  }
-
-  @ViewBuilder private var trailing: some View {
-    if let listId {
-      TripPeopleSlot(listId: listId, canInvite: !sharedOnly) {
-        if let invite { inviteButton(invite) }
-      }
-    } else if let invite {
-      inviteButton(invite)
-    }
-  }
-
-  private func inviteButton(_ action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Label(copy("tripShare.invite"), systemImage: "person.badge.plus")
-        .font(.subheadline.weight(.semibold)).lineLimit(1)
-        .padding(.horizontal, 14).frame(minHeight: 44)
-        .foregroundStyle(palette.primaryText)
-        .background(palette.frame, in: Capsule())
-        .overlay { Capsule().strokeBorder(palette.border) }
-        .contentShape(Capsule())
-    }
-    .buttonStyle(HomeChromePressStyle())
-    .disabled(inviting)
-    .accessibilityHint(copy("tripShare.inviteHint"))
-    .confirmationDialog(copy("tripShare.confirmTitle"), isPresented: confirmingInvite, titleVisibility: .visible) {
-      Button(copy("tripShare.confirmAction"), action: confirmInvite)
-      Button(copy("common.cancel"), role: .cancel) {}
-    } message: { Text(copy("tripShare.create")) }
   }
 
   @ViewBuilder private var stayRow: some View {
@@ -97,6 +63,34 @@ struct TripSummaryHeader: View {
     let end = start.adding(max(0, trip.days.count - 1))
     let dates = copy("tripPlanner.dateRange", ["start": start.formatted(style), "end": end.formatted(style)])
     return dates + " · " + length + " · " + places
+  }
+}
+
+struct TripInviteButton: View {
+  let action: () -> Void
+  let inviting: Bool
+  @Binding var confirming: Bool
+  let confirm: () -> Void
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Button(action: action) {
+      Label(copy("tripShare.invite"), systemImage: "person.badge.plus")
+        .font(.subheadline.weight(.semibold)).lineLimit(1)
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .foregroundStyle(palette.primaryText)
+        .background(palette.frame, in: Capsule())
+        .overlay { Capsule().strokeBorder(palette.border) }
+        .contentShape(Capsule())
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .disabled(inviting)
+    .accessibilityHint(copy("tripShare.inviteHint"))
+    .confirmationDialog(copy("tripShare.confirmTitle"), isPresented: $confirming, titleVisibility: .visible) {
+      Button(copy("tripShare.confirmAction"), action: confirm)
+      Button(copy("common.cancel"), role: .cancel) {}
+    } message: { Text(copy("tripShare.create")) }
   }
 }
 
@@ -199,9 +193,7 @@ struct TripPeopleSlot<Fallback: View>: View {
   }
 
   private func names(_ detail: SharedListDetail) -> String {
-    ListFormatter.localizedString(byJoining: detail.members.map {
-      $0.isYou ? copy("sharedLists.you") : $0.firstName ?? copy("sharedLists.someone")
-    })
+    ListFormatter.localizedString(byJoining: detail.members.map { $0.name(copy: copy) })
   }
 }
 

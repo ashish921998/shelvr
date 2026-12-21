@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import ShelvrInbox
 @testable import ShelvrKit
 
 private func members(_ rows: [(name: String?, you: Bool)]) throws -> [SharedListDetail.Member] {
@@ -41,4 +42,10 @@ private func members(_ rows: [(name: String?, you: Bool)]) throws -> [SharedList
   #expect(TripPeople(members: try members([(nil, true), ("李雷", false)]))?.faces == [.you, .initial("李")])
   #expect(TripPeople(members: try members([(nil, true), ("(sam", false)]))?.faces == [.you, .initial("S")])
   #expect(TripPeople(members: try members([(nil, true), ("42", false)]))?.faces == [.you, .someone])
+}
+
+@Test func memberNameIsYouTheFirstNameOrSomeone() throws {
+  let copy = Copy(locale: "en", messages: ["sharedLists.you": "You", "sharedLists.someone": "Someone"])
+  let names = try members([(nil, true), ("Ana", false), (nil, false)]).map { $0.name(copy: copy) }
+  #expect(names == ["You", "Ana", "Someone"])
 }

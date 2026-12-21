@@ -115,7 +115,7 @@ struct SharedListView: View {
               Label(copy("sharedLists.invite"), systemImage: "person.badge.plus")
             }
             ForEach(detail.members) { member in
-              let name = member.isYou ? copy("sharedLists.you") : member.firstName ?? copy("sharedLists.someone")
+              let name = member.name(copy: copy)
               Text(name).swipeActions {
                 if detail.isOwner && !member.isYou {
                   Button(copy("sharedLists.removeMember"), role: .destructive) {
