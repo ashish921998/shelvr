@@ -16,6 +16,8 @@ public struct TripPeople {
   }
 
   private static func initial(_ name: String?) -> String? {
-    name?.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String(String($0).uppercased().prefix(1)) }
+    guard let first = name?.trimmingCharacters(in: .whitespacesAndNewlines).first else { return nil }
+    let upper = String(first).uppercased()
+    return String(upper.first(where: \.isUppercase) ?? upper.first ?? first)
   }
 }
