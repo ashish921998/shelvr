@@ -35,6 +35,10 @@ const UNOWNED_TABLES: Record<string, string> = {
     "Shelvr's own city identities, seeded by hand from public data: no owner key, nothing of a person",
   cityNames:
     "public spellings of those cities, seeded by hand: no owner key, nothing of a person",
+  placeProviderRefs:
+    "provider ids of those Map places, written only by catalog imports and editors: no owner key, nothing of a person",
+  placeMatchReviews:
+    "catalog identity conflicts from catalog imports and the backfill, holding only public venue facts: no owner key, nothing of a person",
   waitlistSignups:
     "the marketing waitlist, keyed by email and consented to apart from any account",
   authVerifiers:

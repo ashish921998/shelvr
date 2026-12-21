@@ -287,3 +287,91 @@ export function gate(): {
     },
   };
 }
+
+type RefKey = `${Doc<"placeProviderRefs">["provider"]}|${string}`;
+
+export async function expectProviderRefsConsistent(
+  t: TestBackend,
+  { backfilled = true }: { backfilled?: boolean } = {},
+): Promise<void> {
+  const { places, refs, reviews } = await t.run(async (ctx) => ({
+    places: await ctx.db.query("places").collect(),
+    refs: await ctx.db.query("placeProviderRefs").collect(),
+    reviews: await ctx.db.query("placeMatchReviews").collect(),
+  }));
+  const byId = new Map(places.map((place) => [place._id, place]));
+  const surviving = (id: Id<"places">) => {
+    const place = byId.get(id);
+    if (place?.mergedInto === undefined) return place;
+    const target = byId.get(place.mergedInto);
+    return target?.mergedInto === undefined ? target : undefined;
+  };
+  const owner = new Map<RefKey, Id<"places">>();
+  for (const ref of refs) {
+    const key: RefKey = `${ref.provider}|${ref.ref}`;
+    expect(owner.has(key), `one row for ${key}`).toBe(false);
+    owner.set(key, ref.placeId);
+    const place = byId.get(ref.placeId);
+    expect(place, `${key} on an existing place`).toBeDefined();
+    expect(place?.mergedInto, `${key} on a surviving place`).toBeUndefined();
+  }
+  const reviewed = new Set(
+    reviews
+      .filter((review) => review.status === "open")
+      .map((review) => `${review.provider}|${review.ref}|${review.reason}`),
+  );
+  expect(reviewed.size).toBe(reviews.filter((r) => r.status === "open").length);
+  const holders = new Map<RefKey, Set<Id<"places">>>();
+  for (const place of places)
+    for (const provider of ["apple", "overture"] as const) {
+      const ref = provider === "apple" ? place.appleId : place.overtureId;
+      if (ref === undefined) continue;
+      expect(
+        place.mergedInto,
+        "a merged place holds no mirror",
+      ).toBeUndefined();
+      const key: RefKey = `${provider}|${ref}`;
+      const set = holders.get(key) ?? new Set();
+      const survivor = surviving(place._id);
+      if (survivor) set.add(survivor._id);
+      holders.set(key, set);
+    }
+  for (const [key, set] of holders) {
+    const refOwner = owner.get(key);
+    if (refOwner !== undefined) set.add(refOwner);
+    if (set.size > 1)
+      expect(
+        reviewed.has(`${key}|possible_duplicate`) ||
+          reviewed.has(`${key}|provider_conflict`),
+        `${key} is shared and reviewed`,
+      ).toBe(true);
+    else if (backfilled) expect(refOwner, `${key} has a ref`).toBeDefined();
+  }
+  for (const place of places) {
+    if (place.mergedInto !== undefined) continue;
+    for (const provider of [
+      "apple",
+      "overture",
+      "google",
+      "foursquare",
+    ] as const) {
+      const own = refs.filter(
+        (ref) => ref.placeId === place._id && ref.provider === provider,
+      );
+      const active = own.filter((ref) => ref.state === "active");
+      expect(
+        active.length,
+        `${place.name} ${provider} active refs`,
+      ).toBeLessThanOrEqual(1);
+      const mirror =
+        provider === "apple"
+          ? place.appleId
+          : provider === "overture"
+            ? place.overtureId
+            : undefined;
+      if (provider !== "apple" && provider !== "overture") continue;
+      if (active.length === 1)
+        expect(mirror, `${place.name} ${provider} mirror`).toBe(active[0].ref);
+    }
+  }
+}

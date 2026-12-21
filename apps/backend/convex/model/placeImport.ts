@@ -12,6 +12,7 @@ import { keepNearby, type LatLng } from "./trip";
 export const reportValidator = v.object({
   added: v.number(),
   existing: v.number(),
+  conflicts: v.number(),
   missed: v.array(v.string()),
 });
 
