@@ -60,6 +60,7 @@ extension ConvexClient {
       let link = QueryLink(rows)
       return rows.handleEvents(
         receiveSubscription: { _ in link.gate.open(ffi, name, args, for: link) },
+        receiveCompletion: { _ in link.gate.close() },
         receiveCancel: { link.gate.close() })
     }
     .eraseToAnyPublisher()

@@ -142,6 +142,21 @@ final class InstantHandleFFI: FakeFFI, Sendable {
   { TrackedSubscription(owner: self) }
 }
 
+final class FailingLaterFFI: FakeFFI {
+  let cancels = Mutex(0)
+
+  func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
+    async throws -> UniFFI.SubscriptionHandle
+  {
+    nonisolated(unsafe) let subscriber = subscriber
+    _ = Task {
+      try await Task.sleep(for: .milliseconds(50))
+      subscriber.onError(message: "boom", value: nil)
+    }
+    return FakeSubscription { self.cancels.withLock { $0 += 1 } }
+  }
+}
+
 @Suite(.timeLimit(.minutes(1)))
 struct ConvexSubscriptionTests {
   @Test func queriesReachTheClientsTransport() {
@@ -180,6 +195,13 @@ struct ConvexSubscriptionTests {
       try await Task.sleep(for: .milliseconds(10))
     }
     try await Task.sleep(for: .milliseconds(50))
+    #expect(ffi.cancels.withLock { $0 } == 1)
+  }
+
+  @Test func aQueryThatFailsCancelsItsSubscription() async {
+    let ffi = FailingLaterFFI()
+    let values = ConvexClient(ffiClient: ffi).liveQuery("items:listItemsPage", with: nil, yielding: Int.self).values
+    await #expect(throws: ClientError.self) { for try await _ in values {} }
     #expect(ffi.cancels.withLock { $0 } == 1)
   }
 }
