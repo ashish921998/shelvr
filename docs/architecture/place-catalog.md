@@ -1189,7 +1189,9 @@ Closing a `possible_duplicate` row writes an active ref for its `provider` and `
 place through `setProviderRef`, since the backfill wrote none for a shared id. If that place
 already has an active ref for the same provider, the row stays open instead: one place keeps one
 active ref per provider, and the editor chooses which id stays active, which also sets the
-`appleId` or `overtureId` mirror; the sweep
+`appleId` or `overtureId` mirror. Either way both ids end up on that place through
+`setProviderRef`: the chosen one active, the other `retired` (a retired ref still resolves), so the
+sweep re-resolves the saves that waited on the shared id. The row then closes; the sweep
 then re-resolves the links that waited on it as `catalog_duplicate`. An `ambiguous_match` row stays open, because its `placeIds`
 may be a partial list of the venues that fit; the next import run matches its record afresh and
 closes the review itself if the record now resolves to one place. An `incomplete_candidates` or `unknown_city` row
