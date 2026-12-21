@@ -1,13 +1,10 @@
 import ShelvrKit
 import SwiftUI
 
-struct TripSummaryHeader: View {
+struct TripSummaryHeader<Trailing: View>: View {
   let trip: CityTrip
   let editStay: (() -> Void)?
-  var invite: (() -> Void)?
-  var inviting = false
-  var confirmingInvite: Binding<Bool> = .constant(false)
-  var confirmInvite: () -> Void = {}
+  @ViewBuilder let trailing: () -> Trailing
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -32,31 +29,12 @@ struct TripSummaryHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        if let invite, !typeSize.isAccessibilitySize { inviteButton(invite) }
+        if !typeSize.isAccessibilitySize { trailing() }
       }
-      if let invite, typeSize.isAccessibilitySize { inviteButton(invite) }
+      if typeSize.isAccessibilitySize { trailing() }
       stayRow
     }
     .padding(.horizontal, 20)
-  }
-
-  private func inviteButton(_ action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Label(copy("tripShare.invite"), systemImage: "person.badge.plus")
-        .font(.subheadline.weight(.semibold)).lineLimit(1)
-        .padding(.horizontal, 14).frame(minHeight: 44)
-        .foregroundStyle(palette.primaryText)
-        .background(palette.frame, in: Capsule())
-        .overlay { Capsule().strokeBorder(palette.border) }
-        .contentShape(Capsule())
-    }
-    .buttonStyle(HomeChromePressStyle())
-    .disabled(inviting)
-    .accessibilityHint(copy("tripShare.inviteHint"))
-    .confirmationDialog(copy("tripShare.confirmTitle"), isPresented: confirmingInvite, titleVisibility: .visible) {
-      Button(copy("tripShare.confirmAction"), action: confirmInvite)
-      Button(copy("common.cancel"), role: .cancel) {}
-    } message: { Text(copy("tripShare.create")) }
   }
 
   @ViewBuilder private var stayRow: some View {
@@ -85,6 +63,137 @@ struct TripSummaryHeader: View {
     let end = start.adding(max(0, trip.days.count - 1))
     let dates = copy("tripPlanner.dateRange", ["start": start.formatted(style), "end": end.formatted(style)])
     return dates + " · " + length + " · " + places
+  }
+}
+
+struct TripInviteButton: View {
+  let action: () -> Void
+  let inviting: Bool
+  @Binding var confirming: Bool
+  let confirm: () -> Void
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+
+  var body: some View {
+    Button(action: action) {
+      Label(copy("tripShare.invite"), systemImage: "person.badge.plus")
+        .font(.subheadline.weight(.semibold)).lineLimit(1)
+        .padding(.horizontal, 14).frame(minHeight: 44)
+        .foregroundStyle(palette.primaryText)
+        .background(palette.frame, in: Capsule())
+        .overlay { Capsule().strokeBorder(palette.border) }
+        .contentShape(Capsule())
+    }
+    .buttonStyle(HomeChromePressStyle())
+    .disabled(inviting)
+    .accessibilityHint(copy("tripShare.inviteHint"))
+    .confirmationDialog(copy("tripShare.confirmTitle"), isPresented: $confirming, titleVisibility: .visible) {
+      Button(copy("tripShare.confirmAction"), action: confirm)
+      Button(copy("common.cancel"), role: .cancel) {}
+    } message: { Text(copy("tripShare.create")) }
+  }
+}
+
+struct TripPeopleSlot<Fallback: View>: View {
+  let listId: String
+  let canInvite: Bool
+  @ViewBuilder let fallback: () -> Fallback
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
+  @Environment(\.dynamicTypeSize) private var typeSize
+  @State private var status: Status = .loading
+
+  private enum Status { case loading, people(TripPeople, SharedListDetail), plain }
+
+  private var diameter: CGFloat { typeSize.isAccessibilitySize ? 40 : 32 }
+  private var overlap: CGFloat { diameter * 0.3125 }
+
+  var body: some View {
+    Group {
+      switch status {
+      case .loading: if backend.isOffline { fallback() } else { placeholder }
+      case .plain: fallback()
+      case let .people(people, detail): stack(people, detail)
+      }
+    }
+    .task(id: listId) {
+      status = .loading
+      do {
+        for try await detail in backend.socialQuery("sharedLists:getSharedList", arguments: ["listId": listId], as: SharedListDetail?.self) {
+          try Task.checkCancellation()
+          if let detail, let people = TripPeople(members: detail.members) { status = .people(people, detail) } else { status = .plain }
+        }
+      } catch { if !Task.isCancelled { status = .plain } }
+    }
+  }
+
+  private var placeholder: some View {
+    HStack(spacing: -overlap) {
+      ForEach(0..<3, id: \.self) { _ in circle(palette.well) {} }
+    }
+    .fixedSize()
+    .accessibilityHidden(true)
+  }
+
+  private func stack(_ people: TripPeople, _ detail: SharedListDetail) -> some View {
+    HStack(spacing: -overlap) {
+      if let link = AppLink("/shared-list/" + listId) {
+        NavigationLink(value: link) {
+          HStack(spacing: -overlap) {
+            ForEach(Array(people.faces.enumerated()), id: \.offset) { _, person in avatar(person) }
+          }
+          .accessibilityHidden(true)
+        }
+        .buttonStyle(HomeChromePressStyle())
+        .accessibilityLabel(copy("sharedLists.people"))
+        .accessibilityValue(names(detail))
+        .padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
+      }
+      if canInvite { plus(detail) }
+    }
+    .fixedSize()
+  }
+
+  private func plus(_ detail: SharedListDetail) -> some View {
+    ShareLink(item: detail.inviteURL(preview: backend.environment.variant == .development)) {
+      circle(palette.surface) {
+        Image(systemName: "plus").font(.subheadline.weight(.semibold)).foregroundStyle(palette.honey)
+      }
+      .overlay { Circle().inset(by: 2).strokeBorder(palette.border) }
+    }
+    .padding([.vertical, .trailing], 6).contentShape(Rectangle()).padding([.vertical, .trailing], -6)
+    .accessibilityLabel(copy("tripShare.invite"))
+    .accessibilityHint(copy("sharedLists.inviteHint"))
+  }
+
+  @ViewBuilder private func avatar(_ face: TripPeople.Face) -> some View {
+    switch face {
+    case .you:
+      circle(palette.honey) { initial(String(copy("sharedLists.you").prefix(1)), palette.onHoney) }
+    case let .initial(letter):
+      circle(palette.ink) { initial(letter, palette.onInk) }
+    case .someone:
+      circle(palette.well) {
+        Image(systemName: "person.fill").font(.subheadline).foregroundStyle(palette.muted)
+      }
+    }
+  }
+
+  private func initial(_ text: String, _ color: Color) -> some View {
+    Text(text).font(.subheadline.weight(.bold)).foregroundStyle(color)
+  }
+
+  private func circle(_ fill: Color, @ViewBuilder content: () -> some View) -> some View {
+    content()
+      .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+      .frame(width: diameter, height: diameter)
+      .background(fill, in: Circle())
+      .overlay { Circle().strokeBorder(palette.background, lineWidth: 2) }
+  }
+
+  private func names(_ detail: SharedListDetail) -> String {
+    ListFormatter.localizedString(byJoining: detail.members.map { $0.name(copy: copy) })
   }
 }
 

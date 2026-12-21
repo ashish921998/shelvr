@@ -238,12 +238,18 @@ struct CityTripView: View {
 
   private func dayChips(_ trip: CityTrip) -> some View {
     let shown = trip.valid(focus)
-    let inviteAction: (() -> Void)? = sharedOnly || !(shareLoaded || shareFailed) ? nil : { invite() }
-    return VStack(alignment: .leading, spacing: 8) {
-      TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true },
-        invite: inviteAction, inviting: shareGate.busy, confirmingInvite: $confirmingInvite) {
+    let inviteButton = sharedOnly || !(shareLoaded || shareFailed) ? nil :
+      TripInviteButton(action: invite, inviting: shareGate.busy, confirming: $confirmingInvite) {
         Analytics.capture("trip_invite_confirmed")
         sendInvite()
+      }
+    return VStack(alignment: .leading, spacing: 8) {
+      TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true }) {
+        if let listId = trip.listId {
+          TripPeopleSlot(listId: listId, canInvite: !sharedOnly) { inviteButton }
+        } else {
+          inviteButton
+        }
       }
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
