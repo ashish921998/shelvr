@@ -80,6 +80,7 @@ function validateSeed(seed: SeedCity) {
     TIMEZONE.test(seed.timezone),
     matches(SLUG, seed.slug),
     matches(WIKIDATA_ID, seed.wikidataId),
+    Boolean(seed.slug || seed.wikidataId),
     (seed.names?.length ?? 0) <= MAX_NAMES_PER_SEED,
   ];
   if (checks.includes(false)) throw new Error("Invalid city");
@@ -107,55 +108,35 @@ async function cityByKey(
   return byWikidata ?? bySlug;
 }
 
-type Region = Pick<Doc<"cities">, "region" | "regionCode">;
-
-function regionRelation(city: Region, seed: Region) {
-  if (city.regionCode && seed.regionCode)
-    return city.regionCode === seed.regionCode ? "same" : "different";
-  if (city.region && seed.region)
-    return placeKey(city.region) === placeKey(seed.region)
-      ? "same"
-      : "different";
-  const cityHas = Boolean(city.region || city.regionCode);
-  const seedHas = Boolean(seed.region || seed.regionCode);
-  return cityHas && seedHas ? "unknown" : "same";
-}
-
-async function cityByName(ctx: MutationCtx, seed: SeedCity) {
-  const found = await resolveCity(ctx, {
-    name: seed.name,
-    countryCode: seed.countryCode,
-    point: { lat: seed.lat, lng: seed.lng },
-  });
-  if (found.cityId === null) {
-    if (found.reason === "ambiguous" || found.reason === "too_many_names")
-      throw new Error(
-        "Too many cities share this name to rule out a duplicate; seed it by hand",
-      );
-    return null;
-  }
-  const city = await ctx.db.get(found.cityId);
-  const relation = city ? regionRelation(city, seed) : "different";
-  if (relation === "unknown")
-    throw new Error(
-      "Seed and nearby city give their regions in different forms; pass regionCode",
-    );
-  return relation === "same" ? city : null;
-}
-
 const disagree = (a: string | undefined, b: string | undefined) =>
   Boolean(a && b && a !== b);
 
+async function refuseUnkeyedTwin(ctx: MutationCtx, seed: SeedCity) {
+  const found = await resolveCity(ctx, {
+    name: seed.name,
+    countryCode: seed.countryCode,
+    region: seed.regionCode ?? seed.region,
+    point: { lat: seed.lat, lng: seed.lng },
+  });
+  if (found.cityId !== null)
+    throw new Error(
+      "Another city with this name and place is stored under another key",
+    );
+  if (found.reason === "ambiguous" || found.reason === "too_many_names")
+    throw new Error("Cannot rule out a stored copy of this city");
+}
+
 async function sameCity(ctx: MutationCtx, seed: SeedCity) {
-  const keyed = await cityByKey(ctx, seed);
-  const city = keyed ?? (await cityByName(ctx, seed));
-  if (!city) return null;
+  const city = await cityByKey(ctx, seed);
+  if (!city) {
+    await refuseUnkeyedTwin(ctx, seed);
+    return null;
+  }
   const conflicts = [
     city.countryCode !== seed.countryCode,
     city.mergedInto !== undefined,
     distanceKm(city, seed) > CITY_CONFIRM_KM,
-    !keyed && placeKey(city.name) !== placeKey(seed.name),
-    regionRelation(city, seed) === "different",
+    disagree(city.regionCode, seed.regionCode),
     disagree(city.slug, seed.slug),
     disagree(city.wikidataId, seed.wikidataId),
   ];
