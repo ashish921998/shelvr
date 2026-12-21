@@ -54,7 +54,9 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
   Discover pins come from the hand-filled `places` table (`convex/places.ts`, filled by
   `places:addByName` and `placesImport:importGoogleMapsList`). The plan is
   `docs/plans/social-map.md`; the long-term place model is
-  `docs/architecture/place-catalog.md`.
+  `docs/architecture/place-catalog.md`, and its progress is `docs/plans/places-execution.md`.
+  A place's provider ids are `placeProviderRefs`, written only through `setProviderRef`
+  (`convex/model/providerRefs.ts`); the backfill and audit are `convex/placeRefs.ts`.
 - **Support chat:** Profile and `/support` open `apps/ios/Shelvr/SupportChatView.swift`.
   `convex/support.ts` answers from `convex/model/supportGuide.ts`. Update the guide when
   navigation, labels, plan limits or available features change. Contact support opens

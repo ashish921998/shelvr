@@ -43,17 +43,17 @@ the open rows by harm with a suggested check.
 
 ## Coverage
 
-361 invariants: 28 covered, 333 open.
+364 invariants: 30 covered, 334 open.
 
 | Enforced by  | Rows |
 | ------------ | ---- |
 | `TLA+`       | 1    |
 | `exhaustive` | 2    |
-| `property`   | 20   |
+| `property`   | 22   |
 | `type`       | 2    |
 | `lint`       | 1    |
 | `CI`         | 2    |
-| `example`    | 241  |
+| `example`    | 242  |
 | `review`     | 16   |
 | `none`       | 76   |
 
@@ -64,7 +64,7 @@ the open rows by harm with a suggested check.
 | money     | 56   | 1       | 55   |
 | data loss | 18   | 1       | 17   |
 | stuck     | 52   | 3       | 49   |
-| display   | 122  | 11      | 111  |
+| display   | 125  | 13      | 112  |
 
 | Prefix | Area                                   | Rows | Covered |
 | ------ | -------------------------------------- | ---- | ------- |
@@ -75,7 +75,7 @@ the open rows by harm with a suggested check.
 | PLAN   | Saved date plans                       | 4    | 1       |
 | TRIP   | Trips                                  | 7    | 0       |
 | VISIT  | Visits and passport                    | 7    | 0       |
-| PLACE  | Places                                 | 5    | 2       |
+| PLACE  | Places                                 | 8    | 4       |
 | ACCT   | Accounts and the API contract          | 21   | 3       |
 | BILL   | Billing and entitlement                | 21   | 1       |
 | INV    | Invites                                | 7    | 0       |
@@ -91,7 +91,7 @@ What already proves something, on `main`:
 - TLA+: `tools/formal/save-processing` (one run settles a save once) and `tools/formal/image-import` (a photo save keeps its image).
 - Exhaustive test: `accountDeletion.test.ts` runs the six writers in its `RECIPES` against every point of the deletion drain, and checks every other writer that inserts into an account table with a static owner-fence scan. It is a test, not a TLA+ model.
 - `finalizeItem.grid.test.ts` with `testdata/settlement/rows.json` pins `completionPatch` over the recorded grid.
-- Property tests: 34 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
+- Property tests: 35 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
 
 ## Likely counterexamples
 
@@ -343,11 +343,14 @@ action was in flight").
 | VISIT-05 | Every stamp eventually gets a country or a final answer. A stamp whose list place was deleted is never looked up again and has neither.                                                      | `placeVisits.ts:listAdderAllows`, `backfillCountries`                                                                                       | `example` `sharedListStamps.test.ts`                                                                                                                           | stuck    |
 | VISIT-06 | A user has at most one `cityStamps` row per city; a free account claims onboarding stamps once (`cityStampsClaimedAt` is one-way).                                                           | `cityStamps.ts:addCityStamp`, `claimOnboardingCityStamps`                                                                                   | `example` `cityStamps.test.ts`                                                                                                                                 | money    |
 | VISIT-07 | A user has at most one `passportShares` row; public passport reads need a live owner, and map dots show only while the owner allows AI.                                                      | `passportShares.ts:sharePassport`, `liveSharer`, `getPublicPassport`                                                                        | `example` `passportShares.test.ts`                                                                                                                             | privacy  |
-| PLACE-01 | Each Discover `appleId`, and each `overtureId`, is held by at most one `places` row.                                                                                                         | `places.ts:store`, `storeCatalogPlace` → `.unique()` fails a whole import batch                                                             | `example` `places.test.ts`                                                                                                                                     | stuck    |
+| PLACE-01 | Each Discover `appleId`, and each `overtureId`, is held by at most one `places` row.                                                                                                         | `places.ts:store`, `storeCatalogPlace` → `model/providerRefs.ts:setProviderRef` refuses an id another venue holds and opens a review        | `example` `places.test.ts`, `placeRefs.test.ts`; legacy duplicates are counted by `placeRefs:audit` (`sharedIds`)                                              | stuck    |
 | PLACE-02 | Every live Discover place is in the geospatial index at its current point.                                                                                                                   | `model/placeIndex.ts:indexPlace`, `places.ts:store`, `reindexPage` → `places.ts:inArea`                                                     | `example` `places.test.ts`; manual `reindexPage` runbook                                                                                                       | display  |
 | PLACE-03 | `placeRemovals` gets no new rows (nothing outside tests inserts), so reading all of a user's rows stays small.                                                                               | `model/placeRemovals.ts:userRemovals` (unbounded collect)                                                                                   | `none`                                                                                                                                                         | stuck    |
 | PLACE-04 | A city's page, count and plans include only that city's pins, and a pin's city is one of its save's cities.                                                                                  | `placePins.ts` (`pinsForCity`), `model/itemFields.ts:normalizePlaceName`                                                                    | `property` `model/trip.property.test.ts` (`pinsForCity`), `placePins.property.test.ts`                                                                         | display  |
 | PLACE-05 | `uniquePlacePins` gives no two pins the same Apple id and no near same-name duplicates, keeps every input represented, and is idempotent.                                                    | `placePins.ts:uniquePlacePins` → city place counts                                                                                          | `property` `model/trip.property.test.ts`                                                                                                                       | display  |
+| PLACE-06 | Each provider id has at most one `placeProviderRefs` row, it names a surviving place, and a place has at most one `active` ref per provider.                                                 | `model/providerRefs.ts:setProviderRef` (the only writer), `placeRefs.ts:backfillPage`                                                       | `property` `placeRefs.property.test.ts` against a model; `expectProviderRefsConsistent`; `placeRefs:audit`                                                     | display  |
+| PLACE-07 | An `active` Apple or Overture ref equals its place's `appleId` or `overtureId`; retiring a ref keeps the mirror, and a merged row holds no mirror.                                           | `model/providerRefs.ts:applyRefPlan`                                                                                                        | `property` `placeRefs.property.test.ts`; `placeRefs:audit` (`appleMirrorMismatches`, `overtureMirrorMismatches`)                                               | display  |
+| PLACE-08 | A place's `mergedInto` names a surviving place, so readers follow it once; merged rows never appear in Discover or catalog search.                                                           | `places.ts:reconcileVerifiedPair` (the only writer), `discoverCards`, `searchCatalog`, `model/providerRefs.ts:canonicalPlace`               | `example` `places.test.ts`, `placeRefs.test.ts`; `placeRefs:audit` (`mergeChains`, `missingMergeTargets`)                                                      | display  |
 
 ## Accounts, sign-in and the API contract
 

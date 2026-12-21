@@ -79,7 +79,9 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   and country; run it before the Passport client ships) or `places:reindexPage` (puts every Discover place
   in the geospatial index; run it once after the deploy that adds the index, and release the client that reads
   by area only after its last `places_reindexed` log line shows `done: true`; run it again after a dashboard
-  edit to a place's status or point). Each schedules its remaining pages and is safe to restart.
+  edit to a place's status or point) or `placeRefs:backfillPage` (gives every provider id held by one venue a
+  ref and every shared id a review; run `placeRefs:dryRun` before it and `placeRefs:audit` after, as the
+  Provider reference backfill runbook in `docs/architecture/place-catalog.md` says). Each schedules its remaining pages and is safe to restart.
 - **Privacy rules the code enforces on purpose:** a shared list's place search sends Apple only
   the city name, never a member's pin; a plan from a shared list needs every contributor's AI
   permission, former members included; `sharedListPlaces` copies no save title or text, and

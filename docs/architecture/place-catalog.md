@@ -4,11 +4,14 @@ This is the authoritative design for Shelvr's places: the shared catalog, a pers
 it, and the order in which they are built. The [save migration plan](../plans/save-venue-migration.md)
 covers only how existing saves get linked, and it follows this design.
 
-Status, 20 December 2026: a revision of the design decided on 2026-11-20, revised again the same
+Status, 21 December 2026: a revision of the design decided on 2026-11-20, revised again the same
 day after review (city identity, visit links, links across provider changes, deletion indexes and
 rollback). What is built is listed
-under [Today](#today). Everything under [Proposed schema](#proposed-schema) is a proposal for
-review: `schema.ts` does not have it yet, and no phase after Phase 1 has started.
+under [Today](#today). Phase 1 and Phase 2's first two pull requests are built: the `places`
+fields and staged indexes, `cities`, `cityNames`, `placeProviderRefs` and `placeMatchReviews` are
+in `schema.ts` as [Proposed schema](#proposed-schema) shows them. The rest of that section is still
+a proposal. Progress and the production steps still to run are tracked in
+[places execution](../plans/places-execution.md).
 
 ## Goal
 
@@ -80,6 +83,11 @@ What exists on `main` on 20 December 2026:
   normalized name.
 - **No link** exists between a save and a `places` row. Phase 1 (PR #1249) adds a read-only preview
   of those links and writes nothing.
+- **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five staged `places`
+  indexes, and `cities` and `cityNames`. Phase 2B adds `placeProviderRefs` and `placeMatchReviews`,
+  with `setProviderRef` (`model/providerRefs.ts`) as the only writer of refs and of the `appleId`
+  and `overtureId` mirrors, and the ref backfill and audit in `placeRefs.ts`. Until that backfill
+  has run on a deployment, most venues there have a mirror and no ref.
 
 ## Rules
 
@@ -2118,6 +2126,33 @@ XL more than a month or several PRs that each need a store build.
   empty; the lookup in `model/cityResolution.ts`; the seed rules in `model/citySeed.ts`; and
   `cityIdentity:seedCity`, `addCityName` and `resolve`, internal functions for the seeding and
   lookup rules in [Cities](#cities).
+- **PR 2 as built:** `placeProviderRefs` and `placeMatchReviews` as in
+  [Proposed schema](#proposed-schema), with plain indexes because both start empty; no staged
+  `places` index is read. `setProviderRef` and its parts live in `model/providerRefs.ts`:
+  - **Owners.** The owners of an id are the places its ref row names and the places whose
+    `appleId` or `overtureId` mirror holds it, each followed through `mergedInto` once. Mirrors
+    count because a deployment that has not run the backfill has refs for almost nothing. A
+    self-merge, a missing target or a target that is itself merged is a broken owner, and an id
+    with one never gets a ref.
+  - **Modes.** `attach` (imports) adds an id and refuses a second active id for the same provider;
+    `replace` makes the id active and retires the place's other ids for that provider, writing a
+    retired row for a mirror that had no ref; `retire` keeps the mirror.
+  - **Conflicts.** A request is planned from reads first and written only if nothing conflicts. A
+    conflict writes one open review, deduplicated by provider, id and reason, and nothing else:
+    `possible_duplicate` when two or more surviving places claim the id, `provider_conflict` when
+    a broken owner holds it or when an `attach` meets another active id. Writers report
+    conflicts in their result (`conflicts`) instead of failing the batch, and log
+    `place_ref_conflicts` or `catalog_ref_conflicts`.
+  - **Merges.** `reconcileVerifiedPair` no longer deletes the Overture row. The row gets
+    `mergedInto` the curated place and `status: "hidden"`, and its refs move to the curated place
+    (retired where it already has an active id). Only catalog rows are merged and never into a
+    merged row, so no chain forms. `discoverCards` and `searchCatalog` skip merged rows.
+  - **Backfill.** `placeRefs:backfillPage` acts on an id only at its first mirror holder in index
+    order, so a shared id gets one review however the pages fall. `placeRefs:dryRun` counts what
+    it would write and writes nothing; `placeRefs:audit` reads everything and reports readiness
+    (see [Provider reference backfill](#provider-reference-backfill)).
+  - **Deferred** to Phase 2C and later: removing the staged flags, editor merge and split tools,
+    resolving reviews, and any reader of refs outside the catalog.
 - **User-visible impact:** none.
 
 ### Phase 3: ingestion, provider matching and enrichment
@@ -2421,4 +2456,47 @@ overturemaps download --bbox=-122.4105,37.7827,-122.4050,37.7880 -f geojson --ty
 node tools/prepare-catalog-import.mjs /tmp/shelvr-venues.geojson 'San Francisco' > /tmp/shelvr-catalog-batches.jsonl
 ```
 
-Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The importer accepts open venues in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
+Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The importer accepts open venues in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
+
+### Provider reference backfill
+
+Phase 2B's backfill gives every `appleId` and `overtureId` held by one surviving venue an active
+ref, and every id held by more than one a `possible_duplicate` review. It reads and writes only
+`places`, `placeProviderRefs` and `placeMatchReviews`: never a save, `savePlaces` or a user row. It
+changes no name, point, status or visibility. It clears a mirror only on a merged row whose id
+moved to its target, and before Phase 2B no writer merged rows.
+
+Order: deploy the Phase 2B backend through the normal pipeline, then from `apps/backend`:
+
+1. Dry run. It writes nothing and returns `{scanComplete, pages, counts}`:
+   `pnpm exec convex run --prod placeRefs:dryRun '{}'`
+2. Stop if `scanComplete` is false (raise `maxPages`) or `brokenOwners` or `conflicts` is not
+   zero: those need an editor, not a backfill. Otherwise `refsActive + refsRetired` is the number
+   of refs the backfill will write and `reviewsNew` the number of reviews.
+3. Audit before, to keep the starting numbers:
+   `pnpm exec convex run --prod placeRefs:audit '{}'`. `readiness.ready` is false here, with
+   `places.uniqueIdsWithoutRef` blocking.
+4. Backfill, one page of 25 venues per scheduled mutation:
+   `pnpm exec convex run --prod placeRefs:backfillPage '{"cursor":null}'`. Each page logs
+   `place_refs_backfilled` with its counts, `done`, `paused` and, until done, `cursor`. To run a
+   bounded number of pages, pass `"pages": 10`; the job pauses after that many, and the last log
+   line's `cursor` resumes it: `'{"cursor":"<cursor>"}'`. A page is one transaction, so a crash or
+   a cancelled job leaves no partial page, and a restart from any cursor, or from `null`, writes
+   nothing that is already right.
+5. Audit after: `pnpm exec convex run --prod placeRefs:audit '{}'`.
+6. Run the dry run again: every write counter is zero.
+
+**Success.** The final audit has `scanComplete: true` and `readiness.ready: true`: zero
+`uniqueIdsWithoutRef`, mirror mismatches, orphan or duplicate ref rows, broken merges and shared ids
+without a review: every id two venues share has an open review, and the venues keep their ids
+and stay on Discover until an editor merges them. A `readiness.investigate` entry does not block, but needs a look.
+
+**Stop and investigate** if a page fails twice, if `conflicts` or `brokenOwners` is not zero, or if
+the audit after lists anything under `readiness.blocking`. The audit reports counts only; a
+read-only query on the dashboard finds the rows.
+
+**Rollback.** No reader outside the catalog uses refs yet, and the mirrors keep their values, so
+stopping the job is enough. Do not revert the schema: once a row exists, both tables must stay
+declared (see "A table field is a one-way door" in `CLAUDE.md`). To back the code out, revert the
+writers to the mirror-only versions and keep `placeProviderRefs` and `placeMatchReviews` in
+`schema.ts`; delete their rows in the dashboard only if they must go, then drop the declarations.
