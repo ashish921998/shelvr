@@ -58,7 +58,7 @@ import type * as model_cityResolution from "../model/cityResolution.js";
 import type * as model_citySeed from "../model/citySeed.js";
 import type * as model_cityStamps from "../model/cityStamps.js";
 import type * as model_clientIp from "../model/clientIp.js";
-import type * as model_counterReadiness from "../model/counterReadiness.js";
+import type * as model_countScan from "../model/countScan.js";
 import type * as model_datePlan from "../model/datePlan.js";
 import type * as model_dateRank from "../model/dateRank.js";
 import type * as model_demoErrors from "../model/demoErrors.js";
@@ -236,7 +236,7 @@ declare const fullApi: ApiFromModules<{
   "model/citySeed": typeof model_citySeed;
   "model/cityStamps": typeof model_cityStamps;
   "model/clientIp": typeof model_clientIp;
-  "model/counterReadiness": typeof model_counterReadiness;
+  "model/countScan": typeof model_countScan;
   "model/datePlan": typeof model_datePlan;
   "model/dateRank": typeof model_dateRank;
   "model/demoErrors": typeof model_demoErrors;

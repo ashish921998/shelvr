@@ -11,6 +11,8 @@ export const MIRROR_FIELDS: Partial<Record<Provider, MirrorField>> = {
   overture: "overtureId",
 };
 
+export const MIRRORED_PROVIDERS = ["apple", "overture"] as const;
+
 export const MAX_REVIEW_PLACES = 5;
 export const MAX_MIRROR_HOLDERS = 25;
 export const MAX_REFS_PER_PROVIDER = 50;
@@ -67,38 +69,97 @@ export async function refRows(
     .take(2);
 }
 
-export type Owners = {
-  places: Place[];
-  refs: Ref[];
-  holders: Place[];
-  broken: number;
-  truncated: boolean;
+type Held = { holders: Place[]; row: Ref | undefined };
+
+export type Ownership = Held &
+  (
+    | { kind: "free" }
+    | { kind: "owned"; place: Place }
+    | { kind: "shared" | "broken"; places: Place[] }
+  );
+
+export type Claim = {
+  claimant?: Id<"places">;
+  alias?: { from: Id<"places">; to: Place };
 };
 
-export async function refOwners(
+export async function ownership(
   ctx: QueryCtx,
   provider: Provider,
   ref: string,
-): Promise<Owners> {
+  { claimant, alias }: Claim = {},
+): Promise<Ownership> {
   const refs = await refRows(ctx, provider, ref);
-  const holders = await mirrorHolders(ctx, provider, ref);
+  const found = await mirrorHolders(ctx, provider, ref);
   const places = new Map<Id<"places">, Place>();
-  let broken = 0;
-  for (const id of [
+  let broken = refs.length > 1;
+  for (const raw of [
+    ...(claimant === undefined ? [] : [claimant]),
     ...refs.map((row) => row.placeId),
-    ...holders.map((row) => row._id),
+    ...found.map((row) => row._id),
   ]) {
-    const canonical = await canonicalPlace(ctx, id);
-    if (canonical.kind === "place")
-      places.set(canonical.place._id, canonical.place);
-    else broken++;
+    const canonical = await canonicalPlace(ctx, raw);
+    if (canonical.kind !== "place") broken = true;
+    else if (canonical.place._id === alias?.from)
+      places.set(alias.to._id, alias.to);
+    else places.set(canonical.place._id, canonical.place);
   }
+  const held = {
+    holders: found.slice(0, MAX_MIRROR_HOLDERS),
+    row: refs.at(0),
+  };
+  const owners = [...places.values()];
+  if (broken) return { kind: "broken", places: owners, ...held };
+  if (owners.length > 1 || found.length > MAX_MIRROR_HOLDERS)
+    return { kind: "shared", places: owners, ...held };
+  const [place] = owners;
+  return place === undefined
+    ? { kind: "free", ...held }
+    : { kind: "owned", place, ...held };
+}
+
+export function reviewOf(
+  provider: Provider,
+  ref: string,
+  own: Exclude<Ownership, { kind: "free" }>,
+  record?: ImportRecord,
+): ReviewDraft {
   return {
-    places: [...places.values()],
-    refs,
-    holders: holders.slice(0, MAX_MIRROR_HOLDERS),
-    broken: broken + (refs.length > 1 ? 1 : 0),
-    truncated: holders.length > MAX_MIRROR_HOLDERS,
+    reason: own.kind === "shared" ? "possible_duplicate" : "provider_conflict",
+    provider,
+    ref,
+    placeIds: (own.kind === "owned" ? [own.place] : own.places).map(
+      (place) => place._id,
+    ),
+    record,
+  };
+}
+
+export type MirrorVerdict =
+  | { kind: "laterHolder" | "invalid" | "broken" }
+  | { kind: "shared"; owners: number; review: ReviewDraft; reviewed: boolean }
+  | { kind: "unique"; place: Place; row: Ref | undefined };
+
+export async function mirrorVerdict(
+  ctx: QueryCtx,
+  holder: Place,
+  provider: Provider,
+  ref: string,
+): Promise<MirrorVerdict> {
+  const own = await ownership(ctx, provider, ref);
+  if (own.kind === "free" || own.holders.at(0)?._id !== holder._id)
+    return { kind: "laterHolder" };
+  if (!validRef(ref)) return { kind: "invalid" };
+  if (own.kind === "broken") return { kind: "broken" };
+  if (own.kind === "owned")
+    return { kind: "unique", place: own.place, row: own.row };
+  const review = reviewOf(provider, ref, own);
+  const open = await openReview(ctx, provider, ref, review.reason);
+  return {
+    kind: "shared",
+    owners: own.places.length,
+    review,
+    reviewed: open !== null,
   };
 }
 
@@ -181,24 +242,6 @@ export async function recordReview(
   });
 }
 
-export function ownersReview(
-  provider: Provider,
-  ref: string,
-  owners: Owners,
-  record?: ImportRecord,
-): ReviewDraft {
-  return {
-    reason:
-      (owners.places.length > 1 || owners.truncated) && owners.broken === 0
-        ? "possible_duplicate"
-        : "provider_conflict",
-    provider,
-    ref,
-    placeIds: owners.places.map((place) => place._id),
-    record,
-  };
-}
-
 export type RefMode = "attach" | "replace" | "retire";
 
 export type RefRequest = {
@@ -253,14 +296,11 @@ async function impliedRetirement(
   request: RefRequest,
   implied: string,
 ): Promise<Write | ReviewDraft> {
-  const owners = await refOwners(ctx, request.provider, implied);
-  const solo =
-    owners.broken === 0 &&
-    !owners.truncated &&
-    owners.places.every((owner) => owner._id === request.place._id);
-  return solo
+  const own = await ownership(ctx, request.provider, implied);
+  return own.kind === "free" ||
+    (own.kind === "owned" && own.place._id === request.place._id)
     ? { kind: "insert", ref: implied, state: "retired" }
-    : ownersReview(request.provider, implied, owners);
+    : reviewOf(request.provider, implied, own);
 }
 
 export async function planProviderRef(
@@ -271,18 +311,10 @@ export async function planProviderRef(
   if (!validRef(ref)) throw new Error("Invalid provider reference");
   if (place.mergedInto !== undefined)
     throw new Error("Provider references belong to a surviving place");
-  const owners = await refOwners(ctx, provider, ref);
-  const others = owners.places.filter((owner) => owner._id !== place._id);
-  if (others.length || owners.broken || owners.truncated)
-    return conflict(
-      ownersReview(
-        provider,
-        ref,
-        { ...owners, places: [place, ...others] },
-        request.record,
-      ),
-    );
-  const existing = owners.refs.at(0);
+  const own = await ownership(ctx, provider, ref, { claimant: place._id });
+  if (own.kind === "shared" || own.kind === "broken")
+    return conflict(reviewOf(provider, ref, own, request.record));
+  const existing = own.row;
   const refs = await placeRefs(ctx, place._id, provider);
   const active = activeRef(place, refs, provider);
   const state = targetState(request, existing, active);
@@ -341,7 +373,7 @@ export async function planProviderRef(
       field !== undefined && state === "active" && place[field] !== ref
         ? ref
         : undefined,
-    strays: owners.holders
+    strays: own.holders
       .filter((holder) => holder._id !== place._id)
       .map((holder) => holder._id),
   };

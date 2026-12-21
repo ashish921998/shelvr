@@ -157,7 +157,7 @@ export async function countPage<Row, S extends Record<string, Severity>>(
   paginate: (options: PaginationOptions) => Promise<PaginationResult<Row>>,
   args: { cursor: string | null; pageSize?: number },
   counters: S,
-  visit: (row: Row, counts: CountsOf<S>) => Promise<void> | void,
+  visit: (row: Row, counts: CountsOf<S>) => unknown,
 ): Promise<CountPage<S>> {
   const { page, isDone, continueCursor } = await paginate(
     paging(args.cursor, args.pageSize),

@@ -7,7 +7,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { Provider } from "./model/placeRefFields";
 import {
   canonicalPlace,
-  refOwners,
+  ownership,
   type RefMode,
   setProviderRef,
 } from "./model/providerRefs";
@@ -135,10 +135,8 @@ describe("setProviderRef", () => {
       },
       { placeId: id, provider: "apple", ref: "apple_123", state: "active" },
     ]);
-    const owners = await t.run((ctx) =>
-      refOwners(ctx, "apple", "apple_old_123"),
-    );
-    expect(owners.places.map((place) => place._id)).toEqual([id]);
+    const own = await t.run((ctx) => ownership(ctx, "apple", "apple_old_123"));
+    expect(own).toMatchObject({ kind: "owned", place: { _id: id } });
     await expectProviderRefsConsistent(t);
   });
 
@@ -386,8 +384,8 @@ describe("canonical resolution", () => {
     const b = await insertPlace(t, "Duplicate", { overtureId: "o_1" });
     await setRef(t, b, "overture", "o_1");
     await t.run((ctx) => ctx.db.patch(b, { mergedInto: a, status: "hidden" }));
-    const owners = await t.run((ctx) => refOwners(ctx, "overture", "o_1"));
-    expect(owners.places.map((place) => place._id)).toEqual([a]);
+    const own = await t.run((ctx) => ownership(ctx, "overture", "o_1"));
+    expect(own).toMatchObject({ kind: "owned", place: { _id: a } });
     expect(await setRef(t, a, "overture", "o_1")).toMatchObject({
       kind: "written",
     });

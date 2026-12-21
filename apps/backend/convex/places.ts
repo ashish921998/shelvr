@@ -29,14 +29,14 @@ import {
   applyRefPlan,
   type ImportRecord,
   mirrorOf,
-  type Owners,
-  ownersReview,
+  type Ownership,
+  ownership,
   placeRefs,
   planProviderRef,
   recordReview,
   type RefPlan,
-  refOwners,
   requireProviderRef,
+  reviewOf,
   setProviderRef,
 } from "./model/providerRefs";
 import { distanceKm } from "./model/trip";
@@ -284,8 +284,8 @@ function validateCatalogImport(place: CatalogImport) {
   }
 }
 
-const unclear = (owners: Owners) =>
-  owners.places.length > 1 || owners.broken > 0 || owners.truncated;
+const ownerOf = (own: Ownership) =>
+  own.kind === "owned" ? own.place : undefined;
 
 const importRecord = (place: {
   name: string;
@@ -348,14 +348,10 @@ async function reconcileVerifiedPair(
   )
     return await refusePair(ctx, [curated, catalog], overtureId, record);
   const moving = await heldRefs(ctx, catalog);
-  const pair = [curated._id, catalog._id];
+  const alias = { from: catalog._id, to: curated };
   for (const { provider, ref } of moving) {
-    const owners = await refOwners(ctx, provider, ref);
-    if (
-      owners.broken ||
-      owners.truncated ||
-      owners.places.some((owner) => !pair.includes(owner._id))
-    )
+    const own = await ownership(ctx, provider, ref, { alias });
+    if (own.kind === "shared" || own.kind === "broken")
       return await refusePair(ctx, [curated, catalog], overtureId, record);
   }
   await ctx.db.patch(catalog._id, {
@@ -463,19 +459,20 @@ async function storeCatalogPlace(
   validateCatalogImport(place);
   const { overtureId, appleId } = place;
   const record = importRecord(place);
-  const byOverture = await refOwners(ctx, "overture", overtureId);
+  const byOverture = await ownership(ctx, "overture", overtureId);
   const byApple =
-    appleId === undefined ? null : await refOwners(ctx, "apple", appleId);
-  for (const [provider, ref, owners] of [
+    appleId === undefined ? null : await ownership(ctx, "apple", appleId);
+  for (const [provider, ref, own] of [
     ["overture", overtureId, byOverture],
     ["apple", appleId, byApple],
   ] as const) {
-    if (owners === null || ref === undefined || !unclear(owners)) continue;
-    await recordReview(ctx, ownersReview(provider, ref, owners, record));
+    if (own === null || ref === undefined) continue;
+    if (own.kind !== "shared" && own.kind !== "broken") continue;
+    await recordReview(ctx, reviewOf(provider, ref, own, record));
     return "conflict";
   }
-  const curated = byApple?.places.at(0);
-  const catalog = byOverture.places.at(0);
+  const curated = byApple === null ? undefined : ownerOf(byApple);
+  const catalog = ownerOf(byOverture);
   if (curated && catalog && curated._id !== catalog._id)
     return await reconcileVerifiedPair(
       ctx,
@@ -582,15 +579,12 @@ async function storePlace(
   url: string | undefined,
 ): Promise<Stored> {
   const record = importRecord({ ...place, city });
-  const owners = await refOwners(ctx, "apple", place.appleId);
-  if (unclear(owners)) {
-    await recordReview(
-      ctx,
-      ownersReview("apple", place.appleId, owners, record),
-    );
+  const own = await ownership(ctx, "apple", place.appleId);
+  if (own.kind === "shared" || own.kind === "broken") {
+    await recordReview(ctx, reviewOf("apple", place.appleId, own, record));
     return "conflict";
   }
-  const row = owners.places.at(0);
+  const row = ownerOf(own);
   if (row === undefined) {
     await insertLivePlace(ctx, place, city, url);
     return "added";

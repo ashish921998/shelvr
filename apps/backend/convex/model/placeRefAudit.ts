@@ -10,13 +10,13 @@ import {
   canonicalPlace,
   MAX_REFS_PER_PROVIDER,
   MIRROR_FIELDS,
+  MIRRORED_PROVIDERS,
   mirrorHolders,
   mirrorOf,
   openReview,
-  refOwners,
+  mirrorVerdict,
   refRows,
   refsOf,
-  validRef,
 } from "./providerRefs";
 
 const REASONS: Record<MatchReviewReason, Severity> = {
@@ -116,16 +116,15 @@ async function auditSharedId(
   ref: string,
   counts: PlaceCounts,
 ) {
-  const owners = await refOwners(ctx, provider, ref);
-  if (owners.holders.at(0)?._id !== row._id) return;
-  if (!validRef(ref)) return void counts.invalidIds++;
-  if (owners.broken) return void counts.brokenIdOwners++;
-  if (owners.places.length > 1 || owners.truncated) {
+  const verdict = await mirrorVerdict(ctx, row, provider, ref);
+  if (verdict.kind === "invalid") counts.invalidIds++;
+  else if (verdict.kind === "broken") counts.brokenIdOwners++;
+  else if (verdict.kind === "shared") {
     counts.sharedIds++;
-    counts.sharedIdOwners += owners.places.length;
-    if (!(await openReview(ctx, provider, ref, "possible_duplicate")))
-      counts.sharedIdsWithoutReview++;
-  } else if (owners.refs.length === 0) counts.uniqueIdsWithoutRef++;
+    counts.sharedIdOwners += verdict.owners;
+    if (!verdict.reviewed) counts.sharedIdsWithoutReview++;
+  } else if (verdict.kind === "unique" && verdict.row === undefined)
+    counts.uniqueIdsWithoutRef++;
 }
 
 async function auditActiveRefs(
@@ -158,7 +157,7 @@ export async function auditPlace(
   counts.places++;
   await auditMerge(ctx, row, counts);
   await auditCity(ctx, row, counts);
-  for (const provider of ["apple", "overture"] as const) {
+  for (const provider of MIRRORED_PROVIDERS) {
     const ref = mirrorOf(row, provider);
     if (ref === undefined) continue;
     counts[provider === "apple" ? "appleIds" : "overtureIds"]++;

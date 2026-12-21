@@ -2133,13 +2133,15 @@ XL more than a month or several PRs that each need a store build.
     `appleId` or `overtureId` mirror holds it, each followed through `mergedInto` once. Mirrors
     count because a deployment that has not run the backfill has refs for almost nothing. A
     self-merge, a missing target or a target that is itself merged is a broken owner, and an id
-    with one never gets a ref.
+    with one never gets a ref. `ownership` is the one place that decides whether an id is free,
+    owned, shared or broken; the writers, the planner, the backfill and the audit all read it.
   - **Modes.** `attach` (imports) adds an id and refuses a second active id for the same provider;
     `replace` makes the id active and retires the place's other ids for that provider, writing a
     retired row for a mirror that had no ref; `retire` keeps the mirror.
   - **Conflicts.** A request is planned from reads first and written only if nothing conflicts. A
     conflict writes one open review, deduplicated by provider, id and reason, and nothing else:
-    `possible_duplicate` when two or more surviving places claim the id, `provider_conflict` when
+    `possible_duplicate` when two or more surviving places claim the id, or when more places hold
+    its mirror than one read takes, `provider_conflict` when
     a broken owner holds it or when an `attach` meets another active id. Writers report
     conflicts in their result (`conflicts`) instead of failing the batch, and log
     `place_ref_conflicts` or `catalog_ref_conflicts`.

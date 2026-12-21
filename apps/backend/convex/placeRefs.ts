@@ -19,6 +19,7 @@ import {
   startScan,
 } from "./model/countScan";
 import { logEvent } from "./model/log";
+import { applyRefPlan } from "./model/providerRefs";
 import {
   AUDIT_COUNTERS,
   auditPlace,
@@ -52,7 +53,9 @@ export const backfillPage = internalMutation({
       .query("places")
       .paginate(paging(args.cursor, pageSize));
     const counts = zeroBackfill();
-    for (const row of page) await backfillRow(ctx, row, counts, ctx);
+    for (const row of page)
+      for (const plan of await backfillRow(ctx, row, counts))
+        await applyRefPlan(ctx, plan);
     const pages = args.pages === undefined ? undefined : args.pages - 1;
     const paused = !isDone && pages === 0;
     logEvent("info", "place_refs_backfilled", {
