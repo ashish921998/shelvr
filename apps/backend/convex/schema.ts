@@ -11,7 +11,6 @@ import {
   enrichmentValidator,
   failureReasonValidator,
   intentValidator,
-  placeFeatureValidator,
   placeKindValidator,
   placePinsValidator,
   placeCuisinesValidator,
@@ -118,7 +117,7 @@ export default defineSchema({
     category: v.optional(v.string()),
     cuisine: v.optional(cuisineValidator),
     kind: v.optional(placeKindValidator),
-    features: v.optional(v.array(placeFeatureValidator)),
+    features: v.optional(v.array(v.string())),
     sources: v.optional(v.array(v.object({ url: v.string() }))),
     status: v.union(
       v.literal("live"),
@@ -126,11 +125,48 @@ export default defineSchema({
       v.literal("catalog"),
     ),
     addedAt: v.number(),
+    slug: v.optional(v.string()),
+    aliases: v.optional(v.array(v.string())),
+    brandKey: v.optional(v.string()),
+    mergedInto: v.optional(v.id("places")),
+    address: v.optional(v.string()),
+    neighborhood: v.optional(v.string()),
+    region: v.optional(v.string()),
+    countryCode: v.optional(v.string()),
+    postalCode: v.optional(v.string()),
+    timezone: v.optional(v.string()),
+    cityId: v.optional(v.id("cities")),
+    type: v.optional(v.string()),
+    sourceType: v.optional(v.string()),
+    cuisines: v.optional(v.array(v.string())),
+    emoji: v.optional(v.string()),
+    priceLevel: v.optional(v.number()),
+    verification: v.optional(
+      v.union(v.literal("matched"), v.literal("editor")),
+    ),
+    verifiedAt: v.optional(v.number()),
+    operatingStatus: v.optional(
+      v.union(
+        v.literal("open"),
+        v.literal("temporarily_closed"),
+        v.literal("closed"),
+      ),
+    ),
+    pickedAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
   })
     .index("by_status", ["status"])
     .index("by_apple_id", ["appleId"])
     .index("by_overture_id", ["overtureId"])
     .index("by_city_and_name_and_lat", ["city", "name", "lat"])
+    .index("by_slug", { fields: ["slug"], staged: true })
+    .index("by_city_id_and_type", { fields: ["cityId", "type"], staged: true })
+    .index("by_city_id_and_picked_at", {
+      fields: ["cityId", "pickedAt"],
+      staged: true,
+    })
+    .index("by_brand_key", { fields: ["brandKey"], staged: true })
+    .index("by_merged_into", { fields: ["mergedInto"], staged: true })
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["status", "searchName"],
@@ -138,7 +174,38 @@ export default defineSchema({
     .searchIndex("search_folded_name", {
       searchField: "searchName",
       filterFields: ["status"],
+    })
+    .searchIndex("search_folded_name_by_city", {
+      searchField: "searchName",
+      filterFields: ["status", "cityId"],
+      staged: true,
     }),
+
+  cities: defineTable({
+    name: v.string(),
+    region: v.optional(v.string()),
+    regionCode: v.optional(v.string()),
+    countryCode: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    timezone: v.string(),
+    slug: v.optional(v.string()),
+    wikidataId: v.optional(v.string()),
+    mergedInto: v.optional(v.id("cities")),
+    addedAt: v.number(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_wikidata_id", ["wikidataId"]),
+
+  cityNames: defineTable({
+    cityId: v.id("cities"),
+    name: v.string(),
+    folded: v.string(),
+    countryCode: v.string(),
+    locale: v.optional(v.string()),
+  })
+    .index("by_folded_and_country_code", ["folded", "countryCode"])
+    .index("by_city_id", ["cityId"]),
 
   placeRemovals: defineTable({
     userId: v.string(),

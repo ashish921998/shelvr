@@ -2084,6 +2084,16 @@ XL more than a month or several PRs that each need a store build.
   The new fields stay declared and optional.
 - **PR boundaries:** 1. fields and staged indexes; 2. refs table, helper and backfill; 3. remove the
   staged flags.
+- **PR 1 as built:** the optional `places` fields; the five new `places` indexes declared staged;
+  `search_folded_name` left as it is and a new staged search index, `search_folded_name_by_city`
+  (filters `status` and `cityId`), so `searchCatalog` never waits on a rebuild, with readers moved
+  to it after its flag is removed; `features` stored as strings, with `placeCard` dropping any value
+  outside the four the apps decode; `cities` and `cityNames` with plain indexes, since both start
+  empty; the lookup in `model/cityResolution.ts`; and `cityIdentity:seedCity`, `addCityName` and
+  `resolve`, internal functions for seeding verified cities by hand. A record with no country is
+  looked up by name in every country and resolved by its point only, since a region confirms
+  nothing without a country. A record's region matches a city's `region`, its `regionCode`, or the
+  part of the code after the country (`OR` for `US-OR`), folded by `placeKey`.
 - **User-visible impact:** none.
 
 ### Phase 3: ingestion, provider matching and enrichment

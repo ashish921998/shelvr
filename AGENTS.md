@@ -46,6 +46,9 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
   rules in `convex/model/planVote.ts`; the web vote page
   `apps/web/src/app/(en)/p/[token]/page.tsx` with `apps/web/src/components/PlanVote.tsx`.
   The first-vote push is `sendPlanVote` in `convex/notificationDelivery.ts`.
+- **Cities:** Shelvr's city identities are the `cities` and `cityNames` tables; the lookup is
+  `convex/model/cityResolution.ts`, and `convex/cityIdentity.ts` seeds them by hand. The design
+  is in `docs/architecture/place-catalog.md` under Cities.
 - **Map:** data from `convex/mapPlaces.ts`, filter rules in `convex/model/placeKinds.ts`.
   Discover pins come from the hand-filled `places` table (`convex/places.ts`, filled by
   `places:addByName` and `placesImport:importGoogleMapsList`). The plan is
