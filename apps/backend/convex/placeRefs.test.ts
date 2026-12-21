@@ -583,3 +583,81 @@ describe("catalog writers", () => {
     await expectProviderRefsConsistent(t);
   });
 });
+
+describe("catalog import regressions", () => {
+  const loc = { name: "Juniper", city: "Lisbon", lat: 38.72, lng: -9.14 };
+  const juniper = { ...loc, overtureId: "o1", kind: "coffee" as const };
+
+  it("legacy verified pair writes both refs on first call", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("places", {
+        ...loc,
+        status: "live",
+        addedAt: 1,
+        appleId: "a1",
+      });
+    });
+    await t.mutation(internal.places.storeCatalog, { places: [juniper] });
+    const args = { places: [{ ...juniper, appleId: "a1" }] };
+    await t.mutation(internal.places.storeCatalog, args);
+    const a = await t.action(internal.placeRefs.audit, {});
+    await t.mutation(internal.places.storeCatalog, args);
+    const b = await t.action(internal.placeRefs.audit, {});
+    expect([a.places.uniqueIdsWithoutRef, a.refs.refs, b.refs.refs]).toEqual([
+      0, 2, 2,
+    ]);
+  });
+
+  it("a capped target queues a conflict without throwing away the batch", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      const placeId = await ctx.db.insert("places", {
+        ...loc,
+        status: "live",
+        addedAt: 1,
+        appleId: "a1",
+      });
+      for (let i = 0; i < 50; i++)
+        await ctx.db.insert("placeProviderRefs", {
+          placeId,
+          provider: "overture",
+          ref: "historical" + i,
+          state: "retired",
+          matchedBy: "editor",
+          matchedAt: 1,
+        });
+    });
+    await t.mutation(internal.places.storeCatalog, { places: [juniper] });
+    const result = await t.mutation(internal.places.storeCatalog, {
+      places: [
+        { ...juniper, overtureId: "other" },
+        { ...juniper, appleId: "a1" },
+      ],
+    });
+    expect(result).toMatchObject({ added: 1, conflicts: 1 });
+  });
+
+  it("retired overture replay cannot overwrite active catalog data", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, { places: [juniper] });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (place === null) throw new Error("no place");
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "overture",
+        ref: "o2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+    });
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...juniper, overtureId: "o2", name: "New Name" }],
+    });
+    await t.mutation(internal.places.storeCatalog, { places: [juniper] });
+    expect((await t.run((ctx) => ctx.db.query("places").first()))?.name).toBe(
+      "New Name",
+    );
+  });
+});

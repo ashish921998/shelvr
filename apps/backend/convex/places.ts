@@ -27,6 +27,7 @@ import { PLACE_FEATURES, placeKinds } from "./model/placeKinds";
 import { PROVIDERS, type Provider } from "./model/placeRefFields";
 import {
   applyRefPlan,
+  MAX_REFS_PER_PROVIDER,
   type ImportRecord,
   mirrorOf,
   type Ownership,
@@ -318,8 +319,11 @@ async function refusePair(
   return "conflict";
 }
 
-async function heldRefs(ctx: MutationCtx, place: Doc<"places">) {
-  const held: { provider: Provider; ref: string }[] = [];
+async function heldRefs(
+  ctx: MutationCtx,
+  place: Doc<"places">,
+  held: { provider: Provider; ref: string }[],
+) {
   for (const provider of PROVIDERS) {
     const refs = (await placeRefs(ctx, place._id, provider)).map(
       (row) => row.ref,
@@ -336,7 +340,7 @@ async function reconcileVerifiedPair(
   ctx: MutationCtx,
   curated: Doc<"places">,
   catalog: Doc<"places">,
-  overtureId: string,
+  { overtureId, appleId }: { overtureId: string; appleId: string },
   record: ImportRecord,
 ): Promise<Stored> {
   if (
@@ -347,25 +351,47 @@ async function reconcileVerifiedPair(
     catalog.appleId
   )
     return await refusePair(ctx, [curated, catalog], overtureId, record);
-  const moving = await heldRefs(ctx, catalog);
+  const moving = await heldRefs(ctx, catalog, [
+    { provider: "apple", ref: appleId },
+  ]);
   const alias = { from: catalog._id, to: curated };
   for (const { provider, ref } of moving) {
     const own = await ownership(ctx, provider, ref, { alias });
     if (own.kind === "shared" || own.kind === "broken")
       return await refusePair(ctx, [curated, catalog], overtureId, record);
   }
+  for (const provider of PROVIDERS) {
+    const gained = moving.filter((row) => row.provider === provider).length;
+    const held = (await placeRefs(ctx, curated._id, provider)).length;
+    if (gained && held + gained > MAX_REFS_PER_PROVIDER)
+      return await refusePair(ctx, [curated, catalog], overtureId, record);
+  }
   await ctx.db.patch(catalog._id, {
     mergedInto: curated._id,
     status: "hidden",
   });
+  const plans: RefPlan[] = [];
   for (const { provider, ref } of moving)
-    await requireProviderRef(ctx, {
-      placeId: curated._id,
-      provider,
-      ref,
-      mode: "attach",
-      matchedBy: "import",
+    plans.push(
+      await planProviderRef(ctx, {
+        placeId: curated._id,
+        provider,
+        ref,
+        mode: "attach",
+        matchedBy: "import",
+        record,
+      }),
+    );
+  const refused = plans.find((plan) => plan.kind === "conflict");
+  if (refused) {
+    await ctx.db.patch(catalog._id, {
+      mergedInto: undefined,
+      status: catalog.status,
     });
+    await applyRefPlan(ctx, refused);
+    return "conflict";
+  }
+  for (const plan of plans) await applyRefPlan(ctx, plan);
   return "existing";
 }
 
@@ -431,7 +457,9 @@ async function refreshCatalogPlace(
     return "conflict";
   }
   for (const plan of plans) await applyRefPlan(ctx, plan);
+  const current = (await ctx.db.get(row._id))?.overtureId === overtureId;
   if (
+    current &&
     row.status === "catalog" &&
     (row.name !== name ||
       row.city !== city ||
@@ -471,12 +499,12 @@ async function storeCatalogPlace(
   }
   const curated = byApple === null ? undefined : ownerOf(byApple);
   const catalog = ownerOf(byOverture);
-  if (curated && catalog && curated._id !== catalog._id)
+  if (appleId && curated && catalog && curated._id !== catalog._id)
     return await reconcileVerifiedPair(
       ctx,
       curated,
       catalog,
-      overtureId,
+      { overtureId, appleId },
       record,
     );
   const row = catalog ?? curated;
