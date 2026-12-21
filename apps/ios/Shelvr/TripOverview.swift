@@ -168,7 +168,7 @@ struct TripPeopleSlot<Fallback: View>: View {
       }
       .overlay { Circle().inset(by: 2).strokeBorder(palette.border) }
     }
-    .padding(6).contentShape(Rectangle()).padding(-6)
+    .padding([.vertical, .trailing], 6).contentShape(Rectangle()).padding([.vertical, .trailing], -6)
     .accessibilityLabel(copy("tripShare.invite"))
     .accessibilityHint(copy("sharedLists.inviteHint"))
   }
