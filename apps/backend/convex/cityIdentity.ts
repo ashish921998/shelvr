@@ -11,6 +11,7 @@ import {
   resolveCity,
 } from "./model/cityResolution";
 import { logEvent } from "./model/log";
+import { isValidTimezone } from "./model/notificationSchedule";
 import { placeKey } from "./model/plan";
 import { distanceKm } from "./model/trip";
 
@@ -19,7 +20,6 @@ const MAX_NAMES_PER_SEED = 20;
 const MAX_NAMES_PER_CITY = 200;
 
 const REGION_CODE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/;
-const TIMEZONE = /^(?:UTC|[A-Za-z]+(?:\/[A-Za-z0-9_+-]+)+)$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const WIKIDATA_ID = /^Q[1-9][0-9]*$/;
 const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -56,6 +56,15 @@ const unresolvedReasonValidator = v.union(
   v.literal("ambiguous"),
 );
 
+const COUNTRY_NAMES = new Intl.DisplayNames(["en"], {
+  type: "region",
+  fallback: "none",
+});
+
+const isCountry = (code: string) =>
+  isCountryCode(code) &&
+  ![undefined, "Unknown Region"].includes(COUNTRY_NAMES.of(code));
+
 const isText = (text: string | undefined) =>
   text === undefined ||
   (text.length > 0 && text.length <= MAX_NAME_LENGTH && text === text.trim());
@@ -72,13 +81,13 @@ function validateSeed(seed: SeedCity) {
   const checks = [
     isText(seed.name) && placeKey(seed.name) !== "",
     isText(seed.region),
-    isCountryCode(seed.countryCode),
+    isCountry(seed.countryCode),
     matches(REGION_CODE, seed.regionCode),
     Boolean(seed.region) === Boolean(seed.regionCode),
     !seed.regionCode || seed.regionCode.startsWith(`${seed.countryCode}-`),
     Number.isFinite(seed.lat) && Math.abs(seed.lat) <= 90,
     Number.isFinite(seed.lng) && Math.abs(seed.lng) <= 180,
-    TIMEZONE.test(seed.timezone),
+    isValidTimezone(seed.timezone),
     matches(SLUG, seed.slug),
     WIKIDATA_ID.test(seed.wikidataId),
     (seed.names?.length ?? 0) <= MAX_NAMES_PER_SEED,

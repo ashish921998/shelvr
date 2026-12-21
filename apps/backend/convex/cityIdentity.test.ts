@@ -1,5 +1,4 @@
 // @vitest-environment edge-runtime
-/// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 
 import type { FunctionArgs } from "convex/server";
@@ -625,6 +624,9 @@ describe("cityIdentity:seedCity", () => {
     ["a country code that is not ISO", { countryCode: "PRT" }],
     ["a region code from another country", { regionCode: "ES-MD" }],
     ["a timezone that is not IANA", { timezone: "GMT+1" }],
+    ["a timezone that does not exist", { timezone: "Europe/Lisbno" }],
+    ["a country code that does not exist", { countryCode: "QQ" }],
+    ["the unknown country code", { countryCode: "ZZ" }],
     ["an out-of-range point", { lat: 91 }],
     ["an untrimmed name", { name: " Lisbon" }],
     ["a malformed wikidata id", { wikidataId: "900001" }],
