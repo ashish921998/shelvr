@@ -1140,8 +1140,9 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    `resolved`. The import keeps no copy of the source record: each run reads the provider's current
    release, and the review row holds all an editor needs to decide and to create the row. A record that leaves the source after it is answered has its ref retired like any other. One that
    leaves before: an import run covers one provider and one area, so only once that run has read the
-   whole area and finished without error does it dismiss the open reviews with that provider, a
-   point inside that area, and a ref absent from what it read. A failed or partial run dismisses
+   whole area and finished without error does it dismiss the open reviews whose `provider` is
+   that provider, whose point is inside that area, and whose `ref` is set but absent from what it
+   read. A review with no `provider` or `ref` (a `value_conflict`, say) is never dismissed this way. A failed or partial run dismisses
    nothing, and a review from another provider or area is never touched. An answer to a dismissed
    review is refused, so no row is created for a
    record the provider no longer supplies. Each returned row is
@@ -1169,11 +1170,13 @@ re-points B's
 `savePlaceLinks`, `placeVisitLinks`, `guidePlaces`, `placeMedia` and `placeReviews` to A in bounded
 batches. B's other rows stay on B and show nowhere, because B is hidden: `placeDetails`,
 `placeTexts` and `placeFieldSources` (the merge view lets the editor copy what A lacks), and
-`placeStats` (deleted, and A is queued for the next daily recount). Every open `placeMatchReviews` row
-that names B gets B replaced by A in its `placeIds`, with repeats removed. An `ambiguous_match` or
-`possible_duplicate` row is then closed only when at most one place is left, because the merge
-answered it (the next import run matches that record afresh); with two or more left, the editor
-still has a choice to make and it stays open. An `incomplete_candidates` or `unknown_city` row
+`placeStats` (deleted, and A is queued for the next daily recount). Open `placeMatchReviews` rows that
+name B are handled by reason. A `value_conflict` row is closed: it was about B's field sources,
+which stay on B, and A's own sources raise their own conflicts. In every other row B is replaced by
+A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed when one place is
+left, because the merge answered it. An `ambiguous_match` row stays open, because its `placeIds`
+may be a partial list of the venues that fit; the next import run matches its record afresh and
+closes the review itself if the record now resolves to one place. An `incomplete_candidates` or `unknown_city` row
 always stays open: the merge decides neither the import record's identity nor a city. The stats job follows `mergedInto` for a queued B.
 
 A merge is not undone, because the job keeps no record of which rows came from B. A mistaken merge is
