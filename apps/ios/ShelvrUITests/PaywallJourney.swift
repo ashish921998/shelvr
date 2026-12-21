@@ -21,7 +21,7 @@ final class PaywallJourney: XCTestCase {
 
     app.expect(app.staticTexts["Yearly"], "the yearly plan on the paywall")
     app.expect(app.staticTexts["Weekly"], "the weekly plan on the paywall")
-    app.expect(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Try for'")).firstMatch, "the trial button").tap()
+    app.expect(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Try '")).firstMatch, "the trial button").tap()
 
     app.expect(app.staticTexts["Test Store Purchase"], "the Test Store purchase sheet")
     app.buttons["Cancel"].tap()
