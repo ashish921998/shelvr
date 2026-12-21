@@ -235,10 +235,10 @@ export async function recordReview(
 ): Promise<Id<"placeMatchReviews">> {
   const open = await openReview(ctx, draft.provider, draft.ref, draft.reason);
   const placeIds = [
-    ...new Set([...(open?.placeIds ?? []), ...draft.placeIds]),
+    ...new Set([...draft.placeIds, ...(open?.placeIds ?? [])]),
   ].slice(0, MAX_REVIEW_PLACES);
   if (open) {
-    if (placeIds.length > open.placeIds.length)
+    if (draft.placeIds.some((id) => !open.placeIds.includes(id)))
       await ctx.db.patch(open._id, { placeIds });
     return open._id;
   }
