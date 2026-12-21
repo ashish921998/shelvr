@@ -1,26 +1,13 @@
-import { v, type VFloat64 } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import {
+  type CountsOf,
+  family,
   type Readiness,
   type ReadinessReport,
   readinessOf,
   type Severity,
-} from "./counterReadiness";
+} from "./countScan";
 import type { AmbiguityReason, ExclusionReason } from "./saveVenues";
-
-export { readinessValidator, type Severity } from "./counterReadiness";
-
-function family<P extends string, K extends string>(
-  prefix: P,
-  severities: Record<K, Severity>,
-): Record<`${P}${K}`, Severity> {
-  return Object.fromEntries(
-    Object.entries(severities).map(([key, severity]) => [
-      `${prefix}${key}`,
-      severity,
-    ]),
-  ) as Record<`${P}${K}`, Severity>;
-}
 
 const ITEM_STATUSES: Record<Doc<"items">["status"], Severity> = {
   processing: "info",
@@ -110,43 +97,18 @@ export const COUNTERS = {
 
 export type Section = keyof typeof COUNTERS;
 
-export type Counts<S extends Section> = Record<
-  keyof (typeof COUNTERS)[S],
-  number
->;
+export type Counts<S extends Section> = CountsOf<(typeof COUNTERS)[S]>;
 
-export function zeroCounts<S extends Section>(section: S): Counts<S> {
-  return Object.fromEntries(
-    Object.keys(COUNTERS[section]).map((name) => [name, 0]),
-  ) as Counts<S>;
-}
-
-export function countsValidator<S extends Section>(section: S) {
-  return v.object(
-    Object.fromEntries(
-      Object.keys(COUNTERS[section]).map((name) => [name, v.number()]),
-    ) as Record<keyof (typeof COUNTERS)[S], VFloat64<number>>,
-  );
-}
-
-export function bump<S extends Section>(
-  counts: Counts<S>,
-  name: keyof Counts<S>,
+export function bump<K extends string>(
+  counts: Record<K, number>,
+  name: K,
   by = 1,
 ): void {
   counts[name] += by;
 }
 
-export function addCounts<S extends Section>(
-  total: Counts<S>,
-  part: Counts<S>,
-): void {
-  for (const name of Object.keys(part) as (keyof Counts<S>)[])
-    total[name] += part[name];
-}
-
-export type ReadinessInput = ReadinessReport<typeof COUNTERS>;
-
-export function evaluateReadiness(report: ReadinessInput): Readiness {
+export function evaluateReadiness(
+  report: ReadinessReport<typeof COUNTERS>,
+): Readiness {
   return readinessOf(COUNTERS, report);
 }

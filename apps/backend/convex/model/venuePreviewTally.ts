@@ -9,12 +9,8 @@ import {
   saveCities,
   unpairedNamesWithPin,
 } from "./saveVenues";
-import {
-  addCounts,
-  bump,
-  type Counts,
-  zeroCounts,
-} from "./venuePreviewCounters";
+import { addInto, zeroOf } from "./countScan";
+import { bump, COUNTERS, type Counts } from "./venuePreviewCounters";
 
 const MIN_CITY_SAVES = 5;
 
@@ -47,7 +43,7 @@ export type SavesTally = {
 
 export function newSavesTally(): SavesTally {
   return {
-    counts: zeroCounts("saves"),
+    counts: zeroOf(COUNTERS.saves),
     maxNames: 0,
     maxPins: 0,
     appleIds: new Map(),
@@ -100,7 +96,7 @@ function mergeCity(into: Map<string, CityTally>, part: CityTally) {
 }
 
 export function mergeSavesPage(total: SavesTally, page: SavesPage): void {
-  addCounts(total.counts, page.counts);
+  addInto(total.counts, page.counts);
   total.maxNames = Math.max(total.maxNames, page.maxNames);
   total.maxPins = Math.max(total.maxPins, page.maxPins);
   for (const id of page.appleIds) mergeAppleId(total.appleIds, id);

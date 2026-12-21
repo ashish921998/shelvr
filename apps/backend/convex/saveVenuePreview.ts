@@ -12,26 +12,30 @@ import {
   saveOccurrences,
 } from "./model/saveVenues";
 import {
-  addCounts,
-  bump,
-  countsValidator,
-  evaluateReadiness,
-  readinessValidator,
-  zeroCounts,
-} from "./model/venuePreviewCounters";
-import {
-  catalogLookup,
+  countPage,
+  countsValidatorOf,
   cursorArgs,
   OVER_BUDGET,
   overBudget,
-  ownerLiveness,
   pageResult,
   pageSizeOf,
   paging,
+  readinessValidator,
+  scan,
+  scanArgs,
+  scanCounts,
+  startScan,
+} from "./model/countScan";
+import {
+  bump,
+  COUNTERS,
+  evaluateReadiness,
+} from "./model/venuePreviewCounters";
+import {
+  catalogLookup,
+  ownerLiveness,
   projectionRows,
   saveRemovals,
-  type Scan,
-  scan,
 } from "./model/venuePreviewReads";
 import {
   appleIdValidator,
@@ -90,7 +94,7 @@ async function previewSave(
 export const previewSavesPage = internalQuery({
   args: cursorArgs,
   returns: pageResult({
-    counts: countsValidator("saves"),
+    counts: countsValidatorOf(COUNTERS.saves),
     maxNames: v.number(),
     maxPins: v.number(),
     appleIds: v.array(appleIdValidator),
@@ -120,35 +124,33 @@ export const previewSavesPage = internalQuery({
 
 export const previewUsersPage = internalQuery({
   args: cursorArgs,
-  returns: pageResult({ counts: countsValidator("users") }),
-  handler: async (ctx, args) => {
-    const { page, isDone, continueCursor } = await ctx.db
-      .query("users")
-      .paginate(paging(args.cursor, args.pageSize));
-    const counts = zeroCounts("users");
-    for (const user of page) {
-      bump(counts, "users");
-      if (user.deleting === true) bump(counts, "deletingUsers");
-    }
-    return { kind: "page" as const, counts, isDone, continueCursor };
-  },
+  returns: pageResult({ counts: countsValidatorOf(COUNTERS.users) }),
+  handler: (ctx, args) =>
+    countPage(
+      ctx,
+      (options) => ctx.db.query("users").paginate(options),
+      args,
+      COUNTERS.users,
+      (user, counts) => {
+        bump(counts, "users");
+        if (user.deleting === true) bump(counts, "deletingUsers");
+      },
+    ),
 });
 
 export const previewProjectionPage = internalQuery({
   args: cursorArgs,
-  returns: pageResult({ counts: countsValidator("projection") }),
-  handler: async (ctx, args) => {
-    const { page, isDone, continueCursor } = await ctx.db
-      .query("savePlaces")
-      .paginate(paging(args.cursor, args.pageSize));
-    const counts = zeroCounts("projection");
+  returns: pageResult({ counts: countsValidatorOf(COUNTERS.projection) }),
+  handler: (ctx, args) => {
     const live = ownerLiveness(ctx);
-    for (const row of page) {
-      const item = await ctx.db.get(row.itemId);
-      await noteProjectionRow(counts, row, item, live);
-      if (await overBudget(ctx)) return OVER_BUDGET;
-    }
-    return { kind: "page" as const, counts, isDone, continueCursor };
+    return countPage(
+      ctx,
+      (options) => ctx.db.query("savePlaces").paginate(options),
+      args,
+      COUNTERS.projection,
+      async (row, counts) =>
+        noteProjectionRow(counts, row, await ctx.db.get(row.itemId), live),
+    );
   },
 });
 
@@ -156,9 +158,9 @@ const reportValidator = v.object({
   scanComplete: v.boolean(),
   pages: v.number(),
   readiness: readinessValidator,
-  users: countsValidator("users"),
-  saves: countsValidator("saves"),
-  projection: countsValidator("projection"),
+  users: countsValidatorOf(COUNTERS.users),
+  saves: countsValidatorOf(COUNTERS.saves),
+  projection: countsValidatorOf(COUNTERS.projection),
   providerIds: providerIdsValidator,
   largestSave: v.object({ names: v.number(), pins: v.number() }),
   cities: v.array(cityValidator),
@@ -168,32 +170,23 @@ const reportValidator = v.object({
 export type PreviewReport = typeof reportValidator.type;
 
 export const preview = internalAction({
-  args: {
-    pageSize: v.optional(v.number()),
-    maxPages: v.optional(v.number()),
-  },
+  args: scanArgs,
   returns: reportValidator,
   handler: async (ctx, args): Promise<PreviewReport> => {
     const pageSize = pageSizeOf(args.pageSize);
-    const state: Scan = {
-      pages: 0,
-      maxPages: args.maxPages ?? DEFAULT_MAX_PAGES,
-      complete: true,
-    };
-    const users = zeroCounts("users");
-    const saves = newSavesTally();
-    const projection = zeroCounts("projection");
+    const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
     const { saveVenuePreview } = internal;
-    await scan(
+    const users = await scanCounts(
       state,
       pageSize,
+      COUNTERS.users,
       (cursor, size) =>
         ctx.runQuery(saveVenuePreview.previewUsersPage, {
           cursor,
           pageSize: size,
         }),
-      (page) => addCounts(users, page.counts),
     );
+    const saves = newSavesTally();
     await scan(
       state,
       pageSize,
@@ -204,15 +197,15 @@ export const preview = internalAction({
         }),
       (page) => mergeSavesPage(saves, page),
     );
-    await scan(
+    const projection = await scanCounts(
       state,
       pageSize,
+      COUNTERS.projection,
       (cursor, size) =>
         ctx.runQuery(saveVenuePreview.previewProjectionPage, {
           cursor,
           pageSize: size,
         }),
-      (page) => addCounts(projection, page.counts),
     );
     users.usersWithSaves = saves.owners.size;
     users.usersWithEligibleSaves = saves.eligibleOwners.size;

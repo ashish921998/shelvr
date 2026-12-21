@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { zeroOf } from "./counterReadiness";
+import { zeroOf } from "./countScan";
 import type { Provider } from "./placeRefFields";
 import {
   applyRefPlan,

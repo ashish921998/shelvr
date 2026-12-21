@@ -6,12 +6,18 @@ import {
   internalQuery,
 } from "./_generated/server";
 import {
-  addInto,
+  countPage,
   countsValidatorOf,
+  cursorArgs,
+  pageResult,
+  pageSizeOf,
+  paging,
   readinessOf,
   readinessValidator,
-  zeroOf,
-} from "./model/counterReadiness";
+  scanArgs,
+  scanCounts,
+  startScan,
+} from "./model/countScan";
 import { logEvent } from "./model/log";
 import {
   AUDIT_COUNTERS,
@@ -24,16 +30,6 @@ import {
   backfillRow,
   zeroBackfill,
 } from "./model/placeRefBackfill";
-import {
-  cursorArgs,
-  OVER_BUDGET,
-  overBudget,
-  pageResult,
-  pageSizeOf,
-  paging,
-  type Scan,
-  scan,
-} from "./model/venuePreviewReads";
 
 const DEFAULT_MAX_PAGES = 2000;
 const backfillCounts = countsValidatorOf(BACKFILL_COUNTERS);
@@ -78,46 +74,33 @@ export const backfillPage = internalMutation({
 export const dryRunPage = internalQuery({
   args: cursorArgs,
   returns: pageResult({ counts: backfillCounts }),
-  handler: async (ctx, args) => {
-    const { page, isDone, continueCursor } = await ctx.db
-      .query("places")
-      .paginate(paging(args.cursor, args.pageSize));
-    const counts = zeroBackfill();
-    for (const row of page) {
-      await backfillRow(ctx, row, counts);
-      if (await overBudget(ctx)) return OVER_BUDGET;
-    }
-    return { kind: "page" as const, counts, isDone, continueCursor };
-  },
+  handler: (ctx, args) =>
+    countPage(
+      ctx,
+      (options) => ctx.db.query("places").paginate(options),
+      args,
+      BACKFILL_COUNTERS,
+      (row, counts) => backfillRow(ctx, row, counts),
+    ),
 });
 
-const scanArgs = {
-  pageSize: v.optional(v.number()),
-  maxPages: v.optional(v.number()),
-};
-
-const startScan = (maxPages: number | undefined): Scan => ({
-  pages: 0,
-  maxPages: maxPages ?? DEFAULT_MAX_PAGES,
-  complete: true,
+const dryRunReportValidator = v.object({
+  scanComplete: v.boolean(),
+  pages: v.number(),
+  counts: backfillCounts,
 });
 
 export const dryRun = internalAction({
   args: scanArgs,
-  returns: v.object({
-    scanComplete: v.boolean(),
-    pages: v.number(),
-    counts: backfillCounts,
-  }),
-  handler: async (ctx, args) => {
-    const state = startScan(args.maxPages);
-    const counts = zeroBackfill();
-    await scan(
+  returns: dryRunReportValidator,
+  handler: async (ctx, args): Promise<typeof dryRunReportValidator.type> => {
+    const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
+    const counts = await scanCounts(
       state,
       pageSizeOf(args.pageSize),
+      BACKFILL_COUNTERS,
       (cursor, pageSize) =>
         ctx.runQuery(internal.placeRefs.dryRunPage, { cursor, pageSize }),
-      (page) => addInto(counts, page.counts),
     );
     logEvent("info", "place_refs_dry_run", {
       ...counts,
@@ -135,50 +118,44 @@ const reviewCounts = countsValidatorOf(AUDIT_COUNTERS.reviews);
 export const auditPlacesPage = internalQuery({
   args: cursorArgs,
   returns: pageResult({ counts: placeCounts }),
-  handler: async (ctx, args) => {
-    const { page, isDone, continueCursor } = await ctx.db
-      .query("places")
-      .paginate(paging(args.cursor, args.pageSize));
-    const counts = zeroOf(AUDIT_COUNTERS.places);
-    for (const row of page) {
-      await auditPlace(ctx, row, counts);
-      if (await overBudget(ctx)) return OVER_BUDGET;
-    }
-    return { kind: "page" as const, counts, isDone, continueCursor };
-  },
+  handler: (ctx, args) =>
+    countPage(
+      ctx,
+      (options) => ctx.db.query("places").paginate(options),
+      args,
+      AUDIT_COUNTERS.places,
+      (row, counts) => auditPlace(ctx, row, counts),
+    ),
 });
 
 export const auditRefsPage = internalQuery({
   args: cursorArgs,
   returns: pageResult({ counts: refCounts }),
-  handler: async (ctx, args) => {
-    const { page, isDone, continueCursor } = await ctx.db
-      .query("placeProviderRefs")
-      .paginate(paging(args.cursor, args.pageSize));
-    const counts = zeroOf(AUDIT_COUNTERS.refs);
-    for (const row of page) {
-      await auditRef(ctx, row, counts);
-      if (await overBudget(ctx)) return OVER_BUDGET;
-    }
-    return { kind: "page" as const, counts, isDone, continueCursor };
-  },
+  handler: (ctx, args) =>
+    countPage(
+      ctx,
+      (options) => ctx.db.query("placeProviderRefs").paginate(options),
+      args,
+      AUDIT_COUNTERS.refs,
+      (row, counts) => auditRef(ctx, row, counts),
+    ),
 });
 
 export const auditReviewsPage = internalQuery({
   args: cursorArgs,
   returns: pageResult({ counts: reviewCounts }),
-  handler: async (ctx, args) => {
-    const { page, isDone, continueCursor } = await ctx.db
-      .query("placeMatchReviews")
-      .withIndex("by_status_and_created_at", (q) => q.eq("status", "open"))
-      .paginate(paging(args.cursor, args.pageSize));
-    const counts = zeroOf(AUDIT_COUNTERS.reviews);
-    for (const row of page) {
-      await auditReview(ctx, row, counts);
-      if (await overBudget(ctx)) return OVER_BUDGET;
-    }
-    return { kind: "page" as const, counts, isDone, continueCursor };
-  },
+  handler: (ctx, args) =>
+    countPage(
+      ctx,
+      (options) =>
+        ctx.db
+          .query("placeMatchReviews")
+          .withIndex("by_status_and_created_at", (q) => q.eq("status", "open"))
+          .paginate(options),
+      args,
+      AUDIT_COUNTERS.reviews,
+      (row, counts) => auditReview(ctx, row, counts),
+    ),
 });
 
 const auditReportValidator = v.object({
@@ -193,33 +170,30 @@ const auditReportValidator = v.object({
 export const audit = internalAction({
   args: scanArgs,
   returns: auditReportValidator,
-  handler: async (ctx, args) => {
-    const state = startScan(args.maxPages);
+  handler: async (ctx, args): Promise<typeof auditReportValidator.type> => {
+    const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
     const pageSize = pageSizeOf(args.pageSize);
-    const places = zeroOf(AUDIT_COUNTERS.places);
-    const refs = zeroOf(AUDIT_COUNTERS.refs);
-    const reviews = zeroOf(AUDIT_COUNTERS.reviews);
     const { placeRefs } = internal;
-    await scan(
+    const places = await scanCounts(
       state,
       pageSize,
+      AUDIT_COUNTERS.places,
       (cursor, size) =>
         ctx.runQuery(placeRefs.auditPlacesPage, { cursor, pageSize: size }),
-      (page) => addInto(places, page.counts),
     );
-    await scan(
+    const refs = await scanCounts(
       state,
       pageSize,
+      AUDIT_COUNTERS.refs,
       (cursor, size) =>
         ctx.runQuery(placeRefs.auditRefsPage, { cursor, pageSize: size }),
-      (page) => addInto(refs, page.counts),
     );
-    await scan(
+    const reviews = await scanCounts(
       state,
       pageSize,
+      AUDIT_COUNTERS.reviews,
       (cursor, size) =>
         ctx.runQuery(placeRefs.auditReviewsPage, { cursor, pageSize: size }),
-      (page) => addInto(reviews, page.counts),
     );
     const readiness = readinessOf(AUDIT_COUNTERS, {
       scanComplete: state.complete,

@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import type { CountsOf, Severity } from "./counterReadiness";
+import { type CountsOf, family, type Severity } from "./countScan";
 import {
   PROVIDERS,
   type MatchReviewReason,
@@ -69,12 +69,7 @@ const REF_COUNTERS = {
 
 const REVIEW_COUNTERS = {
   openReviews: "info",
-  ...(Object.fromEntries(
-    Object.entries(REASONS).map(([reason, severity]) => [
-      `open_${reason}`,
-      severity,
-    ]),
-  ) as Record<`open_${MatchReviewReason}`, Severity>),
+  ...family("open_", REASONS),
   duplicateOpenReviews: "investigate",
 } as const satisfies Record<string, Severity>;
 

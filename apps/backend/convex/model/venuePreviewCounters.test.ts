@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
+import { type Severity, zeroOf } from "./countScan";
 import {
   COUNTERS,
   evaluateReadiness,
   type Section,
-  type Severity,
-  zeroCounts,
 } from "./venuePreviewCounters";
 
 function clean() {
   return {
     scanComplete: true,
-    users: zeroCounts("users"),
-    saves: zeroCounts("saves"),
-    projection: zeroCounts("projection"),
+    users: zeroOf(COUNTERS.users),
+    saves: zeroOf(COUNTERS.saves),
+    projection: zeroOf(COUNTERS.projection),
   };
 }
 
@@ -41,7 +40,7 @@ describe("evaluateReadiness", () => {
   });
 
   it("is not ready when a required counter is missing", () => {
-    const { projectionForNonReady: _gone, ...saves } = zeroCounts("saves");
+    const { projectionForNonReady: _gone, ...saves } = zeroOf(COUNTERS.saves);
     const readiness = evaluateReadiness({ ...clean(), saves });
     expect(readiness.ready).toBe(false);
     expect(readiness.missing).toEqual(["saves.projectionForNonReady"]);
