@@ -1139,8 +1139,11 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    same provider ref) and refreshes that row, so no answer field is needed and the review closes as
    `resolved`. The import keeps no copy of the source record: each run reads the provider's current
    release, and the review row holds all an editor needs to decide and to create the row. A record that leaves the source after it is answered has its ref retired like any other. One that
-   leaves before: each import run dismisses every open review whose provider and ref are absent from
-   the current release, and an answer to a dismissed review is refused, so no row is created for a
+   leaves before: an import run covers one provider and one area, so only once that run has read the
+   whole area and finished without error does it dismiss the open reviews with that provider, a
+   point inside that area, and a ref absent from what it read. A failed or partial run dismisses
+   nothing, and a review from another provider or area is never touched. An answer to a dismissed
+   review is refused, so no row is created for a
    record the provider no longer supplies. Each returned row is
    tested first on its own folded name, its own point and its refs; only a row that passes is then
    replaced by the place its `mergedInto` points to, and candidates are counted by distinct
