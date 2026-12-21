@@ -1,0 +1,408 @@
+import { describe, expect, it } from "vitest";
+
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { newConvexTest } from "./test.setup";
+
+type Backend = ReturnType<typeof newConvexTest>;
+
+async function venue(t: Backend, name = "Cafe"): Promise<Id<"places">> {
+  return await t.run((ctx) =>
+    ctx.db.insert("places", {
+      name,
+      city: "Lisbon",
+      lat: 38.72,
+      lng: -9.14,
+      status: "live",
+      addedAt: 1,
+    }),
+  );
+}
+
+async function propose(
+  t: Backend,
+  placeId: Id<"places">,
+  source:
+    | "editor"
+    | "official"
+    | "overture"
+    | "foursquare"
+    | "ai_draft"
+    | "apple",
+  field: string,
+  values: Record<string, unknown>,
+  extra: Record<string, unknown> = {},
+) {
+  return await t.mutation(internal.placeProvenance.propose, {
+    placeId,
+    source,
+    observedAt: 10,
+    groups: [{ field, ...values }],
+    ...extra,
+  });
+}
+
+async function sources(t: Backend, placeId: Id<"places">) {
+  return await t.run(async (ctx) =>
+    ctx.db
+      .query("placeFieldSources")
+      .withIndex("by_place_and_field", (q) => q.eq("placeId", placeId))
+      .take(20),
+  );
+}
+
+describe("place provenance", () => {
+  it("locks one group and still refreshes another", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    expect(
+      await propose(t, placeId, "editor", "identity", { name: "Chosen" }),
+    ).toEqual(["apply"]);
+    expect(
+      await propose(
+        t,
+        placeId,
+        "overture",
+        "identity",
+        { name: "Import" },
+        { observedAt: 11 },
+      ),
+    ).toEqual(["refuse_locked"]);
+    expect(
+      await propose(
+        t,
+        placeId,
+        "official",
+        "address",
+        { address: "1 Rua" },
+        { observedAt: 11 },
+      ),
+    ).toEqual(["apply"]);
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place).toMatchObject({ name: "Chosen", address: "1 Rua" });
+    const rows = await sources(t, placeId);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.field === "identity")).toMatchObject({
+      source: "editor",
+      locked: true,
+    });
+  });
+
+  it("does not duplicate a provenance row or an open conflict", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "price",
+      { priceLevel: 2 },
+      { observedAt: 4 },
+    );
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "price",
+      { priceLevel: 2 },
+      { observedAt: 4 },
+    );
+    await propose(
+      t,
+      placeId,
+      "foursquare",
+      "price",
+      { priceLevel: 3 },
+      { observedAt: 5 },
+    );
+    await propose(
+      t,
+      placeId,
+      "foursquare",
+      "price",
+      { priceLevel: 4 },
+      { observedAt: 6 },
+    );
+    const other = await venue(t, "Other");
+    await propose(
+      t,
+      other,
+      "overture",
+      "price",
+      { priceLevel: 2 },
+      { observedAt: 4 },
+    );
+    await propose(
+      t,
+      other,
+      "foursquare",
+      "price",
+      { priceLevel: 1 },
+      { observedAt: 6 },
+    );
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "address",
+      { city: "Lisbon", address: "1 Rua" },
+      { observedAt: 4 },
+    );
+    await propose(
+      t,
+      placeId,
+      "foursquare",
+      "address",
+      { city: "Lisbon", address: "2 Rua" },
+      { observedAt: 6 },
+    );
+    expect(await sources(t, placeId)).toHaveLength(2);
+    const reviews = await t.run((ctx) =>
+      ctx.db.query("placeMatchReviews").collect(),
+    );
+    const open = reviews.filter((row) => row.status === "open");
+    expect(open).toHaveLength(3);
+    expect(new Set(open.map((row) => `${row.placeId}:${row.field}`)).size).toBe(
+      3,
+    );
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place?.priceLevel).toBe(2);
+  });
+
+  it("keeps a newer value when an older refresh and an expiration arrive", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "address",
+      { address: "Old" },
+      { observedAt: 5, expiresAt: 20, refreshAt: 15 },
+    );
+    await propose(
+      t,
+      placeId,
+      "official",
+      "address",
+      { address: "New" },
+      { observedAt: 8 },
+    );
+    await t.mutation(internal.placeProvenance.expireDue, {
+      now: 30,
+      cursor: null,
+    });
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place).toMatchObject({
+      name: "Cafe",
+      address: "New",
+      lat: 38.72,
+      lng: -9.14,
+    });
+    expect((await sources(t, placeId))[0]).toMatchObject({
+      source: "official",
+    });
+  });
+
+  it("expires only the due optional group and ignores a second pass", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "address",
+      { address: "1 Rua", neighborhood: "Alfama" },
+      { observedAt: 2, expiresAt: 5 },
+    );
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "operatingStatus",
+      { operatingStatus: "open" },
+      { observedAt: 2, expiresAt: 50 },
+    );
+    await propose(
+      t,
+      placeId,
+      "editor",
+      "point",
+      { lat: 38.72, lng: -9.14 },
+      { observedAt: 3, expiresAt: 5 },
+    );
+    const first = await t.mutation(internal.placeProvenance.expireDue, {
+      now: 10,
+      cursor: null,
+    });
+    expect(first.cleared).toBe(1);
+    expect(first.skippedDisabled).toBe(0);
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place?.address).toBeUndefined();
+    expect(place?.neighborhood).toBeUndefined();
+    expect(place).toMatchObject({
+      name: "Cafe",
+      city: "Lisbon",
+      lat: 38.72,
+      lng: -9.14,
+      operatingStatus: "open",
+    });
+    const again = await t.mutation(internal.placeProvenance.expireDue, {
+      now: 10,
+      cursor: null,
+    });
+    expect(again.cleared).toBe(0);
+    const rows = await sources(t, placeId);
+    expect(rows).toHaveLength(2);
+    expect(
+      rows.find((row) => row.field === "point")?.expiresAt,
+    ).toBeUndefined();
+  });
+
+  it("drops a stored point deadline without clearing coordinates", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await t.run(async (ctx) => {
+      await ctx.db.insert("placeFieldSources", {
+        placeId,
+        field: "point",
+        source: "editor",
+        observedAt: 1,
+        expiresAt: 5,
+        locked: true,
+      });
+    });
+    const report = await t.mutation(internal.placeProvenance.expireDue, {
+      now: 10,
+      cursor: null,
+    });
+    expect(report).toMatchObject({ cleared: 0, skippedDisabled: 1 });
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place).toMatchObject({ lat: 38.72, lng: -9.14 });
+    expect((await sources(t, placeId))[0]?.expiresAt).toBeUndefined();
+  });
+
+  it("finds a due refresh behind many rows that have no refreshAt", async () => {
+    const t = newConvexTest();
+    for (let i = 0; i < 60; i++) {
+      const id = await venue(t, `Cafe ${i}`);
+      await propose(
+        t,
+        id,
+        "overture",
+        "identity",
+        { name: `Cafe ${i}` },
+        { observedAt: 1 },
+      );
+    }
+    const due = await venue(t, "Due");
+    await propose(
+      t,
+      due,
+      "overture",
+      "identity",
+      { name: "Due" },
+      { observedAt: 1, refreshAt: 10 },
+    );
+    expect(
+      await t.mutation(internal.placeProvenance.leaseDue, { now: 100 }),
+    ).toEqual([{ placeId: due, fields: ["identity"] }]);
+  });
+
+  it("leases a due refresh once and keeps a manual edit made while it is held", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "identity",
+      { name: "Cafe" },
+      { observedAt: 1, refreshAt: 10 },
+    );
+    const first = await t.mutation(internal.placeProvenance.leaseDue, {
+      now: 10,
+    });
+    expect(first).toEqual([{ placeId, fields: ["identity"] }]);
+    expect(
+      await t.mutation(internal.placeProvenance.leaseDue, { now: 10 }),
+    ).toEqual([]);
+    await propose(
+      t,
+      placeId,
+      "editor",
+      "identity",
+      { name: "Edited" },
+      { observedAt: 12 },
+    );
+    expect(
+      await propose(
+        t,
+        placeId,
+        "overture",
+        "identity",
+        { name: "Imported" },
+        { observedAt: 11, authority: { state: "active" } },
+      ),
+    ).toEqual(["refuse_locked"]);
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place?.name).toBe("Edited");
+    const held = await venue(t, "Held");
+    await propose(
+      t,
+      held,
+      "overture",
+      "price",
+      { priceLevel: 1 },
+      { observedAt: 1, refreshAt: 10 },
+    );
+    await t.mutation(internal.placeProvenance.leaseDue, { now: 10 });
+    const later = await t.mutation(internal.placeProvenance.leaseDue, {
+      now: 10 + 10 * 60 * 1000,
+    });
+    expect(later).toEqual([{ placeId: held, fields: ["price"] }]);
+  });
+
+  it("does not let a retired reference or an AI draft change the venue", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "type",
+      { type: "cafe" },
+      { observedAt: 3 },
+    );
+    expect(
+      await propose(
+        t,
+        placeId,
+        "overture",
+        "type",
+        { type: "bar" },
+        { observedAt: 4, authority: { state: "retired" } },
+      ),
+    ).toEqual(["refuse_retired_reference"]);
+    expect(
+      await propose(
+        t,
+        placeId,
+        "ai_draft",
+        "attributes",
+        {},
+        {
+          observedAt: 4,
+          groups: [{ field: "attributes", draft: ["romantic"] }],
+        },
+      ),
+    ).toEqual(["draft"]);
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place?.type).toBe("cafe");
+    expect(place?.features).toBeUndefined();
+    const draft = (await sources(t, placeId)).find(
+      (row) => row.field === "attributes",
+    );
+    expect(draft).toMatchObject({ source: "ai_draft", draft: ["romantic"] });
+  });
+});

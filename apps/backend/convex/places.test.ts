@@ -607,7 +607,7 @@ describe("places:storeCatalog", () => {
     expect(await names(user, LISBON_BOX)).toEqual(["Curated Café"]);
   });
 
-  it("promotes the same catalog ID using the verified venue facts and point", async () => {
+  it("promotes a catalog venue to live without letting Apple replace its facts", async () => {
     const { base, user } = await signedIn();
     const place = catalogCafe("overture-a");
     await expect(
@@ -620,38 +620,39 @@ describe("places:storeCatalog", () => {
       overtureId: "overture-a",
       appleId: "apple-a",
     });
-    const verified = {
-      ...cafe("apple-a", "Verified Bakery"),
-      ...PORTO,
-      category: "Bakery",
-    };
     await base.mutation(internal.places.store, {
       city: "Porto",
-      places: [verified],
+      places: [
+        {
+          ...cafe("apple-a", "Verified Bakery"),
+          ...PORTO,
+          category: "Bakery",
+        },
+      ],
     });
     const [live] = await rows(base);
     expect(live).toMatchObject({
-      ...verified,
       _id: catalog._id,
-      city: "Porto",
+      name: place.name,
+      city: "Lisbon",
+      ...LISBON,
+      kind: "coffee",
       status: "live",
+      appleId: "apple-a",
       overtureId: "overture-a",
       source: "overture",
     });
-    expect(live).not.toHaveProperty("kind");
-    const [result] = await user.query(api.places.searchCatalog, {
-      text: "Verified",
-    });
-    expect(result).toMatchObject({
-      ...verified,
-      _id: catalog._id,
-      source: "overture",
-      kinds: ["dessert"],
-    });
-    expect(await names(user, LISBON_BOX)).toEqual([]);
+    expect(live).not.toHaveProperty("category");
+    expect(
+      await user.query(api.places.searchCatalog, { text: "Verified" }),
+    ).toEqual([]);
+    expect(
+      await user.query(api.places.searchCatalog, { text: "Juniper" }),
+    ).toMatchObject([{ _id: catalog._id, kinds: ["coffee"], ...LISBON }]);
+    expect(await names(user, LISBON_BOX)).toEqual([place.name]);
     expect(
       await names(user, { west: -8.7, south: 41.1, east: -8.5, north: 41.2 }),
-    ).toEqual(["Verified Bakery"]);
+    ).toEqual([]);
   });
 
   it.each([undefined, "UnmappedCategory"])(

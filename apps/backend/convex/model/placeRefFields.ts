@@ -16,6 +16,18 @@ export const PROVIDERS = [
   "foursquare",
 ] as const satisfies readonly Provider[];
 
+export const provenanceSourceValidator = v.union(
+  v.literal("editor"),
+  v.literal("official"),
+  v.literal("overture"),
+  v.literal("foursquare"),
+  v.literal("community"),
+  v.literal("ai_draft"),
+  v.literal("apple"),
+);
+
+export type ProvenanceSource = Infer<typeof provenanceSourceValidator>;
+
 export const matchReviewReasonValidator = v.union(
   v.literal("ambiguous_match"),
   v.literal("provider_conflict"),

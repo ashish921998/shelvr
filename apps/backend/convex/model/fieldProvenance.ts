@@ -1,0 +1,448 @@
+import type { ProvenanceSource } from "./placeRefFields";
+
+export type { ProvenanceSource };
+
+export const FIELD_GROUPS = [
+  "identity",
+  "point",
+  "address",
+  "type",
+  "operatingStatus",
+  "hours",
+  "contact",
+  "booking",
+  "price",
+  "attributes",
+] as const;
+
+export type FieldGroup = (typeof FIELD_GROUPS)[number];
+
+const GROUP_FIELDS: Record<FieldGroup, readonly string[]> = {
+  identity: ["name", "aliases", "brandKey"],
+  point: ["lat", "lng"],
+  address: [
+    "city",
+    "cityId",
+    "address",
+    "neighborhood",
+    "region",
+    "countryCode",
+    "postalCode",
+    "timezone",
+  ],
+  type: [
+    "type",
+    "sourceType",
+    "kind",
+    "cuisine",
+    "cuisines",
+    "category",
+    "emoji",
+  ],
+  operatingStatus: ["operatingStatus"],
+  hours: [],
+  contact: [],
+  booking: [],
+  price: ["priceLevel"],
+  attributes: ["features"],
+};
+
+const REQUIRED_FIELDS = new Set(["name", "city", "lat", "lng"]);
+const EXPIRATION_KEEP = new Set(["name", "city", "lat", "lng", "cityId"]);
+const EXPIRATION_DISABLED = new Set<string>(["identity", "point"]);
+
+const SOURCE_RANK: Record<Exclude<ProvenanceSource, "apple">, number> = {
+  editor: 1,
+  official: 2,
+  overture: 3,
+  foursquare: 3,
+  community: 4,
+  ai_draft: 5,
+};
+
+export type FieldValue = string | number | boolean | string[];
+
+export type ProvenanceView = {
+  source: ProvenanceSource;
+  observedAt: number;
+  refreshAt?: number;
+  expiresAt?: number;
+  sourceUrl?: string;
+  confidence?: number;
+  locked?: true;
+  draft?: string[];
+  summary?: string;
+};
+
+export type FieldObservation = {
+  source: ProvenanceSource;
+  field: string;
+  values: Record<string, FieldValue | null | "unknown" | undefined>;
+  observedAt: number;
+  refreshAt?: number;
+  expiresAt?: number;
+  sourceUrl?: string;
+  confidence?: number;
+  draft?: string[];
+  summary?: string;
+  authority?: { state: "active" | "retired" };
+};
+
+export type RefuseReason =
+  | "unknown_field"
+  | "retired_reference"
+  | "provider_policy"
+  | "pending_conflict"
+  | "locked"
+  | "weaker_source"
+  | "stale_observation"
+  | "unattributed"
+  | "clear_required";
+
+export type DecideResult =
+  | { kind: "unchanged" }
+  | {
+      kind: "apply";
+      locked?: true;
+      patch: Record<string, FieldValue | null>;
+      summary: string;
+      draft?: string[];
+      confidence?: number;
+    }
+  | { kind: "draft"; summary: string; draft: string[] }
+  | { kind: "conflict"; currentValue: string; proposedValue: string }
+  | { kind: "refuse"; reason: RefuseReason };
+
+export type ExpirationPlan =
+  | { kind: "skip_disabled" }
+  | { kind: "clear"; keys: string[] };
+
+const TEXT_FIELD = /^text:[a-z]{2,3}(?:-[A-Z]{2})?$/;
+const SUMMARY_LIMIT = 180;
+
+export function fieldsFor(field: string): readonly string[] | null {
+  if (Object.hasOwn(GROUP_FIELDS, field))
+    return GROUP_FIELDS[field as FieldGroup];
+  return TEXT_FIELD.test(field) ? [] : null;
+}
+
+export function expirationPlan(field: string): ExpirationPlan {
+  const group = fieldsFor(field);
+  if (group === null || EXPIRATION_DISABLED.has(field))
+    return { kind: "skip_disabled" };
+  return {
+    kind: "clear",
+    keys: group.filter((key) => !EXPIRATION_KEEP.has(key)),
+  };
+}
+
+export function outcomeName(result: DecideResult): string {
+  return result.kind === "refuse" ? `refuse_${result.reason}` : result.kind;
+}
+
+export function decide(
+  observation: FieldObservation,
+  existing: ProvenanceView | null,
+  stored: Record<string, FieldValue | undefined>,
+  pendingConflict: boolean,
+): DecideResult {
+  const group = fieldsFor(observation.field);
+  if (group === null) return { kind: "refuse", reason: "unknown_field" };
+  if (observation.authority?.state === "retired")
+    return { kind: "refuse", reason: "retired_reference" };
+  if (observation.source === "apple")
+    return { kind: "refuse", reason: "provider_policy" };
+  if (pendingConflict && observation.source !== "editor")
+    return { kind: "refuse", reason: "pending_conflict" };
+  if (existing?.locked === true && observation.source !== "editor")
+    return { kind: "refuse", reason: "locked" };
+  const proposal = acceptedValues(observation, group);
+  if (existing && rank(observation.source) > rank(existing.source))
+    return { kind: "refuse", reason: "weaker_source" };
+  if (
+    existing?.source === observation.source &&
+    observation.observedAt < existing.observedAt
+  )
+    return { kind: "refuse", reason: "stale_observation" };
+  if (unattributed(existing, observation.source, group, stored, proposal))
+    return { kind: "refuse", reason: "unattributed" };
+  if (observation.source === "ai_draft")
+    return draftDecision(observation, existing);
+  if (isConflict(existing, observation, group, stored, proposal))
+    return {
+      kind: "conflict",
+      currentValue: currentSummary(observation.field, group, stored, existing),
+      proposedValue: proposedSummary(observation, group, proposal),
+    };
+  return applyDecision(observation, existing, group, stored, proposal);
+}
+
+export function foldedPlaceName(name: string): string {
+  const terms =
+    name
+      .normalize("NFC")
+      .toLowerCase()
+      .match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? [];
+  return terms
+    .map((term) =>
+      term.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC"),
+    )
+    .join(" ");
+}
+
+export type AuditProvenance = {
+  placeId: string;
+  field: string;
+  source: ProvenanceSource;
+  locked: boolean;
+};
+
+export type AuditConflict = {
+  placeId: string;
+  field: string;
+  proposedSource: ProvenanceSource;
+  status: "open" | "resolved" | "dismissed";
+};
+
+export function auditProvenance(input: {
+  placeIds: readonly string[];
+  provenance: readonly AuditProvenance[];
+  conflicts: readonly AuditConflict[];
+  publicDraftSources: readonly ProvenanceSource[];
+}): string[] {
+  const places = new Set(input.placeIds);
+  const seen = new Set<string>();
+  const violations: string[] = [];
+  for (const row of input.provenance) {
+    const key = `${row.placeId}\u0000${row.field}`;
+    if (seen.has(key)) violations.push("duplicate_provenance");
+    seen.add(key);
+    if (!places.has(row.placeId)) violations.push("orphan_provenance");
+    if (row.locked && row.source !== "editor")
+      violations.push("locked_not_editor");
+    if (row.source === "apple") violations.push("provider_provenance");
+  }
+  const open = new Set<string>();
+  for (const review of input.conflicts) {
+    if (review.status !== "open") continue;
+    const key = `${review.placeId}\u0000${review.field}\u0000${review.proposedSource}`;
+    if (open.has(key)) violations.push("duplicate_open_conflict");
+    open.add(key);
+  }
+  if (input.publicDraftSources.some((source) => source === "ai_draft"))
+    violations.push("ai_public");
+  return [...new Set(violations)];
+}
+
+function rank(source: ProvenanceSource): number {
+  if (source === "apple") return Number.POSITIVE_INFINITY;
+  return SOURCE_RANK[source];
+}
+
+function acceptedValues(
+  observation: FieldObservation,
+  group: readonly string[],
+): Record<string, FieldValue | null> {
+  const values: Record<string, FieldValue | null> = {};
+  for (const key of group) {
+    const value = observation.values[key];
+    if (value === undefined || value === "unknown") continue;
+    if (value === null && observation.source !== "editor") continue;
+    values[key] = value;
+  }
+  return values;
+}
+
+function unattributed(
+  existing: ProvenanceView | null,
+  source: ProvenanceSource,
+  group: readonly string[],
+  stored: Record<string, FieldValue | undefined>,
+  proposal: Record<string, FieldValue | null>,
+): boolean {
+  if (existing !== null || source === "editor") return false;
+  if (source === "ai_draft")
+    return group.some((key) => stored[key] !== undefined);
+  return group.some((key) => {
+    const current = stored[key];
+    const next = proposal[key];
+    if (current === undefined || next === undefined) return false;
+    return next === null || !sameValue(current, next);
+  });
+}
+
+function isConflict(
+  existing: ProvenanceView | null,
+  observation: FieldObservation,
+  group: readonly string[],
+  stored: Record<string, FieldValue | undefined>,
+  proposal: Record<string, FieldValue | null>,
+): boolean {
+  if (existing === null || existing.source === observation.source) return false;
+  if (rank(existing.source) !== rank(observation.source)) return false;
+  if (group.length === 0)
+    return (existing.summary ?? "") !== (observation.summary ?? "");
+  return Object.entries(proposal).some(([key, value]) => {
+    if (value === null) return stored[key] !== undefined;
+    return !sameValue(stored[key], value);
+  });
+}
+
+function draftDecision(
+  observation: FieldObservation,
+  existing: ProvenanceView | null,
+): DecideResult {
+  const draft = (observation.draft ?? [])
+    .slice(0, 20)
+    .map((word) => word.slice(0, 120));
+  const summary = clip(observation.summary ?? draft.join("|"));
+  if (
+    existing?.source === "ai_draft" &&
+    existing.observedAt === observation.observedAt &&
+    sameValue(existing.draft ?? [], draft) &&
+    (existing.summary ?? "") === summary &&
+    (existing.refreshAt ?? null) === (observation.refreshAt ?? null) &&
+    (existing.expiresAt ?? null) === (observation.expiresAt ?? null)
+  )
+    return { kind: "unchanged" };
+  return { kind: "draft", summary, draft };
+}
+
+function applyDecision(
+  observation: FieldObservation,
+  existing: ProvenanceView | null,
+  group: readonly string[],
+  stored: Record<string, FieldValue | undefined>,
+  proposal: Record<string, FieldValue | null>,
+): DecideResult {
+  if (
+    existing === null &&
+    Object.keys(proposal).length === 0 &&
+    observation.summary === undefined &&
+    (observation.draft?.length ?? 0) === 0
+  )
+    return { kind: "unchanged" };
+  const patch: Record<string, FieldValue | null> = {};
+  let requiredClear = false;
+  for (const [key, value] of Object.entries(proposal)) {
+    if (value === null) {
+      if (REQUIRED_FIELDS.has(key)) {
+        requiredClear = true;
+        continue;
+      }
+      if (stored[key] !== undefined) patch[key] = null;
+      continue;
+    }
+    if (!sameValue(stored[key], value)) patch[key] = value;
+  }
+  if (
+    existing !== null &&
+    existing.source !== observation.source &&
+    (rank(existing.source) === rank(observation.source) ||
+      (group.length > 0 && Object.keys(proposal).length === 0))
+  )
+    return { kind: "unchanged" };
+  const locked = observation.source === "editor" ? (true as const) : undefined;
+  const summary = resultingSummary(observation, group, stored, patch);
+  const draft = observation.source === "editor" ? undefined : existing?.draft;
+  const confidence =
+    observation.source === "community" ? observation.confidence : undefined;
+  if (Object.keys(patch).length === 0 && requiredClear)
+    return { kind: "refuse", reason: "clear_required" };
+  if (
+    Object.keys(patch).length === 0 &&
+    metadataMatches(existing, observation, summary, draft, locked, confidence)
+  ) {
+    return { kind: "unchanged" };
+  }
+  return {
+    kind: "apply",
+    ...(locked ? { locked } : {}),
+    patch,
+    summary,
+    ...(draft ? { draft } : {}),
+    ...(confidence !== undefined ? { confidence } : {}),
+  };
+}
+
+function metadataMatches(
+  existing: ProvenanceView | null,
+  observation: FieldObservation,
+  summary: string,
+  draft: string[] | undefined,
+  locked: true | undefined,
+  confidence: number | undefined,
+): boolean {
+  if (existing === null) return false;
+  return (
+    existing.source === observation.source &&
+    existing.observedAt === observation.observedAt &&
+    (existing.refreshAt ?? null) === (observation.refreshAt ?? null) &&
+    (existing.expiresAt ?? null) === (observation.expiresAt ?? null) &&
+    (existing.sourceUrl ?? null) === (observation.sourceUrl ?? null) &&
+    (existing.confidence ?? null) === (confidence ?? null) &&
+    sameValue(existing.draft ?? [], draft ?? []) &&
+    (existing.summary ?? "") === summary &&
+    (existing.locked === true) === (locked === true)
+  );
+}
+
+function resultingSummary(
+  observation: FieldObservation,
+  group: readonly string[],
+  stored: Record<string, FieldValue | undefined>,
+  patch: Record<string, FieldValue | null>,
+): string {
+  if (group.length === 0) return clip(observation.summary ?? "");
+  const merged: Record<string, FieldValue | undefined> = {};
+  for (const key of group) {
+    const value = Object.hasOwn(patch, key) ? patch[key] : stored[key];
+    if (value !== undefined && value !== null) merged[key] = value;
+  }
+  return canonical(observation.field, merged);
+}
+
+function currentSummary(
+  field: string,
+  group: readonly string[],
+  stored: Record<string, FieldValue | undefined>,
+  existing: ProvenanceView | null,
+): string {
+  if (group.length === 0) return existing?.summary ?? "";
+  const values: Record<string, FieldValue | undefined> = {};
+  for (const key of group) values[key] = stored[key];
+  return canonical(field, values);
+}
+
+function proposedSummary(
+  observation: FieldObservation,
+  group: readonly string[],
+  proposal: Record<string, FieldValue | null>,
+): string {
+  if (group.length === 0) return clip(observation.summary ?? "");
+  const values: Record<string, FieldValue | undefined> = {};
+  for (const [key, value] of Object.entries(proposal))
+    if (value !== null) values[key] = value;
+  return canonical(observation.field, values);
+}
+
+function canonical(
+  field: string,
+  values: Record<string, FieldValue | undefined>,
+): string {
+  const parts = Object.keys(values)
+    .sort()
+    .flatMap((key) => {
+      const value = values[key];
+      return value === undefined ? [] : [`${key}=${JSON.stringify(value)}`];
+    });
+  return clip(`${field}: ${parts.join(", ")}`);
+}
+
+function clip(value: string): string {
+  return value.slice(0, SUMMARY_LIMIT);
+}
+
+function sameValue(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}

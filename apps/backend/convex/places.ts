@@ -41,6 +41,7 @@ import {
   resolveImport,
   setProviderRef,
 } from "./model/providerRefs";
+import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { distanceKm } from "./model/trip";
 
 const MAX_SOURCES = 3;
@@ -457,6 +458,19 @@ async function insertCatalogPlace(
       matchedBy: "import",
     });
   }
+  const created = await ctx.db.get(id);
+  if (created)
+    await proposeGroups(ctx, created, {
+      source: "overture",
+      observedAt: created.addedAt,
+      authority: { state: "active" },
+      groups: [
+        { field: "identity", values: { name } },
+        { field: "point", values: { lat, lng } },
+        { field: "address", values: { city } },
+        { field: "type", values: { kind } },
+      ],
+    });
   return "added";
 }
 
@@ -492,22 +506,17 @@ async function refreshCatalogPlace(
   const fresh = await ctx.db.get(row._id);
   const current =
     fresh !== null && (await isCurrent(ctx, fresh, "overture", overtureId));
-  if (
-    current &&
-    row.status === "catalog" &&
-    (row.name !== name ||
-      row.city !== city ||
-      row.lat !== lat ||
-      row.lng !== lng ||
-      row.kind !== kind)
-  )
-    await ctx.db.patch(row._id, {
-      name,
-      searchName: foldedSearchName(name),
-      city,
-      lat,
-      lng,
-      kind,
+  if (fresh && current && fresh.status === "catalog")
+    await proposeGroups(ctx, fresh, {
+      source: "overture",
+      observedAt: Date.now(),
+      authority: { state: "active" },
+      groups: [
+        { field: "identity", values: { name } },
+        { field: "address", values: { city } },
+        { field: "point", values: { lat, lng } },
+        { field: "type", values: { kind } },
+      ],
     });
   return "existing";
 }
@@ -575,21 +584,32 @@ async function appendSource(
       ? [...sources, { url }]
       : undefined;
   if (row.status === "catalog") {
-    const promotion = {
-      name: place.name,
-      searchName: foldedSearchName(place.name),
-      city,
-      lat: place.lat,
-      lng: place.lng,
-      category: place.category,
-      kind: placeKinds(place.category, [], row.cuisine).length
-        ? undefined
-        : row.kind,
-      status: "live" as const,
+    await proposeGroups(ctx, row, {
+      source: "apple",
+      observedAt: Date.now(),
+      authority: { state: "active" },
+      groups: [
+        { field: "identity", values: { name: place.name } },
+        { field: "point", values: { lat: place.lat, lng: place.lng } },
+        { field: "address", values: { city } },
+        {
+          field: "type",
+          values: {
+            ...(place.category ? { category: place.category } : {}),
+            ...(placeKinds(place.category, [], row.cuisine).length
+              ? { kind: null }
+              : {}),
+          },
+        },
+      ],
+    });
+    const fresh = await ctx.db.get(row._id);
+    if (!fresh) return;
+    await ctx.db.patch(fresh._id, {
+      status: "live",
       ...(source ? { sources: source } : {}),
-    };
-    await ctx.db.patch(row._id, promotion);
-    await indexPlace(ctx, { ...row, ...promotion });
+    });
+    await indexPlace(ctx, { ...fresh, status: "live" });
   } else if (source) {
     await ctx.db.patch(row._id, { sources: source });
   }
@@ -689,13 +709,28 @@ export const curate = internalMutation({
     if (!row) throw new Error("Place not found");
     if (row.status === "catalog")
       throw new Error("Only Discover places can be curated");
-    await ctx.db.patch(id, {
-      ...(kind === undefined ? {} : { kind: kind ?? undefined }),
-      ...(cuisine === undefined ? {} : { cuisine: cuisine ?? undefined }),
-      ...(features === undefined
-        ? {}
-        : { features: features.length ? [...new Set(features)] : undefined }),
-    });
+    const groups = [];
+    if (kind !== undefined || cuisine !== undefined)
+      groups.push({
+        field: "type",
+        values: {
+          ...(kind !== undefined ? { kind } : {}),
+          ...(cuisine !== undefined ? { cuisine } : {}),
+        },
+      });
+    if (features !== undefined)
+      groups.push({
+        field: "attributes",
+        values: {
+          features: features.length ? [...new Set(features)] : null,
+        },
+      });
+    if (groups.length > 0)
+      await proposeGroups(ctx, row, {
+        source: "editor",
+        observedAt: Date.now(),
+        groups,
+      });
     return null;
   },
 });
