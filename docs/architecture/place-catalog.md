@@ -1175,9 +1175,9 @@ batches. B's other rows stay on B and show nowhere, because B is hidden: `placeD
 `placeStats` (deleted, and A is queued for the next daily recount). Open `placeMatchReviews` rows that
 name B are handled by reason. A `value_conflict` row is closed: it was about B's field sources,
 which stay on B, and A's own sources raise their own conflicts. In every other row B is replaced by
-A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed only when `places.by_apple_id`
-for its `ref` returns one row without `mergedInto`, because its `placeIds` may list only 5 of the
-holders. An `ambiguous_match` row stays open, because its `placeIds`
+A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed only when the index for its `provider`
+(`places.by_apple_id` for `apple`, `places.by_overture_id` for `overture`) returns one row without
+`mergedInto` for its `ref`, because its `placeIds` may list only 5 of the holders. An `ambiguous_match` row stays open, because its `placeIds`
 may be a partial list of the venues that fit; the next import run matches its record afresh and
 closes the review itself if the record now resolves to one place. An `incomplete_candidates` or `unknown_city` row
 always stays open: the merge decides neither the import record's identity nor a city. The stats job follows `mergedInto` for a queued B.
@@ -1197,7 +1197,8 @@ a `candidate` that is never inserted. When Phase 5 writes links it resolves an i
 `placeProviderRefs` by `by_provider_and_ref`, **in either state**, and follows `mergedInto` once.
 For an Apple id held by one `places` row, that is the same answer `places.by_apple_id` gives today.
 An Apple id held by two rows (`by_apple_id` is not unique; `places.store` reads it with `.first()`)
-gets no ref in Phase 2's backfill: it becomes a `possible_duplicate` review (provider `apple`, ref the Apple id), and both rows keep their
+gets no ref in Phase 2's backfill: it becomes a `possible_duplicate` review (provider `apple`, ref the Apple id; an Overture id held
+twice gets one with provider `overture`), and both rows keep their
 `appleId` and stay on Discover. With no ref, a ref lookup alone would call such an id a `candidate`,
 so the Phase 5 writer also reads `places.by_apple_id` (two rows) whenever the ref lookup finds
 nothing, and records `ambiguous` with reason `catalog_duplicate`, as the preview does, until an
