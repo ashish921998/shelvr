@@ -2134,7 +2134,8 @@ XL more than a month or several PRs that each need a store build.
     count because a deployment that has not run the backfill has refs for almost nothing. A
     self-merge, a missing target or a target that is itself merged is a broken owner, and an id
     with one never gets a ref. `ownership` is the one place that decides whether an id is free,
-    owned, shared or broken; the writers, the planner, the backfill and the audit all read it.
+    owned, shared or broken; the writers, the planner, the backfill and the audit's place scan
+    all read it.
   - **Modes.** `attach` (imports) adds an id and refuses a second active id for the same provider;
     `replace` makes the id active and retires the place's other ids for that provider, writing a
     retired row for a mirror that had no ref; `retire` keeps the mirror.
