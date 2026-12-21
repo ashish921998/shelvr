@@ -135,6 +135,22 @@ describe("pickCity", () => {
     ).toEqual({ cityId: null, reason: "ambiguous" });
   });
 
+  it.each([
+    { lat: 45.52, lng: 237.33 },
+    { lat: 91, lng: -122.68 },
+    { lat: -90.5, lng: -122.68 },
+    { lat: 45.52, lng: -180.01 },
+    { lat: Number.NaN, lng: -122.68 },
+    { lat: 45.52, lng: Number.NaN },
+    { lat: Number.POSITIVE_INFINITY, lng: -122.68 },
+    { lat: 45.52, lng: Number.NEGATIVE_INFINITY },
+  ])("refuses the point %o before measuring it", (point) => {
+    expect(pickCity([OREGON, MAINE], portland({ point }))).toEqual({
+      cityId: null,
+      reason: "invalid_point",
+    });
+  });
+
   it("returns no_candidates when nothing is named", () => {
     expect(pickCity([], portland({ region: "Oregon" }))).toEqual({
       cityId: null,

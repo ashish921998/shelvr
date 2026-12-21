@@ -3,6 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { placeKey } from "./plan";
 import { distanceKm, type LatLng } from "./trip";
+import { validPoint } from "./tripPlace";
 
 export const CITY_CONFIRM_KM = 50;
 export const MAX_CITY_NAME_ROWS = 50;
@@ -26,6 +27,7 @@ export const cityResolutionValidator = v.union(
     reason: v.union(
       v.literal("no_name"),
       v.literal("invalid_country"),
+      v.literal("invalid_point"),
       v.literal("too_many_names"),
       v.literal("no_candidates"),
       v.literal("unconfirmed"),
@@ -92,6 +94,8 @@ export function pickCity(
   const distinct = [
     ...new Map(candidates.map((city) => [city._id, city])).values(),
   ];
+  if (evidence.point && !validPoint(evidence.point.lat, evidence.point.lng))
+    return unresolved("invalid_point");
   if (!distinct.length) return unresolved("no_candidates");
   const region =
     evidence.region && placeKey(evidence.region) ? evidence.region : undefined;

@@ -280,7 +280,7 @@ places: defineTable({
 // cities: one row per city or town, with Shelvr's own id (Phase 2).
 cities: defineTable({
   name: v.string(), // display name in English, such as "Portland"
-  region: v.optional(v.string()), // display name of the state or province
+  region: v.optional(v.string()), // ISO 3166-2 name of the region code, such as "Oregon"
   regionCode: v.optional(v.string()), // ISO 3166-2, such as "US-OR"
   countryCode: v.string(), // ISO 3166-1 alpha-2
   lat: v.number(), // the centre, for distance checks and the map
@@ -1290,7 +1290,9 @@ spelling, one row each, folded by `placeKey` and keyed with the country, so a lo
 **Resolving a city.** Given a name, a country and usually a region and a point, as an import record
 or a save's pin gives them:
 
-1. Read `cityNames` `by_folded_and_country_code` with `placeKey(name)` and the country.
+1. Read `cityNames` `by_folded_and_country_code` with `placeKey(name)` and the country. A point
+   that is not finite, or lies off the globe (a latitude past 90° or a longitude past 180°), is
+   refused as `invalid_point` before any distance is measured.
 2. Group the rows by `cityId`: two spellings of one city ("São Paulo" and "Sao Paulo") are one
    candidate, not two. Then drop every candidate the evidence contradicts: a region when the city
    has a `regionCode` or `region` and the record's region matches neither, or a point more than
@@ -1331,9 +1333,15 @@ without a country; a region that conflicts with a candidate still rules it out. 
 after the country (`OR` for `US-OR`), folded by `placeKey`.
 
 **Seeding by hand.** `cityIdentity:seedCity` takes the city's real Wikidata id, which finds a city
-already stored; the `cities` row id stays the identity. A seed names its region and region code
-together or neither. A seed whose Wikidata id is stored is the same city only when its name is one
-of the city's spellings, its country, region, region code and slug agree and its point is within
+already stored; the `cities` row id stays the identity. A seed gives a region code, never a region
+name: the code must be in the ISO 3166-2 list of the `iso-3166` package and belong to the seed's
+country, and the stored `region` is that list's name for it ("Oregon" for `US-OR`, "Lisboa" for
+`PT-11`), so a region's name and code never disagree. The list proves the code is a real
+subdivision of the country, not that the city's point lies inside it. A record whose region is
+written another way ("Lisbon") is contradicted by the city, as any other region would be, and can
+be confirmed by its point only when it gives no region. The timezone must be a named IANA zone: a
+fixed offset such as `+05:30` is refused. A seed whose Wikidata id is stored is the same city only
+when its name is one of the city's spellings, its country, region code and slug agree and its point is within
 50 km; otherwise it is refused, and a slug held by another city is refused, so two cities never
 share a row. A seed with a new id is also refused when the lookup finds a stored city by any of
 its spellings, but that check is a safeguard, not a guarantee: two Wikidata ids for one city, or

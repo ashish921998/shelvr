@@ -1,15 +1,16 @@
+import { iso31662 } from "iso-3166/2.js";
 import { v, type Infer } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import { CITY_CONFIRM_KM } from "./cityResolution";
 import { isValidTimezone } from "./notificationSchedule";
 import { placeKey } from "./plan";
 import { distanceKm } from "./trip";
+import { validPoint } from "./tripPlace";
 
 const MAX_NAME_LENGTH = 100;
 const MAX_NAMES_PER_SEED = 20;
 export const MAX_NAMES_PER_CITY = 200;
 
-const REGION_CODE = /^[A-Z]{2}-[A-Z0-9]{1,3}$/;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const WIKIDATA_ID = /^Q[1-9][0-9]*$/;
 const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
@@ -31,6 +32,11 @@ const COUNTRY_CODES = new Set(
     .split(/\s+/),
 );
 
+const SUBDIVISIONS = new Map(iso31662.map(({ code, name }) => [code, name]));
+
+export const regionName = (regionCode: string | undefined) =>
+  regionCode === undefined ? undefined : SUBDIVISIONS.get(regionCode);
+
 const cityNameValidator = v.object({
   name: v.string(),
   locale: v.optional(v.string()),
@@ -38,7 +44,6 @@ const cityNameValidator = v.object({
 
 export const seedCityValidator = v.object({
   name: v.string(),
-  region: v.optional(v.string()),
   regionCode: v.optional(v.string()),
   countryCode: v.string(),
   lat: v.number(),
@@ -67,14 +72,12 @@ export function validateName({ name, locale }: CityName) {
 export function validateSeed(seed: SeedCity) {
   const checks = [
     isText(seed.name) && placeKey(seed.name) !== "",
-    isText(seed.region),
     COUNTRY_CODES.has(seed.countryCode),
-    matches(REGION_CODE, seed.regionCode),
-    Boolean(seed.region) === Boolean(seed.regionCode),
-    !seed.regionCode || seed.regionCode.startsWith(`${seed.countryCode}-`),
-    Number.isFinite(seed.lat) && Math.abs(seed.lat) <= 90,
-    Number.isFinite(seed.lng) && Math.abs(seed.lng) <= 180,
-    isValidTimezone(seed.timezone),
+    seed.regionCode === undefined ||
+      (seed.regionCode.startsWith(`${seed.countryCode}-`) &&
+        SUBDIVISIONS.has(seed.regionCode)),
+    validPoint(seed.lat, seed.lng),
+    isValidTimezone(seed.timezone) && !/^[+-]/.test(seed.timezone),
     matches(SLUG, seed.slug),
     WIKIDATA_ID.test(seed.wikidataId),
     (seed.names?.length ?? 0) <= MAX_NAMES_PER_SEED,
@@ -92,7 +95,6 @@ export function sameFacts(city: Doc<"cities">, seed: SeedCity) {
     city.mergedInto !== undefined,
     distanceKm(city, seed) > CITY_CONFIRM_KM,
     city.regionCode !== seed.regionCode,
-    placeKey(city.region ?? "") !== placeKey(seed.region ?? ""),
     disagree(city.slug, seed.slug),
   ].includes(true);
 }

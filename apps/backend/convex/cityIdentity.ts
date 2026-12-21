@@ -8,6 +8,7 @@ import {
 import { cityResolutionValidator, resolveCity } from "./model/cityResolution";
 import {
   MAX_NAMES_PER_CITY,
+  regionName,
   sameFacts,
   seedCityValidator,
   validateName,
@@ -122,7 +123,11 @@ export const seedCity = internalMutation({
     const { names = [], ...fields } = seed;
     const cityId =
       existing?._id ??
-      (await ctx.db.insert("cities", { ...fields, addedAt: Date.now() }));
+      (await ctx.db.insert("cities", {
+        ...fields,
+        ...(seed.regionCode && { region: regionName(seed.regionCode) }),
+        addedAt: Date.now(),
+      }));
     if (seed.slug && existing && !existing.slug)
       await ctx.db.patch(cityId, { slug: seed.slug });
     const namesAdded = await addNames(

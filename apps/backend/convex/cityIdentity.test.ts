@@ -11,7 +11,6 @@ type Backend = ReturnType<typeof newConvexTest>;
 
 const OREGON = {
   name: "Portland",
-  region: "Oregon",
   regionCode: "US-OR",
   countryCode: "US",
   lat: 45.5152,
@@ -22,7 +21,6 @@ const OREGON = {
 };
 const MAINE = {
   name: "Portland",
-  region: "Maine",
   regionCode: "US-ME",
   countryCode: "US",
   lat: 43.6591,
@@ -45,7 +43,6 @@ const LISBON = {
 };
 const SAO_PAULO = {
   name: "São Paulo",
-  region: "São Paulo",
   regionCode: "BR-SP",
   countryCode: "BR",
   lat: -23.5505,
@@ -67,7 +64,6 @@ const TOKYO = {
 };
 const PARIS_FR = {
   name: "Paris",
-  region: "Île-de-France",
   regionCode: "FR-IDF",
   countryCode: "FR",
   lat: 48.8566,
@@ -78,7 +74,6 @@ const PARIS_FR = {
 };
 const PARIS_TX = {
   name: "Paris",
-  region: "Texas",
   regionCode: "US-TX",
   countryCode: "US",
   lat: 33.6609,
@@ -89,7 +84,6 @@ const PARIS_TX = {
 };
 const KANSAS_CITY_MO = {
   name: "Kansas City",
-  region: "Missouri",
   regionCode: "US-MO",
   countryCode: "US",
   lat: 39.0997,
@@ -99,7 +93,6 @@ const KANSAS_CITY_MO = {
 };
 const KANSAS_CITY_KS = {
   ...KANSAS_CITY_MO,
-  region: "Kansas",
   regionCode: "US-KS",
   lat: 39.1141,
   lng: -94.6275,
@@ -258,6 +251,18 @@ describe("cityIdentity:resolve", () => {
     const t = newConvexTest();
     await seed(t, OREGON);
     expect(await resolve(t, args)).toEqual({ cityId: null, reason });
+  });
+
+  it("refuses a point off the globe instead of wrapping it", async () => {
+    const t = newConvexTest();
+    await seed(t, OREGON);
+    expect(
+      await resolve(t, {
+        name: "Portland",
+        countryCode: "US",
+        point: { lat: 45.52, lng: 237.33 },
+      }),
+    ).toEqual({ cityId: null, reason: "invalid_point" });
   });
 
   it("follows a merged city to the city it was merged into", async () => {
@@ -447,19 +452,31 @@ describe("cityIdentity:seedCity", () => {
   });
 
   it.each([
-    ["a region without its code", { regionCode: undefined }],
-    ["a region code without its region", { region: undefined }],
-  ])("refuses %s", async (_, change) => {
+    ["US-OR", OREGON, "Oregon"],
+    ["PT-11", { ...LISBON, regionCode: "PT-11" }, "Lisboa"],
+    ["FR-IDF", PARIS_FR, "Île-de-France"],
+  ])(
+    "stores the ISO 3166-2 name of %s as the region",
+    async (_, city, name) => {
+      const t = newConvexTest();
+      const { cityId } = await seed(t, city);
+      expect(await t.run((ctx) => ctx.db.get(cityId))).toMatchObject({
+        region: name,
+      });
+    },
+  );
+
+  it("refuses a region name typed beside its code", async () => {
     const t = newConvexTest();
-    await expect(seed(t, { ...OREGON, ...change })).rejects.toThrow(
-      /Invalid city/,
-    );
+    await expect(
+      seed(t, { ...OREGON, region: "Oregon", regionCode: "US-ME" } as Seed),
+    ).rejects.toThrow(/region/);
     expect(await counts(t)).toEqual({ cities: 0, names: 0 });
   });
 
   it.each([
-    ["drops the region", { region: undefined, regionCode: undefined }],
-    ["names the region another way", { region: "MO" }],
+    ["drops the region", { regionCode: undefined }],
+    ["names another region", { regionCode: "US-KS" }],
   ])("refuses a keyed rerun that %s", async (_, change) => {
     const t = newConvexTest();
     await seed(t, KANSAS_CITY_MO);
@@ -528,7 +545,7 @@ describe("cityIdentity:seedCity", () => {
   it("refuses a new key for a city already stored under another", async () => {
     const t = newConvexTest();
     await seed(t, KANSAS_CITY_MO);
-    for (const change of [{}, { region: undefined, regionCode: undefined }])
+    for (const change of [{}, { regionCode: undefined }])
       await expect(
         seed(t, { ...KANSAS_CITY_MO, wikidataId: "Q900021", ...change }),
       ).rejects.toThrow(/stored under another key/);
@@ -594,10 +611,7 @@ describe("cityIdentity:seedCity", () => {
   it.each([
     ["a point more than 50 km away", { lat: 43.6591, lng: -70.2568 }],
     ["another region code", { regionCode: "US-ME" }],
-    [
-      "another country",
-      { countryCode: "CA", region: undefined, regionCode: undefined },
-    ],
+    ["another country", { countryCode: "CA", regionCode: undefined }],
   ])("refuses a keyed seed with %s", async (_, change) => {
     const t = newConvexTest();
     await seed(t, OREGON);
@@ -623,12 +637,14 @@ describe("cityIdentity:seedCity", () => {
 
   it.each([
     ["a country code that is not ISO", { countryCode: "PRT" }],
-    [
-      "a region code from another country",
-      { region: "Madrid", regionCode: "ES-MD" },
-    ],
+    ["a region code from another country", { regionCode: "ES-MD" }],
+    ["a region code the ISO list lacks", { regionCode: "PT-99" }],
+    ["a lower-case region code", { regionCode: "pt-11" }],
     ["a timezone that is not IANA", { timezone: "GMT+1" }],
     ["a timezone that does not exist", { timezone: "Europe/Lisbno" }],
+    ["a fixed offset for a timezone", { timezone: "+05:30" }],
+    ["a fixed offset without a colon", { timezone: "-0800" }],
+    ["a fixed offset in hours", { timezone: "+05" }],
     ["a country code that does not exist", { countryCode: "QQ" }],
     ["the unknown country code", { countryCode: "ZZ" }],
     ["a code for a group of countries", { countryCode: "EU" }],
@@ -645,6 +661,14 @@ describe("cityIdentity:seedCity", () => {
     );
     expect(await counts(t)).toEqual({ cities: 0, names: 0 });
   });
+
+  it.each(["UTC", "Etc/GMT+5", "Asia/Calcutta"])(
+    "accepts the IANA zone %s",
+    async (timezone) => {
+      const t = newConvexTest();
+      expect((await seed(t, { ...LISBON, timezone })).created).toBe(true);
+    },
+  );
 
   it("refuses a seed whose keys name a different city", async () => {
     const t = newConvexTest();
