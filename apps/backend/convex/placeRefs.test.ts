@@ -755,6 +755,57 @@ describe("catalog import regressions", () => {
     ]);
   });
 
+  it("adds both places to an open review when a merge plan is refused", async () => {
+    const t = newConvexTest();
+    const { curated, row, other } = await t.run(async (ctx) => {
+      const curated = await ctx.db.insert("places", {
+        ...loc,
+        status: "live",
+        addedAt: 1,
+        appleId: "a1",
+      });
+      await ctx.db.insert("placeProviderRefs", {
+        placeId: curated,
+        provider: "overture",
+        ref: "oc",
+        state: "active",
+        matchedBy: "editor",
+        matchedAt: 1,
+      });
+      const row = await ctx.db.insert("places", {
+        ...loc,
+        status: "catalog",
+        source: "overture",
+        addedAt: 1,
+        kind: "coffee",
+        overtureId: "o1",
+      });
+      const other = await ctx.db.insert("places", {
+        ...loc,
+        status: "live",
+        addedAt: 1,
+      });
+      await ctx.db.insert("placeMatchReviews", {
+        reason: "provider_conflict",
+        provider: "overture",
+        ref: "o1",
+        placeIds: [other],
+        status: "open",
+        createdAt: 1,
+      });
+      return { curated, row, other };
+    });
+    const result = await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...juniper, appleId: "a1" }],
+    });
+    expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
+    const { reviews } = await snapshot(t);
+    expect(reviews).toHaveLength(1);
+    expect(new Set(reviews[0]?.placeIds)).toEqual(
+      new Set([other, curated, row]),
+    );
+  });
+
   it("a replay of an id retired in place leaves catalog data alone", async () => {
     const t = newConvexTest();
     await t.mutation(internal.places.storeCatalog, { places: [juniper] });
