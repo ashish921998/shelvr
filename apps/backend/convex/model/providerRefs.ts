@@ -238,7 +238,7 @@ export async function recordReview(
     ...new Set([...draft.placeIds, ...(open?.placeIds ?? [])]),
   ].slice(0, MAX_REVIEW_PLACES);
   if (open) {
-    if (draft.placeIds.some((id) => !open.placeIds.includes(id)))
+    if (placeIds.some((id, i) => id !== open.placeIds[i]))
       await ctx.db.patch(open._id, { placeIds });
     return open._id;
   }

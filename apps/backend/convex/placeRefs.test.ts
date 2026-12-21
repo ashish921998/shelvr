@@ -1,12 +1,13 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { Provider } from "./model/placeRefFields";
 import {
   canonicalPlace,
   ownership,
+  recordReview,
   type RefMode,
   setProviderRef,
 } from "./model/providerRefs";
@@ -855,6 +856,29 @@ describe("catalog import regressions", () => {
     expect(reviews[0]?.placeIds).toEqual(
       expect.arrayContaining([curated, row]),
     );
+  });
+
+  it("repeating a refusal that names more places than a review keeps writes nothing", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      const placeIds = [];
+      for (let i = 0; i < 7; i++)
+        placeIds.push(
+          await ctx.db.insert("places", { ...loc, status: "live", addedAt: 1 }),
+        );
+      const draft = {
+        reason: "possible_duplicate" as const,
+        provider: "overture" as const,
+        ref: "o1",
+        placeIds,
+      };
+      await recordReview(ctx, draft);
+      const patch = vi.spyOn(ctx.db, "patch");
+      const insert = vi.spyOn(ctx.db, "insert");
+      await recordReview(ctx, draft);
+      expect(patch).not.toHaveBeenCalled();
+      expect(insert).not.toHaveBeenCalled();
+    });
   });
 
   it("a replay of an id retired in place leaves catalog data alone", async () => {
