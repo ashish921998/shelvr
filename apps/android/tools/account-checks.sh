@@ -221,6 +221,7 @@ wait_for open_invite 30
 wait_for open_redeem 30
 shot 18b-profile-invite-rows
 tap open_invite
+wait_for invite_sheet 30
 wait_for invite_code 60
 has invite_slots || fail "the invite sheet shows no slots" failure-invite-slots
 shot 18c-invite-sheet
