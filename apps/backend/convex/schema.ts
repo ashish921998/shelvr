@@ -163,14 +163,13 @@ export default defineSchema({
     .index("by_apple_id", ["appleId"])
     .index("by_overture_id", ["overtureId"])
     .index("by_city_and_name_and_lat", ["city", "name", "lat"])
-    .index("by_slug", { fields: ["slug"], staged: true })
-    .index("by_city_id_and_type", { fields: ["cityId", "type"], staged: true })
+    .index("by_slug", { fields: ["slug"] })
+    .index("by_city_id_and_type", { fields: ["cityId", "type"] })
     .index("by_city_id_and_picked_at", {
       fields: ["cityId", "pickedAt"],
-      staged: true,
     })
-    .index("by_brand_key", { fields: ["brandKey"], staged: true })
-    .index("by_merged_into", { fields: ["mergedInto"], staged: true })
+    .index("by_brand_key", { fields: ["brandKey"] })
+    .index("by_merged_into", { fields: ["mergedInto"] })
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["status", "searchName"],
@@ -182,7 +181,6 @@ export default defineSchema({
     .searchIndex("search_folded_name_by_city", {
       searchField: "searchName",
       filterFields: ["status", "cityId"],
-      staged: true,
     }),
 
   cities: defineTable({

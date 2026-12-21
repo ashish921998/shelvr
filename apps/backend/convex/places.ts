@@ -209,7 +209,7 @@ export const searchCatalog = authedQuery({
       (["live", "catalog"] as const).flatMap((status) => [
         ctx.db
           .query("places")
-          .withSearchIndex("search_folded_name", (q) =>
+          .withSearchIndex("search_folded_name_by_city", (q) =>
             q.search("searchName", foldedSearch).eq("status", status),
           )
           .take(MAX_CATALOG_CANDIDATES),
