@@ -39,4 +39,6 @@ private func members(_ rows: [(name: String?, you: Bool)]) throws -> [SharedList
   #expect(TripPeople(members: try members([(nil, true), ("ßen", false)]))?.faces == [.you, .initial("S")])
   #expect(TripPeople(members: try members([(nil, true), ("ŉora", false)]))?.faces == [.you, .initial("N")])
   #expect(TripPeople(members: try members([(nil, true), ("李雷", false)]))?.faces == [.you, .initial("李")])
+  #expect(TripPeople(members: try members([(nil, true), ("(sam", false)]))?.faces == [.you, .initial("S")])
+  #expect(TripPeople(members: try members([(nil, true), ("42", false)]))?.faces == [.you, .someone])
 }
