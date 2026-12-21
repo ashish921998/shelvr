@@ -34,3 +34,8 @@ private func members(_ rows: [(name: String?, you: Bool)]) throws -> [SharedList
   let people = TripPeople(members: try members([(nil, true), (nil, false), (" ", false)]))
   #expect(people?.faces == [.you, .someone])
 }
+
+@Test func tripPeopleKeepsOneLetterWhenUppercasingExpands() throws {
+  let people = TripPeople(members: try members([(nil, true), ("ßen", false)]))
+  #expect(people?.faces == [.you, .initial("S")])
+}
