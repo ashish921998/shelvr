@@ -1325,6 +1325,24 @@ cities with each other and never read the catalog. `places.city` stays a string,
 hand from Wikidata before Phase 3 imports them; each import adds the locality names it meets to
 `cityNames` only for a city the lookup already resolved.
 
+**Two lookup choices the steps above leave open.** A record with no country is looked up by name
+in every country and resolved by its point only, since a region confirms nothing without a
+country. A record's region matches a city's `region`, its `regionCode`, or the part of the code
+after the country (`OR` for `US-OR`), folded by `placeKey`.
+
+**Seeding by hand.** `cityIdentity:seedCity` takes the city's real Wikidata id, which finds a city
+already stored; the `cities` row id stays the identity. A seed names its region and region code
+together or neither. A seed whose Wikidata id is stored is the same city only when its name is one
+of the city's spellings, its country, region, region code and slug agree and its point is within
+50 km; otherwise it is refused, and a slug held by another city is refused, so two cities never
+share a row. A seed with a new id is also refused when the lookup finds a stored city by any of
+its spellings, but that check is a safeguard, not a guarantee: two Wikidata ids for one city, or
+two seeds that share no spelling, can still store one city twice. A lookup of a spelling both
+rows hold then answers `ambiguous`, or with a point the nearer copy, which is the same real city;
+the copy is retired with `mergedInto` (a merged row keeps its keys). `cityIdentity:addCityName`
+adds a spelling to a city an editor names. A seed carries at most 20 aliases and a city at most
+200 spellings.
+
 ## Visits
 
 A "We went" mark is a `placeVisits` row per person and name key. One row can hold several branches
@@ -2089,22 +2107,9 @@ XL more than a month or several PRs that each need a store build.
   (filters `status` and `cityId`), so `searchCatalog` never waits on a rebuild, with readers moved
   to it after its flag is removed; `features` stored as strings, with `placeCard` dropping any value
   outside the four the apps decode; `cities` and `cityNames` with plain indexes, since both start
-  empty; the lookup in `model/cityResolution.ts`; and `cityIdentity:seedCity`, `addCityName` and
-  `resolve`, internal functions for seeding verified cities by hand from Wikidata. A seed must
-  carry the city's real Wikidata id, which the seeder uses to find a city it already holds; the
-  `cities` row id stays the identity. A seed names its region and region code together or neither.
-  A seed whose Wikidata id is stored is the same city only when its name is one of the city's
-  spellings, its country, region, region code and slug agree and its point is within 50 km;
-  otherwise it is refused, and a slug held by another
-  city is refused, so two cities never share a row. A seed with a new id is also refused when the
-  lookup finds a stored city by any of its spellings, but that check is a safeguard, not a
-  guarantee: two Wikidata ids for one city, or two seeds that share no spelling, can still store
-  one city twice. A lookup of a spelling both rows hold then answers `ambiguous`, or with a point
-  the nearer copy, which is the same real city; the copy is retired with `mergedInto` (a merged
-  row keeps its keys).
-  A record with no country is looked up by name in every country and resolved by its point
-  only, since a region confirms nothing without a country. A record's region matches a city's `region`, its `regionCode`, or the
-  part of the code after the country (`OR` for `US-OR`), folded by `placeKey`.
+  empty; the lookup in `model/cityResolution.ts`; the seed rules in `model/citySeed.ts`; and
+  `cityIdentity:seedCity`, `addCityName` and `resolve`, internal functions for the seeding and
+  lookup rules in [Cities](#cities).
 - **User-visible impact:** none.
 
 ### Phase 3: ingestion, provider matching and enrichment

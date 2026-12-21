@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { FunctionArgs } from "convex/server";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { MAX_CITY_NAME_ROWS } from "./model/cityResolution";
 import { newConvexTest } from "./test.setup";
 
@@ -622,7 +623,10 @@ describe("cityIdentity:seedCity", () => {
 
   it.each([
     ["a country code that is not ISO", { countryCode: "PRT" }],
-    ["a region code from another country", { regionCode: "ES-MD" }],
+    [
+      "a region code from another country",
+      { region: "Madrid", regionCode: "ES-MD" },
+    ],
     ["a timezone that is not IANA", { timezone: "GMT+1" }],
     ["a timezone that does not exist", { timezone: "Europe/Lisbno" }],
     ["a country code that does not exist", { countryCode: "QQ" }],
@@ -653,6 +657,59 @@ describe("cityIdentity:seedCity", () => {
       seed(t, { ...PARIS_FR, wikidataId: LISBON.wikidataId }),
     ).rejects.toThrow(/different city/);
     expect(await counts(t)).toEqual({ cities: 2, names: 4 });
+  });
+});
+
+describe("cityIdentity limits", () => {
+  const aliases = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ name: `Lisbon ${i + 1}` }));
+
+  async function fillNames(t: Backend, cityId: Id<"cities">, total: number) {
+    await t.run(async (ctx) => {
+      const stored = await ctx.db
+        .query("cityNames")
+        .withIndex("by_city_id", (q) => q.eq("cityId", cityId))
+        .collect();
+      for (let i = stored.length; i < total; i++)
+        await ctx.db.insert("cityNames", {
+          cityId,
+          name: `Name ${i}`,
+          folded: `name${i}`,
+          countryCode: "PT",
+        });
+    });
+  }
+
+  it("accepts 20 aliases in one seed and refuses 21", async () => {
+    const t = newConvexTest();
+    const { names: _n, ...lisbon } = LISBON;
+    await expect(seed(t, { ...lisbon, names: aliases(21) })).rejects.toThrow(
+      /Invalid city/,
+    );
+    expect(await counts(t)).toEqual({ cities: 0, names: 0 });
+    expect(await seed(t, { ...lisbon, names: aliases(20) })).toMatchObject({
+      created: true,
+      namesAdded: 21,
+    });
+  });
+
+  it("reruns a city holding 200 names and refuses a 201st, writing nothing", async () => {
+    const t = newConvexTest();
+    const { names: _n, ...lisbon } = LISBON;
+    const { cityId } = await seed(t, lisbon);
+    await fillNames(t, cityId, 200);
+    expect(await seed(t, lisbon)).toMatchObject({ cityId, namesAdded: 0 });
+    await expect(
+      seed(t, { ...lisbon, slug: "lisbon", names: [{ name: "Lisbonne" }] }),
+    ).rejects.toThrow(/too many names/);
+    await expect(
+      t.mutation(internal.cityIdentity.addCityName, {
+        cityId,
+        name: "Lisbonne",
+      }),
+    ).rejects.toThrow(/too many names/);
+    expect(await counts(t)).toEqual({ cities: 1, names: 200 });
+    expect(await t.run((ctx) => ctx.db.get(cityId))).not.toHaveProperty("slug");
   });
 });
 

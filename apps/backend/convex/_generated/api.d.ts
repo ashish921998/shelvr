@@ -55,6 +55,7 @@ import type * as model_captureTokens from "../model/captureTokens.js";
 import type * as model_cityCompletion from "../model/cityCompletion.js";
 import type * as model_cityPhoto from "../model/cityPhoto.js";
 import type * as model_cityResolution from "../model/cityResolution.js";
+import type * as model_citySeed from "../model/citySeed.js";
 import type * as model_cityStamps from "../model/cityStamps.js";
 import type * as model_clientIp from "../model/clientIp.js";
 import type * as model_datePlan from "../model/datePlan.js";
@@ -226,6 +227,7 @@ declare const fullApi: ApiFromModules<{
   "model/cityCompletion": typeof model_cityCompletion;
   "model/cityPhoto": typeof model_cityPhoto;
   "model/cityResolution": typeof model_cityResolution;
+  "model/citySeed": typeof model_citySeed;
   "model/cityStamps": typeof model_cityStamps;
   "model/clientIp": typeof model_clientIp;
   "model/datePlan": typeof model_datePlan;

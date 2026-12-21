@@ -1,3 +1,4 @@
+import { v, type Infer } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { placeKey } from "./plan";
@@ -18,17 +19,24 @@ export type CityCandidate = Pick<
   "_id" | "region" | "regionCode" | "lat" | "lng"
 >;
 
-export type UnresolvedCity =
-  | "no_name"
-  | "invalid_country"
-  | "too_many_names"
-  | "no_candidates"
-  | "unconfirmed"
-  | "ambiguous";
+export const cityResolutionValidator = v.union(
+  v.object({ cityId: v.id("cities") }),
+  v.object({
+    cityId: v.null(),
+    reason: v.union(
+      v.literal("no_name"),
+      v.literal("invalid_country"),
+      v.literal("too_many_names"),
+      v.literal("no_candidates"),
+      v.literal("unconfirmed"),
+      v.literal("ambiguous"),
+    ),
+  }),
+);
 
-export type CityResolution =
-  | { cityId: Id<"cities"> }
-  | { cityId: null; reason: UnresolvedCity };
+export type CityResolution = Infer<typeof cityResolutionValidator>;
+
+type UnresolvedCity = Extract<CityResolution, { cityId: null }>["reason"];
 
 const unresolved = (reason: UnresolvedCity): CityResolution => ({
   cityId: null,
@@ -37,9 +45,9 @@ const unresolved = (reason: UnresolvedCity): CityResolution => ({
 
 const COUNTRY_CODE = /^[A-Z]{2}$/;
 
-export const normalizeCountryCode = (code: string) => code.trim().toUpperCase();
+const normalizeCountryCode = (code: string) => code.trim().toUpperCase();
 
-export const isCountryCode = (code: string) => COUNTRY_CODE.test(code);
+const hasCountryCodeShape = (code: string) => COUNTRY_CODE.test(code);
 
 function regionKeys(city: CityCandidate): string[] {
   const subdivision = city.regionCode?.split("-").slice(1).join("-");
@@ -138,7 +146,7 @@ export async function resolveCity(
     evidence.countryCode === undefined
       ? undefined
       : normalizeCountryCode(evidence.countryCode);
-  if (countryCode !== undefined && !isCountryCode(countryCode))
+  if (countryCode !== undefined && !hasCountryCodeShape(countryCode))
     return unresolved("invalid_country");
   const cities = await namedCities(ctx, folded, countryCode);
   if (cities === null) return unresolved("too_many_names");
