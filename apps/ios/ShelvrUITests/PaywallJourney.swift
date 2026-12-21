@@ -14,7 +14,7 @@ final class PaywallJourney: XCTestCase {
     app.expectGone(app.buttons["Library"], "the Library tab behind the gate", timeout: 5)
     app.expect(app.buttons["See plans"], "the See plans button").tap()
 
-    app.expect(app.buttons["Continue"], "the first paywall step").tap()
+    app.expect(app.buttons["Continue"], "the first paywall step, loaded from RevenueCat", timeout: 90).tap()
     app.expect(app.buttons["Continue"], "the second paywall step").tap()
     let timelineButton = app.buttons.matching(identifier: "See plans").element(boundBy: 0)
     app.expect(timelineButton, "the trial timeline's See plans button").tap()
