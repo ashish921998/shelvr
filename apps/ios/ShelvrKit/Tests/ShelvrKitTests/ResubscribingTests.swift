@@ -47,7 +47,7 @@ struct ResubscribingTests {
 
   func live(_ client: ConvexClient) -> AnyPublisher<Int, any Error> {
     resubscribing(firstValueWithin: .seconds(1), on: DispatchQueue.global()) {
-      client.subscribe(to: "items:listItemsPage", yielding: Int.self)
+      client.liveQuery("items:listItemsPage", with: nil, yielding: Int.self)
     }
   }
 
@@ -68,7 +68,7 @@ struct ResubscribingTests {
           let client = ConvexClient(ffiClient: ffi)
           nonisolated(unsafe) let publisher = resubscribing(
             firstValueWithin: .milliseconds(100), on: DispatchQueue.global()
-          ) { client.subscribe(to: "items:listItemsPage", yielding: Int.self) }
+          ) { client.liveQuery("items:listItemsPage", with: nil, yielding: Int.self) }
           return await withTaskGroup(of: Bool.self) { race in
             race.addTask {
               var values = publisher.values.makeAsyncIterator()
@@ -104,5 +104,82 @@ struct ResubscribingTests {
       for try await _ in live(client(ffi)).values {}
     }
     #expect(ffi.subscribes.withLock { $0 } == 1)
+  }
+}
+
+final class SlowHandleFFI: FakeFFI {
+  let cancels = Mutex(0)
+
+  func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
+    async throws -> UniFFI.SubscriptionHandle
+  {
+    try await Task.sleep(for: .milliseconds(50))
+    return FakeSubscription { self.cancels.withLock { $0 += 1 } }
+  }
+}
+
+final class TrackedSubscription: SubscriptionHandle {
+  let owner: InstantHandleFFI
+  let cancelled = Mutex(false)
+
+  init(owner: InstantHandleFFI) {
+    self.owner = owner
+    super.init(noPointer: NoPointer())
+  }
+
+  required init(unsafeFromRawPointer pointer: UnsafeMutableRawPointer) { fatalError("not used") }
+
+  override func cancel() { cancelled.withLock { $0 = true } }
+
+  deinit { if !cancelled.withLock({ $0 }) { owner.freedEarly.withLock { $0 += 1 } } }
+}
+
+final class InstantHandleFFI: FakeFFI, Sendable {
+  let freedEarly = Mutex(0)
+
+  func subscribe(name: String, args: [String: String], subscriber: any UniFFI.QuerySubscriber)
+    async throws -> UniFFI.SubscriptionHandle
+  { TrackedSubscription(owner: self) }
+}
+
+@Suite(.timeLimit(.minutes(1)))
+struct ConvexSubscriptionTests {
+  @Test func queriesReachTheClientsTransport() {
+    let session = AuthSession(transport: FakeTransport([]), vault: MemoryVault())
+    let withAuth = ConvexClientWithAuth(ffiClient: OfflineFFI(), authProvider: SessionAuthProvider(session: session))
+    #expect(ConvexClient(ffiClient: OfflineFFI()).ffi != nil)
+    #expect(withAuth.ffi != nil)
+  }
+
+  @Test func aHandleThatArrivesAsTheQueryIsSubscribedSurvivesUntilCancel() async {
+    let ffi = InstantHandleFFI()
+    await withTaskGroup(of: Void.self) { lanes in
+      for _ in 0..<8 {
+        lanes.addTask {
+          let client = ConvexClient(ffiClient: ffi)
+          for _ in 0..<5000 {
+            let reading = client.liveQuery("items:listItemsPage", with: nil, yielding: Int.self)
+              .sink { _ in } receiveValue: { _ in }
+            try? await Task.sleep(for: .microseconds(50))
+            reading.cancel()
+          }
+        }
+      }
+    }
+    try? await Task.sleep(for: .milliseconds(100))
+    #expect(ffi.freedEarly.withLock { $0 } == 0)
+  }
+
+  @Test func aQueryCancelledBeforeItsHandleArrivesStillCancelsIt() async throws {
+    let ffi = SlowHandleFFI()
+    let reading = ConvexClient(ffiClient: ffi).liveQuery("items:listItemsPage", with: nil, yielding: Int.self)
+      .sink { _ in } receiveValue: { _ in }
+    reading.cancel()
+    let deadline = ContinuousClock.now + .seconds(10)
+    while ffi.cancels.withLock({ $0 }) == 0, ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(ffi.cancels.withLock { $0 } == 1)
   }
 }
