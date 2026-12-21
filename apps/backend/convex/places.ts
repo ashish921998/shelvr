@@ -32,6 +32,7 @@ import {
   mirrorOf,
   type Ownership,
   ownership,
+  activeRef,
   placeRefs,
   planProviderRef,
   recordReview,
@@ -386,13 +387,23 @@ async function reconcileVerifiedPair(
         record,
       }),
     );
+  const active = plans.flatMap((plan) =>
+    plan.kind === "apply" && plan.state === "active"
+      ? [plan.request.provider]
+      : [],
+  );
   const refused = plans.find((plan) => plan.kind === "conflict");
-  if (refused) {
+  if (refused || new Set(active).size < active.length) {
     await ctx.db.patch(catalog._id, {
       mergedInto: undefined,
       status: catalog.status,
     });
-    await applyRefPlan(ctx, refused);
+    if (refused === undefined)
+      return await refusePair(ctx, [curated, catalog], overtureId, record);
+    await recordReview(ctx, {
+      ...refused.review,
+      placeIds: [...refused.review.placeIds, catalog._id],
+    });
     return "conflict";
   }
   for (const plan of plans) await applyRefPlan(ctx, plan);
@@ -461,7 +472,14 @@ async function refreshCatalogPlace(
     return "conflict";
   }
   for (const plan of plans) await applyRefPlan(ctx, plan);
-  const current = (await ctx.db.get(row._id))?.overtureId === overtureId;
+  const fresh = await ctx.db.get(row._id);
+  const current =
+    fresh !== null &&
+    activeRef(
+      fresh,
+      await placeRefs(ctx, row._id, "overture"),
+      "overture",
+    ).includes(overtureId);
   if (
     current &&
     row.status === "catalog" &&

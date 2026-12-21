@@ -679,6 +679,104 @@ describe("catalog import regressions", () => {
     await expectProviderRefsConsistent(t);
   });
 
+  it("refuses a merge that would leave two active Overture ids on the curated place", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("places", {
+        ...loc,
+        status: "live",
+        addedAt: 1,
+        appleId: "a1",
+      });
+      const row = await ctx.db.insert("places", {
+        ...loc,
+        status: "catalog",
+        source: "overture",
+        addedAt: 1,
+        kind: "coffee",
+        overtureId: "o2",
+      });
+      await ctx.db.insert("placeProviderRefs", {
+        placeId: row,
+        provider: "overture",
+        ref: "o1",
+        state: "active",
+        matchedBy: "import",
+        matchedAt: 1,
+      });
+    });
+    const before = await snapshot(t);
+    const result = await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...juniper, appleId: "a1" }],
+    });
+    expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
+    const after = await snapshot(t);
+    expect(after.places).toEqual(before.places);
+    expect(after.refs).toEqual(before.refs);
+  });
+
+  it("names both places when a merge plan is refused, and undoes the merge", async () => {
+    const t = newConvexTest();
+    const { curated, row } = await t.run(async (ctx) => {
+      const curated = await ctx.db.insert("places", {
+        ...loc,
+        status: "live",
+        addedAt: 1,
+        appleId: "a1",
+      });
+      await ctx.db.insert("placeProviderRefs", {
+        placeId: curated,
+        provider: "overture",
+        ref: "oc",
+        state: "active",
+        matchedBy: "editor",
+        matchedAt: 1,
+      });
+      const row = await ctx.db.insert("places", {
+        ...loc,
+        status: "catalog",
+        source: "overture",
+        addedAt: 1,
+        kind: "coffee",
+        overtureId: "o1",
+      });
+      return { curated, row };
+    });
+    const before = await snapshot(t);
+    const result = await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...juniper, appleId: "a1" }],
+    });
+    expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
+    const after = await snapshot(t);
+    expect(after.places).toEqual(before.places);
+    expect(after.refs).toEqual(before.refs);
+    expect(after.reviews).toMatchObject([
+      { provider: "overture", ref: "o1", placeIds: [curated, row] },
+    ]);
+  });
+
+  it("a replay of an id retired in place leaves catalog data alone", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, { places: [juniper] });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (place === null) throw new Error("no place");
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "overture",
+        ref: "o1",
+        mode: "retire",
+        matchedBy: "editor",
+      });
+    });
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...juniper, name: "Replayed" }],
+    });
+    expect((await t.run((ctx) => ctx.db.query("places").first()))?.name).toBe(
+      "Juniper",
+    );
+  });
+
   it("retired overture replay cannot overwrite active catalog data", async () => {
     const t = newConvexTest();
     await t.mutation(internal.places.storeCatalog, { places: [juniper] });

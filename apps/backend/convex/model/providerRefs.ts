@@ -266,6 +266,7 @@ export type RefPlan =
   | {
       kind: "apply";
       request: RefRequest;
+      state: Ref["state"];
       existing: Ref | undefined;
       writes: Write[];
       mirror: string | undefined;
@@ -372,6 +373,7 @@ export async function planProviderRef(
   return {
     kind: "apply",
     request,
+    state,
     existing,
     writes,
     mirror:
