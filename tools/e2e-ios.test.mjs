@@ -5,6 +5,7 @@ import {
   assertLoopback,
   envValue,
   jwtKeys,
+  localConvexEnv,
   pickDevice,
   testSelectors,
 } from "./e2e-ios.mjs";
@@ -59,4 +60,15 @@ test("generated auth keys have the shape Convex Auth reads", () => {
   );
   assert.equal(JSON.parse(jwks).keys[0].use, "sig");
   assert.equal(JSON.parse(jwks).keys[0].kty, "RSA");
+});
+
+test("the Convex CLI never sees a cloud deployment", () => {
+  const env = localConvexEnv({
+    PATH: "/bin",
+    CONVEX_DEPLOYMENT: "dev:example-123",
+    CONVEX_DEPLOY_KEY: "key",
+    CONVEX_SELF_HOSTED_URL: "https://example.com",
+    CONVEX_SELF_HOSTED_ADMIN_KEY: "key",
+  });
+  assert.deepEqual(env, { PATH: "/bin", CONVEX_AGENT_MODE: "anonymous" });
 });

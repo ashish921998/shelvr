@@ -37,6 +37,19 @@ export function assertLoopback(url) {
   return url;
 }
 
+const CLOUD_TARGETS = [
+  "CONVEX_DEPLOYMENT",
+  "CONVEX_DEPLOY_KEY",
+  "CONVEX_SELF_HOSTED_URL",
+  "CONVEX_SELF_HOSTED_ADMIN_KEY",
+];
+
+export function localConvexEnv(env) {
+  const local = { ...env, CONVEX_AGENT_MODE: "anonymous" };
+  for (const name of CLOUD_TARGETS) delete local[name];
+  return local;
+}
+
 export function envValue(text, key) {
   const line = text.split("\n").find((entry) => entry.startsWith(`${key}=`));
   return line
@@ -86,7 +99,7 @@ function run(command, args, options = {}) {
 function convexCli(args, options = {}) {
   return run(join(ROOT, "node_modules/.bin/convex"), args, {
     cwd: PROJECT,
-    env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
+    env: localConvexEnv(process.env),
     ...options,
   });
 }
@@ -170,7 +183,7 @@ async function tailBackend(flags) {
     ["dev", "--tail-logs", "always", ...flags],
     {
       cwd: PROJECT,
-      env: { ...process.env, CONVEX_AGENT_MODE: "anonymous" },
+      env: localConvexEnv(process.env),
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     },
@@ -258,15 +271,13 @@ async function main(argv) {
   const started = Date.now();
   const backend = await startBackend();
   console.log(`local backend ready at ${backend.url}`);
-  if (argv.includes("--serve")) {
-    for (const signal of ["SIGINT", "SIGTERM"]) {
-      process.once(signal, () => {
-        backend.stop();
-        process.exit(0);
-      });
-    }
-    return new Promise(() => {});
+  for (const signal of ["SIGINT", "SIGTERM"]) {
+    process.once(signal, () => {
+      backend.stop();
+      process.exit(argv.includes("--serve") ? 0 : 130);
+    });
   }
+  if (argv.includes("--serve")) return new Promise(() => {});
   let code = 1;
   try {
     code = await runTests(udid, backend.url, testSelectors(argv));
