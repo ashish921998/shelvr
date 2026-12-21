@@ -147,20 +147,28 @@ Run these in order. Do not run them against production before the deploy.
 4. The same response: each still has `backfill.state` `done`.
 5. A catalog search for a known venue name returns the same public cards as before this deploy.
    The function body now calls `search_folded_name_by_city`.
-6. That search still returns a venue with no `cityId`, and a venue whose `cityId` is set.
+6. Search each of the four existing catalog venues by name. None of them has a `cityId`, and
+   each still comes back. A venue with `cityId` is not required for this check. Phase 3 is what
+   fills `cityId`. If one exists by then, the same unfiltered search returns it too.
 7. Discover (`places:inArea`) still returns the live Apple venues and omits catalog rows.
 8. `pnpm exec convex run --prod placeRefs:audit '{}'` — `readiness.ready: true`, and the place,
    ref and review counters match the Phase 2B baseline except for venues created after it.
-9. `pnpm exec convex run --prod placeRefs:dryRun '{}'` — `scanComplete: true` and no unexpected
-   writes. Do not run `placeRefs:backfillPage`.
+9. `pnpm exec convex run --prod placeRefs:dryRun '{}'` — `scanComplete: true` and no new ref
+   writes (`refsActive`, `refsRetired`, and `reviewsNew` stay 0). Do not run
+   `placeRefs:backfillPage`.
 10. `pnpm exec convex run --prod saveVenuePreview:preview '{}'` — `readiness.ready: true`. Compare
-    the aggregates with the Phase 2B preview (451 saves, 1,520 place occurrences, 0 catalog
-    matches). A difference that is only new saves since that preview is expected; a change in
-    catalog rows, refs or publication status is not.
-11. Confirm the audit's place count, active refs and open reviews. The baseline is 4 places, 4
-    active refs and 0 open reviews.
-12. Confirm no catalog row changed status, and no provider ref was written, by the counters in
-    steps 8 and 9.
+    the save aggregates with the Phase 2B preview (451 saves, 1,520 place occurrences, 0 catalog
+    matches). New saves since that preview change those aggregates. The preview does not report
+    whether a catalog row's status changed.
+11. Compare the audit's place count, active refs, and open reviews with the Phase 2B baseline of
+    4 places, 4 active refs, and 0 open reviews. A venue created after that baseline changes the
+    counts.
+12. Read steps 8 and 9 as aggregate ref consistency. They do not show that every venue kept its
+    status, or that no ref was written before the dry run. The audit looks at status only on a
+    merged row (`visibleMergedPlaces` in `model/placeRefAudit.ts`). Hiding an unmerged venue
+    leaves the place, ref, and review counters unchanged. The dry run counts ref plans, not
+    status. A per-row status and ref snapshot taken before the deploy is what would show a
+    row-level change. This phase does not require that snapshot.
 
 ## Next phase
 
