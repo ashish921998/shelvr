@@ -25,7 +25,7 @@ const cityNameValidator = v.object({
   locale: v.optional(v.string()),
 });
 
-const seedCityFields = {
+const seedCityValidator = v.object({
   name: v.string(),
   region: v.optional(v.string()),
   regionCode: v.optional(v.string()),
@@ -36,9 +36,7 @@ const seedCityFields = {
   slug: v.optional(v.string()),
   wikidataId: v.string(),
   names: v.optional(v.array(cityNameValidator)),
-};
-
-const seedCityValidator = v.object(seedCityFields);
+});
 
 type SeedCity = Infer<typeof seedCityValidator>;
 type CityName = Infer<typeof cityNameValidator>;
@@ -176,7 +174,7 @@ async function storeMissingSlug(
 
 async function addNames(
   ctx: MutationCtx,
-  city: Doc<"cities">,
+  city: Pick<Doc<"cities">, "_id" | "countryCode">,
   names: CityName[],
 ) {
   const stored = await ctx.db
@@ -194,7 +192,7 @@ async function addNames(
     await ctx.db.insert("cityNames", {
       cityId: city._id,
       name,
-      folded: placeKey(name),
+      folded: key,
       countryCode: city.countryCode,
       ...(locale ? { locale } : {}),
     });
@@ -214,20 +212,17 @@ export const seedCity = internalMutation({
     validateSeed(seed);
     const existing = await sameCity(ctx, seed);
     const { names = [], ...fields } = seed;
-    const city =
-      existing ??
-      (await ctx.db.get(
-        await ctx.db.insert("cities", { ...fields, addedAt: Date.now() }),
-      ));
-    if (!city) throw new Error("City was not stored");
+    const cityId =
+      existing?._id ??
+      (await ctx.db.insert("cities", { ...fields, addedAt: Date.now() }));
     if (existing) await storeMissingSlug(ctx, existing, seed);
-    const namesAdded = await addNames(ctx, city, [
-      { name: city.name },
-      { name: seed.name },
-      ...names,
-    ]);
+    const namesAdded = await addNames(
+      ctx,
+      { _id: cityId, countryCode: seed.countryCode },
+      [{ name: existing?.name ?? seed.name }, { name: seed.name }, ...names],
+    );
     logEvent("info", "city_seeded", { created: !existing, namesAdded });
-    return { cityId: city._id, created: !existing, namesAdded };
+    return { cityId, created: !existing, namesAdded };
   },
 });
 
