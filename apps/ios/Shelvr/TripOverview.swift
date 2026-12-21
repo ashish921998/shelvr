@@ -118,7 +118,7 @@ struct TripPeopleSlot<Fallback: View>: View {
   var body: some View {
     Group {
       switch status {
-      case .loading: placeholder
+      case .loading: if backend.isOffline { fallback() } else { placeholder }
       case .plain: fallback()
       case let .people(people, detail): stack(people, detail)
       }
@@ -147,7 +147,7 @@ struct TripPeopleSlot<Fallback: View>: View {
       if let link = AppLink("/shared-list/" + listId) {
         NavigationLink(value: link) {
           HStack(spacing: -overlap) {
-            ForEach(Array(people.faces.enumerated()), id: \.offset) { index, person in avatar(person, index) }
+            ForEach(Array(people.faces.enumerated()), id: \.offset) { _, person in avatar(person) }
           }
           .accessibilityHidden(true)
         }
@@ -173,12 +173,12 @@ struct TripPeopleSlot<Fallback: View>: View {
     .accessibilityHint(copy("sharedLists.inviteHint"))
   }
 
-  @ViewBuilder private func avatar(_ face: TripPeople.Face, _ index: Int) -> some View {
+  @ViewBuilder private func avatar(_ face: TripPeople.Face) -> some View {
     switch face {
     case .you:
       circle(palette.honey) { initial(String(copy("sharedLists.you").prefix(1)), palette.onHoney) }
     case let .initial(letter):
-      circle(palette.tripDay(index + 1)) { initial(letter, palette.onTripDay) }
+      circle(palette.ink) { initial(letter, palette.onInk) }
     case .someone:
       circle(palette.well) {
         Image(systemName: "person.fill").font(.subheadline).foregroundStyle(palette.muted)
