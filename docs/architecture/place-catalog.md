@@ -2090,12 +2090,18 @@ XL more than a month or several PRs that each need a store build.
   to it after its flag is removed; `features` stored as strings, with `placeCard` dropping any value
   outside the four the apps decode; `cities` and `cityNames` with plain indexes, since both start
   empty; the lookup in `model/cityResolution.ts`; and `cityIdentity:seedCity`, `addCityName` and
-  `resolve`, internal functions for seeding verified cities by hand. A seed must carry a Wikidata
-  id or a slug: the same key is the same city, checked against its country, region code and point
-  within 50 km, and a new key is refused when the lookup finds a stored city for the seed or cannot
-  decide, so the seeder refuses rather than guesses. A record with no country is
-  looked up by name in every country and resolved by its point only, since a region confirms
-  nothing without a country. A record's region matches a city's `region`, its `regionCode`, or the
+  `resolve`, internal functions for seeding verified cities by hand from Wikidata. A seed must
+  carry the city's real Wikidata id, which the seeder uses to find a city it already holds; the
+  `cities` row id stays the identity. A seed names its region and region code together or neither.
+  A seed whose Wikidata id is stored is the same city only when its country, region, region code
+  and slug agree and its point is within 50 km; otherwise it is refused, and a slug held by another
+  city is refused, so two cities never share a row. A seed with a new id is also refused when the
+  lookup finds a stored city by any of its spellings, but that check is a safeguard, not a
+  guarantee: two Wikidata ids for one city, or two seeds that share no spelling, can still store
+  one city twice. The lookup then answers `ambiguous` for a shared spelling rather than a wrong
+  city, and the copy is retired with `mergedInto` (a merged row keeps its keys).
+  A record with no country is looked up by name in every country and resolved by its point
+  only, since a region confirms nothing without a country. A record's region matches a city's `region`, its `regionCode`, or the
   part of the code after the country (`OR` for `US-OR`), folded by `placeKey`.
 - **User-visible impact:** none.
 

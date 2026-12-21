@@ -38,7 +38,7 @@ const seedCityFields = {
   lng: v.number(),
   timezone: v.string(),
   slug: v.optional(v.string()),
-  wikidataId: v.optional(v.string()),
+  wikidataId: v.string(),
   names: v.optional(v.array(cityNameValidator)),
 };
 
@@ -80,8 +80,7 @@ function validateSeed(seed: SeedCity) {
     Number.isFinite(seed.lng) && Math.abs(seed.lng) <= 180,
     TIMEZONE.test(seed.timezone),
     matches(SLUG, seed.slug),
-    matches(WIKIDATA_ID, seed.wikidataId),
-    Boolean(seed.slug || seed.wikidataId),
+    WIKIDATA_ID.test(seed.wikidataId),
     (seed.names?.length ?? 0) <= MAX_NAMES_PER_SEED,
   ];
   if (checks.includes(false)) throw new Error("Invalid city");
@@ -92,21 +91,19 @@ async function cityByKey(
   ctx: MutationCtx,
   { wikidataId, slug }: SeedCity,
 ): Promise<Doc<"cities"> | null> {
-  const byWikidata = wikidataId
-    ? await ctx.db
-        .query("cities")
-        .withIndex("by_wikidata_id", (q) => q.eq("wikidataId", wikidataId))
-        .unique()
-    : null;
+  const byWikidata = await ctx.db
+    .query("cities")
+    .withIndex("by_wikidata_id", (q) => q.eq("wikidataId", wikidataId))
+    .unique();
   const bySlug = slug
     ? await ctx.db
         .query("cities")
         .withIndex("by_slug", (q) => q.eq("slug", slug))
         .unique()
     : null;
-  if (byWikidata && bySlug && byWikidata._id !== bySlug._id)
-    throw new Error("City wikidataId and slug name different cities");
-  return byWikidata ?? bySlug;
+  if (bySlug && bySlug._id !== byWikidata?._id)
+    throw new Error("City slug belongs to a different city");
+  return byWikidata;
 }
 
 const disagree = (a: string | undefined, b: string | undefined) =>
@@ -142,23 +139,18 @@ async function sameCity(ctx: MutationCtx, seed: SeedCity) {
     city.regionCode !== seed.regionCode,
     placeKey(city.region ?? "") !== placeKey(seed.region ?? ""),
     disagree(city.slug, seed.slug),
-    disagree(city.wikidataId, seed.wikidataId),
   ];
   if (conflicts.includes(true))
     throw new Error("A different city already holds this identity");
   return city;
 }
 
-async function storeMissingKeys(
+async function storeMissingSlug(
   ctx: MutationCtx,
   city: Doc<"cities">,
-  { slug, wikidataId }: SeedCity,
+  { slug }: SeedCity,
 ) {
-  const keys = {
-    ...(slug && !city.slug ? { slug } : {}),
-    ...(wikidataId && !city.wikidataId ? { wikidataId } : {}),
-  };
-  if (Object.keys(keys).length) await ctx.db.patch(city._id, keys);
+  if (slug && !city.slug) await ctx.db.patch(city._id, { slug });
 }
 
 async function addNames(
@@ -207,7 +199,7 @@ export const seedCity = internalMutation({
         await ctx.db.insert("cities", { ...fields, addedAt: Date.now() }),
       ));
     if (!city) throw new Error("City was not stored");
-    if (existing) await storeMissingKeys(ctx, existing, seed);
+    if (existing) await storeMissingSlug(ctx, existing, seed);
     const namesAdded = await addNames(ctx, city, [
       { name: city.name },
       { name: seed.name },

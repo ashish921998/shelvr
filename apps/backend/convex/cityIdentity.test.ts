@@ -18,6 +18,7 @@ const OREGON = {
   lng: -122.6784,
   timezone: "America/Los_Angeles",
   slug: "portland-oregon",
+  wikidataId: "Q900010",
 };
 const MAINE = {
   name: "Portland",
@@ -28,6 +29,7 @@ const MAINE = {
   lng: -70.2568,
   timezone: "America/New_York",
   slug: "portland-maine",
+  wikidataId: "Q900011",
 };
 const LISBON = {
   name: "Lisbon",
@@ -50,6 +52,7 @@ const SAO_PAULO = {
   lng: -46.6333,
   timezone: "America/Sao_Paulo",
   slug: "sao-paulo",
+  wikidataId: "Q900012",
   names: [{ name: "Sao Paulo" }],
 };
 const TOKYO = {
@@ -59,6 +62,7 @@ const TOKYO = {
   lng: 139.6503,
   timezone: "Asia/Tokyo",
   slug: "tokyo",
+  wikidataId: "Q900013",
   names: [{ name: "東京", locale: "ja" }],
 };
 const PARIS_FR = {
@@ -70,6 +74,7 @@ const PARIS_FR = {
   lng: 2.3522,
   timezone: "Europe/Paris",
   slug: "paris-france",
+  wikidataId: "Q900014",
 };
 const PARIS_TX = {
   name: "Paris",
@@ -80,6 +85,7 @@ const PARIS_TX = {
   lng: -95.5555,
   timezone: "America/Chicago",
   slug: "paris-texas",
+  wikidataId: "Q900015",
 };
 const KANSAS_CITY_MO = {
   name: "Kansas City",
@@ -392,7 +398,7 @@ describe("cityIdentity:seedCity", () => {
 
   it.each([
     ["with a wikidata id", LISBON],
-    ["with a slug only", OREGON],
+    ["with a slug as well", OREGON],
   ])("adds nothing when run again %s", async (_, city) => {
     const t = newConvexTest();
     const first = await seed(t, city);
@@ -406,10 +412,10 @@ describe("cityIdentity:seedCity", () => {
     expect(await counts(t)).toEqual(before);
   });
 
-  it("refuses a seed with neither a wikidata id nor a slug", async () => {
+  it("refuses a seed without a wikidata id", async () => {
     const t = newConvexTest();
-    const { slug: _s, ...unkeyed } = OREGON;
-    await expect(seed(t, unkeyed)).rejects.toThrow(/Invalid city/);
+    const { wikidataId: _w, ...unkeyed } = OREGON;
+    await expect(seed(t, unkeyed as Seed)).rejects.toThrow(/wikidataId/);
     expect(await counts(t)).toEqual({ cities: 0, names: 0 });
   });
 
@@ -465,31 +471,28 @@ describe("cityIdentity:seedCity", () => {
 
   it("refuses a neighbour that reuses a stored city's slug", async () => {
     const t = newConvexTest();
-    const {
-      wikidataId: _w,
-      region: _r,
-      regionCode: _c,
-      ...mo
-    } = KANSAS_CITY_MO;
-    const { cityId } = await seed(t, { ...mo, slug: "kansas-city" });
+    const { cityId } = await seed(t, {
+      ...KANSAS_CITY_MO,
+      slug: "kansas-city",
+    });
     await expect(
       seed(t, { ...KANSAS_CITY_KS, slug: "kansas-city" }),
-    ).rejects.toThrow(/different city/);
-    expect(await t.run((ctx) => ctx.db.get(cityId))).not.toHaveProperty(
-      "wikidataId",
-    );
+    ).rejects.toThrow(/slug belongs to a different city/);
+    expect(await t.run((ctx) => ctx.db.get(cityId))).toMatchObject({
+      wikidataId: KANSAS_CITY_MO.wikidataId,
+    });
     expect((await counts(t)).cities).toBe(1);
   });
 
   it("refuses a new key when any spelling it brings names a stored city", async () => {
     const t = newConvexTest();
-    const { wikidataId, names: _n, ...lisbon } = LISBON;
-    await seed(t, { ...lisbon, wikidataId });
+    const { names: _n, ...lisbon } = LISBON;
+    await seed(t, lisbon);
     await expect(
       seed(t, {
         ...lisbon,
         name: "Lisboa",
-        slug: "lisboa",
+        wikidataId: "Q900020",
         names: [{ name: "Lisbon" }],
       }),
     ).rejects.toThrow(/stored under another key/);
@@ -514,12 +517,9 @@ describe("cityIdentity:seedCity", () => {
   it("refuses a new key for a city already stored under another", async () => {
     const t = newConvexTest();
     await seed(t, KANSAS_CITY_MO);
-    for (const change of [
-      { slug: "kansas-city-mo" },
-      { slug: "kansas-city-mo", region: undefined, regionCode: undefined },
-    ])
+    for (const change of [{}, { region: undefined, regionCode: undefined }])
       await expect(
-        seed(t, { ...KANSAS_CITY_MO, wikidataId: undefined, ...change }),
+        seed(t, { ...KANSAS_CITY_MO, wikidataId: "Q900021", ...change }),
       ).rejects.toThrow(/stored under another key/);
     expect((await counts(t)).cities).toBe(1);
   });
@@ -556,18 +556,15 @@ describe("cityIdentity:seedCity", () => {
     ).rejects.toThrow(/Cannot rule out/);
   });
 
-  it("stores the other key a rerun brings", async () => {
+  it("stores a slug a rerun brings, and refuses another", async () => {
     const t = newConvexTest();
-    const { cityId } = await seed(t, MAINE);
-    await seed(t, { ...MAINE, wikidataId: "Q900003" });
-    expect(await t.run((ctx) => ctx.db.get(cityId))).toMatchObject({
-      wikidataId: "Q900003",
-      slug: "portland-maine",
-    });
-    const { slug: _s, ...byWikidata } = MAINE;
-    expect(
-      await seed(t, { ...byWikidata, wikidataId: "Q900003" }),
-    ).toMatchObject({ cityId, created: false });
+    const { slug, ...unslugged } = MAINE;
+    const { cityId } = await seed(t, unslugged);
+    expect(await seed(t, MAINE)).toMatchObject({ cityId, created: false });
+    expect(await t.run((ctx) => ctx.db.get(cityId))).toMatchObject({ slug });
+    await expect(seed(t, { ...MAINE, slug: "portland-me" })).rejects.toThrow(
+      /different city/,
+    );
   });
 
   it("stores one row per spelling, however many languages share it", async () => {
@@ -636,7 +633,7 @@ describe("cityIdentity:seedCity", () => {
     await seed(t, LISBON);
     await expect(
       seed(t, { ...LISBON, slug: "portland-oregon" }),
-    ).rejects.toThrow(/different cities/);
+    ).rejects.toThrow(/slug belongs to a different city/);
     await expect(
       seed(t, { ...PARIS_FR, wikidataId: LISBON.wikidataId }),
     ).rejects.toThrow(/different city/);
