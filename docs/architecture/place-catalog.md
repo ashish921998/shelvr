@@ -1177,13 +1177,15 @@ batches. B's other rows stay on B and show nowhere, because B is hidden: `placeD
 `placeStats` (deleted, and A is queued for the next daily recount). Open `placeMatchReviews` rows that
 name B are handled by reason. A `value_conflict` row is closed: it was about B's field sources,
 which stay on B, and A's own sources raise their own conflicts. In every other row B is replaced by
-A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed only when the index for its `provider`
-(`places.by_apple_id` for `apple`, `places.by_overture_id` for `overture`) returns one row without
-`mergedInto` for its `ref`, because its `placeIds` may list only 5 of the holders. The job also
+A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed only when the rows the index for its
+`provider` (`places.by_apple_id` for `apple`, `places.by_overture_id` for `overture`) returns for
+its `ref`, each replaced by the place its `mergedInto` points to, come to one distinct place,
+because its `placeIds` may list only 5 of the holders. A merged holder still counts, as its
+target: if B and C share an id and B merges into A, A and C are still two possible owners. The job also
 finds the open `possible_duplicate` rows for B's own `appleId` and `overtureId` through
 `by_provider_and_ref_and_status`, so a row that omits B from its `placeIds` is still checked.
-Closing a `possible_duplicate` row writes an active ref for its `provider` and `ref` to the
-surviving place through `setProviderRef`, since the backfill wrote none for a shared id; the sweep
+Closing a `possible_duplicate` row writes an active ref for its `provider` and `ref` to that one
+place through `setProviderRef`, since the backfill wrote none for a shared id; the sweep
 then re-resolves the links that waited on it as `catalog_duplicate`. An `ambiguous_match` row stays open, because its `placeIds`
 may be a partial list of the venues that fit; the next import run matches its record afresh and
 closes the review itself if the record now resolves to one place. An `incomplete_candidates` or `unknown_city` row
