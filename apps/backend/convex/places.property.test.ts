@@ -243,7 +243,14 @@ function checkOutcome(w: World, { places, before, after, report }: Result) {
     expect(report, label).toEqual({ added: 0, existing: 0, conflicts: 1 });
     expect(after.all, label).toEqual(before.all);
     expect(after.refs, label).toEqual(before.refs);
-    expect(openReview(after, "overture"), label).toBe(true);
+    const review = after.reviews.find(
+      (row) =>
+        row.status === "open" &&
+        row.provider === "overture" &&
+        row.ref === REF.overture,
+    );
+    expect(review?.reason, label).toBe("provider_conflict");
+    expect(new Set(review?.placeIds), label).toEqual(new Set(places));
   }
   if (outcome === "added")
     expect(report, label).toEqual({ added: 1, existing: 0, conflicts: 0 });
