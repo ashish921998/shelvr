@@ -307,17 +307,27 @@ type Stored = "added" | "existing" | "conflict";
 async function refusePair(
   ctx: MutationCtx,
   places: Doc<"places">[],
-  overtureId: string,
+  { provider, ref }: { provider: Provider; ref: string },
   record: ImportRecord,
 ): Promise<Stored> {
   await recordReview(ctx, {
     reason: "provider_conflict",
-    provider: "overture",
-    ref: overtureId,
+    provider,
+    ref,
     placeIds: places.map((place) => place._id),
     record,
   });
   return "conflict";
+}
+
+async function isCurrent(
+  ctx: MutationCtx,
+  place: Doc<"places">,
+  provider: Provider,
+  ref: string,
+) {
+  const refs = await placeRefs(ctx, place._id, provider);
+  return activeRef(place, refs, provider).includes(ref);
 }
 
 async function heldRefs(
@@ -351,7 +361,12 @@ async function reconcileVerifiedPair(
     catalog.source !== "overture" ||
     catalog.appleId
   )
-    return await refusePair(ctx, [curated, catalog], overtureId, record);
+    return await refusePair(
+      ctx,
+      [curated, catalog],
+      { provider: "overture", ref: overtureId },
+      record,
+    );
   const moving = await heldRefs(ctx, catalog, [
     { provider: "apple", ref: appleId },
   ]);
@@ -359,7 +374,12 @@ async function reconcileVerifiedPair(
   for (const { provider, ref } of moving) {
     const own = await ownership(ctx, provider, ref, { alias });
     if (own.kind === "shared" || own.kind === "broken")
-      return await refusePair(ctx, [curated, catalog], overtureId, record);
+      return await refusePair(
+        ctx,
+        [curated, catalog],
+        { provider: "overture", ref: overtureId },
+        record,
+      );
   }
   for (const provider of PROVIDERS) {
     const held = new Set(
@@ -369,7 +389,12 @@ async function reconcileVerifiedPair(
       (row) => row.provider === provider && !held.has(row.ref),
     ).length;
     if (gained && held.size + gained > MAX_REFS_PER_PROVIDER)
-      return await refusePair(ctx, [curated, catalog], overtureId, record);
+      return await refusePair(
+        ctx,
+        [curated, catalog],
+        { provider: "overture", ref: overtureId },
+        record,
+      );
   }
   await ctx.db.patch(catalog._id, {
     mergedInto: curated._id,
@@ -399,7 +424,12 @@ async function reconcileVerifiedPair(
       status: catalog.status,
     });
     if (refused === undefined)
-      return await refusePair(ctx, [curated, catalog], overtureId, record);
+      return await refusePair(
+        ctx,
+        [curated, catalog],
+        { provider: "overture", ref: overtureId },
+        record,
+      );
     await recordReview(ctx, {
       ...refused.review,
       placeIds: [...refused.review.placeIds, catalog._id],
@@ -474,12 +504,7 @@ async function refreshCatalogPlace(
   for (const plan of plans) await applyRefPlan(ctx, plan);
   const fresh = await ctx.db.get(row._id);
   const current =
-    fresh !== null &&
-    activeRef(
-      fresh,
-      await placeRefs(ctx, row._id, "overture"),
-      "overture",
-    ).includes(overtureId);
+    fresh !== null && (await isCurrent(ctx, fresh, "overture", overtureId));
   if (
     current &&
     row.status === "catalog" &&
@@ -521,7 +546,18 @@ async function storeCatalogPlace(
   }
   const curated = byApple === null ? undefined : ownerOf(byApple);
   const catalog = ownerOf(byOverture);
-  if (appleId && curated && catalog && curated._id !== catalog._id)
+  if (appleId && curated && catalog && curated._id !== catalog._id) {
+    for (const [provider, ref, owner] of [
+      ["overture", overtureId, catalog],
+      ["apple", appleId, curated],
+    ] as const)
+      if (!(await isCurrent(ctx, owner, provider, ref)))
+        return await refusePair(
+          ctx,
+          [curated, catalog],
+          { provider, ref },
+          record,
+        );
     return await reconcileVerifiedPair(
       ctx,
       curated,
@@ -529,6 +565,7 @@ async function storeCatalogPlace(
       { overtureId, appleId },
       record,
     );
+  }
   const row = catalog ?? curated;
   return row
     ? await refreshCatalogPlace(ctx, row, place, record)

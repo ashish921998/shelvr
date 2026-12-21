@@ -926,3 +926,150 @@ describe("catalog import regressions", () => {
     );
   });
 });
+
+describe("retired ids in a catalog import", () => {
+  const c = {
+    name: "Juniper",
+    city: "Lisbon",
+    lat: 38.72,
+    lng: -9.14,
+    overtureId: "o1",
+    kind: "coffee" as const,
+  };
+
+  it("a retired id with no replacement cannot refresh the catalog", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, { places: [c] });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (!place) throw Error();
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "overture",
+        ref: "o1",
+        mode: "retire",
+        matchedBy: "editor",
+      });
+    });
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, name: "Stale", lat: 41 }],
+    });
+    expect(await t.run((ctx) => ctx.db.query("places").first())).toMatchObject({
+      name: c.name,
+      lat: c.lat,
+    });
+  });
+
+  it("a retired overture id cannot merge the current catalog venue into a different Apple venue", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, { places: [c] });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (!place) throw Error();
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "overture",
+        ref: "o2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+    });
+    await t.mutation(internal.places.store, {
+      city: "Porto",
+      places: [{ name: "Other", lat: 41, lng: -8, appleId: "a1" }],
+    });
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, appleId: "a1" }],
+    });
+    const owner = await t.run((ctx) =>
+      ctx.db
+        .query("places")
+        .withIndex("by_overture_id", (q) => q.eq("overtureId", "o2"))
+        .unique(),
+    );
+    expect(owner?.name).toBe("Juniper");
+  });
+
+  it("keeps both venues and records the retired Overture id for review", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, { places: [c] });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (!place) throw Error();
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "overture",
+        ref: "o2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+    });
+    await t.mutation(internal.places.store, {
+      city: "Porto",
+      places: [{ name: "Other", lat: 41, lng: -8, appleId: "a1" }],
+    });
+    const before = await snapshot(t);
+    const result = await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, appleId: "a1" }],
+    });
+    expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
+    const after = await snapshot(t);
+    expect(after.places).toEqual(before.places);
+    expect(after.refs).toEqual(before.refs);
+    expect(after.reviews).toMatchObject([
+      {
+        reason: "provider_conflict",
+        provider: "overture",
+        ref: "o1",
+        placeIds: expect.arrayContaining(
+          before.places.map((place) => place._id),
+        ),
+      },
+    ]);
+    await expectProviderRefsConsistent(t);
+  });
+
+  it("a retired Apple id cannot merge a catalog venue into the curated venue that retired it", async () => {
+    const t = newConvexTest();
+    const curated = await t.run(async (ctx) => {
+      const placeId = await ctx.db.insert("places", {
+        name: "Other",
+        city: "Porto",
+        lat: 41,
+        lng: -8,
+        status: "live",
+        addedAt: 1,
+        appleId: "a1",
+      });
+      await setProviderRef(ctx, {
+        placeId,
+        provider: "apple",
+        ref: "a2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+      return placeId;
+    });
+    await t.mutation(internal.places.storeCatalog, { places: [c] });
+    const before = await snapshot(t);
+    const result = await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, appleId: "a1" }],
+    });
+    expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
+    const after = await snapshot(t);
+    expect(after.places).toEqual(before.places);
+    expect(after.refs).toEqual(before.refs);
+    const juniper = after.places.find((place) => place.overtureId === "o1");
+    expect(juniper).toMatchObject({ name: "Juniper", status: "catalog" });
+    expect(juniper?.mergedInto).toBeUndefined();
+    expect(after.reviews).toMatchObject([
+      {
+        reason: "provider_conflict",
+        provider: "apple",
+        ref: "a1",
+        placeIds: expect.arrayContaining([curated, juniper?._id]),
+      },
+    ]);
+    await expectProviderRefsConsistent(t);
+  });
+});
