@@ -107,18 +107,40 @@ async function cityByKey(
   return byWikidata ?? bySlug;
 }
 
+type Region = Pick<Doc<"cities">, "region" | "regionCode">;
+
+function regionRelation(city: Region, seed: Region) {
+  if (city.regionCode && seed.regionCode)
+    return city.regionCode === seed.regionCode ? "same" : "different";
+  if (city.region && seed.region)
+    return placeKey(city.region) === placeKey(seed.region)
+      ? "same"
+      : "different";
+  const cityHas = Boolean(city.region || city.regionCode);
+  const seedHas = Boolean(seed.region || seed.regionCode);
+  return cityHas && seedHas ? "unknown" : "same";
+}
+
 async function cityByName(ctx: MutationCtx, seed: SeedCity) {
   const found = await resolveCity(ctx, {
     name: seed.name,
     countryCode: seed.countryCode,
     point: { lat: seed.lat, lng: seed.lng },
   });
-  if (found.cityId !== null) return await ctx.db.get(found.cityId);
-  if (found.reason === "ambiguous" || found.reason === "too_many_names")
+  if (found.cityId === null) {
+    if (found.reason === "ambiguous" || found.reason === "too_many_names")
+      throw new Error(
+        "Too many cities share this name to rule out a duplicate; seed it by hand",
+      );
+    return null;
+  }
+  const city = await ctx.db.get(found.cityId);
+  const relation = city ? regionRelation(city, seed) : "different";
+  if (relation === "unknown")
     throw new Error(
-      "Seed matches more than one city; pass its wikidataId or slug",
+      "Seed and nearby city give their regions in different forms; pass regionCode",
     );
-  return null;
+  return relation === "same" ? city : null;
 }
 
 const disagree = (a: string | undefined, b: string | undefined) =>
@@ -133,13 +155,25 @@ async function sameCity(ctx: MutationCtx, seed: SeedCity) {
     city.mergedInto !== undefined,
     distanceKm(city, seed) > CITY_CONFIRM_KM,
     !keyed && placeKey(city.name) !== placeKey(seed.name),
-    disagree(city.regionCode, seed.regionCode),
+    regionRelation(city, seed) === "different",
     disagree(city.slug, seed.slug),
     disagree(city.wikidataId, seed.wikidataId),
   ];
   if (conflicts.includes(true))
     throw new Error("A different city already holds this identity");
   return city;
+}
+
+async function storeMissingKeys(
+  ctx: MutationCtx,
+  city: Doc<"cities">,
+  { slug, wikidataId }: SeedCity,
+) {
+  const keys = {
+    ...(slug && !city.slug ? { slug } : {}),
+    ...(wikidataId && !city.wikidataId ? { wikidataId } : {}),
+  };
+  if (Object.keys(keys).length) await ctx.db.patch(city._id, keys);
 }
 
 async function addNames(
@@ -188,6 +222,7 @@ export const seedCity = internalMutation({
         await ctx.db.insert("cities", { ...fields, addedAt: Date.now() }),
       ));
     if (!city) throw new Error("City was not stored");
+    if (existing) await storeMissingKeys(ctx, existing, seed);
     const namesAdded = await addNames(ctx, city, [
       { name: city.name },
       { name: seed.name },
