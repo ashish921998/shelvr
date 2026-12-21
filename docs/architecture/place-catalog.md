@@ -2093,13 +2093,15 @@ XL more than a month or several PRs that each need a store build.
   `resolve`, internal functions for seeding verified cities by hand from Wikidata. A seed must
   carry the city's real Wikidata id, which the seeder uses to find a city it already holds; the
   `cities` row id stays the identity. A seed names its region and region code together or neither.
-  A seed whose Wikidata id is stored is the same city only when its country, region, region code
-  and slug agree and its point is within 50 km; otherwise it is refused, and a slug held by another
+  A seed whose Wikidata id is stored is the same city only when its name is one of the city's
+  spellings, its country, region, region code and slug agree and its point is within 50 km;
+  otherwise it is refused, and a slug held by another
   city is refused, so two cities never share a row. A seed with a new id is also refused when the
   lookup finds a stored city by any of its spellings, but that check is a safeguard, not a
   guarantee: two Wikidata ids for one city, or two seeds that share no spelling, can still store
-  one city twice. The lookup then answers `ambiguous` for a shared spelling rather than a wrong
-  city, and the copy is retired with `mergedInto` (a merged row keeps its keys).
+  one city twice. A lookup of a spelling both rows hold then answers `ambiguous`, or with a point
+  the nearer copy, which is the same real city; the copy is retired with `mergedInto` (a merged
+  row keeps its keys).
   A record with no country is looked up by name in every country and resolved by its point
   only, since a region confirms nothing without a country. A record's region matches a city's `region`, its `regionCode`, or the
   part of the code after the country (`OR` for `US-OR`), folded by `placeKey`.

@@ -469,6 +469,17 @@ describe("cityIdentity:seedCity", () => {
     expect((await counts(t)).cities).toBe(1);
   });
 
+  it("refuses a stored id given with a name the city does not hold", async () => {
+    const t = newConvexTest();
+    const { slug: _s, ...oregon } = OREGON;
+    const { cityId } = await seed(t, oregon);
+    await expect(
+      seed(t, { ...oregon, name: "Beaverton", slug: "beaverton" }),
+    ).rejects.toThrow(/different city/);
+    expect(await t.run((ctx) => ctx.db.get(cityId))).not.toHaveProperty("slug");
+    expect(await counts(t)).toEqual({ cities: 1, names: 1 });
+  });
+
   it("refuses a neighbour that reuses a stored city's slug", async () => {
     const t = newConvexTest();
     const { cityId } = await seed(t, {

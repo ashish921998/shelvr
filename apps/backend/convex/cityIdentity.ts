@@ -126,6 +126,14 @@ async function refuseUnkeyedTwin(ctx: MutationCtx, seed: SeedCity) {
   }
 }
 
+async function holdsName(ctx: MutationCtx, city: Doc<"cities">, name: string) {
+  const names = await ctx.db
+    .query("cityNames")
+    .withIndex("by_city_id", (q) => q.eq("cityId", city._id))
+    .take(MAX_NAMES_PER_CITY);
+  return names.some((row) => row.folded === placeKey(name));
+}
+
 async function sameCity(ctx: MutationCtx, seed: SeedCity) {
   const city = await cityByKey(ctx, seed);
   if (!city) {
@@ -140,7 +148,7 @@ async function sameCity(ctx: MutationCtx, seed: SeedCity) {
     placeKey(city.region ?? "") !== placeKey(seed.region ?? ""),
     disagree(city.slug, seed.slug),
   ];
-  if (conflicts.includes(true))
+  if (conflicts.includes(true) || !(await holdsName(ctx, city, seed.name)))
     throw new Error("A different city already holds this identity");
   return city;
 }
