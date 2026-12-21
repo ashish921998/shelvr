@@ -320,6 +320,8 @@ export async function planProviderRef(
   const own = await ownership(ctx, provider, ref, { claimant: place._id });
   if (own.kind === "shared" || own.kind === "broken")
     return conflict(reviewOf(provider, ref, own, request.record));
+  if (own.kind === "owned" && own.place._id !== place._id)
+    throw new Error("Provider references belong to a surviving place");
   const existing = own.row;
   const refs = await placeRefs(ctx, place._id, provider);
   const active = activeRef(place, refs, provider);

@@ -295,6 +295,26 @@ describe("setProviderRef", () => {
     expect((await snapshot(t)).refs).toEqual([]);
   });
 
+  it("refuses a place read before it was merged", async () => {
+    const t = newConvexTest();
+    const survivor = await insertPlace(t, "Survivor", { appleId: "apple_1" });
+    const stale = await insertPlace(t, "Stale");
+    await expect(
+      t.run(async (ctx) => {
+        const place = await ctx.db.get(stale);
+        if (place === null) throw new Error("no place");
+        await ctx.db.patch(stale, { mergedInto: survivor, status: "hidden" });
+        return await setProviderRef(ctx, {
+          place,
+          provider: "apple",
+          ref: "apple_1",
+          mode: "attach",
+          matchedBy: "editor",
+        });
+      }),
+    ).rejects.toThrow("surviving place");
+  });
+
   it("leaves nothing behind when the mutation fails after writing a reference", async () => {
     const t = newConvexTest();
     const id = await insertPlace(t, "Example Sushi");
