@@ -7,11 +7,12 @@ covers only how existing saves get linked, and it follows this design.
 Status, 21 December 2026: a revision of the design decided on 2026-11-20, revised again the same
 day after review (city identity, visit links, links across provider changes, deletion indexes and
 rollback). What is built is listed
-under [Today](#today). Phase 1 and Phase 2's first two pull requests are built: the `places`
-fields and staged indexes, `cities`, `cityNames`, `placeProviderRefs` and `placeMatchReviews` are
-in `schema.ts` as [Proposed schema](#proposed-schema) shows them. The rest of that section is still
-a proposal. Progress and the production steps still to run are tracked in
-[places execution](../plans/places-execution.md).
+under [Today](#today). Phase 1, Phase 2A, Phase 2B and the Phase 2C schema cutover are in
+the code: the `places` fields, `cities`, `cityNames`, `placeProviderRefs` and `placeMatchReviews`
+are in `schema.ts`, and the six Phase 2A `places` indexes are declared without `staged`. Production
+still has those six indexes staged until the Phase 2C pull request deploys. The rest of
+[Proposed schema](#proposed-schema) is still a proposal. Progress and the production steps still to
+run are tracked in [places execution](../plans/places-execution.md).
 
 ## Goal
 
@@ -83,11 +84,14 @@ What exists on `main` on 20 December 2026:
   normalized name.
 - **No link** exists between a save and a `places` row. Phase 1 (PR #1249) adds a read-only preview
   of those links and writes nothing.
-- **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five staged `places`
+- **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five `places`
   indexes, and `cities` and `cityNames`. Phase 2B adds `placeProviderRefs` and `placeMatchReviews`,
   with `setProviderRef` (`model/providerRefs.ts`) as the only writer of refs and of the `appleId`
   and `overtureId` mirrors, and the ref backfill and audit in `placeRefs.ts`. Until that backfill
-  has run on a deployment, most venues there have a mirror and no ref.
+  has run on a deployment, most venues there have a mirror and no ref. Phase 2C drops `staged` from
+  those indexes and from `search_folded_name_by_city`. `searchCatalog` reads that search index by
+  `status` only. `search_folded_name` remains for rollback. Production queries the new index only
+  after the Phase 2C deploy.
 
 ## Rules
 
@@ -661,8 +665,13 @@ Notes on the schema:
 - **A visit links per branch.** One `placeVisits` row can hold several branches of one venue name,
   so the visit's places go in `placeVisitLinks`, one row per branch. See
   [Visits](#visits).
-- **Indexes added to `places` are declared `staged`** so a deploy does not wait for the backfill, and
-  are read only after a later deploy removes the flag.
+- **Indexes added to a non-empty `places` table start `staged`.** A deploy does not wait for the
+  backfill, and nothing can read the index until a later deploy removes the flag. Phase 2C removes
+  it from `by_slug`, `by_city_id_and_type`, `by_city_id_and_picked_at`, `by_brand_key`,
+  `by_merged_into` and `search_folded_name_by_city` after their production backfill completed.
+  `searchCatalog` then reads `search_folded_name_by_city` the way it read `search_folded_name`:
+  by `status`, with no `cityId` argument. `search_name` still covers rows with no `searchName`.
+  `search_folded_name`, the older geographic and provider indexes, and `cities.by_slug` stay.
 
 ## Data dictionary
 
@@ -1135,7 +1144,7 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
 1. The same provider ref: it is that venue.
 2. Another provider ref the record carries, such as an Overture record's Apple or Foursquare id:
    that venue, if the name and point agree.
-3. One candidate within 50 m whose folded name matches, found through `search_folded_name` with the
+3. One candidate within 50 m whose folded name matches, found through `search_folded_name_by_city` with the
    record's folded name and never filtered by `status`. A record with a `cityId` runs two searches,
    one filtered by that `cityId` and one by an unset `cityId`, because rows written before Phase 3,
    and rows the city lookup could not place, have none; a record without one searches unfiltered.
@@ -1321,7 +1330,8 @@ or a save's pin gives them:
 **What reads it.** `places.cityId`, `placeStats.cityId` and `guides.cityId` replace the earlier
 `cityKey` in every index: `by_city_id_and_type`, `by_city_id_and_picked_at`,
 `by_city_id_and_popularity`, `by_city_id_and_trending` and
-`by_city_id_and_status_and_published_at`, and the `cityId` filter on `search_folded_name`. A city
+`by_city_id_and_status_and_published_at`, and the `cityId` filter on `search_folded_name_by_city`
+(the index Phase 2C enables; `search_folded_name` stays unchanged). A city
 page, a chart and a guide list all start from one `cities` row, and its `slug`
 (`portland-oregon`) gives the public path. A city merge (two rows found to be one) works like a
 place merge: `mergedInto`, then a bounded job that re-points `places`, `placeStats`, `guides` and
@@ -1721,15 +1731,15 @@ A `placeDetails` row is 1 to 3 KB, a `placeTexts` row up to 4 KB, and a `savePla
 
 **Main reads**, each bounded:
 
-| Path                       | Reads                                                                                                                    | Cost at 1M places                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
-| Map pins (`places:inArea`) | at most two geospatial calls, at most 300 `places` rows                                                                  | about 300 KB; unchanged by catalog size |
-| Place page                 | one `places`, one `placeDetails`, one `placeTexts`, up to 20 `placeMedia`, one `placeStats`, 5 `guidePlaces`, 10 reviews | about 40 documents                      |
-| City chart                 | `placeStats` `by_city_id_and_popularity`, take 50, then 50 `places`                                                      | about 100 documents                     |
-| Guide page                 | one `guides`, up to 50 `guidePlaces`, their `places` and covers                                                          | about 150 documents                     |
-| Recommendation             | at most 300 `places`, `placeDetails` and `placeStats` each                                                               | about 1.5 MB, inside one query's limits |
-| A person's links           | `savePlaceLinks` `by_user_and_saved_at`, paginated                                                                       | by person, never by catalog             |
-| Search                     | `search_folded_name`, filtered by `status` and `cityId`                                                                  | the search index's own limits           |
+| Path                       | Reads                                                                                                                                | Cost at 1M places                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------- |
+| Map pins (`places:inArea`) | at most two geospatial calls, at most 300 `places` rows                                                                              | about 300 KB; unchanged by catalog size |
+| Place page                 | one `places`, one `placeDetails`, one `placeTexts`, up to 20 `placeMedia`, one `placeStats`, 5 `guidePlaces`, 10 reviews             | about 40 documents                      |
+| City chart                 | `placeStats` `by_city_id_and_popularity`, take 50, then 50 `places`                                                                  | about 100 documents                     |
+| Guide page                 | one `guides`, up to 50 `guidePlaces`, their `places` and covers                                                                      | about 150 documents                     |
+| Recommendation             | at most 300 `places`, `placeDetails` and `placeStats` each                                                                           | about 1.5 MB, inside one query's limits |
+| A person's links           | `savePlaceLinks` `by_user_and_saved_at`, paginated                                                                                   | by person, never by catalog             |
+| Search                     | `search_folded_name_by_city`, filtered by `status` and, when a caller has a city, `cityId`; `searchCatalog` filters by `status` only | the search index's own limits           |
 
 **Main writes:**
 
@@ -2166,8 +2176,16 @@ XL more than a month or several PRs that each need a store build.
     order, so a shared id gets one review however the pages fall. `placeRefs:dryRun` counts what
     it would write and writes nothing; `placeRefs:audit` reads everything and reports readiness
     (see [Provider reference backfill](#provider-reference-backfill)).
-  - **Deferred** to Phase 2C and later: removing the staged flags, editor merge and split tools,
-    resolving reviews, and any reader of refs outside the catalog.
+  - **Deferred** past the index cutover: editor merge and split tools, resolving reviews, and any
+    reader of refs outside the catalog.
+- **PR 3 as built:** removes `staged` from the six `places` indexes once each production backfill
+  is `done`, and moves `searchCatalog`'s folded read from `search_folded_name` to
+  `search_folded_name_by_city`. The public search does not gain a `cityId` argument, does not
+  require `cityId` on a row, and keeps `search_name` for rows with no `searchName`. Hidden and
+  merged-away rows stay excluded. `search_folded_name` stays in the schema so the reader can move
+  back without deleting data. No new public function, no client change, and no production write in
+  the pull request. The indexes are not active on production until that pull request deploys; the
+  readiness evidence and the post-deploy checks are in the execution tracker.
 - **User-visible impact:** none.
 
 ### Phase 3: ingestion, provider matching and enrichment
