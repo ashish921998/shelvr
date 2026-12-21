@@ -1326,8 +1326,8 @@ hand from Wikidata before Phase 3 imports them; each import adds the locality na
 `cityNames` only for a city the lookup already resolved.
 
 **Two lookup choices the steps above leave open.** A record with no country is looked up by name
-in every country and resolved by its point only, since a region confirms nothing without a
-country. A record's region matches a city's `region`, its `regionCode`, or the part of the code
+in every country, and only its point can confirm a candidate, since a region confirms nothing
+without a country; a region that conflicts with a candidate still rules it out. A record's region matches a city's `region`, its `regionCode`, or the part of the code
 after the country (`OR` for `US-OR`), folded by `placeKey`.
 
 **Seeding by hand.** `cityIdentity:seedCity` takes the city's real Wikidata id, which finds a city

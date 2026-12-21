@@ -14,7 +14,7 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const WIKIDATA_ID = /^Q[1-9][0-9]*$/;
 const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 
-export const COUNTRY_CODES = new Set(
+const COUNTRY_CODES = new Set(
   `
   AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ
   BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR
@@ -31,7 +31,7 @@ export const COUNTRY_CODES = new Set(
     .split(/\s+/),
 );
 
-export const cityNameValidator = v.object({
+const cityNameValidator = v.object({
   name: v.string(),
   locale: v.optional(v.string()),
 });
