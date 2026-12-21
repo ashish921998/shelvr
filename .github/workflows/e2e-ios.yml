@@ -60,6 +60,7 @@ jobs:
       - name: Run the journeys
         env:
           EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
+          DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
         run: pnpm e2e:ios
 
       - name: Keep the logs and result bundle of a failed run
