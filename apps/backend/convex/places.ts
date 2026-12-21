@@ -48,6 +48,7 @@ const MAX_CATALOG_IMPORT = 100;
 const MAX_CATALOG_RESULTS = 20;
 const MAX_CATALOG_CANDIDATES = 80;
 const MAX_IDENTITY_CANDIDATES = 16;
+const MAX_PEER_ROWS = 4 * MAX_IDENTITY_CANDIDATES;
 const IDENTITY_DISTANCE_KM = 0.02;
 const RECIPROCAL_LATITUDE_RANGE = (2 * IDENTITY_DISTANCE_KM) / 110;
 const MAX_SEARCH_LENGTH = 160;
@@ -138,10 +139,7 @@ const unlinkedOvertureVenue = (row: Doc<"places">) =>
 
 function soleNearbyPeer(row: Doc<"places">, peers: Doc<"places">[]) {
   const nearby = peers.filter(
-    (peer) =>
-      peer._id !== row._id &&
-      peer.mergedInto === undefined &&
-      sameNearbyVenue(peer, row),
+    (peer) => peer._id !== row._id && sameNearbyVenue(peer, row),
   );
   return nearby.length === 1 ? nearby[0] : null;
 }
@@ -164,7 +162,7 @@ async function deduplicateCatalogResults(ctx: QueryCtx, rows: Doc<"places">[]) {
     for (const open of overture) {
       if (!apple.some((candidate) => sameNearbyVenue(open, candidate)))
         continue;
-      const peers = await ctx.db
+      const rows = await ctx.db
         .query("places")
         .withIndex("by_city_and_name_and_lat", (q) =>
           q
@@ -173,8 +171,13 @@ async function deduplicateCatalogResults(ctx: QueryCtx, rows: Doc<"places">[]) {
             .gte("lat", open.lat - RECIPROCAL_LATITUDE_RANGE)
             .lte("lat", open.lat + RECIPROCAL_LATITUDE_RANGE),
         )
-        .take(MAX_IDENTITY_CANDIDATES + 1);
-      if (peers.length > MAX_IDENTITY_CANDIDATES) continue;
+        .take(MAX_PEER_ROWS);
+      const peers = rows.filter((row) => row.mergedInto === undefined);
+      if (
+        rows.length === MAX_PEER_ROWS ||
+        peers.length > MAX_IDENTITY_CANDIDATES
+      )
+        continue;
       const match = soleNearbyPeer(open, peers);
       if (
         match &&

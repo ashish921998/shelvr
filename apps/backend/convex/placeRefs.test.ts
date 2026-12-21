@@ -254,6 +254,32 @@ describe("setProviderRef", () => {
     await expectProviderRefsConsistent(t);
   });
 
+  it("refuses a reference past the per-provider cap and leaves the place as it was", async () => {
+    const t = newConvexTest();
+    const id = await insertPlace(t, "Example Sushi");
+    await t.run(async (ctx) => {
+      for (let n = 0; n < 50; n++)
+        await ctx.db.insert("placeProviderRefs", {
+          placeId: id,
+          provider: "apple",
+          ref: `old_${n}`,
+          state: "retired",
+          matchedBy: "import",
+          matchedAt: 0,
+        });
+    });
+    const before = await snapshot(t);
+    expect(await setRef(t, id, "apple", "apple_new", "replace")).toMatchObject({
+      kind: "conflict",
+    });
+    const after = await snapshot(t);
+    expect(after.refs).toEqual(before.refs);
+    expect(after.places).toEqual(before.places);
+    expect(await setRef(t, id, "apple", "old_3", "retire")).toMatchObject({
+      kind: "unchanged",
+    });
+  });
+
   it("refuses an invalid id and a merged place", async () => {
     const t = newConvexTest();
     const a = await insertPlace(t, "Example Sushi");
@@ -291,6 +317,27 @@ describe("setProviderRef", () => {
     const { places, refs } = await snapshot(t);
     expect(refs).toEqual([]);
     expect(places[0].appleId).toBeUndefined();
+  });
+});
+
+describe("expectProviderRefsConsistent", () => {
+  it("fails on a reference whose place was deleted", async () => {
+    const t = newConvexTest();
+    const id = await insertPlace(t, "Gone");
+    await t.run(async (ctx) => {
+      await ctx.db.insert("placeProviderRefs", {
+        placeId: id,
+        provider: "google",
+        ref: "g",
+        state: "active",
+        matchedBy: "import",
+        matchedAt: 0,
+      });
+      await ctx.db.delete(id);
+    });
+    await expect(expectProviderRefsConsistent(t)).rejects.toThrow(
+      "on an existing place",
+    );
   });
 });
 
@@ -371,7 +418,7 @@ describe("canonical resolution", () => {
     ]);
   });
 
-  it("still folds a new Apple and Overture pair beside a merged Overture row", async () => {
+  it("still folds a new Apple and Overture pair beside sixteen merged Overture rows", async () => {
     const t = newConvexTest();
     const userId = await t.run((ctx) => ctx.db.insert("users", {}));
     const user = t.withIdentity({ subject: `${userId}|session-1` });
@@ -379,12 +426,13 @@ describe("canonical resolution", () => {
       appleId: "apple_old",
       overtureId: "o_old",
     });
-    await insertPlace(t, "Juniper", {
-      status: "hidden",
-      source: "overture",
-      searchName: "juniper",
-      mergedInto: curated,
-    });
+    for (let n = 0; n < 16; n++)
+      await insertPlace(t, "Juniper", {
+        status: "hidden",
+        source: "overture",
+        searchName: "juniper",
+        mergedInto: curated,
+      });
     await t.mutation(internal.places.store, {
       city: "Lisbon",
       places: [{ name: "Juniper", ...LISBON, appleId: "apple_new" }],

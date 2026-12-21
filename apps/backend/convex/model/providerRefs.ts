@@ -320,6 +320,17 @@ export async function planProviderRef(
       writes.push(write);
     }
   }
+  const gained =
+    writes.filter((write) => write.kind === "insert").length +
+    (existing !== undefined && existing.placeId !== place._id ? 1 : 0);
+  if (refs.length + gained > MAX_REFS_PER_PROVIDER)
+    return conflict({
+      reason: "provider_conflict",
+      provider,
+      ref,
+      placeIds: [place._id],
+      record: request.record,
+    });
   const field = MIRROR_FIELDS[provider];
   return {
     kind: "apply",

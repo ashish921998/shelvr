@@ -311,10 +311,9 @@ export async function expectProviderRefsConsistent(
     const key: RefKey = `${ref.provider}|${ref.ref}`;
     expect(owner.has(key), `one row for ${key}`).toBe(false);
     owner.set(key, ref.placeId);
-    expect(
-      byId.get(ref.placeId)?.mergedInto,
-      `${key} on a surviving place`,
-    ).toBeUndefined();
+    const place = byId.get(ref.placeId);
+    expect(place, `${key} on an existing place`).toBeDefined();
+    expect(place?.mergedInto, `${key} on a surviving place`).toBeUndefined();
   }
   const reviewed = new Set(
     reviews
