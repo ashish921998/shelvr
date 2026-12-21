@@ -9,8 +9,9 @@ import {
 import {
   canonicalPlace,
   MAX_REFS_PER_PROVIDER,
-  MIRROR_FIELDS,
+  isMirrored,
   MIRRORED_PROVIDERS,
+  type MirroredProvider,
   mirrorHolders,
   mirrorOf,
   openReview,
@@ -80,6 +81,14 @@ export const AUDIT_COUNTERS = {
 } as const;
 
 type PlaceCounts = CountsOf<typeof PLACE_COUNTERS>;
+
+const MIRROR_COUNTERS = {
+  apple: { ids: "appleIds", mismatches: "appleMirrorMismatches" },
+  overture: { ids: "overtureIds", mismatches: "overtureMirrorMismatches" },
+} as const satisfies Record<
+  MirroredProvider,
+  Record<"ids" | "mismatches", keyof PlaceCounts>
+>;
 type RefCounts = CountsOf<typeof REF_COUNTERS>;
 type ReviewCounts = CountsOf<typeof REVIEW_COUNTERS>;
 
@@ -137,16 +146,12 @@ async function auditActiveRefs(
   if (refs.length > MAX_REFS_PER_PROVIDER) counts.refOverflow++;
   const active = refs.filter((ref) => ref.state === "active");
   if (active.length > 1) counts.multipleActiveRefs++;
-  if (MIRROR_FIELDS[provider] === undefined) return;
+  if (!isMirrored(provider)) return;
   const mirror = mirrorOf(row, provider);
   if (active.length === 0 && refs.some((ref) => ref.ref === mirror))
     counts.retiredMirrors++;
   if (active.length === 1 && mirror !== active[0].ref)
-    counts[
-      provider === "apple"
-        ? "appleMirrorMismatches"
-        : "overtureMirrorMismatches"
-    ]++;
+    counts[MIRROR_COUNTERS[provider].mismatches]++;
 }
 
 export async function auditPlace(
@@ -160,7 +165,7 @@ export async function auditPlace(
   for (const provider of MIRRORED_PROVIDERS) {
     const ref = mirrorOf(row, provider);
     if (ref === undefined) continue;
-    counts[provider === "apple" ? "appleIds" : "overtureIds"]++;
+    counts[MIRROR_COUNTERS[provider].ids]++;
     if (row.mergedInto !== undefined) counts.mirrorsOnMergedPlaces++;
     await auditSharedId(ctx, row, provider, ref, counts);
   }

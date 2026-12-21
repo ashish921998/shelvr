@@ -1,24 +1,22 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import {
-  type MatchReviewReason,
-  PROVIDERS,
-  type Provider,
-} from "./placeRefFields";
+import type { MatchReviewReason, Provider } from "./placeRefFields";
 
 type Place = Doc<"places">;
 type Ref = Doc<"placeProviderRefs">;
-type MirrorField = "appleId" | "overtureId";
+const MIRRORS = {
+  apple: { field: "appleId", index: "by_apple_id" },
+  overture: { field: "overtureId", index: "by_overture_id" },
+} as const satisfies Partial<
+  Record<Provider, { field: keyof Place; index: string }>
+>;
 
-export const MIRROR_FIELDS: Partial<Record<Provider, MirrorField>> = {
-  apple: "appleId",
-  overture: "overtureId",
-};
+export type MirroredProvider = keyof typeof MIRRORS;
 
-export const MIRRORED_PROVIDERS = PROVIDERS.filter(
-  (provider): provider is "apple" | "overture" =>
-    MIRROR_FIELDS[provider] !== undefined,
-);
+export const MIRRORED_PROVIDERS = Object.keys(MIRRORS) as MirroredProvider[];
+
+export const isMirrored = (provider: Provider): provider is MirroredProvider =>
+  provider in MIRRORS;
 
 export const MAX_REVIEW_PLACES = 5;
 export const MAX_MIRROR_HOLDERS = 25;
@@ -45,8 +43,7 @@ export async function canonicalPlace(
 }
 
 export function mirrorOf(place: Place, provider: Provider): string | undefined {
-  const field = MIRROR_FIELDS[provider];
-  return field === undefined ? undefined : place[field];
+  return isMirrored(provider) ? place[MIRRORS[provider].field] : undefined;
 }
 
 export async function mirrorHolders(
@@ -54,9 +51,8 @@ export async function mirrorHolders(
   provider: Provider,
   ref: string,
 ): Promise<Place[]> {
-  const field = MIRROR_FIELDS[provider];
-  if (field === undefined) return [];
-  const index = field === "appleId" ? "by_apple_id" : "by_overture_id";
+  if (!isMirrored(provider)) return [];
+  const { field, index } = MIRRORS[provider];
   return await ctx.db
     .query("places")
     .withIndex(index, (q) => q.eq(field, ref))
@@ -373,14 +369,15 @@ export async function planProviderRef(
       placeIds: [place._id],
       record: request.record,
     });
-  const field = MIRROR_FIELDS[provider];
   return {
     kind: "apply",
     request,
     existing,
     writes,
     mirror:
-      field !== undefined && state === "active" && place[field] !== ref
+      isMirrored(provider) &&
+      state === "active" &&
+      mirrorOf(place, provider) !== ref
         ? ref
         : undefined,
     strays: own.holders
@@ -419,8 +416,8 @@ export async function applyRefPlan(
     });
     if (write.ref === ref) refId = id;
   }
-  const field = MIRROR_FIELDS[provider];
-  if (field !== undefined) {
+  if (isMirrored(provider)) {
+    const { field } = MIRRORS[provider];
     if (mirror !== undefined) await ctx.db.patch(placeId, { [field]: mirror });
     for (const stray of strays)
       await ctx.db.patch(stray, { [field]: undefined });
