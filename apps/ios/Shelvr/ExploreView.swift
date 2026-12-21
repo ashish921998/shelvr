@@ -173,8 +173,8 @@ struct ExploreView: View {
           .padding(ShelvrStyle.Space.inset)
           .pill(palette, radius: ShelvrStyle.Radius.option)
         }
-        .accessibilityLabel(Text(copy("howToShare.title")))
-        .accessibilityHint(Text(copy("homePlaces.emptyBody")))
+        .accessibilityLabel(copy("howToShare.title"))
+        .accessibilityHint(copy("homePlaces.emptyBody"))
         .padding(.horizontal, ShelvrStyle.Space.screen)
       }
     }
