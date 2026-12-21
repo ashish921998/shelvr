@@ -16,7 +16,8 @@ export const MIRROR_FIELDS: Partial<Record<Provider, MirrorField>> = {
 };
 
 export const MIRRORED_PROVIDERS = PROVIDERS.filter(
-  (provider) => MIRROR_FIELDS[provider] !== undefined,
+  (provider): provider is "apple" | "overture" =>
+    MIRROR_FIELDS[provider] !== undefined,
 );
 
 export const MAX_REVIEW_PLACES = 5;
@@ -315,13 +316,12 @@ export async function planProviderRef(
 ): Promise<RefPlan> {
   const { place, provider, ref } = request;
   if (!validRef(ref)) throw new Error("Invalid provider reference");
-  if (place.mergedInto !== undefined)
+  const self = await canonicalPlace(ctx, place._id);
+  if (self.kind !== "place" || self.place._id !== place._id)
     throw new Error("Provider references belong to a surviving place");
   const own = await ownership(ctx, provider, ref, { claimant: place._id });
   if (own.kind === "shared" || own.kind === "broken")
     return conflict(reviewOf(provider, ref, own, request.record));
-  if (own.kind === "owned" && own.place._id !== place._id)
-    throw new Error("Provider references belong to a surviving place");
   const existing = own.row;
   const refs = await placeRefs(ctx, place._id, provider);
   const active = activeRef(place, refs, provider);

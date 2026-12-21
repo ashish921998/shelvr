@@ -295,25 +295,44 @@ describe("setProviderRef", () => {
     expect((await snapshot(t)).refs).toEqual([]);
   });
 
-  it("refuses a place read before it was merged", async () => {
-    const t = newConvexTest();
-    const survivor = await insertPlace(t, "Survivor", { appleId: "apple_1" });
-    const stale = await insertPlace(t, "Stale");
-    await expect(
-      t.run(async (ctx) => {
-        const place = await ctx.db.get(stale);
-        if (place === null) throw new Error("no place");
-        await ctx.db.patch(stale, { mergedInto: survivor, status: "hidden" });
-        return await setProviderRef(ctx, {
-          place,
-          provider: "apple",
-          ref: "apple_1",
-          mode: "attach",
-          matchedBy: "editor",
-        });
-      }),
-    ).rejects.toThrow("surviving place");
-  });
+  it.each(["owned by the survivor", "shared", "chained", "deleted"] as const)(
+    "refuses a place that was %s after it was read, and writes nothing",
+    async (shape) => {
+      const t = newConvexTest();
+      const survivor = await insertPlace(t, "Survivor", {
+        appleId: shape === "owned by the survivor" ? "apple_1" : undefined,
+      });
+      await insertPlace(t, "Other", {
+        appleId: shape === "shared" ? "apple_1" : undefined,
+      });
+      const target =
+        shape === "chained"
+          ? await insertPlace(t, "Middle", {
+              mergedInto: survivor,
+              status: "hidden",
+            })
+          : survivor;
+      const stale = await insertPlace(t, "Stale");
+      const before = await snapshot(t);
+      await expect(
+        t.run(async (ctx) => {
+          const place = await ctx.db.get(stale);
+          if (place === null) throw new Error("no place");
+          if (shape === "deleted") await ctx.db.delete(stale);
+          else
+            await ctx.db.patch(stale, { mergedInto: target, status: "hidden" });
+          return await setProviderRef(ctx, {
+            place,
+            provider: "apple",
+            ref: "apple_1",
+            mode: "attach",
+            matchedBy: "editor",
+          });
+        }),
+      ).rejects.toThrow("surviving place");
+      expect(await snapshot(t)).toEqual(before);
+    },
+  );
 
   it("leaves nothing behind when the mutation fails after writing a reference", async () => {
     const t = newConvexTest();
