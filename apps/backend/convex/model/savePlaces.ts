@@ -86,6 +86,13 @@ function matches(row: Doc<"savePlaces">, wanted: SavePlace): boolean {
   return sameValue(stored, wanted);
 }
 
+export function savePlaceMatches(
+  row: Doc<"savePlaces">,
+  item: Doc<"items">,
+): boolean {
+  return matches(row, savePlaceOf(item));
+}
+
 export async function syncSavePlace(
   ctx: MutationCtx,
   itemId: Id<"items">,

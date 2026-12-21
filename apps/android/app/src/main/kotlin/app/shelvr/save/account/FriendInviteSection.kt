@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -138,7 +139,7 @@ internal fun FriendInviteRows(client: ConvexClientWithAuth<String>, account: Str
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun RedeemSheet(client: ConvexClientWithAuth<String>, request: RedeemRequest, close: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
@@ -180,7 +181,7 @@ private fun RedeemSheet(client: ConvexClientWithAuth<String>, request: RedeemReq
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun InviteSheet(client: ConvexClientWithAuth<String>, invite: InviteState, close: () -> Unit) {
     val context = LocalContext.current
