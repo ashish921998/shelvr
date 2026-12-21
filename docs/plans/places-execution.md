@@ -22,7 +22,7 @@ truth for what each phase does; this page records only where each one stands.
 
 ## Phase 2B: provider references, match reviews and the catalog backfill
 
-- **PR:** see the pull request on branch `claude/shelvr-phase-2b-places-f127c1`. Not merged.
+- **PR:** #1257, branch `claude/shelvr-phase-2b-places-f127c1`. Open, not merged, not deployed.
 - **Built:** `placeProviderRefs`, `placeMatchReviews`, `setProviderRef` as the only writer of refs
   and mirrors, every catalog writer moved onto it, `reconcileVerifiedPair` merging instead of
   deleting, and `placeRefs:dryRun`, `placeRefs:backfillPage` and `placeRefs:audit`. See "PR 2 as
