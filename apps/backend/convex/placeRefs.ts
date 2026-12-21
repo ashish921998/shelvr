@@ -83,7 +83,9 @@ export const dryRunPage = internalQuery({
       (options) => ctx.db.query("places").paginate(options),
       args,
       BACKFILL_COUNTERS,
-      (row, counts) => backfillRow(ctx, row, counts),
+      async (row, counts) => {
+        await backfillRow(ctx, row, counts);
+      },
     ),
 });
 

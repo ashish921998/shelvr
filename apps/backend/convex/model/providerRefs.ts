@@ -1,6 +1,10 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import type { MatchReviewReason, Provider } from "./placeRefFields";
+import {
+  type MatchReviewReason,
+  PROVIDERS,
+  type Provider,
+} from "./placeRefFields";
 
 type Place = Doc<"places">;
 type Ref = Doc<"placeProviderRefs">;
@@ -11,7 +15,9 @@ export const MIRROR_FIELDS: Partial<Record<Provider, MirrorField>> = {
   overture: "overtureId",
 };
 
-export const MIRRORED_PROVIDERS = ["apple", "overture"] as const;
+export const MIRRORED_PROVIDERS = PROVIDERS.filter(
+  (provider) => MIRROR_FIELDS[provider] !== undefined,
+);
 
 export const MAX_REVIEW_PLACES = 5;
 export const MAX_MIRROR_HOLDERS = 25;
