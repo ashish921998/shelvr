@@ -780,6 +780,32 @@ describe("placeRefs backfill", () => {
     expect(report.readiness.ready).toBe(true);
   });
 
+  it("reviews an id with more holders than it reads as a duplicate, once, and the audit accepts it", async () => {
+    const t = newConvexTest();
+    const survivor = await insertPlace(t, "Survivor");
+    for (let n = 0; n < 26; n++)
+      await insertPlace(t, `Old ${n}`, {
+        appleId: "crowded",
+        mergedInto: survivor,
+        status: "hidden",
+      });
+    await backfill(t, { pageSize: 10 });
+    expect((await snapshot(t)).reviews).toMatchObject([
+      { reason: "possible_duplicate", ref: "crowded" },
+    ]);
+    expect(
+      (await t.action(internal.placeRefs.dryRun, {})).counts,
+    ).toMatchObject({
+      reviewsNew: 0,
+      reviewsExisting: 1,
+    });
+    expect((await t.action(internal.placeRefs.audit, {})).places).toMatchObject(
+      {
+        sharedIdsWithoutReview: 0,
+      },
+    );
+  });
+
   it("reaches the same state whatever the page size", async () => {
     const results = [];
     for (const pageSize of [1, 3, 100]) {

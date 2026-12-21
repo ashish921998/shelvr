@@ -189,7 +189,7 @@ export function ownersReview(
 ): ReviewDraft {
   return {
     reason:
-      owners.places.length > 1 && owners.broken === 0
+      (owners.places.length > 1 || owners.truncated) && owners.broken === 0
         ? "possible_duplicate"
         : "provider_conflict",
     provider,
