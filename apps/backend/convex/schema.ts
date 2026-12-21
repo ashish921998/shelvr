@@ -19,6 +19,10 @@ import {
   recipeValidator,
 } from "./model/itemFields";
 import {
+  matchReviewReasonValidator,
+  providerValidator,
+} from "./model/placeRefFields";
+import {
   cancelSurveyOutcomeValidator,
   cancelSurveyReasonValidator,
 } from "./model/cancelSurveyFields";
@@ -206,6 +210,45 @@ export default defineSchema({
   })
     .index("by_folded_and_country_code", ["folded", "countryCode"])
     .index("by_city_id", ["cityId"]),
+
+  placeProviderRefs: defineTable({
+    placeId: v.id("places"),
+    provider: providerValidator,
+    ref: v.string(),
+    state: v.union(v.literal("active"), v.literal("retired")),
+    matchedBy: v.union(
+      v.literal("import"),
+      v.literal("checked_search"),
+      v.literal("editor"),
+    ),
+    matchedAt: v.number(),
+    checkedAt: v.optional(v.number()),
+  })
+    .index("by_provider_and_ref", ["provider", "ref"])
+    .index("by_place_and_provider", ["placeId", "provider"])
+    .index("by_matched_at", ["matchedAt"]),
+
+  placeMatchReviews: defineTable({
+    reason: matchReviewReasonValidator,
+    placeIds: v.array(v.id("places")),
+    provider: v.optional(providerValidator),
+    ref: v.optional(v.string()),
+    name: v.optional(v.string()),
+    city: v.optional(v.string()),
+    searchName: v.optional(v.string()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    field: v.optional(v.string()),
+    status: v.union(
+      v.literal("open"),
+      v.literal("resolved"),
+      v.literal("dismissed"),
+    ),
+    createdAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+  })
+    .index("by_status_and_created_at", ["status", "createdAt"])
+    .index("by_provider_and_ref_and_status", ["provider", "ref", "status"]),
 
   placeRemovals: defineTable({
     userId: v.string(),

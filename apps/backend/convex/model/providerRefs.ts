@@ -1,0 +1,398 @@
+import type { Doc, Id } from "../_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { MatchReviewReason, Provider } from "./placeRefFields";
+
+type Place = Doc<"places">;
+type Ref = Doc<"placeProviderRefs">;
+type MirrorField = "appleId" | "overtureId";
+
+export const MIRROR_FIELDS: Partial<Record<Provider, MirrorField>> = {
+  apple: "appleId",
+  overture: "overtureId",
+};
+
+export const MAX_REVIEW_PLACES = 5;
+export const MAX_MIRROR_HOLDERS = 25;
+export const MAX_REFS_PER_PROVIDER = 50;
+const MAX_REF_LENGTH = 200;
+
+export type Canonical =
+  | { kind: "place"; place: Place }
+  | { kind: "missing" }
+  | { kind: "broken_merge"; row: Place };
+
+export async function canonicalPlace(
+  ctx: QueryCtx,
+  id: Id<"places">,
+): Promise<Canonical> {
+  const row = await ctx.db.get(id);
+  if (row === null) return { kind: "missing" };
+  if (row.mergedInto === undefined) return { kind: "place", place: row };
+  if (row.mergedInto === row._id) return { kind: "broken_merge", row };
+  const target = await ctx.db.get(row.mergedInto);
+  return target === null || target.mergedInto !== undefined
+    ? { kind: "broken_merge", row }
+    : { kind: "place", place: target };
+}
+
+export function mirrorOf(place: Place, provider: Provider): string | undefined {
+  const field = MIRROR_FIELDS[provider];
+  return field === undefined ? undefined : place[field];
+}
+
+export async function mirrorHolders(
+  ctx: QueryCtx,
+  provider: Provider,
+  ref: string,
+): Promise<Place[]> {
+  const field = MIRROR_FIELDS[provider];
+  if (field === undefined) return [];
+  const index = field === "appleId" ? "by_apple_id" : "by_overture_id";
+  return await ctx.db
+    .query("places")
+    .withIndex(index, (q) => q.eq(field, ref))
+    .take(MAX_MIRROR_HOLDERS + 1);
+}
+
+export async function refRows(
+  ctx: QueryCtx,
+  provider: Provider,
+  ref: string,
+): Promise<Ref[]> {
+  return await ctx.db
+    .query("placeProviderRefs")
+    .withIndex("by_provider_and_ref", (q) =>
+      q.eq("provider", provider).eq("ref", ref),
+    )
+    .take(2);
+}
+
+export type Owners = {
+  places: Place[];
+  refs: Ref[];
+  holders: Place[];
+  broken: number;
+  truncated: boolean;
+};
+
+export async function refOwners(
+  ctx: QueryCtx,
+  provider: Provider,
+  ref: string,
+): Promise<Owners> {
+  const refs = await refRows(ctx, provider, ref);
+  const holders = await mirrorHolders(ctx, provider, ref);
+  const places = new Map<Id<"places">, Place>();
+  let broken = 0;
+  for (const id of [
+    ...refs.map((row) => row.placeId),
+    ...holders.map((row) => row._id),
+  ]) {
+    const canonical = await canonicalPlace(ctx, id);
+    if (canonical.kind === "place")
+      places.set(canonical.place._id, canonical.place);
+    else broken++;
+  }
+  return {
+    places: [...places.values()],
+    refs,
+    holders: holders.slice(0, MAX_MIRROR_HOLDERS),
+    broken: broken + (refs.length > 1 ? 1 : 0),
+    truncated: holders.length > MAX_MIRROR_HOLDERS,
+  };
+}
+
+export async function refsOf(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+  provider: Provider,
+): Promise<Ref[]> {
+  return await ctx.db
+    .query("placeProviderRefs")
+    .withIndex("by_place_and_provider", (q) =>
+      q.eq("placeId", placeId).eq("provider", provider),
+    )
+    .take(MAX_REFS_PER_PROVIDER + 1);
+}
+
+export async function placeRefs(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+  provider: Provider,
+): Promise<Ref[]> {
+  const rows = await refsOf(ctx, placeId, provider);
+  if (rows.length > MAX_REFS_PER_PROVIDER)
+    throw new Error("Too many provider references on one place");
+  return rows;
+}
+
+export function activeRef(place: Place, refs: Ref[], provider: Provider) {
+  const active = refs
+    .filter((row) => row.state === "active")
+    .map((row) => row.ref);
+  if (active.length) return active;
+  const mirror = mirrorOf(place, provider);
+  const retired = refs.some((row) => row.ref === mirror);
+  return mirror === undefined || retired ? [] : [mirror];
+}
+
+export type ImportRecord = Pick<
+  Doc<"placeMatchReviews">,
+  "name" | "city" | "searchName" | "lat" | "lng"
+>;
+
+export type ReviewDraft = {
+  reason: MatchReviewReason;
+  provider: Provider;
+  ref: string;
+  placeIds: Id<"places">[];
+  record?: ImportRecord;
+};
+
+export async function openReview(
+  ctx: QueryCtx,
+  provider: Provider,
+  ref: string,
+  reason: MatchReviewReason,
+): Promise<Doc<"placeMatchReviews"> | null> {
+  for await (const row of ctx.db
+    .query("placeMatchReviews")
+    .withIndex("by_provider_and_ref_and_status", (q) =>
+      q.eq("provider", provider).eq("ref", ref).eq("status", "open"),
+    ))
+    if (row.reason === reason) return row;
+  return null;
+}
+
+export async function recordReview(
+  ctx: MutationCtx,
+  draft: ReviewDraft,
+): Promise<Id<"placeMatchReviews">> {
+  const open = await openReview(ctx, draft.provider, draft.ref, draft.reason);
+  if (open) return open._id;
+  return await ctx.db.insert("placeMatchReviews", {
+    reason: draft.reason,
+    placeIds: [...new Set(draft.placeIds)].slice(0, MAX_REVIEW_PLACES),
+    provider: draft.provider,
+    ref: draft.ref,
+    ...draft.record,
+    status: "open",
+    createdAt: Date.now(),
+  });
+}
+
+export function ownersReview(
+  provider: Provider,
+  ref: string,
+  owners: Owners,
+  record?: ImportRecord,
+): ReviewDraft {
+  return {
+    reason:
+      owners.places.length > 1 && owners.broken === 0
+        ? "possible_duplicate"
+        : "provider_conflict",
+    provider,
+    ref,
+    placeIds: owners.places.map((place) => place._id),
+    record,
+  };
+}
+
+export type RefMode = "attach" | "replace" | "retire";
+
+export type RefRequest = {
+  place: Place;
+  provider: Provider;
+  ref: string;
+  mode: RefMode;
+  matchedBy: Ref["matchedBy"];
+  record?: ImportRecord;
+};
+
+type Write =
+  | { kind: "insert"; ref: string; state: Ref["state"] }
+  | { kind: "patch"; id: Id<"placeProviderRefs">; fields: Partial<Ref> };
+
+export type RefPlan =
+  | { kind: "conflict"; review: ReviewDraft }
+  | {
+      kind: "apply";
+      request: RefRequest;
+      existing: Ref | undefined;
+      writes: Write[];
+      mirror: string | undefined;
+      strays: Id<"places">[];
+    };
+
+function validRef(ref: string) {
+  return ref.length > 0 && ref.length <= MAX_REF_LENGTH && ref === ref.trim();
+}
+
+function targetState(
+  request: RefRequest,
+  existing: Ref | undefined,
+  active: string[],
+): Ref["state"] | "conflict" {
+  if (request.mode === "retire") return "retired";
+  if (request.mode === "replace") return "active";
+  const others = active.filter((ref) => ref !== request.ref);
+  if (existing === undefined) return others.length ? "conflict" : "active";
+  const moved = existing.placeId !== request.place._id;
+  return moved && existing.state === "active" && others.length
+    ? "retired"
+    : existing.state;
+}
+
+function conflict(review: ReviewDraft): RefPlan {
+  return { kind: "conflict", review };
+}
+
+async function impliedRetirement(
+  ctx: QueryCtx,
+  request: RefRequest,
+  implied: string,
+): Promise<Write | ReviewDraft> {
+  const owners = await refOwners(ctx, request.provider, implied);
+  const solo =
+    owners.broken === 0 &&
+    !owners.truncated &&
+    owners.places.every((owner) => owner._id === request.place._id);
+  return solo
+    ? { kind: "insert", ref: implied, state: "retired" }
+    : ownersReview(request.provider, implied, owners);
+}
+
+export async function planProviderRef(
+  ctx: QueryCtx,
+  request: RefRequest,
+): Promise<RefPlan> {
+  const { place, provider, ref } = request;
+  if (!validRef(ref)) throw new Error("Invalid provider reference");
+  if (place.mergedInto !== undefined)
+    throw new Error("Provider references belong to a surviving place");
+  const owners = await refOwners(ctx, provider, ref);
+  const others = owners.places.filter((owner) => owner._id !== place._id);
+  if (others.length || owners.broken || owners.truncated)
+    return conflict(
+      ownersReview(
+        provider,
+        ref,
+        { ...owners, places: [place, ...others] },
+        request.record,
+      ),
+    );
+  const existing = owners.refs.at(0);
+  const refs = await placeRefs(ctx, place._id, provider);
+  const active = activeRef(place, refs, provider);
+  const state = targetState(request, existing, active);
+  if (state === "conflict")
+    return conflict({
+      reason: "provider_conflict",
+      provider,
+      ref,
+      placeIds: [place._id],
+      record: request.record,
+    });
+
+  const writes: Write[] = [];
+  if (existing === undefined) writes.push({ kind: "insert", ref, state });
+  else if (existing.state !== state || existing.placeId !== place._id)
+    writes.push({
+      kind: "patch",
+      id: existing._id,
+      fields: { state, placeId: place._id },
+    });
+  if (state === "active") {
+    for (const row of refs)
+      if (row.state === "active" && row.ref !== ref)
+        writes.push({
+          kind: "patch",
+          id: row._id,
+          fields: { state: "retired" },
+        });
+    const implied = active.find(
+      (value) => value !== ref && !refs.some((row) => row.ref === value),
+    );
+    if (implied !== undefined) {
+      const write = await impliedRetirement(ctx, request, implied);
+      if (!("kind" in write)) return conflict(write);
+      writes.push(write);
+    }
+  }
+  const field = MIRROR_FIELDS[provider];
+  return {
+    kind: "apply",
+    request,
+    existing,
+    writes,
+    mirror:
+      field !== undefined && state === "active" && place[field] !== ref
+        ? ref
+        : undefined,
+    strays: owners.holders
+      .filter((holder) => holder._id !== place._id)
+      .map((holder) => holder._id),
+  };
+}
+
+export type RefOutcome =
+  | { kind: "unchanged"; refId: Id<"placeProviderRefs"> }
+  | { kind: "written"; refId: Id<"placeProviderRefs"> }
+  | { kind: "conflict"; reviewId: Id<"placeMatchReviews"> };
+
+export async function applyRefPlan(
+  ctx: MutationCtx,
+  plan: RefPlan,
+): Promise<RefOutcome> {
+  if (plan.kind === "conflict")
+    return { kind: "conflict", reviewId: await recordReview(ctx, plan.review) };
+  const { request, existing, writes, mirror, strays } = plan;
+  const { place, provider, ref, matchedBy } = request;
+  const matchedAt = Date.now();
+  let refId = existing?._id;
+  for (const write of writes) {
+    if (write.kind === "patch") {
+      await ctx.db.patch(write.id, write.fields);
+      continue;
+    }
+    const id = await ctx.db.insert("placeProviderRefs", {
+      placeId: place._id,
+      provider,
+      ref: write.ref,
+      state: write.state,
+      matchedBy,
+      matchedAt,
+    });
+    if (write.ref === ref) refId = id;
+  }
+  const field = MIRROR_FIELDS[provider];
+  if (field !== undefined) {
+    if (mirror !== undefined)
+      await ctx.db.patch(place._id, { [field]: mirror });
+    for (const stray of strays)
+      await ctx.db.patch(stray, { [field]: undefined });
+  }
+  if (refId === undefined)
+    throw new Error("Provider reference was not written");
+  const changed =
+    writes.length > 0 || mirror !== undefined || strays.length > 0;
+  return { kind: changed ? "written" : "unchanged", refId };
+}
+
+export async function setProviderRef(
+  ctx: MutationCtx,
+  request: RefRequest,
+): Promise<RefOutcome> {
+  return await applyRefPlan(ctx, await planProviderRef(ctx, request));
+}
+
+export async function requireProviderRef(
+  ctx: MutationCtx,
+  request: RefRequest,
+): Promise<Id<"placeProviderRefs">> {
+  const outcome = await setProviderRef(ctx, request);
+  if (outcome.kind === "conflict")
+    throw new Error("Conflicting catalog place identifiers");
+  return outcome.refId;
+}

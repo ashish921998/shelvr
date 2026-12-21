@@ -216,6 +216,45 @@ describe("saveVenuePreview.preview", () => {
     expect(reports[0].pages).toBeGreaterThan(reports[3].pages);
   });
 
+  it("gives the same answer after the provider reference backfill, which leaves every save alone", async () => {
+    const backend = newConvexTest();
+    await seed(backend);
+    await backend.run(async (ctx) => {
+      for (const name of ["Pastéis A", "Pastéis B"])
+        await ctx.db.insert("places", {
+          name,
+          city: "Lisbon",
+          lat: 38.6975,
+          lng: -9.2033,
+          appleId: "apple-pasteis",
+          status: "catalog",
+          addedAt: 0,
+        });
+      await ctx.db.insert("places", {
+        name: "Ramiro",
+        city: "Lisbon",
+        lat: 38.7206,
+        lng: -9.1356,
+        overtureId: "overture-ramiro",
+        status: "catalog",
+        addedAt: 0,
+      });
+    });
+    const before = await backend.action(internal.saveVenuePreview.preview, {});
+    const saves = await snapshot(backend);
+    await backend.mutation(internal.placeRefs.backfillPage, { cursor: null });
+    const after = await snapshot(backend);
+    expect(after.items).toEqual(saves.items);
+    expect(after.savePlaces).toEqual(saves.savePlaces);
+    expect(after.places).toEqual(saves.places);
+    expect(
+      await backend.run((ctx) => ctx.db.query("placeProviderRefs").collect()),
+    ).toHaveLength(2);
+    expect(
+      withoutPages(await backend.action(internal.saveVenuePreview.preview, {})),
+    ).toEqual(withoutPages(before));
+  });
+
   it("stops at its page budget and says the answer is partial", async () => {
     const backend = newConvexTest();
     await seed(backend);

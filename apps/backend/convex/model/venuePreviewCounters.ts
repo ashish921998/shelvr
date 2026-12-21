@@ -1,8 +1,14 @@
 import { v, type VFloat64 } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
+import {
+  type Readiness,
+  type ReadinessReport,
+  readinessOf,
+  type Severity,
+} from "./counterReadiness";
 import type { AmbiguityReason, ExclusionReason } from "./saveVenues";
 
-export type Severity = "blocks" | "investigate" | "info";
+export { readinessValidator, type Severity } from "./counterReadiness";
 
 function family<P extends string, K extends string>(
   prefix: P,
@@ -139,42 +145,8 @@ export function addCounts<S extends Section>(
     total[name] += part[name];
 }
 
-export const readinessValidator = v.object({
-  ready: v.boolean(),
-  blocking: v.array(v.string()),
-  missing: v.array(v.string()),
-  investigate: v.array(v.string()),
-});
-
-export type Readiness = typeof readinessValidator.type;
-
-export type ReadinessInput = { scanComplete: boolean } & Record<
-  Section,
-  Readonly<Partial<Record<string, number>>>
->;
+export type ReadinessInput = ReadinessReport<typeof COUNTERS>;
 
 export function evaluateReadiness(report: ReadinessInput): Readiness {
-  const counters = (Object.keys(COUNTERS) as Section[]).flatMap((section) =>
-    Object.entries(COUNTERS[section]).map(([name, severity]) => ({
-      name: `${section}.${name}`,
-      severity,
-      value: report[section][name],
-    })),
-  );
-  const required = counters.filter(({ severity }) => severity !== "info");
-  const missing = required.filter(
-    ({ value }) => typeof value !== "number" || !Number.isFinite(value),
-  );
-  const fired = (severity: Severity) =>
-    required
-      .filter((counter) => counter.severity === severity)
-      .filter(({ value }) => typeof value === "number" && value !== 0)
-      .map(({ name }) => name);
-  const blocking = fired("blocks");
-  return {
-    ready: report.scanComplete && blocking.length === 0 && missing.length === 0,
-    blocking,
-    missing: missing.map(({ name }) => name),
-    investigate: fired("investigate"),
-  };
+  return readinessOf(COUNTERS, report);
 }

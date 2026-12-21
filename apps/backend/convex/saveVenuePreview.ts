@@ -30,6 +30,8 @@ import {
   paging,
   projectionRows,
   saveRemovals,
+  type Scan,
+  scan,
 } from "./model/venuePreviewReads";
 import {
   appleIdValidator,
@@ -149,34 +151,6 @@ export const previewProjectionPage = internalQuery({
     return { kind: "page" as const, counts, isDone, continueCursor };
   },
 });
-
-type Scan = { pages: number; maxPages: number; complete: boolean };
-
-async function scan<P extends { isDone: boolean; continueCursor: string }>(
-  state: Scan,
-  pageSize: number,
-  read: (
-    cursor: string | null,
-    pageSize: number,
-  ) => Promise<(P & { kind: "page" }) | typeof OVER_BUDGET>,
-  fold: (page: P) => void,
-): Promise<void> {
-  let cursor: string | null = null;
-  let size = pageSize;
-  while (state.pages < state.maxPages) {
-    const page = await read(cursor, size);
-    state.pages++;
-    if (page.kind === "overBudget") {
-      if (size === 1) break;
-      size = Math.ceil(size / 2);
-      continue;
-    }
-    fold(page);
-    if (page.isDone) return;
-    cursor = page.continueCursor;
-  }
-  state.complete = false;
-}
 
 const reportValidator = v.object({
   scanComplete: v.boolean(),

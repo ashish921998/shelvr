@@ -88,6 +88,14 @@ async function rows(t: ReturnType<typeof newConvexTest>) {
   return await t.run((ctx) => ctx.db.query("places").collect());
 }
 
+async function refs(t: ReturnType<typeof newConvexTest>) {
+  return await t.run((ctx) => ctx.db.query("placeProviderRefs").collect());
+}
+
+async function reviews(t: ReturnType<typeof newConvexTest>) {
+  return await t.run((ctx) => ctx.db.query("placeMatchReviews").collect());
+}
+
 describe("places:store", () => {
   it("inserts live rows and dedupes by appleId within and across calls", async () => {
     const t = newConvexTest();
@@ -95,12 +103,12 @@ describe("places:store", () => {
       city: "Lisbon",
       places: [cafe("A"), cafe("A"), cafe("B")],
     });
-    expect(first).toEqual({ added: 2, existing: 1 });
+    expect(first).toEqual({ added: 2, existing: 1, conflicts: 0 });
     const again = await t.mutation(internal.places.store, {
       city: "Lisbon",
       places: [cafe("A"), cafe("B")],
     });
-    expect(again).toEqual({ added: 0, existing: 2 });
+    expect(again).toEqual({ added: 0, existing: 2, conflicts: 0 });
     expect(await rows(t)).toMatchObject([
       { appleId: "A", status: "live", city: "Lisbon" },
       { appleId: "B", status: "live" },
@@ -479,11 +487,57 @@ describe("places:storeCatalog", () => {
             catalogCafe("overture-b", "Another Café"),
           ],
         }),
-      ).resolves.toEqual({ added: 1, existing: 1 });
-      expect(await rows(base)).toMatchObject([
-        { ...curated, overtureId: venue.overtureId },
-        { overtureId: "overture-b", status: "catalog" },
-      ]);
+      ).resolves.toEqual({ added: 1, existing: 1, conflicts: 0 });
+      const after = await rows(base);
+      const merged = after.find((row) => row.mergedInto !== undefined);
+      expect(after).toHaveLength(3);
+      expect(after).toEqual(
+        expect.arrayContaining([
+          { ...curated, overtureId: venue.overtureId },
+          expect.objectContaining({
+            name: venue.name,
+            status: "hidden",
+            mergedInto: curated?._id,
+          }),
+          expect.objectContaining({
+            overtureId: "overture-b",
+            status: "catalog",
+          }),
+        ]),
+      );
+      expect(merged).not.toHaveProperty("overtureId");
+      const owned = (await refs(base)).map(
+        ({ placeId, provider, ref, state }) => ({
+          placeId,
+          provider,
+          ref,
+          state,
+        }),
+      );
+      const other = after.find((row) => row.overtureId === "overture-b");
+      expect(owned).toHaveLength(3);
+      expect(owned).toEqual(
+        expect.arrayContaining([
+          {
+            placeId: curated?._id,
+            provider: "apple",
+            ref: "curated",
+            state: "active",
+          },
+          {
+            placeId: curated?._id,
+            provider: "overture",
+            ref: "overture-a",
+            state: "active",
+          },
+          {
+            placeId: other?._id,
+            provider: "overture",
+            ref: "overture-b",
+            state: "active",
+          },
+        ]),
+      );
       expect(
         await user.query(api.places.searchCatalog, { text: "Verified" }),
       ).toMatchObject([{ _id: curated?._id, ...PORTO, kinds: ["dessert"] }]);
@@ -515,7 +569,7 @@ describe("places:storeCatalog", () => {
       base.mutation(internal.places.storeCatalog, {
         places: [refreshed],
       }),
-    ).resolves.toEqual({ added: 0, existing: 1 });
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await rows(base)).toEqual([
       { ...before, ...refreshed, searchName: "cedar bakery" },
     ]);
@@ -543,10 +597,10 @@ describe("places:storeCatalog", () => {
     const places = [{ ...catalogCafe("overture-a"), appleId: "curated" }];
     await expect(
       base.mutation(internal.places.storeCatalog, { places }),
-    ).resolves.toEqual({ added: 0, existing: 1 });
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     await expect(
       base.mutation(internal.places.storeCatalog, { places }),
-    ).resolves.toEqual({ added: 0, existing: 1 });
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await rows(base)).toEqual([
       { ...curated, overtureId: "overture-a" },
     ]);
@@ -560,7 +614,7 @@ describe("places:storeCatalog", () => {
       base.mutation(internal.places.storeCatalog, {
         places: [place, { ...place, appleId: "apple-a" }],
       }),
-    ).resolves.toEqual({ added: 1, existing: 1 });
+    ).resolves.toEqual({ added: 1, existing: 1, conflicts: 0 });
     const [catalog] = await rows(base);
     expect(catalog).toMatchObject({
       overtureId: "overture-a",
@@ -618,18 +672,37 @@ describe("places:storeCatalog", () => {
     },
   );
 
-  it("rejects conflicting identities without applying any of the batch", async () => {
+  it("records a conflicting identity for review, changes neither venue and stores the rest of the batch", async () => {
     const t = newConvexTest();
     const a = { ...catalogCafe("overture-a"), appleId: "apple-a" };
     const b = { ...catalogCafe("overture-b"), appleId: "apple-b" };
     await t.mutation(internal.places.storeCatalog, { places: [a, b] });
     const existing = await rows(t);
+    const existingRefs = await refs(t);
+    const batch = {
+      places: [catalogCafe("overture-c"), { ...a, appleId: "apple-b" }],
+    };
     await expect(
-      t.mutation(internal.places.storeCatalog, {
-        places: [catalogCafe("overture-c"), { ...a, appleId: "apple-b" }],
-      }),
-    ).rejects.toThrow("Conflicting catalog place identifiers");
-    expect(await rows(t)).toEqual(existing);
+      t.mutation(internal.places.storeCatalog, batch),
+    ).resolves.toEqual({ added: 1, existing: 0, conflicts: 1 });
+    await expect(
+      t.mutation(internal.places.storeCatalog, batch),
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 1 });
+    const after = await rows(t);
+    expect(after.slice(0, 2)).toEqual(existing);
+    expect(after[2]).toMatchObject({ overtureId: "overture-c" });
+    expect((await refs(t)).slice(0, 4)).toEqual(existingRefs);
+    expect(await reviews(t)).toMatchObject([
+      {
+        reason: "provider_conflict",
+        provider: "overture",
+        ref: "overture-a",
+        placeIds: [existing[1]._id, existing[0]._id],
+        name: a.name,
+        city: a.city,
+        status: "open",
+      },
+    ]);
   });
 
   it("rejects an oversized batch or malformed rows", async () => {
@@ -1112,12 +1185,14 @@ describe("places:addByName", () => {
     expect(first).toEqual({
       added: 1,
       existing: 0,
+      conflicts: 0,
       missed: ["Far Cafe", "Nowhere"],
     });
     const second = await t.action(internal.places.addByName, args);
     expect(second).toEqual({
       added: 0,
       existing: 1,
+      conflicts: 0,
       missed: ["Far Cafe", "Nowhere"],
     });
     expect(await rows(t)).toMatchObject([
@@ -1144,7 +1219,12 @@ describe("places:addByName", () => {
       city: "Lisbon",
       names: ["Pastl Cafe", "  ", " Time Out Market "],
     });
-    expect(report).toEqual({ added: 1, existing: 0, missed: ["Pastl Cafe"] });
+    expect(report).toEqual({
+      added: 1,
+      existing: 0,
+      conflicts: 0,
+      missed: ["Pastl Cafe"],
+    });
     expect(await rows(t)).toMatchObject([
       { name: "Time Out Market", appleId: "ID-Time Out Market Lisboa" },
     ]);
@@ -1209,6 +1289,7 @@ describe("places:importGoogleMapsList", () => {
     expect(report).toEqual({
       added: 1,
       existing: 0,
+      conflicts: 0,
       missed: ["Unknown", "No point", "Drifted", "Renamed"],
     });
     expect(await rows(t)).toMatchObject([
