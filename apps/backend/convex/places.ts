@@ -345,9 +345,9 @@ async function reconcileVerifiedPair(
   )
     return await refusePair(ctx, [curated, catalog], overtureId, record);
   const moving = await heldRefs(ctx, catalog);
+  const pair = [curated._id, catalog._id];
   for (const { provider, ref } of moving) {
     const owners = await refOwners(ctx, provider, ref);
-    const pair = [curated._id, catalog._id];
     if (
       owners.broken ||
       owners.truncated ||
@@ -391,8 +391,9 @@ async function insertCatalogPlace(
     ["apple", appleId],
   ];
   for (const [provider, ref] of refs) {
+    if (ref === undefined) continue;
     const row = await ctx.db.get(id);
-    if (row === null || ref === undefined) continue;
+    if (row === null) continue;
     await requireProviderRef(ctx, {
       place: row,
       provider,
