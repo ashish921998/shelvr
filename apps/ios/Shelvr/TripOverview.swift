@@ -149,12 +149,12 @@ struct TripPeopleSlot<Fallback: View>: View {
           HStack(spacing: -overlap) {
             ForEach(Array(people.faces.enumerated()), id: \.offset) { index, person in avatar(person, index) }
           }
+          .accessibilityHidden(true)
         }
         .buttonStyle(HomeChromePressStyle())
-        .padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(copy("sharedLists.people"))
         .accessibilityValue(names(detail))
+        .padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
       }
       if canInvite { plus(detail) }
     }
@@ -192,6 +192,7 @@ struct TripPeopleSlot<Fallback: View>: View {
 
   private func circle(_ fill: Color, @ViewBuilder content: () -> some View) -> some View {
     content()
+      .dynamicTypeSize(...DynamicTypeSize.xxLarge)
       .frame(width: diameter, height: diameter)
       .background(fill, in: Circle())
       .overlay { Circle().strokeBorder(palette.background, lineWidth: 2) }
