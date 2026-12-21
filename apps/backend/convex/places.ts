@@ -138,7 +138,10 @@ const unlinkedOvertureVenue = (row: Doc<"places">) =>
 
 function soleNearbyPeer(row: Doc<"places">, peers: Doc<"places">[]) {
   const nearby = peers.filter(
-    (peer) => peer._id !== row._id && sameNearbyVenue(peer, row),
+    (peer) =>
+      peer._id !== row._id &&
+      peer.mergedInto === undefined &&
+      sameNearbyVenue(peer, row),
   );
   return nearby.length === 1 ? nearby[0] : null;
 }

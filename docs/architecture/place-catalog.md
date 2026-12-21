@@ -2471,7 +2471,8 @@ Order: deploy the Phase 2B backend through the normal pipeline, then from `apps/
 1. Dry run. It writes nothing and returns `{scanComplete, pages, counts}`:
    `pnpm exec convex run --prod placeRefs:dryRun '{}'`
 2. Stop if `scanComplete` is false (raise `maxPages`) or `brokenOwners` or `conflicts` is not
-   zero: those need an editor, not a backfill. Otherwise `refsActive + refsRetired` is the number
+   zero: those need an editor, not a backfill. `invalidIds` counts mirrors that are empty, padded
+   with spaces or over 200 characters; they never get a ref, and an editor corrects them. Otherwise `refsActive + refsRetired` is the number
    of refs the backfill will write and `reviewsNew` the number of reviews.
 3. Audit before, to keep the starting numbers:
    `pnpm exec convex run --prod placeRefs:audit '{}'`. `readiness.ready` is false here, with
@@ -2499,4 +2500,8 @@ read-only query on the dashboard finds the rows.
 stopping the job is enough. Do not revert the schema: once a row exists, both tables must stay
 declared (see "A table field is a one-way door" in `CLAUDE.md`). To back the code out, revert the
 writers to the mirror-only versions and keep `placeProviderRefs` and `placeMatchReviews` in
-`schema.ts`; delete their rows in the dashboard only if they must go, then drop the declarations.
+`schema.ts`; delete their rows in the dashboard only if they must go, then drop the declarations. The old
+`reconcileVerifiedPair` deletes the catalog row of a pair, so a mirror-only revert can leave refs
+on a deleted place. Before rolling forward again, run the audit and delete every ref row it counts
+in `refs.orphanRefs`: an import of such an id otherwise becomes a `provider_conflict` review, and
+the audit stays not ready.

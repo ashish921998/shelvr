@@ -371,6 +371,35 @@ describe("canonical resolution", () => {
     ]);
   });
 
+  it("still folds a new Apple and Overture pair beside a merged Overture row", async () => {
+    const t = newConvexTest();
+    const userId = await t.run((ctx) => ctx.db.insert("users", {}));
+    const user = t.withIdentity({ subject: `${userId}|session-1` });
+    const curated = await insertPlace(t, "Juniper Cafe", {
+      appleId: "apple_old",
+      overtureId: "o_old",
+    });
+    await insertPlace(t, "Juniper", {
+      status: "hidden",
+      source: "overture",
+      searchName: "juniper",
+      mergedInto: curated,
+    });
+    await t.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [{ name: "Juniper", ...LISBON, appleId: "apple_new" }],
+    });
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...catalog("o_new", undefined, "Juniper"), ...LISBON }],
+    });
+    const results = await user.query(api.places.searchCatalog, {
+      text: "Juniper",
+    });
+    expect(
+      results.filter((row) => row.name === "Juniper").map((row) => row.appleId),
+    ).toEqual(["apple_new"]);
+  });
+
   it("never shows a merged row in search or Discover, even when it is left live", async () => {
     const t = newConvexTest();
     const userId = await t.run((ctx) => ctx.db.insert("users", {}));
@@ -753,6 +782,31 @@ describe("placeRefs backfill", () => {
     expect((await t.action(internal.placeRefs.audit, {})).readiness.ready).toBe(
       true,
     );
+  });
+
+  it("counts a malformed legacy id for a look instead of stopping, and still finishes", async () => {
+    const t = newConvexTest();
+    await insertPlace(t, "Padded", { appleId: " apple_1" });
+    await insertPlace(t, "Fine", { appleId: "apple_2" });
+    expect(
+      (await t.action(internal.placeRefs.dryRun, {})).counts,
+    ).toMatchObject({
+      invalidIds: 1,
+      refsActive: 1,
+    });
+    await backfill(t);
+    expect(brief((await snapshot(t)).refs).map((ref) => ref.ref)).toEqual([
+      "apple_2",
+    ]);
+    const report = await t.action(internal.placeRefs.audit, {});
+    expect(report.places).toMatchObject({
+      invalidIds: 1,
+      uniqueIdsWithoutRef: 0,
+    });
+    expect(report.readiness).toMatchObject({
+      ready: true,
+      investigate: ["places.invalidIds"],
+    });
   });
 
   it("rejects a page budget that is not a positive integer", async () => {

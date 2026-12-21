@@ -12,6 +12,7 @@ import {
   type RefPlan,
   type ReviewDraft,
   refOwners,
+  validRef,
 } from "./providerRefs";
 
 const MIRRORED: readonly Provider[] = ["apple", "overture"];
@@ -27,6 +28,7 @@ export const BACKFILL_COUNTERS = {
   reviewsNew: "info",
   reviewsExisting: "info",
   brokenOwners: "investigate",
+  invalidIds: "investigate",
   conflicts: "investigate",
 } as const;
 
@@ -46,6 +48,7 @@ async function decide(
   const owners = await refOwners(ctx, provider, ref);
   if (owners.holders.at(0)?._id !== row._id)
     return { kind: "count", counter: "laterHolders" };
+  if (!validRef(ref)) return { kind: "count", counter: "invalidIds" };
   if (owners.broken) return { kind: "count", counter: "brokenOwners" };
   if (owners.places.length > 1 || owners.truncated) {
     const open = await openReview(ctx, provider, ref, "possible_duplicate");

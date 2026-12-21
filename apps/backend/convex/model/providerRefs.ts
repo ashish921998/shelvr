@@ -225,7 +225,7 @@ export type RefPlan =
       strays: Id<"places">[];
     };
 
-function validRef(ref: string) {
+export function validRef(ref: string) {
   return ref.length > 0 && ref.length <= MAX_REF_LENGTH && ref === ref.trim();
 }
 

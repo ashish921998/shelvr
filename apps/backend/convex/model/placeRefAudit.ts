@@ -16,6 +16,7 @@ import {
   refOwners,
   refRows,
   refsOf,
+  validRef,
 } from "./providerRefs";
 
 const REASONS: Record<MatchReviewReason, Severity> = {
@@ -41,6 +42,7 @@ const PLACE_COUNTERS = {
   appleIds: "info",
   overtureIds: "info",
   uniqueIdsWithoutRef: "blocks",
+  invalidIds: "investigate",
   sharedIds: "info",
   sharedIdOwners: "info",
   sharedIdsWithoutReview: "blocks",
@@ -121,6 +123,7 @@ async function auditSharedId(
 ) {
   const owners = await refOwners(ctx, provider, ref);
   if (owners.holders.at(0)?._id !== row._id) return;
+  if (!validRef(ref)) return void counts.invalidIds++;
   if (owners.broken) return void counts.brokenIdOwners++;
   if (owners.places.length > 1 || owners.truncated) {
     counts.sharedIds++;
