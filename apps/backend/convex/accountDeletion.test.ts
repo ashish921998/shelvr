@@ -31,6 +31,10 @@ const UNOWNED_TABLES: Record<string, string> = {
     "a cache shared by every account of one public photo per city name, with no reference to an account or a save",
   places:
     "the hand-filled Map places, ours alone: no owner key, no user content, nothing of a person",
+  cities:
+    "Shelvr's own city identities, seeded by hand from public data: no owner key, nothing of a person",
+  cityNames:
+    "public spellings of those cities, seeded by hand: no owner key, nothing of a person",
   waitlistSignups:
     "the marketing waitlist, keyed by email and consented to apart from any account",
   authVerifiers:

@@ -23,7 +23,7 @@ import {
   storedPlaceValidator,
   type StoredPlace,
 } from "./model/placeImport";
-import { placeKinds } from "./model/placeKinds";
+import { PLACE_FEATURES, placeKinds } from "./model/placeKinds";
 import { distanceKm } from "./model/trip";
 
 const MAX_SOURCES = 3;
@@ -56,8 +56,14 @@ const catalogPlaceValidator = mapPlaceValidator.omit("appleId").extend({
   source: v.optional(v.literal("overture")),
 });
 
+type PlaceFeature = (typeof PLACE_FEATURES)[number];
+
+const isPlaceFeature = (feature: string): feature is PlaceFeature =>
+  (PLACE_FEATURES as readonly string[]).includes(feature);
+
 const placeCard = (row: Doc<"places">) => {
   const category = row.kind ? undefined : row.category;
+  const features = row.features?.filter(isPlaceFeature);
   return {
     _id: row._id,
     name: row.name,
@@ -67,7 +73,7 @@ const placeCard = (row: Doc<"places">) => {
     ...(category ? { category } : {}),
     ...(row.cuisine ? { cuisine: row.cuisine } : {}),
     kinds: row.kind ? [row.kind] : placeKinds(category, [], row.cuisine),
-    ...(row.features ? { features: row.features } : {}),
+    ...(features?.length ? { features } : {}),
   };
 };
 
