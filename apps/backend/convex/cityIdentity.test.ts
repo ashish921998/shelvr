@@ -189,7 +189,7 @@ describe("cityIdentity:resolve", () => {
           .collect()
       ).map((row) => row.folded),
     );
-    expect(folded).toEqual(["saopaulo", "saopaulo"]);
+    expect(folded).toEqual(["saopaulo"]);
     for (const name of ["São Paulo", "Sao Paulo"])
       expect(
         await resolve(t, { name, countryCode: "BR", region: "SP" }),
@@ -398,6 +398,86 @@ describe("cityIdentity:seedCity", () => {
     });
   });
 
+  it.each([
+    [
+      "region name, then region code",
+      { region: "Oregon" },
+      { region: "Oregon", regionCode: "US-OR" },
+    ],
+    [
+      "region code, then region name",
+      { regionCode: "US-OR" },
+      { region: "Oregon" },
+    ],
+  ])("finds the same city when a rerun adds a %s", async (_, first, second) => {
+    const t = newConvexTest();
+    const { region: _r, regionCode: _c, slug: _s, ...bare } = OREGON;
+    const a = await seed(t, { ...bare, ...first });
+    const b = await seed(t, { ...bare, ...second });
+    expect(b).toMatchObject({ cityId: a.cityId, created: false });
+    expect((await counts(t)).cities).toBe(1);
+    expect(
+      await resolve(t, {
+        name: "Portland",
+        countryCode: "US",
+        point: { lat: 45.52, lng: -122.68 },
+      }),
+    ).toEqual({ cityId: a.cityId });
+  });
+
+  it("stores one row per spelling, however many languages share it", async () => {
+    const t = newConvexTest();
+    const { cityId } = await seed(t, PARIS_FR);
+    for (const locale of ["fr", "de", "es", "it", "nl", "pt", "sv", "da"])
+      await t.mutation(internal.cityIdentity.addCityName, {
+        cityId,
+        name: "Paris",
+        locale,
+      });
+    expect((await counts(t)).names).toBe(1);
+    expect((await seed(t, PARIS_FR)).created).toBe(false);
+  });
+
+  it("refuses to add a city when the name already has too many holders", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      for (let i = 0; i <= MAX_CITY_NAME_ROWS; i++) {
+        const cityId = await ctx.db.insert("cities", {
+          name: "Springfield",
+          countryCode: "US",
+          lat: 39.8,
+          lng: -89.6,
+          timezone: "America/Chicago",
+          addedAt: 1,
+        });
+        await ctx.db.insert("cityNames", {
+          cityId,
+          name: "Springfield",
+          folded: "springfield",
+          countryCode: "US",
+        });
+      }
+    });
+    await expect(
+      seed(t, {
+        name: "Springfield",
+        countryCode: "US",
+        lat: 39.8,
+        lng: -89.6,
+        timezone: "America/Chicago",
+      }),
+    ).rejects.toThrow(/more than one city/);
+  });
+
+  it("refuses a keyed seed far from the city its key names", async () => {
+    const t = newConvexTest();
+    await seed(t, OREGON);
+    await expect(
+      seed(t, { ...MAINE, name: "Bangor", slug: "portland-oregon" }),
+    ).rejects.toThrow(/different city/);
+    expect((await counts(t)).names).toBe(1);
+  });
+
   it("seeds Portland, Maine beside Portland, Oregon", async () => {
     const t = newConvexTest();
     await seed(t, OREGON);
@@ -450,11 +530,18 @@ describe("cityIdentity:addCityName", () => {
     const add = () =>
       t.mutation(internal.cityIdentity.addCityName, {
         cityId,
-        name: "Tōkyō",
-        locale: "ja-Latn",
+        name: "Tokio",
+        locale: "es",
       });
     expect(await add()).toEqual({ added: true });
     expect(await add()).toEqual({ added: false });
+    expect(
+      await t.mutation(internal.cityIdentity.addCityName, {
+        cityId,
+        name: "Tōkyō",
+        locale: "ja-Latn",
+      }),
+    ).toEqual({ added: false });
     expect(
       await resolve(t, {
         name: "Tokyo",

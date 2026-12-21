@@ -5,9 +5,14 @@ import {
   internalQuery,
   type MutationCtx,
 } from "./_generated/server";
-import { isCountryCode, resolveCity } from "./model/cityResolution";
+import {
+  CITY_CONFIRM_KM,
+  isCountryCode,
+  resolveCity,
+} from "./model/cityResolution";
 import { logEvent } from "./model/log";
 import { placeKey } from "./model/plan";
+import { distanceKm } from "./model/trip";
 
 const MAX_NAME_LENGTH = 100;
 const MAX_NAMES_PER_SEED = 20;
@@ -102,37 +107,39 @@ async function cityByKey(
   return byWikidata ?? bySlug;
 }
 
+async function cityByName(ctx: MutationCtx, seed: SeedCity) {
+  const found = await resolveCity(ctx, {
+    name: seed.name,
+    countryCode: seed.countryCode,
+    point: { lat: seed.lat, lng: seed.lng },
+  });
+  if (found.cityId !== null) return await ctx.db.get(found.cityId);
+  if (found.reason === "ambiguous" || found.reason === "too_many_names")
+    throw new Error(
+      "Seed matches more than one city; pass its wikidataId or slug",
+    );
+  return null;
+}
+
+const disagree = (a: string | undefined, b: string | undefined) =>
+  Boolean(a && b && a !== b);
+
 async function sameCity(ctx: MutationCtx, seed: SeedCity) {
   const keyed = await cityByKey(ctx, seed);
-  const city =
-    keyed ??
-    (await resolvedCity(ctx, {
-      name: seed.name,
-      countryCode: seed.countryCode,
-      region: seed.regionCode ?? seed.region,
-      point: { lat: seed.lat, lng: seed.lng },
-    }));
+  const city = keyed ?? (await cityByName(ctx, seed));
   if (!city) return null;
   const conflicts = [
     city.countryCode !== seed.countryCode,
     city.mergedInto !== undefined,
+    distanceKm(city, seed) > CITY_CONFIRM_KM,
     !keyed && placeKey(city.name) !== placeKey(seed.name),
-    Boolean(seed.slug && city.slug && city.slug !== seed.slug),
-    Boolean(
-      seed.wikidataId && city.wikidataId && city.wikidataId !== seed.wikidataId,
-    ),
+    disagree(city.regionCode, seed.regionCode),
+    disagree(city.slug, seed.slug),
+    disagree(city.wikidataId, seed.wikidataId),
   ];
   if (conflicts.includes(true))
     throw new Error("A different city already holds this identity");
   return city;
-}
-
-async function resolvedCity(
-  ctx: MutationCtx,
-  evidence: Parameters<typeof resolveCity>[1],
-) {
-  const found = await resolveCity(ctx, evidence);
-  return found.cityId ? await ctx.db.get(found.cityId) : null;
 }
 
 async function addNames(
@@ -144,12 +151,10 @@ async function addNames(
     .query("cityNames")
     .withIndex("by_city_id", (q) => q.eq("cityId", city._id))
     .take(MAX_NAMES_PER_CITY + 1);
-  const seen = new Set(
-    stored.map((row) => JSON.stringify([row.name, row.locale ?? null])),
-  );
+  const seen = new Set(stored.map((row) => row.folded));
   let added = 0;
   for (const { name, locale } of names) {
-    const key = JSON.stringify([name, locale ?? null]);
+    const key = placeKey(name);
     if (seen.has(key)) continue;
     if (seen.size >= MAX_NAMES_PER_CITY)
       throw new Error("City has too many names");
