@@ -990,6 +990,56 @@ describe("retired ids in a catalog import", () => {
     expect(owner?.name).toBe("Juniper");
   });
 
+  it("retired Overture replay cannot attach an unclaimed Apple ID", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, { places: [c] });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (!place) throw Error();
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "overture",
+        ref: "o2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+    });
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, appleId: "newApple" }],
+    });
+    expect(
+      (await t.run((ctx) => ctx.db.query("places").first()))?.appleId,
+    ).toBeUndefined();
+  });
+
+  it("a retired Apple ID cannot promote a catalog venue and move it", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, appleId: "a1" }],
+    });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (!place) throw Error();
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "apple",
+        ref: "a2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+    });
+    await t.mutation(internal.places.store, {
+      city: "Porto",
+      places: [{ name: "Other", lat: 41, lng: -8, appleId: "a1" }],
+    });
+    expect(await t.run((ctx) => ctx.db.query("places").first())).toMatchObject({
+      name: "Juniper",
+      city: "Lisbon",
+      status: "catalog",
+      appleId: "a2",
+    });
+  });
+
   it("keeps both venues and records the retired Overture id for review", async () => {
     const t = newConvexTest();
     await t.mutation(internal.places.storeCatalog, { places: [c] });

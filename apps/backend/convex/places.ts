@@ -30,15 +30,15 @@ import {
   MAX_REFS_PER_PROVIDER,
   type ImportRecord,
   mirrorOf,
-  type Ownership,
   ownership,
-  activeRef,
+  isCurrent,
   placeRefs,
+  type ImportId,
   planProviderRef,
   recordReview,
   type RefPlan,
   requireProviderRef,
-  reviewOf,
+  resolveImport,
   setProviderRef,
 } from "./model/providerRefs";
 import { distanceKm } from "./model/trip";
@@ -286,9 +286,6 @@ function validateCatalogImport(place: CatalogImport) {
   }
 }
 
-const ownerOf = (own: Ownership) =>
-  own.kind === "owned" ? own.place : undefined;
-
 const importRecord = (place: {
   name: string;
   city: string;
@@ -318,16 +315,6 @@ async function refusePair(
     record,
   });
   return "conflict";
-}
-
-async function isCurrent(
-  ctx: MutationCtx,
-  place: Doc<"places">,
-  provider: Provider,
-  ref: string,
-) {
-  const refs = await placeRefs(ctx, place._id, provider);
-  return activeRef(place, refs, provider).includes(ref);
 }
 
 async function heldRefs(
@@ -532,44 +519,25 @@ async function storeCatalogPlace(
   validateCatalogImport(place);
   const { overtureId, appleId } = place;
   const record = importRecord(place);
-  const byOverture = await ownership(ctx, "overture", overtureId);
-  const byApple =
-    appleId === undefined ? null : await ownership(ctx, "apple", appleId);
-  for (const [provider, ref, own] of [
-    ["overture", overtureId, byOverture],
-    ["apple", appleId, byApple],
-  ] as const) {
-    if (own === null || ref === undefined) continue;
-    if (own.kind !== "shared" && own.kind !== "broken") continue;
-    await recordReview(ctx, reviewOf(provider, ref, own, record));
+  const ids: ImportId[] = [{ provider: "overture", ref: overtureId }];
+  if (appleId !== undefined) ids.push({ provider: "apple", ref: appleId });
+  const target = await resolveImport(ctx, ids, record);
+  if (target.kind === "conflict") {
+    await recordReview(ctx, target.review);
     return "conflict";
   }
-  const curated = byApple === null ? undefined : ownerOf(byApple);
-  const catalog = ownerOf(byOverture);
-  if (appleId && curated && catalog && curated._id !== catalog._id) {
-    for (const [provider, ref, owner] of [
-      ["overture", overtureId, catalog],
-      ["apple", appleId, curated],
-    ] as const)
-      if (!(await isCurrent(ctx, owner, provider, ref)))
-        return await refusePair(
-          ctx,
-          [curated, catalog],
-          { provider, ref },
-          record,
-        );
-    return await reconcileVerifiedPair(
-      ctx,
-      curated,
-      catalog,
-      { overtureId, appleId },
-      record,
-    );
-  }
-  const row = catalog ?? curated;
-  return row
-    ? await refreshCatalogPlace(ctx, row, place, record)
-    : await insertCatalogPlace(ctx, place);
+  if (target.kind === "insert") return await insertCatalogPlace(ctx, place);
+  if (target.kind === "write")
+    return await refreshCatalogPlace(ctx, target.place, place, record);
+  if (target.kind !== "pair" || appleId === undefined) return "existing";
+  const [catalog, curated] = target.places;
+  return await reconcileVerifiedPair(
+    ctx,
+    curated,
+    catalog,
+    { overtureId, appleId },
+    record,
+  );
 }
 
 const storeReportValidator = v.object({
@@ -662,16 +630,21 @@ async function storePlace(
   url: string | undefined,
 ): Promise<Stored> {
   const record = importRecord({ ...place, city });
-  const own = await ownership(ctx, "apple", place.appleId);
-  if (own.kind === "shared" || own.kind === "broken") {
-    await recordReview(ctx, reviewOf("apple", place.appleId, own, record));
+  const target = await resolveImport(
+    ctx,
+    [{ provider: "apple", ref: place.appleId }],
+    record,
+  );
+  if (target.kind === "conflict") {
+    await recordReview(ctx, target.review);
     return "conflict";
   }
-  const row = ownerOf(own);
-  if (row === undefined) {
+  if (target.kind === "insert") {
     await insertLivePlace(ctx, place, city, url);
     return "added";
   }
+  if (target.kind !== "write") return "existing";
+  const row = target.place;
   const outcome = await setProviderRef(ctx, {
     placeId: row._id,
     provider: "apple",
