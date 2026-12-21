@@ -241,7 +241,7 @@ struct CityTripView: View {
     let inviteAction: (() -> Void)? = sharedOnly || !(shareLoaded || shareFailed) ? nil : { invite() }
     return VStack(alignment: .leading, spacing: 8) {
       TripSummaryHeader(trip: trip, editStay: sharedOnly ? nil : { editingStay = true },
-        invite: inviteAction, inviting: shareGate.busy, confirmingInvite: $confirmingInvite) {
+        listId: trip.listId, sharedOnly: sharedOnly, invite: inviteAction, inviting: shareGate.busy, confirmingInvite: $confirmingInvite) {
         Analytics.capture("trip_invite_confirmed")
         sendInvite()
       }
