@@ -18,9 +18,8 @@ truth for what each phase does; this page records only where each one stands.
   the six staged indexes added: `places.by_brand_key`, `by_city_id_and_picked_at`,
   `by_city_id_and_type`, `by_merged_into`, `by_slug` and `search_folded_name_by_city`.
 - **Staged index backfill:** verified 21 December 2026 on production `amiable-setter-120`
-  through the deployment indexes endpoint the dashboard reads (`GET /api/get_indexes`). Each
-  `places` index below has `backfill.state` `done` and is still `staged`. The enabled
-  `cities.by_slug` index is a different index. Do not remove the staged flags in this record.
+  (`GET /api/get_indexes`). Each `places` index below has `backfill.state` `done` and is still
+  staged. `cities.by_slug` is a separate index and is already enabled.
 
   | Index                               | Backfill | Staged |
   | ----------------------------------- | -------- | ------ |
@@ -51,36 +50,27 @@ truth for what each phase does; this page records only where each one stands.
   4 holding a provider id. The audit splits those ids: 4 Apple, 0 Overture. Writes the backfill
   would make: 4 active refs, 0 retired refs, 0 new reviews. Already present: 0 refs, 0 reviews.
   `brokenOwners` 0, `invalidIds` 0, `conflicts` 0, `laterHolders` 0.
-- **Audit before.** `scanComplete: true`, `readiness.ready: false`, `missing` empty, `investigate`
-  empty. The only blocker was `places.uniqueIdsWithoutRef` = 4, the expected gap before the first
-  backfill. Places 4, merged places 0, Apple ids 4, Overture ids 0, refs 0, open reviews 0. Zero
-  broken merges, circular merges, missing merge targets, invalid cities, mirror mismatches, shared
-  ids, orphan refs and duplicate ref rows.
+- **Audit before.** `scanComplete: true`, `readiness.ready: false`. The only blocker was
+  `places.uniqueIdsWithoutRef` = 4. Places 4, Apple ids 4, Overture ids 0, refs 0, open reviews 0.
+  Every other place, ref, and review counter was 0.
 - **Save preview before.** Read-only `saveVenuePreview:preview`, `scanComplete: true`,
   `readiness.ready: true`, blocking empty. 451 saves (449 ready, 2 failed, 0 processing), 1,520
   place occurrences, 1,189 pins, 644 distinct provider ids, 893 candidates, 0 catalog matches.
   Projection rows 449, with 0 orphans, 0 stale, 0 duplicates, 0 missing and 0 owner mismatches.
-  0 unrepresented sources and 0 sources claimed twice. Investigate, and not blocking:
-  `saves.excluded_address` 39 (address-like names the preview leaves unmatched) and
-  `saves.unpairedNamesWithPin` 10 (name sources that share a key with a pin and were not joined).
-  These counts were already there. The Phase 1 note of 449 saves and 1,519 occurrences is older
-  than this preview; the growth was present before the backfill.
+  0 unrepresented sources and 0 sources claimed twice. Investigate, not blocking:
+  `saves.excluded_address` 39 and `saves.unpairedNamesWithPin` 10. The Phase 1 note of 449 saves
+  and 1,519 occurrences predates this preview.
 - **Catalog backfill.** `placeRefs:backfillPage` from `{"cursor":null}` on 21 December 2026.
   One page examined 4 venues and logged `place_refs_backfilled` with `done: true` and
-  `paused: false`. Created 4 active refs and 0 retired refs. Preserved 0 existing refs. Created
-  0 conflict reviews. No errors. The page did not schedule a continuation, and a scan of 500
-  scheduled jobs found none for `placeRefs`.
-- **Audit after.** `scanComplete: true`, `readiness.ready: true`, `missing` empty, `investigate`
-  empty, blocking empty. `uniqueIdsWithoutRef` 0. Apple ids 4, Overture ids 0. Refs 4, all active,
-  0 retired. 0 orphan refs, 0 duplicate ref rows, 0 multiple-active-ref violations, 0 mirror
-  mismatches, 0 broken merges, 0 shared ids, 0 open reviews.
-- **Idempotency.** A second `placeRefs:dryRun` would write 0 active refs, 0 retired refs and 0
-  reviews. It counted 4 existing refs. `brokenOwners` 0, `conflicts` 0, `scanComplete: true`.
-  The backfill was not run again.
-- **Save preview after.** The same command returned the same aggregates as the preview before,
-  including 0 catalog matches, 0 new projection defects and the same two investigate counts.
-  Matching still reads `places.by_apple_id`, not `placeProviderRefs`, so creating refs does not
-  by itself change which saves match. No save's provider id is one of the four public catalog ids.
+  `paused: false`. Created 4 active refs, 0 retired refs, and 0 reviews. No continuation was
+  scheduled.
+- **Audit after.** `scanComplete: true`, `readiness.ready: true`, blocking and investigate empty.
+  `uniqueIdsWithoutRef` 0. Apple ids 4, Overture ids 0. Refs 4, all active. Every other counter
+  was 0.
+- **Idempotency.** A second `placeRefs:dryRun` counted 4 existing refs and 0 writes.
+  `scanComplete: true`. The backfill was not run again.
+- **Save preview after.** Same aggregates as the preview before, including 0 catalog matches.
+  Matching still reads `places.by_apple_id`. No save provider id is one of the four catalog ids.
 - **Production readiness:** the catalog-only backfill is complete on production. It did not
   migrate saves, write `savePlaces` or `savePlaceLinks`, or change venue facts.
 
@@ -90,15 +80,14 @@ truth for what each phase does; this page records only where each one stands.
   exercise a retired ref, a shared id or a conflict review.
 - No venue has an Overture id.
 - The six Phase 2A indexes are backfilled and still staged, so nothing can query them yet.
-- The save preview's address exclusions and unpaired name/pin sources are unchanged and are not
-  catalog defects. They stay for a person to look at before a later save migration.
+- `saves.excluded_address` 39 and `saves.unpairedNamesWithPin` 10 were unchanged by the backfill.
 
 ## Next phase
 
-Phase 2C is the index cutover only. The audit above is the gate it was waiting on.
+Phase 2C is the index cutover. The audit above is its gate.
 
 1. Remove `staged: true` from the six `places` indexes listed under Phase 2A. Each backfill is
-   already `done`.
+   `done`.
 2. In that same backend change, move `searchCatalog` to `search_folded_name_by_city` only once
    the search index is no longer staged.
 3. Deploy the backend before any client that would query those indexes.
