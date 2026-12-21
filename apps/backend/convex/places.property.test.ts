@@ -209,7 +209,15 @@ function expected(w: World): { outcome: Expected; reviewed?: Provider } {
     return stale
       ? { outcome: "conflict", reviewed: stale.provider }
       : { outcome: "pair" };
-  if (held.some(({ state }) => isCurrent(state))) return { outcome: "write" };
+  if (held.some(({ state }) => isCurrent(state))) {
+    const venue = heldAt(held[0].state);
+    const blocked = ids.find(
+      ({ state }) => state.kind === "other" && state.at === venue,
+    );
+    return blocked
+      ? { outcome: "conflict", reviewed: blocked.provider }
+      : { outcome: "write" };
+  }
   if (stale && ids.some(({ state }) => isFree(state)))
     return { outcome: "conflict", reviewed: stale.provider };
   return { outcome: "existing" };
@@ -235,7 +243,7 @@ function checkOutcome(w: World, { places, before, after, report }: Result) {
   if (outcome === "added")
     expect(report, label).toEqual({ added: 1, existing: 0, conflicts: 0 });
   else expect(after.all.length, label).toBe(before.all.length);
-  if (outcome === "existing")
+  if (outcome === "existing" || outcome === "write")
     expect(report, label).toEqual({ added: 0, existing: 1, conflicts: 0 });
   if (outcome === "conflict") {
     expect(report, label).toEqual({ added: 0, existing: 0, conflicts: 1 });
@@ -253,7 +261,7 @@ function checkOutcome(w: World, { places, before, after, report }: Result) {
 }
 
 function checkVenue(w: World, result: Result, venue: Venue) {
-  const { places, before, after, report } = result;
+  const { places, before, after } = result;
   const ids = importProviders(w);
   const label = `${JSON.stringify(w)} venue ${venue}`;
   const state = (provider: Provider): IdState =>
@@ -284,7 +292,7 @@ function checkVenue(w: World, result: Result, venue: Venue) {
       : expected(w).outcome === "pair" && byAny;
   if (changed(was, now, LISTING_FIELDS))
     expect(listingBy, `${label} listing fields`).toBe(true);
-  if (expected(w).outcome !== "write" || report.conflicts > 0) return;
+  if (expected(w).outcome !== "write") return;
   for (const provider of ids)
     if (currentOn(w[provider], venue))
       expect(
