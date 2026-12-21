@@ -253,11 +253,12 @@ describe("setProviderRef", () => {
     });
     const deleted = await insertPlace(t, "Deleted");
     await t.run((ctx) => ctx.db.delete(deleted));
+    const before = await snapshot(t);
     for (const id of [b, chained, deleted])
       await expect(setRef(t, id, "apple", "apple_1")).rejects.toThrow(
         "surviving place",
       );
-    expect((await snapshot(t)).refs).toEqual([]);
+    expect(await snapshot(t)).toEqual(before);
   });
 
   it("leaves nothing behind when the mutation fails after writing a reference", async () => {
