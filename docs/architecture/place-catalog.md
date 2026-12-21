@@ -1182,10 +1182,14 @@ A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed
 its `ref`, each replaced by the place its `mergedInto` points to, come to one distinct place,
 because its `placeIds` may list only 5 of the holders. A merged holder still counts, as its
 target: if B and C share an id and B merges into A, A and C are still two possible owners. The job also
-finds the open `possible_duplicate` rows for B's own `appleId` and `overtureId` through
-`by_provider_and_ref_and_status`, so a row that omits B from its `placeIds` is still checked.
+finds the open `possible_duplicate` rows for the `appleId` and `overtureId` of B and of every row
+it re-points from B to A, through `by_provider_and_ref_and_status`, so a row that names neither
+B nor a re-pointed holder in its `placeIds` is still checked.
 Closing a `possible_duplicate` row writes an active ref for its `provider` and `ref` to that one
-place through `setProviderRef`, since the backfill wrote none for a shared id; the sweep
+place through `setProviderRef`, since the backfill wrote none for a shared id. If that place
+already has an active ref for the same provider, the row stays open instead: one place keeps one
+active ref per provider, and the editor chooses which id stays active, which also sets the
+`appleId` or `overtureId` mirror; the sweep
 then re-resolves the links that waited on it as `catalog_duplicate`. An `ambiguous_match` row stays open, because its `placeIds`
 may be a partial list of the venues that fit; the next import run matches its record afresh and
 closes the review itself if the record now resolves to one place. An `incomplete_candidates` or `unknown_city` row
