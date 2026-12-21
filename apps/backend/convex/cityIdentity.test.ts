@@ -627,6 +627,8 @@ describe("cityIdentity:seedCity", () => {
     ["a timezone that does not exist", { timezone: "Europe/Lisbno" }],
     ["a country code that does not exist", { countryCode: "QQ" }],
     ["the unknown country code", { countryCode: "ZZ" }],
+    ["a code for a group of countries", { countryCode: "EU" }],
+    ["a retired country code", { countryCode: "YU" }],
     ["an out-of-range point", { lat: 91 }],
     ["an untrimmed name", { name: " Lisbon" }],
     ["a malformed wikidata id", { wikidataId: "900001" }],
