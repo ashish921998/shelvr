@@ -168,6 +168,13 @@ tap() {
 
 has() { [[ -n $(find_node "$1" present) ]]; }
 
+hide_keyboard() {
+  [[ $(adb shell dumpsys input_method) == *mInputShown=true* ]] || return 0
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+  log "closed the keyboard"
+}
+
 kill_app() {
   local pid i
   pid=$(adb shell pidof "$PKG" | tr -d '\r' || true)
@@ -271,6 +278,7 @@ sleep 2
 log "3. sign out and sign in as a second account"
 open_link "shelvr-preview:///profile"
 wait_for account_id "" 60
+hide_keyboard
 for ((i = 0; i < 3; i++)); do
   has sign_in_anonymous && break
   ((i == 0)) || has sign_out || break

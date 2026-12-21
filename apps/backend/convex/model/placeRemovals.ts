@@ -28,14 +28,14 @@ function removedPin(removal: Removal, pin: Placed): boolean {
   );
 }
 
-type Label = { key: string; cities: string[]; area: string };
+export type Label = { key: string; cities: string[]; area: string };
 
 export type PlaceFields = Pick<
   Doc<"items">,
   "_creationTime" | "cities" | "places" | "intents" | "placePins"
 >;
 
-function parseLabel(value: string, cities: readonly string[]): Label {
+export function parseLabel(value: string, cities: readonly string[]): Label {
   const known = new Set(cities.map(placeKey));
   const parts = splitSavedPlace(value)
     .area.split(",")
@@ -54,7 +54,7 @@ function namesCity(label: Label, city: string | undefined): boolean {
   );
 }
 
-function namesPin(
+export function namesPin(
   label: Label,
   pin: { name: string; city?: string },
   cities: readonly string[],
