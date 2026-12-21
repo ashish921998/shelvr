@@ -523,7 +523,7 @@ async function storeCatalogPlace(
   if (appleId !== undefined) ids.push({ provider: "apple", ref: appleId });
   const target = await resolveImport(ctx, ids, record);
   if (target.kind === "conflict") {
-    await recordReview(ctx, target.review);
+    for (const review of target.reviews) await recordReview(ctx, review);
     return "conflict";
   }
   if (target.kind === "insert") return await insertCatalogPlace(ctx, place);
@@ -636,7 +636,7 @@ async function storePlace(
     record,
   );
   if (target.kind === "conflict") {
-    await recordReview(ctx, target.review);
+    for (const review of target.reviews) await recordReview(ctx, review);
     return "conflict";
   }
   if (target.kind === "insert") {

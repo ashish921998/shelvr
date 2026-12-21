@@ -236,7 +236,7 @@ export type ImportTarget =
   | { kind: "insert" }
   | { kind: "write" | "lookup"; place: Place }
   | { kind: "pair"; places: [Place, Place] }
-  | { kind: "conflict"; review: ReviewDraft };
+  | { kind: "conflict"; reviews: ReviewDraft[] };
 
 export async function resolveImport(
   ctx: QueryCtx,
@@ -249,8 +249,10 @@ export async function resolveImport(
       ...id,
       ...(await matchId(ctx, id.provider, id.ref, record)),
     });
-  const refused = matches.find((match) => match.kind === "conflict");
-  if (refused?.kind === "conflict") return refused;
+  const reviews = matches.flatMap((match) =>
+    match.kind === "conflict" ? [match.review] : [],
+  );
+  if (reviews.length) return { kind: "conflict", reviews };
   const held = matches.filter(
     (match) => match.kind !== "free" && match.kind !== "conflict",
   );
@@ -258,23 +260,25 @@ export async function resolveImport(
   const [first, second] = [...venues.values()];
   if (first === undefined) return { kind: "insert" };
   const stale = held.find((match) => match.kind === "retired");
+  const refuse = (match: ImportId): ImportTarget => ({
+    kind: "conflict",
+    reviews: [
+      {
+        reason: "provider_conflict",
+        provider: match.provider,
+        ref: match.ref,
+        placeIds: [...venues.keys()],
+        record,
+      },
+    ],
+  });
   if (second !== undefined)
-    return stale
-      ? {
-          kind: "conflict",
-          review: {
-            reason: "provider_conflict",
-            provider: stale.provider,
-            ref: stale.ref,
-            placeIds: [first._id, second._id],
-            record,
-          },
-        }
-      : { kind: "pair", places: [first, second] };
-  return {
-    kind: held.some((match) => match.kind === "current") ? "write" : "lookup",
-    place: first,
-  };
+    return stale ? refuse(stale) : { kind: "pair", places: [first, second] };
+  if (held.some((match) => match.kind === "current"))
+    return { kind: "write", place: first };
+  return stale && held.length < matches.length
+    ? refuse(stale)
+    : { kind: "lookup", place: first };
 }
 
 export type ImportRecord = Pick<

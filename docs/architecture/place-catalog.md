@@ -2148,14 +2148,16 @@ XL more than a month or several PRs that each need a store build.
     `place_ref_conflicts` or `catalog_ref_conflicts`.
   - **Import authority.** Both import writers (`storeCatalog` and `store`) ask
     `resolveImport` what an import's ids allow, and act only on its answer. An id is current on
-    its place when it has an active ref, or when it is a mirror with no ref rows yet; a retired id
-    still finds its place but authorizes nothing there. An import writes to a place only through
-    an id current on it: no metadata, coordinates, visibility, promotion or new ids from a retired
-    one. All ids free inserts a new place; only retired ids is a lookup that writes nothing; two
-    places merge only when both ids are current on them, and otherwise both stay and the retired id
-    gets a `provider_conflict` review. Catalog fields also need the Overture id itself to be
-    current. `places.property.test.ts` checks every writer against active, retired, legacy,
-    shared and missing ids.
+    its place when it is the place's active ref, or its mirror while the place has no active ref
+    for that provider and has not retired that id. A retired id still finds its place but
+    authorizes nothing there. An import writes to a place only through an id current on it: no
+    metadata, coordinates, visibility, promotion or new ids from a retired one. All ids free
+    inserts a new place. Only retired ids is a lookup that writes nothing; if the import also
+    carries a free id, that id would be lost, so the retired id gets a `provider_conflict` review
+    instead. Two places merge only when both ids are current on them; otherwise both stay and the
+    retired id is reviewed. Every conflicting id in an import gets its review. Catalog fields also
+    need the Overture id itself to be current. `places.property.test.ts` runs every writer against
+    every mix of active, retired, legacy, shared, missing and blocked ids on two venues.
   - **Merges.** `reconcileVerifiedPair` no longer deletes the Overture row. The row gets
     `mergedInto` the curated place and `status: "hidden"`, and its refs move to the curated place
     (retired where it already has an active id). Only catalog rows are merged and never into a

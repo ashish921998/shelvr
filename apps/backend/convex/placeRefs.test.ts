@@ -1040,6 +1040,81 @@ describe("retired ids in a catalog import", () => {
     });
   });
 
+  it("a current Apple id cannot carry catalog fields for a retired Overture id", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, appleId: "a1" }],
+    });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (!place) throw Error();
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "overture",
+        ref: "o2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+    });
+    const report = await t.mutation(internal.places.storeCatalog, {
+      places: [
+        {
+          ...c,
+          appleId: "a1",
+          name: "Stale",
+          lat: 41,
+          lng: -8,
+          city: "Porto",
+          kind: "drinks",
+        },
+      ],
+    });
+    expect(report).toEqual({ added: 0, existing: 1, conflicts: 0 });
+    expect(await t.run((ctx) => ctx.db.query("places").first())).toMatchObject({
+      name: "Juniper",
+      city: "Lisbon",
+      lat: 38.72,
+      kind: "coffee",
+      overtureId: "o2",
+      appleId: "a1",
+    });
+    await expectProviderRefsConsistent(t);
+  });
+
+  it("a retired id that would drop a new id records it for review", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, appleId: "a1" }],
+    });
+    await t.run(async (ctx) => {
+      const place = await ctx.db.query("places").first();
+      if (!place) throw Error();
+      await setProviderRef(ctx, {
+        placeId: place._id,
+        provider: "apple",
+        ref: "a2",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+    });
+    const before = await snapshot(t);
+    const report = await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...c, overtureId: "oNew", appleId: "a1" }],
+    });
+    expect(report).toEqual({ added: 0, existing: 0, conflicts: 1 });
+    const after = await snapshot(t);
+    expect(after.places).toEqual(before.places);
+    expect(after.refs).toEqual(before.refs);
+    expect(after.reviews).toMatchObject([
+      {
+        reason: "provider_conflict",
+        provider: "apple",
+        ref: "a1",
+        placeIds: before.places.map((place) => place._id),
+      },
+    ]);
+  });
+
   it("keeps both venues and records the retired Overture id for review", async () => {
     const t = newConvexTest();
     await t.mutation(internal.places.storeCatalog, { places: [c] });
