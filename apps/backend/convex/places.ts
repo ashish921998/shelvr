@@ -361,9 +361,13 @@ async function reconcileVerifiedPair(
       return await refusePair(ctx, [curated, catalog], overtureId, record);
   }
   for (const provider of PROVIDERS) {
-    const gained = moving.filter((row) => row.provider === provider).length;
-    const held = (await placeRefs(ctx, curated._id, provider)).length;
-    if (gained && held + gained > MAX_REFS_PER_PROVIDER)
+    const held = new Set(
+      (await placeRefs(ctx, curated._id, provider)).map((row) => row.ref),
+    );
+    const gained = moving.filter(
+      (row) => row.provider === provider && !held.has(row.ref),
+    ).length;
+    if (gained && held.size + gained > MAX_REFS_PER_PROVIDER)
       return await refusePair(ctx, [curated, catalog], overtureId, record);
   }
   await ctx.db.patch(catalog._id, {

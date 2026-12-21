@@ -638,6 +638,47 @@ describe("catalog import regressions", () => {
     expect(result).toMatchObject({ added: 1, conflicts: 1 });
   });
 
+  it("merges into a place at the cap that already holds the pair's Apple id", async () => {
+    const t = newConvexTest();
+    const curated = await t.run(async (ctx) => {
+      const placeId = await ctx.db.insert("places", {
+        ...loc,
+        status: "live",
+        addedAt: 1,
+        appleId: "a1",
+      });
+      await ctx.db.insert("placeProviderRefs", {
+        placeId,
+        provider: "apple",
+        ref: "a1",
+        state: "active",
+        matchedBy: "editor",
+        matchedAt: 1,
+      });
+      for (let i = 1; i < 50; i++)
+        await ctx.db.insert("placeProviderRefs", {
+          placeId,
+          provider: "apple",
+          ref: "historical" + i,
+          state: "retired",
+          matchedBy: "editor",
+          matchedAt: 1,
+        });
+      return placeId;
+    });
+    await t.mutation(internal.places.storeCatalog, { places: [juniper] });
+    const result = await t.mutation(internal.places.storeCatalog, {
+      places: [{ ...juniper, appleId: "a1" }],
+    });
+    expect(result).toEqual({ added: 0, existing: 1, conflicts: 0 });
+    const { places, reviews } = await snapshot(t);
+    expect(places.find((place) => place.overtureId === "o1")?._id).toBe(
+      curated,
+    );
+    expect(reviews).toEqual([]);
+    await expectProviderRefsConsistent(t);
+  });
+
   it("retired overture replay cannot overwrite active catalog data", async () => {
     const t = newConvexTest();
     await t.mutation(internal.places.storeCatalog, { places: [juniper] });
