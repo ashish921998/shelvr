@@ -227,18 +227,23 @@ function checkOutcome(w: World, { places, before, after, report }: Result) {
   const { outcome, reviewed } = expected(w);
   const label = JSON.stringify(w);
   const [catalog, curated] = [heldAt(w.overture), heldAt(w.apple)];
-  if (
-    outcome === "pair" &&
+  const mergeable =
     catalog !== undefined &&
     curated !== undefined &&
     w.statuses[catalog] === "catalog" &&
-    w.statuses[curated] === "live"
-  ) {
+    w.statuses[curated] === "live";
+  if (outcome === "pair" && mergeable) {
     expect(report, label).toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(placeOf(after, places[catalog]), label).toMatchObject({
       mergedInto: places[curated],
       status: "hidden",
     });
+  }
+  if (outcome === "pair" && !mergeable) {
+    expect(report, label).toEqual({ added: 0, existing: 0, conflicts: 1 });
+    expect(after.all, label).toEqual(before.all);
+    expect(after.refs, label).toEqual(before.refs);
+    expect(openReview(after, "overture"), label).toBe(true);
   }
   if (outcome === "added")
     expect(report, label).toEqual({ added: 1, existing: 0, conflicts: 0 });
