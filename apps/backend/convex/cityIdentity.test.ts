@@ -427,18 +427,73 @@ describe("cityIdentity:seedCity", () => {
     });
   });
 
-  it.each([
-    ["adds a region code", { regionCode: "US-MO" }],
-    ["gives the region another way", { region: "MO" }],
-    ["moves the point a few km", { lat: 39.11, lng: -94.615 }],
-    ["drops the region", { region: undefined, regionCode: undefined }],
-  ])("finds the same city when a rerun %s", async (_, change) => {
+  it("finds the same city when a rerun moves the point a few km", async () => {
     const t = newConvexTest();
     const mo = await seed(t, KANSAS_CITY_MO);
     await seed(t, KANSAS_CITY_KS);
-    const again = await seed(t, { ...KANSAS_CITY_MO, ...change });
+    const again = await seed(t, {
+      ...KANSAS_CITY_MO,
+      lat: 39.11,
+      lng: -94.615,
+    });
     expect(again).toMatchObject({ cityId: mo.cityId, created: false });
     expect((await counts(t)).cities).toBe(2);
+  });
+
+  it.each([
+    ["a region without its code", { regionCode: undefined }],
+    ["a region code without its region", { region: undefined }],
+  ])("refuses %s", async (_, change) => {
+    const t = newConvexTest();
+    await expect(seed(t, { ...OREGON, ...change })).rejects.toThrow(
+      /Invalid city/,
+    );
+    expect(await counts(t)).toEqual({ cities: 0, names: 0 });
+  });
+
+  it.each([
+    ["drops the region", { region: undefined, regionCode: undefined }],
+    ["names the region another way", { region: "MO" }],
+  ])("refuses a keyed rerun that %s", async (_, change) => {
+    const t = newConvexTest();
+    await seed(t, KANSAS_CITY_MO);
+    await expect(seed(t, { ...KANSAS_CITY_MO, ...change })).rejects.toThrow(
+      /different city/,
+    );
+    expect((await counts(t)).cities).toBe(1);
+  });
+
+  it("refuses a neighbour that reuses a stored city's slug", async () => {
+    const t = newConvexTest();
+    const {
+      wikidataId: _w,
+      region: _r,
+      regionCode: _c,
+      ...mo
+    } = KANSAS_CITY_MO;
+    const { cityId } = await seed(t, { ...mo, slug: "kansas-city" });
+    await expect(
+      seed(t, { ...KANSAS_CITY_KS, slug: "kansas-city" }),
+    ).rejects.toThrow(/different city/);
+    expect(await t.run((ctx) => ctx.db.get(cityId))).not.toHaveProperty(
+      "wikidataId",
+    );
+    expect((await counts(t)).cities).toBe(1);
+  });
+
+  it("refuses a new key when any spelling it brings names a stored city", async () => {
+    const t = newConvexTest();
+    const { wikidataId, names: _n, ...lisbon } = LISBON;
+    await seed(t, { ...lisbon, wikidataId });
+    await expect(
+      seed(t, {
+        ...lisbon,
+        name: "Lisboa",
+        slug: "lisboa",
+        names: [{ name: "Lisbon" }],
+      }),
+    ).rejects.toThrow(/stored under another key/);
+    expect((await counts(t)).cities).toBe(1);
   });
 
   it("seeds Kansas City, Kansas beside Kansas City, Missouri", async () => {
@@ -531,7 +586,10 @@ describe("cityIdentity:seedCity", () => {
   it.each([
     ["a point more than 50 km away", { lat: 43.6591, lng: -70.2568 }],
     ["another region code", { regionCode: "US-ME" }],
-    ["another country", { countryCode: "CA", regionCode: undefined }],
+    [
+      "another country",
+      { countryCode: "CA", region: undefined, regionCode: undefined },
+    ],
   ])("refuses a keyed seed with %s", async (_, change) => {
     const t = newConvexTest();
     await seed(t, OREGON);

@@ -2090,7 +2090,10 @@ XL more than a month or several PRs that each need a store build.
   to it after its flag is removed; `features` stored as strings, with `placeCard` dropping any value
   outside the four the apps decode; `cities` and `cityNames` with plain indexes, since both start
   empty; the lookup in `model/cityResolution.ts`; and `cityIdentity:seedCity`, `addCityName` and
-  `resolve`, internal functions for seeding verified cities by hand. A record with no country is
+  `resolve`, internal functions for seeding verified cities by hand. A seed must carry a Wikidata
+  id or a slug: the same key is the same city, checked against its country, region code and point
+  within 50 km, and a new key is refused when the lookup finds a stored city for the seed or cannot
+  decide, so the seeder refuses rather than guesses. A record with no country is
   looked up by name in every country and resolved by its point only, since a region confirms
   nothing without a country. A record's region matches a city's `region`, its `regionCode`, or the
   part of the code after the country (`OR` for `US-OR`), folded by `placeKey`.

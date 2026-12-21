@@ -74,6 +74,7 @@ function validateSeed(seed: SeedCity) {
     isText(seed.region),
     isCountryCode(seed.countryCode),
     matches(REGION_CODE, seed.regionCode),
+    Boolean(seed.region) === Boolean(seed.regionCode),
     !seed.regionCode || seed.regionCode.startsWith(`${seed.countryCode}-`),
     Number.isFinite(seed.lat) && Math.abs(seed.lat) <= 90,
     Number.isFinite(seed.lng) && Math.abs(seed.lng) <= 180,
@@ -112,18 +113,20 @@ const disagree = (a: string | undefined, b: string | undefined) =>
   Boolean(a && b && a !== b);
 
 async function refuseUnkeyedTwin(ctx: MutationCtx, seed: SeedCity) {
-  const found = await resolveCity(ctx, {
-    name: seed.name,
-    countryCode: seed.countryCode,
-    region: seed.regionCode ?? seed.region,
-    point: { lat: seed.lat, lng: seed.lng },
-  });
-  if (found.cityId !== null)
-    throw new Error(
-      "Another city with this name and place is stored under another key",
-    );
-  if (found.reason === "ambiguous" || found.reason === "too_many_names")
-    throw new Error("Cannot rule out a stored copy of this city");
+  for (const { name } of [seed, ...(seed.names ?? [])]) {
+    const found = await resolveCity(ctx, {
+      name,
+      countryCode: seed.countryCode,
+      region: seed.regionCode,
+      point: { lat: seed.lat, lng: seed.lng },
+    });
+    if (found.cityId !== null)
+      throw new Error(
+        "Another city with this name and place is stored under another key",
+      );
+    if (found.reason === "ambiguous" || found.reason === "too_many_names")
+      throw new Error("Cannot rule out a stored copy of this city");
+  }
 }
 
 async function sameCity(ctx: MutationCtx, seed: SeedCity) {
@@ -136,7 +139,8 @@ async function sameCity(ctx: MutationCtx, seed: SeedCity) {
     city.countryCode !== seed.countryCode,
     city.mergedInto !== undefined,
     distanceKm(city, seed) > CITY_CONFIRM_KM,
-    disagree(city.regionCode, seed.regionCode),
+    city.regionCode !== seed.regionCode,
+    placeKey(city.region ?? "") !== placeKey(seed.region ?? ""),
     disagree(city.slug, seed.slug),
     disagree(city.wikidataId, seed.wikidataId),
   ];
