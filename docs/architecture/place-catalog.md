@@ -1139,7 +1139,9 @@ no Shelvr id and no link (see [A link outlives its provider id](#a-link-outlives
    same provider ref) and refreshes that row, so no answer field is needed and the review closes as
    `resolved`. The import keeps no copy of the source record: each run reads the provider's current
    release, and the review row holds all an editor needs to decide and to create the row. A record that leaves the source after it is answered has its ref retired like any other. One that
-   leaves before: an import run covers one provider and one area, so only once that run has read the
+   leaves before: an import run covers one provider and one area, and runs for the same provider
+   and area go one at a time, as merges do (a run that starts while another is running waits for
+   it), so a run never finishes after a later one that read a newer release. Only once that run has read the
    whole area and finished without error does it dismiss the open reviews whose `provider` is
    that provider, whose point is inside that area, and whose `ref` is set but absent from what it
    read. A review with no `provider` or `ref` (a `value_conflict`, say) is never dismissed this way. A failed or partial run dismisses
@@ -1173,8 +1175,9 @@ batches. B's other rows stay on B and show nowhere, because B is hidden: `placeD
 `placeStats` (deleted, and A is queued for the next daily recount). Open `placeMatchReviews` rows that
 name B are handled by reason. A `value_conflict` row is closed: it was about B's field sources,
 which stay on B, and A's own sources raise their own conflicts. In every other row B is replaced by
-A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed when one place is
-left, because the merge answered it. An `ambiguous_match` row stays open, because its `placeIds`
+A in `placeIds`, with repeats removed. A `possible_duplicate` row is then closed only when `places.by_apple_id`
+for its `ref` returns one row without `mergedInto`, because its `placeIds` may list only 5 of the
+holders. An `ambiguous_match` row stays open, because its `placeIds`
 may be a partial list of the venues that fit; the next import run matches its record afresh and
 closes the review itself if the record now resolves to one place. An `incomplete_candidates` or `unknown_city` row
 always stays open: the merge decides neither the import record's identity nor a city. The stats job follows `mergedInto` for a queued B.
@@ -1194,7 +1197,7 @@ a `candidate` that is never inserted. When Phase 5 writes links it resolves an i
 `placeProviderRefs` by `by_provider_and_ref`, **in either state**, and follows `mergedInto` once.
 For an Apple id held by one `places` row, that is the same answer `places.by_apple_id` gives today.
 An Apple id held by two rows (`by_apple_id` is not unique; `places.store` reads it with `.first()`)
-gets no ref in Phase 2's backfill: it becomes a `possible_duplicate` review, and both rows keep their
+gets no ref in Phase 2's backfill: it becomes a `possible_duplicate` review (provider `apple`, ref the Apple id), and both rows keep their
 `appleId` and stay on Discover. With no ref, a ref lookup alone would call such an id a `candidate`,
 so the Phase 5 writer also reads `places.by_apple_id` (two rows) whenever the ref lookup finds
 nothing, and records `ambiguous` with reason `catalog_duplicate`, as the preview does, until an
