@@ -86,7 +86,7 @@ export type Ownership = Held &
   );
 
 export type Claim = {
-  claimant?: Id<"places">;
+  claimant?: Place;
   alias?: { from: Id<"places">; to: Place };
 };
 
@@ -98,10 +98,11 @@ export async function ownership(
 ): Promise<Ownership> {
   const refs = await refRows(ctx, provider, ref);
   const found = await mirrorHolders(ctx, provider, ref);
-  const places = new Map<Id<"places">, Place>();
+  const places = new Map<Id<"places">, Place>(
+    claimant === undefined ? [] : [[claimant._id, claimant]],
+  );
   let broken = refs.length > 1;
   for (const raw of [
-    ...(claimant === undefined ? [] : [claimant]),
     ...refs.map((row) => row.placeId),
     ...found.map((row) => row._id),
   ]) {
@@ -252,7 +253,7 @@ export async function recordReview(
 export type RefMode = "attach" | "replace" | "retire";
 
 export type RefRequest = {
-  place: Place;
+  placeId: Id<"places">;
   provider: Provider;
   ref: string;
   mode: RefMode;
@@ -288,7 +289,7 @@ function targetState(
   if (request.mode === "replace") return "active";
   const others = active.filter((ref) => ref !== request.ref);
   if (existing === undefined) return others.length ? "conflict" : "active";
-  const moved = existing.placeId !== request.place._id;
+  const moved = existing.placeId !== request.placeId;
   return moved && existing.state === "active" && others.length
     ? "retired"
     : existing.state;
@@ -305,7 +306,7 @@ async function impliedRetirement(
 ): Promise<Write | ReviewDraft> {
   const own = await ownership(ctx, request.provider, implied);
   return own.kind === "free" ||
-    (own.kind === "owned" && own.place._id === request.place._id)
+    (own.kind === "owned" && own.place._id === request.placeId)
     ? { kind: "insert", ref: implied, state: "retired" }
     : reviewOf(request.provider, implied, own);
 }
@@ -314,12 +315,13 @@ export async function planProviderRef(
   ctx: QueryCtx,
   request: RefRequest,
 ): Promise<RefPlan> {
-  const { place, provider, ref } = request;
+  const { placeId, provider, ref } = request;
   if (!validRef(ref)) throw new Error("Invalid provider reference");
-  const self = await canonicalPlace(ctx, place._id);
-  if (self.kind !== "place" || self.place._id !== place._id)
+  const self = await canonicalPlace(ctx, placeId);
+  if (self.kind !== "place" || self.place._id !== placeId)
     throw new Error("Provider references belong to a surviving place");
-  const own = await ownership(ctx, provider, ref, { claimant: place._id });
+  const place = self.place;
+  const own = await ownership(ctx, provider, ref, { claimant: place });
   if (own.kind === "shared" || own.kind === "broken")
     return conflict(reviewOf(provider, ref, own, request.record));
   const existing = own.row;
@@ -399,7 +401,7 @@ export async function applyRefPlan(
   if (plan.kind === "conflict")
     return { kind: "conflict", reviewId: await recordReview(ctx, plan.review) };
   const { request, existing, writes, mirror, strays } = plan;
-  const { place, provider, ref, matchedBy } = request;
+  const { placeId, provider, ref, matchedBy } = request;
   const matchedAt = Date.now();
   let refId = existing?._id;
   for (const write of writes) {
@@ -408,7 +410,7 @@ export async function applyRefPlan(
       continue;
     }
     const id = await ctx.db.insert("placeProviderRefs", {
-      placeId: place._id,
+      placeId,
       provider,
       ref: write.ref,
       state: write.state,
@@ -419,8 +421,7 @@ export async function applyRefPlan(
   }
   const field = MIRROR_FIELDS[provider];
   if (field !== undefined) {
-    if (mirror !== undefined)
-      await ctx.db.patch(place._id, { [field]: mirror });
+    if (mirror !== undefined) await ctx.db.patch(placeId, { [field]: mirror });
     for (const stray of strays)
       await ctx.db.patch(stray, { [field]: undefined });
   }

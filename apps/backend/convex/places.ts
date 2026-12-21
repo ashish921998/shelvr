@@ -360,7 +360,7 @@ async function reconcileVerifiedPair(
   });
   for (const { provider, ref } of moving)
     await requireProviderRef(ctx, {
-      place: curated,
+      placeId: curated._id,
       provider,
       ref,
       mode: "attach",
@@ -391,10 +391,8 @@ async function insertCatalogPlace(
   ];
   for (const [provider, ref] of refs) {
     if (ref === undefined) continue;
-    const row = await ctx.db.get(id);
-    if (row === null) continue;
     await requireProviderRef(ctx, {
-      place: row,
+      placeId: id,
       provider,
       ref,
       mode: "attach",
@@ -419,7 +417,7 @@ async function refreshCatalogPlace(
     if (ref !== undefined)
       plans.push(
         await planProviderRef(ctx, {
-          place: row,
+          placeId: row._id,
           provider,
           ref,
           mode: "attach",
@@ -560,16 +558,14 @@ async function insertLivePlace(
     addedAt: Date.now(),
   };
   const _id = await ctx.db.insert("places", fresh);
-  const row = await ctx.db.get(_id);
-  if (row === null) throw new Error("Place was not stored");
   await requireProviderRef(ctx, {
-    place: row,
+    placeId: _id,
     provider: "apple",
     ref: place.appleId,
     mode: "attach",
     matchedBy: "import",
   });
-  await indexPlace(ctx, row);
+  await indexPlace(ctx, { _id, ...fresh });
 }
 
 async function storePlace(
@@ -590,7 +586,7 @@ async function storePlace(
     return "added";
   }
   const outcome = await setProviderRef(ctx, {
-    place: row,
+    placeId: row._id,
     provider: "apple",
     ref: place.appleId,
     mode: "attach",

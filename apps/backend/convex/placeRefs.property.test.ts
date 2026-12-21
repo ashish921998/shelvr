@@ -168,17 +168,15 @@ describe("setProviderRef against an independent model", () => {
           const model = new Model(mirrors);
           for (const step of ops) {
             const expected = model.apply(step);
-            const outcome = await t.run(async (ctx) => {
-              const place = await ctx.db.get(ids[step.place]);
-              if (place === null) throw new Error("no place");
-              return await setProviderRef(ctx, {
-                place,
+            const outcome = await t.run((ctx) =>
+              setProviderRef(ctx, {
+                placeId: ids[step.place],
                 provider: step.provider as Provider,
                 ref: step.ref,
                 mode: step.mode,
                 matchedBy: "editor",
-              });
-            });
+              }),
+            );
             expect(outcome.kind, JSON.stringify(step)).toBe(expected);
           }
           const actual = await t.run(async (ctx) => ({

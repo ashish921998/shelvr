@@ -49,17 +49,9 @@ async function setRef(
   ref: string,
   mode: RefMode = "attach",
 ) {
-  return await t.run(async (ctx) => {
-    const place = await ctx.db.get(placeId);
-    if (place === null) throw new Error("no place");
-    return await setProviderRef(ctx, {
-      place,
-      provider,
-      ref,
-      mode,
-      matchedBy: "editor",
-    });
-  });
+  return await t.run((ctx) =>
+    setProviderRef(ctx, { placeId, provider, ref, mode, matchedBy: "editor" }),
+  );
 }
 
 async function snapshot(t: TestBackend) {
@@ -278,7 +270,7 @@ describe("setProviderRef", () => {
     });
   });
 
-  it("refuses an invalid id and a merged place", async () => {
+  it("refuses an invalid id and a merged, chained or deleted place", async () => {
     const t = newConvexTest();
     const a = await insertPlace(t, "Example Sushi");
     const b = await insertPlace(t, "Merged", {
@@ -289,60 +281,26 @@ describe("setProviderRef", () => {
       await expect(setRef(t, a, "apple", bad)).rejects.toThrow(
         "Invalid provider reference",
       );
-    await expect(setRef(t, b, "apple", "apple_1")).rejects.toThrow(
-      "surviving place",
-    );
+    const chained = await insertPlace(t, "Chained", {
+      mergedInto: b,
+      status: "hidden",
+    });
+    const deleted = await insertPlace(t, "Deleted");
+    await t.run((ctx) => ctx.db.delete(deleted));
+    for (const id of [b, chained, deleted])
+      await expect(setRef(t, id, "apple", "apple_1")).rejects.toThrow(
+        "surviving place",
+      );
     expect((await snapshot(t)).refs).toEqual([]);
   });
-
-  it.each(["owned by the survivor", "shared", "chained", "deleted"] as const)(
-    "refuses a place that was %s after it was read, and writes nothing",
-    async (shape) => {
-      const t = newConvexTest();
-      const survivor = await insertPlace(t, "Survivor", {
-        appleId: shape === "owned by the survivor" ? "apple_1" : undefined,
-      });
-      await insertPlace(t, "Other", {
-        appleId: shape === "shared" ? "apple_1" : undefined,
-      });
-      const target =
-        shape === "chained"
-          ? await insertPlace(t, "Middle", {
-              mergedInto: survivor,
-              status: "hidden",
-            })
-          : survivor;
-      const stale = await insertPlace(t, "Stale");
-      const before = await snapshot(t);
-      await expect(
-        t.run(async (ctx) => {
-          const place = await ctx.db.get(stale);
-          if (place === null) throw new Error("no place");
-          if (shape === "deleted") await ctx.db.delete(stale);
-          else
-            await ctx.db.patch(stale, { mergedInto: target, status: "hidden" });
-          return await setProviderRef(ctx, {
-            place,
-            provider: "apple",
-            ref: "apple_1",
-            mode: "attach",
-            matchedBy: "editor",
-          });
-        }),
-      ).rejects.toThrow("surviving place");
-      expect(await snapshot(t)).toEqual(before);
-    },
-  );
 
   it("leaves nothing behind when the mutation fails after writing a reference", async () => {
     const t = newConvexTest();
     const id = await insertPlace(t, "Example Sushi");
     await expect(
       t.run(async (ctx) => {
-        const place = await ctx.db.get(id);
-        if (place === null) throw new Error("no place");
         await setProviderRef(ctx, {
-          place,
+          placeId: id,
           provider: "apple",
           ref: "apple_123",
           mode: "attach",

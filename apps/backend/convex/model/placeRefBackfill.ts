@@ -53,7 +53,7 @@ async function decide(
       const { place } = verdict;
       const mode = mirrorOf(place, provider) === ref ? "attach" : "retire";
       const plan = await planProviderRef(ctx, {
-        place,
+        placeId: place._id,
         provider,
         ref,
         mode,
