@@ -32,7 +32,11 @@ const COUNTRY_CODES = new Set(
     .split(/\s+/),
 );
 
-const SUBDIVISIONS = new Map(iso31662.map(({ code, name }) => [code, name]));
+const SUBDIVISIONS = new Map(
+  iso31662
+    .filter(({ parent }) => parent.length === 2)
+    .map(({ code, name }) => [code, name]),
+);
 
 export const regionName = (regionCode: string | undefined) =>
   regionCode === undefined ? undefined : SUBDIVISIONS.get(regionCode);
@@ -77,7 +81,7 @@ export function validateSeed(seed: SeedCity) {
       (seed.regionCode.startsWith(`${seed.countryCode}-`) &&
         SUBDIVISIONS.has(seed.regionCode)),
     validPoint(seed.lat, seed.lng),
-    isValidTimezone(seed.timezone) && !/^[+-]/.test(seed.timezone),
+    isValidTimezone(seed.timezone) && /^[A-Za-z]/.test(seed.timezone),
     matches(SLUG, seed.slug),
     WIKIDATA_ID.test(seed.wikidataId),
     (seed.names?.length ?? 0) <= MAX_NAMES_PER_SEED,

@@ -466,6 +466,14 @@ describe("cityIdentity:seedCity", () => {
     },
   );
 
+  it("refuses a region code below the first level", async () => {
+    const t = newConvexTest();
+    await expect(
+      seed(t, { ...PARIS_FR, regionCode: "FR-75C" }),
+    ).rejects.toThrow(/Invalid city/);
+    expect(await counts(t)).toEqual({ cities: 0, names: 0 });
+  });
+
   it("refuses a region name typed beside its code", async () => {
     const t = newConvexTest();
     await expect(
@@ -645,6 +653,7 @@ describe("cityIdentity:seedCity", () => {
     ["a fixed offset for a timezone", { timezone: "+05:30" }],
     ["a fixed offset without a colon", { timezone: "-0800" }],
     ["a fixed offset in hours", { timezone: "+05" }],
+    ["a fixed offset with a minus sign", { timezone: "\u221205:30" }],
     ["a country code that does not exist", { countryCode: "QQ" }],
     ["the unknown country code", { countryCode: "ZZ" }],
     ["a code for a group of countries", { countryCode: "EU" }],

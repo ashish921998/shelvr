@@ -1334,13 +1334,13 @@ after the country (`OR` for `US-OR`), folded by `placeKey`.
 
 **Seeding by hand.** `cityIdentity:seedCity` takes the city's real Wikidata id, which finds a city
 already stored; the `cities` row id stays the identity. A seed gives a region code, never a region
-name: the code must be in the ISO 3166-2 list of the `iso-3166` package and belong to the seed's
-country, and the stored `region` is that list's name for it ("Oregon" for `US-OR`, "Lisboa" for
+name: the code must be a first-level code of the seed's country in the ISO 3166-2 list of the
+`iso-3166` package (`FR-IDF`, not `FR-75C`), and the stored `region` is that list's name for it ("Oregon" for `US-OR`, "Lisboa" for
 `PT-11`), so a region's name and code never disagree. The list proves the code is a real
 subdivision of the country, not that the city's point lies inside it. A record whose region is
 written another way ("Lisbon") is contradicted by the city, as any other region would be, and can
 be confirmed by its point only when it gives no region. The timezone must be a named IANA zone: a
-fixed offset such as `+05:30` is refused. A seed whose Wikidata id is stored is the same city only
+fixed offset such as `+05:30` or `−05:30` is refused. A seed whose Wikidata id is stored is the same city only
 when its name is one of the city's spellings, its country, region code and slug agree and its point is within
 50 km; otherwise it is refused, and a slug held by another city is refused, so two cities never
 share a row. A seed with a new id is also refused when the lookup finds a stored city by any of
