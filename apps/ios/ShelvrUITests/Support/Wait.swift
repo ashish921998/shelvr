@@ -22,6 +22,17 @@ extension XCUIApplication {
     }
   }
 
+  @discardableResult
+  func scrollTo(
+    _ element: XCUIElement, _ what: String, swipes: Int = 8,
+    file: StaticString = #filePath, line: UInt = #line
+  ) -> XCUIElement {
+    for _ in 0..<swipes where !(element.waitForExistence(timeout: 2) && element.isHittable) {
+      swipeUp()
+    }
+    return expect(element, what, timeout: 5, file: file, line: line)
+  }
+
   private var onScreen: String {
     let buttons = self.buttons.allElementsBoundByIndex.prefix(25).map(\.label)
     let texts = staticTexts.allElementsBoundByIndex.prefix(25).map(\.label)

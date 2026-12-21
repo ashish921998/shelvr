@@ -11,7 +11,7 @@ final class PlanDateJourney: XCTestCase {
     Launch.signInAnonymously(app)
 
     app.expect(app.buttons["Library"], "the Library button on Home").tap()
-    app.expect(app.buttons["city-Houston"], "the Houston city card in the Library").tap()
+    app.scrollTo(app.buttons["city-Houston"], "the Houston city card in the Library").tap()
 
     app.expect(app.staticTexts["Houston"], "the Houston city page title")
     app.expect(app.staticTexts["Map"], "the map section on the city page")
