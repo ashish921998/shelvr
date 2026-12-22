@@ -407,6 +407,70 @@ describe("place provenance", () => {
     expect(await sources(t, placeId)).toMatchObject([
       { source: "editor", locked: true, expiresAt: 50 },
     ]);
+    for (const now of [60, 70])
+      await t.mutation(internal.placeProvenance.expireDue, {
+        now,
+        cursor: null,
+      });
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place?.kind).toBeUndefined();
+    expect(place?.cuisine).toBe("pasta");
+    const [row] = await sources(t, placeId);
+    expect(row).toMatchObject({
+      source: "editor",
+      locked: true,
+      summary: 'type: cuisine="pasta"',
+    });
+    expect(row?.expiresAt).toBeUndefined();
+  });
+
+  it("drops the expiry once an editor has replaced every licensed value", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "type",
+      { kind: "coffee", cuisine: "pizza" },
+      { expiresAt: 50 },
+    );
+    await t.mutation(internal.places.curate, { id: placeId, cuisine: "pasta" });
+    await t.mutation(internal.places.curate, { id: placeId, kind: "dessert" });
+    await t.mutation(internal.placeProvenance.expireDue, {
+      now: 60,
+      cursor: null,
+    });
+    expect(await t.run((ctx) => ctx.db.get(placeId))).toMatchObject({
+      kind: "dessert",
+      cuisine: "pasta",
+    });
+    expect((await sources(t, placeId))[0]?.expiresAt).toBeUndefined();
+  });
+
+  it("keeps the newest proposal in a review and closes it when a higher-ranked source decides", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (
+      source: "overture" | "foursquare" | "official",
+      priceLevel: number,
+      observedAt: number,
+    ) => propose(t, placeId, source, "price", { priceLevel }, { observedAt });
+    const review = async () =>
+      (await t.run((ctx) => ctx.db.query("placeMatchReviews").collect()))[0];
+    await price("overture", 2, 4);
+    await price("foursquare", 4, 6);
+    expect(await price("foursquare", 3, 5)).toEqual([
+      "refuse_stale_observation",
+    ]);
+    expect((await review())?.proposedValue).toBe("price: priceLevel=4");
+    await price("foursquare", 4, 8);
+    expect(await price("foursquare", 3, 7)).toEqual([
+      "refuse_stale_observation",
+    ]);
+    expect(await price("official", 1, 9)).toEqual(["apply"]);
+    expect((await t.run((ctx) => ctx.db.get(placeId)))?.priceLevel).toBe(1);
+    expect(await review()).toMatchObject({ status: "resolved", resolvedAt: 9 });
   });
 
   it("does not rewrite provenance when a catalog import repeats", async () => {

@@ -236,6 +236,7 @@ export default defineSchema({
     observedAt: v.number(),
     refreshAt: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
+    expiringKeys: v.optional(v.array(v.string())),
     locked: v.optional(v.literal(true)),
     draft: v.optional(v.array(v.string())),
     summary: v.optional(v.string()),
@@ -261,6 +262,7 @@ export default defineSchema({
     sourceUrl: v.optional(v.string()),
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),
+    proposedObservedAt: v.optional(v.number()),
     status: v.union(
       v.literal("open"),
       v.literal("resolved"),

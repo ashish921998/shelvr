@@ -2,9 +2,12 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import {
   acceptsValue,
+  canonical,
   coversStored,
   decide,
   expirationPlan,
+  fieldsFor,
+  keysLeftToExpire,
   outcomeName,
   type DecideResult,
   type FieldObservation,
@@ -115,8 +118,10 @@ export async function expireDueFields(
       continue;
     }
     const place = await ctx.db.get(row.placeId);
-    if (place) await clearExpiredFields(ctx, place, plan.keys);
-    await ctx.db.delete(row._id);
+    if (place)
+      await clearExpiredFields(ctx, place, row.expiringKeys ?? plan.keys);
+    if (place && row.expiringKeys) await keepUnexpired(ctx, row);
+    else await ctx.db.delete(row._id);
     cleared += 1;
   }
   logEvent("info", "place_provenance_expired", {
@@ -132,6 +137,25 @@ export async function expireDueFields(
     done: page.isDone,
     continueCursor: page.continueCursor,
   };
+}
+
+async function keepUnexpired(
+  ctx: MutationCtx,
+  row: Doc<"placeFieldSources">,
+): Promise<void> {
+  const place = await ctx.db.get(row.placeId);
+  if (!place) return;
+  const stored = storedValues(place);
+  await ctx.db.patch(row._id, {
+    expiresAt: undefined,
+    expiringKeys: undefined,
+    summary: canonical(
+      row.field,
+      Object.fromEntries(
+        (fieldsFor(row.field) ?? []).map((key) => [key, stored[key]]),
+      ),
+    ),
+  });
 }
 
 async function proposeOne(
@@ -152,8 +176,13 @@ async function proposeOne(
   if (result.kind === "refuse")
     return { outcome: outcomeName(result), place: null };
   if (result.kind === "conflict") {
-    await upsertConflict(ctx, place, observation, result);
-    return { outcome: outcomeName(result), place: null };
+    const recorded = await upsertConflict(ctx, place, observation, result);
+    return {
+      outcome: outcomeName(
+        recorded ? result : { kind: "refuse", reason: "stale_observation" },
+      ),
+      place: null,
+    };
   }
   if (result.kind === "unchanged") {
     if (request.source === "editor")
@@ -163,7 +192,7 @@ async function proposeOne(
   await writeProvenance(ctx, place, existingRow, observation, result);
   const updated =
     result.kind === "apply" ? await patchPlace(ctx, place, result.patch) : null;
-  if (request.source === "editor")
+  if (result.kind === "apply")
     await resolveConflicts(ctx, open, request.observedAt);
   return {
     outcome: outcomeName(result),
@@ -212,6 +241,39 @@ function earliest(
   return a === undefined || b === undefined ? (a ?? b) : Math.min(a, b);
 }
 
+function expiryAfter(
+  place: Doc<"places">,
+  existing: Doc<"placeFieldSources"> | null,
+  observation: FieldObservation,
+): { expiresAt?: number; expiringKeys?: string[] } {
+  const stored = storedValues(place);
+  const plan = expirationPlan(observation.field);
+  if (
+    observation.source === "editor" &&
+    observation.expiresAt === undefined &&
+    plan.kind === "clear" &&
+    plan.keys.length > 0
+  ) {
+    const expiringKeys = keysLeftToExpire(
+      observation,
+      stored,
+      existing?.expiringKeys ?? plan.keys,
+    );
+    return existing?.expiresAt === undefined || expiringKeys.length === 0
+      ? {}
+      : { expiresAt: existing.expiresAt, expiringKeys };
+  }
+  if (!coversStored(observation, stored))
+    return {
+      expiresAt: earliest(existing?.expiresAt, observation.expiresAt),
+    };
+  const sameSource = existing?.source === observation.source;
+  return {
+    expiresAt:
+      observation.expiresAt ?? (sameSource ? existing.expiresAt : undefined),
+  };
+}
+
 async function writeProvenance(
   ctx: MutationCtx,
   place: Doc<"places">,
@@ -222,9 +284,7 @@ async function writeProvenance(
   const sameSource = existing?.source === observation.source;
   const refreshAt =
     observation.refreshAt ?? (sameSource ? existing?.refreshAt : undefined);
-  const expiresAt = coversStored(observation, storedValues(place))
-    ? (observation.expiresAt ?? (sameSource ? existing?.expiresAt : undefined))
-    : earliest(existing?.expiresAt, observation.expiresAt);
+  const { expiresAt, expiringKeys } = expiryAfter(place, existing, observation);
   const sourceUrl =
     observation.sourceUrl ?? (sameSource ? existing?.sourceUrl : undefined);
   const confidence =
@@ -237,6 +297,7 @@ async function writeProvenance(
     summary: result.summary,
     ...(refreshAt !== undefined ? { refreshAt } : {}),
     ...(expiresAt !== undefined ? { expiresAt } : {}),
+    ...(expiringKeys ? { expiringKeys } : {}),
     ...(sourceUrl !== undefined ? { sourceUrl } : {}),
     ...(confidence !== undefined ? { confidence } : {}),
     ...(locked ? { locked } : {}),
@@ -247,6 +308,7 @@ async function writeProvenance(
       ...fields,
       refreshAt,
       expiresAt,
+      expiringKeys,
       sourceUrl,
       confidence,
       locked,
@@ -310,7 +372,7 @@ async function upsertConflict(
   place: Doc<"places">,
   observation: FieldObservation,
   result: Extract<DecideResult, { kind: "conflict" }>,
-): Promise<void> {
+): Promise<boolean> {
   const open = await openValueConflicts(ctx, place._id, observation.field);
   const existingSource = (
     await provenanceRow(ctx, place._id, observation.field)
@@ -320,19 +382,22 @@ async function upsertConflict(
       row.proposedSource === observation.source &&
       row.existingSource === existingSource,
   );
+  if ((match?.proposedObservedAt ?? 0) > observation.observedAt) return false;
   const details = {
     currentValue: result.currentValue,
     proposedValue: result.proposedValue,
+    proposedObservedAt: observation.observedAt,
     ...(observation.sourceUrl ? { sourceUrl: observation.sourceUrl } : {}),
   };
   if (match) {
     if (
       match.currentValue !== details.currentValue ||
       match.proposedValue !== details.proposedValue ||
+      match.proposedObservedAt !== details.proposedObservedAt ||
       match.sourceUrl !== observation.sourceUrl
     )
       await ctx.db.patch(match._id, details);
-    return;
+    return true;
   }
   await ctx.db.insert("placeMatchReviews", {
     reason: "value_conflict",
@@ -345,6 +410,7 @@ async function upsertConflict(
     status: "open",
     createdAt: observation.observedAt,
   });
+  return true;
 }
 
 async function resolveConflicts(

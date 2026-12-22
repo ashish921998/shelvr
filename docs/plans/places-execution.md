@@ -178,13 +178,15 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   The same source may refresh when `observedAt` is greater than or equal to the stored one. An
   older observation is refused. A different source of the same rank that disagrees opens one
   `value_conflict` and does not change the venue. A later disagreement from the
-  same source updates that open conflict in place. Other automated writes to the group are refused
-  until an editor decides.
+  same source updates that open conflict in place. An older
+  one is refused. While it is open, an editor or a source that outranks the stored one may set the
+  value, which resolves the conflict. Every other automated write to the group is refused, a refresh
+  by the stored source included.
   An update that supplies nothing never replaces a stored summary or takes the group. An automated
   source that outranks the stored one must supply every filled field of the group, or it is
   refused. An editor may change one field. A partial write keeps the earlier `expiresAt`, so the
-  old values still expire on time; when they do, the whole group is cleared, an editor's field and
-  lock included.
+  old values still expire on time. After a partial editor write, `expiringKeys` lists the values the
+  editor did not set: only those are cleared, and the editor's fields, row and lock stay.
   An AI draft is stored on the provenance row and does not change `places`.
 - **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
   cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
@@ -202,8 +204,9 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   only the groups whose values changed. `places.curate` is an editor write and
   locks the groups it sets.
 - **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
-  `sourceUrl`, `currentValue` and `proposedValue`, and `by_place_and_field_and_status`. Existing
-  provider reviews are unchanged. An editor write resolves open value conflicts for that group.
+  `sourceUrl`, `currentValue`, `proposedValue` and `proposedObservedAt`, and `by_place_and_field_and_status`. Existing
+  provider reviews are unchanged. An editor write, or one by a source that outranks
+  the stored one, resolves open value conflicts for that group.
 - **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows and leases exactly those rows
   for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the
   lease ends. The completion path is `propose`, which checks rank and locks again.
@@ -227,6 +230,8 @@ phase sets `expiresAt` in production, so today there is nothing to clear.
 Leave `placeFieldSources` and the new optional review fields in place. Do not delete the table
 while rows exist. To stop the new decisions, point catalog refresh and curation back at their
 direct patches in a later contract; do not do that in the same deploy that adds the table.
+First drain every `expiresAt` row. A direct curation does not update the row, so a deadline left
+behind would clear the value the editor just set.
 
 ### Phase 3B
 

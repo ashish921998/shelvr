@@ -181,7 +181,14 @@ export function decide(
     return { kind: "refuse", reason: "provider_policy" };
   const proposal = acceptedValues(observation, group);
   const conflict = isConflict(existing, observation, group, stored, proposal);
-  if (pendingConflict && observation.source !== "editor" && !conflict)
+  const outranks =
+    existing !== null && rank(observation.source) < rank(existing.source);
+  if (
+    pendingConflict &&
+    observation.source !== "editor" &&
+    !conflict &&
+    !outranks
+  )
     return { kind: "refuse", reason: "pending_conflict" };
   if (existing?.locked === true && observation.source !== "editor")
     return { kind: "refuse", reason: "locked" };
@@ -284,6 +291,20 @@ export function coversStored(
   const proposal = acceptedValues(observation, group);
   return group.every(
     (key) => stored[key] === undefined || proposal[key] !== undefined,
+  );
+}
+
+export function keysLeftToExpire(
+  observation: FieldObservation,
+  stored: Record<string, FieldValue | undefined>,
+  expiring: readonly string[],
+): string[] {
+  const proposal = acceptedValues(
+    observation,
+    fieldsFor(observation.field) ?? [],
+  );
+  return expiring.filter(
+    (key) => stored[key] !== undefined && proposal[key] === undefined,
   );
 }
 
@@ -468,7 +489,7 @@ function proposedSummary(
   return canonical(observation.field, values);
 }
 
-function canonical(
+export function canonical(
   field: string,
   values: Record<string, FieldValue | undefined>,
 ): string {

@@ -96,6 +96,7 @@ function apply(shadow: Shadow, input: FieldObservation): void {
   const beforeStored = snapshot(shadow.stored);
   const before = shadow.provenance.get(input.field);
   const beforeLocked = before?.locked === true;
+  const beforePending = shadow.pending.has(input.field);
   const result = decide(
     input,
     before ?? null,
@@ -132,12 +133,10 @@ function apply(shadow: Shadow, input: FieldObservation): void {
       summary: result.summary,
       ...(result.locked ? { locked: true } : {}),
     });
-    if (input.source === "editor") {
-      shadow.pending.delete(input.field);
-      shadow.conflicts = shadow.conflicts.filter(
-        (row) => row.field !== input.field,
-      );
-    }
+    shadow.pending.delete(input.field);
+    shadow.conflicts = shadow.conflicts.filter(
+      (row) => row.field !== input.field,
+    );
   } else if (result.kind === "unchanged" && input.source === "editor") {
     shadow.pending.delete(input.field);
     shadow.conflicts = shadow.conflicts.filter(
@@ -149,6 +148,8 @@ function apply(shadow: Shadow, input: FieldObservation): void {
     expect(input.source).not.toBe("apple");
     expect(input.source).not.toBe("ai_draft");
     if (beforeLocked) expect(input.source).toBe("editor");
+    if (beforePending && before && input.source !== "editor")
+      expect(RANK[input.source]).toBeLessThan(RANK[before.source]);
     if (before)
       expect(RANK[input.source]).toBeLessThanOrEqual(RANK[before.source]);
   }

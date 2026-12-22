@@ -294,10 +294,18 @@ describe("decide", () => {
     ).toMatchObject({ kind: "apply", patch: { priceLevel: 2 } });
   });
 
-  it("holds the stored value while a conflict is open", () => {
+  it("lets only an editor or a higher-ranked source change a value while a conflict is open", () => {
     expect(
       decide(
         observation("official", "identity", { name: "Official" }),
+        owned("overture"),
+        base,
+        true,
+      ),
+    ).toMatchObject({ kind: "apply", patch: { name: "Official" } });
+    expect(
+      decide(
+        observation("overture", "identity", { name: "Newer" }),
         owned("overture"),
         base,
         true,
