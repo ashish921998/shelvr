@@ -2317,20 +2317,20 @@ blocks readiness instead of reading as zero. See
 (`-9.155,38.706,-9.125,38.722`), previewed on an isolated local backend that held 500 of the venues.
 Nothing was imported into a shared deployment, and this is not a statement about production coverage.
 
-| Measured                                               | Count                    |
-| ------------------------------------------------------ | ------------------------ |
-| Rows read                                              | 10,616                   |
-| Kept after normalization                               | 6,048                    |
-| Rejected: unsupported type, no type                    | 4,225, 343               |
-| Already in the catalog (seeded)                        | 500                      |
-| New and allowed to create a venue                      | 2,645                    |
-| New, under 0.8 confidence                              | 2,900                    |
-| New, closed or without a locality                      | 3                        |
-| Records that share a source record with an earlier one | 115                      |
-| Documents and bytes the preview read                   | 7,000 and 1.6 MB         |
-| Largest batch                                          | 868 documents and 202 KB |
+| Measured                                               | Count                   |
+| ------------------------------------------------------ | ----------------------- |
+| Rows read                                              | 10,616                  |
+| Kept after normalization                               | 6,048                   |
+| Rejected: unsupported type, no type                    | 4,225, 343              |
+| Already in the catalog (seeded)                        | 500                     |
+| New and allowed to create a venue                      | 2,645                   |
+| New, under 0.8 confidence                              | 2,900                   |
+| New, closed or without a locality                      | 3                       |
+| Records that share a source record with an earlier one | 115                     |
+| Documents and bytes the preview read                   | 10,000 and 2.3 MB       |
+| Largest batch                                          | 1,240 documents, 277 KB |
 
-Projected, not measured: 19,209 writes and about 4 MB of documents before indexes, if every new record
+Projected, not measured: 19,125 writes and about 4 MB of documents before indexes, if every new record
 became a venue.
 
 ### Phase 3: ingestion, provider matching and enrichment
