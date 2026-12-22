@@ -56,8 +56,8 @@ every other row through Expo. APNs needs `APNS_KEY_ID`, `APNS_TEAM_ID` and
 `APNS_PRIVATE_KEY` (the `.p8` key); FCM needs `FCM_SERVICE_ACCOUNT`, the Firebase
 service-account JSON as one string. A missing or malformed value keeps that kind
 on Expo. Unsetting the variables returns every row to Expo with no app change.
-A direct send that fails with an error response also goes through Expo in the
-same pass.
+A direct send that fails with an error response or a network error, or whose
+provider token cannot be minted, also goes through Expo in the same pass.
 
 - `notifications:registerDevice` takes both raw-token fields or neither. `fcm` goes only with
   `android`, and the `apns` kinds only with `ios`. A call without them clears them.
@@ -71,10 +71,11 @@ same pass.
   minutes before it expires. Both sit in the internal `pushProviderTokens` table and are never
   returned, logged or passed to a scheduled job.
 
-Both apps still register through Expo, and Expo is the fallback for a direct send. To remove it:
-set the direct credentials in production, key rows by the raw token in both apps, stop claiming
-Expo rows, wait up to 24 hours for outstanding receipts, then disable the remaining Expo rows and
-delete the code.
+Both apps still register through Expo, and Expo is the fallback for a direct send. To remove it,
+set the direct credentials in production first. Rows that already carry a raw token keep their key.
+Only a new install registers by its raw token, and that change must move pending recipients to the
+new row and disable the old one in the same mutation. Then stop Expo sends, wait up to 24 hours for
+outstanding receipts, disable the rows with no raw token, and delete the code.
 
 The SwiftUI app sends its APNs token as lowercase hex with every
 `registerDevice` call, as `apns-sandbox` when `ShelvrAPNsEnvironment` is
