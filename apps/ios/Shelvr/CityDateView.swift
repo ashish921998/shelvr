@@ -429,7 +429,7 @@ struct CityDateView: View {
       .disabled(saving || dayPlans == nil)
     }
     Button { previewing = true } label: {
-      Label(copy("datePlan.previewInvite"), systemImage: "square.and.arrow.up").font(.subheadline.bold())
+      Label(copy("datePlan.inviteDate"), systemImage: "square.and.arrow.up").font(.subheadline.bold())
         .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
     }
     .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
@@ -449,7 +449,7 @@ struct CityDateView: View {
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .disabled(saving || dayPlans == nil)
     } else {
-      Button(copy("datePlan.send")) { previewing = true }.buttonStyle(ShelvrPrimaryStyle(compact: true))
+      Button(copy("datePlan.inviteDate")) { previewing = true }.buttonStyle(ShelvrPrimaryStyle(compact: true))
     }
     HStack(spacing: ShelvrStyle.Space.related) {
       Button { edit(saved) } label: {

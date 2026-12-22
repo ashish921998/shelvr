@@ -1944,7 +1944,7 @@
     <string name="datePlan_reverse" formatted="false">Inverter a ordem</string>
     <string name="datePlan_unlockFirst" formatted="false">Liberar a primeira parada</string>
     <string name="datePlan_fromList" formatted="false">Da lista</string>
-    <string name="datePlan_previewInvite" formatted="false">Ver o convite</string>
+    <string name="datePlan_inviteDate" formatted="false">Convidar para o encontro</string>
     <string name="datePlan_inviteTitle" formatted="false">Seu convite</string>
     <string name="datePlan_invite" formatted="false">Vamos sair em %{city}?\n%{when}\n\n%{stops}</string>
     <string name="datePlan_edit" formatted="false">Editar o plano</string>

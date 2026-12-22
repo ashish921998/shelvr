@@ -1773,7 +1773,7 @@
   "datePlan.reverse": "순서 바꾸기",
   "datePlan.unlockFirst": "첫 장소 고정 해제",
   "datePlan.fromList": "목록에서",
-  "datePlan.previewInvite": "초대 미리 보기",
+  "datePlan.inviteDate": "데이트에 초대하기",
   "datePlan.inviteTitle": "초대 메시지",
   "datePlan.invite": "%{city}에서 데이트할래?\n%{when}\n\n%{stops}",
   "datePlan.edit": "계획 수정",

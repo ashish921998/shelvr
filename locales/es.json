@@ -1941,7 +1941,7 @@
   "datePlan.reverse": "Cambiar el orden",
   "datePlan.unlockFirst": "Desbloquear la primera parada",
   "datePlan.fromList": "De la lista",
-  "datePlan.previewInvite": "Ver la invitación",
+  "datePlan.inviteDate": "Invitar a tu cita",
   "datePlan.inviteTitle": "Tu invitación",
   "datePlan.invite": "¿Salimos en %{city}?\n%{when}\n\n%{stops}",
   "datePlan.edit": "Editar el plan",
