@@ -3,6 +3,7 @@ import type { MutationCtx } from "../_generated/server";
 import {
   acceptsValue,
   canonical,
+  confirmedExpiry,
   decide,
   expirationPlan,
   fieldsFor,
@@ -250,8 +251,22 @@ async function proposeOne(
     open.length > 0,
     expired?.observedAt,
   );
-  if (result.kind === "refuse")
+  if (result.kind === "refuse") {
+    if (existingRow && result.reason === "pending_conflict") {
+      const expiry = confirmedExpiry(
+        existingRow,
+        observation,
+        storedValues(place),
+      );
+      if (expiry)
+        await ctx.db.patch(existingRow._id, {
+          observedAt: observation.observedAt,
+          expiresAt: expiry.expiresAt,
+          expiringKeys: expiry.expiringKeys,
+        });
+    }
     return { outcome: outcomeName(result), place: null };
+  }
   if (result.kind === "conflict") {
     const recorded = await upsertConflict(ctx, place, observation, result);
     return {

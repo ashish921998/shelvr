@@ -354,6 +354,41 @@ export function nextExpiry(
       };
 }
 
+export function confirmedExpiry(
+  existing: ProvenanceView | null,
+  observation: FieldObservation,
+  stored: Record<string, FieldValue | undefined>,
+): { expiresAt?: number; expiringKeys?: string[] } | null {
+  if (
+    existing?.source !== observation.source ||
+    observation.observedAt < existing.observedAt
+  )
+    return null;
+  const group = fieldsFor(observation.field) ?? [];
+  const values = Object.fromEntries(
+    Object.entries(acceptedValues(observation, group)).filter(([key, value]) =>
+      sameValue(stored[key], value),
+    ),
+  );
+  const confirmed =
+    group.length === 0
+      ? suppliedSummary(observation) === existing.summary
+      : Object.keys(values).length > 0;
+  if (!confirmed) return null;
+  const { expiresAt } = observation;
+  return nextExpiry(
+    existing,
+    {
+      ...observation,
+      values,
+      ...(expiresAt === undefined
+        ? {}
+        : { expiresAt: Math.min(expiresAt, existing.expiresAt ?? expiresAt) }),
+    },
+    stored,
+  );
+}
+
 function unattributed(
   existing: ProvenanceView | null,
   source: ProvenanceSource,

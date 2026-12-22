@@ -182,7 +182,8 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   a new one, and its source URL replaces or clears the old one. An older
   one is refused. While it is open, an editor or a source that outranks the stored one may set the
   value, which resolves the conflict. Every other automated write to the group is refused, a refresh
-  by the stored source included.
+  by the stored source included. If that refresh repeats a stored value, its time and any earlier
+  deadline are still recorded, so the value does not outlive the deadline its source sent.
   An update that supplies nothing never replaces a stored summary or takes the group. An automated
   source that outranks the stored one must supply every filled field of the group, or it is
   refused. An editor may change one field. A deadline covers only the values it

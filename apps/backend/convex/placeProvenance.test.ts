@@ -1018,6 +1018,83 @@ describe("place provenance", () => {
     expect(closed?.proposedValue).toBeUndefined();
   });
 
+  it.each([
+    ["has none", undefined, 30],
+    ["has a later one", 500, 30],
+    ["has an earlier one", 30, 500],
+    ["has one and the resend is undated", 30, undefined],
+  ])(
+    "applies the stored source's deadline during a conflict when the value %s",
+    async (_, first, resent) => {
+      const t = newConvexTest();
+      const placeId = await venue(t);
+      const price = (
+        source: "overture" | "foursquare",
+        priceLevel: number,
+        observedAt: number,
+        expiresAt?: number,
+      ) =>
+        propose(
+          t,
+          placeId,
+          source,
+          "price",
+          { priceLevel },
+          { observedAt, ...(expiresAt === undefined ? {} : { expiresAt }) },
+        );
+      const stored = async () =>
+        (await t.run((ctx) => ctx.db.get(placeId)))?.priceLevel;
+      await price("overture", 2, 10, first);
+      await price("foursquare", 3, 11);
+      expect(await price("overture", 2, 12, resent)).toEqual([
+        "refuse_pending_conflict",
+      ]);
+      expect(await stored()).toBe(2);
+      await expire(t, 40);
+      expect(await stored()).toBeUndefined();
+      expect(await price("overture", 2, 12, resent)).toEqual([
+        "refuse_stale_observation",
+      ]);
+      expect(await price("overture", 2, 13)).toEqual(["apply"]);
+    },
+  );
+
+  it("does not date a stored value from an older or different refresh during a conflict", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(t, placeId, "overture", "price", { priceLevel: 2 });
+    await propose(t, placeId, "foursquare", "price", { priceLevel: 3 });
+    for (const [priceLevel, observedAt] of [
+      [2, 9],
+      [4, 12],
+    ])
+      await propose(
+        t,
+        placeId,
+        "overture",
+        "price",
+        { priceLevel },
+        { observedAt, expiresAt: 30 },
+      );
+    await expire(t, 40);
+    expect((await t.run((ctx) => ctx.db.get(placeId)))?.priceLevel).toBe(2);
+  });
+
+  it("applies the stored source's deadline to hours during a conflict", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const hours = (
+      source: "overture" | "foursquare",
+      summary: string,
+      extra: Record<string, unknown> = {},
+    ) => propose(t, placeId, source, "hours", { summary }, extra);
+    await hours("overture", "Mon-Fri");
+    await hours("foursquare", "Mon-Sat");
+    await hours("overture", "Mon-Fri", { observedAt: 12, expiresAt: 30 });
+    await expire(t, 40);
+    expect(await sources(t, placeId)).toEqual([]);
+  });
+
   it("drops a proposal's source URL when the next proposal has none", async () => {
     const t = newConvexTest();
     const placeId = await venue(t);
