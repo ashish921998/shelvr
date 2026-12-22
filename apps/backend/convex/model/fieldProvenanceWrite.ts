@@ -1,15 +1,16 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import {
+  acceptsValue,
   decide,
   expirationPlan,
-  foldedPlaceName,
   outcomeName,
   type DecideResult,
   type FieldObservation,
   type FieldValue,
-  type ProvenanceView,
+  PLACE_FIELD_KEYS,
 } from "./fieldProvenance";
+import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
 import type { ProvenanceSource } from "./placeRefFields";
@@ -148,7 +149,7 @@ async function proposeOne(
   const observation = observationFor(request, group);
   const result = decide(
     observation,
-    existingRow ? viewOf(existingRow) : null,
+    existingRow,
     storedValues(place),
     open.length > 0,
   );
@@ -163,20 +164,14 @@ async function proposeOne(
       await resolveConflicts(ctx, open, request.observedAt);
     return { outcome: outcomeName(result), place: null };
   }
-  const written = await writeProvenance(
-    ctx,
-    place._id,
-    existingRow,
-    observation,
-    result,
-  );
+  await writeProvenance(ctx, place._id, existingRow, observation, result);
   const updated =
     result.kind === "apply" ? await patchPlace(ctx, place, result.patch) : null;
   if (request.source === "editor")
     await resolveConflicts(ctx, open, request.observedAt);
   return {
     outcome: outcomeName(result),
-    place: updated ?? (written ? place : null),
+    place: updated ?? place,
   };
 }
 
@@ -220,7 +215,7 @@ async function writeProvenance(
   existing: Doc<"placeFieldSources"> | null,
   observation: FieldObservation,
   result: Extract<DecideResult, { kind: "apply" | "draft" }>,
-): Promise<boolean> {
+): Promise<void> {
   const sameSource = existing?.source === observation.source;
   const refreshAt =
     observation.refreshAt ?? (sameSource ? existing?.refreshAt : undefined);
@@ -231,7 +226,7 @@ async function writeProvenance(
   const confidence =
     result.kind === "draft" ? observation.confidence : result.confidence;
   const locked = result.kind === "apply" ? result.locked : undefined;
-  const draft = result.kind === "draft" ? result.draft : result.draft;
+  const draft = result.draft;
   const fields = {
     source: observation.source,
     observedAt: observation.observedAt,
@@ -253,14 +248,13 @@ async function writeProvenance(
       locked,
       draft,
     });
-    return true;
+    return;
   }
   await ctx.db.insert("placeFieldSources", {
     placeId,
     field: observation.field,
     ...fields,
   });
-  return true;
 }
 
 async function patchPlace(
@@ -272,7 +266,7 @@ async function patchPlace(
   for (const [key, value] of Object.entries(changes))
     assignPatch(patch, key, value);
   if (typeof patch.name === "string")
-    patch.searchName = foldedPlaceName(patch.name);
+    patch.searchName = foldedSearchName(patch.name);
   if (Object.keys(patch).length === 0) return null;
   await ctx.db.patch(place._id, patch);
   const fresh = await ctx.db.get(place._id);
@@ -285,68 +279,13 @@ async function patchPlace(
   return fresh;
 }
 
-const OPTIONAL_STRINGS = new Set([
-  "brandKey",
-  "address",
-  "neighborhood",
-  "region",
-  "countryCode",
-  "postalCode",
-  "timezone",
-  "type",
-  "sourceType",
-  "category",
-  "emoji",
-]);
-
 function assignPatch(
   patch: PlacePatch,
   key: string,
   value: FieldValue | null,
 ): void {
   const cleared = value === null ? undefined : value;
-  if (OPTIONAL_STRINGS.has(key)) {
-    if (cleared === undefined || typeof cleared === "string")
-      Object.assign(patch, { [key]: cleared });
-    return;
-  }
-  if (key === "name" && typeof cleared === "string") patch.name = cleared;
-  else if (key === "city" && typeof cleared === "string") patch.city = cleared;
-  else if (key === "lat" && typeof cleared === "number") patch.lat = cleared;
-  else if (key === "lng" && typeof cleared === "number") patch.lng = cleared;
-  else if (
-    key === "priceLevel" &&
-    (cleared === undefined || typeof cleared === "number")
-  )
-    patch.priceLevel = cleared;
-  else if (isListField(key, cleared)) Object.assign(patch, { [key]: cleared });
-  else if (
-    key === "cityId" &&
-    (cleared === undefined || typeof cleared === "string")
-  )
-    patch.cityId = cleared as Doc<"places">["cityId"];
-  else if (
-    key === "kind" &&
-    (cleared === undefined || typeof cleared === "string")
-  )
-    patch.kind = cleared as Doc<"places">["kind"];
-  else if (
-    key === "cuisine" &&
-    (cleared === undefined || typeof cleared === "string")
-  )
-    patch.cuisine = cleared as Doc<"places">["cuisine"];
-  else if (
-    key === "operatingStatus" &&
-    (cleared === undefined || typeof cleared === "string")
-  )
-    patch.operatingStatus = cleared as Doc<"places">["operatingStatus"];
-}
-
-function isListField(key: string, value: FieldValue | undefined): boolean {
-  return (
-    (key === "aliases" || key === "cuisines" || key === "features") &&
-    (value === undefined || Array.isArray(value))
-  );
+  if (acceptsValue(key, cleared)) Object.assign(patch, { [key]: cleared });
 }
 
 async function clearExpiredFields(
@@ -458,48 +397,15 @@ async function leasePlace(
   return fields;
 }
 
-function viewOf(row: Doc<"placeFieldSources">): ProvenanceView {
-  return {
-    source: row.source,
-    observedAt: row.observedAt,
-    ...(row.refreshAt !== undefined ? { refreshAt: row.refreshAt } : {}),
-    ...(row.expiresAt !== undefined ? { expiresAt: row.expiresAt } : {}),
-    ...(row.sourceUrl !== undefined ? { sourceUrl: row.sourceUrl } : {}),
-    ...(row.confidence !== undefined ? { confidence: row.confidence } : {}),
-    ...(row.locked === true ? { locked: true } : {}),
-    ...(row.draft ? { draft: row.draft } : {}),
-    ...(row.summary !== undefined ? { summary: row.summary } : {}),
-  };
-}
-
 function storedValues(
   place: Doc<"places">,
 ): Record<string, FieldValue | undefined> {
-  return {
-    name: place.name,
-    aliases: place.aliases,
-    brandKey: place.brandKey,
-    lat: place.lat,
-    lng: place.lng,
-    city: place.city,
-    cityId: place.cityId,
-    address: place.address,
-    neighborhood: place.neighborhood,
-    region: place.region,
-    countryCode: place.countryCode,
-    postalCode: place.postalCode,
-    timezone: place.timezone,
-    type: place.type,
-    sourceType: place.sourceType,
-    kind: place.kind,
-    cuisine: place.cuisine,
-    cuisines: place.cuisines,
-    category: place.category,
-    emoji: place.emoji,
-    operatingStatus: place.operatingStatus,
-    priceLevel: place.priceLevel,
-    features: place.features,
-  };
+  const row: Record<string, unknown> = place;
+  return Object.fromEntries(
+    PLACE_FIELD_KEYS.flatMap((key) =>
+      row[key] === undefined ? [] : [[key, row[key] as FieldValue]],
+    ),
+  );
 }
 
 function placeValue(place: Doc<"places">, key: string): FieldValue | undefined {

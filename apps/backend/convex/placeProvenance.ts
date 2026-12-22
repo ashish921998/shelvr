@@ -6,34 +6,9 @@ import {
   proposeGroups,
   type GroupInput,
 } from "./model/fieldProvenanceWrite";
+import { PLACE_FIELD_KEYS } from "./model/fieldProvenance";
 import { cuisineValidator, placeKindValidator } from "./model/itemFields";
 import { provenanceSourceValidator } from "./model/placeRefFields";
-
-const VALUE_KEYS = [
-  "name",
-  "aliases",
-  "brandKey",
-  "lat",
-  "lng",
-  "city",
-  "cityId",
-  "address",
-  "neighborhood",
-  "region",
-  "countryCode",
-  "postalCode",
-  "timezone",
-  "type",
-  "sourceType",
-  "kind",
-  "cuisine",
-  "cuisines",
-  "category",
-  "emoji",
-  "operatingStatus",
-  "priceLevel",
-  "features",
-] as const;
 
 const groupValidator = v.object({
   field: v.string(),
@@ -138,7 +113,7 @@ function groupInput(
   } & Record<string, unknown>,
 ): GroupInput {
   const values: GroupInput["values"] = {};
-  for (const key of VALUE_KEYS) {
+  for (const key of PLACE_FIELD_KEYS) {
     const value = group[key];
     if (value !== undefined) values[key] = value as never;
   }

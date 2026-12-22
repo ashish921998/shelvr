@@ -17,41 +17,68 @@ export const FIELD_GROUPS = [
 
 export type FieldGroup = (typeof FIELD_GROUPS)[number];
 
-const GROUP_FIELDS: Record<FieldGroup, readonly string[]> = {
-  identity: ["name", "aliases", "brandKey"],
-  point: ["lat", "lng"],
-  address: [
-    "city",
-    "cityId",
-    "address",
-    "neighborhood",
-    "region",
-    "countryCode",
-    "postalCode",
-    "timezone",
-  ],
-  type: [
-    "type",
-    "sourceType",
-    "kind",
-    "cuisine",
-    "cuisines",
-    "category",
-    "emoji",
-  ],
-  operatingStatus: ["operatingStatus"],
-  hours: [],
-  contact: [],
-  booking: [],
-  price: ["priceLevel"],
-  attributes: ["features"],
-};
+type FieldKind = "string" | "number" | "list";
 
-const REQUIRED_FIELDS = new Set(["name", "city", "lat", "lng"]);
+const PLACE_FIELDS = {
+  name: { group: "identity", kind: "string", required: true },
+  aliases: { group: "identity", kind: "list" },
+  brandKey: { group: "identity", kind: "string" },
+  lat: { group: "point", kind: "number", required: true },
+  lng: { group: "point", kind: "number", required: true },
+  city: { group: "address", kind: "string", required: true },
+  cityId: { group: "address", kind: "string" },
+  address: { group: "address", kind: "string" },
+  neighborhood: { group: "address", kind: "string" },
+  region: { group: "address", kind: "string" },
+  countryCode: { group: "address", kind: "string" },
+  postalCode: { group: "address", kind: "string" },
+  timezone: { group: "address", kind: "string" },
+  type: { group: "type", kind: "string" },
+  sourceType: { group: "type", kind: "string" },
+  kind: { group: "type", kind: "string" },
+  cuisine: { group: "type", kind: "string" },
+  cuisines: { group: "type", kind: "list" },
+  category: { group: "type", kind: "string" },
+  emoji: { group: "type", kind: "string" },
+  operatingStatus: { group: "operatingStatus", kind: "string" },
+  priceLevel: { group: "price", kind: "number" },
+  features: { group: "attributes", kind: "list" },
+} as const satisfies Record<
+  string,
+  { group: FieldGroup; kind: FieldKind; required?: true }
+>;
+
+type PlaceField = keyof typeof PLACE_FIELDS;
+
+export const PLACE_FIELD_KEYS = Object.keys(PLACE_FIELDS) as PlaceField[];
+
+const GROUP_FIELDS: Record<string, readonly string[]> = Object.fromEntries(
+  FIELD_GROUPS.map((group) => [
+    group,
+    PLACE_FIELD_KEYS.filter((key) => PLACE_FIELDS[key].group === group),
+  ]),
+);
+
+export function acceptsValue(
+  key: string,
+  value: FieldValue | undefined,
+): boolean {
+  if (!Object.hasOwn(PLACE_FIELDS, key)) return false;
+  const spec: { kind: FieldKind; required?: true } =
+    PLACE_FIELDS[key as PlaceField];
+  if (value === undefined) return spec.required !== true;
+  if (spec.kind === "list") return Array.isArray(value);
+  return typeof value === spec.kind;
+}
+
+const REQUIRED_FIELDS = new Set<string>(
+  PLACE_FIELD_KEYS.filter((key) => "required" in PLACE_FIELDS[key]),
+);
 const EXPIRATION_KEEP = new Set(["name", "city", "lat", "lng", "cityId"]);
 const EXPIRATION_DISABLED = new Set<string>(["identity", "point"]);
 
-const SOURCE_RANK: Record<Exclude<ProvenanceSource, "apple">, number> = {
+const SOURCE_RANK: Record<ProvenanceSource, number> = {
+  apple: Number.POSITIVE_INFINITY,
   editor: 1,
   official: 2,
   overture: 3,
@@ -121,8 +148,7 @@ const TEXT_FIELD = /^text:[a-z]{2,3}(?:-[A-Z]{2})?$/;
 const SUMMARY_LIMIT = 180;
 
 export function fieldsFor(field: string): readonly string[] | null {
-  if (Object.hasOwn(GROUP_FIELDS, field))
-    return GROUP_FIELDS[field as FieldGroup];
+  if (Object.hasOwn(GROUP_FIELDS, field)) return GROUP_FIELDS[field] ?? null;
   return TEXT_FIELD.test(field) ? [] : null;
 }
 
@@ -177,19 +203,6 @@ export function decide(
   return applyDecision(observation, existing, group, stored, proposal);
 }
 
-export function foldedPlaceName(name: string): string {
-  const terms =
-    name
-      .normalize("NFC")
-      .toLowerCase()
-      .match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? [];
-  return terms
-    .map((term) =>
-      term.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC"),
-    )
-    .join(" ");
-}
-
 export type AuditProvenance = {
   placeId: string;
   field: string;
@@ -235,7 +248,6 @@ export function auditProvenance(input: {
 }
 
 function rank(source: ProvenanceSource): number {
-  if (source === "apple") return Number.POSITIVE_INFINITY;
   return SOURCE_RANK[source];
 }
 

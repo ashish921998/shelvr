@@ -1,3 +1,4 @@
+import { foldedSearchName, foldTerm, searchTerms } from "./model/placeName";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
@@ -102,18 +103,6 @@ const discoverCards = (rows: Doc<"places">[]) =>
       ? [{ ...placeCard(row), appleId: row.appleId }]
       : [],
   );
-
-const searchTerms = (text: string) =>
-  text
-    .normalize("NFC")
-    .toLowerCase()
-    .match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? [];
-
-const foldTerm = (term: string) =>
-  term.normalize("NFD").replace(/\p{M}/gu, "").normalize("NFC");
-
-const foldedSearchName = (name: string) =>
-  searchTerms(name).map(foldTerm).join(" ");
 
 const matchingNameRank = (name: string, terms: string[], phrase: string) => {
   const words = searchTerms(name).map(foldTerm);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  acceptsValue,
   auditProvenance,
   decide,
   expirationPlan,
@@ -366,5 +367,17 @@ describe("auditProvenance", () => {
       "duplicate_open_conflict",
       "ai_public",
     ]);
+  });
+});
+
+describe("acceptsValue", () => {
+  it("checks the kind of each place field and keeps required fields set", () => {
+    expect(acceptsValue("name", "Cafe")).toBe(true);
+    expect(acceptsValue("name", undefined)).toBe(false);
+    expect(acceptsValue("lat", "38.7")).toBe(false);
+    expect(acceptsValue("priceLevel", undefined)).toBe(true);
+    expect(acceptsValue("features", ["wifi"])).toBe(true);
+    expect(acceptsValue("features", "wifi")).toBe(false);
+    expect(acceptsValue("unknown", "x")).toBe(false);
   });
 });
