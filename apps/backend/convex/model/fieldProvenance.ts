@@ -178,11 +178,12 @@ export function decide(
     return { kind: "refuse", reason: "retired_reference" };
   if (observation.source === "apple")
     return { kind: "refuse", reason: "provider_policy" };
-  if (pendingConflict && observation.source !== "editor")
+  const proposal = acceptedValues(observation, group);
+  const conflict = isConflict(existing, observation, group, stored, proposal);
+  if (pendingConflict && observation.source !== "editor" && !conflict)
     return { kind: "refuse", reason: "pending_conflict" };
   if (existing?.locked === true && observation.source !== "editor")
     return { kind: "refuse", reason: "locked" };
-  const proposal = acceptedValues(observation, group);
   if (existing && rank(observation.source) > rank(existing.source))
     return { kind: "refuse", reason: "weaker_source" };
   if (
@@ -194,7 +195,7 @@ export function decide(
     return { kind: "refuse", reason: "unattributed" };
   if (observation.source === "ai_draft")
     return draftDecision(observation, existing);
-  if (isConflict(existing, observation, group, stored, proposal))
+  if (conflict)
     return {
       kind: "conflict",
       currentValue: currentSummary(observation.field, group, stored, existing),
@@ -290,7 +291,7 @@ function isConflict(
   if (existing === null || existing.source === observation.source) return false;
   if (rank(existing.source) !== rank(observation.source)) return false;
   if (group.length === 0)
-    return (existing.summary ?? "") !== (observation.summary ?? "");
+    return (existing.summary ?? "") !== clip(observation.summary ?? "");
   return Object.entries(proposal).some(([key, value]) => {
     if (value === null) return stored[key] !== undefined;
     return !sameValue(stored[key], value);

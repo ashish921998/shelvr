@@ -177,7 +177,9 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   An editor write locks the group. Only a later editor write can change it, and the lock stays.
   The same source may refresh when `observedAt` is greater than or equal to the stored one. An
   older observation is refused. A different source of the same rank that disagrees opens one
-  `value_conflict` and does not change the venue. The same open conflict is updated in place.
+  `value_conflict` and does not change the venue. A later disagreement from the
+  same source updates that open conflict in place. Other automated writes to the group are refused
+  until an editor decides.
   An AI draft is stored on the provenance row and does not change `places`.
 - **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
   cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
@@ -212,7 +214,10 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 ### Deployment
 
 Deploy the backend before any client that assumes provenance exists. Nothing in the installed apps
-calls the new functions. Rollback: stop calling `leaseDue` and `expireDue` (they are not scheduled).
+calls the new functions. Rollback: stop calling `leaseDue` (it is not scheduled).
+Keep calling `expireDue` until it reports `done` and no row has an `expiresAt`, or clear those fields
+by hand: once it stops, a licensed value past its `expiresAt` stays on `places`. Nothing in this
+phase sets `expiresAt` in production, so today there is nothing to clear.
 Leave `placeFieldSources` and the new optional review fields in place. Do not delete the table
 while rows exist. To stop the new decisions, point catalog refresh and curation back at their
 direct patches in a later contract; do not do that in the same deploy that adds the table.

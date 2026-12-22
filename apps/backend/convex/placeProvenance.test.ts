@@ -165,6 +165,12 @@ describe("place provenance", () => {
     expect(new Set(open.map((row) => `${row.placeId}:${row.field}`)).size).toBe(
       3,
     );
+    expect(
+      open.find((row) => row.placeId === placeId && row.field === "price"),
+    ).toMatchObject({
+      currentValue: "price: priceLevel=2",
+      proposedValue: "price: priceLevel=4",
+    });
     const place = await t.run((ctx) => ctx.db.get(placeId));
     expect(place?.priceLevel).toBe(2);
   });
@@ -307,6 +313,16 @@ describe("place provenance", () => {
     expect(
       await t.mutation(internal.placeProvenance.leaseDue, { now: 100 }),
     ).toEqual([{ placeId: due, fields: ["identity"] }]);
+  });
+
+  it("does not open a conflict when both sources send the same long summary", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const summary = "a".repeat(181);
+    await propose(t, placeId, "overture", "hours", { summary });
+    expect(
+      await propose(t, placeId, "foursquare", "hours", { summary }),
+    ).toEqual(["unchanged"]);
   });
 
   it("does not claim or expire a legacy value the source never supplied", async () => {
