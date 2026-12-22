@@ -2201,8 +2201,8 @@ rules above are what the code enforces. A few bounds are tighter than the later 
   for it. An automated observation may claim the group, and fill its empty keys, only when it
   supplies the stored value of every populated key.
 - An automated source that outranks the stored one must supply every filled field of the group.
-  A partial write by an editor or the same source keeps the earlier `expiresAt`. After an editor's,
-  `expiringKeys` names the values that still expire; the editor's own values and the lock stay.
+  `expiringKeys` names the values an `expiresAt` covers. Only those are cleared; the row, its source
+  and its lock stay while the group still holds a value.
 - While a `value_conflict` is open, only an editor or a source that outranks the stored one may set
   the value, and doing so resolves it. A refresh by the stored source waits, unlike the rule above.
 - `hours`, `contact`, `booking` and each `text:<locale>` group have no table yet. Their row stores

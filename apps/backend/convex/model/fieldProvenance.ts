@@ -94,6 +94,7 @@ export type ProvenanceView = {
   observedAt: number;
   refreshAt?: number;
   expiresAt?: number;
+  expiringKeys?: string[];
   sourceUrl?: string;
   confidence?: number;
   locked?: true;
@@ -282,7 +283,7 @@ function suppliedSummary(observation: FieldObservation): string | undefined {
     : summary;
 }
 
-export function coversStored(
+function coversStored(
   observation: FieldObservation,
   stored: Record<string, FieldValue | undefined>,
 ): boolean {
@@ -294,18 +295,51 @@ export function coversStored(
   );
 }
 
-export function keysLeftToExpire(
+export function nextExpiry(
+  existing: ProvenanceView | null,
   observation: FieldObservation,
   stored: Record<string, FieldValue | undefined>,
-  expiring: readonly string[],
-): string[] {
-  const proposal = acceptedValues(
-    observation,
-    fieldsFor(observation.field) ?? [],
-  );
-  return expiring.filter(
-    (key) => stored[key] !== undefined && proposal[key] === undefined,
-  );
+): { expiresAt?: number; expiringKeys?: string[] } {
+  const plan = expirationPlan(observation.field);
+  const before = existing?.expiresAt;
+  const sameSource = existing?.source === observation.source;
+  if (
+    observation.source === "ai_draft" ||
+    plan.kind === "skip_disabled" ||
+    plan.keys.length === 0
+  ) {
+    const blank =
+      observation.source !== "ai_draft" && !coversStored(observation, stored);
+    return {
+      expiresAt: blank
+        ? before
+        : (observation.expiresAt ?? (sameSource ? before : undefined)),
+    };
+  }
+  const proposal = acceptedValues(observation, plan.keys);
+  const undatedRefresh =
+    sameSource &&
+    observation.source !== "editor" &&
+    observation.expiresAt === undefined;
+  const left =
+    before === undefined
+      ? []
+      : (existing?.expiringKeys ?? plan.keys).filter(
+          (key) =>
+            stored[key] !== undefined &&
+            (undatedRefresh || proposal[key] === undefined),
+        );
+  const dated =
+    observation.expiresAt === undefined
+      ? []
+      : plan.keys.filter((key) => (proposal[key] ?? null) !== null);
+  const deadlines = [
+    left.length > 0 ? before : undefined,
+    dated.length > 0 ? observation.expiresAt : undefined,
+  ].filter((at) => at !== undefined);
+  return deadlines.length === 0
+    ? {}
+    : { expiresAt: Math.min(...deadlines), expiringKeys: [...left, ...dated] };
 }
 
 function unattributed(
@@ -366,6 +400,16 @@ function draftDecision(
   return { kind: "draft", summary, draft };
 }
 
+function keptDraft(
+  existing: ProvenanceView | null,
+  observation: FieldObservation,
+): string[] | undefined {
+  if (observation.source === "editor") return undefined;
+  if (existing?.source === "ai_draft" && existing.expiresAt !== undefined)
+    return undefined;
+  return existing?.draft;
+}
+
 function applyDecision(
   observation: FieldObservation,
   existing: ProvenanceView | null,
@@ -405,7 +449,7 @@ function applyDecision(
     return { kind: "refuse", reason: "partial_group" };
   const locked = observation.source === "editor" ? (true as const) : undefined;
   const summary = resultingSummary(observation, existing, group, stored, patch);
-  const draft = observation.source === "editor" ? undefined : existing?.draft;
+  const draft = keptDraft(existing, observation);
   const confidence =
     observation.source === "community" ? observation.confidence : undefined;
   if (Object.keys(patch).length === 0 && requiredClear)

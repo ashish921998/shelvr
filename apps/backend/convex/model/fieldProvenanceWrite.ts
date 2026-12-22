@@ -3,11 +3,10 @@ import type { MutationCtx } from "../_generated/server";
 import {
   acceptsValue,
   canonical,
-  coversStored,
   decide,
   expirationPlan,
   fieldsFor,
-  keysLeftToExpire,
+  nextExpiry,
   outcomeName,
   type DecideResult,
   type FieldObservation,
@@ -117,11 +116,7 @@ export async function expireDueFields(
       await ctx.db.patch(row._id, { expiresAt: undefined });
       continue;
     }
-    const place = await ctx.db.get(row.placeId);
-    if (place)
-      await clearExpiredFields(ctx, place, row.expiringKeys ?? plan.keys);
-    if (place && row.expiringKeys) await keepUnexpired(ctx, row);
-    else await ctx.db.delete(row._id);
+    await expireRow(ctx, row, plan.keys, now);
     cleared += 1;
   }
   logEvent("info", "place_provenance_expired", {
@@ -139,21 +134,34 @@ export async function expireDueFields(
   };
 }
 
-async function keepUnexpired(
+async function expireRow(
   ctx: MutationCtx,
   row: Doc<"placeFieldSources">,
+  keys: readonly string[],
+  now: number,
 ): Promise<void> {
+  for (const review of await openValueConflicts(ctx, row.placeId, row.field))
+    await ctx.db.patch(review._id, {
+      status: "resolved",
+      resolvedAt: now,
+      currentValue: undefined,
+    });
+  const before = await ctx.db.get(row.placeId);
+  if (before) await clearExpiredFields(ctx, before, row.expiringKeys ?? keys);
   const place = await ctx.db.get(row.placeId);
-  if (!place) return;
-  const stored = storedValues(place);
+  const stored = place ? storedValues(place) : {};
+  const group = fieldsFor(row.field) ?? [];
+  const kept = group.filter((key) => stored[key] !== undefined);
+  if (!place || (kept.length === 0 && !(row.locked && group.length > 0))) {
+    await ctx.db.delete(row._id);
+    return;
+  }
   await ctx.db.patch(row._id, {
     expiresAt: undefined,
     expiringKeys: undefined,
     summary: canonical(
       row.field,
-      Object.fromEntries(
-        (fieldsFor(row.field) ?? []).map((key) => [key, stored[key]]),
-      ),
+      Object.fromEntries(kept.map((key) => [key, stored[key]])),
     ),
   });
 }
@@ -234,46 +242,6 @@ function observationFor(
   };
 }
 
-function earliest(
-  a: number | undefined,
-  b: number | undefined,
-): number | undefined {
-  return a === undefined || b === undefined ? (a ?? b) : Math.min(a, b);
-}
-
-function expiryAfter(
-  place: Doc<"places">,
-  existing: Doc<"placeFieldSources"> | null,
-  observation: FieldObservation,
-): { expiresAt?: number; expiringKeys?: string[] } {
-  const stored = storedValues(place);
-  const plan = expirationPlan(observation.field);
-  if (
-    observation.source === "editor" &&
-    observation.expiresAt === undefined &&
-    plan.kind === "clear" &&
-    plan.keys.length > 0
-  ) {
-    const expiringKeys = keysLeftToExpire(
-      observation,
-      stored,
-      existing?.expiringKeys ?? plan.keys,
-    );
-    return existing?.expiresAt === undefined || expiringKeys.length === 0
-      ? {}
-      : { expiresAt: existing.expiresAt, expiringKeys };
-  }
-  if (!coversStored(observation, stored))
-    return {
-      expiresAt: earliest(existing?.expiresAt, observation.expiresAt),
-    };
-  const sameSource = existing?.source === observation.source;
-  return {
-    expiresAt:
-      observation.expiresAt ?? (sameSource ? existing.expiresAt : undefined),
-  };
-}
-
 async function writeProvenance(
   ctx: MutationCtx,
   place: Doc<"places">,
@@ -284,7 +252,11 @@ async function writeProvenance(
   const sameSource = existing?.source === observation.source;
   const refreshAt =
     observation.refreshAt ?? (sameSource ? existing?.refreshAt : undefined);
-  const { expiresAt, expiringKeys } = expiryAfter(place, existing, observation);
+  const { expiresAt, expiringKeys } = nextExpiry(
+    existing,
+    observation,
+    storedValues(place),
+  );
   const sourceUrl =
     observation.sourceUrl ?? (sameSource ? existing?.sourceUrl : undefined);
   const confidence =

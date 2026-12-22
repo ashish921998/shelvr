@@ -184,9 +184,10 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   by the stored source included.
   An update that supplies nothing never replaces a stored summary or takes the group. An automated
   source that outranks the stored one must supply every filled field of the group, or it is
-  refused. An editor may change one field. A partial write keeps the earlier `expiresAt`, so the
-  old values still expire on time. After a partial editor write, `expiringKeys` lists the values the
-  editor did not set: only those are cleared, and the editor's fields, row and lock stay.
+  refused. An editor may change one field. A deadline covers only the values it
+  came with, listed in `expiringKeys`. A later partial write keeps the deadline on the values it did
+  not replace, and a value written without a deadline by an editor does not get one. When two
+  deadlines meet in one group, the earlier one covers both.
   An AI draft is stored on the provenance row and does not change `places`.
 - **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
   cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
@@ -210,8 +211,10 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 - **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows and leases exactly those rows
   for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the
   lease ends. The completion path is `propose`, which checks rank and locks again.
-- **Expiration.** `expireDue` reads `by_expires_at` one page at a time. It clears optional fields
-  of the expired group and deletes that provenance row. It does not clear `name`, `city`, `lat`,
+- **Expiration.** `expireDue` reads `by_expires_at` one page at a time. It clears the fields
+  in `expiringKeys`, resolves the group's open value conflicts and blanks their `currentValue`. The
+  provenance row stays while the group still holds a value or is locked, so a kept `city` keeps its
+  source. Otherwise the row is deleted. It does not clear `name`, `city`, `lat`,
   `lng` or `cityId`. `identity` and `point` cannot store `expiresAt`. A row that already has one
   has the deadline cleared and the venue left as it is, so those rows do not sit at the front of
   the due index. A lock does not keep a licensed field past `expiresAt`. Point expiration stays
