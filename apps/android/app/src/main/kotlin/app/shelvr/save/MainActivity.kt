@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.net.toUri
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.PushNotificationOpen
@@ -36,7 +38,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             ShelvrTheme {
                 Box {
-                    ShelvrRoot(session, shell, openBrowser = ::openBrowser)
+                    Box(if (launching) Modifier.clearAndSetSemantics { } else Modifier) {
+                        ShelvrRoot(session, shell, openBrowser = ::openBrowser)
+                    }
                     if (launching) AlpineLaunch { launching = false }
                 }
             }

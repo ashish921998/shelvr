@@ -29,6 +29,7 @@ struct RootView: View {
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(palette.background)
+    .accessibilityHidden(launching)
     .overlay { if launching { AlpineLaunchView { withAnimation { launching = false } } } }
     .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
     .foregroundStyle(palette.foreground)

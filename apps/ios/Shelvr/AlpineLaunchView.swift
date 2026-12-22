@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AlpineLaunchView: View {
   let finish: () -> Void
+  @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduced
@@ -22,15 +23,19 @@ struct AlpineLaunchView: View {
             art.draw(context: &context, size: size, time: time, season: season, reduced: reduced)
           }
           .background {
-            art.map.resizable()
-              .overlay(alignment: .bottom) {
-                Text(verbatim: "© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles")
-                  .font(.caption2).foregroundStyle(palette.muted)
-                  .multilineTextAlignment(.center)
-                  .padding(.horizontal, ShelvrStyle.Space.inset)
-                  .padding(.bottom, 38)
-              }
-              .opacity(1 - art.smooth((time - 1.65) / 0.4))
+            GeometryReader { bounds in
+              art.map.resizable().scaledToFill()
+                .frame(width: bounds.size.width, height: bounds.size.height)
+                .clipped()
+            }
+            .overlay(alignment: .bottom) {
+              Text(copy("splash.mapCredit"))
+                .font(.caption2).foregroundStyle(palette.muted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, ShelvrStyle.Space.inset)
+                .padding(.bottom, 38)
+            }
+            .opacity(1 - art.smooth((time - 1.65) / 0.4))
           }
         }
         .ignoresSafeArea()
@@ -48,7 +53,10 @@ struct AlpineLaunchView: View {
     }
     .contentShape(Rectangle())
     .onTapGesture(perform: finish)
-    .accessibilityHidden(true)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(copy("splash.skip"))
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { finish() }
     .task(id: scheme) {
       let art = await AlpineArt.load(dark: scheme == .dark)
       guard !Task.isCancelled else { return }

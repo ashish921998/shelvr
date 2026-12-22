@@ -771,6 +771,7 @@
     <string name="home_nextUpCook" formatted="false">作るために保存</string>
     <string name="home_nextUpWatch" formatted="false">見るために保存</string>
     <string name="home_nextUpOpen" formatted="false">あとで見るために保存</string>
+    <string name="splash_mapCredit" formatted="false">© OpenStreetMap の貢献者 · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">イントロをスキップ</string>
     <string name="splash_tagline" formatted="false">あとで見るために保存</string>
     <string name="refundConsent_title" formatted="false">更新された利用規約</string>
