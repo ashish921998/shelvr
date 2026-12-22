@@ -46,6 +46,9 @@ async function releaseFloor(
     .withIndex("by_merged_into", (q) => q.eq("mergedInto", placeId))
     .take(MAX_REFS_PER_PROVIDER);
   const times = [newest];
+  for (const row of refs)
+    if (row.newestRelease === undefined && row.matchedBy === "import")
+      times.push(row.matchedAt - RETENTION);
   for (const id of [placeId, ...merged.map((row) => row._id)])
     for (const { source, observedAt } of await recordedTimes(ctx, id))
       if (source === provider)

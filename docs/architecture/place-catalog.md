@@ -2288,8 +2288,9 @@ not create one.
 `storeCatalog` finds every venue that a record's ids name, then compares the record's release with the
 newest release accepted for each of them. If the record is older than any of them, it writes nothing:
 no reference, no merge, no fact and no review. The report counts it as `stale`. An identical release may
-run again, and a newer one goes through the normal checks. A repeat writes nothing, except that a
-conflict opens a new review if an editor closed the last one. The rule is about venues we hold: an older
+run again, and a newer one goes through the normal checks. A repeat writes nothing while the venue is
+unchanged. It fills a fact again after the source that replaced it expired, and a conflict opens a new
+review if an editor closed the last one. The rule is about venues we hold: an older
 release can still add a venue whose id no venue has.
 
 - The accepted release is `placeProviderRefs.newestRelease` on the Overture reference. It lives on the
@@ -2301,7 +2302,8 @@ release can still add a venue whose id no venue has.
 - An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
   rules protect it from every later import.
 - A reference stored before this field existed has no accepted release. The rule then uses the venue's
-  Overture times: its facts, the facts another source replaced, and those of venues merged into it.
+  Overture times: its facts, the facts another source replaced, those of venues merged into it, and when an import attached
+  the reference, less 60 days.
 - Rows that Phase 3A wrote hold the time the import ran, not the release. A release time is midnight UTC
   plus a patch number below 1,000 milliseconds, so any other time is one of these rows. Overture keeps a
   release for about 60 days, so the imported release was at most 60 days older than that time. A release

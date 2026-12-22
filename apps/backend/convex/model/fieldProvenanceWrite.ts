@@ -185,10 +185,11 @@ async function authorityOf(
     return { state: "unverified" };
   if (match.kind === "retired") return { state: "retired" };
   const refs = await placeRefs(ctx, place._id, source);
-  const newest = newestRelease(refs);
   return {
-    state: observedAt < newest ? "outdated" : "active",
-    unstamped: newest === -Infinity,
+    state: observedAt < newestRelease(refs) ? "outdated" : "active",
+    unstamped: refs.every(
+      (row) => row.ref !== ref || row.newestRelease === undefined,
+    ),
   };
 }
 

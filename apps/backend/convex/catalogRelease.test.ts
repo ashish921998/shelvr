@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { setProviderRef } from "./model/providerRefs";
-import { cafe, everything, preview } from "./placeImportPreview.test.helpers";
+import {
+  attach,
+  cafe,
+  everything,
+  preview,
+} from "./placeImportPreview.test.helpers";
 import { insertPlace } from "./placeRefs.test.helpers";
 import { newConvexTest, type TestBackend } from "./test.setup";
 
@@ -297,6 +302,31 @@ describe("a venue imported before releases were recorded", () => {
       stale: 1,
     });
     expect(await everything(t)).toEqual(before);
+  });
+
+  it("refuses an older release on a Discover venue the import gave an id", async () => {
+    const t = newConvexTest();
+    await curate(t, "Cafe", "a1", 38.72);
+    await send(t, NOVEMBER, { appleId: "a1" });
+    await unstamp(t, IMPORTED_AT);
+    const before = await everything(t);
+    expect(before.sources).toEqual([]);
+    expect(await send(t, OCTOBER, { appleId: "a9" })).toMatchObject({
+      stale: 1,
+    });
+    expect(await everything(t)).toEqual(before);
+    expect(await send(t, DECEMBER)).toMatchObject({ existing: 1 });
+  });
+
+  it("takes a correction after a retired id of the venue was stamped first", async () => {
+    const t = await legacy();
+    const { _id: placeId } = await only(t);
+    await attach(t, placeId, "overture", "old", "retired");
+    await send(t, DECEMBER, { appleId: "a1" });
+    await unstamp(t, IMPORTED_AT);
+    await send(t, DECEMBER, { overtureId: "old", appleId: "a1" });
+    await send(t, DECEMBER, { name: "New Cafe" });
+    expect((await only(t)).name).toBe("New Cafe");
   });
 
   it("accepts any release when it holds only a mirrored id", async () => {
