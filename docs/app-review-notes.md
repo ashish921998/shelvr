@@ -130,6 +130,7 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 ## Before submitting
 
 - Run `pnpm run check` and test the signed production build on a physical iPhone and iPad.
+- Walk through the paste-ready notes below on the selected TestFlight build before copying them into App Store Connect.
 - Confirm `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, `POSTHOG_PROJECT_TOKEN` and `SENTRY_AUTH_TOKEN` are set as secrets on the Xcode Cloud Release workflow.
 - Confirm the production Convex deployment has working Apple/Google OAuth, AI, and RevenueCat webhook configuration.
 - Confirm the Weekly and Annual subscriptions are attached to the submission, available in every intended territory, and render localized prices and renewal periods on the plan picker.
@@ -138,6 +139,14 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 - Add complete contact information and the notes below to App Review Information.
 - Attach the preview video from `shelvr-notes/store-assets/preview/` as the review demo if it reflects the submitted build; otherwise record a fresh walkthrough of sign-in, onboarding, paywall, saving a reel link, a city page, restore, and account deletion.
 - Remove every unresolved review issue or mark it resolved before resubmitting.
+
+## TestFlight What to Test
+
+On a test iPhone, keep the current App Store app installed. Note a known save, photo and subscription state before installing the TestFlight build. Sign in with the same Apple or Google account and confirm each one after the update. Share a reel from Safari and check the saved place in Map and Explore. Try sharing a link while signed out and sharing plain text.
+
+Use a separate eligible free account to check sandbox purchase, cancellation, and Restore purchases. After a test operator sends a Shelvr push with a known destination, tap it and confirm the screen. Test a spoken Siri save, a Spotlight result, and Visual Intelligence where supported.
+
+Report the iOS version, TestFlight build number, steps and observed result. Keep private links, personal saves and account identifiers out of feedback.
 
 ## Paste-ready App Review notes
 
