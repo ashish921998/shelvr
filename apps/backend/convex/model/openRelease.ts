@@ -18,6 +18,7 @@ export function releaseTime(
     new Date(midnight).toISOString().slice(0, 10) !== day
   )
     throw new Error(`Invalid ${provider} release`);
-  if (midnight > now) throw new Error(`Future ${provider} release`);
+  if (!Number.isFinite(now) || midnight > now)
+    throw new Error(`Future ${provider} release`);
   return midnight + Number(patch);
 }

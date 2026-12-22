@@ -449,6 +449,10 @@ describe("a release", () => {
     expect(at("2026-12-16.0")).toBe(Date.UTC(2026, 11, 16));
     expect(at("2026-12-16.1")).toBeGreaterThan(at("2026-12-16.0"));
     expect(at("2026-12-16.0")).toBeGreaterThan(at("2026-11-18.9"));
+    for (const broken of [NaN, Infinity, -Infinity])
+      expect(() => releaseTime("overture", "2026-12-16.0", broken)).toThrow(
+        "Future overture release",
+      );
     expect(releaseTime("foursquare", "2026-12-17", now)).toBe(
       Date.UTC(2026, 11, 17),
     );
