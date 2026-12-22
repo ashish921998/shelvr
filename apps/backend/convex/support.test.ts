@@ -44,6 +44,9 @@ describe("Shelvr help", () => {
       en["tripSetup.startDate"],
       en["tripPlanner.addDay"],
       en["tripPlanner.removeLastDay"],
+      en["datePlan.inviteDate"],
+      en["datePlan.inviteTitle"],
+      en["datePlan.send"],
     ]) {
       expect(SUPPORT_GUIDE).toContain(label);
     }
