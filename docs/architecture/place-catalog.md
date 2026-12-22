@@ -2268,8 +2268,7 @@ a code change and never a schema change.
 
 - A type outside the list is counted as unsupported and never guessed. Holiday rental homes, gyms,
   groceries, pharmacies, furniture stores, car dealers and adult venues are left out on purpose. A
-  Foursquare place can carry several labels: one label on the excluded list (holiday rental, adult
-  venue, hotel gym or pool) rejects it, and otherwise the first supported label decides.
+  Foursquare place can carry several labels: one label on the excluded list (holiday rental, adult venue) rejects it, and otherwise the first supported label decides.
 - A cuisine is set only when the type names one of the 25 a client knows. An Italian restaurant gets
   its type and no cuisine.
 - Overture has no type for a viewpoint. `viewpoint` is our id, used for Foursquare's Scenic Lookout.
