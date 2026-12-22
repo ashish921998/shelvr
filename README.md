@@ -227,4 +227,4 @@ pnpm --filter web-app add mypackage@latest
 ## Notes
 
 - Web is marketing only at `/`, with no authenticated `/app` product pages
-- See root `CLAUDE.md` for architecture guidance when working with agents
+- See root `AGENTS.md` for the lasting decisions and rules when working with agents

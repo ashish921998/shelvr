@@ -80,7 +80,7 @@ only what puts a pin on the map and what Apple cannot give us: our city, the kin
 and where we found the place.
 
 - **Other fields wait for the screen that shows them.** Adding an optional field later deploys
-  cleanly. Removing one that rows store is the one-way door in `CLAUDE.md`. Even Corner fills its
+  cleanly. Removing one that rows store is the one-way door in `AGENTS.md`. Even Corner fills its
   extras unevenly: a neighborhood on 35 of the 456 places, finer categories on 118.
 - **`appleId` stays required.** Every row comes from an Apple lookup, and a tap needs it to open the
   card. Loosening it to optional when a second provider (Mapbox, Foursquare) arrives deploys cleanly.
@@ -219,7 +219,7 @@ paragraph:
 | 7. The first model guess becomes everyone's     | Step 1 shares no model output. Step 2's places are reviewed by a person before they go live.                                                                         |
 | 8. Late writes after the account deletion drain | The per-user sync checks `liveOwner` inside the mutation that writes, and the drain deletes the user's rows.                                                         |
 
-The "Privacy rules the code enforces on purpose" in `CLAUDE.md` still hold. Notably, public item reads
+The privacy rules in `docs/architecture/invariants.md` still hold. Notably, public item reads
 strip `places` and `placeLocations`, and `sharedListPlaces` copies no save title or text. Nothing below
 loosens either rule.
 

@@ -189,7 +189,7 @@ person chose to publish, and which account deletion removes (rule 7).
 This is the target shape. Each table is added, in full or in part, by the phase named above. Every
 new field on `places` is `v.optional`, because existing rows lack it. Vocabularies that will grow
 (types, vibes, occasions, dietary needs) are plain strings checked by lists in code, so a new value
-never fails a deploy (see "A table field is a one-way door" in `CLAUDE.md`). Closed unions are kept
+never fails a deploy (see "A table field is a one-way door" in `AGENTS.md`). Closed unions are kept
 only for small sets whose meaning is fixed.
 
 ```ts
@@ -1464,7 +1464,7 @@ Private data reaches public tables only through three bridges, each one way:
    never copied into `placeMedia` or `placeTexts`.
 
 A person's private point is never written to the catalog, and a candidate Apple id from a save never
-creates a `places` row. The privacy rules in `CLAUDE.md` still hold, notably that public item reads
+creates a `places` row. The privacy rules in `invariants.md` still hold, notably that public item reads
 strip `places` and `placeLocations`, and that a shared list's place search sends Apple only the city
 name.
 
@@ -1555,7 +1555,7 @@ A type will also give the pin's emoji (`pizza_restaurant` 🍕, `wine_bar` 🍷)
 today's guessing from the cuisine and the name.
 
 The type is stored as a plain string, not a fixed list, so a new or renamed Overture category never
-fails a deploy (see "A table field is a one-way door" in `CLAUDE.md`). Code will keep a list of the
+fails a deploy (see "A table field is a one-way door" in `AGENTS.md`). Code will keep a list of the
 types we show, about 60, each with a label in every language. A type outside that list will show
 only its kind.
 
@@ -2746,7 +2746,7 @@ read-only query on the dashboard finds the rows.
 
 **Rollback.** No reader outside the catalog uses refs yet, and the mirrors keep their values, so
 stopping the job is enough. Do not revert the schema: once a row exists, both tables must stay
-declared (see "A table field is a one-way door" in `CLAUDE.md`). To back the code out, revert the
+declared (see "A table field is a one-way door" in `AGENTS.md`). To back the code out, revert the
 writers to the mirror-only versions and keep `placeProviderRefs` and `placeMatchReviews` in
 `schema.ts`; delete their rows in the dashboard only if they must go, then drop the declarations. The old
 `reconcileVerifiedPair` deletes the catalog row of a pair, so a mirror-only revert can leave refs
