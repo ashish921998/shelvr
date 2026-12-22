@@ -1,7 +1,13 @@
 import type { Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import type { OpenProvider } from "./openRelease";
 import type { Provider } from "./placeRefFields";
 import {
+  type ImportRecord,
+  importTarget,
+  type ImportTarget,
+  type Match,
+  matchedPlaces,
   MAX_REFS_PER_PROVIDER,
   newestRelease,
   placeRefs,
@@ -65,4 +71,18 @@ export async function isOutdated(
   for (const placeId of new Set(placeIds))
     if (observedAt < (await releaseFloor(ctx, placeId, provider))) return true;
   return false;
+}
+
+export type Release = { provider: OpenProvider; observedAt: number };
+
+export async function releaseTarget(
+  ctx: QueryCtx,
+  matches: Match[],
+  { provider, observedAt }: Release,
+  record?: ImportRecord,
+): Promise<{ kind: "outdated" } | ImportTarget> {
+  const venues = matches.flatMap(matchedPlaces);
+  return (await isOutdated(ctx, venues, provider, observedAt))
+    ? { kind: "outdated" }
+    : importTarget(matches, record);
 }

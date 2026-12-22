@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { openPlaceGroups } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
-import { acceptRelease } from "./model/providerRefs";
+import { acceptRelease, importTarget, matchIds } from "./model/providerRefs";
 import {
   type PreviewCounts,
   previewReport,
@@ -85,6 +85,36 @@ describe("a preview batch", () => {
     ]);
     expect(venues).toMatchObject({ conflict: 1, existing: 0 });
   });
+
+  it.each([
+    { overture: "retired", foursquare: undefined, sameVenue: true },
+    { overture: undefined, foursquare: "retired", sameVenue: true },
+    { overture: "active", foursquare: "retired", sameVenue: false },
+    { overture: "retired", foursquare: "retired", sameVenue: false },
+  ] as const)(
+    "reports the ids a writer would send to review as a conflict: $overture, $foursquare",
+    async ({ overture, foursquare, sameVenue }) => {
+      const t = newConvexTest();
+      const placeId = await insertPlace(t, "Cafe");
+      const other = sameVenue ? placeId : await insertPlace(t, "Other");
+      if (overture) await attach(t, placeId, "overture", "a", overture);
+      if (foursquare)
+        await attach(t, other, "foursquare", FOURSQUARE_ID, foursquare);
+      const target = await t.run(async (ctx) =>
+        importTarget(
+          await matchIds(ctx, [
+            { provider: "overture", ref: "a" },
+            { provider: "foursquare", ref: FOURSQUARE_ID },
+          ]),
+        ),
+      );
+      expect(target.kind).toBe("conflict");
+      const { venues } = await preview(t, [
+        cafe("a", { foursquareRef: FOURSQUARE_ID }),
+      ]);
+      expect(venues).toEqual({ ...zeroPreview().venues, conflict: 1 });
+    },
+  );
 
   it("projects the writes that the same proposal makes", async () => {
     const t = newConvexTest();

@@ -1,6 +1,7 @@
 import { getDocumentSize } from "convex/values";
+import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { isOutdated } from "./catalogRelease";
+import { type Release, releaseTarget } from "./catalogRelease";
 import { previewGroups } from "./fieldProvenanceWrite";
 import {
   createBlock,
@@ -10,12 +11,7 @@ import {
 } from "./openPlaces";
 import type { OpenProvider } from "./openRelease";
 import { type PreviewCounts, zeroPreview } from "./previewCounts";
-import {
-  type IdMatch,
-  matchedPlaces,
-  matchId,
-  refToStamp,
-} from "./providerRefs";
+import { type ImportId, matchIds, refToStamp } from "./providerRefs";
 
 const ROW_BYTES = 150;
 
@@ -28,11 +24,9 @@ const FIELD_COUNTER: Record<string, keyof PreviewCounts["fields"]> = {
   refuse_stale_observation: "stale",
 };
 
-type Source = { provider: OpenProvider; observedAt: number };
-
 export async function previewPlaces(
   ctx: QueryCtx,
-  source: Source,
+  release: Release,
   places: readonly OpenPlace[],
 ): Promise<PreviewCounts> {
   const counts = zeroPreview();
@@ -41,7 +35,7 @@ export async function previewPlaces(
     counts.records.total++;
     if (seen.has(place.ref)) counts.records.duplicate++;
     else if (placeProblem(place) !== null) counts.records.invalid++;
-    else await previewPlace(ctx, source, place, counts);
+    else await previewPlace(ctx, release, place, counts);
     seen.add(place.ref);
   }
   const { documentsRead, bytesRead } = await ctx.meta.getTransactionMetrics();
@@ -52,36 +46,37 @@ export async function previewPlaces(
 
 async function previewPlace(
   ctx: QueryCtx,
-  { provider, observedAt }: Source,
+  release: Release,
   place: OpenPlace,
   counts: PreviewCounts,
 ): Promise<void> {
-  const match = await matchId(ctx, provider, place.ref);
-  const other: IdMatch =
-    provider === "overture" && place.foursquareRef !== undefined
-      ? await matchId(ctx, "foursquare", place.foursquareRef)
-      : { kind: "free" };
-  const venues = [match, other].flatMap(matchedPlaces);
-  if (await isOutdated(ctx, venues, provider, observedAt)) {
-    counts.venues.outdated++;
-    return;
-  }
-  if (disagree(match, other)) {
+  const { provider } = release;
+  const ids: ImportId[] = [{ provider, ref: place.ref }];
+  if (provider === "overture" && place.foursquareRef !== undefined)
+    ids.push({ provider: "foursquare", ref: place.foursquareRef });
+  const matches = await matchIds(ctx, ids);
+  const target = await releaseTarget(ctx, matches, release);
+  const own = matches[0]?.kind;
+  if (target.kind === "outdated") counts.venues.outdated++;
+  else if (target.kind === "insert") previewNew(provider, place, counts);
+  else if (target.kind === "conflict" || target.kind === "pair")
     counts.venues.conflict++;
-    return;
-  }
-  if (match.kind === "retired") {
-    counts.venues.retiredRef++;
-    return;
-  }
-  if (match.kind !== "current") {
-    previewNew(provider, place, other, counts);
-    return;
-  }
+  else if (own === "free") counts.venues.otherIdMatch++;
+  else if (own === "retired") counts.venues.retiredRef++;
+  else await previewHeld(ctx, release, target.place, place, counts);
+}
+
+async function previewHeld(
+  ctx: QueryCtx,
+  { provider, observedAt }: Release,
+  venue: Doc<"places">,
+  place: OpenPlace,
+  counts: PreviewCounts,
+): Promise<void> {
   counts.venues.existing++;
   if (await refToStamp(ctx, provider, place.ref, observedAt))
     counts.cost.projectedWrites++;
-  const outcomes = await previewGroups(ctx, match.place, {
+  const outcomes = await previewGroups(ctx, venue, {
     source: provider,
     observedAt,
     ref: place.ref,
@@ -104,25 +99,11 @@ function fieldCounter(
   return changesVenue ? "changed" : "refreshed";
 }
 
-function disagree(match: IdMatch, other: IdMatch): boolean {
-  if (match.kind === "conflict" || other.kind === "conflict") return true;
-  return (
-    match.kind !== "free" &&
-    other.kind !== "free" &&
-    match.place._id !== other.place._id
-  );
-}
-
 function previewNew(
   provider: OpenProvider,
   place: OpenPlace,
-  other: IdMatch,
   counts: PreviewCounts,
 ): void {
-  if (other.kind !== "free") {
-    counts.venues.otherIdMatch++;
-    return;
-  }
   const block = createBlock(provider, place);
   if (block !== null) {
     counts.venues[block]++;
