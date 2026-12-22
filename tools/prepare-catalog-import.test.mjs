@@ -29,6 +29,7 @@ const feature = (id, overrides = {}) => ({
     ...overrides,
   },
 });
+const RELEASE = "2026-12-16.0";
 const collection = (features) => ({ type: "FeatureCollection", features });
 
 test("catalog import keeps only indexed fields for eligible public venues", () => {
@@ -44,8 +45,9 @@ test("catalog import keeps only indexed fields for eligible public venues", () =
     feature("low-confidence", { confidence: 0.5 }),
     null,
   ];
-  assert.deepEqual(catalogImportBatches(collection(rows), "San Francisco"), [
+  assert.deepEqual(catalogImportBatches(collection(rows), "San Francisco", RELEASE), [
     {
+      release: RELEASE,
       places: [
         {
           overtureId: "open",
@@ -65,6 +67,7 @@ test("catalog import batches at most 100 venues per mutation", () => {
   const argumentsPerBatch = catalogImportBatches(
     collection(features),
     "San Francisco",
+    RELEASE,
   );
   assert.deepEqual(
     argumentsPerBatch.map((batch) => batch.places.length),
@@ -79,7 +82,11 @@ test("catalog import treats cafés under casual eatery as coffee", () => {
       hierarchy: ["food_and_drink", "casual_eatery", "cafe"],
     },
   });
-  const [batch] = catalogImportBatches(collection([cafe]), "San Francisco");
+  const [batch] = catalogImportBatches(
+    collection([cafe]),
+    "San Francisco",
+    RELEASE,
+  );
   assert.equal(batch.places[0].kind, "coffee");
 });
 
@@ -94,11 +101,19 @@ test("running the importer via a symlink emits batch JSON", (t) => {
   );
   const places = collection([feature("open")]);
   writeFileSync(input, JSON.stringify(places));
-  const output = execFileSync(process.execPath, [entry, input, "San Francisco"], {
+  const output = execFileSync(process.execPath, [entry, input, "San Francisco", RELEASE], {
     encoding: "utf8",
   });
   assert.deepEqual(
     JSON.parse(output),
-    catalogImportBatches(places, "San Francisco")[0],
+    catalogImportBatches(places, "San Francisco", RELEASE)[0],
   );
+});
+
+test("catalog import refuses a dataset with no release", () => {
+  for (const release of [undefined, "latest", "2026-12-16"])
+    assert.throws(
+      () => catalogImportBatches(collection([]), "Lisbon", release),
+      /release/,
+    );
 });

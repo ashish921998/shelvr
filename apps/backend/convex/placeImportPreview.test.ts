@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { internal } from "./_generated/api";
+import {
+  type PreviewCounts,
+  previewReport,
+  zeroPreview,
+} from "./model/previewCounts";
+import {
+  attach,
+  cafe,
+  everything,
+  known,
+  preview,
+} from "./placeImportPreview.test.helpers";
+import { insertPlace } from "./placeRefs.test.helpers";
+import { newConvexTest } from "./test.setup";
+
+const NOW = Date.UTC(2026, 11, 22);
+const FOURSQUARE_ID = "0123456789abcdef01234567";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("a preview batch", () => {
+  it("sorts every record into exactly one place", async () => {
+    const t = newConvexTest();
+    await known(t, "known");
+    await attach(
+      t,
+      await insertPlace(t, "Moved"),
+      "overture",
+      "gone",
+      "retired",
+    );
+    await attach(
+      t,
+      await insertPlace(t, "By Foursquare"),
+      "foursquare",
+      FOURSQUARE_ID,
+    );
+    await insertPlace(t, "Twin A", { overtureId: "shared" });
+    await insertPlace(t, "Twin B", { overtureId: "shared" });
+    const before = await everything(t);
+    const { records, venues } = await preview(t, [
+      cafe("known"),
+      cafe("known"),
+      cafe("gone"),
+      cafe("shared"),
+      cafe("known-to-foursquare", { foursquareRef: FOURSQUARE_ID }),
+      cafe("new"),
+      cafe("shut", { operatingStatus: "closed" }),
+      cafe("unsure", { confidence: 0.5 }),
+      cafe("nowhere", { locality: undefined }),
+      cafe("broken", { lat: 91 }),
+    ]);
+    expect(records).toEqual({ total: 10, duplicate: 1, invalid: 1 });
+    expect(venues).toEqual({
+      existing: 1,
+      retiredRef: 1,
+      conflict: 1,
+      otherIdMatch: 1,
+      needsMatching: 1,
+      closed: 1,
+      low_confidence: 1,
+      no_locality: 1,
+    });
+    expect(await everything(t)).toEqual(before);
+  });
+
+  it("reports ids that name two different venues as a conflict", async () => {
+    const t = newConvexTest();
+    await known(t, "a");
+    await attach(t, await insertPlace(t, "Other"), "foursquare", FOURSQUARE_ID);
+    const { venues } = await preview(t, [
+      cafe("a", { foursquareRef: FOURSQUARE_ID }),
+    ]);
+    expect(venues).toMatchObject({ conflict: 1, existing: 0 });
+  });
+
+  it("counts a field an editor locked as protected", async () => {
+    const t = newConvexTest();
+    const placeId = await known(t, "a");
+    await t.mutation(internal.placeProvenance.propose, {
+      placeId,
+      source: "editor",
+      observedAt: 1,
+      groups: [{ field: "identity", name: "Chosen" }],
+    });
+    const { fields } = await preview(t, [cafe("a", { name: "Imported" })]);
+    expect(fields).toMatchObject({ locked: 1 });
+  });
+
+  it.each(["latest", "2027-01-20.0"])(
+    "refuses the release %s",
+    async (release) => {
+      await expect(preview(newConvexTest(), [], release)).rejects.toThrow(
+        "release",
+      );
+    },
+  );
+
+  it("refuses more than 100 records", async () => {
+    const places = Array.from({ length: 101 }, (_, i) => cafe(String(i)));
+    await expect(preview(newConvexTest(), places)).rejects.toThrow("too large");
+  });
+});
+
+describe("a preview report", () => {
+  const part = (total: number): PreviewCounts => {
+    const counts = zeroPreview();
+    counts.records.total = total;
+    return counts;
+  };
+
+  it("is incomplete, and never ready, when a batch or a record is missing", () => {
+    for (const parts of [[], [part(100)], [part(100), part(6)]]) {
+      const report = previewReport({ batches: 2, records: 107 }, parts);
+      expect(report.status).toBe("incomplete");
+      expect(report.readiness.ready).toBe(false);
+    }
+  });
+
+  it("is complete but still not ready while the matcher's counts are missing", () => {
+    const report = previewReport({ batches: 2, records: 107 }, [
+      part(100),
+      part(7),
+    ]);
+    expect(report).toMatchObject({
+      status: "complete",
+      counts: { records: { total: 107 } },
+      readiness: {
+        ready: false,
+        blocking: [],
+        missing: [
+          "matching.ambiguousMatches",
+          "matching.incompleteCandidates",
+          "matching.unknownCities",
+        ],
+      },
+    });
+  });
+});

@@ -201,7 +201,7 @@ export function activeRef(place: Place, refs: Ref[], provider: Provider) {
   return mirror === undefined || retired ? [] : [mirror];
 }
 
-export async function isCurrent(
+async function isCurrent(
   ctx: QueryCtx,
   place: Place,
   provider: Provider,

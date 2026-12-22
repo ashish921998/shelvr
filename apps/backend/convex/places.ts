@@ -32,7 +32,6 @@ import {
   type ImportRecord,
   mirrorOf,
   ownership,
-  isCurrent,
   placeRefs,
   type ImportId,
   planProviderRef,
@@ -42,7 +41,8 @@ import {
   resolveImport,
   setProviderRef,
 } from "./model/providerRefs";
-import { proposeGroups } from "./model/fieldProvenanceWrite";
+import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
+import { releaseTime } from "./model/openRelease";
 import { distanceKm } from "./model/trip";
 
 const MAX_SOURCES = 3;
@@ -414,6 +414,7 @@ async function reconcileVerifiedPair(
     return "conflict";
   }
   for (const plan of plans) await applyRefPlan(ctx, plan);
+  await carryFieldHistory(ctx, catalog._id, curated._id);
   return "existing";
 }
 
@@ -435,6 +436,7 @@ function catalogGroups({
 async function insertCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
+  observedAt: number,
 ): Promise<Stored> {
   const { overtureId, appleId, name, city, lat, lng, kind } = place;
   const id = await ctx.db.insert("places", {
@@ -466,8 +468,8 @@ async function insertCatalogPlace(
   if (created)
     await proposeGroups(ctx, created, {
       source: "overture",
-      observedAt: created.addedAt,
-      authority: { state: "active" },
+      observedAt,
+      ref: overtureId,
       groups: catalogGroups(place),
     });
   return "added";
@@ -478,6 +480,7 @@ async function refreshCatalogPlace(
   row: Doc<"places">,
   place: CatalogImport,
   record: ImportRecord,
+  observedAt: number,
 ): Promise<Stored> {
   const { overtureId, appleId } = place;
   const plans: RefPlan[] = [];
@@ -503,26 +506,20 @@ async function refreshCatalogPlace(
   }
   for (const plan of plans) await applyRefPlan(ctx, plan);
   const fresh = await ctx.db.get(row._id);
-  const current =
-    fresh !== null && (await isCurrent(ctx, fresh, "overture", overtureId));
-  if (fresh && current && fresh.status === "catalog") {
-    const saved = catalogGroups(fresh);
+  if (fresh?.status === "catalog")
     await proposeGroups(ctx, fresh, {
       source: "overture",
-      observedAt: Date.now(),
-      authority: { state: "active" },
-      groups: catalogGroups(place).filter(
-        ({ values }, index) =>
-          JSON.stringify(values) !== JSON.stringify(saved[index]?.values),
-      ),
+      observedAt,
+      ref: overtureId,
+      groups: catalogGroups(place),
     });
-  }
   return "existing";
 }
 
 async function storeCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
+  observedAt: number,
 ): Promise<Stored> {
   validateCatalogImport(place);
   const { overtureId, appleId } = place;
@@ -534,9 +531,16 @@ async function storeCatalogPlace(
     for (const review of target.reviews) await recordReview(ctx, review);
     return "conflict";
   }
-  if (target.kind === "insert") return await insertCatalogPlace(ctx, place);
+  if (target.kind === "insert")
+    return await insertCatalogPlace(ctx, place, observedAt);
   if (target.kind === "write")
-    return await refreshCatalogPlace(ctx, target.place, place, record);
+    return await refreshCatalogPlace(
+      ctx,
+      target.place,
+      place,
+      record,
+      observedAt,
+    );
   if (target.kind !== "pair" || appleId === undefined) return "existing";
   const [catalog, curated] = target.places;
   return await reconcileVerifiedPair(
@@ -555,14 +559,15 @@ const storeReportValidator = v.object({
 });
 
 export const storeCatalog = internalMutation({
-  args: { places: v.array(catalogImportValidator) },
+  args: { release: v.string(), places: v.array(catalogImportValidator) },
   returns: storeReportValidator,
-  handler: async (ctx, { places }) => {
+  handler: async (ctx, { release, places }) => {
     if (places.length > MAX_CATALOG_IMPORT)
       throw new Error("Catalog batch is too large");
+    const observedAt = releaseTime("overture", release, Date.now());
     const report = { added: 0, existing: 0, conflicts: 0 };
     for (const place of places) {
-      const stored = await storeCatalogPlace(ctx, place);
+      const stored = await storeCatalogPlace(ctx, place, observedAt);
       report[stored === "conflict" ? "conflicts" : stored]++;
     }
     if (report.conflicts) logEvent("warn", "catalog_ref_conflicts", report);

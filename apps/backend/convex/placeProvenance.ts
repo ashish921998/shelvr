@@ -54,9 +54,7 @@ const proposeArgs = {
   expiresAt: v.optional(v.number()),
   sourceUrl: v.optional(v.string()),
   confidence: v.optional(v.number()),
-  authority: v.optional(
-    v.object({ state: v.union(v.literal("active"), v.literal("retired")) }),
-  ),
+  ref: v.optional(v.string()),
   groups: v.array(groupValidator),
 };
 
@@ -73,7 +71,7 @@ export const propose = internalMutation({
       ...(args.expiresAt !== undefined ? { expiresAt: args.expiresAt } : {}),
       ...(args.sourceUrl !== undefined ? { sourceUrl: args.sourceUrl } : {}),
       ...(args.confidence !== undefined ? { confidence: args.confidence } : {}),
-      ...(args.authority ? { authority: args.authority } : {}),
+      ...(args.ref !== undefined ? { ref: args.ref } : {}),
       groups: args.groups.map(groupInput),
     });
   },

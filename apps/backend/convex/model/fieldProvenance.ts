@@ -113,18 +113,21 @@ export type FieldObservation = {
   confidence?: number;
   draft?: string[];
   summary?: string;
-  authority?: { state: "active" | "retired" };
+  authority?: { state: "active" | "retired" | "unverified" };
+  expired?: boolean;
 };
 
 export type RefuseReason =
   | "unknown_field"
   | "partial_group"
   | "retired_reference"
+  | "unverified_reference"
   | "provider_policy"
   | "pending_conflict"
   | "locked"
   | "weaker_source"
   | "stale_observation"
+  | "expired_observation"
   | "unattributed"
   | "clear_required";
 
@@ -179,8 +182,12 @@ export function decide(
   if (group === null) return { kind: "refuse", reason: "unknown_field" };
   if (observation.authority?.state === "retired")
     return { kind: "refuse", reason: "retired_reference" };
+  if (observation.authority?.state === "unverified")
+    return { kind: "refuse", reason: "unverified_reference" };
   if (observation.source === "apple")
     return { kind: "refuse", reason: "provider_policy" };
+  if (observation.expired)
+    return { kind: "refuse", reason: "expired_observation" };
   if (
     expiredObservedAt !== undefined &&
     observation.observedAt <= expiredObservedAt

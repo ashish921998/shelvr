@@ -86,7 +86,9 @@ function publicVenue(feature, city) {
   return { overtureId: id, name, city, lat, lng, kind };
 }
 
-export function catalogImportBatches(collection, city) {
+export function catalogImportBatches(collection, city, release) {
+  if (!/^\d{4}-\d{2}-\d{2}\.\d+$/.test(release))
+    throw new Error("Pass the Overture release, such as 2026-12-16.0.");
   const locality = city.trim();
   if (!locality || locality.length > 120)
     throw new Error("Pass a valid city name.");
@@ -104,21 +106,22 @@ export function catalogImportBatches(collection, city) {
   const places = [...rows.values()];
   const batches = [];
   for (let offset = 0; offset < places.length; offset += MAX_BATCH)
-    batches.push({ places: places.slice(offset, offset + MAX_BATCH) });
+    batches.push({ release, places: places.slice(offset, offset + MAX_BATCH) });
   return batches;
 }
 
 if (isMainModule(import.meta.url)) {
-  const [file, city] = process.argv.slice(2);
-  if (!file || !city) {
+  const [file, city, release] = process.argv.slice(2);
+  if (!file || !city || !release) {
     process.stderr.write(
-      "Usage: node tools/prepare-catalog-import.mjs <places.geojson> <city>\n",
+      "Usage: node tools/prepare-catalog-import.mjs <places.geojson> <city> <release>\n",
     );
     process.exitCode = 1;
   } else {
     const batches = catalogImportBatches(
       JSON.parse(readFileSync(file, "utf8")),
       city,
+      release,
     );
     for (const batch of batches)
       process.stdout.write(`${JSON.stringify(batch)}\n`);

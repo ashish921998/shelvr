@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { recordReview, setProviderRef } from "./model/providerRefs";
+import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import { expectProviderRefsConsistent, newConvexTest } from "./test.setup";
 
 type Provider = "overture" | "apple";
@@ -146,6 +147,7 @@ async function run(w: World) {
           places: [{ ...imported, appleId: REF.apple }],
         })
       : await t.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
           places: [
             {
               ...imported,

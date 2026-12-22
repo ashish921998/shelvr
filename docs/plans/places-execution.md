@@ -167,7 +167,14 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 
 ## Phase 3A: provenance, locks, conflicts, refresh and expiration
 
-- **Code:** this pull request. Not merged, and not deployed.
+- **PR:** #1263, merged 22 December 2026 at 06:29 UTC as
+  `7555924cb4f34d1e867c3a5fcc880a102309b8aa`.
+- **CI:** the push to `main` passed,
+  [CI run 50990662364](https://github.com/ashish921998/shelvr/actions/runs/50990662364).
+- **Deployed:** yes. [Deploy run 50991323682](https://github.com/ashish921998/shelvr/actions/runs/50991323682)
+  succeeded at `3acf3e77432500d713101eba010bc177b323aa26`, which contains that merge.
+- **Verified on production:** no. The deploy succeeded, but nobody has read the new tables or called
+  the new functions there. No production writer of provenance has run since, as far as this tracker knows.
 - **What it adds.** `placeFieldSources`, one row per venue and field group. `model/fieldProvenance.ts`
   decides an update. `model/fieldProvenanceWrite.ts` applies the decision, records a
   `value_conflict`, leases a due refresh and expires a due group. `placeProvenance:propose`,
@@ -208,7 +215,7 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   `placesImport.importGoogleMapsList` still create a live row from Apple, and a later Apple
   observation cannot replace a stored group. Promoting a catalog row to live no longer copies
   Apple's name, city, point or category over the catalog facts. A repeated catalog import writes
-  only the groups whose values changed. `places.curate` is an editor write and
+  only the groups whose values changed (Phase 3B.1 replaced this rule with the release date). `places.curate` is an editor write and
   locks the groups it sets.
 - **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
   `sourceUrl`, `currentValue`, `proposedValue`, `proposedObservedAt` and `proposedExpiresAt`, and `by_place_and_field_and_status`. Existing
@@ -252,9 +259,44 @@ First drain every `expiresAt` row, because a direct patch does not update the ro
 left behind would clear the new value. Keep `places.curate` on `proposeGroups` throughout. A direct
 edit records no lock, so a later Overture update could overwrite it once decisions resume.
 
-### Phase 3B
+## Phase 3B: ingestion, matching and the first pilot
 
-Importers, the matcher and `placeDetails`. They wait until this pull request is deployed. They
-must call `propose` rather than patching a venue field themselves. They must not enable point
-expiration, and they must not match Apple ids to Overture until the provider decision in the
-architecture is settled.
+Three pull requests, each reviewed and merged before the next starts. All three call `propose` instead
+of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
+provider decision in the architecture is settled.
+
+| Step | Scope                                                                                                          | State                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Implemented and tested in its pull request. Not deployed |
+| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Not started                                              |
+| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Not started                                              |
+
+### Phase 3B.1
+
+- **Built.** See "Phase 3B.1 as built" in the design. The new modules are `model/openRelease.ts`,
+  `model/placeVocab.ts`, `model/openPlaces.ts`, `model/previewCounts.ts`, `model/importPreview.ts`,
+  `placeImportPreview.ts` and `tools/place-import.mjs`. No schema, cron, public function or client
+  change.
+- **Phase 3A limitations.**
+
+  | Limitation                                                       | Result                                                                 |
+  | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+  | An observation that had already expired was accepted             | Fixed: refused by the server's clock                                   |
+  | A refused licensed observation could return without its deadline | Fixed: its source and time are remembered                              |
+  | A merge lost the losing venue's expiration history               | Fixed: copied to the surviving venue                                   |
+  | Several deadlines in one group use the earliest                  | Reviewed and kept. It can clear a value early and never keeps one late |
+  | A replayed old dataset could overwrite newer facts               | Fixed: an import is dated by its release                               |
+  | The caller asserted that its provider ref was active             | Fixed: checked against the database in the same transaction            |
+
+- **Tested.** Regression tests for each row above in `placeProvenance.safety.test.ts`. Property tests
+  that a preview predicts the write and that release order does not matter, in
+  `placeImportPreview.property.test.ts`. An isolated local backend previewed 6,048 real Lisbon records
+  from 61 batches, and a repeated and an older `storeCatalog` batch of 100 left every row the same.
+- **Not verified.** The Foursquare adapter has only synthetic rows, because its download needs an
+  account. Nothing ran on the shared development deployment or on production.
+- **Deploy and rollback.** The only changed entry points are internal: `places:storeCatalog` now needs
+  `release`, and `placeProvenance:propose` takes `ref` instead of `authority`. No schedule calls them.
+  A revert needs no data change.
+- **What Phase 3B.2 needs.** The matcher must supply `ambiguousMatches`, `incompleteCandidates` and
+  `unknownCities`, and must treat records that share a source record (115 in the sample) as possible
+  duplicates and never as an automatic merge.

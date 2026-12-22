@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { prepare, preview } from "./place-import.mjs";
+
+const RELEASE = "2026-11-18.0";
+
+const feature = (id, properties = {}) => ({
+  type: "Feature",
+  id,
+  geometry: { type: "Point", coordinates: [-9.14, 38.72] },
+  properties: {
+    names: { primary: "Cafe" },
+    taxonomy: { hierarchy: ["food_and_drink", "casual_eatery", "cafe"] },
+    confidence: 0.9,
+    emails: ["private email"],
+    sources: [
+      {
+        property: "",
+        dataset: "meta",
+        license: "CDLA-Permissive-2.0",
+        record_id: id,
+      },
+    ],
+    ...properties,
+  },
+});
+
+function workspace(t, rows) {
+  const directory = mkdtempSync(join(tmpdir(), "shelvr-place-import-"));
+  t.after(() => rmSync(directory, { recursive: true }));
+  const input = join(directory, "places.jsonl");
+  writeFileSync(
+    input,
+    rows
+      .map((row) => (typeof row === "string" ? row : JSON.stringify(row)))
+      .join("\n"),
+  );
+  return {
+    provider: "overture",
+    release: RELEASE,
+    input,
+    output: join(directory, "out"),
+  };
+}
+
+const batchesIn = (directory) =>
+  readFileSync(join(directory, "batches.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+
+const counts = (total) => ({
+  records: { total, duplicate: 0, invalid: 0 },
+  venues: {},
+  fields: {},
+  cost: {},
+});
+const answer = (batch) => counts(JSON.parse(batch).places.length);
+
+test("prepare counts every row once and writes batches of at most 100", async (t) => {
+  const options = workspace(t, [
+    ...Array.from(
+      { length: 105 },
+      (_, i) => `\x1e${JSON.stringify(feature(`id-${i}`))}`,
+    ),
+    feature("id-0"),
+    feature("hospital", {
+      taxonomy: { hierarchy: ["health_care", "hospital"] },
+    }),
+    feature("unlicensed", { sources: [] }),
+    feature("twin", {
+      sources: [
+        {
+          property: "",
+          dataset: "meta",
+          license: "CC0-1.0",
+          record_id: "id-1",
+        },
+      ],
+    }),
+    "not json",
+    "",
+  ]);
+  const manifest = await prepare(options);
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(options.output, "manifest.json"), "utf8")),
+    manifest,
+  );
+  assert.deepEqual(manifest, {
+    provider: "overture",
+    release: RELEASE,
+    batches: 2,
+    read: 110,
+    kept: 106,
+    duplicateIds: 1,
+    sharedSourceRecords: 1,
+    bounds: { south: 38.72, west: -9.14, north: 38.72, east: -9.14 },
+    rejected: { unsupported_type: 1, unlicensed: 1, not_a_place: 1 },
+    unsupportedTypes: { hospital: 1 },
+  });
+  const batches = batchesIn(options.output);
+  assert.deepEqual(
+    batches.map(({ places }) => places.length),
+    [100, 6],
+  );
+  assert.ok(batches.every(({ release }) => release === RELEASE));
+  assert.ok(!JSON.stringify(batches).includes("private"));
+});
+
+test("prepare refuses a bad release and never overwrites a directory", async (t) => {
+  const options = workspace(t, [feature("a")]);
+  await assert.rejects(prepare({ ...options, release: "latest" }), /release/);
+  assert.ok(!existsSync(options.output));
+  await prepare(options);
+  await assert.rejects(prepare(options), /EEXIST/);
+});
+
+test("preview is complete when every batch answers, and still not ready", async (t) => {
+  const options = workspace(t, [feature("a"), feature("b")]);
+  await prepare(options);
+  const report = await preview(options.output, answer);
+  assert.equal(report.status, "complete");
+  assert.equal(report.counts.records.total, 2);
+  assert.equal(report.readiness.ready, false);
+  assert.ok(report.readiness.missing.includes("matching.ambiguousMatches"));
+});
+
+test("preview stops at a failed batch and reports itself incomplete", async (t) => {
+  const options = workspace(
+    t,
+    Array.from({ length: 250 }, (_, i) => feature(`id-${i}`)),
+  );
+  await prepare(options);
+  let calls = 0;
+  const report = await preview(options.output, (batch) => {
+    calls++;
+    if (calls === 2) throw new Error("private content");
+    return answer(batch);
+  });
+  assert.equal(calls, 2);
+  assert.equal(report.status, "incomplete");
+  assert.equal(report.failedBatch, 2);
+  assert.equal(report.readiness.ready, false);
+  assert.ok(!JSON.stringify(report).includes("private"));
+});
+
+test("preview needs the manifest that prepare writes last", async (t) => {
+  const options = workspace(t, [feature("a")]);
+  await prepare(options);
+  rmSync(join(options.output, "manifest.json"));
+  await assert.rejects(preview(options.output, answer), /manifest/);
+});

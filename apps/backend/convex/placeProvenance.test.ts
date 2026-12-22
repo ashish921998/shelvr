@@ -1,22 +1,42 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import { newConvexTest } from "./test.setup";
 
 type Backend = ReturnType<typeof newConvexTest>;
 
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: 0 });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const PROVIDERS = ["overture", "foursquare"] as const;
+
 async function venue(t: Backend, name = "Cafe"): Promise<Id<"places">> {
-  return await t.run((ctx) =>
-    ctx.db.insert("places", {
+  return await t.run(async (ctx) => {
+    const placeId = await ctx.db.insert("places", {
       name,
       city: "Lisbon",
       lat: 38.72,
       lng: -9.14,
       status: "live",
       addedAt: 1,
-    }),
-  );
+    });
+    for (const provider of PROVIDERS)
+      await ctx.db.insert("placeProviderRefs", {
+        placeId,
+        provider,
+        ref: `${provider}:${placeId}`,
+        state: "active",
+        matchedBy: "import",
+        matchedAt: 1,
+      });
+    return placeId;
+  });
 }
 
 async function propose(
@@ -37,6 +57,7 @@ async function propose(
     placeId,
     source,
     observedAt: 10,
+    ref: `${source}:${placeId}`,
     groups: [{ field, ...values }],
     ...extra,
   });
@@ -1143,10 +1164,17 @@ describe("place provenance", () => {
     const t = newConvexTest();
     const stored = await venue(t, "A");
     const disputed = await venue(t, "B");
-    const zero = { expiresAt: 0 };
-    await propose(t, stored, "overture", "price", { priceLevel: 2 }, zero);
+    const dated = { expiresAt: 20 };
+    await propose(t, stored, "overture", "price", { priceLevel: 2 }, dated);
     await propose(t, disputed, "overture", "price", { priceLevel: 2 });
-    await propose(t, disputed, "foursquare", "price", { priceLevel: 3 }, zero);
+    await propose(t, disputed, "foursquare", "price", { priceLevel: 3 }, dated);
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("placeFieldSources").collect())
+        if (row.expiresAt !== undefined)
+          await ctx.db.patch(row._id, { expiresAt: 0 });
+      for (const row of await ctx.db.query("placeMatchReviews").collect())
+        await ctx.db.patch(row._id, { proposedExpiresAt: 0 });
+    });
     await expire(t, 0);
     expect(
       (await t.run((ctx) => ctx.db.get(stored)))?.priceLevel,
@@ -1328,6 +1356,7 @@ describe("place provenance", () => {
   });
 
   it("does not rewrite provenance when a catalog import repeats", async () => {
+    vi.useRealTimers();
     const t = newConvexTest();
     const cafe = {
       overtureId: "overture-a",
@@ -1339,11 +1368,17 @@ describe("place provenance", () => {
     };
     const rows = () =>
       t.run((ctx) => ctx.db.query("placeFieldSources").collect());
-    await t.mutation(internal.places.storeCatalog, { places: [cafe] });
+    await t.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [cafe],
+    });
     const before = await rows();
     expect(before).toHaveLength(4);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    await t.mutation(internal.places.storeCatalog, { places: [cafe] });
+    await t.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [cafe],
+    });
     expect(await rows()).toEqual(before);
   });
 
@@ -1432,7 +1467,7 @@ describe("place provenance", () => {
         "overture",
         "identity",
         { name: "Imported" },
-        { observedAt: 11, authority: { state: "active" } },
+        { observedAt: 11 },
       ),
     ).toEqual(["refuse_locked"]);
     const place = await t.run((ctx) => ctx.db.get(placeId));
@@ -1464,6 +1499,10 @@ describe("place provenance", () => {
       { type: "cafe" },
       { observedAt: 3 },
     );
+    await t.run(async (ctx) => {
+      const refs = await ctx.db.query("placeProviderRefs").collect();
+      for (const ref of refs) await ctx.db.patch(ref._id, { state: "retired" });
+    });
     expect(
       await propose(
         t,
@@ -1471,7 +1510,7 @@ describe("place provenance", () => {
         "overture",
         "type",
         { type: "bar" },
-        { observedAt: 4, authority: { state: "retired" } },
+        { observedAt: 4 },
       ),
     ).toEqual(["refuse_retired_reference"]);
     expect(
