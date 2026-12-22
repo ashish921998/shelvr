@@ -11,8 +11,7 @@ struct RootView: View {
   @State private var namePrompts = MemberNamePrompts()
   @State private var invites = InviteEntry()
   @State private var pendingLink: AppLink?
-  @State private var launching = true
-  @State private var revealingSignIn = false
+  @State private var launch = LaunchTimeline.Phase.covering
 
   var body: some View {
     VStack(spacing: 0) {
@@ -27,29 +26,10 @@ struct RootView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .environment(invites)
-    .environment(\.waitingForLaunch, launching && !revealingSignIn)
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(palette.background)
-    .accessibilityHidden(launching)
-    .overlayPreferenceValue(SignInLaunchTarget.self) { target in
-      if launching {
-        GeometryReader { screen in
-          let wordmark = target.wordmark.map { screen[$0] }
-          AlpineLaunchView(
-            signInHeight: target.landscape.map { screen[$0].height } ?? 0,
-            wordmark: wordmark,
-            revealSignIn: { revealingSignIn = true }
-          ) { withAnimation { launching = false } }
-          .mask(alignment: .top) {
-            Rectangle().frame(height: revealingSignIn ? wordmark?.maxY : nil)
-          }
-        }
-        .ignoresSafeArea()
-        .compositingGroup()
-        .allowsHitTesting(!revealingSignIn)
-      }
-    }
+    .modifier(LaunchPresentation(phase: $launch))
     .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
     .foregroundStyle(palette.foreground)
     .fontDesign(.rounded)
@@ -92,7 +72,7 @@ struct RootView: View {
     .animation(.default, value: backend.status)
   }
   private func route(_ link: AppLink) {
-    withAnimation { launching = false }
+    withAnimation { launch = .finished }
     if !invites.route(link) { pendingLink = SaveSpotReveal.merge(link, into: pendingLink) }
   }
 

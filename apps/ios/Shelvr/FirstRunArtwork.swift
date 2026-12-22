@@ -24,25 +24,25 @@ struct BrandIcon: View {
 
 struct BrandLockup: View {
   let palette: HomeChromePalette
-  static let spacing: CGFloat = 9
+  nonisolated static let spacing: CGFloat = 9
 
   static var wordmark: some View {
     Text("shelvr").wordmarkFont(38)
   }
 
-  var body: some View {
-    HStack(spacing: Self.spacing) {
+  static func row<Label: View>(palette: HomeChromePalette, @ViewBuilder label: () -> Label) -> some View {
+    HStack(spacing: spacing) {
       BrandIcon()
-      Self.wordmark
-        .anchorPreference(key: SignInLaunchTarget.self, value: .bounds) {
-          SignInLaunchTarget(wordmark: $0)
-        }
+      label()
     }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+  }
+
+  var body: some View {
+    Self.row(palette: palette) { Self.wordmark }
   }
 }
 
 struct SignInLandscape: View {
-  static let fadeStart = 0.68
   @Environment(\.colorScheme) private var scheme
   @Environment(\.palette) private var palette
 
@@ -54,7 +54,7 @@ struct SignInLandscape: View {
         .clipped()
         .overlay {
           LinearGradient(stops: [
-            .init(color: palette.background.opacity(0), location: Self.fadeStart),
+            .init(color: palette.background.opacity(0), location: LaunchTimeline.fadeStart),
             .init(color: palette.background, location: 1)
           ], startPoint: .top, endPoint: .bottom)
         }

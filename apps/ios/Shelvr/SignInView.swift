@@ -3,7 +3,7 @@ import ShelvrKit
 import SwiftUI
 
 extension EnvironmentValues {
-  @Entry var waitingForLaunch = false
+  @Entry var launchPhase = LaunchTimeline.Phase.finished
 }
 
 struct SignInLaunchTarget: PreferenceKey {
@@ -27,7 +27,7 @@ struct SignInView: View {
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.accessibilityReduceMotion) private var reduced
-  @Environment(\.waitingForLaunch) private var waitingForLaunch
+  @Environment(\.launchPhase) private var launchPhase
   @Environment(\.palette) private var palette
   @State private var nonce = AppleNonce()
   @State private var busy = false
@@ -46,7 +46,7 @@ struct SignInView: View {
     GeometryReader { proxy in
       let showsLandscape = !type.isAccessibilitySize && proxy.size.height > 540
       let extendsToTop = showsLandscape && back == nil
-      let waiting = extendsToTop && waitingForLaunch && !reduced
+      let waiting = extendsToTop && launchPhase == .covering && !reduced
       ScrollView {
         VStack(spacing: 24) {
           if showsLandscape {
@@ -60,22 +60,27 @@ struct SignInView: View {
             Spacer(minLength: ShelvrStyle.Space.focus)
           }
           VStack(spacing: 12) {
-            BrandLockup(palette: palette)
+            BrandLockup.row(palette: palette) {
+              BrandLockup.wordmark
+                .anchorPreference(key: SignInLaunchTarget.self, value: .bounds) {
+                  SignInLaunchTarget(wordmark: extendsToTop ? $0 : nil)
+                }
+            }
             VStack(spacing: ShelvrStyle.Space.focus) {
               Text(copy("account.signInTitle"))
                 .font(.body).foregroundStyle(palette.muted)
                 .frame(maxWidth: 310)
                 .multilineTextAlignment(.center)
-                .signInEntrance(waiting, step: 0)
+                .signInEntrance(waiting, .copy)
               providerButtons(palette, waiting: waiting)
                 .frame(maxWidth: 400)
               if back == nil {
                 WelcomeInviteOffer(palette: palette)
-                  .signInEntrance(waiting, step: 3)
+                  .signInEntrance(waiting, .secondary)
               }
               Text(consent).font(.footnote)
                 .foregroundStyle(palette.muted).multilineTextAlignment(.center).tint(palette.foreground)
-                .signInEntrance(waiting, step: 0)
+                .signInEntrance(waiting, .copy)
             }
           }
           .fixedSize(horizontal: false, vertical: true)
@@ -109,7 +114,7 @@ struct SignInView: View {
       .frame(height: ShelvrStyle.compactPrimaryHeight).clipShape(Capsule())
       .disabled(retryAfter != nil || appleInFlight)
       .opacity(retryAfter != nil ? 0.5 : 1)
-      .signInEntrance(waiting, step: 1)
+      .signInEntrance(waiting, .apple)
       Button {
         signIn(provider: "google") { try await googleSignIn() }
       } label: {
@@ -128,13 +133,13 @@ struct SignInView: View {
         .contentShape(Capsule())
       }
       .buttonStyle(.plain)
-      .signInEntrance(waiting, step: 2)
+      .signInEntrance(waiting, .google)
       #if DEBUG
         Button(action: anonymousSignIn) {
           Text(copy("account.anonymous")).font(.subheadline)
             .foregroundStyle(palette.muted).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
-          .signInEntrance(waiting, step: 3)
+          .signInEntrance(waiting, .secondary)
       #endif
       if busy { ProgressView() }
       if let problem, !busy { problemMessage(problem) }
@@ -319,9 +324,9 @@ struct SignInView: View {
 }
 
 private extension View {
-  func signInEntrance(_ waiting: Bool, step: Int) -> some View {
+  func signInEntrance(_ waiting: Bool, _ step: LaunchTimeline.Entrance) -> some View {
     modifier(SignInEntrance(progress: waiting ? 0 : 1))
-      .animation(.easeOut(duration: 0.34).delay(Double(step) * 0.09), value: waiting)
+      .animation(.easeOut(duration: LaunchTimeline.Entrance.duration).delay(step.delay), value: waiting)
   }
 }
 

@@ -1,16 +1,41 @@
 import ShelvrKit
 import SwiftUI
 
-struct AlpineLaunchView: View {
-  let signInHeight: CGFloat
-  let wordmark: CGRect?
-  let revealSignIn: () -> Void
-  let finish: () -> Void
+struct LaunchPresentation: ViewModifier {
+  @Binding var phase: LaunchTimeline.Phase
+
+  func body(content: Content) -> some View {
+    content
+      .environment(\.launchPhase, phase)
+      .accessibilityHidden(phase != .finished)
+      .overlayPreferenceValue(SignInLaunchTarget.self) { target in
+        if phase != .finished {
+          GeometryReader { screen in
+            let destination = LaunchTimeline.Destination(
+              landscape: target.landscape.map { screen[$0] },
+              wordmark: target.wordmark.map { screen[$0] })
+            AlpineLaunchView(screen: screen.size, destination: destination, phase: $phase)
+              .mask(alignment: .top) {
+                Rectangle().frame(height: phase == .revealing ? destination?.wordmark.maxY : nil)
+              }
+          }
+          .ignoresSafeArea()
+          .compositingGroup()
+          .allowsHitTesting(phase == .covering)
+        }
+      }
+  }
+}
+
+private struct AlpineLaunchView: View {
+  let screen: CGSize
+  let destination: LaunchTimeline.Destination?
+  @Binding var phase: LaunchTimeline.Phase
   @Environment(\.copy) private var copy
   @Environment(\.colorScheme) private var scheme
   @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduced
-  @State private var start = Date.now
+  @State private var start = ContinuousClock.now
   @State private var season = LaunchSeason.current()
 
   @State private var artwork: AlpineArt?
@@ -20,49 +45,21 @@ struct AlpineLaunchView: View {
     ZStack {
       Color(.background).ignoresSafeArea()
       if let art = artwork {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduced)) { timer in
-          let time = reduced ? 3.5 : max(0, timer.date.timeIntervalSince(start))
-          let handoff = !reduced && signInHeight > 0
-          let settle = handoff ? art.smooth((time - 2.8) / 0.66) : 0
-          let progress = art.smooth((time - 1.35) / 1.06)
-          let destination = handoff ? wordmark : nil
+        TimelineView(.animation(minimumInterval: reduced ? 0.1 : 1 / 60)) { _ in
+          let frame = LaunchTimeline(elapsed: start.duration(to: .now) / .seconds(1),
+            screen: screen, destination: destination, reduced: reduced)
           Canvas { context, size in
-            let height = size.height + (signInHeight - size.height) * settle
-            art.draw(context: context, size: size, time: time, season: season, reduced: reduced,
-              height: height, settle: settle, progress: progress, drawsName: destination == nil)
-            if handoff && time > 2.64 {
-              let band = signInHeight * (1 - SignInLandscape.fadeStart)
-              let bottom = height + band * (1 - art.smooth((time - 2.64) / 0.16))
+            art.draw(context: context, frame: frame, season: season, reduced: reduced)
+            if let fade = frame.fade {
               context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
                 Gradient(colors: [palette.background.opacity(0), palette.background]),
-                startPoint: CGPoint(x: 0, y: bottom - band),
-                endPoint: CGPoint(x: 0, y: bottom)))
+                startPoint: CGPoint(x: 0, y: fade.lowerBound),
+                endPoint: CGPoint(x: 0, y: fade.upperBound)))
             }
           }
           .overlay {
-            if let destination, destination.width > 0 {
-              GeometryReader { screen in
-                let scale = min(screen.size.width / 852, screen.size.height / 1846)
-                let startY = screen.size.height / 2 + (502 - 23 * progress - 923) * scale
-                let startWidth = (410 + 215 * progress) * scale
-                let width = startWidth + (destination.width - startWidth) * settle
-                let reveal = art.smooth((time - 3.06) / 0.4)
-                BrandLockup.wordmark
-                  .fixedSize()
-                  .foregroundStyle(palette.foreground)
-                  .scaleEffect(width / destination.width)
-                  .overlay(alignment: .leading) {
-                    BrandIcon()
-                      .scaleEffect(reveal, anchor: .trailing)
-                      .opacity(reveal)
-                      .alignmentGuide(.leading) { $0.width + BrandLockup.spacing }
-                      .offset(x: (destination.width - width) / 2)
-                  }
-                  .position(
-                    x: screen.size.width / 2 + (destination.midX - screen.size.width / 2) * settle,
-                    y: startY + (destination.midY - startY) * settle)
-                  .opacity(art.smooth((progress - 0.58) / 0.36))
-              }
+            if let target = frame.destination {
+              animatedBrand(frame, target: target.wordmark)
             }
           }
           .background {
@@ -78,19 +75,13 @@ struct AlpineLaunchView: View {
                 .padding(.horizontal, ShelvrStyle.Space.inset)
                 .padding(.bottom, 38)
             }
-            .opacity(1 - art.smooth((time - 1.65) / 0.4))
+            .opacity(frame.mapOpacity)
           }
-          .onChange(of: destination != nil && time >= 3.29) { _, ready in
-            if ready { revealSignIn() }
+          .onChange(of: frame.phase, initial: true) { _, next in
+            if next == .finished { finish() } else { phase.advance(to: next) }
           }
         }
         .ignoresSafeArea()
-        .task(id: reduced) {
-          do {
-            try await Task.sleep(for: .seconds(reduced ? 0.4 : 3.5))
-            finish()
-          } catch {}
-        }
       } else if unavailable {
         LaunchView(finish: finish)
       } else {
@@ -110,6 +101,26 @@ struct AlpineLaunchView: View {
       artwork = art
       unavailable = art == nil
     }
+  }
+
+  private func finish() {
+    withAnimation { phase.advance(to: .finished) }
+  }
+
+  private func animatedBrand(_ frame: LaunchTimeline, target: CGRect) -> some View {
+    BrandLockup.wordmark
+      .fixedSize()
+      .foregroundStyle(palette.foreground)
+      .scaleEffect(frame.wordmarkWidth / target.width)
+      .overlay(alignment: .leading) {
+        BrandIcon()
+          .scaleEffect(frame.iconProgress, anchor: .trailing)
+          .opacity(frame.iconProgress)
+          .alignmentGuide(.leading) { $0.width + BrandLockup.spacing }
+          .offset(x: (target.width - frame.wordmarkWidth) / 2)
+      }
+      .position(frame.wordmarkCenter)
+      .opacity(frame.wordmarkOpacity)
   }
 }
 
@@ -132,35 +143,25 @@ private struct AlpineArt {
     return Self(map: map, landscape: landscape, dark: dark)
   }
 
-  func draw(
-    context: GraphicsContext, size: CGSize, time: Double, season: LaunchSeason, reduced: Bool,
-    height: CGFloat, settle: Double, progress: Double, drawsName: Bool
-  ) {
-    var context = context
-    let scale = min(size.width / 852, size.height / 1846)
-    let targetScale = max(size.width / 852, height / 1846) / Self.ticketZoom
-    let zoom = scale + (targetScale - scale) * settle
-    context.translateBy(x: (size.width - 852 * zoom) / 2, y: (height - 1846 * zoom) / 2)
-    context.scaleBy(x: zoom, y: zoom)
+  func draw(context: GraphicsContext, frame: LaunchTimeline, season: LaunchSeason, reduced: Bool) {
+    var pen = context
+    let progress = frame.ticketProgress
+    if frame.settle > 0 { pen.clip(to: Path(frame.artworkFrame)) }
+    pen.translateBy(x: frame.artworkFrame.midX, y: frame.artworkFrame.midY)
+    pen.scaleBy(x: frame.artworkScale, y: frame.artworkScale)
+    pen.translateBy(x: -426, y: -923)
     if progress < 1 {
-      route(context, time: time, progress: progress)
-      name(context, y: 854, width: 600, opacity: 1 - smooth(progress / 0.17))
-      picnic(context, time: time, progress: progress)
+      route(pen, time: frame.time, progress: progress)
+      name(pen, center: CGPoint(x: 426, y: 854), width: 600, opacity: 1 - LaunchTimeline.smooth(progress / 0.17))
+      picnic(pen, time: frame.time, progress: progress)
     }
-    ticket(context, time: time, progress: progress, season: season, reduced: reduced, settle: settle)
-    if drawsName {
-      name(
-        context, y: 502 - 23 * progress, width: 410 + 215 * progress,
-        opacity: smooth((progress - 0.58) / 0.36) * (1 - smooth(settle * 2)))
+    ticket(pen, time: frame.time, progress: progress, season: season, reduced: reduced, settle: frame.settle)
+    if frame.destination == nil {
+      name(context, center: frame.wordmarkCenter, width: frame.wordmarkWidth, opacity: frame.wordmarkOpacity)
     }
   }
 
-  func smooth(_ value: Double) -> Double {
-    let x = max(0, min(1, value))
-    return x * x * (3 - 2 * x)
-  }
-
-  private func name(_ context: GraphicsContext, y: CGFloat, width: CGFloat, opacity: Double) {
+  private func name(_ context: GraphicsContext, center: CGPoint, width: CGFloat, opacity: Double) {
     guard opacity > 0 else { return }
     var pen = context
     pen.opacity = opacity
@@ -170,14 +171,14 @@ private struct AlpineArt {
     .tracking(-6).foregroundColor(Color(.foreground))
     let text = pen.resolve(label)
     let scale = width / text.measure(in: CGSize(width: 1200, height: 400)).width
-    pen.translateBy(x: 426, y: y)
+    pen.translateBy(x: center.x, y: center.y)
     pen.scaleBy(x: scale, y: scale)
     pen.draw(text, at: .zero)
   }
 
   private func route(_ context: GraphicsContext, time: Double, progress: Double) {
     var pen = context
-    pen.opacity = 1 - smooth(progress * 2)
+    pen.opacity = 1 - LaunchTimeline.smooth(progress * 2)
     var path = Path()
     path.move(to: CGPoint(x: 443, y: 428))
     path.addCurve(
@@ -191,7 +192,7 @@ private struct AlpineArt {
       control2: CGPoint(x: 329, y: 1398))
     let ink = ShelvrStyle.accent
     pen.stroke(
-      path.trimmedPath(from: 0, to: smooth((time - 0.13) / 0.89)),
+      path.trimmedPath(from: 0, to: LaunchTimeline.smooth((time - 0.13) / 0.89)),
       with: .linearGradient(
         Gradient(colors: [ink, .clear, .clear, ink]), startPoint: CGPoint(x: 0, y: 686),
         endPoint: CGPoint(x: 0, y: 1034)),
@@ -201,7 +202,7 @@ private struct AlpineArt {
   private func land(_ pen: inout GraphicsContext, _ value: Double) {
     let t = min(1, max(0, value))
     let remaining = pow(1 - t, 3)
-    pen.opacity = smooth(t * 3)
+    pen.opacity = LaunchTimeline.smooth(t * 3)
     pen.translateBy(x: 0, y: -34 * remaining)
     pen.rotate(by: .radians(remaining * 0.22))
     let scale = 1 - 0.28 * remaining + 0.04 * sin(.pi * t)
@@ -221,7 +222,7 @@ private struct AlpineArt {
     pen.translateBy(x: 541, y: 1336)
     pen.rotate(by: .degrees(5))
     land(&pen, (time * 1.35 - 1.03) / 0.48)
-    pen.opacity *= 1 - smooth((progress - 0.27) / 0.2)
+    pen.opacity *= 1 - LaunchTimeline.smooth((progress - 0.27) / 0.2)
     let printBounds = CGRect(x: -202, y: -135, width: 404, height: 270)
     let photo = printBounds.insetBy(dx: 14, dy: 14).divided(atDistance: 228, from: .minYEdge).slice
     paper(Path(roundedRect: printBounds, cornerRadius: ShelvrStyle.Radius.tile), in: &pen, color: HomeChromePalette(.light).surface)
@@ -229,8 +230,6 @@ private struct AlpineArt {
     let height = photo.width * 1846 / 852
     pen.draw(landscape, in: CGRect(x: photo.minX, y: photo.maxY - height, width: photo.width, height: height))
   }
-
-  private static let ticketZoom = 1.012
 
   private func ticket(
     _ context: GraphicsContext, time: Double, progress p: Double, season: LaunchSeason,
@@ -250,8 +249,8 @@ private struct AlpineArt {
     }
     pen.clip(to: Path(CGRect(x: -w, y: -h, width: 2 * w, height: 2 * h)))
     paper(shape, in: &pen, color: dark ? .brown : .white)
-    let zoom = 408.0 / 852 + (Self.ticketZoom - 408.0 / 852) * p
-    pen.translateBy(x: -426 * zoom, y: -488 + (488 - 923 * Self.ticketZoom) * p)
+    let zoom = 408.0 / 852 + (LaunchTimeline.ticketZoom - 408.0 / 852) * p
+    pen.translateBy(x: -426 * zoom, y: -488 + (488 - 923 * LaunchTimeline.ticketZoom) * p)
     pen.scaleBy(x: zoom, y: zoom)
     let bounds = CGRect(x: 0, y: 0, width: 852, height: 1846)
     pen.clip(to: Path(bounds))
@@ -281,9 +280,9 @@ extension AlpineArt {
           dividingBy: 1008) - 78
       let y = (i * 837.53 + 1385 + time * speed).truncatingRemainder(dividingBy: 1385)
       guard x > 0, x < 852 else { continue }
-      let clear = smooth((abs(y - 514) - 93) / 56)
+      let clear = LaunchTimeline.smooth((abs(y - 514) - 93) / 56)
       var pen = context
-      pen.opacity *= clear * smooth((1385 - y) / 185) * smooth(y / 130)
+      pen.opacity *= clear * LaunchTimeline.smooth((1385 - y) / 185) * LaunchTimeline.smooth(y / 130)
       if pen.opacity == 0 { continue }
       pen.translateBy(x: x, y: y)
       pen.rotate(by: .radians(phase + sin(time * 2.7 + phase)))
@@ -315,7 +314,7 @@ extension AlpineArt {
     let fraction = min(1, (time - 1.84) / 1.58)
     guard fraction > 0 else { return }
     var pen = context
-    pen.opacity *= smooth(fraction * 4)
+    pen.opacity *= LaunchTimeline.smooth(fraction * 4)
     var trail = Path()
     trail.move(to: CGPoint(x: 100, y: 346))
     trail.addQuadCurve(to: CGPoint(x: 702, y: 241), control: CGPoint(x: 401, y: 217))
