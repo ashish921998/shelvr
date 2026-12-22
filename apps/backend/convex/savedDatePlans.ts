@@ -57,19 +57,23 @@ async function requireAccess(ctx: Writer, listId: Plan["listId"]) {
   else await requireCoveredList(ctx, listId, ctx.userId);
 }
 
-async function checkedStops(ctx: Writer, input: Plan["stops"]) {
+async function checkedStops(
+  ctx: Writer,
+  input: Plan["stops"],
+  stored: Plan["stops"] = [],
+) {
   if (!input.length || input.length > MAX_SAVED_DATE_STOPS)
     throw new Error(`A date has 1 to ${MAX_SAVED_DATE_STOPS} stops`);
   const stops: Plan["stops"] = [];
   for (const { itemId, slot, ...place } of input) {
-    if (itemId !== undefined) {
-      const item = await ctx.db.get(itemId);
-      if (item === null || item.userId !== ctx.userId)
-        throw new Error("Save not found");
-    }
+    const item = itemId === undefined ? undefined : await ctx.db.get(itemId);
+    const deleted =
+      item === null && stored.some((stop) => stop.itemId === itemId);
+    if (item !== undefined && !deleted && item?.userId !== ctx.userId)
+      throw new Error("Save not found");
     stops.push({
       ...tidyPlace(place),
-      ...(itemId !== undefined ? { itemId } : {}),
+      ...(item ? { itemId: item._id } : {}),
       ...(slot !== undefined ? { slot } : {}),
     });
   }
@@ -182,7 +186,7 @@ export const updateDatePlan = authedMutation({
     const listId = currentList(plan);
     await requireAccess(ctx, listId);
     const stops = args.edit
-      ? await checkedStops(ctx, args.edit.stops)
+      ? await checkedStops(ctx, args.edit.stops, plan.stops)
       : plan.stops;
     const kind = args.edit?.kind ?? plan.kind;
     const time = checkedTime(args.time) ?? plan.time;
