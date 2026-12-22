@@ -100,3 +100,7 @@ The app bundles these [Unsplash](https://unsplash.com/license) photographs for i
 - Campuhan Ridge Walk by [@itssamvella](https://unsplash.com/photos/a-lush-green-forest-filled-with-lots-of-trees-O0JxmeYb6ZQ)
 - Piedmont Park by [@ukterryg](https://unsplash.com/photos/a-body-of-water-with-a-city-in-the-background-9V1q3dhnrOU)
 - Senso-ji by [@timdep](https://unsplash.com/photos/a-group-of-people-standing-around-a-building-ng7_kYE2nGI)
+
+## Alpine Breakfast launch artwork
+
+The day and night scenes in `Shelvr/LaunchPictures` are generated illustrations. The two map backgrounds depict central Paris using [OpenStreetMap contributors’ data](https://www.openstreetmap.org/copyright) from [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). The dotted line is decorative.
