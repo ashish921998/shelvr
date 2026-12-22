@@ -195,7 +195,7 @@ fun LibraryItemScreen(
                     onClick = { openLink(route) },
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)
                         .heightIn(min = 52.dp).testTag("item_plan"),
-                ) { Text(stringResource(R.string.plan_make)) }
+                ) { Text(stringResource(R.string.calendar_planDateOrTrip)) }
             }
         },
         topBar = {
