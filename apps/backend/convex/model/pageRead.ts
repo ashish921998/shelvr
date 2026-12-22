@@ -16,6 +16,7 @@ import {
   fetchPage,
   captionText,
   withLinkedRecipe,
+  imageAspectRatio,
   type PageData,
 } from "./pageReadCore";
 import { fetchTikTok } from "./readers/tiktok";
@@ -27,6 +28,7 @@ import { fetchGoogleMapsList } from "./readers/googleMaps";
 
 export {
   extractBodyText,
+  fetchImageAspectRatio,
   firstLinkedUrl,
   fetchErrorCategory,
   PROMPT_CONTENT_CHARS,
@@ -38,10 +40,15 @@ export { pinterestPage } from "./readers/pinterest";
 
 const MAX_POSTER_BYTES = 8 * 1024 * 1024;
 
+export type StoredPoster = {
+  storageId?: Id<"_storage">;
+  aspectRatio?: number;
+};
+
 export async function storePoster(
   ctx: { storage: { store: (blob: Blob) => Promise<Id<"_storage">> } },
   imageUrl: string,
-): Promise<Id<"_storage"> | undefined> {
+): Promise<StoredPoster> {
   const result = await safeFetch(imageUrl, {
     timeoutMs: 10000,
     maxBytes: MAX_POSTER_BYTES,
@@ -52,16 +59,18 @@ export async function storePoster(
     headers: { "User-Agent": BROWSER_USER_AGENT },
   });
   if (!result.ok) {
-    return undefined;
+    return {};
   }
+  const aspectRatio = imageAspectRatio(result.bytes);
   try {
-    return await ctx.storage.store(
+    const storageId = await ctx.storage.store(
       new Blob([new Uint8Array(result.bytes)], {
         type: result.contentType.split(";")[0],
       }),
     );
+    return { storageId, aspectRatio };
   } catch {
-    return undefined;
+    return { aspectRatio };
   }
 }
 
@@ -130,6 +139,7 @@ type ReadOptions = {
   /** Skip the linked-recipe fetches a caption may trigger, for callers that only want the caption. */
   captionOnly?: boolean;
   claimPaidRead?: () => Promise<boolean>;
+  measureHero?: boolean;
 };
 
 const SOURCE_READERS = {
@@ -138,8 +148,8 @@ const SOURCE_READERS = {
     return captionOnly ? page : withLinkedRecipe(page);
   },
   x: async (url) => withLinkedRecipe(await asCaption(fetchXPost(url))),
-  instagram: async (url, { captionOnly }) => {
-    const page = await asInstagramCaption(fetchInstagram(url));
+  instagram: async (url, { captionOnly, measureHero }) => {
+    const page = await asInstagramCaption(fetchInstagram(url, { measureHero }));
     return captionOnly ? page : withLinkedRecipe(page);
   },
   pinterest: fetchPinterestPin,

@@ -624,9 +624,12 @@ describe("readPage for Instagram posts", () => {
         title: "Garlic noodles",
         author: "@cook",
         caption: true,
-        incomplete: true,
       },
     });
+    expect(read.status === "ok" && read.page.incomplete).toBeUndefined();
+    expect(linkEnrichment(read.status === "ok" ? read : undefined)).toBe(
+      undefined,
+    );
   });
 
   it("still fails when Instagram refuses the post page and the embed has no post", async () => {
@@ -1257,5 +1260,94 @@ describe("readPage on a Google Maps list", () => {
     expect(read.status === "ok" && read.page.placeList).toEqual([
       { name: "Savoy" },
     ]);
+  });
+});
+
+describe("reader signals for content that is absent, not unavailable", () => {
+  const captionEmbed = (url: string) =>
+    html(
+      url,
+      '<div class="Caption"><a class="CaptionUsername">cook</a>Lisbon eats: Santelmo<div class="CaptionComments"></div></div>',
+    );
+
+  it.each([
+    [
+      "a post link, which may be a video",
+      "https://www.instagram.com/p/AAAAAAAAAAA/",
+      false,
+    ],
+    ["a truncated embed", "https://www.instagram.com/reel/AAAAAAAAAAA/", true],
+  ])(
+    "keeps a refused Instagram post page partial for %s",
+    async (_case, url, truncated) => {
+      serve({
+        [url]: { ok: false, code: "http_error", status: 429 },
+        [`${url}embed/captioned/`]: { ...captionEmbed(url), truncated },
+      });
+      const read = await readPage(url);
+      expect(read.status === "ok" && read.page.incomplete).toBe(true);
+      expect(linkEnrichment(read.status === "ok" ? read : undefined)).toBe(
+        "partial",
+      );
+    },
+  );
+
+  it("keeps a refused Instagram post page partial when the embed has no caption", async () => {
+    const url = "https://www.instagram.com/reel/AAAAAAAAAAA/";
+    serve({
+      [url]: { ok: false, code: "http_error", status: 429 },
+      [`${url}embed/captioned/`]: html(
+        url,
+        '<img class="EmbeddedMediaImage" src="https://scontent.cdninstagram.com/poster.jpg">',
+      ),
+    });
+    const read = await readPage(url);
+    expect(read.status === "ok" && read.page.incomplete).toBe(true);
+  });
+
+  describe("TikTok paid read", () => {
+    const url = "https://www.tiktok.com/@dens/video/7621235470587989270";
+    const endpoint = `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
+    const fetchMock = vi.fn();
+    const tregDetail = (desc: unknown) =>
+      fetchMock.mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              success: true,
+              aweme_detail: {
+                desc,
+                aweme_id: "7621235470587989270",
+                author: { unique_id: "dens" },
+              },
+            }),
+          ),
+      );
+
+    beforeEach(() => {
+      vi.stubEnv("TREG_API_KEY", "unit-test-only");
+      vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "true");
+      fetchMock.mockReset();
+      vi.stubGlobal("fetch", fetchMock);
+      serve({ [endpoint]: json(endpoint, { type: "video", version: "1.0" }) });
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it.each(["", "   ", null, undefined])(
+      "keeps the save partial when the paid read returns no caption: %j",
+      async (desc) => {
+        tregDetail(desc);
+        const read = await readPage(url, {
+          claimPaidRead: () => Promise.resolve(true),
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(read.status === "ok" && read.page.incomplete).toBe(true);
+        expect(read.status === "ok" && read.page.speechOnly).toBeUndefined();
+        expect(linkEnrichment(read.status === "ok" ? read : undefined)).toBe(
+          "partial",
+        );
+      },
+    );
   });
 });

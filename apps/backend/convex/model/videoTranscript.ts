@@ -121,13 +121,16 @@ export async function callTreg(
   path: string,
   params: URLSearchParams,
   token: string,
+  cancel?: AbortSignal,
 ): Promise<TregReply> {
   let response: Response;
   try {
     response = await fetch(`${TREG_ORIGIN}/call/${path}?${params.toString()}`, {
       headers: { "X-Treg-Token": token, Accept: "application/json" },
       redirect: "error",
-      signal: AbortSignal.timeout(TREG_TIMEOUT_MS),
+      signal: cancel
+        ? AbortSignal.any([AbortSignal.timeout(TREG_TIMEOUT_MS), cancel])
+        : AbortSignal.timeout(TREG_TIMEOUT_MS),
     });
   } catch (error) {
     const name =
@@ -170,9 +173,10 @@ export async function fetchVideoTranscript(
   site: TranscriptSite,
   url: string,
   token: string,
+  cancel?: AbortSignal,
 ): Promise<TranscriptResult> {
   const { path, params, text: decode } = SITES[site];
-  const reply = await callTreg(path, params(url), token);
+  const reply = await callTreg(path, params(url), token, cancel);
   if (reply.status !== "ok") {
     return reply;
   }
