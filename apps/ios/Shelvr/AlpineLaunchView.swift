@@ -16,7 +16,7 @@ struct LaunchPresentation: ViewModifier {
               wordmark: target.wordmark.map { screen[$0] })
             AlpineLaunchView(screen: screen.size, destination: destination, phase: $phase)
               .mask(alignment: .top) {
-                Rectangle().frame(height: phase == .revealing ? destination?.wordmark.maxY : nil)
+                Rectangle().frame(height: phase.maskHeight(for: destination))
               }
           }
           .ignoresSafeArea()

@@ -67,6 +67,20 @@ struct LaunchTimelineTests {
     #expect(LaunchTimeline(elapsed: 3.5, screen: phone, destination: nil, reduced: false).phase == .finished)
   }
 
+  @Test func losingAnchorsDuringRevealDoesNotCoverTheControlsAgain() throws {
+    var phase = LaunchTimeline.Phase.covering
+    #expect(phase.maskHeight(for: nil) == nil)
+    let reveal = frame(3.3)
+    let target = try #require(reveal.destination)
+    phase.advance(to: reveal.phase)
+    #expect(phase.maskHeight(for: target) == wordmark.maxY)
+
+    let interrupted = LaunchTimeline(elapsed: 3.4, screen: phone, destination: nil, reduced: false)
+    phase.advance(to: interrupted.phase)
+    #expect(phase == .revealing)
+    #expect(phase.maskHeight(for: interrupted.destination) == 0)
+  }
+
   @Test func reducedMotionUsesAStaticTicketAndShortDismissal() {
     let first = frame(0, reduced: true)
     #expect(first.ticketProgress == 1 && first.wordmarkOpacity == 1)

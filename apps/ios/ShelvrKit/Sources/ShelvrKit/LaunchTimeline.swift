@@ -15,6 +15,10 @@ public struct LaunchTimeline: Sendable {
   public enum Phase: Sendable {
     case covering, revealing, finished
 
+    public func maskHeight(for destination: Destination?) -> CGFloat? {
+      self == .revealing ? (destination?.wordmark.maxY ?? 0) : nil
+    }
+
     public mutating func advance(to next: Self) {
       if next == .finished || self == .covering { self = next }
     }
