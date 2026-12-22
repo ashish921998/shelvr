@@ -235,7 +235,7 @@ struct CalendarView: View {
 
   private var planButton: some View {
     NavigationLink(value: planLink) {
-      Label(copy("calendar.planDateOrTrip"), systemImage: "figure.walk")
+      Label(copy("calendar.planDateOrTrip"), systemImage: "signpost.right.and.left.fill")
         .font(.subheadline.bold()).foregroundStyle(.black)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 14).padding(.vertical, 10)
