@@ -355,11 +355,12 @@ export type RefRequest = {
   ref: string;
   mode: RefMode;
   matchedBy: Ref["matchedBy"];
+  release?: number;
   record?: ImportRecord;
 };
 
 type Write =
-  | { kind: "insert"; ref: string; state: Ref["state"] }
+  | { kind: "insert"; ref: string; state: Ref["state"]; newestRelease?: number }
   | { kind: "patch"; id: Id<"placeProviderRefs">; fields: Partial<Ref> };
 
 export type RefPlan =
@@ -436,12 +437,17 @@ export async function planProviderRef(
     });
 
   const writes: Write[] = [];
-  if (existing === undefined) writes.push({ kind: "insert", ref, state });
-  else if (existing.state !== state || existing.placeId !== place._id)
+  const newer =
+    request.release !== undefined &&
+    newestRelease(existing ? [existing] : []) < request.release;
+  const stamp = newer ? { newestRelease: request.release } : {};
+  if (existing === undefined)
+    writes.push({ kind: "insert", ref, state, ...stamp });
+  else if (newer || existing.state !== state || existing.placeId !== place._id)
     writes.push({
       kind: "patch",
       id: existing._id,
-      fields: { state, placeId: place._id },
+      fields: { state, placeId: place._id, ...stamp },
     });
   if (state === "active") {
     for (const row of refs)
@@ -516,6 +522,7 @@ export async function applyRefPlan(
       state: write.state,
       matchedBy,
       matchedAt,
+      newestRelease: write.newestRelease,
     });
     if (write.ref === ref) refId = id;
   }
@@ -561,14 +568,4 @@ export async function refToStamp(
 ): Promise<Ref | undefined> {
   const [row] = await refRows(ctx, provider, ref);
   return row && newestRelease([row]) < observedAt ? row : undefined;
-}
-
-export async function acceptRelease(
-  ctx: MutationCtx,
-  provider: Provider,
-  ref: string,
-  observedAt: number,
-): Promise<void> {
-  const row = await refToStamp(ctx, provider, ref, observedAt);
-  if (row) await ctx.db.patch(row._id, { newestRelease: observedAt });
 }

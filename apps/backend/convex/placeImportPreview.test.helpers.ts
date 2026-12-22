@@ -50,7 +50,7 @@ export async function attach(
 }
 
 export async function known(t: TestBackend, ref: string) {
-  const placeId = await insertPlace(t, "Cafe");
+  const placeId = await insertPlace(t, "Cafe", { overtureId: ref });
   await attach(t, placeId, "overture", ref);
   return placeId;
 }

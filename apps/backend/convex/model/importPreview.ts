@@ -80,7 +80,6 @@ async function previewHeld(
     source: provider,
     observedAt,
     ref: place.ref,
-    release: true,
     groups: openPlaceGroups(place),
   });
   for (const { outcome, changesVenue } of outcomes) {

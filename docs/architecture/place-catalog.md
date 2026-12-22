@@ -718,7 +718,7 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------- | ---------------------------------------------------- | ---------------------------------------- |
 | `placeProviderRefs.ref`                                                      | A provider's id for the venue                               | source              | the import, a checked search, an editor              | `checkedAt` yearly; Google per its terms |
 | `placeProviderRefs.state`                                                    | `retired` after a merge, an id change or leaving a provider | derived             | the merge, the refresh or the provider exit          | kept; still names its place              |
-| `placeProviderRefs.newestRelease`                                            | The newest dataset release this ref was accepted from       | derived             | `storeCatalog`, in the same transaction              | only forward; moves with the ref         |
+| `placeProviderRefs.newestRelease`                                            | The newest dataset release this ref was accepted from       | derived             | `storeCatalog`, in the same write as the ref         | only forward; moves with the ref         |
 | `cities.*`                                                                   | A city's Shelvr id, region, centre and zone                 | editor              | the dashboard, seeded from Wikidata (CC0)            | by hand                                  |
 | `cityNames.*`                                                                | Each spelling of a city, folded by `placeKey`               | editor              | Wikidata labels, imports' locality names, editors    | by hand                                  |
 | `placeFieldSources.*`                                                        | Which source last set a field group, and when to look again | derived             | every writer of a field group                        | drives the refresh job                   |
@@ -2172,8 +2172,9 @@ XL more than a month or several PRs that each need a store build.
     a broken owner holds it or when an `attach` meets another active id. Writers report
     conflicts in their result (`conflicts`) instead of failing the batch, and log
     `place_ref_conflicts` or `catalog_ref_conflicts`.
-  - **Import authority.** Both import writers (`storeCatalog` and `store`) ask
-    `resolveImport` what an import's ids allow, and act only on its answer. An id is current on
+  - **Import authority.** Both import writers (`storeCatalog` and `store`) and the import
+    preview look ids up with `matchIds`, ask `importTarget` what they allow, and act only on its answer.
+    `storeCatalog` and the preview go through `releaseTarget`, which checks the release first. An id is current on
     its place when it is the place's active ref, or its mirror while the place has no active ref
     for that provider and has not retired that id. A retired id still finds its place but
     authorizes nothing there. An import writes to a place only through an id current on it: no
@@ -2284,41 +2285,36 @@ unknown and not open. Emails, phones, websites and social links are dropped. A r
 has no locality, or has an Overture confidence under 0.8 may refresh a venue we already hold but may
 not create one.
 
-**Release freshness** (`model/catalogRelease.ts`). One rule runs before any catalog write. `storeCatalog`
-finds every venue that a record's ids name, then compares the record's release with the newest release
+**Release freshness** (`model/catalogRelease.ts`). One rule runs before any catalog write. `releaseTarget`
+takes every venue that a record's ids name and compares the record's release with the newest release
 accepted for each of them. If the record is older than any of them, it writes nothing: no reference, no
 merge, no fact and no review. The report counts it as `stale`. An identical release may run again, and a
 newer one goes through the normal checks. An accepted record sent again changes nothing while the venue
-and its reviews are unchanged. The first dated import of a Phase 3A venue is not a repeat: it stores the
-release and can redate the facts. A record that names a venue only by a retired Overture id
+and its reviews are unchanged. A record that names a venue only by a retired Overture id
 changes nothing and stores no release. If it also brings an id that no venue has, it opens a
 `provider_conflict` review and still stores no release. A record from the same release with other data
 can still update the venue, so the last one sent wins. A repeat of a conflict opens a new review if an
 editor closed the last one. When a stronger source replaced a fact and then expired, a repeat fills the fact only if the
 replaced fact was from an older release. If it was from the same release, the fact stays empty until a
-newer release. A Phase 3A fact has no known release, so the first dated import can fill it, as described
-below. The rule is about venues we hold: an older release can still add a venue whose id no venue has.
+newer release. The rule is about venues we hold: an older release can still add a venue whose id no venue has.
 
-- The accepted release is `placeProviderRefs.newestRelease` on the Overture reference, written only by
-  `acceptRelease` (`model/providerRefs.ts`). It lives on the reference because a merge moves the
-  reference, and because it stays when an editor owns every fact. Retired references count.
+- The accepted release is `placeProviderRefs.newestRelease` on the Overture reference. An import stores it
+  in the same write as the reference (`release` in `planProviderRef`), and it only moves forward. It lives
+  on the reference because a merge moves the reference, and because it stays when an editor owns every
+  fact. Retired references count.
 - A record that ends as a conflict does not advance it.
-- `propose` applies the same time to every fact, so an older observation cannot fill a field that the
-  newer release left empty. A direct call runs this rule itself, with the fallback below. A caller that
-  passes `release: true` has already run it, before it attached the reference.
+- `propose` applies the same rule to every fact, so an older observation cannot fill a field that the
+  newer release left empty. An Overture fact must carry the time of its release, not the time it was sent.
 - An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
   rules protect it from every later import.
-- A reference stored before this field existed has no accepted release. The rule then uses the venue's
-  Overture times: its facts, the facts another source replaced, those of venues merged into it, and when
-  an import or the reference backfill wrote the reference, less 60 days.
-- Rows that Phase 3A wrote hold the time the import ran, not the release. A release time is midnight UTC
-  plus a patch number below 1,000 milliseconds, so any other time is one of these rows. Overture keeps a
-  release for about 60 days, so the imported release was at most 60 days older than that time. A release
-  older than that is refused. A later one is accepted and replaces the time with its own. Inside those 60
-  days the order is unknown, so the first dated import wins even if it is older than the one Phase 3A
-  read. After that import, a leftover Phase 3A time counts as it stands, so a fact that import did not
-  supply waits for a release dated after it.
-- A venue with none of these times has no known release, and accepts any.
+- A venue whose Overture references have no stored release accepts any release.
+- Phase 3A stored the time an import ran, not its release. `placeProvenance:backfillReleases` converts
+  those rows once. Run it before the first dated import on a deployment that holds any: see
+  [Release time backfill](#release-time-backfill). Overture keeps a release for about 60 days, so the
+  imported release was at most 60 days older than the stored time. The backfill gives the reference the
+  oldest release it can have been, and dates each fact, replaced fact and open proposal just before
+  that. After it, an older release is refused. Inside those 60 days the order is unknown, so the first
+  dated import wins even if it is older than the one Phase 3A read.
 
 **Preview** (`placeImportPreview:previewBatch`, an internal query). It uses the writer's own decision
 code, so a predicted change is the change `propose` would make with the groups in `openPlaceGroups`, which
@@ -2757,3 +2753,27 @@ writers to the mirror-only versions and keep `placeProviderRefs` and `placeMatch
 on a deleted place. Before rolling forward again, run the audit and delete every ref row it counts
 in `refs.orphanRefs`: an import of such an id otherwise becomes a `provider_conflict` review, and
 the audit stays not ready.
+
+### Release time backfill
+
+Run this once on each deployment that ran a Phase 3A catalog import, before its first import with a
+`release`. Until it runs, those venues are wrong in both directions: an older release can change them,
+and their facts refuse a newer one. It reads `places`, and changes only times: `newestRelease` on
+Overture references, `observedAt` on Overture rows of `placeFieldSources` and `placeFieldExpirations`,
+and `proposedObservedAt` on open Overture proposals. Production held no Overture reference on
+21 December 2026, so it should change nothing there.
+
+1. Finish the [Provider reference backfill](#provider-reference-backfill) first. A venue whose Overture
+   id has no reference has nowhere to store a release. If that backfill writes a reference later, run
+   this one again.
+2. In the dashboard, look for `overture` rows in `placeProviderRefs`, `placeFieldSources` and
+   `placeFieldExpirations`. If there are any, take a snapshot export: the old times are overwritten, and
+   nothing else keeps them.
+3. From `apps/backend`:
+   `pnpm exec convex run --prod placeProvenance:backfillReleases '{"cursor":null}'`. Each page of 25
+   venues logs `place_releases_backfilled` with the `references`, `facts` and `proposals` it changed,
+   `done` and, until done, `cursor`. A page is one transaction, so a restart is safe.
+4. Run it again. Every count is zero.
+
+Do not run it after sending Overture facts by hand with a clock time: it cannot tell them from Phase 3A
+rows, and would date them 60 days back.

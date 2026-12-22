@@ -102,6 +102,7 @@ import type * as model_placeName from "../model/placeName.js";
 import type * as model_placeRefAudit from "../model/placeRefAudit.js";
 import type * as model_placeRefBackfill from "../model/placeRefBackfill.js";
 import type * as model_placeRefFields from "../model/placeRefFields.js";
+import type * as model_placeReleaseBackfill from "../model/placeReleaseBackfill.js";
 import type * as model_placeRemovals from "../model/placeRemovals.js";
 import type * as model_placeVisits from "../model/placeVisits.js";
 import type * as model_placeVocab from "../model/placeVocab.js";
@@ -289,6 +290,7 @@ declare const fullApi: ApiFromModules<{
   "model/placeRefAudit": typeof model_placeRefAudit;
   "model/placeRefBackfill": typeof model_placeRefBackfill;
   "model/placeRefFields": typeof model_placeRefFields;
+  "model/placeReleaseBackfill": typeof model_placeReleaseBackfill;
   "model/placeRemovals": typeof model_placeRemovals;
   "model/placeVisits": typeof model_placeVisits;
   "model/placeVocab": typeof model_placeVocab;

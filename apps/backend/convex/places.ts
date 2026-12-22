@@ -27,7 +27,6 @@ import {
 import { PLACE_FEATURES, placeKinds } from "./model/placeKinds";
 import { PROVIDERS, type Provider } from "./model/placeRefFields";
 import {
-  acceptRelease,
   applyRefPlan,
   MAX_REFS_PER_PROVIDER,
   type ImportRecord,
@@ -35,7 +34,6 @@ import {
   ownership,
   placeRefs,
   type ImportId,
-  type ImportTarget,
   planProviderRef,
   recordReview,
   type RefPlan,
@@ -334,6 +332,7 @@ async function reconcileVerifiedPair(
   catalog: Doc<"places">,
   { overtureId, appleId }: { overtureId: string; appleId: string },
   record: ImportRecord,
+  observedAt: number,
 ): Promise<Stored> {
   if (
     curated.status === "catalog" ||
@@ -390,6 +389,10 @@ async function reconcileVerifiedPair(
         ref,
         mode: "attach",
         matchedBy: "import",
+        release:
+          provider === "overture" && ref === overtureId
+            ? observedAt
+            : undefined,
         record,
       }),
     );
@@ -459,6 +462,7 @@ async function attachCatalogIds(
   placeId: Id<"places">,
   ids: ImportId[],
   record: ImportRecord,
+  observedAt: number,
 ): Promise<RefPlan | undefined> {
   const plans: RefPlan[] = [];
   for (const id of ids)
@@ -468,6 +472,7 @@ async function attachCatalogIds(
         placeId,
         mode: "attach",
         matchedBy: "import",
+        release: id.provider === "overture" ? observedAt : undefined,
         record,
       }),
     );
@@ -493,28 +498,6 @@ async function storeCatalogPlace(
     record,
   );
   if (target.kind === "outdated") return "stale";
-  const stored = await writeCatalogPlace(
-    ctx,
-    place,
-    target,
-    ids,
-    record,
-    observedAt,
-  );
-  if (stored !== "conflict" && target.kind !== "lookup")
-    await acceptRelease(ctx, "overture", overtureId, observedAt);
-  return stored;
-}
-
-async function writeCatalogPlace(
-  ctx: MutationCtx,
-  place: CatalogImport,
-  target: ImportTarget,
-  ids: ImportId[],
-  record: ImportRecord,
-  observedAt: number,
-): Promise<Stored> {
-  const { overtureId, appleId } = place;
   if (target.kind === "conflict") {
     for (const review of target.reviews) await recordReview(ctx, review);
     return "conflict";
@@ -529,13 +512,14 @@ async function writeCatalogPlace(
       catalog,
       { overtureId, appleId },
       record,
+      observedAt,
     );
   }
   const added = target.kind === "insert";
   const placeId = added
     ? await insertCatalogPlace(ctx, place)
     : target.place._id;
-  if (await attachCatalogIds(ctx, placeId, ids, record)) {
+  if (await attachCatalogIds(ctx, placeId, ids, record, observedAt)) {
     if (added) throw new Error("Conflicting catalog place identifiers");
     return "conflict";
   }
@@ -545,7 +529,6 @@ async function writeCatalogPlace(
       source: "overture",
       observedAt,
       ref: overtureId,
-      release: true,
       groups: catalogGroups(place),
     });
   return added ? "added" : "existing";

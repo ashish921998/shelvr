@@ -81,7 +81,9 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   by area only after its last `places_reindexed` log line shows `done: true`; run it again after a dashboard
   edit to a place's status or point) or `placeRefs:backfillPage` (gives every provider id held by one venue a
   ref and every shared id a review; run `placeRefs:dryRun` before it and `placeRefs:audit` after, as the
-  Provider reference backfill runbook in `docs/architecture/place-catalog.md` says). Each schedules its remaining pages and is safe to restart.
+  Provider reference backfill runbook in `docs/architecture/place-catalog.md` says) or `placeProvenance:backfillReleases`
+  (dates what a Phase 3A catalog import stored; run it before the first `places:storeCatalog` with a `release` on a
+  deployment that holds Overture rows, as the Release time backfill runbook there says). Each schedules its remaining pages and is safe to restart.
 - **Privacy rules the code enforces on purpose:** a shared list's place search sends Apple only
   the city name, never a member's pin; a plan from a shared list needs every contributor's AI
   permission, former members included; `sharedListPlaces` copies no save title or text, and

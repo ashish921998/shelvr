@@ -115,7 +115,6 @@ export type FieldObservation = {
   summary?: string;
   authority?: {
     state: "active" | "retired" | "unverified" | "outdated";
-    unstamped?: boolean;
   };
   expired?: boolean;
 };

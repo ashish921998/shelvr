@@ -3,7 +3,7 @@ import { internal } from "./_generated/api";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { openPlaceGroups } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
-import { acceptRelease, importTarget, matchIds } from "./model/providerRefs";
+import { importTarget, matchIds, setProviderRef } from "./model/providerRefs";
 import {
   type PreviewCounts,
   previewReport,
@@ -142,7 +142,14 @@ describe("a preview batch", () => {
         ref: "a",
         groups: openPlaceGroups(place),
       });
-      await acceptRelease(ctx, "overture", "a", NOW);
+      await setProviderRef(ctx, {
+        placeId: venue._id,
+        provider: "overture",
+        ref: "a",
+        mode: "attach",
+        matchedBy: "import",
+        release: NOW,
+      });
       return (await ctx.meta.getTransactionMetrics()).documentsWritten.used;
     });
     expect(fields.changed).toBeGreaterThan(1);
@@ -166,7 +173,16 @@ describe("a preview batch", () => {
     expect(first.fields).toMatchObject({ locked: 3, changed: 0 });
     expect(first.cost.projectedWrites).toBe(1);
     const released = releaseTime("overture", OVERTURE_RELEASE, NOW);
-    await t.run((ctx) => acceptRelease(ctx, "overture", "a", released));
+    await t.run((ctx) =>
+      setProviderRef(ctx, {
+        placeId: placeId,
+        provider: "overture",
+        ref: "a",
+        mode: "attach",
+        matchedBy: "import",
+        release: released,
+      }),
+    );
     const again = await preview(t, [cafe("a")]);
     expect(again.venues).toMatchObject({ existing: 1, outdated: 0 });
     expect(again.fields).toEqual(first.fields);

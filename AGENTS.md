@@ -55,8 +55,9 @@ Check here before searching. Paths that start with `convex/` are under `apps/bac
   `places:addByName` and `placesImport:importGoogleMapsList`). The plan is
   `docs/plans/social-map.md`; the long-term place model is
   `docs/architecture/place-catalog.md`, and its progress is `docs/plans/places-execution.md`.
-  A place's provider ids are `placeProviderRefs`, written only through `setProviderRef` and `acceptRelease`
-  (`convex/model/providerRefs.ts`); the backfill and audit are `convex/placeRefs.ts`.
+  A place's provider ids are `placeProviderRefs`, written only through `setProviderRef`
+  (`convex/model/providerRefs.ts`), apart from the one-time `placeProvenance:backfillReleases`; the
+  backfill and audit are `convex/placeRefs.ts`.
   Open data (Overture, Foursquare) is normalized by `convex/model/openPlaces.ts` with the
   categories in `convex/model/placeVocab.ts`, and previewed by `tools/place-import.mjs`.
 - **Support chat:** Profile and `/support` open `apps/ios/Shelvr/SupportChatView.swift`.

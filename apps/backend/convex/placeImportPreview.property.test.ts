@@ -6,7 +6,7 @@ import { auditProvenance } from "./model/fieldProvenance";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { type OpenPlace, openPlaceGroups } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
-import { acceptRelease } from "./model/providerRefs";
+import { setProviderRef } from "./model/providerRefs";
 import {
   cafe,
   everything,
@@ -44,10 +44,16 @@ const write = (
       source: "overture",
       observedAt,
       ref: place.ref,
-      release: true,
       groups: openPlaceGroups(place),
     });
-    await acceptRelease(ctx, "overture", place.ref, observedAt);
+    await setProviderRef(ctx, {
+      placeId: placeId,
+      provider: "overture",
+      ref: place.ref,
+      mode: "attach",
+      matchedBy: "import",
+      release: observedAt,
+    });
     return outcomes;
   });
 

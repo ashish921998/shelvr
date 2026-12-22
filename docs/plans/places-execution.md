@@ -275,7 +275,7 @@ provider decision in the architecture is settled.
 
 - **Built.** See "Phase 3B.1 as built" in the design. The new modules are `model/openRelease.ts`,
   `model/placeVocab.ts`, `model/openPlaces.ts`, `model/previewCounts.ts`, `model/importPreview.ts`,
-  `model/catalogRelease.ts`, `placeImportPreview.ts` and `tools/place-import.mjs`. One optional field,
+  `model/catalogRelease.ts`, `model/placeReleaseBackfill.ts`, `placeImportPreview.ts` and `tools/place-import.mjs`. One optional field,
   `placeProviderRefs.newestRelease`. No cron, public function or client change.
 - **Phase 3A limitations.**
 
@@ -287,7 +287,7 @@ provider decision in the architecture is settled.
   | Several deadlines in one group use the earliest                  | Reviewed and kept. It can clear a value early and never keeps one late |
   | A replayed old dataset could overwrite newer facts               | Fixed: an import is dated by its release                               |
   | A replayed old dataset could attach an id or merge two venues    | Fixed: an older release cannot change a venue we hold                  |
-  | Phase 3A rows are dated by the import run, not the release       | Fixed: recognised by their time, and corrected by the next release     |
+  | Phase 3A rows are dated by the import run, not the release       | Fixed: `placeProvenance:backfillReleases` converts them once           |
   | The caller asserted that its provider ref was active             | Fixed: checked against the database in the same transaction            |
 
 - **Tested.** Regression tests for each row above in `placeProvenance.safety.test.ts` and
@@ -301,11 +301,12 @@ provider decision in the architecture is settled.
 - **Deploy and rollback.** The only changed entry points are internal: `places:storeCatalog` now needs
   `release`, and `placeProvenance:propose` takes `ref` instead of `authority`. No schedule calls them.
   Once an import has run on a deployment, a revert must keep `placeProviderRefs.newestRelease` declared
-  as optional, because stored rows carry it. Before the Phase 3B.3 pilot, look for `overture` rows in
-  `placeFieldSources` and `placeFieldExpirations` whose time is not a release time. Import the newest
-  release first there, because the order inside 60 days of those times is unknown.
-- **What Phase 3B.2 needs.** The importer must call `isOutdated` before any write, and `acceptRelease`
-  only after a write that did not conflict, as `storeCatalog` does. It must attach a provider ref before
-  it proposes dated fields and pass `release: true`. The matcher must supply `ambiguousMatches`,
+  as optional, because stored rows carry it. Before the first
+  import with a `release` on a deployment that ran a Phase 3A import, follow the Release time backfill
+  runbook in the design. Then import the newest release first, because the order inside 60 days of the
+  old times is unknown. The backfill has not run on any deployment.
+- **What Phase 3B.2 needs.** The importer must get its target from `releaseTarget`, which refuses an
+  older release, and pass `release` when it attaches the provider ref, as `storeCatalog` does. It must
+  attach the ref before it proposes dated fields. The matcher must supply `ambiguousMatches`,
   `incompleteCandidates` and `unknownCities`, and must treat records that share a source record (115 in
   the sample) as possible duplicates and never as an automatic merge.
