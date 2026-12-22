@@ -2198,7 +2198,8 @@ rules above are what the code enforces. A few bounds are tighter than the later 
   A later Apple observation cannot replace a group, including when a catalog row is promoted to
   live. Retired refs cannot authorize a field change.
 - A populated group with no provenance row keeps its values. The code does not invent a source
-  for it. An automated observation may fill keys that are empty.
+  for it. An automated observation may claim the group, and fill its empty keys, only when it
+  supplies the stored value of every populated key.
 - `hours`, `contact`, `booking` and each `text:<locale>` group have no table yet. Their row stores
   the source and a bounded `summary`. `summary` is the one field added beyond the schema sketch,
   so a later conflict can show the previous public text. `placeDetails` and `placeTexts` are not

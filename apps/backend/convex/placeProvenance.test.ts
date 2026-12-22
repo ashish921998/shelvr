@@ -74,7 +74,7 @@ describe("place provenance", () => {
         placeId,
         "official",
         "address",
-        { address: "1 Rua" },
+        { city: "Lisbon", address: "1 Rua" },
         { observedAt: 11 },
       ),
     ).toEqual(["apply"]);
@@ -177,7 +177,7 @@ describe("place provenance", () => {
       placeId,
       "overture",
       "address",
-      { address: "Old" },
+      { city: "Lisbon", address: "Old" },
       { observedAt: 5, expiresAt: 20, refreshAt: 15 },
     );
     await propose(
@@ -185,7 +185,7 @@ describe("place provenance", () => {
       placeId,
       "official",
       "address",
-      { address: "New" },
+      { city: "Lisbon", address: "New" },
       { observedAt: 8 },
     );
     await t.mutation(internal.placeProvenance.expireDue, {
@@ -212,7 +212,7 @@ describe("place provenance", () => {
       placeId,
       "overture",
       "address",
-      { address: "1 Rua", neighborhood: "Alfama" },
+      { city: "Lisbon", address: "1 Rua", neighborhood: "Alfama" },
       { observedAt: 2, expiresAt: 5 },
     );
     await propose(
@@ -307,6 +307,58 @@ describe("place provenance", () => {
     expect(
       await t.mutation(internal.placeProvenance.leaseDue, { now: 100 }),
     ).toEqual([{ placeId: due, fields: ["identity"] }]);
+  });
+
+  it("does not claim or expire a legacy value the source never supplied", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await t.run((ctx) => ctx.db.patch(placeId, { address: "Old" }));
+    expect(
+      await propose(
+        t,
+        placeId,
+        "overture",
+        "address",
+        { city: "Lisbon", neighborhood: "Alfama" },
+        { observedAt: 2, expiresAt: 5 },
+      ),
+    ).toEqual(["refuse_unattributed"]);
+    await t.mutation(internal.placeProvenance.expireDue, {
+      now: 10,
+      cursor: null,
+    });
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place?.address).toBe("Old");
+    expect(place?.neighborhood).toBeUndefined();
+    expect(await sources(t, placeId)).toEqual([]);
+  });
+
+  it("leases a due field that sorts after many fields that are not due", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 30; i++)
+        await ctx.db.insert("placeFieldSources", {
+          placeId,
+          field: `text:a${String.fromCharCode(97 + (i % 26))}${i < 26 ? "" : "a"}`,
+          source: "official",
+          observedAt: 1,
+          refreshAt: 1000,
+        });
+      await ctx.db.insert("placeFieldSources", {
+        placeId,
+        field: "text:zu",
+        source: "official",
+        observedAt: 1,
+        refreshAt: 10,
+      });
+    });
+    expect(
+      await t.mutation(internal.placeProvenance.leaseDue, { now: 100 }),
+    ).toEqual([{ placeId, fields: ["text:zu"] }]);
+    expect(
+      await t.mutation(internal.placeProvenance.leaseDue, { now: 100 }),
+    ).toEqual([]);
   });
 
   it("leases a due refresh once and keeps a manual edit made while it is held", async () => {

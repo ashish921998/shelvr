@@ -273,14 +273,11 @@ function unattributed(
   proposal: Record<string, FieldValue | null>,
 ): boolean {
   if (existing !== null || source === "editor") return false;
-  if (source === "ai_draft")
-    return group.some((key) => stored[key] !== undefined);
-  return group.some((key) => {
-    const current = stored[key];
-    const next = proposal[key];
-    if (current === undefined || next === undefined) return false;
-    return next === null || !sameValue(current, next);
-  });
+  return group.some(
+    (key) =>
+      stored[key] !== undefined &&
+      (source === "ai_draft" || !sameValue(stored[key], proposal[key])),
+  );
 }
 
 function isConflict(

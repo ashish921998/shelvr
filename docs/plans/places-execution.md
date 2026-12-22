@@ -184,7 +184,9 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   `price` (`priceLevel`), `attributes` (`features`). `hours`, `contact`, `booking` and `text:<locale>`
   record provenance and a public summary only. `placeDetails` and `placeTexts` are not created.
 - **Legacy rows.** A populated group with no provenance row is not given a guessed source. An
-  automated observation may fill empty keys. It may not replace a populated key.
+  automated observation may claim it, and fill its empty keys, only when it supplies the stored
+  value of every populated key. Otherwise it is refused, because the row would let that source
+  replace or expire values it never supplied.
 - **Writers.** New catalog rows record Overture provenance for the groups they set, so a later
   Overture refresh can update those groups. `places.store`, `addByName` and
   `placesImport.importGoogleMapsList` still create a live row from Apple, and a later Apple
@@ -194,8 +196,8 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 - **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
   `sourceUrl`, `currentValue` and `proposedValue`, and `by_place_field_and_status`. Existing
   provider reviews are unchanged. An editor write resolves open value conflicts for that group.
-- **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows, then leases every due group of
-  those venues for 10 minutes by moving `refreshAt`. A second worker does not see them until the
+- **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows and leases exactly those rows
+  for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the
   lease ends. The completion path is `propose`, which checks rank and locks again.
 - **Expiration.** `expireDue` reads `by_expires_at` one page at a time. It clears optional fields
   of the expired group and deletes that provenance row. It does not clear `name`, `city`, `lat`,

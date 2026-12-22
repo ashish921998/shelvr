@@ -18,7 +18,6 @@ import type { ProvenanceSource } from "./placeRefFields";
 const SOURCE_URL_LIMIT = 500;
 const LEASE_MS = 10 * 60 * 1000;
 const DUE_PAGE = 50;
-const FIELDS_PER_PLACE = 24;
 const OPEN_CONFLICTS = 8;
 
 export type GroupInput = {
@@ -69,20 +68,16 @@ export async function leaseDueRefreshes(
       q.gte("refreshAt", 0).lte("refreshAt", now),
     )
     .take(cap);
-  const placeIds: Id<"places">[] = [];
-  const seen = new Set<string>();
+  const byPlace = new Map<Id<"places">, string[]>();
   for (const row of due) {
-    if (seen.has(row.placeId)) continue;
-    seen.add(row.placeId);
-    placeIds.push(row.placeId);
+    await ctx.db.patch(row._id, { refreshAt: now + LEASE_MS });
+    byPlace.set(row.placeId, [...(byPlace.get(row.placeId) ?? []), row.field]);
   }
-  const claimed: { placeId: Id<"places">; fields: string[] }[] = [];
-  let fieldCount = 0;
-  for (const placeId of placeIds) {
-    const fields = await leasePlace(ctx, placeId, now);
-    fieldCount += fields.length;
-    if (fields.length > 0) claimed.push({ placeId, fields });
-  }
+  const claimed = [...byPlace].map(([placeId, fields]) => ({
+    placeId,
+    fields,
+  }));
+  const fieldCount = due.length;
   logEvent("info", "place_provenance_leased", {
     places: claimed.length,
     fields: fieldCount,
@@ -377,24 +372,6 @@ async function provenanceRow(
       q.eq("placeId", placeId).eq("field", field),
     )
     .unique();
-}
-
-async function leasePlace(
-  ctx: MutationCtx,
-  placeId: Id<"places">,
-  now: number,
-): Promise<string[]> {
-  const rows = await ctx.db
-    .query("placeFieldSources")
-    .withIndex("by_place_and_field", (q) => q.eq("placeId", placeId))
-    .take(FIELDS_PER_PLACE);
-  const fields: string[] = [];
-  for (const row of rows) {
-    if (row.refreshAt === undefined || row.refreshAt > now) continue;
-    await ctx.db.patch(row._id, { refreshAt: now + LEASE_MS });
-    fields.push(row.field);
-  }
-  return fields;
 }
 
 function storedValues(

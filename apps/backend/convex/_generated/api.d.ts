@@ -92,6 +92,7 @@ import type * as model_paymentTelemetry from "../model/paymentTelemetry.js";
 import type * as model_placeIdentity from "../model/placeIdentity.js";
 import type * as model_placeImport from "../model/placeImport.js";
 import type * as model_placeIndex from "../model/placeIndex.js";
+import type * as model_placeName from "../model/placeName.js";
 import type * as model_placeKinds from "../model/placeKinds.js";
 import type * as model_placeList from "../model/placeList.js";
 import type * as model_placeRefAudit from "../model/placeRefAudit.js";
@@ -273,6 +274,7 @@ declare const fullApi: ApiFromModules<{
   "model/placeIdentity": typeof model_placeIdentity;
   "model/placeImport": typeof model_placeImport;
   "model/placeIndex": typeof model_placeIndex;
+  "model/placeName": typeof model_placeName;
   "model/placeKinds": typeof model_placeKinds;
   "model/placeList": typeof model_placeList;
   "model/placeRefAudit": typeof model_placeRefAudit;
