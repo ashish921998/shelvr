@@ -178,7 +178,8 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   The same source may refresh when `observedAt` is greater than or equal to the stored one. An
   older observation is refused. A different source of the same rank that disagrees opens one
   `value_conflict` and does not change the venue. A later disagreement from the
-  same source updates that open conflict in place. An older
+  same source updates that open conflict in place. It keeps the proposal's deadline unless it brings
+  a new one, and its source URL replaces or clears the old one. An older
   one is refused. While it is open, an editor or a source that outranks the stored one may set the
   value, which resolves the conflict. Every other automated write to the group is refused, a refresh
   by the stored source included.
@@ -192,7 +193,7 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 - **Input limits.** `proposeGroups` checks the whole request before it writes. A point must pass
   `validPoint`; when only `lat` or `lng` is sent, the stored other half completes it. A string is at
   most 200 characters, a list 50 entries, and a request 50 groups. A longer `summary` or `draft` is
-  clipped. Times must be finite.
+  clipped. Times must be finite and not negative.
 - **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
   cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
   `price` (`priceLevel`), `attributes` (`features`). `hours`, `contact`, `booking` and `text:<locale>`

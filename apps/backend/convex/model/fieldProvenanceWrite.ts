@@ -429,12 +429,8 @@ async function upsertConflict(
     currentValue: result.currentValue,
     proposedValue: result.proposedValue,
     proposedObservedAt: observation.observedAt,
-    proposedExpiresAt:
-      observation.expiresAt ??
-      (match?.proposedObservedAt === observation.observedAt
-        ? match.proposedExpiresAt
-        : undefined),
-    ...(observation.sourceUrl ? { sourceUrl: observation.sourceUrl } : {}),
+    proposedExpiresAt: observation.expiresAt ?? match?.proposedExpiresAt,
+    sourceUrl: observation.sourceUrl,
   };
   if (match) {
     if (
@@ -442,7 +438,7 @@ async function upsertConflict(
       match.proposedValue !== details.proposedValue ||
       match.proposedObservedAt !== details.proposedObservedAt ||
       match.proposedExpiresAt !== details.proposedExpiresAt ||
-      match.sourceUrl !== observation.sourceUrl
+      match.sourceUrl !== details.sourceUrl
     )
       await ctx.db.patch(match._id, details);
     return true;
@@ -534,8 +530,12 @@ function placeValue(place: Doc<"places">, key: string): FieldValue | undefined {
 
 function assertObservation(request: ProposeRequest): void {
   const { observedAt, refreshAt = 0, expiresAt = 0 } = request;
-  if (![observedAt, refreshAt, expiresAt].every(Number.isFinite))
-    throw new Error("Times must be finite");
+  if (
+    ![observedAt, refreshAt, expiresAt].every(
+      (time) => Number.isFinite(time) && time >= 0,
+    )
+  )
+    throw new Error("Times must be finite and not negative");
   if (
     request.sourceUrl !== undefined &&
     request.sourceUrl.length > SOURCE_URL_LIMIT

@@ -996,7 +996,7 @@ describe("place provenance", () => {
     expect(await price("overture", 1, { observedAt: 11 })).toEqual(["apply"]);
   });
 
-  it("follows the deadline of the newest proposal in a review", async () => {
+  it("keeps a proposal's deadline until the same source sends a new one", async () => {
     const t = newConvexTest();
     const placeId = await venue(t);
     const price = (
@@ -1008,15 +1008,75 @@ describe("place provenance", () => {
       t.run((ctx) => ctx.db.query("placeMatchReviews").unique());
     await price("overture", 2);
     await price("foursquare", 3, { expiresAt: 30 });
-    await price("foursquare", 3, { observedAt: 11 });
-    await expire(t, 40);
-    expect(await review()).toMatchObject({
-      status: "open",
-      proposedValue: "price: priceLevel=3",
-    });
     await price("foursquare", 3, { observedAt: 11, expiresAt: 50 });
+    await expire(t, 40);
+    expect((await review())?.status).toBe("open");
+    await price("foursquare", 4, { observedAt: 12 });
     await expire(t, 50);
-    expect((await review())?.status).toBe("resolved");
+    const closed = await review();
+    expect(closed?.status).toBe("resolved");
+    expect(closed?.proposedValue).toBeUndefined();
+  });
+
+  it("drops a proposal's source URL when the next proposal has none", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (priceLevel: number, extra: Record<string, unknown>) =>
+      propose(t, placeId, "foursquare", "price", { priceLevel }, extra);
+    const review = () =>
+      t.run((ctx) => ctx.db.query("placeMatchReviews").unique());
+    await propose(t, placeId, "overture", "price", { priceLevel: 2 });
+    await price(3, { sourceUrl: "https://example.com/a" });
+    expect((await review())?.sourceUrl).toBe("https://example.com/a");
+    await price(4, { observedAt: 11 });
+    const updated = await review();
+    expect(updated?.proposedValue).toBe("price: priceLevel=4");
+    expect(updated?.sourceUrl).toBeUndefined();
+    await price(4, { observedAt: 12, sourceUrl: "https://example.com/b" });
+    expect((await review())?.sourceUrl).toBe("https://example.com/b");
+  });
+
+  it.each(["observedAt", "refreshAt", "expiresAt"])(
+    "rejects a negative %s before writing anything",
+    async (key) => {
+      const t = newConvexTest();
+      const placeId = await venue(t);
+      await propose(t, placeId, "overture", "price", { priceLevel: 2 });
+      for (const source of ["overture", "foursquare"] as const)
+        await expect(
+          propose(
+            t,
+            placeId,
+            source,
+            "price",
+            { priceLevel: 3 },
+            { [key]: -1 },
+          ),
+        ).rejects.toThrow("Times must be finite and not negative");
+      const { place, reviews } = await t.run(async (ctx) => ({
+        place: await ctx.db.get(placeId),
+        reviews: await ctx.db.query("placeMatchReviews").collect(),
+      }));
+      expect(place?.priceLevel).toBe(2);
+      expect(reviews).toEqual([]);
+    },
+  );
+
+  it("expires a stored value and a proposal whose deadline is zero", async () => {
+    const t = newConvexTest();
+    const stored = await venue(t, "A");
+    const disputed = await venue(t, "B");
+    const zero = { expiresAt: 0 };
+    await propose(t, stored, "overture", "price", { priceLevel: 2 }, zero);
+    await propose(t, disputed, "overture", "price", { priceLevel: 2 });
+    await propose(t, disputed, "foursquare", "price", { priceLevel: 3 }, zero);
+    await expire(t, 0);
+    expect(
+      (await t.run((ctx) => ctx.db.get(stored)))?.priceLevel,
+    ).toBeUndefined();
+    expect(
+      await t.run((ctx) => ctx.db.query("placeMatchReviews").unique()),
+    ).toMatchObject({ status: "resolved" });
   });
 
   it.each([
