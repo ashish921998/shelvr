@@ -445,7 +445,8 @@ struct CityDateView: View {
   }
 
   private var inviteButton: some View {
-    Button(copy("datePlan.inviteDate")) { previewing = true }.buttonStyle(ShelvrPrimaryStyle(compact: true))
+    Button { previewing = true } label: { Label(copy("datePlan.inviteDate"), systemImage: "square.and.arrow.up") }
+      .buttonStyle(ShelvrPrimaryStyle(compact: true))
   }
 
   @ViewBuilder private func savedActions(_ saved: SavedDatePlan) -> some View {
