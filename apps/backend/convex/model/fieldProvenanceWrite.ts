@@ -185,7 +185,11 @@ async function authorityOf(
     return { state: "unverified" };
   if (match.kind === "retired") return { state: "retired" };
   const refs = await placeRefs(ctx, place._id, source);
-  return { state: observedAt < newestRelease(refs) ? "outdated" : "active" };
+  const newest = newestRelease(refs);
+  return {
+    state: observedAt < newest ? "outdated" : "active",
+    unstamped: newest === -Infinity,
+  };
 }
 
 export async function carryFieldHistory(
@@ -323,7 +327,10 @@ async function decideGroup(
     request.source,
   );
   const known = (time: number) =>
-    request.release && request.source === "overture" && !isReleaseTime(time)
+    request.release &&
+    request.source === "overture" &&
+    authority?.unstamped &&
+    !isReleaseTime(time)
       ? request.observedAt - 1
       : time;
   const existing = existingRow && {

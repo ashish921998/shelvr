@@ -2288,7 +2288,9 @@ not create one.
 `storeCatalog` finds every venue that a record's ids name, then compares the record's release with the
 newest release accepted for each of them. If the record is older than any of them, it writes nothing:
 no reference, no merge, no fact and no review. The report counts it as `stale`. An identical release may
-run again and changes nothing, and a newer one goes through the normal checks.
+run again, and a newer one goes through the normal checks. A repeat writes nothing, except that a
+conflict opens a new review if an editor closed the last one. The rule is about venues we hold: an older
+release can still add a venue whose id no venue has.
 
 - The accepted release is `placeProviderRefs.newestRelease` on the Overture reference. It lives on the
   reference because a merge moves the reference, and because it stays when an editor owns every fact.
@@ -2298,12 +2300,16 @@ run again and changes nothing, and a newer one goes through the normal checks.
   newer release left empty.
 - An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
   rules protect it from every later import.
+- A reference stored before this field existed has no accepted release. The rule then uses the venue's
+  Overture times: its facts, the facts another source replaced, and those of venues merged into it.
 - Rows that Phase 3A wrote hold the time the import ran, not the release. A release time is midnight UTC
   plus a patch number below 1,000 milliseconds, so any other time is one of these rows. Overture keeps a
   release for about 60 days, so the imported release was at most 60 days older than that time. A release
   older than that is refused. A later one is accepted and replaces the time with its own. Inside those 60
-  days the order is unknown, so the first dated import wins even if it is older than the one Phase 3A read.
-- A venue with no reference row and no fact rows has no known release, and accepts any.
+  days the order is unknown, so the first dated import wins even if it is older than the one Phase 3A read. After that import, a
+  leftover Phase 3A time counts as it stands, so a fact that import did not supply waits for a release
+  dated after it.
+- A venue with none of these times has no known release, and accepts any.
 
 **Preview** (`placeImportPreview:previewBatch`, an internal query). It uses the writer's own decision
 code, so a predicted change is the change `propose` would make with the groups in `openPlaceGroups`, which
@@ -2327,7 +2333,7 @@ Nothing was imported into a shared deployment, and this is not a statement about
 | New, under 0.8 confidence                              | 2,900                   |
 | New, closed or without a locality                      | 3                       |
 | Records that share a source record with an earlier one | 115                     |
-| Documents and bytes the preview read                   | 10,500 and 2.4 MB       |
+| Documents and bytes the preview read                   | 10,300 and 2.3 MB       |
 | Largest batch                                          | 1,302 documents, 291 KB |
 
 Projected, not measured: 22,220 writes and about 4 MB of documents before indexes, if every new record

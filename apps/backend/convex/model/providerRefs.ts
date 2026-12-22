@@ -230,20 +230,25 @@ export async function matchId(
   return { kind: current ? "current" : "retired", place: own.place };
 }
 
+export function matchedPlaces(match: IdMatch): Id<"places">[] {
+  if (match.kind === "free") return [];
+  return match.kind === "conflict" ? match.review.placeIds : [match.place._id];
+}
+
 export type ImportId = { provider: Provider; ref: string };
 
 export type ImportTarget =
   | { kind: "insert" }
   | { kind: "write" | "lookup"; place: Place }
   | { kind: "pair"; places: [Place, Place] }
-  | { kind: "conflict"; reviews: ReviewDraft[] };
+  | { kind: "conflict"; reviews: ReviewDraft[]; placeIds: Id<"places">[] };
 
 export function targetPlaces(target: ImportTarget): Id<"places">[] {
   switch (target.kind) {
     case "insert":
       return [];
     case "conflict":
-      return target.reviews.flatMap((review) => review.placeIds);
+      return target.placeIds;
     case "pair":
       return target.places.map((place) => place._id);
     default:
@@ -265,7 +270,12 @@ export async function resolveImport(
   const reviews = matches.flatMap((match) =>
     match.kind === "conflict" ? [match.review] : [],
   );
-  if (reviews.length) return { kind: "conflict", reviews };
+  if (reviews.length)
+    return {
+      kind: "conflict",
+      reviews,
+      placeIds: matches.flatMap(matchedPlaces),
+    };
   const held = matches.filter(
     (match) => match.kind !== "free" && match.kind !== "conflict",
   );
@@ -275,6 +285,7 @@ export async function resolveImport(
   const stale = held.find((match) => match.kind === "retired");
   const refuse = (match: ImportId): ImportTarget => ({
     kind: "conflict",
+    placeIds: [...venues.keys()],
     reviews: [
       {
         reason: "provider_conflict",

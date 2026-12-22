@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { setProviderRef } from "./model/providerRefs";
 import { cafe, everything, preview } from "./placeImportPreview.test.helpers";
+import { insertPlace } from "./placeRefs.test.helpers";
 import { newConvexTest, type TestBackend } from "./test.setup";
 
 const OCTOBER = "2026-10-01.0";
@@ -48,6 +49,19 @@ const only = async (t: TestBackend) => {
   return place;
 };
 
+const ownEveryFact = (t: TestBackend, placeId: Id<"places">) =>
+  t.mutation(internal.placeProvenance.propose, {
+    placeId,
+    source: "editor",
+    observedAt: 1,
+    groups: [
+      { field: "identity", name: "Chosen" },
+      { field: "point", lat: 38.7, lng: -9.1 },
+      { field: "address", city: "Lisbon" },
+      { field: "type", kind: "food" },
+    ],
+  });
+
 describe("an older catalog release", () => {
   it.each([false, true])(
     "cannot change provider ownership, second venue %s",
@@ -72,6 +86,19 @@ describe("an older catalog release", () => {
     expect(await everything(t)).toEqual(before);
   });
 
+  it("cannot open a review through an Apple id that two venues share", async () => {
+    const t = newConvexTest();
+    await insertPlace(t, "One", { appleId: "a1" });
+    await insertPlace(t, "Two", { appleId: "a1" });
+    await send(t, NOVEMBER);
+    const before = await everything(t);
+    expect(await send(t, OCTOBER, { appleId: "a1" })).toMatchObject({
+      conflicts: 0,
+      stale: 1,
+    });
+    expect(await everything(t)).toEqual(before);
+  });
+
   it("cannot change a venue that a newer release was merged into", async () => {
     const t = newConvexTest();
     await send(t, NOVEMBER);
@@ -90,17 +117,7 @@ describe("an older catalog release", () => {
     const t = newConvexTest();
     await send(t, NOVEMBER);
     const { _id: placeId } = await only(t);
-    await t.mutation(internal.placeProvenance.propose, {
-      placeId,
-      source: "editor",
-      observedAt: 1,
-      groups: [
-        { field: "identity", name: "Chosen" },
-        { field: "point", lat: 38.7, lng: -9.1 },
-        { field: "address", city: "Lisbon" },
-        { field: "type", kind: "food" },
-      ],
-    });
+    await ownEveryFact(t, placeId);
     const before = await everything(t);
     expect(before.sources.every((row) => row.source === "editor")).toBe(true);
     await send(t, OCTOBER, { appleId: "a1" });
@@ -124,6 +141,37 @@ describe("an older catalog release", () => {
     ]);
     expect(await status(Date.parse("2026-11-18"))).toEqual(["apply"]);
   });
+});
+
+describe("a repeat of the accepted release", () => {
+  it.each([
+    { expires: false, kind: "food" },
+    { expires: true, kind: undefined },
+  ])(
+    "keeps a newer Overture observation, expired $expires",
+    async ({ expires, kind }) => {
+      const t = newConvexTest();
+      await send(t, DECEMBER);
+      const { _id: placeId } = await only(t);
+      const expiresAt = Date.now() + 60_000;
+      await t.mutation(internal.placeProvenance.propose, {
+        placeId,
+        source: "overture",
+        ref: "o1",
+        observedAt: IMPORTED_AT,
+        ...(expires ? { expiresAt } : {}),
+        groups: [{ field: "type", kind: "food" }],
+      });
+      vi.setSystemTime(expiresAt + 1);
+      await t.mutation(internal.placeProvenance.expireDue, {
+        now: expiresAt + 1,
+        cursor: null,
+      });
+      expect((await only(t)).kind).toBe(kind);
+      await send(t, DECEMBER);
+      expect((await only(t)).kind).toBe(kind);
+    },
+  );
 });
 
 describe("an editor's correction", () => {
@@ -152,17 +200,49 @@ describe("an editor's correction", () => {
 });
 
 describe("a venue imported before releases were recorded", () => {
-  const legacy = async (importedAt = IMPORTED_AT) => {
-    const t = newConvexTest();
-    await send(t, NOVEMBER);
-    await t.run(async (ctx) => {
+  const unstamp = (t: TestBackend, importedAt: number) =>
+    t.run(async (ctx) => {
       for (const row of await ctx.db.query("placeProviderRefs").collect())
         await ctx.db.patch(row._id, { newestRelease: undefined });
       for (const row of await ctx.db.query("placeFieldSources").collect())
         await ctx.db.patch(row._id, { observedAt: importedAt });
     });
+  const legacy = async (importedAt = IMPORTED_AT) => {
+    const t = newConvexTest();
+    await send(t, NOVEMBER);
+    await unstamp(t, importedAt);
     return t;
   };
+
+  it.each([IMPORTED_AT, Date.parse("2026-11-18")])(
+    "refuses an older release when an editor owns every fact, stored time %s",
+    async (importedAt) => {
+      const t = await legacy(importedAt);
+      const { _id: placeId } = await only(t);
+      await ownEveryFact(t, placeId);
+      await curate(t, "Picked", "a1");
+      const before = await everything(t);
+      expect(await send(t, OCTOBER, { appleId: "a1" })).toMatchObject({
+        stale: 1,
+      });
+      expect(await everything(t)).toEqual(before);
+      expect(await send(t, DECEMBER)).toMatchObject({ existing: 1 });
+    },
+  );
+
+  it("refuses an older release after the venue was merged", async () => {
+    const t = newConvexTest();
+    await send(t, NOVEMBER);
+    await curate(t, "Cafe", "a1", 38.72);
+    await send(t, NOVEMBER, { appleId: "a1" });
+    await unstamp(t, IMPORTED_AT);
+    const before = await everything(t);
+    expect(before.places.some((row) => row.mergedInto)).toBe(true);
+    for (const appleId of [undefined, "a1", "a2"])
+      expect(await send(t, OCTOBER, { appleId })).toMatchObject({ stale: 1 });
+    expect(await everything(t)).toEqual(before);
+    expect(await send(t, DECEMBER)).toMatchObject({ existing: 1 });
+  });
 
   it("takes a correction from a release dated before that import ran", async () => {
     const t = await legacy();

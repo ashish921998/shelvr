@@ -286,7 +286,7 @@ provider decision in the architecture is settled.
   | A merge lost the losing venue's expiration history               | Fixed: copied to the surviving venue                                   |
   | Several deadlines in one group use the earliest                  | Reviewed and kept. It can clear a value early and never keeps one late |
   | A replayed old dataset could overwrite newer facts               | Fixed: an import is dated by its release                               |
-  | A replayed old dataset could attach an id or merge two venues    | Fixed: an older release writes nothing at all                          |
+  | A replayed old dataset could attach an id or merge two venues    | Fixed: an older release cannot change a venue we hold                  |
   | Phase 3A rows are dated by the import run, not the release       | Fixed: recognised by their time, and corrected by the next release     |
   | The caller asserted that its provider ref was active             | Fixed: checked against the database in the same transaction            |
 
@@ -302,8 +302,8 @@ provider decision in the architecture is settled.
   `release`, and `placeProvenance:propose` takes `ref` instead of `authority`. No schedule calls them.
   Once an import has run on a deployment, a revert must keep `placeProviderRefs.newestRelease` declared
   as optional, because stored rows carry it. Before the Phase 3B.3 pilot, look for `overture` rows in
-  `placeFieldSources` whose time is not a release time. Import the newest release first there, because
-  the order inside 60 days of those times is unknown.
+  `placeFieldSources` and `placeFieldExpirations` whose time is not a release time. Import the newest
+  release first there, because the order inside 60 days of those times is unknown.
 - **What Phase 3B.2 needs.** The importer must call `isOutdated` before
   any write and `acceptRelease` after it, attach a provider ref before it proposes dated fields, and pass
   `release: true`. The matcher must supply `ambiguousMatches`, `incompleteCandidates` and

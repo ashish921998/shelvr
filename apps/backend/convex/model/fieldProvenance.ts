@@ -113,7 +113,10 @@ export type FieldObservation = {
   confidence?: number;
   draft?: string[];
   summary?: string;
-  authority?: { state: "active" | "retired" | "unverified" | "outdated" };
+  authority?: {
+    state: "active" | "retired" | "unverified" | "outdated";
+    unstamped?: boolean;
+  };
   expired?: boolean;
 };
 

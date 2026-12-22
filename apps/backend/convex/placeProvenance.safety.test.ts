@@ -341,6 +341,12 @@ describe("catalog batch size", () => {
       ...(apple ? { appleId: `a-${i}` } : {}),
     }));
 
+  const forgetReleases = (t: Backend) =>
+    t.run(async (ctx) => {
+      for (const row of await ctx.db.query("placeProviderRefs").collect())
+        await ctx.db.patch(row._id, { newestRelease: undefined });
+    });
+
   it.each([
     [100, false],
     [50, true],
@@ -352,6 +358,7 @@ describe("catalog batch size", () => {
         places: batch(count, name, apple),
       });
     expect(await store(NOVEMBER, "Old")).toMatchObject({ added: count });
+    await forgetReleases(t);
     expect(await store(DECEMBER, "New")).toMatchObject({
       existing: count,
     });
@@ -363,6 +370,7 @@ describe("catalog batch size", () => {
       release: NOVEMBER,
       places: batch(50, "Old", false),
     });
+    await forgetReleases(t);
     await t.mutation(internal.places.store, {
       city: "Old",
       places: batch(50, "Old", true).map(({ appleId = "", lat, lng }) => ({

@@ -10,7 +10,7 @@ import {
 } from "./openPlaces";
 import type { OpenProvider } from "./openRelease";
 import { type PreviewCounts, zeroPreview } from "./previewCounts";
-import { type IdMatch, matchId } from "./providerRefs";
+import { type IdMatch, matchedPlaces, matchId } from "./providerRefs";
 
 const ROW_BYTES = 150;
 
@@ -56,13 +56,7 @@ async function previewPlace(
     provider === "overture" && place.foursquareRef !== undefined
       ? await matchId(ctx, "foursquare", place.foursquareRef)
       : { kind: "free" };
-  const venues = [match, other].flatMap((found) =>
-    found.kind === "free"
-      ? []
-      : found.kind === "conflict"
-        ? found.review.placeIds
-        : [found.place._id],
-  );
+  const venues = [match, other].flatMap(matchedPlaces);
   if (await isOutdated(ctx, venues, provider, observedAt)) {
     counts.venues.outdated++;
     return;
