@@ -106,18 +106,26 @@ struct SignInView: View {
       }
       .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
       .id(colorScheme)
-      .frame(height: 52).clipShape(Capsule())
+      .frame(height: ShelvrStyle.compactPrimaryHeight).clipShape(Capsule())
       .disabled(retryAfter != nil || appleInFlight)
       .opacity(retryAfter != nil ? 0.5 : 1)
       .signInEntrance(waiting, step: 1)
       Button {
         signIn(provider: "google") { try await googleSignIn() }
       } label: {
-        Text(copy("account.google"))
-          .font(.system(.title3, design: .default, weight: .medium))
-          .fontDesign(nil)
-          .frame(maxWidth: .infinity, minHeight: 52)
-          .background(palette.surface, in: Capsule()).overlay { Capsule().strokeBorder(palette.border) }
+        HStack(spacing: ShelvrStyle.Space.row) {
+          Image(decorative: "GoogleSignInMark")
+          Text(copy("account.google"))
+            .font(.system(.title3, design: .default, weight: .medium))
+            .fontDesign(nil)
+            .multilineTextAlignment(.center)
+        }
+        .padding(.horizontal, ShelvrStyle.Space.inset)
+        .frame(maxWidth: .infinity, minHeight: ShelvrStyle.compactPrimaryHeight)
+        .foregroundStyle(Color(white: 0.12))
+        .background(.white, in: Capsule())
+        .overlay { Capsule().strokeBorder(Color(white: 0.46)) }
+        .contentShape(Capsule())
       }
       .buttonStyle(.plain)
       .signInEntrance(waiting, step: 2)
