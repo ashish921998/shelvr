@@ -5,6 +5,7 @@ import type { TestConvexForDataModel } from "convex-test";
 import { api, internal } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
 import { newConvexTest, signedInUser } from "./test.setup";
+import { getMembership } from "./model/memberships";
 
 const RUNS = { numRuns: 30 };
 const RUN = "run-a";
@@ -71,12 +72,11 @@ it("only the owning run rewrites suggested memberships to match its classificati
           spaceIds: present,
         });
         for (const [i, spaceId] of spaces.entries()) {
-          if (priors[i] === "saved") {
-            await t.mutation(api.spaces.acceptSuggestion, { itemId, spaceId });
-          } else if (priors[i] === "dismissed") {
-            await t.mutation(api.spaces.dismissSuggestion, {
-              itemId,
-              spaceId,
+          const status = priors[i];
+          if (status === "saved" || status === "dismissed") {
+            await t.run(async (ctx) => {
+              const row = await getMembership(ctx, itemId, spaceId);
+              await ctx.db.patch(row!._id, { status });
             });
           }
         }

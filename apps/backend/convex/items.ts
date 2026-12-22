@@ -22,12 +22,7 @@ import {
   authedMutation,
   authedQuery,
 } from "./model/auth";
-import {
-  hasProEntitlement,
-  hasProEntitlementAt,
-  hasProEntitlementStatus,
-  requireProEntitlement,
-} from "./subscriptions";
+import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
 import {
   claimSave,
   coversListParts,
@@ -112,8 +107,6 @@ export const CITY_ITEMS_MAX = 200;
 
 export const LIST_PAGE_MAX = 100;
 const LIST_PAGE_MAX_BYTES = 4 * 1024 * 1024;
-
-export const RECENT_ITEMS_MAX = 20;
 
 const itemTypeValidator = v.union(
   v.literal("image"),
@@ -635,36 +628,6 @@ export const listCityItems = authedQuery({
   },
 });
 
-const SAVE_PROGRESS_GOAL = 3;
-const SAVE_PROGRESS_MAX_READ = 20;
-
-export const saveProgress = authedQuery({
-  args: {},
-  returns: v.object({ saved: v.number(), goal: v.number() }),
-  handler: async (ctx) => {
-    const { userId } = ctx;
-    const demo = await ctx.db
-      .query("onboardingDemos")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
-    let saved = 0;
-    let read = 0;
-    for await (const item of ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", userId).eq("status", "ready"),
-      )) {
-      if (item._id !== demo?.itemId && item.fixtureKey === undefined) saved++;
-      read++;
-      if (saved >= SAVE_PROGRESS_GOAL || read >= SAVE_PROGRESS_MAX_READ) break;
-    }
-    return {
-      saved: Math.min(saved, SAVE_PROGRESS_GOAL),
-      goal: SAVE_PROGRESS_GOAL,
-    };
-  },
-});
-
 export const listItemsPage = authedQuery({
   args: { paginationOpts: paginationOptsValidator },
   returns: paginationResultValidator(itemCardValidator),
@@ -687,31 +650,6 @@ export const listItemsPage = authedQuery({
       ...result,
       page: await toItemCards(ctx, result.page),
     };
-  },
-});
-
-export const listRecentItems = authedQuery({
-  args: { limit: v.number(), now: v.optional(v.number()) },
-  returns: v.array(itemCardValidator),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const entitled =
-      (await hasProEntitlementStatus(ctx, userId)) &&
-      (args.now === undefined ||
-        (await hasProEntitlementAt(ctx, userId, args.now)));
-    if (!entitled) return [];
-    const limit = Math.min(
-      Math.max(1, Math.floor(args.limit)),
-      RECENT_ITEMS_MAX,
-    );
-    const ready = await ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", userId).eq("status", "ready"),
-      )
-      .order("desc")
-      .take(limit);
-    return await toItemCards(ctx, ready);
   },
 });
 
