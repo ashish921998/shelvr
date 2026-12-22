@@ -248,6 +248,26 @@ describe("values that share one group deadline", () => {
 });
 
 describe("provider authority", () => {
+  it.each(["nobody", "old"])(
+    "remembers a dated value refused for its reference (%s) until a newer one arrives",
+    async (ref) => {
+      const t = newConvexTest();
+      const placeId = await venue(t);
+      await attach(t, placeId, "overture", "old", "retired");
+      const time = NOW - DAY;
+      const expiresAt = NOW + DAY;
+      await price(t, placeId, "overture", 4, time, { ref, expiresAt });
+      for (const deadline of [{}, { expiresAt }])
+        expect(await price(t, placeId, "overture", 4, time, deadline)).toEqual([
+          "refuse_stale_observation",
+        ]);
+      expect(await level(t, placeId)).toBeUndefined();
+      expect(
+        await price(t, placeId, "overture", 2, time + 1, { expiresAt }),
+      ).toEqual(["apply"]);
+    },
+  );
+
   it.each(["overture", "foursquare"] as const)(
     "comes from the venue's stored %s reference, not from the caller",
     async (source) => {
@@ -306,6 +326,45 @@ describe("provider authority", () => {
       expect(
         await price(t, placeId, "overture", 2, NOW, { ref: "shared" }),
       ).toEqual(["refuse_unverified_reference"]);
+  });
+});
+
+describe("catalog batch size", () => {
+  const batch = (count: number, name: string, apple: boolean) =>
+    Array.from({ length: count }, (_, i) => ({
+      overtureId: `o-${i}`,
+      name: `${name} ${i}`,
+      city: name,
+      lat: 38 + i / 100 + (name === "New" ? 0.0001 : 0),
+      lng: -9,
+      kind: name === "New" ? ("food" as const) : ("coffee" as const),
+      ...(apple ? { appleId: `a-${i}` } : {}),
+    }));
+
+  it.each([
+    [100, false],
+    [50, true],
+  ])("fits %i changed places in one transaction", async (count, apple) => {
+    const t = newConvexTest({ transactionLimits: true });
+    const store = (release: string, name: string) =>
+      t.mutation(internal.places.storeCatalog, {
+        release,
+        places: batch(count, name, apple),
+      });
+    expect(await store(NOVEMBER, "Old")).toMatchObject({ added: count });
+    expect(await store(DECEMBER, "New")).toMatchObject({
+      existing: count,
+    });
+  });
+
+  it("counts a place with an Apple id twice", async () => {
+    const t = newConvexTest();
+    await expect(
+      t.mutation(internal.places.storeCatalog, {
+        release: DECEMBER,
+        places: batch(51, "Old", true),
+      }),
+    ).rejects.toThrow("too large");
   });
 });
 

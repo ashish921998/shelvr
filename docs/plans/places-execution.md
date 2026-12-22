@@ -296,7 +296,10 @@ provider decision in the architecture is settled.
   account. Nothing ran on the shared development deployment or on production.
 - **Deploy and rollback.** The only changed entry points are internal: `places:storeCatalog` now needs
   `release`, and `placeProvenance:propose` takes `ref` instead of `authority`. No schedule calls them.
-  A revert needs no data change.
-- **What Phase 3B.2 needs.** The matcher must supply `ambiguousMatches`, `incompleteCandidates` and
+  A revert needs no data change. Catalog rows that Phase 3A's `storeCatalog` wrote are dated by the
+  time it ran, so a release older than that run is refused as stale for them. Production had no
+  Overture ids when Phase 2B was audited. Check a development deployment before the Phase 3B.3 pilot:
+  look for `overture` rows in `placeFieldSources` dated later than the release.
+- **What Phase 3B.2 needs.** The importer must attach a provider ref before it proposes dated fields. The matcher must supply `ambiguousMatches`, `incompleteCandidates` and
   `unknownCities`, and must treat records that share a source record (115 in the sample) as possible
   duplicates and never as an automatic merge.

@@ -2247,11 +2247,13 @@ resolution and the importer are Phase 3B.2.
   record's own `update_time` is not used, because it can go backwards between releases.
 - An Overture or Foursquare writer passes the provider `ref`, not a claim that it is active.
   `proposeGroups` looks the ref up in the same transaction. A retired ref, an unknown one, another
-  venue's, or a missing one changes nothing.
+  venue's, or a missing one never changes the venue. A dated one still leaves its time in
+  `placeFieldExpirations`, so attach the ref before proposing.
 - An observation already past its deadline by the server's clock is refused for every group,
   including `identity` and `point`, which keep no deadline.
 - A dated observation that is refused leaves its source and time in `placeFieldExpirations`. The same
-  observation cannot return later without its deadline. A newer one is accepted.
+  observation is then refused, with or without its deadline, until the source sends a newer time. That
+  can leave a value missing, and it never shows a licensed value past its deadline.
 - A merge copies that history to the surviving venue, with the losing venue's dated values and dated
   open proposals, and closes the losing venue's open `value_conflict` reviews.
 - **One deadline per group stays, and the earlier wins.** This was reviewed. It never keeps a value
@@ -2265,7 +2267,9 @@ a record's taxonomy path decides, so a cafe inside `casual_eatery` is a cafe. A 
 a code change and never a schema change.
 
 - A type outside the list is counted as unsupported and never guessed. Holiday rental homes, gyms,
-  groceries, pharmacies, furniture stores, car dealers and adult venues are left out on purpose.
+  groceries, pharmacies, furniture stores, car dealers and adult venues are left out on purpose. A
+  Foursquare place can carry several labels: one label on the excluded list (holiday rental, adult
+  venue, hotel gym or pool) rejects it, and otherwise the first supported label decides.
 - A cuisine is set only when the type names one of the 25 a client knows. An Italian restaurant gets
   its type and no cuisine.
 - Overture has no type for a viewpoint. `viewpoint` is our id, used for Foursquare's Scenic Lookout.
@@ -2279,7 +2283,9 @@ has no locality, or has an Overture confidence under 0.8 may refresh a venue we 
 not create one.
 
 **Preview** (`placeImportPreview:previewBatch`, an internal query). It uses the writer's own decision
-code, so a predicted change is the change `propose` would make. It is never ready in this phase:
+code, so a predicted change is the change `propose` would make with the groups in `openPlaceGroups`, which
+the Phase 3B.2 importer will send. `places:storeCatalog`, today's only catalog writer, sends fewer
+fields. The preview is never ready in this phase:
 `ambiguousMatches`, `incompleteCandidates` and `unknownCities` need the matcher, and a missing count
 blocks readiness instead of reading as zero. See
 [Preview an open-data import](#preview-an-open-data-import).
@@ -2607,7 +2613,7 @@ overturemaps download --bbox=-122.4105,37.7827,-122.4050,37.7880 -f geojson --ty
 node tools/prepare-catalog-import.mjs /tmp/shelvr-venues.geojson 'San Francisco' 2026-12-16.0 > /tmp/shelvr-catalog-batches.jsonl
 ```
 
-Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
+Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. A batch holds at most 100 places, and a place with an `appleId` counts twice. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
 
 The `open` rule and the exact locality name leave very little. In central Lisbon, 99% of Overture's
 records state no operating status and the city is spelled several ways, so this tool keeps 41 of 10,616.
@@ -2635,7 +2641,7 @@ needed, because the tool runs the backend's own normalization code.
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
    `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`.
 
-3. Preview it. `convex run` uses the development deployment in `apps/backend/.env.local`:
+3. Preview it. `convex run` uses the development deployment in `apps/backend/.env.local`, which must already have this code:
 
    ```sh
    node tools/place-import.mjs preview ~/shelvr-data/lisbon-prepared

@@ -172,6 +172,7 @@ const FOURSQUARE_TYPES: Record<string, string> = {
   "Arts and Entertainment > Museum > Science Museum": "museum/science_museum",
   "Arts and Entertainment > Night Club": "nightlife_venue/dance_club",
   "Arts and Entertainment > Performing Arts Venue": "performing_arts_venue",
+  "Arts and Entertainment > Strip Club": "adult_entertainment_venue",
   "Arts and Entertainment > Water Park": "water_park",
   "Arts and Entertainment > Zoo": "animal_attraction/zoo",
   "Dining and Drinking > Bagel Shop": "casual_eatery/bagel_shop",
@@ -239,6 +240,9 @@ export type Classification = {
 
 const deepest = <T>(path: readonly string[], table: Map<string, T>) =>
   path.toReversed().flatMap((type) => table.get(type) ?? [])[0];
+
+export const isExcluded = (path: readonly string[]): boolean =>
+  deepest(path, CATEGORY_OF) === "excluded";
 
 export function classify(path: readonly string[]): Classification | null {
   const type = path.at(-1);

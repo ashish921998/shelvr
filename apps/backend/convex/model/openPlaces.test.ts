@@ -191,6 +191,24 @@ describe("an Overture place", () => {
 });
 
 describe("a Foursquare place", () => {
+  it.each([
+    "Arts and Entertainment > Strip Club",
+    "Arts and Entertainment > Museum > Erotic Museum",
+    "Travel and Transportation > Lodging > Vacation Rental",
+  ])("is left out when any label is excluded: %s", (label) => {
+    const bar = "Dining and Drinking > Bar";
+    for (const labels of [
+      [label, bar],
+      [bar, label],
+    ])
+      expect(
+        normalizeOpenPlace(
+          "foursquare",
+          foursquare({ fsq_category_labels: labels }),
+        ),
+      ).toMatchObject({ kind: "rejected", reason: "unsupported_type" });
+  });
+
   it("becomes the same record shape", () => {
     expect(placeOf(foursquare(), "foursquare")).toEqual({
       ref: "0123456789abcdef01234567",

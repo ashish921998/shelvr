@@ -562,7 +562,8 @@ export const storeCatalog = internalMutation({
   args: { release: v.string(), places: v.array(catalogImportValidator) },
   returns: storeReportValidator,
   handler: async (ctx, { release, places }) => {
-    if (places.length > MAX_CATALOG_IMPORT)
+    const withAppleId = places.filter((place) => place.appleId !== undefined);
+    if (places.length + withAppleId.length > MAX_CATALOG_IMPORT)
       throw new Error("Catalog batch is too large");
     const observedAt = releaseTime("overture", release, Date.now());
     const report = { added: 0, existing: 0, conflicts: 0 };

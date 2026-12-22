@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { GroupInput } from "./fieldProvenanceWrite";
 import type { OpenProvider } from "./openRelease";
 import { foldedSearchName } from "./placeName";
-import { classify, foursquarePath } from "./placeVocab";
+import { classify, isExcluded, foursquarePath } from "./placeVocab";
 import { validPoint } from "./tripPlace";
 
 const MAX_REF = 128;
@@ -207,6 +207,7 @@ function normalizeFoursquare(row: unknown): Normalized {
     lat: coordinate(row.latitude),
     lng: coordinate(row.longitude),
     path:
+      paths.find(isExcluded) ??
       paths.find((path) => classify(path) !== null) ??
       paths[0] ??
       labels.slice(0, 1),
