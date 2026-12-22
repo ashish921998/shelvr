@@ -968,6 +968,94 @@ describe("place provenance", () => {
     },
   );
 
+  it("closes a review and drops its values when the proposed value expires", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (
+      source: "overture" | "foursquare",
+      priceLevel: number,
+      extra: Record<string, unknown> = {},
+    ) => propose(t, placeId, source, "price", { priceLevel }, extra);
+    const review = () =>
+      t.run((ctx) => ctx.db.query("placeMatchReviews").unique());
+    await price("overture", 2);
+    expect(await price("foursquare", 3, { expiresAt: 30 })).toEqual([
+      "conflict",
+    ]);
+    await expire(t, 29);
+    expect((await review())?.status).toBe("open");
+    await expire(t, 30);
+    const closed = await review();
+    expect(closed?.status).toBe("resolved");
+    expect(closed?.currentValue).toBeUndefined();
+    expect(closed?.proposedValue).toBeUndefined();
+    expect((await t.run((ctx) => ctx.db.get(placeId)))?.priceLevel).toBe(2);
+    expect(await price("foursquare", 3, { expiresAt: 30 })).toEqual([
+      "refuse_stale_observation",
+    ]);
+    expect(await price("overture", 1, { observedAt: 11 })).toEqual(["apply"]);
+  });
+
+  it("follows the deadline of the newest proposal in a review", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (
+      source: "overture" | "foursquare",
+      priceLevel: number,
+      extra: Record<string, unknown> = {},
+    ) => propose(t, placeId, source, "price", { priceLevel }, extra);
+    const review = () =>
+      t.run((ctx) => ctx.db.query("placeMatchReviews").unique());
+    await price("overture", 2);
+    await price("foursquare", 3, { expiresAt: 30 });
+    await price("foursquare", 3, { observedAt: 11 });
+    await expire(t, 40);
+    expect(await review()).toMatchObject({
+      status: "open",
+      proposedValue: "price: priceLevel=3",
+    });
+    await price("foursquare", 3, { observedAt: 11, expiresAt: 50 });
+    await expire(t, 50);
+    expect((await review())?.status).toBe("resolved");
+  });
+
+  it("is not done while more expired proposals are waiting", async () => {
+    const t = newConvexTest();
+    for (const name of ["A", "B", "C"]) {
+      const placeId = await venue(t, name);
+      await propose(t, placeId, "overture", "price", { priceLevel: 2 });
+      await propose(
+        t,
+        placeId,
+        "foursquare",
+        "price",
+        { priceLevel: 3 },
+        { expiresAt: 30 },
+      );
+    }
+    let cursor: string | null = null;
+    const done: boolean[] = [];
+    for (let run = 0; run < 5 && done.at(-1) !== true; run++) {
+      const report: { done: boolean; continueCursor: string } =
+        await t.mutation(internal.placeProvenance.expireDue, {
+          now: 40,
+          cursor,
+          limit: 2,
+        });
+      done.push(report.done);
+      cursor = report.continueCursor;
+    }
+    expect(done).toEqual([false, true]);
+    const reviews = await t.run((ctx) =>
+      ctx.db.query("placeMatchReviews").collect(),
+    );
+    expect(reviews.map(({ status }) => status)).toEqual([
+      "resolved",
+      "resolved",
+      "resolved",
+    ]);
+  });
+
   it("does not carry a dated AI draft past its deadline", async () => {
     const t = newConvexTest();
     const placeId = await venue(t);

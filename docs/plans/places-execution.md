@@ -209,7 +209,7 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   only the groups whose values changed. `places.curate` is an editor write and
   locks the groups it sets.
 - **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
-  `sourceUrl`, `currentValue`, `proposedValue` and `proposedObservedAt`, and `by_place_and_field_and_status`. Existing
+  `sourceUrl`, `currentValue`, `proposedValue`, `proposedObservedAt` and `proposedExpiresAt`, and `by_place_and_field_and_status`. Existing
   provider reviews are unchanged. An editor write, or one by a source that outranks
   the stored one, resolves open value conflicts for that group. A resolved conflict keeps its sources
   and times and drops both values, because either may be licensed.
@@ -217,7 +217,9 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the
   lease ends. The completion path is `propose`, which checks rank and locks again.
 - **Expiration.** `expireDue` reads `by_expires_at` one page at a time. It clears the fields
-  in `expiringKeys`, resolves the group's open value conflicts. The
+  in `expiringKeys`, resolves the group's open value conflicts. It also resolves
+  a conflict whose proposed value has passed `proposedExpiresAt`, up to one page a call, and reports
+  `done` only when none is left. The
   provenance row stays while the group still holds a value or is locked, so a kept `city` keeps its
   source. Otherwise the row is deleted. `placeFieldExpirations` then keeps the venue, group, source
   and `observedAt` of what expired, and no value. An observation from that source at or before that
@@ -236,14 +238,15 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 
 Deploy the backend before any client that assumes provenance exists. Nothing in the installed apps
 calls the new functions. Rollback: stop calling `leaseDue` (it is not scheduled).
-Keep calling `expireDue` until it reports `done` and no row has an `expiresAt`, or clear those fields
+Keep calling `expireDue` until it reports `done` and no row has an `expiresAt` or `proposedExpiresAt`, or clear those fields
 by hand: once it stops, a licensed value past its `expiresAt` stays on `places`. Nothing in this
 phase sets `expiresAt` in production, so today there is nothing to clear.
 Leave `placeFieldSources`, `placeFieldExpirations` and the new optional review fields in place. Do
-not delete either table while rows exist. To stop the new decisions, point catalog refresh and curation back at their
-direct patches in a later contract; do not do that in the same deploy that adds the table.
-First drain every `expiresAt` row. A direct curation does not update the row, so a deadline left
-behind would clear the value the editor just set.
+not delete either table while rows exist. To stop the new decisions, point catalog refresh back at its
+direct patch in a later contract; do not do that in the same deploy that adds the table.
+First drain every `expiresAt` row, because a direct patch does not update the row and a deadline
+left behind would clear the new value. Keep `places.curate` on `proposeGroups` throughout. A direct
+edit records no lock, so a later Overture update could overwrite it once decisions resume.
 
 ### Phase 3B
 

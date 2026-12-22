@@ -270,6 +270,7 @@ export default defineSchema({
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),
     proposedObservedAt: v.optional(v.number()),
+    proposedExpiresAt: v.optional(v.number()),
     status: v.union(
       v.literal("open"),
       v.literal("resolved"),
@@ -279,6 +280,7 @@ export default defineSchema({
     resolvedAt: v.optional(v.number()),
   })
     .index("by_status_and_created_at", ["status", "createdAt"])
+    .index("by_proposed_expires_at", ["proposedExpiresAt"])
     .index("by_provider_and_ref_and_status", ["provider", "ref", "status"])
     .index("by_place_and_field_and_status", ["placeId", "field", "status"]),
 

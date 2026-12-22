@@ -105,12 +105,15 @@ export async function expireDueFields(
   done: boolean;
   continueCursor: string;
 }> {
+  const cap = Math.min(Math.max(limit, 1), DUE_PAGE);
+  const reviews = await expireProposals(ctx, now, cap);
   const page = await ctx.db
     .query("placeFieldSources")
     .withIndex("by_expires_at", (q) =>
       q.gte("expiresAt", 0).lte("expiresAt", now),
     )
-    .paginate({ numItems: Math.min(Math.max(limit, 1), DUE_PAGE), cursor });
+    .paginate({ numItems: cap, cursor });
+  const done = page.isDone && reviews < cap;
   let cleared = 0;
   let skippedDisabled = 0;
   for (const row of page.page) {
@@ -128,15 +131,46 @@ export async function expireDueFields(
     examined: page.page.length,
     cleared,
     skippedDisabled,
-    done: page.isDone,
+    reviews,
+    done,
   });
   return {
     examined: page.page.length,
     cleared,
     skippedDisabled,
-    done: page.isDone,
+    done,
     continueCursor: page.continueCursor,
   };
+}
+
+async function expireProposals(
+  ctx: MutationCtx,
+  now: number,
+  cap: number,
+): Promise<number> {
+  const due = await ctx.db
+    .query("placeMatchReviews")
+    .withIndex("by_proposed_expires_at", (q) =>
+      q.gte("proposedExpiresAt", 0).lte("proposedExpiresAt", now),
+    )
+    .take(cap);
+  for (const review of due) {
+    const { placeId, field, proposedSource, proposedObservedAt } = review;
+    if (
+      placeId !== undefined &&
+      field !== undefined &&
+      proposedSource !== undefined &&
+      proposedObservedAt !== undefined
+    )
+      await recordExpiration(ctx, {
+        placeId,
+        field,
+        source: proposedSource,
+        observedAt: proposedObservedAt,
+      });
+  }
+  await resolveConflicts(ctx, due, now);
+  return due.length;
 }
 
 async function expireRow(
@@ -187,7 +221,15 @@ async function expirationRow(
 
 async function recordExpiration(
   ctx: MutationCtx,
-  { placeId, field, source, observedAt }: Doc<"placeFieldSources">,
+  {
+    placeId,
+    field,
+    source,
+    observedAt,
+  }: Pick<
+    Doc<"placeFieldSources">,
+    "placeId" | "field" | "source" | "observedAt"
+  >,
 ): Promise<void> {
   const known = await expirationRow(ctx, placeId, field, source);
   if (!known)
@@ -402,6 +444,7 @@ async function upsertConflict(
     currentValue: result.currentValue,
     proposedValue: result.proposedValue,
     proposedObservedAt: observation.observedAt,
+    proposedExpiresAt: observation.expiresAt,
     ...(observation.sourceUrl ? { sourceUrl: observation.sourceUrl } : {}),
   };
   if (match) {
@@ -409,6 +452,7 @@ async function upsertConflict(
       match.currentValue !== details.currentValue ||
       match.proposedValue !== details.proposedValue ||
       match.proposedObservedAt !== details.proposedObservedAt ||
+      match.proposedExpiresAt !== details.proposedExpiresAt ||
       match.sourceUrl !== observation.sourceUrl
     )
       await ctx.db.patch(match._id, details);
@@ -439,6 +483,7 @@ async function resolveConflicts(
       resolvedAt,
       currentValue: undefined,
       proposedValue: undefined,
+      proposedExpiresAt: undefined,
     });
 }
 
