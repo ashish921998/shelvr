@@ -1,5 +1,6 @@
 import { getDocumentSize } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
+import { isOutdated } from "./catalogRelease";
 import { previewGroups } from "./fieldProvenanceWrite";
 import {
   createBlock,
@@ -55,6 +56,17 @@ async function previewPlace(
     provider === "overture" && place.foursquareRef !== undefined
       ? await matchId(ctx, "foursquare", place.foursquareRef)
       : { kind: "free" };
+  const venues = [match, other].flatMap((found) =>
+    found.kind === "free"
+      ? []
+      : found.kind === "conflict"
+        ? found.review.placeIds
+        : [found.place._id],
+  );
+  if (await isOutdated(ctx, venues, provider, observedAt)) {
+    counts.venues.outdated++;
+    return;
+  }
   if (disagree(match, other)) {
     counts.venues.conflict++;
     return;
@@ -72,6 +84,7 @@ async function previewPlace(
     source: provider,
     observedAt,
     ref: place.ref,
+    release: true,
     groups: openPlaceGroups(place),
   });
   for (const { outcome, changesVenue } of outcomes) {

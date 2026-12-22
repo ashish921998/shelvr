@@ -163,8 +163,12 @@ export async function preview(directory, run = convexRun) {
   let failedBatch;
   for await (const batch of lines(join(directory, "batches.jsonl"))) {
     try {
-      const now = Date.now();
-      parts.push(await run(JSON.stringify({ ...JSON.parse(batch), now })));
+      if (parts.length === manifest.batches) throw new Error("Extra batch");
+      const request = { ...JSON.parse(batch), now: Date.now() };
+      const part = await run(JSON.stringify(request));
+      if (part.records.total !== request.places.length)
+        throw new Error("Partial answer");
+      parts.push(part);
     } catch {
       failedBatch = parts.length + 1;
       break;
@@ -175,8 +179,8 @@ export async function preview(directory, run = convexRun) {
     ...previewReport(
       { batches: manifest.batches, records: manifest.kept },
       parts,
+      failedBatch,
     ),
-    ...(failedBatch === undefined ? {} : { failedBatch }),
   };
 }
 

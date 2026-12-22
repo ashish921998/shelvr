@@ -222,6 +222,7 @@ export default defineSchema({
     ),
     matchedAt: v.number(),
     checkedAt: v.optional(v.number()),
+    newestRelease: v.optional(v.number()),
   })
     .index("by_provider_and_ref", ["provider", "ref"])
     .index("by_place_and_provider", ["placeId", "provider"])

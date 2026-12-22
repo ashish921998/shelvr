@@ -52,6 +52,7 @@ import type * as model_badges from "../model/badges.js";
 import type * as model_cancelSurveyFields from "../model/cancelSurveyFields.js";
 import type * as model_captureRequest from "../model/captureRequest.js";
 import type * as model_captureTokens from "../model/captureTokens.js";
+import type * as model_catalogRelease from "../model/catalogRelease.js";
 import type * as model_cityCompletion from "../model/cityCompletion.js";
 import type * as model_cityPhoto from "../model/cityPhoto.js";
 import type * as model_cityResolution from "../model/cityResolution.js";
@@ -240,6 +241,7 @@ declare const fullApi: ApiFromModules<{
   "model/cancelSurveyFields": typeof model_cancelSurveyFields;
   "model/captureRequest": typeof model_captureRequest;
   "model/captureTokens": typeof model_captureTokens;
+  "model/catalogRelease": typeof model_catalogRelease;
   "model/cityCompletion": typeof model_cityCompletion;
   "model/cityPhoto": typeof model_cityPhoto;
   "model/cityResolution": typeof model_cityResolution;

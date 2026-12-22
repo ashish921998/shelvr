@@ -113,7 +113,7 @@ export type FieldObservation = {
   confidence?: number;
   draft?: string[];
   summary?: string;
-  authority?: { state: "active" | "retired" | "unverified" };
+  authority?: { state: "active" | "retired" | "unverified" | "outdated" };
   expired?: boolean;
 };
 
@@ -184,6 +184,8 @@ export function decide(
     return { kind: "refuse", reason: "retired_reference" };
   if (observation.authority?.state === "unverified")
     return { kind: "refuse", reason: "unverified_reference" };
+  if (observation.authority?.state === "outdated")
+    return { kind: "refuse", reason: "stale_observation" };
   if (observation.source === "apple")
     return { kind: "refuse", reason: "provider_policy" };
   if (observation.expired)

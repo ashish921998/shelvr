@@ -14,11 +14,12 @@ import {
   type FieldValue,
   PLACE_FIELD_KEYS,
 } from "./fieldProvenance";
+import { isOutdated, isReleaseTime, newestRelease } from "./catalogRelease";
 import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
 import type { ProvenanceSource } from "./placeRefFields";
-import { matchId } from "./providerRefs";
+import { matchId, placeRefs } from "./providerRefs";
 import { validPoint } from "./tripPlace";
 
 const SOURCE_URL_LIMIT = 500;
@@ -45,6 +46,7 @@ export type ProposeRequest = {
   sourceUrl?: string;
   confidence?: number;
   ref?: string;
+  release?: true;
   groups: GroupInput[];
 };
 
@@ -172,7 +174,7 @@ type Authority = FieldObservation["authority"];
 async function authorityOf(
   ctx: QueryCtx,
   place: Doc<"places">,
-  { source, ref }: ProposeRequest,
+  { source, ref, release, observedAt }: ProposeRequest,
 ): Promise<Authority> {
   if (source !== "overture" && source !== "foursquare") return undefined;
   const match = ref === undefined ? undefined : await matchId(ctx, source, ref);
@@ -181,7 +183,11 @@ async function authorityOf(
     match.place._id !== place._id
   )
     return { state: "unverified" };
-  return { state: match.kind === "current" ? "active" : "retired" };
+  if (match.kind === "retired") return { state: "retired" };
+  const outdated = release
+    ? await isOutdated(ctx, [place._id], source, observedAt)
+    : observedAt < newestRelease(await placeRefs(ctx, place._id, source));
+  return { state: outdated ? "outdated" : "active" };
 }
 
 export async function carryFieldHistory(
@@ -318,12 +324,22 @@ async function decideGroup(
     group.field,
     request.source,
   );
+  const known = (time: number) =>
+    request.release && request.source === "overture" && !isReleaseTime(time)
+      ? request.observedAt - 1
+      : time;
+  const existing = existingRow && {
+    ...existingRow,
+    ...(existingRow.source === request.source
+      ? { observedAt: known(existingRow.observedAt) }
+      : {}),
+  };
   const decided = decide(
     observation,
-    existingRow,
+    existing,
     storedValues(place),
     open.length > 0,
-    expired?.observedAt,
+    expired === null ? undefined : known(expired.observedAt),
   );
   const proposed = open.find(
     (row) =>
@@ -332,7 +348,7 @@ async function decideGroup(
   );
   const result: DecideResult =
     decided.kind === "conflict" &&
-    (proposed?.proposedObservedAt ?? 0) > request.observedAt
+    known(proposed?.proposedObservedAt ?? 0) > request.observedAt
       ? { kind: "refuse", reason: "stale_observation" }
       : decided;
   return { existingRow, open, proposed, observation, result };

@@ -2,7 +2,9 @@ import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { acceptRelease } from "./model/catalogRelease";
 import { auditProvenance } from "./model/fieldProvenance";
+import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { type OpenPlace, openPlaceGroups } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
 import {
@@ -34,15 +36,19 @@ const write = (
   place: OpenPlace,
   release: string,
 ) =>
-  t.mutation(internal.placeProvenance.propose, {
-    placeId,
-    source: "overture",
-    observedAt: releaseTime("overture", release, NOW),
-    ref: place.ref,
-    groups: openPlaceGroups(place).map(({ field, values }) => ({
-      field,
-      ...values,
-    })) as never,
+  t.run(async (ctx) => {
+    const venue = await ctx.db.get(placeId);
+    if (!venue) throw new Error("No venue");
+    const observedAt = releaseTime("overture", release, NOW);
+    const outcomes = await proposeGroups(ctx, venue, {
+      source: "overture",
+      observedAt,
+      ref: place.ref,
+      release: true,
+      groups: openPlaceGroups(place),
+    });
+    await acceptRelease(ctx, "overture", place.ref, observedAt);
+    return outcomes;
   });
 
 const NAMES = ["Cafe", "Café", "Bar"] as const;
@@ -92,7 +98,9 @@ describe("a preview and the write it predicts", () => {
           expect(fields.unchanged).toBe(count("unchanged"));
           expect(fields.locked).toBe(count("refuse_locked"));
           expect(fields.weakerSource).toBe(count("refuse_weaker_source"));
-          expect(fields.stale).toBe(count("refuse_stale_observation"));
+          expect(fields.stale + predicted.venues.outdated * actual.length).toBe(
+            count("refuse_stale_observation"),
+          );
           const after = await everything(t);
           expect(fields.changed > 0).toBe(
             JSON.stringify(after.places) !== JSON.stringify(before.places),

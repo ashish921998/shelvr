@@ -238,6 +238,19 @@ export type ImportTarget =
   | { kind: "pair"; places: [Place, Place] }
   | { kind: "conflict"; reviews: ReviewDraft[] };
 
+export function targetPlaces(target: ImportTarget): Id<"places">[] {
+  switch (target.kind) {
+    case "insert":
+      return [];
+    case "conflict":
+      return target.reviews.flatMap((review) => review.placeIds);
+    case "pair":
+      return target.places.map((place) => place._id);
+    default:
+      return [target.place._id];
+  }
+}
+
 export async function resolveImport(
   ctx: QueryCtx,
   ids: ImportId[],

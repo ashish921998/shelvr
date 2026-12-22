@@ -16,6 +16,7 @@ export const PREVIEW_COUNTERS = {
   },
   venues: {
     existing: "info",
+    outdated: "investigate",
     retiredRef: "investigate",
     conflict: "blocks",
     otherIdMatch: "blocks",
@@ -66,17 +67,20 @@ export const zeroPreview = (): PreviewCounts => ({
 export function previewReport(
   expected: { batches: number; records: number },
   parts: readonly PreviewCounts[],
+  failedBatch?: number,
 ) {
   const counts = zeroPreview();
   for (const part of parts)
     for (const section of SECTIONS)
       addInto<Severities>(counts[section], part[section]);
   const scanComplete =
+    failedBatch === undefined &&
     parts.length === expected.batches &&
     counts.records.total === expected.records;
   return {
     status: scanComplete ? ("complete" as const) : ("incomplete" as const),
     batchesRead: parts.length,
+    ...(failedBatch === undefined ? {} : { failedBatch }),
     counts,
     readiness: readinessOf(READINESS, {
       scanComplete,

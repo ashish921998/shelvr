@@ -62,6 +62,7 @@ describe("a preview batch", () => {
     expect(records).toEqual({ total: 10, duplicate: 1, invalid: 1 });
     expect(venues).toEqual({
       existing: 1,
+      outdated: 0,
       retiredRef: 1,
       conflict: 1,
       otherIdMatch: 1,
@@ -156,6 +157,16 @@ describe("a preview report", () => {
       expect(report.status).toBe("incomplete");
       expect(report.readiness.ready).toBe(false);
     }
+  });
+
+  it("is incomplete when a batch failed, even if the counts add up", () => {
+    const report = previewReport(
+      { batches: 2, records: 107 },
+      [part(100), part(7)],
+      3,
+    );
+    expect(report).toMatchObject({ status: "incomplete", failedBatch: 3 });
+    expect(report.readiness.ready).toBe(false);
   });
 
   it("is complete but still not ready while the matcher's counts are missing", () => {

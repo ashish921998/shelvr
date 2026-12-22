@@ -34,13 +34,16 @@ import {
   ownership,
   placeRefs,
   type ImportId,
+  type ImportTarget,
   planProviderRef,
   recordReview,
   type RefPlan,
   requireProviderRef,
   resolveImport,
+  targetPlaces,
   setProviderRef,
 } from "./model/providerRefs";
+import { acceptRelease, isOutdated } from "./model/catalogRelease";
 import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
 import { releaseTime } from "./model/openRelease";
 import { distanceKm } from "./model/trip";
@@ -470,6 +473,7 @@ async function insertCatalogPlace(
       source: "overture",
       observedAt,
       ref: overtureId,
+      release: true,
       groups: catalogGroups(place),
     });
   return "added";
@@ -511,6 +515,7 @@ async function refreshCatalogPlace(
       source: "overture",
       observedAt,
       ref: overtureId,
+      release: true,
       groups: catalogGroups(place),
     });
   return "existing";
@@ -520,13 +525,35 @@ async function storeCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
   observedAt: number,
-): Promise<Stored> {
+): Promise<Stored | "stale"> {
   validateCatalogImport(place);
   const { overtureId, appleId } = place;
   const record = importRecord(place);
   const ids: ImportId[] = [{ provider: "overture", ref: overtureId }];
   if (appleId !== undefined) ids.push({ provider: "apple", ref: appleId });
   const target = await resolveImport(ctx, ids, record);
+  if (await isOutdated(ctx, targetPlaces(target), "overture", observedAt))
+    return "stale";
+  const stored = await writeCatalogPlace(
+    ctx,
+    place,
+    target,
+    record,
+    observedAt,
+  );
+  if (stored !== "conflict" && target.kind !== "lookup")
+    await acceptRelease(ctx, "overture", overtureId, observedAt);
+  return stored;
+}
+
+async function writeCatalogPlace(
+  ctx: MutationCtx,
+  place: CatalogImport,
+  target: ImportTarget,
+  record: ImportRecord,
+  observedAt: number,
+): Promise<Stored> {
+  const { overtureId, appleId } = place;
   if (target.kind === "conflict") {
     for (const review of target.reviews) await recordReview(ctx, review);
     return "conflict";
@@ -560,19 +587,22 @@ const storeReportValidator = v.object({
 
 export const storeCatalog = internalMutation({
   args: { release: v.string(), places: v.array(catalogImportValidator) },
-  returns: storeReportValidator,
+  returns: storeReportValidator.extend({ stale: v.optional(v.number()) }),
   handler: async (ctx, { release, places }) => {
     const withAppleId = places.filter((place) => place.appleId !== undefined);
     if (places.length + withAppleId.length > MAX_CATALOG_IMPORT)
       throw new Error("Catalog batch is too large");
     const observedAt = releaseTime("overture", release, Date.now());
     const report = { added: 0, existing: 0, conflicts: 0 };
+    let stale = 0;
     for (const place of places) {
       const stored = await storeCatalogPlace(ctx, place, observedAt);
-      report[stored === "conflict" ? "conflicts" : stored]++;
+      if (stored === "stale") stale++;
+      else report[stored === "conflict" ? "conflicts" : stored]++;
     }
     if (report.conflicts) logEvent("warn", "catalog_ref_conflicts", report);
-    return report;
+    if (stale) logEvent("warn", "catalog_release_stale", { stale });
+    return { ...report, ...(stale ? { stale } : {}) };
   },
 });
 

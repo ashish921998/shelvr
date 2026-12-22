@@ -331,6 +331,7 @@ placeProviderRefs: defineTable({
   ),
   matchedAt: v.number(),
   checkedAt: v.optional(v.number()), // last time the ref was confirmed
+  newestRelease: v.optional(v.number()), // time of the newest dataset release accepted under this ref
 })
   .index("by_provider_and_ref", ["provider", "ref"])
   .index("by_place_and_provider", ["placeId", "provider"])
@@ -717,6 +718,7 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------- | ---------------------------------------------------- | ---------------------------------------- |
 | `placeProviderRefs.ref`                                                      | A provider's id for the venue                               | source              | the import, a checked search, an editor              | `checkedAt` yearly; Google per its terms |
 | `placeProviderRefs.state`                                                    | `retired` after a merge, an id change or leaving a provider | derived             | the merge, the refresh or the provider exit          | kept; still names its place              |
+| `placeProviderRefs.newestRelease`                                            | The newest dataset release this ref was accepted from       | derived             | `storeCatalog`, in the same transaction              | only forward; moves with the ref         |
 | `cities.*`                                                                   | A city's Shelvr id, region, centre and zone                 | editor              | the dashboard, seeded from Wikidata (CC0)            | by hand                                  |
 | `cityNames.*`                                                                | Each spelling of a city, folded by `placeKey`               | editor              | Wikidata labels, imports' locality names, editors    | by hand                                  |
 | `placeFieldSources.*`                                                        | Which source last set a field group, and when to look again | derived             | every writer of a field group                        | drives the refresh job                   |
@@ -2282,6 +2284,27 @@ unknown and not open. Emails, phones, websites and social links are dropped. A r
 has no locality, or has an Overture confidence under 0.8 may refresh a venue we already hold but may
 not create one.
 
+**Release freshness** (`model/catalogRelease.ts`). One rule runs before any catalog write.
+`storeCatalog` finds every venue that a record's ids name, then compares the record's release with the
+newest release accepted for each of them. If the record is older than any of them, it writes nothing:
+no reference, no merge, no fact and no review. The report counts it as `stale`. An identical release may
+run again and changes nothing, and a newer one goes through the normal checks.
+
+- The accepted release is `placeProviderRefs.newestRelease` on the Overture reference. It lives on the
+  reference because a merge moves the reference, and because it stays when an editor owns every fact.
+  Retired references count.
+- A record that ends as a conflict does not advance it.
+- `propose` applies the same time to every fact, so an older observation cannot fill a field that the
+  newer release left empty.
+- An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
+  rules protect it from every later import.
+- Rows that Phase 3A wrote hold the time the import ran, not the release. A release time is midnight UTC
+  plus a patch number below 1,000 milliseconds, so any other time is one of these rows. Overture keeps a
+  release for about 60 days, so the imported release was at most 60 days older than that time. A release
+  older than that is refused. A later one is accepted and replaces the time with its own. Inside those 60
+  days the order is unknown, so the first dated import wins even if it is older than the one Phase 3A read.
+- A venue with no reference row and no fact rows has no known release, and accepts any.
+
 **Preview** (`placeImportPreview:previewBatch`, an internal query). It uses the writer's own decision
 code, so a predicted change is the change `propose` would make with the groups in `openPlaceGroups`, which
 the Phase 3B.2 importer will send. `places:storeCatalog`, today's only catalog writer, sends fewer
@@ -2647,14 +2670,20 @@ needed, because the tool runs the backend's own normalization code.
    node tools/place-import.mjs preview ~/shelvr-data/lisbon-prepared
    ```
 
-   It prints one report of counts, with no venue names. It exits 1 when `status` is `incomplete`, and
-   `failedBatch` then names the batch that failed. Fix the cause and run the whole preview again.
+   It prints one report of counts, with no venue names. It exits 1 when `status` is `incomplete`. If a
+   batch failed, `failedBatch` names it, even when the batches before it already add up to the manifest.
+   A batch fails when its line is not valid JSON, the query fails, the answer counts a different number of
+   records, or the manifest lists fewer batches. When lines are missing there is no `failedBatch`, and
+   `batchesRead` is lower than `dataset.batches`. Fix the cause and run the whole preview again.
+   `complete` means every batch was read. It does not mean the import is ready.
 
 4. Read the report.
    - `readiness.ready` is `false` until Phase 3B.2 supplies the counts in `readiness.missing`.
    - `venues.needsMatching` are records with no venue under their id. They may be new, or a venue we
      already hold under another id. Only the matcher can tell.
    - `venues.otherIdMatch` are records whose Foursquare id we hold and whose Overture id we do not.
+   - `venues.outdated` are records older than a release already accepted for their venue. The import
+     skips them.
    - `fields.locked` are groups an editor protected. `fields.stale` means a newer release was already
      imported.
    - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that

@@ -275,8 +275,8 @@ provider decision in the architecture is settled.
 
 - **Built.** See "Phase 3B.1 as built" in the design. The new modules are `model/openRelease.ts`,
   `model/placeVocab.ts`, `model/openPlaces.ts`, `model/previewCounts.ts`, `model/importPreview.ts`,
-  `placeImportPreview.ts` and `tools/place-import.mjs`. No schema, cron, public function or client
-  change.
+  `model/catalogRelease.ts`, `placeImportPreview.ts` and `tools/place-import.mjs`. One optional field,
+  `placeProviderRefs.newestRelease`. No cron, public function or client change.
 - **Phase 3A limitations.**
 
   | Limitation                                                       | Result                                                                 |
@@ -286,9 +286,13 @@ provider decision in the architecture is settled.
   | A merge lost the losing venue's expiration history               | Fixed: copied to the surviving venue                                   |
   | Several deadlines in one group use the earliest                  | Reviewed and kept. It can clear a value early and never keeps one late |
   | A replayed old dataset could overwrite newer facts               | Fixed: an import is dated by its release                               |
+  | A replayed old dataset could attach an id or merge two venues    | Fixed: an older release writes nothing at all                          |
+  | Phase 3A rows are dated by the import run, not the release       | Fixed: recognised by their time, and corrected by the next release     |
   | The caller asserted that its provider ref was active             | Fixed: checked against the database in the same transaction            |
 
-- **Tested.** Regression tests for each row above in `placeProvenance.safety.test.ts`. Property tests
+- **Tested.** Regression tests for each row above in `placeProvenance.safety.test.ts` and
+  `catalogRelease.test.ts`. A property test in `catalogRelease.property.test.ts` sends older, identical
+  and newer releases with different Overture and Apple ids. Property tests
   that a preview predicts the write and that release order does not matter, in
   `placeImportPreview.property.test.ts`. An isolated local backend previewed 6,048 real Lisbon records
   from 61 batches, and a repeated and an older `storeCatalog` batch of 100 left every row the same.
@@ -296,10 +300,12 @@ provider decision in the architecture is settled.
   account. Nothing ran on the shared development deployment or on production.
 - **Deploy and rollback.** The only changed entry points are internal: `places:storeCatalog` now needs
   `release`, and `placeProvenance:propose` takes `ref` instead of `authority`. No schedule calls them.
-  A revert needs no data change. Catalog rows that Phase 3A's `storeCatalog` wrote are dated by the
-  time it ran, so a release older than that run is refused as stale for them. Production had no
-  Overture ids when Phase 2B was audited. Check a development deployment before the Phase 3B.3 pilot:
-  look for `overture` rows in `placeFieldSources` dated later than the release.
-- **What Phase 3B.2 needs.** The importer must attach a provider ref before it proposes dated fields. The matcher must supply `ambiguousMatches`, `incompleteCandidates` and
+  Once an import has run on a deployment, a revert must keep `placeProviderRefs.newestRelease` declared
+  as optional, because stored rows carry it. Before the Phase 3B.3 pilot, look for `overture` rows in
+  `placeFieldSources` whose time is not a release time. Import the newest release first there, because
+  the order inside 60 days of those times is unknown.
+- **What Phase 3B.2 needs.** The importer must call `isOutdated` before
+  any write and `acceptRelease` after it, attach a provider ref before it proposes dated fields, and pass
+  `release: true`. The matcher must supply `ambiguousMatches`, `incompleteCandidates` and
   `unknownCities`, and must treat records that share a source record (115 in the sample) as possible
   duplicates and never as an automatic merge.
