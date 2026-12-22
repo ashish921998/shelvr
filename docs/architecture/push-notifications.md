@@ -57,7 +57,25 @@ every other row through Expo. APNs needs `APNS_KEY_ID`, `APNS_TEAM_ID` and
 service-account JSON as one string. A missing or malformed value keeps that kind
 on Expo. Unsetting the variables returns every row to Expo with no app change.
 A direct send that fails with an error response also goes through Expo in the
-same pass. The rules are in the Android plan's Milestone 13.
+same pass.
+
+- `notifications:registerDevice` takes both raw-token fields or neither. `fcm` goes only with
+  `android`, and the `apns` kinds only with `ios`. A call without them clears them.
+- The APNs collapse id and the Android tag are the `notificationId`. The FCM message is
+  data-only, in Expo's envelope. `apps/backend/convex/testdata/push/` pins both payloads.
+- A direct success has no receipt. FCM `UNREGISTERED` and APNs `410` disable the device.
+- A timeout keeps the recipient pending for the next attempt, with no Expo send, because the push
+  may have been accepted. A retry can therefore deliver twice; the second replaces the first while
+  it is still shown.
+- The APNs provider token is reused for up to 50 minutes, and the FCM access token until five
+  minutes before it expires. Both sit in the internal `pushProviderTokens` table and are never
+  returned, logged or passed to a scheduled job.
+
+Both apps still register through Expo, and Expo is the fallback for a direct send. To remove it:
+set the direct credentials in production, key rows by the raw token in both apps, stop claiming
+Expo rows, wait up to 24 hours for outstanding receipts, then disable the remaining Expo rows and
+delete the code.
+
 The SwiftUI app sends its APNs token as lowercase hex with every
 `registerDevice` call, as `apns-sandbox` when `ShelvrAPNsEnvironment` is
 `development` (Debug) and as `apns` otherwise, the same flag its Expo exchange uses.

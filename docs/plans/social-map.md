@@ -1,6 +1,6 @@
 # A useful Map before you have saved much
 
-Status: plan only, nothing built. Written 2026-11-19; step 0 added the same day.
+Status: step 0 is built; steps 1 to 3 are plans only. Written 2026-11-19; step 0 added the same day.
 
 ## Problem
 
@@ -11,7 +11,7 @@ caller's ready saves and nothing else, and `src/app/(app)/(tabs)/(map)/index.tsx
 Decided order (2026-11-19):
 
 0. **Now: a `places` table we fill by hand, shown on everyone's Map.** This fills the map without
-   waiting for users. It is the next thing to build.
+   waiting for users. Built; see below.
 1. Later, once there are enough users: aggregate counts ("Saved by 10+ people"). No profiles.
 2. Later: add places from public reels into the same `places` table, through the reading pipeline.
 3. Later: profiles and follows, seeded from shared-list members.
