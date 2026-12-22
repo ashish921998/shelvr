@@ -15,6 +15,7 @@ import { isMainModule } from "./main-module.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const MAX_BATCH = 100;
+const MAX_BATCH_BYTES = 100_000;
 const PREVIEW = "placeImportPreview:previewBatch";
 const USAGE = `Usage:
   node tools/place-import.mjs prepare <overture|foursquare> <release> <places.jsonl> <new directory>
@@ -75,12 +76,14 @@ export async function prepare({ provider, release, input, output }) {
   const sources = new Set();
   let batches = 0;
   let places = [];
+  let bytes = 0;
   const file = openSync(join(output, "batches.jsonl"), "wx");
   const flush = () => {
     if (places.length === 0) return;
     writeFileSync(file, `${JSON.stringify({ provider, release, places })}\n`);
     batches++;
     places = [];
+    bytes = 0;
   };
   try {
     for await (const line of lines(input)) {
@@ -108,8 +111,11 @@ export async function prepare({ provider, release, input, output }) {
       bounds.north = Math.max(bounds.north, place.lat);
       bounds.west = Math.min(bounds.west, place.lng);
       bounds.east = Math.max(bounds.east, place.lng);
+      const size = Buffer.byteLength(JSON.stringify(place)) + 1;
+      if (places.length === MAX_BATCH || bytes + size > MAX_BATCH_BYTES)
+        flush();
       places.push(place);
-      if (places.length === MAX_BATCH) flush();
+      bytes += size;
     }
     flush();
   } finally {

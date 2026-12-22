@@ -45,21 +45,24 @@ test("catalog import keeps only indexed fields for eligible public venues", () =
     feature("low-confidence", { confidence: 0.5 }),
     null,
   ];
-  assert.deepEqual(catalogImportBatches(collection(rows), "San Francisco", RELEASE), [
-    {
-      release: RELEASE,
-      places: [
-        {
-          overtureId: "open",
-          name: "Public café",
-          city: "San Francisco",
-          lat: 37.78,
-          lng: -122.41,
-          kind: "coffee",
-        },
-      ],
-    },
-  ]);
+  assert.deepEqual(
+    catalogImportBatches(collection(rows), "San Francisco", RELEASE),
+    [
+      {
+        release: RELEASE,
+        places: [
+          {
+            overtureId: "open",
+            name: "Public café",
+            city: "San Francisco",
+            lat: 37.78,
+            lng: -122.41,
+            kind: "coffee",
+          },
+        ],
+      },
+    ],
+  );
 });
 
 test("catalog import batches at most 100 venues per mutation", () => {
@@ -101,17 +104,27 @@ test("running the importer via a symlink emits batch JSON", (t) => {
   );
   const places = collection([feature("open")]);
   writeFileSync(input, JSON.stringify(places));
-  const output = execFileSync(process.execPath, [entry, input, "San Francisco", RELEASE], {
-    encoding: "utf8",
-  });
+  const output = execFileSync(
+    process.execPath,
+    [entry, input, "San Francisco", RELEASE],
+    {
+      encoding: "utf8",
+    },
+  );
   assert.deepEqual(
     JSON.parse(output),
     catalogImportBatches(places, "San Francisco", RELEASE)[0],
   );
 });
 
-test("catalog import refuses a dataset with no release", () => {
-  for (const release of [undefined, "latest", "2026-12-16"])
+test("catalog import refuses a release the backend cannot date", () => {
+  for (const release of [
+    undefined,
+    "latest",
+    "2026-12-16",
+    "2026-02-30.0",
+    "2026-12-16.1000",
+  ])
     assert.throws(
       () => catalogImportBatches(collection([]), "Lisbon", release),
       /release/,

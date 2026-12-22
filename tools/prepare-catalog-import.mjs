@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { releaseTime } from "../apps/backend/convex/model/openRelease.ts";
 import { isMainModule } from "./main-module.mjs";
 
 const MAX_BATCH = 100;
@@ -17,7 +18,10 @@ function kindFor(taxonomy) {
     case "food_and_drink":
       if (DESSERTS.has(taxonomy.primary)) return "dessert";
       if (group === "alcoholic_beverage_venue") return "drinks";
-      if (taxonomy.primary === "cafe" || group === "non_alcoholic_beverage_venue")
+      if (
+        taxonomy.primary === "cafe" ||
+        group === "non_alcoholic_beverage_venue"
+      )
         return "coffee";
       if (group === "restaurant" || group === "casual_eatery") return "food";
       return null;
@@ -87,8 +91,7 @@ function publicVenue(feature, city) {
 }
 
 export function catalogImportBatches(collection, city, release) {
-  if (!/^\d{4}-\d{2}-\d{2}\.\d+$/.test(release))
-    throw new Error("Pass the Overture release, such as 2026-12-16.0.");
+  releaseTime("overture", release, Date.now());
   const locality = city.trim();
   if (!locality || locality.length > 120)
     throw new Error("Pass a valid city name.");

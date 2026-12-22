@@ -190,6 +190,33 @@ describe("an Overture place", () => {
   });
 });
 
+describe("a row with a value that is not text", () => {
+  const broken = { toString: null };
+
+  it("is rejected instead of stopping the import", () => {
+    expect(
+      normalizeOpenPlace(
+        "foursquare",
+        foursquare({
+          fsq_category_labels: ["Dining and Drinking > Bar", broken],
+        }),
+      ),
+    ).toEqual({ kind: "rejected", reason: "untyped" });
+    expect(
+      normalizeOpenPlace(
+        "overture",
+        overture({ taxonomy: { hierarchy: ["cafe", broken] } }),
+      ),
+    ).toEqual({ kind: "rejected", reason: "untyped" });
+    expect(
+      normalizeOpenPlace(
+        "overture",
+        overture({ sources: [{ license: broken }] }),
+      ),
+    ).toEqual({ kind: "rejected", reason: "unlicensed" });
+  });
+});
+
 describe("a Foursquare place", () => {
   it.each([
     "Arts and Entertainment > Strip Club",

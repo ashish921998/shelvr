@@ -66,6 +66,27 @@ const counts = (total) => ({
 });
 const answer = (batch) => counts(JSON.parse(batch).places.length);
 
+test("prepare keeps each batch small enough to pass as one argument", async (t) => {
+  const common = Array.from({ length: 10 }, (_, i) => [
+    `l${i}`,
+    `${i}${"カ".repeat(150)}`,
+  ]);
+  const options = workspace(
+    t,
+    Array.from({ length: 100 }, (_, i) =>
+      feature(`id-${i}`, { names: { primary: "Cafe", common } }),
+    ),
+  );
+  const { batches, kept } = await prepare(options);
+  const written = readFileSync(join(options.output, "batches.jsonl"), "utf8")
+    .trim()
+    .split("\n");
+  assert.equal(kept, 100);
+  assert.equal(written.length, batches);
+  assert.ok(written.every((line) => Buffer.byteLength(line) < 128 * 1024));
+  assert.equal(written.flatMap((line) => JSON.parse(line).places).length, 100);
+});
+
 test("prepare counts every row once and writes batches of at most 100", async (t) => {
   const options = workspace(t, [
     ...Array.from(

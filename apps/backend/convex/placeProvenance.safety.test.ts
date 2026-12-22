@@ -502,6 +502,20 @@ describe("merging two venues", () => {
     ).toEqual(["refuse_stale_observation"]);
   });
 
+  it("lets an undated proposal nobody reviewed reach the surviving venue again", async () => {
+    const t = newConvexTest();
+    const { curated, catalog } = await setup(t);
+    const send = (placeId: Id<"places">, source: Source, value: number) =>
+      price(t, placeId, source, value, NOW - DAY, {
+        ref: source === "overture" ? "o-1" : "f-1",
+      });
+    await send(catalog, "overture", 2);
+    expect(await send(catalog, "foursquare", 4)).toEqual(["conflict"]);
+    await merge(t);
+    expect(await send(curated, "overture", 2)).toEqual(["apply"]);
+    expect(await send(curated, "foursquare", 4)).toEqual(["conflict"]);
+  });
+
   it("keeps the later time when both venues remember the source", async () => {
     const t = newConvexTest();
     const { curated, catalog } = await setup(t);

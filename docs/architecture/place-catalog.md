@@ -2255,7 +2255,8 @@ resolution and the importer are Phase 3B.2.
   observation is then refused, with or without its deadline, until the source sends a newer time. That
   can leave a value missing, and it never shows a licensed value past its deadline.
 - A merge copies that history to the surviving venue, with the losing venue's dated values and dated
-  open proposals, and closes the losing venue's open `value_conflict` reviews.
+  open proposals, and closes the losing venue's open `value_conflict` reviews. An undated proposal is
+  not carried, so sending it again to the surviving venue applies it or opens a new review there.
 - **One deadline per group stays, and the earlier wins.** This was reviewed. It never keeps a value
   past its deadline, and it can clear one early. A deadline for each key would add a stored field, and
   no approved source sends deadlines yet.
@@ -2636,7 +2637,7 @@ needed, because the tool runs the backend's own normalization code.
    node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon.geojsonl ~/shelvr-data/lisbon-prepared
    ```
 
-   It writes `batches.jsonl`, with at most 100 records a line, and then `manifest.json`. A directory
+   It writes `batches.jsonl`, with at most 100 records and about 100 KB a line, and then `manifest.json`. A directory
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
    `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`.
 

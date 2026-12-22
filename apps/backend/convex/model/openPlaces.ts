@@ -12,7 +12,11 @@ const MAX_ALIASES = 10;
 const MAX_PATH = 8;
 const MIN_CONFIDENCE = 0.8;
 const FOURSQUARE_ID = /^[0-9a-f]{24}$/;
-const LICENSES = new Set(["CC0-1.0", "CDLA-Permissive-2.0", "Apache-2.0"]);
+const LICENSES = new Set<unknown>([
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "Apache-2.0",
+]);
 
 export const openPlaceValidator = v.object({
   ref: v.string(),
@@ -61,6 +65,10 @@ const isRecord = (value: unknown): value is Raw =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const record = (value: unknown): Raw => (isRecord(value) ? value : {});
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+const strings = (value: unknown): string[] => {
+  const words = list(value).filter((word) => typeof word === "string");
+  return words.length === list(value).length ? words : [];
+};
 
 function text(value: unknown, max = MAX_TEXT): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -157,7 +165,7 @@ function normalizeOverture(feature: unknown): Normalized {
   const sources = list(facts.sources).map(record);
   if (
     sources.length === 0 ||
-    !sources.every(({ license }) => LICENSES.has(String(license)))
+    !sources.every(({ license }) => LICENSES.has(license))
   )
     return rejected("unlicensed");
   const names = record(facts.names);
@@ -173,7 +181,7 @@ function normalizeOverture(feature: unknown): Normalized {
     name,
     lat: coordinate(lat),
     lng: coordinate(lng),
-    path: list(record(facts.taxonomy).hierarchy).map(String),
+    path: strings(record(facts.taxonomy).hierarchy),
     ...present({
       foursquareRef:
         typeof foursquare === "string" && FOURSQUARE_ID.test(foursquare)
@@ -196,7 +204,7 @@ function normalizeOverture(feature: unknown): Normalized {
 function normalizeFoursquare(row: unknown): Normalized {
   if (!isRecord(row)) return rejected("not_a_place");
   if (list(row.unresolved_flags).length > 0) return rejected("flagged");
-  const labels = list(row.fsq_category_labels).map(String);
+  const labels = strings(row.fsq_category_labels);
   const paths = labels.flatMap((label) => {
     const path = foursquarePath(label);
     return path === null ? [] : [path];
