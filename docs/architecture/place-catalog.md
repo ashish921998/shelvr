@@ -2245,8 +2245,8 @@ resolution and the importer are Phase 3B.2.
 
 - `observedAt` for a catalog import is its release date (`model/openRelease.ts`), not the time it ran.
   `places:storeCatalog` needs a `release`. An older release never replaces a newer one, and the same
-  record sent again writes nothing while the venue and its reviews are unchanged. `latest`, a malformed date and a future release are refused. A
-  record's own `update_time` is not used, because it can go backwards between releases.
+  record sent again changes nothing while the venue and its reviews are unchanged. `latest`, a malformed
+  date and a future release are refused. A record's own `update_time` is not used, because it can go backwards between releases.
 - An Overture or Foursquare writer passes the provider `ref`, not a claim that it is active.
   `proposeGroups` looks the ref up in the same transaction. A retired ref, an unknown one, another
   venue's, or a missing one never changes the venue. A dated one still leaves its time in
@@ -2288,7 +2288,7 @@ not create one.
 `storeCatalog` finds every venue that a record's ids name, then compares the record's release with the
 newest release accepted for each of them. If the record is older than any of them, it writes nothing:
 no reference, no merge, no fact and no review. The report counts it as `stale`. An identical release may
-run again, and a newer one goes through the normal checks. The same record sent again writes nothing
+run again, and a newer one goes through the normal checks. The same record sent again changes nothing
 while the venue and its reviews are unchanged. A record from the same release with other data can still
 update the venue, so the last one sent wins. A repeat of a conflict opens a new review if an editor
 closed the last one. When a stronger source replaced a fact and then expired, a repeat fills the fact
