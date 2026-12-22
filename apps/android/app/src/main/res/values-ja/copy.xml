@@ -1776,7 +1776,7 @@
     <string name="datePlan_reverse" formatted="false">順番を入れ替え</string>
     <string name="datePlan_unlockFirst" formatted="false">最初のスポットの固定を解除</string>
     <string name="datePlan_fromList" formatted="false">リストから</string>
-    <string name="datePlan_previewInvite" formatted="false">招待をプレビュー</string>
+    <string name="datePlan_inviteDate" formatted="false">デートに誘う</string>
     <string name="datePlan_inviteTitle" formatted="false">招待メッセージ</string>
     <string name="datePlan_invite" formatted="false">%{city}でデートしない？\n%{when}\n\n%{stops}</string>
     <string name="datePlan_edit" formatted="false">プランを編集</string>

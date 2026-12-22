@@ -1773,7 +1773,7 @@
   "datePlan.reverse": "順番を入れ替え",
   "datePlan.unlockFirst": "最初のスポットの固定を解除",
   "datePlan.fromList": "リストから",
-  "datePlan.previewInvite": "招待をプレビュー",
+  "datePlan.inviteDate": "デートに誘う",
   "datePlan.inviteTitle": "招待メッセージ",
   "datePlan.invite": "%{city}でデートしない？\n%{when}\n\n%{stops}",
   "datePlan.edit": "プランを編集",

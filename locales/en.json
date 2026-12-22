@@ -1857,7 +1857,7 @@
   "datePlan.reverse": "Swap order",
   "datePlan.unlockFirst": "Unlock first stop",
   "datePlan.fromList": "From the list",
-  "datePlan.previewInvite": "Preview invite",
+  "datePlan.inviteDate": "Invite your date",
   "datePlan.inviteTitle": "Your invite",
   "datePlan.invite": "Want to go out in %{city}?\n%{when}\n\n%{stops}",
   "datePlan.edit": "Edit plan",

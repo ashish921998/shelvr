@@ -403,9 +403,10 @@ struct CityDateView: View {
 
   @ViewBuilder private func planActions(_ stops: [EveningStop]) -> some View {
     let match = timeEdited ? matchingPlans?.plan(holding: stops, at: minutes) : matchingPlans?.first { $0.matches(stops) }
+    let alreadySaved = replacing == nil && (match != nil || savedHere.contains(saveKey(stops, at: minutes, on: day)))
     if let match, match.id == replacing?.id, match.kind == result?.kind {
       Button(copy("common.done")) { finishEdit(at: match.id, on: day) }.buttonStyle(ShelvrPrimaryStyle(compact: true))
-    } else if replacing == nil && (match != nil || savedHere.contains(saveKey(stops, at: minutes, on: day))) {
+    } else if alreadySaved {
       let saved = Label(copy("datePlan.savedToDay", ["day": shortDay]), systemImage: "checkmark.circle.fill")
         .font(.headline).foregroundStyle(palette.primaryText)
       let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city)) }.font(.subheadline.bold()).tint(palette.primaryText)
@@ -425,15 +426,24 @@ struct CityDateView: View {
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .disabled(saving || dayPlans == nil)
     }
-    Button { previewing = true } label: {
-      Label(copy("datePlan.previewInvite"), systemImage: "square.and.arrow.up").font(.subheadline.bold())
-        .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+    if alreadySaved {
+      inviteButton
+    } else {
+      Button { previewing = true } label: {
+        Label(copy("datePlan.inviteDate"), systemImage: "square.and.arrow.up").font(.subheadline.bold())
+          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+      }
+      .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
     }
-    .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
     if let saveFailure {
       Text(copy(saveFailure == .rateLimited ? "datePlan.rateLimited" : "datePlan.saveFailed"))
         .font(.footnote).foregroundStyle(palette.danger)
     }
+  }
+
+  private var inviteButton: some View {
+    Button { previewing = true } label: { Label(copy("datePlan.inviteDate"), systemImage: "square.and.arrow.up") }
+      .buttonStyle(ShelvrPrimaryStyle(compact: true))
   }
 
   @ViewBuilder private func savedActions(_ saved: SavedDatePlan) -> some View {
@@ -446,7 +456,7 @@ struct CityDateView: View {
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       .disabled(saving)
     } else {
-      Button(copy("datePlan.send")) { previewing = true }.buttonStyle(ShelvrPrimaryStyle(compact: true))
+      inviteButton
     }
     HStack(spacing: ShelvrStyle.Space.related) {
       Button { edit(saved) } label: {
