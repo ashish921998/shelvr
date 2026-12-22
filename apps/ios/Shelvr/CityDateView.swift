@@ -562,6 +562,8 @@ struct CityDateView: View {
   }
 
   private func refresh() async {
+    if result == nil, anchor == nil, let ask, kinds != .loading, !kinds.offers(ask.rawValue),
+      let held = held(.empty(city: city, kind: ask == .lowkey ? "lowkey" : "classic")) { show(held) }
     guard !busy else { return }
     busy = true
     defer { busy = false }
@@ -570,8 +572,6 @@ struct CityDateView: View {
       await fetch(ask, anchor: anchor)
       if self.ask == asked.0 && self.anchor == asked.1 { break }
     }
-    if anchor == nil, let ask, kinds != .loading, !kinds.offers(ask.rawValue),
-      let held = held(.empty(city: city, kind: ask == .lowkey ? "lowkey" : "classic")) { show(held) }
   }
 
   private func fetch(_ ask: DateAsk, anchor: DateStart?) async {
