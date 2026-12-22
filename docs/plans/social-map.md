@@ -219,7 +219,7 @@ paragraph:
 | 7. The first model guess becomes everyone's     | Step 1 shares no model output. Step 2's places are reviewed by a person before they go live.                                                                         |
 | 8. Late writes after the account deletion drain | The per-user sync checks `liveOwner` inside the mutation that writes, and the drain deletes the user's rows.                                                         |
 
-The privacy rules in `AGENTS.md` still hold. Notably, public item reads
+The privacy rules in `docs/architecture/invariants.md` still hold. Notably, public item reads
 strip `places` and `placeLocations`, and `sharedListPlaces` copies no save title or text. Nothing below
 loosens either rule.
 

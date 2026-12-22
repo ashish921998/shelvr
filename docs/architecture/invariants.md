@@ -29,7 +29,7 @@ section names what was skipped.
   - `type`: a type, a returns validator or the schema makes the broken state unrepresentable.
   - `lint` / `CI`: ESLint or a CI script fails on a break.
   - `example`: one or more example tests pin some cases. It is not a proof.
-  - `review`: only a `REVIEW.md` rule or a doc.
+  - `review`: only a reviewer following `REVIEW.md`, or a doc.
   - `none`: nothing.
 
 - **Harm** if it breaks: `privacy`, `security`, `money`, `data loss`, `stuck` (something never

@@ -9,7 +9,7 @@ line does not belong here.
 
 Shelvr is a save-for-later app. People save links, images and notes, most often a reel or TikTok,
 and use the places in them to plan dates and trips. The phone apps are the product. The website is
-marketing only: no accounts, no product features.
+for marketing: no accounts, only public share pages and free tools.
 
 `GLOSSARY.md` has the words to use in copy and docs.
 
@@ -44,7 +44,8 @@ marketing only: no accounts, no product features.
 
 ## Privacy rules
 
-- Check a person's AI permission before sending their content to an outside AI or lookup service.
+- Check a person's AI permission before our server sends their content to an outside AI or lookup
+  service. A search the person starts on their own phone needs no check.
 - A default setting is not consent. Never describe it as something the person agreed to.
 - Never act for, or write data to, an account that is being deleted.
 - Shared and public pages never reveal a person's private saves, photos, notes or map pins beyond
@@ -65,8 +66,9 @@ marketing only: no accounts, no product features.
 - Never edit generated files by hand. Run their generator.
 - Read `apps/ios/DESIGN.md` before iOS UI work, and the docs under `docs/architecture` for the area
   you are changing. Use the `write-swift` skill for Swift.
-- Before changing account deletion, photo import or save processing, use the matching skill in
-  `.agents/skills` or model in `tools/formal`.
+- Read `apps/backend/convex/_generated/ai/guidelines.md` before Convex work.
+- Before changing code that deletes, imports or processes a person's data, look for a matching skill
+  in `.agents/skills` or model in `tools/formal`, and use it.
 - Use the development simulator named in the local iOS env file. Keep the final QA simulator stock,
   and never swap one for the other. If one is missing, say so.
 - Work that may outlive a compaction keeps a `NOTES.md` at the root of its checkout: the goal,

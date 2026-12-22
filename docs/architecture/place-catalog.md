@@ -1462,7 +1462,7 @@ Private data reaches public tables only through three bridges, each one way:
    never copied into `placeMedia` or `placeTexts`.
 
 A person's private point is never written to the catalog, and a candidate Apple id from a save never
-creates a `places` row. The privacy rules in `AGENTS.md` still hold, notably that public item reads
+creates a `places` row. The privacy rules in `invariants.md` still hold, notably that public item reads
 strip `places` and `placeLocations`, and that a shared list's place search sends Apple only the city
 name.
 

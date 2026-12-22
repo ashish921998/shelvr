@@ -82,8 +82,7 @@ running app, a real device or production data.
 ## Sensitive changes
 
 Billing, sign-in, account deletion, release config and CI changes get named in the report's
-first line, so Ashish knows which PRs to read before he merges them. No check holds these PRs,
-and nobody posts an `/approve` comment for them.
+first line, so Ashish knows which PRs to read before he merges them.
 
 Removing or narrowing a stored database field is sensitive too, but no check can see it. Flag
 it in the report.
