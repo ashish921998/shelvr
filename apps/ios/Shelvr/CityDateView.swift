@@ -50,6 +50,7 @@ struct CityDateView: View {
   @State private var savedFailed = false
   @State private var savedAttempt = 0
   @State private var replacing: SavedDatePlan?
+  @State private var editingAsk: DateAsk?
   @State private var confirmingDelete = false
   @State private var deleteFailed = false
   @State private var cityZone: String?
@@ -135,16 +136,12 @@ struct CityDateView: View {
     }
     .sheet(isPresented: $editingWhen) { DateWhenSheet(day: $day, minutes: $minutes, city: city) { timeEdited = true } }
     .sheet(isPresented: $previewing) { DateInviteSheet(text: inviteText) }
-    .confirmationDialog(copy("common.delete"), isPresented: $confirmingDelete, titleVisibility: .visible) {
-      Button(copy("common.delete"), role: .destructive) { Task { await deleteSaved() } }
-      Button(copy("common.cancel"), role: .cancel) {}
-    } message: { Text(copy("tripPlanner.deleteBody")) }
     .alert(copy("errors.tryAgain"), isPresented: $deleteFailed) { Button(copy("common.close")) {} }
   }
 
 
   @ViewBuilder private var planContent: some View {
-    if kinds == .only([]) && anchor == nil {
+    if kinds == .only([]) && anchor == nil && replacing == nil {
       cover(DateLook(titleKey: "homePlaces.planDate", cover: "plan-dinner"))
       ContentUnavailableView {
         Label { Text(copy("datePlan.noAnchorTitle")) } icon: { ClayArtwork(icon: .date, side: ShelvrStyle.tileSide) }
@@ -169,7 +166,7 @@ struct CityDateView: View {
       }
       if let result, let evening, let stops = result.stops(evening, reversed: reversed), failure == nil {
         DateEveningMap(stops: stops.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }, names: stops.map(\.name))
-          .id(evening)
+          .id(stops.map(\.name))
         if anchor == nil { pickFirstButton }
       }
     }
@@ -457,7 +454,7 @@ struct CityDateView: View {
       }
       .accessibilityLabel((savingDay ?? day) != savedDay ? copy("datePlan.moveToDay", ["day": short(savingDay ?? day)]) : copy("common.save"))
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
-      .disabled(saving || dayPlans == nil)
+      .disabled(saving)
     } else {
       inviteButton
     }
@@ -472,6 +469,10 @@ struct CityDateView: View {
           .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
       }
       .tint(palette.danger)
+      .confirmationDialog(copy("common.delete"), isPresented: $confirmingDelete, titleVisibility: .visible) {
+        Button(copy("common.delete"), role: .destructive) { Task { await deleteSaved() } }
+        Button(copy("common.cancel"), role: .cancel) {}
+      } message: { Text(copy("tripPlanner.deleteBody")) }
     }
     .buttonStyle(.bordered).buttonBorderShape(.capsule)
     .disabled(saving)
@@ -510,7 +511,7 @@ struct CityDateView: View {
     if let cached = cache[option] { show(cached) }
     else {
       result = nil; evening = nil
-      if kinds.offers(option.rawValue) { Task { await refresh() } }
+      Task { await refresh() }
     }
   }
 
@@ -521,12 +522,19 @@ struct CityDateView: View {
     if let ask, let cached = cache[ask] { show(cached) } else { Task { await refresh() } }
   }
 
-  private func show(_ plan: CityDate) {
+  private func held(_ fetched: CityDate) -> CityDate? {
+    guard let replacing, ask == editingAsk, anchor == nil || anchor == replacing.firstSpot else { return nil }
+    return fetched.holding(replacing)
+  }
+
+  private func show(_ fetched: CityDate) {
+    let held = held(fetched)
+    let plan = held ?? fetched
     result = plan
     evening = plan.evenings.first
-    reversed = false
+    reversed = held != nil && replacing?.startsWithSecond == true
     triedFirst = []; triedSecond = []
-    matchSavedOrder()
+    if held == nil { matchSavedOrder() }
     if !timeEdited { minutes = matchedMinute ?? DateClock.suggestedStart(kind: plan.kind, on: day, now: .now) }
   }
 
@@ -554,6 +562,8 @@ struct CityDateView: View {
   }
 
   private func refresh() async {
+    if result == nil, anchor == nil, let ask, kinds != .loading, !kinds.offers(ask.rawValue),
+      let held = held(.empty(city: city, kind: ask == .lowkey ? "lowkey" : "classic")) { show(held) }
     guard !busy else { return }
     busy = true
     defer { busy = false }
@@ -653,6 +663,7 @@ struct CityDateView: View {
     anchor = plan.firstSpot
     result = nil; evening = nil
     ask = plan.kind.flatMap(DateAsk.init(rawValue:)) ?? DateAsk.suggested(by: kinds, day: day, now: .now) ?? .surprise
+    editingAsk = ask
     if anchor == nil, let ask, let cached = cache[ask] { show(cached) } else { Task { await refresh() } }
   }
 

@@ -17,8 +17,12 @@ public struct EveningStop: Decodable, Sendable {
   func pairs(with other: Self) -> Bool {
     guard slot != other.slot, source != "suggested" || other.source != "suggested",
       PlaceIdentity.km(lat, lng, other.lat, other.lng) <= 1.5 else { return false }
-    if let appleId, let theirs = other.appleId { return appleId != theirs }
-    return !PlaceIdentity.nearNamesake(name, lat, lng, other.name, other.lat, other.lng)
+    return !isSameVenue(as: other)
+  }
+
+  func isSameVenue(as other: Self) -> Bool {
+    if let appleId, let theirs = other.appleId { return appleId == theirs }
+    return PlaceIdentity.nearNamesake(name, lat, lng, other.name, other.lat, other.lng)
   }
 }
 
