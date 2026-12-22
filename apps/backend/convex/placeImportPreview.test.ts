@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
+import { acceptRelease } from "./model/catalogRelease";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { openPlaceGroups } from "./model/openPlaces";
 import {
@@ -110,10 +111,32 @@ describe("a preview batch", () => {
         ref: "a",
         groups: openPlaceGroups(place),
       });
+      await acceptRelease(ctx, "overture", "a", NOW);
       return (await ctx.meta.getTransactionMetrics()).documentsWritten.used;
     });
     expect(fields.changed).toBeGreaterThan(1);
     expect(cost).toMatchObject({ projectedWrites: written, newVenueBytes: 0 });
+  });
+
+  it("counts the release stamp when an editor owns every fact, and nothing on a repeat", async () => {
+    const t = newConvexTest();
+    const placeId = await known(t, "a");
+    await t.mutation(internal.placeProvenance.propose, {
+      placeId,
+      source: "editor",
+      observedAt: 1,
+      groups: [
+        { field: "identity", name: "Chosen" },
+        { field: "point", lat: 38.7, lng: -9.1 },
+        { field: "type", kind: "food" },
+      ],
+    });
+    const first = await preview(t, [cafe("a")]);
+    expect(first.fields).toMatchObject({ locked: 3, changed: 0 });
+    expect(first.cost.projectedWrites).toBe(1);
+    await t.run((ctx) => acceptRelease(ctx, "overture", "a", NOW));
+    const again = await preview(t, [cafe("a")]);
+    expect(again.cost.projectedWrites).toBe(0);
   });
 
   it("counts a field an editor locked as protected", async () => {

@@ -1,6 +1,6 @@
 import { getDocumentSize } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
-import { isOutdated } from "./catalogRelease";
+import { isOutdated, refToStamp } from "./catalogRelease";
 import { previewGroups } from "./fieldProvenanceWrite";
 import {
   createBlock,
@@ -80,6 +80,8 @@ async function previewPlace(
     return;
   }
   counts.venues.existing++;
+  if (await refToStamp(ctx, provider, place.ref, observedAt))
+    counts.cost.projectedWrites++;
   const outcomes = await previewGroups(ctx, match.place, {
     source: provider,
     observedAt,
@@ -129,6 +131,6 @@ function previewNew(
   const groups = openPlaceGroups(place);
   const refs = place.foursquareRef === undefined ? 1 : 2;
   const rows = 1 + refs + groups.length;
-  counts.cost.projectedWrites += rows;
+  counts.cost.projectedWrites += rows + 1;
   counts.cost.newVenueBytes += 2 * getDocumentSize(place) + rows * ROW_BYTES;
 }

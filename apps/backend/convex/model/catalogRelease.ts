@@ -48,13 +48,22 @@ export async function isOutdated(
   return false;
 }
 
+export async function refToStamp(
+  ctx: QueryCtx,
+  provider: Provider,
+  ref: string,
+  observedAt: number,
+): Promise<Doc<"placeProviderRefs"> | undefined> {
+  const [row] = await refRows(ctx, provider, ref);
+  return row && newestRelease([row]) < observedAt ? row : undefined;
+}
+
 export async function acceptRelease(
   ctx: MutationCtx,
   provider: Provider,
   ref: string,
   observedAt: number,
 ): Promise<void> {
-  const [row] = await refRows(ctx, provider, ref);
-  if (row && (row.newestRelease ?? -Infinity) < observedAt)
-    await ctx.db.patch(row._id, { newestRelease: observedAt });
+  const row = await refToStamp(ctx, provider, ref, observedAt);
+  if (row) await ctx.db.patch(row._id, { newestRelease: observedAt });
 }

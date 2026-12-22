@@ -2327,10 +2327,10 @@ Nothing was imported into a shared deployment, and this is not a statement about
 | New, under 0.8 confidence                              | 2,900                   |
 | New, closed or without a locality                      | 3                       |
 | Records that share a source record with an earlier one | 115                     |
-| Documents and bytes the preview read                   | 10,000 and 2.3 MB       |
-| Largest batch                                          | 1,240 documents, 277 KB |
+| Documents and bytes the preview read                   | 10,500 and 2.4 MB       |
+| Largest batch                                          | 1,302 documents, 291 KB |
 
-Projected, not measured: 19,125 writes and about 4 MB of documents before indexes, if every new record
+Projected, not measured: 22,220 writes and about 4 MB of documents before indexes, if every new record
 became a venue.
 
 ### Phase 3: ingestion, provider matching and enrichment
@@ -2687,7 +2687,7 @@ needed, because the tool runs the backend's own normalization code.
    - `fields.locked` are groups an editor protected. `fields.stale` means a newer release was already
      imported.
    - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
-     counts every `needsMatching` record as a new venue. It counts an open conflict again when nothing
+     counts every `needsMatching` record as a new venue, and the release stamp on each reference. It counts an open conflict again when nothing
      about it changed, and leaves out indexes and expiration history. `cost.newVenueBytes`
      estimates the storage those new venues would add. It leaves out updates to venues we already hold.
 
