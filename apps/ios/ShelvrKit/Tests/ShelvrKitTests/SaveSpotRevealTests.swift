@@ -330,3 +330,17 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   let processing = try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":1,"status":"processing","cities":["Miami"]}"#.utf8))
   #expect(SaveSpotReveal.reveal(save: processing, loaded: true, waited: 26, readyFor: 0, names: .failed([]), latched: nil) == .map)
 }
+
+@Test func unmappedPlaceExplanationsUseOnlyTheMatchingNameAndKnownReasons() throws {
+  let data = Data(#"""
+    {"version":"1","ready":true,"places":[],"unplaced":[
+      {"name":"A","reason":"notFound"},{"name":"B","reason":"farAway"},
+      {"name":"C","reason":"noAnswer"},{"name":"D","reason":"noLookup"},
+      {"name":"E","reason":"future"}]}
+    """#.utf8)
+  let result = try JSONDecoder().decode(SavePlaces.self, from: data)
+  #expect(["A", "B", "C", "D", "E", "F"].map { result.explanation(for: $0) } ==
+    ["spots.noMatch", "spots.tooFar", "spots.mapsUnavailable", "spots.lookupSkipped", "spots.notOnMap", "spots.notOnMap"])
+  let legacy = try JSONDecoder().decode(SavePlaces.self, from: Data(#"{"version":"1","ready":true,"places":[]}"#.utf8))
+  #expect(legacy.explanation(for: "A") == "spots.notOnMap")
+}

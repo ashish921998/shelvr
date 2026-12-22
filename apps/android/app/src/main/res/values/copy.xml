@@ -1246,6 +1246,10 @@
     <string name="spots_fixPlaces" formatted="false">Wrong or missing a place?</string>
     <string name="spots_addMissing" formatted="false">Missing a place?</string>
     <string name="spots_cityNotSet" formatted="false">City not set</string>
+    <string name="spots_noMatch" formatted="false">No match found</string>
+    <string name="spots_tooFar" formatted="false">Match too far away</string>
+    <string name="spots_mapsUnavailable" formatted="false">Maps unavailable</string>
+    <string name="spots_lookupSkipped" formatted="false">Lookup skipped</string>
     <string name="spots_notOnMap" formatted="false">Not on the map yet</string>
     <string name="spots_placesFailed" formatted="false">Couldn’t load every place</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">

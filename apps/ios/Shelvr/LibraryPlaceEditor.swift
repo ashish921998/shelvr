@@ -28,7 +28,9 @@ struct LibraryPlaceEditor: View {
               VStack(alignment: .leading) {
                 Text(place.name)
                 if let city = place.city { Text(city).font(.caption) }
-                if unmapped[index] { Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted) }
+                if unmapped[index] {
+                  Text(copy(original.explanation(for: place.name))).font(.caption).foregroundStyle(palette.muted)
+                }
                 HStack {
                   Button(copy("placeCorrection.replace")) {
                     replacing = index
@@ -85,10 +87,13 @@ struct LibraryPlaceEditor: View {
             message = copy(value == nil ? "common.unavailable" : "placeCorrection.wait")
             return
           }
+          if let original {
+            if value.version == original.version { self.original = value }
+            continue
+          }
           original = value
           places = value.places
           city = places.first?.city ?? ""
-          return
         }
       } catch { if !Task.isCancelled { message = copy("errors.retrySoon") } }
     }

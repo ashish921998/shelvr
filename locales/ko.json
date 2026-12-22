@@ -1210,6 +1210,10 @@
   "spots.fixPlaces": "장소가 틀리거나 빠졌나요?",
   "spots.addMissing": "빠진 장소가 있나요?",
   "spots.cityNotSet": "도시 미설정",
+  "spots.noMatch": "일치하는 장소 없음",
+  "spots.tooFar": "검색 결과가 너무 멀어요",
+  "spots.mapsUnavailable": "지도 사용 불가",
+  "spots.lookupSkipped": "검색 건너뜀",
   "spots.notOnMap": "아직 지도에 없음",
   "spots.placesFailed": "일부 장소를 불러오지 못했어요",
   "spots.unmapped": {

@@ -15,6 +15,22 @@ public struct SavePlaces: Decodable, Sendable {
   public let version: String
   public let ready: Bool
   public let places: [EditablePlace]
+  private let unplaced: [LookupFailure]?
+
+  private struct LookupFailure: Decodable, Sendable {
+    let name: String
+    let reason: String
+  }
+
+  public func explanation(for name: String) -> String {
+    switch unplaced?.first(where: { $0.name == name })?.reason {
+    case "notFound": "spots.noMatch"
+    case "farAway": "spots.tooFar"
+    case "noAnswer": "spots.mapsUnavailable"
+    case "noLookup": "spots.lookupSkipped"
+    default: "spots.notOnMap"
+    }
+  }
 }
 
 public struct PlaceMatches: Decodable, Sendable {
