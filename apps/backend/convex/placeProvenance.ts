@@ -1,5 +1,7 @@
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
+import { cursorArgs, paging } from "./model/countScan";
 import {
   expireDueFields,
   leaseDueRefreshes,
@@ -8,7 +10,9 @@ import {
 } from "./model/fieldProvenanceWrite";
 import { PLACE_FIELD_KEYS } from "./model/fieldProvenance";
 import { cuisineValidator, placeKindValidator } from "./model/itemFields";
+import { logEvent } from "./model/log";
 import { provenanceSourceValidator } from "./model/placeRefFields";
+import { backfillReleaseTimes } from "./model/placeReleaseBackfill";
 
 const groupValidator = v.object({
   field: v.string(),
@@ -54,9 +58,7 @@ const proposeArgs = {
   expiresAt: v.optional(v.number()),
   sourceUrl: v.optional(v.string()),
   confidence: v.optional(v.number()),
-  authority: v.optional(
-    v.object({ state: v.union(v.literal("active"), v.literal("retired")) }),
-  ),
+  ref: v.optional(v.string()),
   groups: v.array(groupValidator),
 };
 
@@ -73,7 +75,7 @@ export const propose = internalMutation({
       ...(args.expiresAt !== undefined ? { expiresAt: args.expiresAt } : {}),
       ...(args.sourceUrl !== undefined ? { sourceUrl: args.sourceUrl } : {}),
       ...(args.confidence !== undefined ? { confidence: args.confidence } : {}),
-      ...(args.authority ? { authority: args.authority } : {}),
+      ...(args.ref !== undefined ? { ref: args.ref } : {}),
       groups: args.groups.map(groupInput),
     });
   },
@@ -103,6 +105,32 @@ export const expireDue = internalMutation({
   }),
   handler: async (ctx, args) =>
     await expireDueFields(ctx, args.now, args.cursor, args.limit ?? 50),
+});
+
+export const backfillReleases = internalMutation({
+  args: cursorArgs,
+  returns: v.null(),
+  handler: async (ctx, { cursor, pageSize }) => {
+    const { page, isDone, continueCursor } = await ctx.db
+      .query("places")
+      .paginate(paging(cursor, pageSize));
+    const counts = { references: 0, facts: 0, proposals: 0 };
+    for (const place of page)
+      if (place.mergedInto === undefined)
+        await backfillReleaseTimes(ctx, place._id, counts);
+    logEvent("info", "place_releases_backfilled", {
+      ...counts,
+      done: isDone,
+      ...(isDone ? {} : { cursor: continueCursor }),
+    });
+    if (!isDone)
+      await ctx.scheduler.runAfter(
+        0,
+        internal.placeProvenance.backfillReleases,
+        { cursor: continueCursor, pageSize },
+      );
+    return null;
+  },
 });
 
 function groupInput(
