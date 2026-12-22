@@ -64,7 +64,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 ## Pro / subscriptions (RevenueCat sandbox)
 
-- Shelvr Pro gates saves past the 10 free ones, Plan a date, Plan a trip, editing or removing a save's places, starting a shared list, making a vote link, photo saves, and iPhone Search (Spotlight) indexing. For free accounts, a gated action opens the paywall. Plans start from **Go out** ("Plan a date" or "Plan a trip"), from a city page, from "Make a plan" on a save, and from "Plan a date or trip" on a Calendar day.
+- Shelvr Pro gates saves past the 10 free ones, Plan a date, Plan a trip, editing or removing a save's places, starting a shared list, making a vote link, photo saves, and iPhone Search (Spotlight) indexing. For free accounts, a gated action opens the paywall. Plans start from **Go out** ("Plan a date" or "Plan a trip"), from a city page, and from "Plan a date or trip" on a save or a Calendar day.
 - Plans: **Annual** (labelled Yearly on the paywall; 7-day trial, then the yearly price) and **Weekly** (no trial). Both auto-renew until canceled.
 - Lapsed subscribers are on the free plan: their existing saves stay open, and saves made while they had Pro do not count toward the 10.
 - Present paywall from any gated action or Profile → View Pro plans.

@@ -200,7 +200,7 @@ struct LibraryItemView: View {
       HStack(spacing: 12) {
         if let plan {
           NavigationLink(value: plan) {
-            Label(copy("plan.make"), systemImage: "point.3.connected.trianglepath.dotted").frame(maxWidth: .infinity)
+            Label(copy("calendar.planDateOrTrip"), systemImage: "signpost.right.and.left.fill").frame(maxWidth: .infinity)
           }.inkButton(palette)
         } else if let url {
           Link(destination: url) {
