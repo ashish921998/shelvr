@@ -2706,7 +2706,8 @@ needed, because the tool runs the backend's own normalization code.
      imported.
    - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
      counts every `needsMatching` record as a new venue, and the release stamp on each reference. It counts an open conflict again when nothing
-     about it changed, and leaves out indexes and expiration history. `cost.newVenueBytes`
+     about it changed, and leaves out indexes, expiration history and the new time on a fact that an open
+     conflict protects. `cost.newVenueBytes`
      estimates the storage those new venues would add. It leaves out updates to venues we already hold.
 
 The batches are separate queries, so a write between two of them can appear in one and not another.
@@ -2781,7 +2782,12 @@ and `proposedObservedAt` on open Overture proposals. Production held no Overture
    only for production. Each page of 25
    venues logs `place_releases_backfilled` with the `references`, `facts` and `proposals` it changed,
    `done` and, until done, `cursor`. A page is one transaction, so a restart is safe.
-4. Run it again. Every count is zero.
+4. The command returns after the first page and the rest run on their own. Wait for the log line with
+   `done: true` before the next step, and before any preview or import with a `release`.
+5. Run it again and wait for `done: true`. Every count is zero.
+6. Import the newest release first. Inside the 60 days the backfill cannot tell which release Phase 3A
+   read, so an older one sent first would replace its facts.
 
 Do not run it after sending Overture facts by hand with a clock time: it cannot tell them from Phase 3A
-rows, and would date them 60 days back.
+rows, and would date them 60 days back. An import that ran in the first second after midnight UTC looks
+like a release of that day. Its venues refuse any older release, and accept that day's or a newer one.
