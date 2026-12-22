@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
-import { acceptRelease } from "./model/catalogRelease";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { openPlaceGroups } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
+import { acceptRelease } from "./model/providerRefs";
 import {
   type PreviewCounts,
   previewReport,

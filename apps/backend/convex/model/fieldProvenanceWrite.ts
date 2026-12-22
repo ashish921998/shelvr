@@ -14,12 +14,12 @@ import {
   type FieldValue,
   PLACE_FIELD_KEYS,
 } from "./fieldProvenance";
-import { isReleaseTime, newestRelease } from "./catalogRelease";
+import { isReleaseTime } from "./catalogRelease";
 import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
 import type { ProvenanceSource } from "./placeRefFields";
-import { matchId, placeRefs } from "./providerRefs";
+import { matchId, newestRelease, placeRefs } from "./providerRefs";
 import { validPoint } from "./tripPlace";
 
 const SOURCE_URL_LIMIT = 500;

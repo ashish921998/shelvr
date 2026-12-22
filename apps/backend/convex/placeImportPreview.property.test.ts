@@ -2,11 +2,11 @@ import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { acceptRelease } from "./model/catalogRelease";
 import { auditProvenance } from "./model/fieldProvenance";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { type OpenPlace, openPlaceGroups } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
+import { acceptRelease } from "./model/providerRefs";
 import {
   cafe,
   everything,

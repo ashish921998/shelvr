@@ -558,3 +558,27 @@ export async function requireProviderRef(
     throw new Error("Conflicting catalog place identifiers");
   return outcome.refId;
 }
+
+export function newestRelease(refs: readonly Ref[]): number {
+  return Math.max(...refs.map((row) => row.newestRelease ?? -Infinity));
+}
+
+export async function refToStamp(
+  ctx: QueryCtx,
+  provider: Provider,
+  ref: string,
+  observedAt: number,
+): Promise<Ref | undefined> {
+  const [row] = await refRows(ctx, provider, ref);
+  return row && newestRelease([row]) < observedAt ? row : undefined;
+}
+
+export async function acceptRelease(
+  ctx: MutationCtx,
+  provider: Provider,
+  ref: string,
+  observedAt: number,
+): Promise<void> {
+  const row = await refToStamp(ctx, provider, ref, observedAt);
+  if (row) await ctx.db.patch(row._id, { newestRelease: observedAt });
+}

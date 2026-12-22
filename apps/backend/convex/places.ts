@@ -27,6 +27,7 @@ import {
 import { PLACE_FEATURES, placeKinds } from "./model/placeKinds";
 import { PROVIDERS, type Provider } from "./model/placeRefFields";
 import {
+  acceptRelease,
   applyRefPlan,
   MAX_REFS_PER_PROVIDER,
   type ImportRecord,
@@ -43,7 +44,7 @@ import {
   targetPlaces,
   setProviderRef,
 } from "./model/providerRefs";
-import { acceptRelease, isOutdated } from "./model/catalogRelease";
+import { isOutdated } from "./model/catalogRelease";
 import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
 import { releaseTime } from "./model/openRelease";
 import { distanceKm } from "./model/trip";

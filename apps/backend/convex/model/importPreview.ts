@@ -1,6 +1,6 @@
 import { getDocumentSize } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
-import { isOutdated, refToStamp } from "./catalogRelease";
+import { isOutdated } from "./catalogRelease";
 import { previewGroups } from "./fieldProvenanceWrite";
 import {
   createBlock,
@@ -10,7 +10,12 @@ import {
 } from "./openPlaces";
 import type { OpenProvider } from "./openRelease";
 import { type PreviewCounts, zeroPreview } from "./previewCounts";
-import { type IdMatch, matchedPlaces, matchId } from "./providerRefs";
+import {
+  type IdMatch,
+  matchedPlaces,
+  matchId,
+  refToStamp,
+} from "./providerRefs";
 
 const ROW_BYTES = 150;
 

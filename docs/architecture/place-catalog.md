@@ -2294,7 +2294,8 @@ so the last one sent wins. A repeat fills a fact again after the source that rep
 review if an editor closed the last one. The rule is about venues we hold: an older
 release can still add a venue whose id no venue has.
 
-- The accepted release is `placeProviderRefs.newestRelease` on the Overture reference. It lives on the
+- The accepted release is `placeProviderRefs.newestRelease` on the Overture reference, written only by
+  `acceptRelease` (`model/providerRefs.ts`). It lives on the
   reference because a merge moves the reference, and because it stays when an editor owns every fact.
   Retired references count.
 - A record that ends as a conflict does not advance it.
