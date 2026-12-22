@@ -564,6 +564,53 @@ describe("place provenance", () => {
     },
   );
 
+  it("does not give an editor's undated text the deadline of their earlier text", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "editor",
+      "hours",
+      { summary: "Holiday" },
+      { expiresAt: 50 },
+    );
+    await propose(
+      t,
+      placeId,
+      "editor",
+      "hours",
+      { summary: "9-5 always" },
+      { observedAt: 11 },
+    );
+    await t.mutation(internal.placeProvenance.expireDue, {
+      now: 60,
+      cursor: null,
+    });
+    expect(await sources(t, placeId)).toMatchObject([
+      { source: "editor", summary: "9-5 always", locked: true },
+    ]);
+  });
+
+  it("records a deadline for a stored value sent again at the same time", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const dated = { observedAt: 12, expiresAt: 50 };
+    await propose(t, placeId, "overture", "type", { kind: "coffee" });
+    await propose(t, placeId, "overture", "type", { cuisine: "pasta" }, dated);
+    await propose(t, placeId, "overture", "type", { kind: "coffee" }, dated);
+    expect(
+      await propose(t, placeId, "overture", "type", { kind: "coffee" }, dated),
+    ).toEqual(["unchanged"]);
+    await t.mutation(internal.placeProvenance.expireDue, {
+      now: 60,
+      cursor: null,
+    });
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place?.kind).toBeUndefined();
+    expect(place?.cuisine).toBeUndefined();
+  });
+
   it("keeps an editor's cleared value locked after the rest of its group expires", async () => {
     const t = newConvexTest();
     const placeId = await venue(t);

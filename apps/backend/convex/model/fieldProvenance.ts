@@ -313,7 +313,8 @@ export function nextExpiry(
     return {
       expiresAt: blank
         ? before
-        : (observation.expiresAt ?? (sameSource ? before : undefined)),
+        : (observation.expiresAt ??
+          (sameSource && observation.source !== "editor" ? before : undefined)),
     };
   }
   const proposal = acceptedValues(observation, plan.keys);
@@ -339,7 +340,12 @@ export function nextExpiry(
   ].filter((at) => at !== undefined);
   return deadlines.length === 0
     ? {}
-    : { expiresAt: Math.min(...deadlines), expiringKeys: [...left, ...dated] };
+    : {
+        expiresAt: Math.min(...deadlines),
+        expiringKeys: plan.keys.filter(
+          (key) => left.includes(key) || dated.includes(key),
+        ),
+      };
 }
 
 function unattributed(
@@ -456,7 +462,15 @@ function applyDecision(
     return { kind: "refuse", reason: "clear_required" };
   if (
     Object.keys(patch).length === 0 &&
-    metadataMatches(existing, observation, summary, draft, locked, confidence)
+    metadataMatches(
+      existing,
+      observation,
+      stored,
+      summary,
+      draft,
+      locked,
+      confidence,
+    )
   ) {
     return { kind: "unchanged" };
   }
@@ -473,17 +487,20 @@ function applyDecision(
 function metadataMatches(
   existing: ProvenanceView | null,
   observation: FieldObservation,
+  stored: Record<string, FieldValue | undefined>,
   summary: string,
   draft: string[] | undefined,
   locked: true | undefined,
   confidence: number | undefined,
 ): boolean {
   if (existing === null) return false;
+  const expiry = nextExpiry(existing, observation, stored);
   return (
     existing.source === observation.source &&
     existing.observedAt === observation.observedAt &&
     (existing.refreshAt ?? null) === (observation.refreshAt ?? null) &&
-    (existing.expiresAt ?? null) === (observation.expiresAt ?? null) &&
+    (existing.expiresAt ?? null) === (expiry.expiresAt ?? null) &&
+    sameValue(existing.expiringKeys ?? [], expiry.expiringKeys ?? []) &&
     (existing.sourceUrl ?? null) === (observation.sourceUrl ?? null) &&
     (existing.confidence ?? null) === (confidence ?? null) &&
     sameValue(existing.draft ?? [], draft ?? []) &&

@@ -23,6 +23,7 @@ const write = fc.record({
     },
     { requiredKeys: [] },
   ),
+  wait: fc.integer({ min: 0, max: 1 }),
   expiresIn: fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined }),
 });
 const step = fc.oneof(
@@ -68,9 +69,10 @@ describe("place field expiry", () => {
               )
             )?.source;
           const deadlines = new Map<string, number>();
-          let now = 0;
+          let now = 1;
+          let locked = false;
           for (const next of [...steps, { kind: "expire" as const }]) {
-            now += next.kind === "expire" ? 4 : 1;
+            now += next.kind === "expire" ? 4 : next.wait;
             if (next.kind === "write") {
               const refresh =
                 next.source !== "editor" && (await owner()) === next.source;
@@ -86,7 +88,9 @@ describe("place field expiry", () => {
                   groups: [{ field: "type", ...next.values }],
                 },
               );
-              if (outcome !== "apply") continue;
+              if (outcome !== "apply" && outcome !== "unchanged") continue;
+              if (outcome === "apply" && next.source === "editor")
+                locked = true;
               for (const key of Object.keys(next.values)) {
                 if (next.expiresIn !== undefined)
                   deadlines.set(key, now + next.expiresIn);
@@ -100,6 +104,7 @@ describe("place field expiry", () => {
               cursor: null,
             });
             const after = await read();
+            if (locked) expect(await owner()).toBe("editor");
             for (const key of KEYS) {
               const deadline = deadlines.get(key);
               if (deadline === undefined) expect(after[key]).toBe(before[key]);
