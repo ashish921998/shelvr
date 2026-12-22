@@ -136,6 +136,83 @@ func titlesADinnerByWhatComesAfter(category: String?, name: String, title: Strin
   #expect(suggestedFirst.firstSpot == nil)
 }
 
+private func savedDate(kind: String? = "classic", reversed: Bool = false) throws -> SavedDatePlan {
+  let stops = [#"{"name":"Lucy's","lat":25.77,"lng":-80.2,"itemId":"i1","slot":"first"}"#,
+    #"{"name":"Private Client","lat":25.771,"lng":-80.2,"area":"Wynwood","slot":"second"}"#]
+  let kind = kind.map { #","kind":"\#($0)""# } ?? ""
+  let json = #"{"_id":"p","city":"Miami","date":"2026-12-26","time":{"minute":1140},"stops":[\#((reversed ? stops.reversed() : stops).joined(separator: ","))]\#(kind)}"#
+  return try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+}
+
+private func shown(_ date: CityDate, _ evening: Evening? = nil, reversed: Bool = false) throws -> [EveningStop] {
+  let evening = try #require(evening ?? date.evenings.first)
+  return try #require(date.stops(evening, reversed: reversed))
+}
+
+@Test func anEditOpensWithBothSavedStopsWhateverTheNewPlanSuggests() throws {
+  let saved = try savedDate()
+  let fetched = [
+    try plan(kind: "classic", [stop("first", "Lucy's"), stop("second", "Chapman & Kirby", source: "suggested", lat: 25.772)]),
+    try plan(kind: "classic", [stop("second", "Sunset Rooftop Lounge", source: "suggested", lat: 25.773), stop("first", "Lucy's"),
+      stop("second", "Private Client", source: "suggested", lat: 25.771)]),
+    try plan(kind: "classic", []),
+  ]
+  for date in fetched {
+    let held = try #require(date.holding(saved))
+    #expect(try shown(held).map(\.name) == ["Lucy's", "Private Client"])
+    #expect([saved].plan(holding: try shown(held), at: 19 * 60)?.id == "p")
+    #expect(held.kind == "classic")
+    #expect(Set(held.stops.map(\.name)).count == held.stops.count)
+  }
+}
+
+@Test func anEditedStopSwapsForTheNewSuggestionsAndComesBack() throws {
+  let fetched = try plan(kind: "classic", [stop("first", "Lucy's"), stop("second", "Chapman & Kirby", source: "suggested", lat: 25.772),
+    stop("first", "Mandolin", lat: 25.7705)])
+  let saved = try savedDate()
+  let held = try #require(fetched.holding(saved))
+  let evening = try #require(held.evenings.first)
+  let second = try #require(held.swap(evening, first: false, tried: []))
+  #expect(try shown(held, second).map(\.name) == ["Lucy's", "Chapman & Kirby"])
+  let tried = held.nextRound([], from: evening.second, to: second.second)
+  #expect(held.swap(second, first: false, tried: tried) == evening)
+  #expect(try shown(held, held.swap(evening, first: true, tried: [])).map(\.name) == ["Mandolin", "Private Client"])
+}
+
+@Test func anEditKeepsASavedOrderThatStartsWithTheSecondStop() throws {
+  let saved = try savedDate(reversed: true)
+  let fetched = try plan(kind: "classic", [stop("first", "Lucy's"), stop("second", "Elsewhere", lat: 25.772)])
+  let held = try #require(fetched.holding(saved))
+  #expect(saved.startsWithSecond)
+  #expect(try shown(held, reversed: saved.startsWithSecond).map(\.name) == ["Private Client", "Lucy's"])
+  #expect(saved.firstSpot == nil)
+  #expect(try !savedDate().startsWithSecond)
+}
+
+@Test func anEditKeepsItsKindAndTakesNoStopsFromAnother() throws {
+  let coffee = try plan(kind: "lowkey", [stop("first", "Panther", lat: 25.7705), stop("second", "Bayfront", lat: 25.772)])
+  let saved = try savedDate()
+  let held = try #require(coffee.holding(saved))
+  #expect(held.kind == "classic")
+  #expect(held.stops.map(\.name) == ["Lucy's", "Private Client"])
+  #expect(try coffee.holding(try savedDate(kind: nil))?.kind == "lowkey")
+}
+
+@Test func anEditedSharedListPlaceKeepsItsListSourceSoItsPartnerCanSwap() throws {
+  let json = #"{"_id":"p","city":"Miami","date":"2026-12-26","listId":"l","kind":"classic","stops":[{"name":"Lucy's","lat":25.77,"lng":-80.2},{"name":"Private Client","lat":25.771,"lng":-80.2}]}"#
+  let saved = try JSONDecoder().decode(SavedDatePlan.self, from: Data(json.utf8))
+  let fetched = try plan(kind: "classic", [stop("second", "Chapman & Kirby", source: "suggested", lat: 25.772), stop("first", "Lucy's", source: "list")])
+  let held = try #require(fetched.holding(saved))
+  let evening = try #require(held.evenings.first)
+  let next = try #require(held.swap(evening, first: false, tried: []))
+  #expect(try shown(held, next).map(\.source) == ["list", "suggested"])
+}
+
+@Test func onlyATwoStopDateIsHeld() throws {
+  let one = SavedDatePlan(_id: "q", city: "Miami", date: "2026-12-26", stops: [.init(name: "S", lat: 1, lng: 2, area: nil)])
+  #expect(try plan(kind: "classic", []).holding(one) == nil)
+}
+
 @Test func anEveningReversesOnlyWhereTheOtherOrderStillMakesSense() throws {
   let evening = Evening(first: 0, second: 1)
   let drinks = try plan(kind: "classic", [stop("first", "Sanguich", category: "Restaurant"), stop("second", "Bar Nancy", category: "Nightlife")])
