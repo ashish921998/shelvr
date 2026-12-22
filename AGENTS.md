@@ -45,6 +45,7 @@ marketing only: no accounts, no product features.
 ## Privacy rules
 
 - Check a person's AI permission before sending their content to an outside AI or lookup service.
+- A default setting is not consent. Never describe it as something the person agreed to.
 - Never act for, or write data to, an account that is being deleted.
 - Shared and public pages never reveal a person's private saves, photos, notes or map pins beyond
   what they chose to share.
@@ -59,6 +60,8 @@ marketing only: no accounts, no product features.
   to CI.
 - Fix a lint or complexity failure instead of disabling the rule.
 - Do not add code comments, unless they explain an outside constraint we cannot change.
+- New visible copy ships in every language the apps support.
+- Read growing tables through an index, never by filtering a full scan.
 - Never edit generated files by hand. Run their generator.
 - Read `apps/ios/DESIGN.md` before iOS UI work, and the docs under `docs/architecture` for the area
   you are changing. Use the `write-swift` skill for Swift.
