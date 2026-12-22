@@ -11,8 +11,6 @@ Shelvr is a save-for-later app. People save links, images and notes, most often 
 and use the places in them to plan dates and trips. The phone apps are the product. The website is
 for marketing: no accounts, only public share pages and free tools.
 
-`GLOSSARY.md` has the words to use in copy and docs.
-
 ## Stack
 
 - iOS: SwiftUI, with logic in a Swift package that tests run without a simulator.
