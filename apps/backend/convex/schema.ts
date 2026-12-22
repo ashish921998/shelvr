@@ -271,7 +271,7 @@ export default defineSchema({
   })
     .index("by_status_and_created_at", ["status", "createdAt"])
     .index("by_provider_and_ref_and_status", ["provider", "ref", "status"])
-    .index("by_place_field_and_status", ["placeId", "field", "status"]),
+    .index("by_place_and_field_and_status", ["placeId", "field", "status"]),
 
   placeRemovals: defineTable({
     userId: v.string(),

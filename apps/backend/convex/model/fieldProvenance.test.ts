@@ -75,12 +75,23 @@ describe("decide", () => {
   it("lets an official source replace open data and not the reverse", () => {
     expect(
       decide(
-        observation("official", "address", { address: "1 Rua" }),
+        observation("official", "address", {
+          city: "Lisbon",
+          address: "1 Rua",
+        }),
         owned("overture"),
         { ...base, address: "Old" },
         false,
       ),
     ).toMatchObject({ kind: "apply", patch: { address: "1 Rua" } });
+    expect(
+      decide(
+        observation("official", "address", { postalCode: "1100" }),
+        owned("overture"),
+        { ...base, address: "Old" },
+        false,
+      ),
+    ).toMatchObject({ kind: "refuse", reason: "partial_group" });
     const weaker = decide(
       observation("overture", "address", { address: "2 Rua" }),
       owned("official"),

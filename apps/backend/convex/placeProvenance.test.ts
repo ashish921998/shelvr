@@ -325,6 +325,110 @@ describe("place provenance", () => {
     ).toEqual(["unchanged"]);
   });
 
+  it.each(["hours", "contact", "booking", "text:en"])(
+    "keeps a stored %s summary when a source sends none",
+    async (field) => {
+      for (const source of ["overture", "foursquare", "official"] as const)
+        for (const blank of [{}, { summary: " " }]) {
+          const t = newConvexTest();
+          const placeId = await venue(t);
+          await propose(t, placeId, "overture", field, { summary: "Kept" });
+          await propose(t, placeId, source, field, blank, {
+            observedAt: 11,
+            refreshAt: 99,
+          });
+          expect(await sources(t, placeId)).toMatchObject([
+            {
+              source: "overture",
+              summary: "Kept",
+              ...(source === "overture" ? { refreshAt: 99 } : {}),
+            },
+          ]);
+          expect(
+            await t.run((ctx) => ctx.db.query("placeMatchReviews").collect()),
+          ).toEqual([]);
+        }
+    },
+  );
+
+  it("keeps an expiry when another source or a partial refresh adds a field", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "foursquare",
+      "address",
+      { city: "Lisbon", address: "1 Rua" },
+      { expiresAt: 50 },
+    );
+    expect(
+      await propose(t, placeId, "official", "address", { postalCode: "1100" }),
+    ).toEqual(["refuse_partial_group"]);
+    await propose(
+      t,
+      placeId,
+      "foursquare",
+      "address",
+      { postalCode: "1100" },
+      { observedAt: 11, expiresAt: 90 },
+    );
+    expect(await sources(t, placeId)).toMatchObject([
+      { source: "foursquare", expiresAt: 50 },
+    ]);
+    await t.mutation(internal.placeProvenance.expireDue, {
+      now: 60,
+      cursor: null,
+    });
+    expect((await t.run((ctx) => ctx.db.get(placeId)))?.address).toBe(
+      undefined,
+    );
+  });
+
+  it("applies and locks an editor's partial edit and keeps the source's expiry", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "overture",
+      "type",
+      { kind: "coffee" },
+      { expiresAt: 50 },
+    );
+    await t.mutation(internal.places.curate, {
+      id: placeId,
+      cuisine: "pasta",
+    });
+    expect(await t.run((ctx) => ctx.db.get(placeId))).toMatchObject({
+      kind: "coffee",
+      cuisine: "pasta",
+    });
+    expect(await sources(t, placeId)).toMatchObject([
+      { source: "editor", locked: true, expiresAt: 50 },
+    ]);
+  });
+
+  it("does not rewrite provenance when a catalog import repeats", async () => {
+    const t = newConvexTest();
+    const cafe = {
+      overtureId: "overture-a",
+      name: "Cafe",
+      city: "Lisbon",
+      lat: 38.72,
+      lng: -9.14,
+      kind: "coffee" as const,
+    };
+    const rows = () =>
+      t.run((ctx) => ctx.db.query("placeFieldSources").collect());
+    await t.mutation(internal.places.storeCatalog, { places: [cafe] });
+    const before = await rows();
+    expect(before).toHaveLength(4);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await t.mutation(internal.places.storeCatalog, { places: [cafe] });
+    expect(await rows()).toEqual(before);
+  });
+
   it("does not claim or expire a legacy value the source never supplied", async () => {
     const t = newConvexTest();
     const placeId = await venue(t);

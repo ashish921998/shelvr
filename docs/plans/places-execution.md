@@ -180,6 +180,11 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   `value_conflict` and does not change the venue. A later disagreement from the
   same source updates that open conflict in place. Other automated writes to the group are refused
   until an editor decides.
+  An update that supplies nothing never replaces a stored summary or takes the group. An automated
+  source that outranks the stored one must supply every filled field of the group, or it is
+  refused. An editor may change one field. A partial write keeps the earlier `expiresAt`, so the
+  old values still expire on time; when they do, the whole group is cleared, an editor's field and
+  lock included.
   An AI draft is stored on the provenance row and does not change `places`.
 - **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
   cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
@@ -193,10 +198,11 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   Overture refresh can update those groups. `places.store`, `addByName` and
   `placesImport.importGoogleMapsList` still create a live row from Apple, and a later Apple
   observation cannot replace a stored group. Promoting a catalog row to live no longer copies
-  Apple's name, city or point over the catalog facts. `places.curate` is an editor write and
+  Apple's name, city, point or category over the catalog facts. A repeated catalog import writes
+  only the groups whose values changed. `places.curate` is an editor write and
   locks the groups it sets.
 - **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
-  `sourceUrl`, `currentValue` and `proposedValue`, and `by_place_field_and_status`. Existing
+  `sourceUrl`, `currentValue` and `proposedValue`, and `by_place_and_field_and_status`. Existing
   provider reviews are unchanged. An editor write resolves open value conflicts for that group.
 - **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows and leases exactly those rows
   for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the

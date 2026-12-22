@@ -417,6 +417,21 @@ async function reconcileVerifiedPair(
   return "existing";
 }
 
+function catalogGroups({
+  name,
+  lat,
+  lng,
+  city,
+  kind,
+}: Pick<Doc<"places">, "name" | "lat" | "lng" | "city" | "kind">) {
+  return [
+    { field: "identity", values: { name } },
+    { field: "point", values: { lat, lng } },
+    { field: "address", values: { city } },
+    { field: "type", values: { kind } },
+  ];
+}
+
 async function insertCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
@@ -453,12 +468,7 @@ async function insertCatalogPlace(
       source: "overture",
       observedAt: created.addedAt,
       authority: { state: "active" },
-      groups: [
-        { field: "identity", values: { name } },
-        { field: "point", values: { lat, lng } },
-        { field: "address", values: { city } },
-        { field: "type", values: { kind } },
-      ],
+      groups: catalogGroups(place),
     });
   return "added";
 }
@@ -469,7 +479,7 @@ async function refreshCatalogPlace(
   place: CatalogImport,
   record: ImportRecord,
 ): Promise<Stored> {
-  const { overtureId, appleId, name, city, lat, lng, kind } = place;
+  const { overtureId, appleId } = place;
   const plans: RefPlan[] = [];
   for (const [provider, ref] of [
     ["overture", overtureId],
@@ -495,18 +505,18 @@ async function refreshCatalogPlace(
   const fresh = await ctx.db.get(row._id);
   const current =
     fresh !== null && (await isCurrent(ctx, fresh, "overture", overtureId));
-  if (fresh && current && fresh.status === "catalog")
+  if (fresh && current && fresh.status === "catalog") {
+    const saved = catalogGroups(fresh);
     await proposeGroups(ctx, fresh, {
       source: "overture",
       observedAt: Date.now(),
       authority: { state: "active" },
-      groups: [
-        { field: "identity", values: { name } },
-        { field: "address", values: { city } },
-        { field: "point", values: { lat, lng } },
-        { field: "type", values: { kind } },
-      ],
+      groups: catalogGroups(place).filter(
+        ({ values }, index) =>
+          JSON.stringify(values) !== JSON.stringify(saved[index]?.values),
+      ),
     });
+  }
   return "existing";
 }
 
@@ -563,8 +573,6 @@ export const storeCatalog = internalMutation({
 async function appendSource(
   ctx: MutationCtx,
   row: Doc<"places">,
-  place: StoredPlace,
-  city: string,
   url: string | undefined,
 ) {
   const sources = row.sources ?? [];
@@ -573,25 +581,6 @@ async function appendSource(
       ? [...sources, { url }]
       : undefined;
   if (row.status === "catalog") {
-    await proposeGroups(ctx, row, {
-      source: "apple",
-      observedAt: Date.now(),
-      authority: { state: "active" },
-      groups: [
-        { field: "identity", values: { name: place.name } },
-        { field: "point", values: { lat: place.lat, lng: place.lng } },
-        { field: "address", values: { city } },
-        {
-          field: "type",
-          values: {
-            ...(place.category ? { category: place.category } : {}),
-            ...(placeKinds(place.category, [], row.cuisine).length
-              ? { kind: null }
-              : {}),
-          },
-        },
-      ],
-    });
     const fresh = await ctx.db.get(row._id);
     if (!fresh) return;
     await ctx.db.patch(fresh._id, {
@@ -663,7 +652,7 @@ async function storePlace(
     record,
   });
   if (outcome.kind === "conflict") return "conflict";
-  await appendSource(ctx, row, place, city, url);
+  await appendSource(ctx, row, url);
   return "existing";
 }
 

@@ -117,6 +117,7 @@ export type FieldObservation = {
 
 export type RefuseReason =
   | "unknown_field"
+  | "partial_group"
   | "retired_reference"
   | "provider_policy"
   | "pending_conflict"
@@ -266,6 +267,26 @@ function acceptedValues(
   return values;
 }
 
+function suppliedSummary(observation: FieldObservation): string | undefined {
+  if (observation.summary === undefined) return undefined;
+  const summary = clip(observation.summary);
+  return summary.trim() === "" && observation.source !== "editor"
+    ? undefined
+    : summary;
+}
+
+export function coversStored(
+  observation: FieldObservation,
+  stored: Record<string, FieldValue | undefined>,
+): boolean {
+  const group = fieldsFor(observation.field) ?? [];
+  if (group.length === 0) return suppliedSummary(observation) !== undefined;
+  const proposal = acceptedValues(observation, group);
+  return group.every(
+    (key) => stored[key] === undefined || proposal[key] !== undefined,
+  );
+}
+
 function unattributed(
   existing: ProvenanceView | null,
   source: ProvenanceSource,
@@ -291,7 +312,10 @@ function isConflict(
   if (existing === null || existing.source === observation.source) return false;
   if (rank(existing.source) !== rank(observation.source)) return false;
   if (group.length === 0)
-    return (existing.summary ?? "") !== clip(observation.summary ?? "");
+    return (
+      (suppliedSummary(observation) ?? existing.summary ?? "") !==
+      (existing.summary ?? "")
+    );
   return Object.entries(proposal).some(([key, value]) => {
     if (value === null) return stored[key] !== undefined;
     return !sameValue(stored[key], value);
@@ -305,7 +329,10 @@ function draftDecision(
   const draft = (observation.draft ?? [])
     .slice(0, 20)
     .map((word) => word.slice(0, 120));
-  const summary = clip(observation.summary ?? draft.join("|"));
+  const supplied = suppliedSummary(observation);
+  if (draft.length === 0 && supplied === undefined)
+    return { kind: "unchanged" };
+  const summary = supplied ?? clip(draft.join("|"));
   if (
     existing?.source === "ai_draft" &&
     existing.observedAt === observation.observedAt &&
@@ -325,13 +352,10 @@ function applyDecision(
   stored: Record<string, FieldValue | undefined>,
   proposal: Record<string, FieldValue | null>,
 ): DecideResult {
-  if (
-    existing === null &&
+  const blank =
     Object.keys(proposal).length === 0 &&
-    observation.summary === undefined &&
-    (observation.draft?.length ?? 0) === 0
-  )
-    return { kind: "unchanged" };
+    (group.length > 0 || suppliedSummary(observation) === undefined);
+  if (existing === null && blank) return { kind: "unchanged" };
   const patch: Record<string, FieldValue | null> = {};
   let requiredClear = false;
   for (const [key, value] of Object.entries(proposal)) {
@@ -348,12 +372,18 @@ function applyDecision(
   if (
     existing !== null &&
     existing.source !== observation.source &&
-    (rank(existing.source) === rank(observation.source) ||
-      (group.length > 0 && Object.keys(proposal).length === 0))
+    (rank(existing.source) === rank(observation.source) || blank)
   )
     return { kind: "unchanged" };
+  if (
+    existing !== null &&
+    existing.source !== observation.source &&
+    observation.source !== "editor" &&
+    !coversStored(observation, stored)
+  )
+    return { kind: "refuse", reason: "partial_group" };
   const locked = observation.source === "editor" ? (true as const) : undefined;
-  const summary = resultingSummary(observation, group, stored, patch);
+  const summary = resultingSummary(observation, existing, group, stored, patch);
   const draft = observation.source === "editor" ? undefined : existing?.draft;
   const confidence =
     observation.source === "community" ? observation.confidence : undefined;
@@ -399,11 +429,13 @@ function metadataMatches(
 
 function resultingSummary(
   observation: FieldObservation,
+  existing: ProvenanceView | null,
   group: readonly string[],
   stored: Record<string, FieldValue | undefined>,
   patch: Record<string, FieldValue | null>,
 ): string {
-  if (group.length === 0) return clip(observation.summary ?? "");
+  if (group.length === 0)
+    return suppliedSummary(observation) ?? existing?.summary ?? "";
   const merged: Record<string, FieldValue | undefined> = {};
   for (const key of group) {
     const value = Object.hasOwn(patch, key) ? patch[key] : stored[key];

@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import {
   acceptsValue,
+  coversStored,
   decide,
   expirationPlan,
   outcomeName,
@@ -159,7 +160,7 @@ async function proposeOne(
       await resolveConflicts(ctx, open, request.observedAt);
     return { outcome: outcomeName(result), place: null };
   }
-  await writeProvenance(ctx, place._id, existingRow, observation, result);
+  await writeProvenance(ctx, place, existingRow, observation, result);
   const updated =
     result.kind === "apply" ? await patchPlace(ctx, place, result.patch) : null;
   if (request.source === "editor")
@@ -204,9 +205,16 @@ function observationFor(
   };
 }
 
+function earliest(
+  a: number | undefined,
+  b: number | undefined,
+): number | undefined {
+  return a === undefined || b === undefined ? (a ?? b) : Math.min(a, b);
+}
+
 async function writeProvenance(
   ctx: MutationCtx,
-  placeId: Id<"places">,
+  place: Doc<"places">,
   existing: Doc<"placeFieldSources"> | null,
   observation: FieldObservation,
   result: Extract<DecideResult, { kind: "apply" | "draft" }>,
@@ -214,8 +222,9 @@ async function writeProvenance(
   const sameSource = existing?.source === observation.source;
   const refreshAt =
     observation.refreshAt ?? (sameSource ? existing?.refreshAt : undefined);
-  const expiresAt =
-    observation.expiresAt ?? (sameSource ? existing?.expiresAt : undefined);
+  const expiresAt = coversStored(observation, storedValues(place))
+    ? (observation.expiresAt ?? (sameSource ? existing?.expiresAt : undefined))
+    : earliest(existing?.expiresAt, observation.expiresAt);
   const sourceUrl =
     observation.sourceUrl ?? (sameSource ? existing?.sourceUrl : undefined);
   const confidence =
@@ -246,7 +255,7 @@ async function writeProvenance(
     return;
   }
   await ctx.db.insert("placeFieldSources", {
-    placeId,
+    placeId: place._id,
     field: observation.field,
     ...fields,
   });
@@ -354,7 +363,7 @@ async function openValueConflicts(
 ): Promise<Doc<"placeMatchReviews">[]> {
   const rows = await ctx.db
     .query("placeMatchReviews")
-    .withIndex("by_place_field_and_status", (q) =>
+    .withIndex("by_place_and_field_and_status", (q) =>
       q.eq("placeId", placeId).eq("field", field).eq("status", "open"),
     )
     .take(OPEN_CONFLICTS);
