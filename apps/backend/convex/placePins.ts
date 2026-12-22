@@ -164,7 +164,7 @@ async function wantedPlaces(
   return wanted;
 }
 
-/** Mirrors trips.ts: the city narrows a bare name, unless the name already says it. */
+/** Like lookupQuery in model/trip.ts: the city narrows a bare name, unless the name already says it. */
 function lookupQuery(name: string, city: string | undefined): string {
   if (
     city &&

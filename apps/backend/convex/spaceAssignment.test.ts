@@ -151,6 +151,17 @@ describe("auto-file spaces", () => {
     expect(space?.autoFile).toBe(true);
   });
 
+  it("leaves auto-file off for a new space that is not dynamic", async () => {
+    const t = await entitledUser();
+    const id = await t.mutation(api.spaces.createSpace, {
+      name: "Recipes",
+      autoFile: true,
+    });
+    const space = await t.run((ctx) => ctx.db.get(id));
+    expect(space).toMatchObject({ autoFile: false });
+    expect(space?.autoFileSince).toBeUndefined();
+  });
+
   it("does nothing while dynamic is off, even with auto-file set", async () => {
     const t = await entitledUser();
     const space = await t.mutation(api.spaces.createSpace, {
