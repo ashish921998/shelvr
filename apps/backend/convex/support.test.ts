@@ -44,9 +44,6 @@ describe("Shelvr help", () => {
       en["tripSetup.startDate"],
       en["tripPlanner.addDay"],
       en["tripPlanner.removeLastDay"],
-      en["datePlan.inviteDate"],
-      en["datePlan.inviteTitle"],
-      en["datePlan.send"],
     ]) {
       expect(SUPPORT_GUIDE).toContain(label);
     }
@@ -55,6 +52,9 @@ describe("Shelvr help", () => {
     expect(SUPPORT_GUIDE).toContain("In Library, tap the folded map");
     expect(SUPPORT_GUIDE).toContain('signpost on the right opens "Go out"');
     expect(SUPPORT_GUIDE).toContain("Go out below the walking figure");
+    expect(SUPPORT_GUIDE).toContain(
+      `"${en["datePlan.inviteDate"]}" opens "${en["datePlan.inviteTitle"]}" with the message. Tap "${en["datePlan.send"]}" there to share it.`,
+    );
   });
 
   it("answers using only the guide, recent chat and current question", async () => {
