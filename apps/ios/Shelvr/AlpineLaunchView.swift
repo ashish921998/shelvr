@@ -2,6 +2,9 @@ import ShelvrKit
 import SwiftUI
 
 struct AlpineLaunchView: View {
+  let signInHeight: CGFloat
+  let wordmark: CGRect?
+  let revealSignIn: () -> Void
   let finish: () -> Void
   @Environment(\.colorScheme) private var scheme
   @Environment(\.palette) private var palette
@@ -18,8 +21,48 @@ struct AlpineLaunchView: View {
       if let art = artwork {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduced)) { timer in
           let time = reduced ? 3.5 : max(0, timer.date.timeIntervalSince(start))
+          let handoff = !reduced && signInHeight > 0
+          let settle = handoff ? art.smooth((time - 2.8) / 0.66) : 0
+          let progress = art.smooth((time - 1.35) / 1.06)
+          let destination = handoff ? wordmark : nil
           Canvas { context, size in
-            art.draw(context: &context, size: size, time: time, season: season, reduced: reduced)
+            let height = size.height + (signInHeight - size.height) * settle
+            art.draw(context: context, size: size, time: time, season: season, reduced: reduced,
+              height: height, settle: settle, progress: progress, drawsName: destination == nil)
+            if handoff && time > 2.64 {
+              let band = signInHeight * (1 - SignInLandscape.fadeStart)
+              let bottom = height + band * (1 - art.smooth((time - 2.64) / 0.16))
+              context.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
+                Gradient(colors: [palette.background.opacity(0), palette.background]),
+                startPoint: CGPoint(x: 0, y: bottom - band),
+                endPoint: CGPoint(x: 0, y: bottom)))
+            }
+          }
+          .overlay {
+            if let destination, destination.width > 0 {
+              GeometryReader { screen in
+                let scale = min(screen.size.width / 852, screen.size.height / 1846)
+                let startY = screen.size.height / 2 + (502 - 23 * progress - 923) * scale
+                let startWidth = (410 + 215 * progress) * scale
+                let width = startWidth + (destination.width - startWidth) * settle
+                let reveal = art.smooth((time - 3.06) / 0.4)
+                BrandLockup.wordmark
+                  .fixedSize()
+                  .foregroundStyle(palette.foreground)
+                  .scaleEffect(width / destination.width)
+                  .overlay(alignment: .leading) {
+                    BrandIcon()
+                      .scaleEffect(reveal, anchor: .trailing)
+                      .opacity(reveal)
+                      .alignmentGuide(.leading) { $0.width + BrandLockup.spacing }
+                      .offset(x: (destination.width - width) / 2)
+                  }
+                  .position(
+                    x: screen.size.width / 2 + (destination.midX - screen.size.width / 2) * settle,
+                    y: startY + (destination.midY - startY) * settle)
+                  .opacity(art.smooth((progress - 0.58) / 0.36))
+              }
+            }
           }
           .background {
             art.map.resizable()
@@ -31,6 +74,9 @@ struct AlpineLaunchView: View {
                   .padding(.bottom, 38)
               }
               .opacity(1 - art.smooth((time - 1.65) / 0.4))
+          }
+          .onChange(of: destination != nil && time >= 3.29) { _, ready in
+            if ready { revealSignIn() }
           }
         }
         .ignoresSafeArea()
@@ -79,21 +125,26 @@ private struct AlpineArt {
   }
 
   func draw(
-    context: inout GraphicsContext, size: CGSize, time: Double, season: LaunchSeason, reduced: Bool
+    context: GraphicsContext, size: CGSize, time: Double, season: LaunchSeason, reduced: Bool,
+    height: CGFloat, settle: Double, progress: Double, drawsName: Bool
   ) {
+    var context = context
     let scale = min(size.width / 852, size.height / 1846)
-    context.translateBy(x: (size.width - 852 * scale) / 2, y: (size.height - 1846 * scale) / 2)
-    context.scaleBy(x: scale, y: scale)
-    let progress = smooth((time - 1.35) / 1.06)
+    let targetScale = max(size.width / 852, height / 1846) / Self.ticketZoom
+    let zoom = scale + (targetScale - scale) * settle
+    context.translateBy(x: (size.width - 852 * zoom) / 2, y: (height - 1846 * zoom) / 2)
+    context.scaleBy(x: zoom, y: zoom)
     if progress < 1 {
       route(context, time: time, progress: progress)
       name(context, y: 854, width: 600, opacity: 1 - smooth(progress / 0.17))
       picnic(context, time: time, progress: progress)
     }
-    ticket(context, time: time, progress: progress, season: season, reduced: reduced)
-    name(
-      context, y: 502 - 23 * progress, width: 410 + 215 * progress,
-      opacity: smooth((progress - 0.58) / 0.36))
+    ticket(context, time: time, progress: progress, season: season, reduced: reduced, settle: settle)
+    if drawsName {
+      name(
+        context, y: 502 - 23 * progress, width: 410 + 215 * progress,
+        opacity: smooth((progress - 0.58) / 0.36) * (1 - smooth(settle * 2)))
+    }
   }
 
   func smooth(_ value: Double) -> Double {
@@ -171,9 +222,11 @@ private struct AlpineArt {
     pen.draw(landscape, in: CGRect(x: photo.minX, y: photo.maxY - height, width: photo.width, height: height))
   }
 
+  private static let ticketZoom = 1.012
+
   private func ticket(
     _ context: GraphicsContext, time: Double, progress p: Double, season: LaunchSeason,
-    reduced: Bool
+    reduced: Bool, settle: Double
   ) {
     var pen = context
     pen.translateBy(x: 300 + 126 * p, y: 459 + 464 * p)
@@ -189,12 +242,13 @@ private struct AlpineArt {
     }
     pen.clip(to: Path(CGRect(x: -w, y: -h, width: 2 * w, height: 2 * h)))
     paper(shape, in: &pen, color: dark ? .brown : .white)
-    let zoom = 408.0 / 852 + (1.012 - 408.0 / 852) * p
-    pen.translateBy(x: -426 * zoom, y: -488 + (488 - 923 * 1.012) * p)
+    let zoom = 408.0 / 852 + (Self.ticketZoom - 408.0 / 852) * p
+    pen.translateBy(x: -426 * zoom, y: -488 + (488 - 923 * Self.ticketZoom) * p)
     pen.scaleBy(x: zoom, y: zoom)
     let bounds = CGRect(x: 0, y: 0, width: 852, height: 1846)
     pen.clip(to: Path(bounds))
     pen.draw(landscape, in: bounds)
+    pen.opacity *= 1 - settle
     if !reduced { atmosphere(&pen, time: time, season: season) }
   }
 }

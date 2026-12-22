@@ -2,6 +2,22 @@ import AuthenticationServices
 import ShelvrKit
 import SwiftUI
 
+extension EnvironmentValues {
+  @Entry var waitingForLaunch = false
+}
+
+struct SignInLaunchTarget: PreferenceKey {
+  var landscape: Anchor<CGRect>?
+  var wordmark: Anchor<CGRect>?
+  static let defaultValue = Self()
+
+  static func reduce(value: inout Self, nextValue: () -> Self) {
+    let next = nextValue()
+    value.landscape = next.landscape ?? value.landscape
+    value.wordmark = next.wordmark ?? value.wordmark
+  }
+}
+
 struct SignInView: View {
   var back: (() -> Void)? = nil
   var welcome: WelcomeHandoff.Purpose? = nil
@@ -10,6 +26,8 @@ struct SignInView: View {
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.accessibilityReduceMotion) private var reduced
+  @Environment(\.waitingForLaunch) private var waitingForLaunch
   @Environment(\.palette) private var palette
   @State private var nonce = AppleNonce()
   @State private var busy = false
@@ -26,37 +44,61 @@ struct SignInView: View {
 
   var body: some View {
     GeometryReader { proxy in
+      let showsLandscape = !type.isAccessibilitySize && proxy.size.height > 540
+      let extendsToTop = showsLandscape && back == nil
+      let waiting = extendsToTop && waitingForLaunch && !reduced
       ScrollView {
-        VStack(spacing: 16) {
-          if !type.isAccessibilitySize {
-            LisbonSignInHero(palette: palette)
-              .frame(height: max(145, min(345, proxy.size.height - 375)))
+        VStack(spacing: 24) {
+          if showsLandscape {
+            SignInLandscape()
+              .anchorPreference(key: SignInLaunchTarget.self, value: .bounds) {
+                SignInLaunchTarget(landscape: extendsToTop ? $0 : nil)
+              }
+              .frame(minHeight: 180, maxHeight: 560)
+              .padding(.horizontal, -ShelvrStyle.Space.focus)
+          } else {
+            Spacer(minLength: ShelvrStyle.Space.focus)
           }
-          VStack(spacing: 6) {
-            BrandLockup(palette: palette).padding(.bottom, 8)
-            Text(copy("opener.tagline")).displayFont(.title)
-            Text(copy("account.signInTitle"))
-              .font(.body).foregroundStyle(palette.muted)
-          }.multilineTextAlignment(.center)
-          providerButtons(palette)
-          if back == nil { WelcomeInviteOffer(palette: palette) }
-          Text(consent).font(.caption)
-            .foregroundStyle(palette.muted).multilineTextAlignment(.center).tint(palette.foreground)
-        }.padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: .infinity, minHeight: proxy.size.height)
-      }
-      .overlay(alignment: .topLeading) {
-        if let back {
-          Button(action: back) {
-            Image(systemName: "chevron.left").font(.system(size: 20))
-              .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
-          }.accessibilityLabel(copy("common.back")).padding(.leading, 8)
+          VStack(spacing: 12) {
+            BrandLockup(palette: palette)
+            VStack(spacing: ShelvrStyle.Space.focus) {
+              Text(copy("account.signInTitle"))
+                .font(.body).foregroundStyle(palette.muted)
+                .frame(maxWidth: 310)
+                .multilineTextAlignment(.center)
+                .signInEntrance(waiting, step: 0)
+              providerButtons(palette, waiting: waiting)
+                .frame(maxWidth: 400)
+              if back == nil {
+                WelcomeInviteOffer(palette: palette)
+                  .signInEntrance(waiting, step: 3)
+              }
+              Text(consent).font(.footnote)
+                .foregroundStyle(palette.muted).multilineTextAlignment(.center).tint(palette.foreground)
+                .signInEntrance(waiting, step: 0)
+            }
+          }
+          .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.horizontal, ShelvrStyle.Space.focus).padding(.bottom, ShelvrStyle.Space.inset)
+        .frame(maxWidth: .infinity, minHeight: proxy.size.height + (extendsToTop ? proxy.safeAreaInsets.top : 0))
       }
-    }.background(palette.background.ignoresSafeArea()).foregroundStyle(palette.foreground).disabled(busy)
+      .scrollBounceBehavior(.basedOnSize)
+      .ignoresSafeArea(edges: extendsToTop ? .top : [])
+    }
+    .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) {
+      if let back {
+        Button(action: back) {
+          Image(systemName: "chevron.left").font(.system(size: 20))
+            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+        }.accessibilityLabel(copy("common.back")).padding(.leading, 8)
+      }
+    }
+    .background(palette.background.ignoresSafeArea()).foregroundStyle(palette.foreground).disabled(busy)
   }
 
-  private func providerButtons(_ palette: HomeChromePalette) -> some View {
-    VStack(spacing: 16) {
+  private func providerButtons(_ palette: HomeChromePalette, waiting: Bool) -> some View {
+    VStack(spacing: 12) {
       SignInWithAppleButton(.continue) { request in
         AppleAuthorization.configure(request, nonce: beginApple())
       } onCompletion: { result in
@@ -67,22 +109,27 @@ struct SignInView: View {
       .frame(height: 52).clipShape(Capsule())
       .disabled(retryAfter != nil || appleInFlight)
       .opacity(retryAfter != nil ? 0.5 : 1)
-      if let problem, !busy { problemCard(problem, palette) }
+      .signInEntrance(waiting, step: 1)
       Button {
         signIn(provider: "google") { try await googleSignIn() }
       } label: {
-        Text(copy("account.google")).font(.headline.bold())
+        Text(copy("account.google"))
+          .font(.system(.title3, design: .default, weight: .medium))
+          .fontDesign(nil)
           .frame(maxWidth: .infinity, minHeight: 52)
           .background(palette.surface, in: Capsule()).overlay { Capsule().strokeBorder(palette.border) }
       }
       .buttonStyle(.plain)
+      .signInEntrance(waiting, step: 2)
       #if DEBUG
         Button(action: anonymousSignIn) {
           Text(copy("account.anonymous")).font(.subheadline)
             .foregroundStyle(palette.muted).frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
         }.buttonStyle(.plain)
+          .signInEntrance(waiting, step: 3)
       #endif
       if busy { ProgressView() }
+      if let problem, !busy { problemMessage(problem) }
     }
     .task(id: retryAfter) {
       guard let retryAfter else { return }
@@ -92,24 +139,20 @@ struct SignInView: View {
     }
   }
 
-  private func problemCard(_ problem: SignInProblem, _ palette: HomeChromePalette) -> some View {
-    VStack(spacing: 12) {
-      Label(copy(problem.messageKey), systemImage: "exclamationmark.circle")
+  private func problemMessage(_ problem: SignInProblem) -> some View {
+    VStack(spacing: 0) {
+      Text(copy(problem.messageKey))
         .font(.subheadline)
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
       Button(action: retry) {
-        Text(copy("common.tryAgain")).font(.headline)
-          .frame(maxWidth: .infinity, minHeight: 44)
-          .background(palette.foreground.opacity(0.08), in: Capsule())
+        Text(copy("common.tryAgain")).font(.subheadline.bold())
+          .foregroundStyle(palette.primaryText)
+          .frame(minHeight: ShelvrStyle.hitTarget)
+          .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
       .disabled(retryWaits(problem))
       .opacity(retryWaits(problem) ? 0.5 : 1)
     }
-    .padding(16)
-    .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.card))
-    .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card).strokeBorder(palette.border) }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("sign-in-problem")
   }
@@ -119,7 +162,7 @@ struct SignInView: View {
     var text = AttributedString(copy("legal.consent", ["terms": terms, "privacy": privacy]))
     for (marker, key, url) in [
       (terms, "legal.termsShort", "https://tryshelvr.app/terms"),
-      (privacy, "legal.privacyShort", "https://tryshelvr.app/privacy"),
+      (privacy, "legal.privacy", "https://tryshelvr.app/privacy"),
     ] {
       guard let range = text.range(of: marker) else { continue }
       var link = AttributedString(copy(key))
@@ -264,6 +307,30 @@ struct SignInView: View {
       return nil
     }
     return try .oauthCode(provider: "google", callback: callback, start: start)
+  }
+}
+
+private extension View {
+  func signInEntrance(_ waiting: Bool, step: Int) -> some View {
+    modifier(SignInEntrance(progress: waiting ? 0 : 1))
+      .animation(.easeOut(duration: 0.34).delay(Double(step) * 0.09), value: waiting)
+  }
+}
+
+private struct SignInEntrance: ViewModifier, Animatable {
+  var progress: CGFloat
+
+  var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  func body(content: Content) -> some View {
+    content
+      .offset(y: ShelvrStyle.Space.focus * (1 - progress))
+      .opacity(progress)
+      .allowsHitTesting(progress > 0)
+      .accessibilityHidden(progress == 0)
   }
 }
 

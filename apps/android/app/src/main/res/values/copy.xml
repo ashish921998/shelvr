@@ -273,13 +273,13 @@
     <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
     <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>
     <string name="account_signingIn" formatted="false">Signing in</string>
-    <string name="account_signInTitle" formatted="false">Sign in to keep your saves safe on every device</string>
+    <string name="account_signInTitle" formatted="false">Sign in to keep your places and trips in sync.</string>
     <string name="account_signInNotFinished" formatted="false">Sign-in didn\'t finish. Try again.</string>
-    <string name="account_appleUnavailable" formatted="false">Sign in with Apple isn\'t available on this iPhone right now. Check that you\'re signed in to your Apple Account in Settings, or continue with Google.</string>
+    <string name="account_appleUnavailable" formatted="false">Apple sign-in is unavailable. Check your Apple Account in Settings.</string>
     <string name="account_appleFailed" formatted="false">Apple couldn\'t finish signing you in. Try again, or continue with Google.</string>
     <string name="account_apple" formatted="false">Continue with Apple</string>
     <string name="account_google" formatted="false">Continue with Google</string>
-    <string name="account_anonymous" formatted="false">Continue without account</string>
+    <string name="account_anonymous" formatted="false">Continue without an account</string>
     <string name="addSheet_title" formatted="false">Add spots</string>
     <string name="addSheet_pasteLink" formatted="false">Paste a link</string>
     <string name="addSheet_pasteLinkHint" formatted="false">A reel, TikTok or web page</string>

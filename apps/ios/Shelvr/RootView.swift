@@ -12,6 +12,7 @@ struct RootView: View {
   @State private var invites = InviteEntry()
   @State private var pendingLink: AppLink?
   @State private var launching = true
+  @State private var revealingSignIn = false
 
   var body: some View {
     VStack(spacing: 0) {
@@ -26,10 +27,28 @@ struct RootView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .environment(invites)
+    .environment(\.waitingForLaunch, launching && !revealingSignIn)
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(palette.background)
-    .overlay { if launching { AlpineLaunchView { withAnimation { launching = false } } } }
+    .overlayPreferenceValue(SignInLaunchTarget.self) { target in
+      if launching {
+        GeometryReader { screen in
+          let wordmark = target.wordmark.map { screen[$0] }
+          AlpineLaunchView(
+            signInHeight: target.landscape.map { screen[$0].height } ?? 0,
+            wordmark: wordmark,
+            revealSignIn: { revealingSignIn = true }
+          ) { withAnimation { launching = false } }
+          .mask(alignment: .top) {
+            Rectangle().frame(height: revealingSignIn ? wordmark?.maxY : nil)
+          }
+        }
+        .ignoresSafeArea()
+        .compositingGroup()
+        .allowsHitTesting(!revealingSignIn)
+      }
+    }
     .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
     .foregroundStyle(palette.foreground)
     .fontDesign(.rounded)
