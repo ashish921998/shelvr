@@ -181,26 +181,24 @@ function serve(s: Scenario) {
       };
     },
   );
-  streamObject.mockImplementation(
-    (call: { prompt: string }) => (
-      call.prompt.startsWith("This is a short video saved")
-        ? stream(s.spokenNamesAt, s.spokenPlaces, s.speechMs, {
-            places: s.spokenPlaces,
-            cities: ["Lisbon"],
-          })
-        : stream(s.captionNamesAt, s.captionPlaces, s.classifyMs, {
-            title: "Lisbon eats",
-            description: "Places to eat in Lisbon.",
-            tags: ["food"],
-            spaceNames: [],
-            intents: [],
-            cities: s.captionPlaces.length ? ["Lisbon"] : [],
-            places: s.captionPlaces,
-            placesVideo: s.placesVideo,
-            cookingVideo: false,
-            recipe: null,
-          })
-    ),
+  streamObject.mockImplementation((call: { prompt: string }) =>
+    call.prompt.startsWith("This is a short video saved")
+      ? stream(s.spokenNamesAt, s.spokenPlaces, s.speechMs, {
+          places: s.spokenPlaces,
+          cities: ["Lisbon"],
+        })
+      : stream(s.captionNamesAt, s.captionPlaces, s.classifyMs, {
+          title: "Lisbon eats",
+          description: "Places to eat in Lisbon.",
+          tags: ["food"],
+          spaceNames: [],
+          intents: [],
+          cities: s.captionPlaces.length ? ["Lisbon"] : [],
+          places: s.captionPlaces,
+          placesVideo: s.placesVideo,
+          cookingVideo: false,
+          recipe: null,
+        }),
   );
   safeFetch.mockImplementation(async () => {
     await wait(s.posterMs);
@@ -870,4 +868,36 @@ it.each([
     stepFailed: true,
   });
   expect(item?.places ?? []).toEqual([]);
+});
+
+it("rechecks consent when quota is granted before sending the video URL", async () => {
+  const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
+  const limit = rateLimiter.limit.bind(rateLimiter);
+  let declined = false;
+  const spy = vi
+    .spyOn(rateLimiter, "limit")
+    .mockImplementation(async (...args) => {
+      const result = await limit(...args);
+      if (args[1] === "videoTranscriptGlobal") {
+        await t.run(async (ctx) => {
+          const item = await ctx.db.get(itemId);
+          await setTestConsent(ctx, item!.userId, "declined");
+        });
+        declined = true;
+      }
+      return result;
+    });
+  try {
+    await drive(
+      t.action(internal.ai.processItem, {
+        itemId,
+        runId: "run",
+        previewShare: true,
+      }),
+    );
+    expect(declined).toBe(true);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  } finally {
+    spy.mockRestore();
+  }
 });

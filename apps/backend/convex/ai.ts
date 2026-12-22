@@ -1177,6 +1177,8 @@ async function readTranscript(
     video.log("rate_limited");
     return undefined;
   }
+  if (!(await stillAllowed(ctx, aiAllowed, item)) || video.cancel?.aborted)
+    return undefined;
   const transcript = await fetchVideoTranscript(
     video.site,
     video.url,
