@@ -2706,8 +2706,8 @@ needed, because the tool runs the backend's own normalization code.
      imported.
    - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
      counts every `needsMatching` record as a new venue, and the release stamp on each reference. It counts an open conflict again when nothing
-     about it changed, and leaves out indexes, expiration history and the new time on a fact that an open
-     conflict protects. `cost.newVenueBytes`
+     about it changed, and leaves out indexes, expiration history, the new time on a fact that an open
+     conflict protects, and the reference for a Foursquare id that is new to a venue we hold. `cost.newVenueBytes`
      estimates the storage those new venues would add. It leaves out updates to venues we already hold.
 
 The batches are separate queries, so a write between two of them can appear in one and not another.
@@ -2790,4 +2790,5 @@ and `proposedObservedAt` on open Overture proposals. Production held no Overture
 
 Do not run it after sending Overture facts by hand with a clock time: it cannot tell them from Phase 3A
 rows, and would date them 60 days back. An import that ran in the first second after midnight UTC looks
-like a release of that day. Its venues refuse any older release, and accept that day's or a newer one.
+like a release of that day. Its venues refuse any release dated before that stored time, even one from
+the same day, and accept any from then on.
