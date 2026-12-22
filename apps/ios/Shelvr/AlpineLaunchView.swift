@@ -12,37 +12,40 @@ struct AlpineLaunchView: View {
   @State private var unavailable = false
 
   var body: some View {
-    Group {
+    ZStack {
+      Color(.background).ignoresSafeArea()
       if let art = artwork {
         TimelineView(.animation(minimumInterval: 1 / 60, paused: reduced)) { timer in
           let time = reduced ? 3.5 : max(0, timer.date.timeIntervalSince(start))
           Canvas { context, size in
             art.draw(context: &context, size: size, time: time, season: season, reduced: reduced)
           }
-          .overlay(alignment: .bottom) {
-            if time < 1.65 {
-              Text(verbatim: "© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-                .padding(.bottom, 38)
-            }
+          .background {
+            art.map.resizable()
+              .overlay(alignment: .bottom) {
+                Text(verbatim: "© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles")
+                  .font(.system(size: 11)).foregroundStyle(.secondary)
+                  .padding(.bottom, 38)
+              }
+              .opacity(1 - art.smooth((time - 1.65) / 0.4))
           }
         }
         .ignoresSafeArea()
-        .contentShape(Rectangle())
-        .onTapGesture(perform: finish)
         .task(id: reduced) {
           do {
             try await Task.sleep(for: .seconds(reduced ? 0.4 : 3.5))
             finish()
           } catch {}
         }
-        .accessibilityHidden(true)
       } else if unavailable {
         LaunchView(finish: finish)
       } else {
-        Color(.background).overlay { Image(.launchWordmark) }.ignoresSafeArea().accessibilityHidden(true)
+        Image(.launchWordmark)
       }
     }
+    .contentShape(Rectangle())
+    .onTapGesture(perform: finish)
+    .accessibilityHidden(true)
     .task(id: scheme) {
       let art = await AlpineArt.load(dark: scheme == .dark)
       guard !Task.isCancelled else { return }
@@ -75,7 +78,6 @@ private struct AlpineArt {
   func draw(
     context: inout GraphicsContext, size: CGSize, time: Double, season: LaunchSeason, reduced: Bool
   ) {
-    context.draw(map, in: CGRect(origin: .zero, size: size))
     let scale = min(size.width / 852, size.height / 1846)
     context.translateBy(x: (size.width - 852 * scale) / 2, y: (size.height - 1846 * scale) / 2)
     context.scaleBy(x: scale, y: scale)
