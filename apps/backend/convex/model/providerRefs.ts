@@ -201,7 +201,7 @@ export function activeRef(place: Place, refs: Ref[], provider: Provider) {
   return mirror === undefined || retired ? [] : [mirror];
 }
 
-export async function isCurrent(
+async function isCurrent(
   ctx: QueryCtx,
   place: Place,
   provider: Provider,
@@ -230,6 +230,11 @@ export async function matchId(
   return { kind: current ? "current" : "retired", place: own.place };
 }
 
+export function matchedPlaces(match: IdMatch): Id<"places">[] {
+  if (match.kind === "free") return [];
+  return match.kind === "conflict" ? match.review.placeIds : [match.place._id];
+}
+
 export type ImportId = { provider: Provider; ref: string };
 
 export type ImportTarget =
@@ -238,17 +243,26 @@ export type ImportTarget =
   | { kind: "pair"; places: [Place, Place] }
   | { kind: "conflict"; reviews: ReviewDraft[] };
 
-export async function resolveImport(
+export type Match = ImportId & IdMatch;
+
+export async function matchIds(
   ctx: QueryCtx,
   ids: ImportId[],
-  record: ImportRecord,
-): Promise<ImportTarget> {
-  const matches: (ImportId & IdMatch)[] = [];
+  record?: ImportRecord,
+): Promise<Match[]> {
+  const matches: Match[] = [];
   for (const id of ids)
     matches.push({
       ...id,
       ...(await matchId(ctx, id.provider, id.ref, record)),
     });
+  return matches;
+}
+
+export function importTarget(
+  matches: Match[],
+  record?: ImportRecord,
+): ImportTarget {
   const reviews = matches.flatMap((match) =>
     match.kind === "conflict" ? [match.review] : [],
   );
@@ -341,11 +355,12 @@ export type RefRequest = {
   ref: string;
   mode: RefMode;
   matchedBy: Ref["matchedBy"];
+  release?: number;
   record?: ImportRecord;
 };
 
 type Write =
-  | { kind: "insert"; ref: string; state: Ref["state"] }
+  | { kind: "insert"; ref: string; state: Ref["state"]; newestRelease?: number }
   | { kind: "patch"; id: Id<"placeProviderRefs">; fields: Partial<Ref> };
 
 export type RefPlan =
@@ -422,12 +437,17 @@ export async function planProviderRef(
     });
 
   const writes: Write[] = [];
-  if (existing === undefined) writes.push({ kind: "insert", ref, state });
-  else if (existing.state !== state || existing.placeId !== place._id)
+  const newer =
+    request.release !== undefined &&
+    newestRelease(existing ? [existing] : []) < request.release;
+  const stamp = newer ? { newestRelease: request.release } : {};
+  if (existing === undefined)
+    writes.push({ kind: "insert", ref, state, ...stamp });
+  else if (newer || existing.state !== state || existing.placeId !== place._id)
     writes.push({
       kind: "patch",
       id: existing._id,
-      fields: { state, placeId: place._id },
+      fields: { state, placeId: place._id, ...stamp },
     });
   if (state === "active") {
     for (const row of refs)
@@ -502,6 +522,7 @@ export async function applyRefPlan(
       state: write.state,
       matchedBy,
       matchedAt,
+      newestRelease: write.newestRelease,
     });
     if (write.ref === ref) refId = id;
   }
@@ -533,4 +554,18 @@ export async function requireProviderRef(
   if (outcome.kind === "conflict")
     throw new Error("Conflicting catalog place identifiers");
   return outcome.refId;
+}
+
+export function newestRelease(refs: readonly Ref[]): number {
+  return Math.max(...refs.map((row) => row.newestRelease ?? -Infinity));
+}
+
+export async function refToStamp(
+  ctx: QueryCtx,
+  provider: Provider,
+  ref: string,
+  observedAt: number,
+): Promise<Ref | undefined> {
+  const [row] = await refRows(ctx, provider, ref);
+  return row && newestRelease([row]) < observedAt ? row : undefined;
 }

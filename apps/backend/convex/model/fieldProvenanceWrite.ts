@@ -1,5 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { MutationCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import {
   acceptsValue,
   canonical,
@@ -14,10 +14,12 @@ import {
   type FieldValue,
   PLACE_FIELD_KEYS,
 } from "./fieldProvenance";
+import { isOutdated } from "./catalogRelease";
 import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
 import type { ProvenanceSource } from "./placeRefFields";
+import { matchId } from "./providerRefs";
 import { validPoint } from "./tripPlace";
 
 const SOURCE_URL_LIMIT = 500;
@@ -27,6 +29,7 @@ const GROUP_LIMIT = 50;
 const LEASE_MS = 10 * 60 * 1000;
 const DUE_PAGE = 50;
 const OPEN_CONFLICTS = 8;
+const MAX_HISTORY = 200;
 
 export type GroupInput = {
   field: string;
@@ -42,7 +45,7 @@ export type ProposeRequest = {
   expiresAt?: number;
   sourceUrl?: string;
   confidence?: number;
-  authority?: { state: "active" | "retired" };
+  ref?: string;
   groups: GroupInput[];
 };
 
@@ -55,14 +58,35 @@ export async function proposeGroups(
 ): Promise<string[]> {
   assertObservation(request);
   assertGroups(place, request.groups);
+  const authority = await authorityOf(ctx, place, request);
   let current = place;
   const outcomes: string[] = [];
   for (const group of request.groups) {
-    const next = await proposeOne(ctx, current, request, group);
+    const next = await proposeOne(ctx, current, request, authority, group);
     outcomes.push(next.outcome);
     if (next.place) current = next.place;
   }
   return outcomes;
+}
+
+export async function previewGroups(
+  ctx: QueryCtx,
+  place: Doc<"places">,
+  request: ProposeRequest,
+): Promise<{ outcome: string; changesVenue: boolean }[]> {
+  assertObservation(request);
+  assertGroups(place, request.groups);
+  const authority = await authorityOf(ctx, place, request);
+  const previews = [];
+  for (const group of request.groups) {
+    const { result } = await decideGroup(ctx, place, request, authority, group);
+    previews.push({
+      outcome: outcomeName(result),
+      changesVenue:
+        result.kind === "apply" && Object.keys(result.patch).length > 0,
+    });
+  }
+  return previews;
 }
 
 export async function leaseDueRefreshes(
@@ -144,6 +168,58 @@ export async function expireDueFields(
   };
 }
 
+type Authority = FieldObservation["authority"];
+
+async function authorityOf(
+  ctx: QueryCtx,
+  place: Doc<"places">,
+  { source, ref, observedAt }: ProposeRequest,
+): Promise<Authority> {
+  if (source !== "overture" && source !== "foursquare") return undefined;
+  const match = ref === undefined ? undefined : await matchId(ctx, source, ref);
+  if (
+    (match?.kind !== "current" && match?.kind !== "retired") ||
+    match.place._id !== place._id
+  )
+    return { state: "unverified" };
+  if (match.kind === "retired") return { state: "retired" };
+  const outdated = await isOutdated(ctx, [place._id], source, observedAt);
+  return { state: outdated ? "outdated" : "active" };
+}
+
+export async function carryFieldHistory(
+  ctx: MutationCtx,
+  from: Id<"places">,
+  to: Id<"places">,
+): Promise<void> {
+  const history = await ctx.db
+    .query("placeFieldExpirations")
+    .withIndex("by_place_and_field_and_source", (q) => q.eq("placeId", from))
+    .take(MAX_HISTORY + 1);
+  const sources = await ctx.db
+    .query("placeFieldSources")
+    .withIndex("by_place_and_field", (q) => q.eq("placeId", from))
+    .take(MAX_HISTORY + 1);
+  if (Math.max(history.length, sources.length) > MAX_HISTORY)
+    throw new Error("Too much field history on one place");
+  const dated = sources.filter((row) => row.expiresAt !== undefined);
+  for (const row of [...history, ...dated])
+    await recordExpiration(ctx, { ...row, placeId: to });
+  for (const { field } of sources) {
+    const open = await openValueConflicts(ctx, from, field);
+    for (const review of open) {
+      const { proposedSource: source, proposedObservedAt: observedAt } = review;
+      if (
+        review.proposedExpiresAt !== undefined &&
+        source !== undefined &&
+        observedAt !== undefined
+      )
+        await recordExpiration(ctx, { placeId: to, field, source, observedAt });
+    }
+    await resolveConflicts(ctx, open, Date.now());
+  }
+}
+
 async function expireProposals(
   ctx: MutationCtx,
   now: number,
@@ -192,7 +268,7 @@ async function expireRow(
 }
 
 async function expirationRow(
-  ctx: MutationCtx,
+  ctx: QueryCtx,
   placeId: Id<"places">,
   field: string,
   source: ProvenanceSource,
@@ -229,28 +305,71 @@ async function recordExpiration(
     await ctx.db.patch(known._id, { observedAt });
 }
 
-async function proposeOne(
-  ctx: MutationCtx,
+async function decideGroup(
+  ctx: QueryCtx,
   place: Doc<"places">,
   request: ProposeRequest,
+  authority: Authority,
   group: GroupInput,
-): Promise<{ outcome: string; place: Doc<"places"> | null }> {
+) {
   const existingRow = await provenanceRow(ctx, place._id, group.field);
   const open = await openValueConflicts(ctx, place._id, group.field);
-  const observation = observationFor(request, group);
+  const observation = observationFor(request, authority, group);
   const expired = await expirationRow(
     ctx,
     place._id,
     group.field,
     request.source,
   );
-  const result = decide(
+  const decided = decide(
     observation,
     existingRow,
     storedValues(place),
     open.length > 0,
     expired?.observedAt,
   );
+  const proposed = open.find(
+    (row) =>
+      row.proposedSource === request.source &&
+      row.existingSource === existingRow?.source,
+  );
+  const result: DecideResult =
+    decided.kind === "conflict" &&
+    (proposed?.proposedObservedAt ?? 0) > request.observedAt
+      ? { kind: "refuse", reason: "stale_observation" }
+      : decided;
+  return { existingRow, open, proposed, observation, result };
+}
+
+function droppedDeadline(
+  request: ProposeRequest,
+  existing: Doc<"placeFieldSources"> | null,
+  result: DecideResult,
+): boolean {
+  if (request.expiresAt === undefined) return false;
+  if (result.kind === "refuse")
+    return (
+      result.reason !== "unknown_field" && result.reason !== "provider_policy"
+    );
+  return result.kind === "unchanged" && existing?.source !== request.source;
+}
+
+async function proposeOne(
+  ctx: MutationCtx,
+  place: Doc<"places">,
+  request: ProposeRequest,
+  authority: Authority,
+  group: GroupInput,
+): Promise<{ outcome: string; place: Doc<"places"> | null }> {
+  const { existingRow, open, proposed, observation, result } =
+    await decideGroup(ctx, place, request, authority, group);
+  if (droppedDeadline(request, existingRow, result))
+    await recordExpiration(ctx, {
+      placeId: place._id,
+      field: group.field,
+      source: request.source,
+      observedAt: request.observedAt,
+    });
   if (result.kind === "refuse") {
     if (existingRow && result.reason === "pending_conflict") {
       const expiry = confirmedExpiry(
@@ -268,13 +387,15 @@ async function proposeOne(
     return { outcome: outcomeName(result), place: null };
   }
   if (result.kind === "conflict") {
-    const recorded = await upsertConflict(ctx, place, observation, result);
-    return {
-      outcome: outcomeName(
-        recorded ? result : { kind: "refuse", reason: "stale_observation" },
-      ),
-      place: null,
-    };
+    await upsertConflict(
+      ctx,
+      place,
+      observation,
+      result,
+      existingRow?.source,
+      proposed,
+    );
+    return { outcome: outcomeName(result), place: null };
   }
   if (result.kind === "unchanged") {
     if (request.source === "editor")
@@ -303,6 +424,7 @@ function storedExpiry(
 
 function observationFor(
   request: ProposeRequest,
+  authority: Authority,
   group: GroupInput,
 ): FieldObservation {
   return {
@@ -322,7 +444,8 @@ function observationFor(
       : {}),
     ...(group.summary !== undefined ? { summary: group.summary } : {}),
     ...(group.draft !== undefined ? { draft: group.draft } : {}),
-    ...(request.authority ? { authority: request.authority } : {}),
+    ...(authority ? { authority } : {}),
+    expired: request.expiresAt !== undefined && request.expiresAt <= Date.now(),
   };
 }
 
@@ -429,17 +552,9 @@ async function upsertConflict(
   place: Doc<"places">,
   observation: FieldObservation,
   result: Extract<DecideResult, { kind: "conflict" }>,
-): Promise<boolean> {
-  const open = await openValueConflicts(ctx, place._id, observation.field);
-  const existingSource = (
-    await provenanceRow(ctx, place._id, observation.field)
-  )?.source;
-  const match = open.find(
-    (row) =>
-      row.proposedSource === observation.source &&
-      row.existingSource === existingSource,
-  );
-  if ((match?.proposedObservedAt ?? 0) > observation.observedAt) return false;
+  existingSource: ProvenanceSource | undefined,
+  match: Doc<"placeMatchReviews"> | undefined,
+): Promise<void> {
   const details = {
     currentValue: result.currentValue,
     proposedValue: result.proposedValue,
@@ -456,7 +571,7 @@ async function upsertConflict(
       match.sourceUrl !== details.sourceUrl
     )
       await ctx.db.patch(match._id, details);
-    return true;
+    return;
   }
   await ctx.db.insert("placeMatchReviews", {
     reason: "value_conflict",
@@ -469,7 +584,6 @@ async function upsertConflict(
     status: "open",
     createdAt: observation.observedAt,
   });
-  return true;
 }
 
 async function resolveConflicts(
@@ -501,8 +615,8 @@ async function resolveConflicts(
   }
 }
 
-async function openValueConflicts(
-  ctx: MutationCtx,
+export async function openValueConflicts(
+  ctx: QueryCtx,
   placeId: Id<"places">,
   field: string,
 ): Promise<Doc<"placeMatchReviews">[]> {
@@ -516,7 +630,7 @@ async function openValueConflicts(
 }
 
 async function provenanceRow(
-  ctx: MutationCtx,
+  ctx: QueryCtx,
   placeId: Id<"places">,
   field: string,
 ) {

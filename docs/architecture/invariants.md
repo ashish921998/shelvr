@@ -43,28 +43,28 @@ the open rows by harm with a suggested check.
 
 ## Coverage
 
-365 invariants: 33 covered, 332 open.
+369 invariants: 34 covered, 335 open.
 
 | Enforced by  | Rows |
 | ------------ | ---- |
 | `TLA+`       | 1    |
 | `exhaustive` | 2    |
-| `property`   | 25   |
+| `property`   | 26   |
 | `type`       | 2    |
 | `lint`       | 1    |
 | `CI`         | 2    |
-| `example`    | 244  |
+| `example`    | 248  |
 | `review`     | 15   |
-| `none`       | 73   |
+| `none`       | 72   |
 
 | Harm      | Rows | Covered | Open |
 | --------- | ---- | ------- | ---- |
 | privacy   | 84   | 9       | 75   |
 | security  | 28   | 3       | 25   |
 | money     | 55   | 1       | 54   |
-| data loss | 24   | 4       | 20   |
+| data loss | 27   | 5       | 22   |
 | stuck     | 52   | 3       | 49   |
-| display   | 122  | 13      | 109  |
+| display   | 123  | 13      | 110  |
 
 | Prefix | Area                                   | Rows | Covered |
 | ------ | -------------------------------------- | ---- | ------- |
@@ -75,7 +75,7 @@ the open rows by harm with a suggested check.
 | PLAN   | Saved date plans                       | 4    | 1       |
 | TRIP   | Trips                                  | 6    | 0       |
 | VISIT  | Visits and passport                    | 7    | 0       |
-| PLACE  | Places                                 | 14   | 7       |
+| PLACE  | Places                                 | 18   | 8       |
 | ACCT   | Accounts and the API contract          | 21   | 3       |
 | BILL   | Billing and entitlement                | 20   | 1       |
 | INV    | Invites                                | 7    | 0       |
@@ -91,7 +91,7 @@ What already proves something, on `main`:
 - TLA+: `tools/formal/save-processing` (one run settles a save once) and `tools/formal/image-import` (a photo save keeps its image).
 - Exhaustive test: `accountDeletion.test.ts` runs the six writers in its `RECIPES` against every point of the deletion drain, and checks every other writer that inserts into an account table with a static owner-fence scan. It is a test, not a TLA+ model.
 - `finalizeItem.grid.test.ts` with `testdata/settlement/rows.json` pins `completionPatch` over the recorded grid.
-- Property tests: 35 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
+- Property tests: 40 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
 
 ## Likely counterexamples
 
@@ -353,6 +353,10 @@ action was in flight").
 | PLACE-12 | `locked` is set only with source `editor`. An AI draft does not change a public `places` field.                                                                                                                               | `decide` draft result; `auditProvenance`                                                                                                    | `property` `model/fieldProvenance.property.test.ts`                                                                                                            | data loss |
 | PLACE-13 | While a `value_conflict` is open, only an editor or a higher-ranked source changes the stored group, and the same venue, group and proposed source have one open review.                                                      | `upsertConflict`, `by_place_and_field_and_status`                                                                                           | `example` `placeProvenance.test.ts`; partial `property` `auditProvenance`                                                                                      | data loss |
 | PLACE-14 | Expiration clears only the optional keys the deadline covers. `identity` and `point` do not keep a deadline, and `name`, `city`, `lat`, `lng` and `cityId` stay. An expired value needs a newer observation to return.        | `nextExpiry`, `expirationPlan`, `expireDueFields`                                                                                           | `example` `placeProvenance.test.ts`; partial `property` `placeProvenance.property.test.ts`                                                                     | data loss |
+| PLACE-15 | An Overture or Foursquare observation changes a venue only while its id is that venue's current reference, read in the same transaction as the write.                                                                         | `model/fieldProvenanceWrite.ts:authorityOf` → `model/providerRefs.ts:matchId`                                                               | `example` `placeProvenance.safety.test.ts`                                                                                                                     | data loss |
+| PLACE-16 | A release older than the one stored on a venue changes nothing: no reference, merge, fact or review. In any order or repeat, the newest facts win, except that the first dated import may replace newer Phase 3A facts.       | `model/catalogRelease.ts:releaseTarget`, `model/providerRefs.ts:planProviderRef`, `storeCatalog`                                            | `property` `catalogRelease.property.test.ts`, `placeImportPreview.property.test.ts` (stored releases only); `example` `catalogRelease.test.ts`                 | data loss |
+| PLACE-17 | A dated observation that was refused, expired, or belonged to a venue since merged returns only with a newer time from its source.                                                                                            | `droppedDeadline`, `recordExpiration`, `carryFieldHistory` in `model/fieldProvenanceWrite.ts`                                               | `example` `placeProvenance.safety.test.ts`                                                                                                                     | data loss |
+| PLACE-18 | An import preview counts what the writer would do to each field group, and is ready only when every batch was read and every blocking count is known and zero.                                                                | `model/importPreview.ts`, `model/previewCounts.ts:previewReport`                                                                            | `example` `placeImportPreview.test.ts`; partial `property` `placeImportPreview.property.test.ts`                                                               | display   |
 
 ## Accounts, sign-in and the API contract
 
@@ -858,6 +862,8 @@ between them). The suggested property tests for those rows run random sequences 
 | PLACE-11 | data loss | example           | property test: random proposals and expiry through `proposeGroups` and `expireDueFields` keep one row per venue and group, each naming a stored place.                                                                                                                                                                                                              |
 | PLACE-13 | data loss | example           | property test: random proposals through `proposeGroups` keep one open review per venue, group and source.                                                                                                                                                                                                                                                           |
 | PLACE-14 | data loss | example           | property test: random due rows through `expireDueFields` never clear a kept key.                                                                                                                                                                                                                                                                                    |
+| PLACE-15 | data loss | example           | property test: random ref states and random proposals through `proposeGroups` change a venue only through its current reference.                                                                                                                                                                                                                                    |
+| PLACE-17 | data loss | example           | property test: random dated proposals, expiries and merges, then each sent again undated, never restore a value.                                                                                                                                                                                                                                                    |
 
 ### Stuck
 
@@ -1027,6 +1033,7 @@ A display row only shows something wrong, so it gets the cheapest check that hol
 | PAR-24   | display | example           | shared fixture: every channel id the server sends, read by the Android channel test.                                                                                |
 | PAR-26   | display | example           | shared fixture: plan-share vectors with same-name pins read by both apps.                                                                                           |
 | PAR-27   | display | example           | shared fixture: save lists read by both apps' review-prompt rules.                                                                                                  |
+| PLACE-18 | display | example           | property test: random batches with failed and missing parts through `previewReport` are never ready.                                                                |
 
 ## Not surveyed
 

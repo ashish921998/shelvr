@@ -771,6 +771,7 @@
     <string name="home_nextUpCook" formatted="false">요리하려고 저장함</string>
     <string name="home_nextUpWatch" formatted="false">보려고 저장함</string>
     <string name="home_nextUpOpen" formatted="false">나중에 보려고 저장함</string>
+    <string name="splash_mapCredit" formatted="false">© OpenStreetMap 기여자 · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">인트로 건너뛰기</string>
     <string name="splash_tagline" formatted="false">나중을 위해 저장하세요</string>
     <string name="refundConsent_title" formatted="false">업데이트된 약관</string>

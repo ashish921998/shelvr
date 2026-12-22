@@ -95,7 +95,7 @@ internal fun AlpineLaunch(finish: () -> Unit) {
             }
             if (time < 2.05f) {
                 Text(
-                    "© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles",
+                    stringResource(R.string.splash_mapCredit),
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -187,7 +187,10 @@ private class AlpineArt(
         val mapAlpha = 1 - smooth((time - 1.65f) / 0.4f)
         if (mapAlpha > 0) {
             paint.alpha = (255 * mapAlpha).toInt()
-            bounds.set(0f, 0f, width, height)
+            val fill = maxOf(width / map.width, height / map.height)
+            val dx = (width - map.width * fill) / 2
+            val dy = (height - map.height * fill) / 2
+            bounds.set(dx, dy, width - dx, height - dy)
             canvas.drawBitmap(map, null, bounds, paint)
         }
         val scale = min(width / 852, height / 1846)

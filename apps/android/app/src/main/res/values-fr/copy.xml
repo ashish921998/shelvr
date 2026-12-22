@@ -813,6 +813,7 @@
     <string name="home_nextUpCook" formatted="false">Gardé pour cuisiner</string>
     <string name="home_nextUpWatch" formatted="false">Gardé pour regarder</string>
     <string name="home_nextUpOpen" formatted="false">Gardé pour plus tard</string>
+    <string name="splash_mapCredit" formatted="false">© les contributeurs d’OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Passer l’introduction</string>
     <string name="splash_tagline" formatted="false">À garder pour plus tard</string>
     <string name="refundConsent_title" formatted="false">Conditions mises à jour</string>

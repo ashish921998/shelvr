@@ -31,6 +31,7 @@ struct RootView: View {
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(palette.background)
+    .accessibilityHidden(launching)
     .overlayPreferenceValue(SignInLaunchTarget.self) { target in
       if launching {
         GeometryReader { screen in

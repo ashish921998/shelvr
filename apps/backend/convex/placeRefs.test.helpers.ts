@@ -6,6 +6,7 @@ import type { TestBackend } from "./test.setup";
 type PlaceFields = Partial<WithoutSystemFields<Doc<"places">>>;
 
 export const LISBON = { lat: 38.72, lng: -9.14 };
+export const OVERTURE_RELEASE = "2026-12-16.0";
 
 export async function insertPlace(
   t: TestBackend,

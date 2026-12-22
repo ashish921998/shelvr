@@ -792,6 +792,7 @@
     <string name="home_nextUpCook" formatted="false">Zum Kochen gespeichert</string>
     <string name="home_nextUpWatch" formatted="false">Zum Ansehen gespeichert</string>
     <string name="home_nextUpOpen" formatted="false">Für später gespeichert</string>
+    <string name="splash_mapCredit" formatted="false">© OpenStreetMap-Mitwirkende · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Intro überspringen</string>
     <string name="splash_tagline" formatted="false">Für später aufbewahren</string>
     <string name="refundConsent_title" formatted="false">Aktualisierte Bedingungen</string>

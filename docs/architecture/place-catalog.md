@@ -7,10 +7,10 @@ covers only how existing saves get linked, and it follows this design.
 Status, 21 December 2026: a revision of the design decided on 2026-11-20, revised again the same
 day after review (city identity, visit links, links across provider changes, deletion indexes and
 rollback). What is built is listed
-under [Today](#today). Phase 1, Phase 2A, Phase 2B and the Phase 2C schema cutover are in
-the code: the `places` fields, `cities`, `cityNames`, `placeProviderRefs` and `placeMatchReviews`
-are in `schema.ts`, and the six Phase 2A `places` indexes are declared without `staged`. Production
-still has those six indexes staged until the Phase 2C pull request deploys. The rest of
+under [Today](#today). Phases 1, 2A, 2B, 2C and 3A are merged and deployed: the `places` fields,
+`cities`, `cityNames`, `placeProviderRefs`, `placeMatchReviews`, `placeFieldSources` and
+`placeFieldExpirations` are in `schema.ts`, and the six Phase 2A `places` indexes are enabled.
+Phase 3B.1, the ingestion foundation, is in the code and has not run against production. The rest of
 [Proposed schema](#proposed-schema) is still a proposal. Progress and the production steps still to
 run are tracked in [places execution](../plans/places-execution.md).
 
@@ -331,6 +331,7 @@ placeProviderRefs: defineTable({
   ),
   matchedAt: v.number(),
   checkedAt: v.optional(v.number()), // last time the ref was confirmed
+  newestRelease: v.optional(v.number()), // time of the newest dataset release accepted under this ref
 })
   .index("by_provider_and_ref", ["provider", "ref"])
   .index("by_place_and_provider", ["placeId", "provider"])
@@ -717,6 +718,7 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------- | ---------------------------------------------------- | ---------------------------------------- |
 | `placeProviderRefs.ref`                                                      | A provider's id for the venue                               | source              | the import, a checked search, an editor              | `checkedAt` yearly; Google per its terms |
 | `placeProviderRefs.state`                                                    | `retired` after a merge, an id change or leaving a provider | derived             | the merge, the refresh or the provider exit          | kept; still names its place              |
+| `placeProviderRefs.newestRelease`                                            | The newest dataset release this ref was accepted from       | derived             | `storeCatalog`, in the same write as the ref         | only forward; moves with the ref         |
 | `cities.*`                                                                   | A city's Shelvr id, region, centre and zone                 | editor              | the dashboard, seeded from Wikidata (CC0)            | by hand                                  |
 | `cityNames.*`                                                                | Each spelling of a city, folded by `placeKey`               | editor              | Wikidata labels, imports' locality names, editors    | by hand                                  |
 | `placeFieldSources.*`                                                        | Which source last set a field group, and when to look again | derived             | every writer of a field group                        | drives the refresh job                   |
@@ -1546,10 +1548,13 @@ through the first two levels of its taxonomy path:
 | `shopping`                                                                 | shopping                                                                                        |
 | `arts_and_entertainment`, `cultural_and_historic`, `sports_and_recreation` | activities                                                                                      |
 
+The table is the first cut. `model/placeVocab.ts` holds the mapping the code uses, and it is
+narrower: [Phase 3B.1 as built](#phase-3b1-as-built) lists what it leaves out.
+
 A type will also give the pin's emoji (`pizza_restaurant` 🍕, `wine_bar` 🍷), replacing most of
 today's guessing from the cuisine and the name.
 
-The `places` schema has no type field yet; Phase 2 adds it. The type will be stored as a plain string, not a fixed list, so a new or renamed Overture category never
+The type is stored as a plain string, not a fixed list, so a new or renamed Overture category never
 fails a deploy (see "A table field is a one-way door" in `AGENTS.md`). Code will keep a list of the
 types we show, about 60, each with a label in every language. A type outside that list will show
 only its kind.
@@ -1883,9 +1888,20 @@ The sources, all read on 2026-12-20:
   are meant to stay stable across releases with no time guarantee; a rebrand or a move of a few
   hundred metres can change one, and after a split or merge the old id simply disappears, so a
   refresh must re-match rather than trust the id alone.
+  Overture asks for the credit "Overture Maps Foundation, overturemaps.org" and, for CDLA sources,
+  "Data from [provider]". A release is kept for about 60 days, so keep the downloaded file as long as
+  its import may need to be explained. Its `confidence` is how likely the place is to exist. It says
+  nothing about the other fields.
 - **Foursquare open places** (Apache 2.0): name, point, address, phone, website, social handles,
   categories, and flags such as `privatevenue`, `duplicate` and `doesnt_exist`. Hours, photos and
-  tips are not in the open data. Whether `fsq_place_id` is stable across releases was not checked.
+  tips are not in the open data. Its docs promise no stability for `fsq_place_id`. A download needs a
+  Foursquare account and token, or acceptance of the Hugging Face terms, so nobody has run our
+  adapter on real rows. Keep its [NOTICE](https://opensource.foursquare.com/places-notice-txt/) with
+  any copy.
+- **Overture and Foursquare are not independent.** Overture includes Foursquare rows, with their ids,
+  and Foursquare reads Overture. Agreement between the two is not a second confirmation, and one
+  venue often arrives from both. The Foursquare id inside an Overture record is the link between them.
+- **Wikidata** structured data is CC0. It is a source for city identities (Phase 3B.3), not venues.
 - **OpenStreetMap** (ODbL, [copyright](https://www.openstreetmap.org/copyright)). Mixing OSM data
   into `places` makes a derivative database, and once it is used publicly the share-alike terms can
   reach our other data. The OSMF Collective Database Guideline allows a field group that is all OSM
@@ -2156,8 +2172,10 @@ XL more than a month or several PRs that each need a store build.
     a broken owner holds it or when an `attach` meets another active id. Writers report
     conflicts in their result (`conflicts`) instead of failing the batch, and log
     `place_ref_conflicts` or `catalog_ref_conflicts`.
-  - **Import authority.** Both import writers (`storeCatalog` and `store`) ask
-    `resolveImport` what an import's ids allow, and act only on its answer. An id is current on
+  - **Import authority.** Both import writers (`storeCatalog` and `store`) and the import
+    preview look ids up with `matchIds`, ask `importTarget` what they allow, and act only on its answer.
+    `storeCatalog` and the preview go through `releaseTarget`, which checks the release first, and both
+    ask `planProviderRef` whether each id can be attached. An id is current on
     its place when it is the place's active ref, or its mirror while the place has no active ref
     for that provider and has not retired that id. A retired id still finds its place but
     authorizes nothing there. An import writes to a place only through an id current on it: no
@@ -2220,6 +2238,114 @@ rules above are what the code enforces. A few bounds are tighter than the later 
   and keeps the venue. `name`, `city`, `lat`, `lng` and `cityId` are never cleared. Point
   expiration, and any Apple-to-Overture match, wait for the provider decision.
 
+### Phase 3B.1 as built
+
+Phase 3B.1 prepares open data and previews an import. It adds no way to import one: the matcher, city
+resolution and the importer are Phase 3B.2.
+
+**Time and authority of an observation.**
+
+- `observedAt` for a catalog import is its release date (`model/openRelease.ts`), not the time it ran.
+  `places:storeCatalog` needs a `release`. Release freshness, below, says what an older, a repeated and a
+  newer one may change. `latest`, a malformed date and a future release are refused. A record's own
+  `update_time` is not used, because it can go backwards between releases.
+- An Overture or Foursquare writer passes the provider `ref`, not a claim that it is active.
+  `proposeGroups` looks the ref up in the same transaction. A retired ref, an unknown one, another
+  venue's, or a missing one never changes the venue. A dated one still leaves its time in
+  `placeFieldExpirations`, so attach the ref before proposing.
+- An observation already past its deadline by the server's clock is refused for every group,
+  including `identity` and `point`, which keep no deadline.
+- A dated observation that is refused leaves its source and time in `placeFieldExpirations`. The same
+  observation is then refused, with or without its deadline, until the source sends a newer time. That
+  can leave a value missing, and it never shows a licensed value past its deadline.
+- A merge copies that history to the surviving venue, with the losing venue's dated values and dated
+  open proposals, and closes the losing venue's open `value_conflict` reviews. An undated proposal is
+  not carried, so sending it again to the surviving venue applies it or opens a new review there.
+- **One deadline per group stays, and the earlier wins.** This was reviewed. It never keeps a value
+  past its deadline, and it can clear one early. A deadline for each key would add a stored field, and
+  no approved source sends deadlines yet.
+
+**Vocabulary** (`model/placeVocab.ts`). Sixteen discovery categories map to the seven kinds a client
+knows: restaurants, cafes, bars, bakeries, desserts, museums, galleries, attractions, landmarks,
+parks, beaches, viewpoints, activities, shopping, markets and accommodation. The deepest known type in
+a record's taxonomy path decides, so a cafe inside `casual_eatery` is a cafe. A new category or type is
+a code change and never a schema change.
+
+- A type outside the list is counted as unsupported and never guessed. Holiday rental homes, gyms,
+  groceries, pharmacies, furniture stores, car dealers and adult venues are left out on purpose. A
+  Foursquare place can carry several labels: one label on the excluded list (holiday rental, adult venue) rejects it, and otherwise the first supported label decides.
+- A cuisine is set only when the type names one of the 25 a client knows. An Italian restaurant gets
+  its type and no cuisine.
+- Overture has no type for a viewpoint. `viewpoint` is our id, used for Foursquare's Scenic Lookout.
+- Nothing subjective is derived: no romantic, hidden gem or date night, and no Shelvr Pick.
+- The import's type is an `overture` or `foursquare` group. An editor's type locks it.
+
+**Normalization** (`model/openPlaces.ts`) turns one provider row into one record of public facts, or a
+typed rejection. A fact the source does not state stays unset, so an absent `operating_status` is
+unknown and not open. Emails, phones, websites and social links are dropped. A record that is closed,
+has no locality, or has an Overture confidence under 0.8 may refresh a venue we already hold but may
+not create one.
+
+**Release freshness** (`model/catalogRelease.ts`). One rule runs before any catalog write. `releaseTarget`
+takes every venue that a record's ids name and compares the record's release with the newest release
+accepted for each of them. If the record is older than any of them, it writes nothing: no reference, no
+merge, no fact and no review. The report counts it as `stale`. An identical release may run again, and a
+newer one goes through the normal checks. An accepted record sent again changes nothing while the venue
+and its reviews are unchanged. A record that names a venue only by a retired Overture id
+changes nothing and stores no release. If it also brings an id that no venue has, it opens a
+`provider_conflict` review and still stores no release. A record from the same release with other data
+can still update the venue, so the last one sent wins. A repeat of a conflict opens a new review if an
+editor closed the last one. When a stronger source replaced a fact and then expired, a repeat fills the fact only if the
+replaced fact was from an older release. If it was from the same release, the fact stays empty until a
+newer release. The rule is about venues we hold: an older release can still add a venue whose id no venue has.
+
+- The accepted release is `placeProviderRefs.newestRelease` on the Overture reference. An import stores it
+  in the same write as the reference (`release` in `planProviderRef`), and it only moves forward. It lives
+  on the reference because a merge moves the reference, and because it stays when an editor owns every
+  fact. Retired references count.
+- A record that ends as a conflict does not advance it.
+- `propose` applies the same rule to every fact, so an older observation cannot fill a field that the
+  newer release left empty. It compares with the stored release only and stores none itself, so attach the
+  reference with its `release` first. An Overture fact must carry the time of its release, not the time it was sent.
+- An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
+  rules protect it from every later import.
+- A venue whose Overture references have no stored release accepts any release.
+- Phase 3A stored the time an import ran, not its release. `placeProvenance:backfillReleases` converts
+  those rows once. Run it before the first dated import on a deployment that holds any: see
+  [Release time backfill](#release-time-backfill). Overture keeps a release for about 60 days, so the
+  imported release was at most 60 days older than the stored time. The backfill gives the reference the
+  oldest release it can have been, and dates each fact, replaced fact and open proposal just before
+  that. After it, an older release is refused. Inside those 60 days the order is unknown, so the first
+  dated import wins even if it is older than the one Phase 3A read.
+
+**Preview** (`placeImportPreview:previewBatch`, an internal query). It uses the writer's own decision
+code, so a predicted change is the change `propose` would make with the groups in `openPlaceGroups`, which
+the Phase 3B.2 importer will send. `places:storeCatalog`, today's only catalog writer, sends fewer
+fields. The preview is never ready in this phase:
+`ambiguousMatches`, `incompleteCandidates` and `unknownCities` need the matcher, and a missing count
+blocks readiness instead of reading as zero. See
+[Preview an open-data import](#preview-an-open-data-import).
+
+**Measured on 22 December 2026.** Overture `2026-12-16.0`, central Lisbon
+(`-9.155,38.706,-9.125,38.722`), previewed on an isolated local backend that held 500 of the venues.
+Nothing was imported into a shared deployment, and this is not a statement about production coverage.
+
+| Measured                                               | Count                   |
+| ------------------------------------------------------ | ----------------------- |
+| Rows read                                              | 10,616                  |
+| Kept after normalization                               | 6,048                   |
+| Rejected: unsupported type, no type                    | 4,225, 343              |
+| Already in the catalog (seeded)                        | 500                     |
+| New and allowed to create a venue                      | 2,645                   |
+| New, under 0.8 confidence                              | 2,900                   |
+| New, closed or without a locality                      | 3                       |
+| Records that share a source record with an earlier one | 115                     |
+| Documents and bytes the preview read                   | 8,500 and 2.0 MB        |
+| Largest batch                                          | 1,054 documents, 252 KB |
+
+Projected, not measured: 22,172 writes and about 4 MB of documents before indexes, if every new record
+became a venue.
+
 ### Phase 3: ingestion, provider matching and enrichment
 
 - **Goal:** fill the catalog from open data and official sources, with provenance, for a first set
@@ -2264,7 +2390,9 @@ rules above are what the code enforces. A few bounds are tighter than the later 
   manual sample this design already used (20 Lisbon places, 17 found in Overture).
 - **Rollback:** pause the crons; imported rows are `catalog` and show only in search, so hiding a bad
   batch is a status change.
-- **PR boundaries:** 1. provenance and refresh; 2. importer and matcher; 3. details and AI drafts; 4. the Apple-point pass.
+- **PR boundaries:** 3A. provenance and refresh; 3B.1. normalization, vocabulary and preview; 3B.2. the
+  matcher, city resolution, the importer and `placeDetails`; 3B.3. the Lisbon pilot; then
+  AI drafts; 3D. the Apple-point pass.
 - **User-visible impact:** search finds more places.
 
 ### Phase 4: internal dashboard and editorial curation
@@ -2517,11 +2645,74 @@ the raw-name index for rows awaiting backfill. Discover remains limited to curat
 Download a bounded city area from the official Overture places release. Prepare a batch file and inspect it before any database write.
 
 ```sh
-overturemaps download --bbox=-122.4105,37.7827,-122.4050,37.7880 -f geojson --type=place -o /tmp/shelvr-venues.geojson
-node tools/prepare-catalog-import.mjs /tmp/shelvr-venues.geojson 'San Francisco' > /tmp/shelvr-catalog-batches.jsonl
+overturemaps download --bbox=-122.4105,37.7827,-122.4050,37.7880 -f geojson --type=place -r 2026-12-16.0 -o /tmp/shelvr-venues.geojson
+node tools/prepare-catalog-import.mjs /tmp/shelvr-venues.geojson 'San Francisco' 2026-12-16.0 > /tmp/shelvr-catalog-batches.jsonl
 ```
 
-Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The importer accepts open venues in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
+Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. A batch holds at most 100 places, and a place with an `appleId` counts twice. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
+
+The `open` rule and the exact locality name leave very little. In central Lisbon, 99% of Overture's
+records state no operating status and the city is spelled several ways, so this tool keeps 41 of 10,616.
+Phase 3B.2's importer replaces it.
+
+### Preview an open-data import
+
+This reads a downloaded file and the selected deployment, and writes to neither. Node 22.18 or later is
+needed, because the tool runs the backend's own normalization code.
+
+1. Choose a release from the [Overture calendar](https://docs.overturemaps.org/release-calendar/) and
+   download one bounded area outside the repository:
+
+   ```sh
+   overturemaps download --bbox=-9.155,38.706,-9.125,38.722 -f geojsonseq --type=place -r 2026-12-16.0 -o ~/shelvr-data/lisbon.geojsonl
+   ```
+
+2. Prepare it. The directory must not exist yet:
+
+   ```sh
+   node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon.geojsonl ~/shelvr-data/lisbon-prepared
+   ```
+
+   It writes `batches.jsonl`, with at most 100 records and about 100 KB a line, and then `manifest.json`. A directory
+   without a manifest is an interrupted run: delete it and start again. Read `rejected` and
+   `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`.
+
+3. If the deployment ever ran a Phase 3A catalog import, finish the
+   [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
+   venues' facts as `fields.stale`.
+4. Preview it. `convex run` uses the development deployment in `apps/backend/.env.local`, which must already have this code:
+
+   ```sh
+   node tools/place-import.mjs preview ~/shelvr-data/lisbon-prepared
+   ```
+
+   It prints one report of counts, with no venue names. It exits 1 when `status` is `incomplete`. If a
+   batch failed, `failedBatch` names it, even when the batches before it already add up to the manifest.
+   A batch fails when its line is not valid JSON, the query fails, the answer counts a different number of
+   records, or the manifest lists fewer batches. When lines are missing there is no `failedBatch`, and
+   `batchesRead` is lower than `dataset.batches`. Fix the cause and run the whole preview again.
+   `complete` means every batch was read. It does not mean the import is ready.
+
+5. Read the report.
+   - `readiness.ready` is `false` until Phase 3B.2 supplies the counts in `readiness.missing`.
+   - `venues.needsMatching` are records with no venue under their id. They may be new, or a venue we
+     already hold under another id. Only the matcher can tell.
+   - `venues.otherIdMatch` are records whose Foursquare id we hold and whose Overture id we do not.
+   - `venues.outdated` are records older than a release already accepted for their venue. The import
+     skips them.
+   - The preview also counts the facts of a venue already on Discover. `storeCatalog` leaves those
+     facts alone, so the count is too high there.
+   - `fields.locked` are groups an editor protected. `fields.stale` means a newer release was already
+     imported.
+   - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
+     counts every `needsMatching` record as a new venue, and the release stamp on each reference. It counts an open conflict again when nothing
+     about it changed, and leaves out indexes, expiration history, the new time on a fact that an open
+     conflict protects, and the reference for a Foursquare id that is new to a venue we hold. `cost.newVenueBytes`
+     estimates the storage those new venues would add. It leaves out updates to venues we already hold.
+
+The batches are separate queries, so a write between two of them can appear in one and not another.
+Preview again after any import. For a Foursquare file, pass `foursquare`, a release such as `2026-12-17`
+and one JSON row a line with the [documented columns](https://docs.foursquare.com/data-products/docs/places-os-data-schema).
 
 ### Provider reference backfill
 
@@ -2570,3 +2761,34 @@ writers to the mirror-only versions and keep `placeProviderRefs` and `placeMatch
 on a deleted place. Before rolling forward again, run the audit and delete every ref row it counts
 in `refs.orphanRefs`: an import of such an id otherwise becomes a `provider_conflict` review, and
 the audit stays not ready.
+
+### Release time backfill
+
+Run this once on each deployment that ran a Phase 3A catalog import, before its first preview or import
+with a `release`. Until it runs, those venues are wrong in both directions: an older release can change them,
+and their facts refuse a newer one. It reads `places`, and changes only times: `newestRelease` on
+Overture references, `observedAt` on Overture rows of `placeFieldSources` and `placeFieldExpirations`,
+and `proposedObservedAt` on open Overture proposals. Production held no Overture reference on
+21 December 2026, so it should change nothing there.
+
+1. Finish the [Provider reference backfill](#provider-reference-backfill) first. A venue whose Overture
+   id has no reference has nowhere to store a release. If that backfill writes a reference later, run
+   this one again.
+2. In the dashboard, look for `overture` rows in `placeProviderRefs`, `placeFieldSources` and
+   `placeFieldExpirations`. If there are any, take a snapshot export: the old times are overwritten, and
+   nothing else keeps them.
+3. From `apps/backend`, for the development deployment:
+   `pnpm exec convex run placeProvenance:backfillReleases '{"cursor":null}'`. Add `--prod` after `run`
+   only for production. Each page of 25
+   venues logs `place_releases_backfilled` with the `references`, `facts` and `proposals` it changed,
+   `done` and, until done, `cursor`. A page is one transaction, so a restart is safe.
+4. The command returns after the first page and the rest run on their own. Wait for the log line with
+   `done: true` before the next step, and before any preview or import with a `release`.
+5. Run it again and wait for `done: true`. Every count is zero.
+6. Import the newest release first. Inside the 60 days the backfill cannot tell which release Phase 3A
+   read, so an older one sent first would replace its facts.
+
+Do not run it after sending Overture facts by hand with a clock time: it cannot tell them from Phase 3A
+rows, and would date them 60 days back. An import that ran in the first second after midnight UTC looks
+like a release of that day. Its venues refuse any release dated before that stored time, even one from
+the same day, and accept any from then on.
