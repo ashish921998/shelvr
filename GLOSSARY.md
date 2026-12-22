@@ -25,7 +25,7 @@ The one decision that turns a processing run's reading and classification into w
 _Avoid_: finalization
 
 **Pro gate**:
-The one check an action that needs Pro goes through before it runs.
+The shared check that runs an action needing Pro and opens the paywall if the person lacks Pro.
 _Avoid_: paywall guard, save guard
 
 **Placement**:

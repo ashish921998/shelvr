@@ -69,8 +69,9 @@ for marketing: no accounts, only public share pages and free tools.
 - Read `apps/backend/convex/_generated/ai/guidelines.md` before Convex work.
 - Before changing code that deletes, imports or processes a person's data, look for a matching skill
   in `.agents/skills` or model in `tools/formal`, and use it.
-- Use the development simulator named in the local iOS env file. Keep the final QA simulator stock,
-  and never swap one for the other. If one is missing, say so.
+- Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the
+  development simulator for everything else, both named in the local iOS env file. Keep the final QA
+  simulator stock, and never swap one for the other. If one is missing, say so.
 - Work that may outlive a compaction keeps a `NOTES.md` at the root of its checkout: the goal,
   decisions, dead ends and next step. It is never committed.
 - When you are corrected on a rule, fix the mistake and make it hard to repeat: a type, a lint or CI
