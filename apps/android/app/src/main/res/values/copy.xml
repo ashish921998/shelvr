@@ -1049,12 +1049,7 @@
     <string name="onboarding_sceneMessages" formatted="false">Messages</string>
     <string name="onboarding_sceneNotes" formatted="false">Notes</string>
     <string name="onboarding_sceneMore" formatted="false">More</string>
-    <string name="onboarding_sceneLisbon" formatted="false">Lisbon</string>
-    <string name="onboarding_sceneSpaceMeta" formatted="false">12 saves · 9 places</string>
     <string name="onboarding_scenePlaceTag" formatted="false">Place</string>
-    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
-    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
-    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
     <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
     <string name="onboarding_sceneFiled" formatted="false">Filed in Lisbon</string>
     <string name="onboarding_sceneDayTitle" formatted="false">Day 1 · Alfama and the river</string>
@@ -1062,11 +1057,6 @@
     <string name="onboarding_sceneLunch" formatted="false">Lunch</string>
     <string name="onboarding_sceneAfternoon" formatted="false">Afternoon</string>
     <string name="onboarding_sceneEvening" formatted="false">Evening</string>
-    <string name="signInScene_fromReels" formatted="false">From 3 reels you saved</string>
-    <string name="signInScene_dateTitle" formatted="false">Date night · Alfama</string>
-    <string name="signInScene_sunset" formatted="false">Sunset</string>
-    <string name="signInScene_dinner" formatted="false">Dinner</string>
-    <string name="signInScene_dessert" formatted="false">Dessert</string>
     <string name="opener_getStarted" formatted="false">Get started</string>
     <string name="map_kindFood" formatted="false">Food</string>
     <string name="map_kindCoffee" formatted="false">Coffee</string>
