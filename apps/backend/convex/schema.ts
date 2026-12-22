@@ -20,6 +20,7 @@ import {
 } from "./model/itemFields";
 import {
   matchReviewReasonValidator,
+  provenanceSourceValidator,
   providerValidator,
 } from "./model/placeRefFields";
 import {
@@ -226,6 +227,31 @@ export default defineSchema({
     .index("by_place_and_provider", ["placeId", "provider"])
     .index("by_matched_at", ["matchedAt"]),
 
+  placeFieldSources: defineTable({
+    placeId: v.id("places"),
+    field: v.string(),
+    source: provenanceSourceValidator,
+    sourceUrl: v.optional(v.string()),
+    confidence: v.optional(v.number()),
+    observedAt: v.number(),
+    refreshAt: v.optional(v.number()),
+    expiresAt: v.optional(v.number()),
+    expiringKeys: v.optional(v.array(v.string())),
+    locked: v.optional(v.literal(true)),
+    draft: v.optional(v.array(v.string())),
+    summary: v.optional(v.string()),
+  })
+    .index("by_place_and_field", ["placeId", "field"])
+    .index("by_refresh_at", ["refreshAt"])
+    .index("by_expires_at", ["expiresAt"]),
+
+  placeFieldExpirations: defineTable({
+    placeId: v.id("places"),
+    field: v.string(),
+    source: provenanceSourceValidator,
+    observedAt: v.number(),
+  }).index("by_place_and_field_and_source", ["placeId", "field", "source"]),
+
   placeMatchReviews: defineTable({
     reason: matchReviewReasonValidator,
     placeIds: v.array(v.id("places")),
@@ -237,6 +263,14 @@ export default defineSchema({
     lat: v.optional(v.number()),
     lng: v.optional(v.number()),
     field: v.optional(v.string()),
+    placeId: v.optional(v.id("places")),
+    existingSource: v.optional(provenanceSourceValidator),
+    proposedSource: v.optional(provenanceSourceValidator),
+    sourceUrl: v.optional(v.string()),
+    currentValue: v.optional(v.string()),
+    proposedValue: v.optional(v.string()),
+    proposedObservedAt: v.optional(v.number()),
+    proposedExpiresAt: v.optional(v.number()),
     status: v.union(
       v.literal("open"),
       v.literal("resolved"),
@@ -246,7 +280,9 @@ export default defineSchema({
     resolvedAt: v.optional(v.number()),
   })
     .index("by_status_and_created_at", ["status", "createdAt"])
-    .index("by_provider_and_ref_and_status", ["provider", "ref", "status"]),
+    .index("by_proposed_expires_at", ["proposedExpiresAt"])
+    .index("by_provider_and_ref_and_status", ["provider", "ref", "status"])
+    .index("by_place_and_field_and_status", ["placeId", "field", "status"]),
 
   placeRemovals: defineTable({
     userId: v.string(),

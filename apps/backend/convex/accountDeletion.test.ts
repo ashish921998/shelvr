@@ -39,6 +39,10 @@ const UNOWNED_TABLES: Record<string, string> = {
     "provider ids of those Map places, written only by catalog imports and editors: no owner key, nothing of a person",
   placeMatchReviews:
     "catalog identity conflicts from catalog imports and the backfill, holding only public venue facts: no owner key, nothing of a person",
+  placeFieldSources:
+    "which public source last set a field group on a catalog venue, with no owner key and no save text",
+  placeFieldExpirations:
+    "when a public source's value on a catalog venue expired, with no value, owner key or save text",
   waitlistSignups:
     "the marketing waitlist, keyed by email and consented to apart from any account",
   authVerifiers:

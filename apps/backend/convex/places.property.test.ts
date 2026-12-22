@@ -319,12 +319,17 @@ function checkVenue(w: World, result: Result, venue: Venue) {
       ).toBe(true);
   if (!byAny || w.statuses[venue] !== "catalog") return;
   if (w.writer === "store")
-    expect(now, label).toMatchObject({ status: "live", city: "Porto" });
+    expect(now, label).toMatchObject({
+      status: "live",
+      city: "Lisbon",
+      name: was?.name,
+    });
   else if (currentOn(w.overture, venue))
     expect(now, label).toMatchObject({
       status: "catalog",
-      name: "Imported",
-      kind: "drinks",
+      name: was?.name,
+      city: "Lisbon",
+      kind: "coffee",
     });
 }
 

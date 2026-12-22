@@ -2188,6 +2188,38 @@ XL more than a month or several PRs that each need a store build.
   readiness evidence and the post-deploy checks are in the execution tracker.
 - **User-visible impact:** none.
 
+### Phase 3A as built
+
+Phase 3A is the provenance slice of Phase 3. It adds `placeFieldSources` and the decision in
+`model/fieldProvenance.ts`. The rank, lock, same-source refresh, equal-rank conflict and AI-draft
+rules above are what the code enforces. A few bounds are tighter than the later import phases:
+
+- Apple is not a durable source. A new Discover row may still be created from an Apple result.
+  A later Apple observation cannot replace a group, including when a catalog row is promoted to
+  live. Retired refs cannot authorize a field change.
+- A populated group with no provenance row keeps its values. The code does not invent a source
+  for it. An automated observation may claim the group, and fill its empty keys, only when it
+  supplies the stored value of every populated key.
+- An automated source that outranks the stored one must supply every filled field of the group.
+  `expiringKeys` names the values an `expiresAt` covers. Only those are cleared; the row, its source
+  and its lock stay while the group still holds a value or is locked. `hours`, `contact`, `booking` and
+  `text:<locale>` have no `places` column, so their expired row is deleted with its lock.
+- `placeFieldExpirations` keeps the venue, group, source and `observedAt` of an expired value, and no
+  value. That source must send a newer observation before it can fill the group again. Closing a
+  `value_conflict`, for any reason, records the proposing source the same way.
+- While a `value_conflict` is open, only an editor or a source that outranks the stored one may set
+  the value, and doing so resolves it. A refresh by the stored source waits, unlike the rule above.
+- `hours`, `contact`, `booking` and each `text:<locale>` group have no table yet. Their row stores
+  the source and a bounded `summary`. `summary` is the one field added beyond the schema sketch,
+  so a later conflict can show the previous public text. `placeDetails` and `placeTexts` are not
+  created.
+- `value_conflict` reviews store the venue, the group, both sources and the two public summaries.
+  They are deduplicated per venue, group and proposed source.
+- Refresh and expiration are internal mutations with bounded index reads. No cron calls them.
+  `identity` and `point` do not store `expiresAt`. A row that already has one loses the deadline
+  and keeps the venue. `name`, `city`, `lat`, `lng` and `cityId` are never cleared. Point
+  expiration, and any Apple-to-Overture match, wait for the provider decision.
+
 ### Phase 3: ingestion, provider matching and enrichment
 
 - **Goal:** fill the catalog from open data and official sources, with provenance, for a first set
