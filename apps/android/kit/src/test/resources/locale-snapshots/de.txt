@@ -1,5 +1,5 @@
 copy_locale = de
-account_signInTitle = Melde dich an, damit deine gespeicherten Dinge auf jedem Gerät sicher sind
+account_signInTitle = Melde dich an, um deine Orte und Reisen zu synchronisieren.
 account_apple = Mit Apple fortfahren
 account_google = Mit Google fortfahren
 account_anonymous = Ohne Konto fortfahren
