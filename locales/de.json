@@ -1857,7 +1857,7 @@
   "datePlan.reverse": "Reihenfolge tauschen",
   "datePlan.unlockFirst": "Ersten Stopp freigeben",
   "datePlan.fromList": "Aus der Liste",
-  "datePlan.previewInvite": "Einladung ansehen",
+  "datePlan.inviteDate": "Dein Date einladen",
   "datePlan.inviteTitle": "Deine Einladung",
   "datePlan.invite": "Wollen wir in %{city} ausgehen?\n%{when}\n\n%{stops}",
   "datePlan.edit": "Plan bearbeiten",

@@ -1944,7 +1944,7 @@
     <string name="datePlan_reverse" formatted="false">Inverser l’ordre</string>
     <string name="datePlan_unlockFirst" formatted="false">Libérer le premier arrêt</string>
     <string name="datePlan_fromList" formatted="false">De la liste</string>
-    <string name="datePlan_previewInvite" formatted="false">Voir l’invitation</string>
+    <string name="datePlan_inviteDate" formatted="false">Inviter à cette sortie</string>
     <string name="datePlan_inviteTitle" formatted="false">Votre invitation</string>
     <string name="datePlan_invite" formatted="false">On sort à %{city} ?\n%{when}\n\n%{stops}</string>
     <string name="datePlan_edit" formatted="false">Modifier le plan</string>
