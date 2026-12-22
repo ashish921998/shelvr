@@ -906,6 +906,68 @@ describe("place provenance", () => {
     expect(await kind({ refreshAt: 95 })).toEqual(["apply"]);
   });
 
+  it("refuses an older value from a source whose newer undated one was replaced", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (
+      source: "overture" | "official",
+      priceLevel: number,
+      extra: Record<string, unknown>,
+    ) => propose(t, placeId, source, "price", { priceLevel }, extra);
+    await price("overture", 2, { observedAt: 20 });
+    await price("official", 3, { observedAt: 22, expiresAt: 30 });
+    await expire(t, 50);
+    expect(
+      await price("overture", 1, { observedAt: 10, expiresAt: 30 }),
+    ).toEqual(["refuse_stale_observation"]);
+  });
+
+  it.each(["observedAt", "refreshAt", "expiresAt"])(
+    "rejects a %s that is not a finite time",
+    async (key) => {
+      const t = newConvexTest();
+      const placeId = await venue(t);
+      for (const time of [Number.NaN, Number.POSITIVE_INFINITY])
+        await expect(
+          propose(
+            t,
+            placeId,
+            "overture",
+            "price",
+            { priceLevel: 2 },
+            { [key]: time },
+          ),
+        ).rejects.toThrow("Times must be finite");
+    },
+  );
+
+  it.each(["expiry", "official"] as const)(
+    "keeps no provider value in a review closed by %s",
+    async (closer) => {
+      const t = newConvexTest();
+      const placeId = await venue(t);
+      const price = (
+        source: "overture" | "foursquare" | "official",
+        priceLevel: number,
+      ) =>
+        propose(t, placeId, source, "price", { priceLevel }, { expiresAt: 30 });
+      await price("overture", 2);
+      expect(await price("foursquare", 1)).toEqual(["conflict"]);
+      if (closer === "official") await price("official", 3);
+      await expire(t, 50);
+      const review = await t.run((ctx) =>
+        ctx.db.query("placeMatchReviews").unique(),
+      );
+      expect(review).toMatchObject({
+        status: "resolved",
+        existingSource: "overture",
+        proposedSource: "foursquare",
+      });
+      expect(review?.currentValue).toBeUndefined();
+      expect(review?.proposedValue).toBeUndefined();
+    },
+  );
+
   it("does not carry a dated AI draft past its deadline", async () => {
     const t = newConvexTest();
     const placeId = await venue(t);

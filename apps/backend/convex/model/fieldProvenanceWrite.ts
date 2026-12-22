@@ -145,12 +145,11 @@ async function expireRow(
   keys: readonly string[],
   now: number,
 ): Promise<void> {
-  for (const review of await openValueConflicts(ctx, row.placeId, row.field))
-    await ctx.db.patch(review._id, {
-      status: "resolved",
-      resolvedAt: now,
-      currentValue: undefined,
-    });
+  await resolveConflicts(
+    ctx,
+    await openValueConflicts(ctx, row.placeId, row.field),
+    now,
+  );
   const before = await ctx.db.get(row.placeId);
   if (before) await clearExpiredFields(ctx, before, row.expiringKeys ?? keys);
   const place = await ctx.db.get(row.placeId);
@@ -319,8 +318,7 @@ async function writeProvenance(
     ...(draft ? { draft } : {}),
   };
   if (existing) {
-    if (!sameSource && existing.expiresAt !== undefined)
-      await recordExpiration(ctx, existing);
+    if (!sameSource) await recordExpiration(ctx, existing);
     await ctx.db.patch(existing._id, {
       ...fields,
       refreshAt,
@@ -436,7 +434,12 @@ async function resolveConflicts(
   resolvedAt: number,
 ): Promise<void> {
   for (const review of open)
-    await ctx.db.patch(review._id, { status: "resolved", resolvedAt });
+    await ctx.db.patch(review._id, {
+      status: "resolved",
+      resolvedAt,
+      currentValue: undefined,
+      proposedValue: undefined,
+    });
 }
 
 async function openValueConflicts(
@@ -482,6 +485,9 @@ function placeValue(place: Doc<"places">, key: string): FieldValue | undefined {
 }
 
 function assertObservation(request: ProposeRequest): void {
+  const { observedAt, refreshAt = 0, expiresAt = 0 } = request;
+  if (![observedAt, refreshAt, expiresAt].every(Number.isFinite))
+    throw new Error("Times must be finite");
   if (
     request.sourceUrl !== undefined &&
     request.sourceUrl.length > SOURCE_URL_LIMIT

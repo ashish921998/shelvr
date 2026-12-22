@@ -191,7 +191,8 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   An AI draft is stored on the provenance row and does not change `places`.
 - **Input limits.** `proposeGroups` checks the whole request before it writes. A point must pass
   `validPoint`; when only `lat` or `lng` is sent, the stored other half completes it. A string is at
-  most 200 characters, a list 50 entries, and a request 50 groups.
+  most 200 characters, a list 50 entries, and a request 50 groups. A longer `summary` or `draft` is
+  clipped. Times must be finite.
 - **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
   cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
   `price` (`priceLevel`), `attributes` (`features`). `hours`, `contact`, `booking` and `text:<locale>`
@@ -210,18 +211,19 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 - **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
   `sourceUrl`, `currentValue`, `proposedValue` and `proposedObservedAt`, and `by_place_and_field_and_status`. Existing
   provider reviews are unchanged. An editor write, or one by a source that outranks
-  the stored one, resolves open value conflicts for that group.
+  the stored one, resolves open value conflicts for that group. A resolved conflict keeps its sources
+  and times and drops both values, because either may be licensed.
 - **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows and leases exactly those rows
   for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the
   lease ends. The completion path is `propose`, which checks rank and locks again.
 - **Expiration.** `expireDue` reads `by_expires_at` one page at a time. It clears the fields
-  in `expiringKeys`, resolves the group's open value conflicts and blanks their `currentValue`. The
+  in `expiringKeys`, resolves the group's open value conflicts. The
   provenance row stays while the group still holds a value or is locked, so a kept `city` keeps its
   source. Otherwise the row is deleted. `placeFieldExpirations` then keeps the venue, group, source
   and `observedAt` of what expired, and no value. An observation from that source at or before that
   time is refused, so a delayed or repeated refresh cannot bring the value back. A newer one is
-  accepted, and other sources are not held back. A dated value that a higher-ranked source replaces
-  is recorded the same way. It does not clear `name`, `city`, `lat`,
+  accepted, and other sources are not held back. A value that another source replaces is recorded
+  the same way. It does not clear `name`, `city`, `lat`,
   `lng` or `cityId`. `identity` and `point` cannot store `expiresAt`. A row that already has one
   has the deadline cleared and the venue left as it is, so those rows do not sit at the front of
   the due index. A lock does not keep a licensed field past `expiresAt`. Point expiration stays
