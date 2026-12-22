@@ -65,6 +65,13 @@ const imported = ({
   ...facts
 }: typeof observation extends fc.Arbitrary<infer T> ? T : never) =>
   cafe("a", { ...facts, path: ["cafe", type] });
+const seen = {
+  release: RELEASES[0],
+  name: NAMES[0],
+  lat: 38.72,
+  type: "cafe",
+  operatingStatus: "open",
+} as const;
 const editorStep = fc.constantFrom("lock" as const, "official" as const);
 
 describe("a preview and the write it predicts", () => {
@@ -109,7 +116,14 @@ describe("a preview and the write it predicts", () => {
             expect(after).toEqual(before);
         },
       ),
-      { numRuns: 80 },
+      {
+        examples: [
+          [[seen], seen],
+          [["lock"], seen],
+          [[seen, "official"], { ...seen, release: OVERTURE_RELEASE }],
+          [[{ ...seen, release: OVERTURE_RELEASE }], seen],
+        ],
+      },
     );
     expect([...outcomes]).toEqual(
       expect.arrayContaining([
