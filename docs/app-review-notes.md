@@ -142,7 +142,7 @@ Shelvr does **not** record microphone audio and does not request microphone acce
 
 ## TestFlight What to Test
 
-On a test iPhone, keep the current App Store app installed. Note a known save, photo and subscription state before installing the TestFlight build. Sign in with the same Apple or Google account and confirm each one after the update. Share a reel from Safari and check the saved place in Map and Explore. Try sharing a link while signed out and sharing plain text.
+On a test iPhone, keep the current App Store app installed. Note a known save, photo and subscription state before installing the TestFlight build. Sign in with the same Apple or Google account and confirm each one after the update. Share a reel from Safari and check the saved place in Map and Library. Try sharing a link while signed out and sharing plain text.
 
 Use a separate eligible free account to check sandbox purchase, cancellation, and Restore purchases. After a test operator sends a Shelvr push with a known destination, tap it and confirm the screen. Test a spoken Siri save, a Spotlight result, and Visual Intelligence where supported.
 

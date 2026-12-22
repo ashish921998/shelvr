@@ -74,8 +74,12 @@ provider token cannot be minted, also goes through Expo in the same pass.
 Both apps still register through Expo, and Expo is the fallback for a direct send. To remove it,
 set the direct credentials in production first. Rows that already carry a raw token keep their key.
 Only a new install registers by its raw token, and that change must move pending recipients to the
-new row and disable the old one in the same mutation. Then stop Expo sends, wait up to 24 hours for
-outstanding receipts, disable the rows with no raw token, and delete the code.
+new row and disable the old one in the same mutation.
+
+Stopping Expo sends ends push for every Expo build still installed, including phones on iOS 16.4 to
+17 that cannot run the Swift app, so get Ashish's approval first. Then stop new Expo sends, let each
+send already started record its ticket, and wait up to 24 hours until no ticket waits on a receipt.
+Only then disable the rows with no raw token and delete the code.
 
 The SwiftUI app sends its APNs token as lowercase hex with every
 `registerDevice` call, as `apns-sandbox` when `ShelvrAPNsEnvironment` is
