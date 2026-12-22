@@ -2293,8 +2293,9 @@ while the venue and its reviews are unchanged. A record from the same release wi
 update the venue, so the last one sent wins. A repeat of a conflict opens a new review if an editor
 closed the last one. When a stronger source replaced a fact and then expired, a repeat fills the fact
 only if the replaced fact was from an older release. If it was from the same release, the fact stays
-empty until a newer release. The rule is about venues we hold: an older
-release can still add a venue whose id no venue has.
+empty until a newer release. A Phase 3A fact has no known release, so the first dated import can fill
+it, as described below. The rule is about venues we hold: an older release can still add a venue whose
+id no venue has.
 
 - The accepted release is `placeProviderRefs.newestRelease` on the Overture reference, written only by
   `acceptRelease` (`model/providerRefs.ts`). It lives on the
