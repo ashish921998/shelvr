@@ -2174,7 +2174,8 @@ XL more than a month or several PRs that each need a store build.
     `place_ref_conflicts` or `catalog_ref_conflicts`.
   - **Import authority.** Both import writers (`storeCatalog` and `store`) and the import
     preview look ids up with `matchIds`, ask `importTarget` what they allow, and act only on its answer.
-    `storeCatalog` and the preview go through `releaseTarget`, which checks the release first. An id is current on
+    `storeCatalog` and the preview go through `releaseTarget`, which checks the release first, and both
+    ask `planProviderRef` whether each id can be attached. An id is current on
     its place when it is the place's active ref, or its mirror while the place has no active ref
     for that provider and has not retired that id. A retired id still finds its place but
     authorizes nothing there. An import writes to a place only through an id current on it: no
@@ -2304,7 +2305,8 @@ newer release. The rule is about venues we hold: an older release can still add 
   fact. Retired references count.
 - A record that ends as a conflict does not advance it.
 - `propose` applies the same rule to every fact, so an older observation cannot fill a field that the
-  newer release left empty. An Overture fact must carry the time of its release, not the time it was sent.
+  newer release left empty. It compares with the stored release only and stores none itself, so attach the
+  reference with its `release` first. An Overture fact must carry the time of its release, not the time it was sent.
 - An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
   rules protect it from every later import.
 - A venue whose Overture references have no stored release accepts any release.
@@ -2675,7 +2677,10 @@ needed, because the tool runs the backend's own normalization code.
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
    `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`.
 
-3. Preview it. `convex run` uses the development deployment in `apps/backend/.env.local`, which must already have this code:
+3. If the deployment ever ran a Phase 3A catalog import, finish the
+   [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
+   venues' facts as `fields.stale`.
+4. Preview it. `convex run` uses the development deployment in `apps/backend/.env.local`, which must already have this code:
 
    ```sh
    node tools/place-import.mjs preview ~/shelvr-data/lisbon-prepared
@@ -2688,13 +2693,15 @@ needed, because the tool runs the backend's own normalization code.
    `batchesRead` is lower than `dataset.batches`. Fix the cause and run the whole preview again.
    `complete` means every batch was read. It does not mean the import is ready.
 
-4. Read the report.
+5. Read the report.
    - `readiness.ready` is `false` until Phase 3B.2 supplies the counts in `readiness.missing`.
    - `venues.needsMatching` are records with no venue under their id. They may be new, or a venue we
      already hold under another id. Only the matcher can tell.
    - `venues.otherIdMatch` are records whose Foursquare id we hold and whose Overture id we do not.
    - `venues.outdated` are records older than a release already accepted for their venue. The import
      skips them.
+   - The preview also counts the facts of a venue already on Discover. `storeCatalog` leaves those
+     facts alone, so the count is too high there.
    - `fields.locked` are groups an editor protected. `fields.stale` means a newer release was already
      imported.
    - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
@@ -2756,8 +2763,8 @@ the audit stays not ready.
 
 ### Release time backfill
 
-Run this once on each deployment that ran a Phase 3A catalog import, before its first import with a
-`release`. Until it runs, those venues are wrong in both directions: an older release can change them,
+Run this once on each deployment that ran a Phase 3A catalog import, before its first preview or import
+with a `release`. Until it runs, those venues are wrong in both directions: an older release can change them,
 and their facts refuse a newer one. It reads `places`, and changes only times: `newestRelease` on
 Overture references, `observedAt` on Overture rows of `placeFieldSources` and `placeFieldExpirations`,
 and `proposedObservedAt` on open Overture proposals. Production held no Overture reference on
@@ -2769,8 +2776,9 @@ and `proposedObservedAt` on open Overture proposals. Production held no Overture
 2. In the dashboard, look for `overture` rows in `placeProviderRefs`, `placeFieldSources` and
    `placeFieldExpirations`. If there are any, take a snapshot export: the old times are overwritten, and
    nothing else keeps them.
-3. From `apps/backend`:
-   `pnpm exec convex run --prod placeProvenance:backfillReleases '{"cursor":null}'`. Each page of 25
+3. From `apps/backend`, for the development deployment:
+   `pnpm exec convex run placeProvenance:backfillReleases '{"cursor":null}'`. Add `--prod` after `run`
+   only for production. Each page of 25
    venues logs `place_releases_backfilled` with the `references`, `facts` and `proposals` it changed,
    `done` and, until done, `cursor`. A page is one transaction, so a restart is safe.
 4. Run it again. Every count is zero.

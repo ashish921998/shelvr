@@ -116,6 +116,65 @@ describe("a preview batch", () => {
     },
   );
 
+  it.each([
+    { sent: "a", overture: "a", foursquare: "another" },
+    { sent: "b", overture: "a", foursquare: FOURSQUARE_ID },
+  ])(
+    "reports a second id for one provider as a conflict: $sent",
+    async ({ sent, overture, foursquare }) => {
+      const t = newConvexTest();
+      const placeId = await insertPlace(t, "Cafe");
+      await attach(t, placeId, "overture", overture);
+      await attach(t, placeId, "foursquare", foursquare);
+      const { venues } = await preview(t, [
+        cafe(sent, { foursquareRef: FOURSQUARE_ID }),
+      ]);
+      expect(venues).toEqual({ ...zeroPreview().venues, conflict: 1 });
+    },
+  );
+
+  it.each([true, false])(
+    "fits 100 known venues in one query, Foursquare id known %s",
+    async (foursquareKnown) => {
+      const t = newConvexTest({ transactionLimits: true });
+      const places = Array.from({ length: 100 }, (_, i) =>
+        cafe(`o${i}`, {
+          name: `New ${i}`,
+          address: "R. de S. Bento 1",
+          foursquareRef: String(i).padStart(24, "a"),
+        }),
+      );
+      await t.mutation(internal.places.storeCatalog, {
+        release: "2026-11-18.0",
+        places: places.map(({ ref, lat, lng }) => ({
+          overtureId: ref,
+          name: `Old ${ref}`,
+          city: "Lisboa",
+          lat,
+          lng,
+          kind: "coffee" as const,
+        })),
+      });
+      if (foursquareKnown)
+        await t.run(async (ctx) => {
+          for (const row of await ctx.db.query("places").collect()) {
+            const place = places.find(({ ref }) => ref === row.overtureId);
+            await ctx.db.insert("placeProviderRefs", {
+              placeId: row._id,
+              provider: "foursquare",
+              ref: place?.foursquareRef ?? "",
+              state: "active",
+              matchedBy: "import",
+              matchedAt: 1,
+            });
+          }
+        });
+      expect((await preview(t, places)).venues).toMatchObject({
+        existing: 100,
+      });
+    },
+  );
+
   it("projects the writes that the same proposal makes", async () => {
     const t = newConvexTest();
     await t.mutation(internal.places.storeCatalog, {

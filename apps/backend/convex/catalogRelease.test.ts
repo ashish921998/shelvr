@@ -142,6 +142,24 @@ describe("an older catalog release", () => {
     expect(await everything(t)).toEqual(before);
   });
 
+  it("stores no release for a record that names only a retired id", async () => {
+    const t = newConvexTest();
+    await send(t, NOVEMBER);
+    const { _id: placeId } = await only(t);
+    await t.run((ctx) =>
+      setProviderRef(ctx, {
+        placeId,
+        provider: "overture",
+        ref: "o9",
+        mode: "replace",
+        matchedBy: "editor",
+      }),
+    );
+    const before = await everything(t);
+    expect(await send(t, DECEMBER)).toMatchObject({ existing: 1 });
+    expect(await everything(t)).toEqual(before);
+  });
+
   it("cannot change a venue whose newer release came under an id it has since retired", async () => {
     const t = newConvexTest();
     await send(t, DECEMBER);
@@ -562,9 +580,76 @@ describe("the release backfill", () => {
     expect((await only(t)).priceLevel).toBe(2);
   });
 
+  it("dates every reference by the newest time the venue has, and leaves other sources alone", async () => {
+    const t = newConvexTest();
+    await send(t, NOVEMBER);
+    const { _id: placeId } = await only(t);
+    await t.run(async (ctx) => {
+      await setProviderRef(ctx, {
+        placeId,
+        provider: "overture",
+        ref: "o9",
+        mode: "replace",
+        matchedBy: "editor",
+      });
+      await ctx.db.insert("placeMatchReviews", {
+        reason: "value_conflict",
+        placeIds: [placeId],
+        placeId,
+        field: "type",
+        proposedSource: "foursquare",
+        proposedObservedAt: IMPORTED_AT,
+        status: "open",
+        createdAt: IMPORTED_AT,
+      });
+    });
+    await phase3A(t);
+    await t.run(async (ctx) => {
+      const [first] = await ctx.db.query("placeFieldSources").collect();
+      if (first)
+        await ctx.db.patch(first._id, { observedAt: day("2026-11-18") });
+    });
+    await backfill(t);
+    const { refs, reviews } = await everything(t);
+    expect(refs.map((row) => [row.ref, row.state, row.newestRelease])).toEqual([
+      ["o1", "retired", day("2026-11-18")],
+      ["o9", "active", day("2026-11-18")],
+    ]);
+    expect(reviews.map((row) => row.proposedObservedAt)).toEqual([IMPORTED_AT]);
+  });
+
+  it("dates a reference by its import when an editor owns every fact", async () => {
+    const t = newConvexTest();
+    await send(t, NOVEMBER);
+    const { _id: placeId } = await only(t);
+    await ownEveryFact(t, placeId);
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("placeFieldExpirations").collect())
+        await ctx.db.delete(row._id);
+    });
+    await phase3A(t);
+    await backfill(t);
+    const released = async () =>
+      (await everything(t)).refs.map((row) => row.newestRelease);
+    expect(await released()).toEqual([day("2026-10-22")]);
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("placeProviderRefs").collect())
+        await ctx.db.patch(row._id, {
+          newestRelease: undefined,
+          matchedBy: "editor",
+        });
+    });
+    await backfill(t);
+    expect(await released()).toEqual([undefined]);
+  });
+
   it("leaves a venue already dated by a release as it is", async () => {
     const t = newConvexTest();
     await send(t, NOVEMBER);
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("placeProviderRefs").collect())
+        await ctx.db.patch(row._id, { newestRelease: day("2026-12-16") });
+    });
     const before = await everything(t);
     await backfill(t);
     expect(await everything(t)).toEqual(before);

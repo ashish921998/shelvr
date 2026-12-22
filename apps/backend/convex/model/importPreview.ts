@@ -1,5 +1,5 @@
 import { getDocumentSize } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { type Release, releaseTarget } from "./catalogRelease";
 import { previewGroups } from "./fieldProvenanceWrite";
@@ -11,7 +11,13 @@ import {
 } from "./openPlaces";
 import type { OpenProvider } from "./openRelease";
 import { type PreviewCounts, zeroPreview } from "./previewCounts";
-import { type ImportId, matchIds, refToStamp } from "./providerRefs";
+import {
+  type ImportId,
+  type Match,
+  matchIds,
+  planProviderRef,
+  refToStamp,
+} from "./providerRefs";
 
 const ROW_BYTES = 150;
 
@@ -59,11 +65,34 @@ async function previewPlace(
   const own = matches[0]?.kind;
   if (target.kind === "outdated") counts.venues.outdated++;
   else if (target.kind === "insert") previewNew(provider, place, counts);
-  else if (target.kind === "conflict" || target.kind === "pair")
+  else if (
+    target.kind === "conflict" ||
+    target.kind === "pair" ||
+    (await attachRefused(ctx, target.place._id, matches))
+  )
     counts.venues.conflict++;
   else if (own === "free") counts.venues.otherIdMatch++;
   else if (own === "retired") counts.venues.retiredRef++;
   else await previewHeld(ctx, release, target.place, place, counts);
+}
+
+async function attachRefused(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+  matches: Match[],
+): Promise<boolean> {
+  for (const match of matches) {
+    if (match.kind !== "free") continue;
+    const plan = await planProviderRef(ctx, {
+      provider: match.provider,
+      ref: match.ref,
+      placeId,
+      mode: "attach",
+      matchedBy: "import",
+    });
+    if (plan.kind === "conflict") return true;
+  }
+  return false;
 }
 
 async function previewHeld(
