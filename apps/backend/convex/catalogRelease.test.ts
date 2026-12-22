@@ -158,6 +158,12 @@ describe("an older catalog release", () => {
   });
 });
 
+it("adds a venue with its facts from a release over 60 days old", async () => {
+  const t = newConvexTest();
+  expect(await send(t, OCTOBER)).toMatchObject({ added: 1 });
+  expect((await everything(t)).sources).toHaveLength(4);
+});
+
 describe("a repeat of the accepted release", () => {
   it.each([
     { expires: false, kind: "food" },
@@ -258,6 +264,38 @@ describe("a venue imported before releases were recorded", () => {
     expect(await everything(t)).toEqual(before);
     expect(await send(t, DECEMBER)).toMatchObject({ existing: 1 });
   });
+
+  it.each([false, true])(
+    "refuses an older proposal for an empty field, merged %s",
+    async (merged) => {
+      const t = await legacy();
+      if (merged) {
+        await curate(t, "Cafe", "a1", 38.72);
+        await send(t, NOVEMBER, { appleId: "a1" });
+        await unstamp(t, IMPORTED_AT);
+        await t.run(async (ctx) => {
+          for (const row of await ctx.db
+            .query("placeFieldExpirations")
+            .collect())
+            await ctx.db.delete(row._id);
+        });
+      }
+      const place = (await everything(t)).places.find((row) => !row.mergedInto);
+      if (!place) throw new Error("No venue");
+      const propose = (observedAt: number) =>
+        t.mutation(internal.placeProvenance.propose, {
+          placeId: place._id,
+          source: "overture",
+          ref: "o1",
+          observedAt,
+          groups: [{ field: "operatingStatus", operatingStatus: "open" }],
+        });
+      expect(await propose(Date.parse("2026-10-01"))).toEqual([
+        "refuse_stale_observation",
+      ]);
+      expect(await propose(Date.parse("2026-12-16"))).toEqual(["apply"]);
+    },
+  );
 
   it("takes a correction from a release dated before that import ran", async () => {
     const t = await legacy();

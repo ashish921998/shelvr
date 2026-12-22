@@ -2290,10 +2290,11 @@ accepted for each of them. If the record is older than any of them, it writes no
 merge, no fact and no review. The report counts it as `stale`. An identical release may run again, and a
 newer one goes through the normal checks. An accepted record sent again changes nothing while the venue
 and its reviews are unchanged. The first dated import of a Phase 3A venue is not a repeat: it stores the
-release and can redate the facts. A record that reaches a venue only through a retired Overture id
-changes nothing and stores no release. A record from the same release with other data can still update
-the venue, so the last one sent wins. A repeat of a conflict opens a new review if an editor closed the last
-one. When a stronger source replaced a fact and then expired, a repeat fills the fact only if the
+release and can redate the facts. A record that names a venue only by a retired Overture id
+changes nothing and stores no release. If it also brings an id that no venue has, it opens a
+`provider_conflict` review and still stores no release. A record from the same release with other data
+can still update the venue, so the last one sent wins. A repeat of a conflict opens a new review if an
+editor closed the last one. When a stronger source replaced a fact and then expired, a repeat fills the fact only if the
 replaced fact was from an older release. If it was from the same release, the fact stays empty until a
 newer release. A Phase 3A fact has no known release, so the first dated import can fill it, as described
 below. The rule is about venues we hold: an older release can still add a venue whose id no venue has.
@@ -2303,7 +2304,8 @@ below. The rule is about venues we hold: an older release can still add a venue 
   reference, and because it stays when an editor owns every fact. Retired references count.
 - A record that ends as a conflict does not advance it.
 - `propose` applies the same time to every fact, so an older observation cannot fill a field that the
-  newer release left empty.
+  newer release left empty. A direct call runs this rule itself, with the fallback below. A caller that
+  passes `release: true` has already run it, before it attached the reference.
 - An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
   rules protect it from every later import.
 - A reference stored before this field existed has no accepted release. The rule then uses the venue's

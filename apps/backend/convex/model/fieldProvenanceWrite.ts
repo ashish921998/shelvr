@@ -14,7 +14,7 @@ import {
   type FieldValue,
   PLACE_FIELD_KEYS,
 } from "./fieldProvenance";
-import { isReleaseTime } from "./catalogRelease";
+import { isOutdated, isReleaseTime } from "./catalogRelease";
 import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
@@ -174,7 +174,7 @@ type Authority = FieldObservation["authority"];
 async function authorityOf(
   ctx: QueryCtx,
   place: Doc<"places">,
-  { source, ref, observedAt }: ProposeRequest,
+  { source, ref, observedAt, release }: ProposeRequest,
 ): Promise<Authority> {
   if (source !== "overture" && source !== "foursquare") return undefined;
   const match = ref === undefined ? undefined : await matchId(ctx, source, ref);
@@ -185,8 +185,11 @@ async function authorityOf(
     return { state: "unverified" };
   if (match.kind === "retired") return { state: "retired" };
   const refs = await placeRefs(ctx, place._id, source);
+  const outdated = release
+    ? observedAt < newestRelease(refs)
+    : await isOutdated(ctx, [place._id], source, observedAt);
   return {
-    state: observedAt < newestRelease(refs) ? "outdated" : "active",
+    state: outdated ? "outdated" : "active",
     unstamped: refs.every(
       (row) => row.ref !== ref || row.newestRelease === undefined,
     ),
