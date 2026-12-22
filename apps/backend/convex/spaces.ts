@@ -1,4 +1,3 @@
-import { userRemovals } from "./model/placeRemovals";
 import { ConvexError, v } from "convex/values";
 import { internalQuery, internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
@@ -6,7 +5,6 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authedMutation, authedQuery } from "./model/auth";
 import { aiAllowed } from "./aiConsent";
-import { planSourceValidator } from "./model/plan";
 import { RECOMMEND_CANDIDATES } from "./model/recommend";
 import { validateSpaceDescription, validateSpaceName } from "./model/spaceName";
 import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
@@ -14,43 +12,25 @@ import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
 import { logEvent } from "./model/log";
 import { approximateDocBytes } from "./model/readBudget";
+import { SPACE_READ_RESERVE } from "./model/spaceOrder";
 import {
-  newestSavesFirst,
-  SPACE_QUERY_RESERVE,
-  SPACE_READ_RESERVE,
-} from "./model/spaceOrder";
-import {
-  deleteMembershipsForSpace,
   effectiveStatus,
   emptySummary,
   getMembership,
   hasSummary,
   insertMembership,
   PREVIEW_LIMIT,
-  setMembershipStatus,
   SUMMARY_SCAN_LIMIT,
   summarizeMemberships,
   toSummaryPatch,
   type MembershipSummary,
 } from "./model/memberships";
 import {
-  enrichItem,
-  toItemCard,
-  enrichedItemValidator,
   intentValidator,
-  itemCardValidator,
   CITY_SCAN_ROWS,
   citySaves,
   readyPlaceSavesNewestFirst,
 } from "./items";
-import { deletePlanSharesForSpace } from "./planShares";
-import {
-  beenPlaces,
-  claimSpaceForPlanning,
-  deleteTripsForSpace,
-  planSaves,
-  toPlanSource,
-} from "./tripData";
 
 const spaceFields = {
   _id: v.id("spaces"),
@@ -67,51 +47,6 @@ const spaceFields = {
   previewItemIds: v.optional(v.array(v.id("items"))),
   suggestedPreviewItemIds: v.optional(v.array(v.id("items"))),
 };
-
-const SPACE_DELETE_BATCH = 500;
-
-async function splitJoins(ctx: QueryCtx, spaceId: Id<"spaces">) {
-  const joins = await ctx.db
-    .query("spaceItems")
-    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-    .collect();
-  const saved: Doc<"spaceItems">[] = [];
-  const suggested: Doc<"spaceItems">[] = [];
-  for (const join of joins) {
-    const status = effectiveStatus(join);
-    if (status === "saved") {
-      saved.push(join);
-    } else if (status === "suggested") {
-      suggested.push(join);
-    }
-  }
-  return { saved, suggested };
-}
-
-async function loadItems(
-  ctx: QueryCtx,
-  joins: Doc<"spaceItems">[],
-): Promise<Doc<"items">[]> {
-  const items: Doc<"items">[] = [];
-  for (const join of newestSavesFirst(joins)) {
-    const { bytesRead, databaseQueries } =
-      await ctx.meta.getTransactionMetrics();
-    if (
-      bytesRead.remaining < SPACE_READ_RESERVE ||
-      databaseQueries.remaining < SPACE_QUERY_RESERVE
-    ) {
-      logEvent("info", "space_read_limit_reached", {
-        rows: items.length,
-        joins: joins.length,
-      });
-      break;
-    }
-    const item = await ctx.db.get(join.itemId);
-    if (item !== null) items.push(item);
-  }
-  items.sort((a, b) => b._creationTime - a._creationTime);
-  return items;
-}
 
 async function readSummary(
   ctx: QueryCtx,
@@ -203,74 +138,6 @@ export const listSpaces = authedQuery({
         };
       }),
     );
-  },
-});
-
-export const getSpace = authedQuery({
-  args: { id: v.id("spaces") },
-  returns: v.union(
-    v.object({
-      ...spaceFields,
-      items: v.array(
-        v.object({
-          ...enrichedItemValidator.fields,
-          spaceIntents: v.optional(v.array(intentValidator)),
-        }),
-      ),
-      suggestions: v.array(enrichedItemValidator),
-    }),
-    v.null(),
-  ),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const space = await ctx.db.get(args.id);
-    if (space === null || space.userId !== userId) {
-      return null;
-    }
-    const { saved, suggested } = await splitJoins(ctx, space._id);
-    const removals = await userRemovals(ctx, userId);
-    const intentsByItem = new Map(
-      saved.map((join) => [join.itemId, join.intents]),
-    );
-    const items = await Promise.all(
-      (await loadItems(ctx, saved)).map(async (item) => ({
-        ...(await enrichItem(ctx, item, removals)),
-        spaceIntents: intentsByItem.get(item._id),
-      })),
-    );
-    const suggestions = await Promise.all(
-      (await loadItems(ctx, suggested)).map((item) =>
-        enrichItem(ctx, item, removals),
-      ),
-    );
-    return { ...space, items, suggestions };
-  },
-});
-
-/**
- * A space with its saved items as card rows, for the plan and trip pages,
- * which show titles, covers and a count. `getSpace` stays for builds that
- * still read full rows and suggestions.
- */
-export const getSpaceCards = authedQuery({
-  args: { id: v.id("spaces") },
-  returns: v.union(
-    v.object({ ...spaceFields, items: v.array(itemCardValidator) }),
-    v.null(),
-  ),
-  handler: async (ctx, args) => {
-    const space = await ctx.db.get(args.id);
-    if (space === null || space.userId !== ctx.userId) {
-      return null;
-    }
-    const { saved } = await splitJoins(ctx, space._id);
-    const removals = await userRemovals(ctx, ctx.userId);
-    const items = await Promise.all(
-      (await loadItems(ctx, saved)).map((item) =>
-        toItemCard(ctx, item, removals),
-      ),
-    );
-    return { ...space, items };
   },
 });
 
@@ -411,282 +278,6 @@ export const ensureCitySpace = authedMutation({
   },
 });
 
-export const updateSpace = authedMutation({
-  args: {
-    id: v.id("spaces"),
-    name: v.optional(v.string()),
-    dynamic: v.optional(v.boolean()),
-    autoFile: v.optional(v.boolean()),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const space = await ctx.db.get(args.id);
-    if (space === null || space.userId !== userId) {
-      throw new Error("Space not found");
-    }
-    const wasDynamic = space.dynamic === true;
-    const enablingDynamic = args.dynamic === true && !wasDynamic;
-    const nextDynamic = args.dynamic ?? wasDynamic;
-    const nextAutoFile =
-      nextDynamic && (args.autoFile ?? space.autoFile === true);
-    const enablingAutoFile = nextAutoFile && space.autoFile !== true;
-    if (enablingDynamic) {
-      await requireProEntitlement(ctx, userId);
-      await rateLimiter.limit(ctx, "recommendSpace", {
-        key: userId,
-        throws: true,
-      });
-    } else if (enablingAutoFile) {
-      await requireProEntitlement(ctx, userId);
-    }
-    const patch: {
-      name?: string;
-      dynamic?: boolean;
-      autoFile?: boolean;
-      autoFileSince?: number;
-    } = {};
-    if (args.name !== undefined && args.name.trim() !== space.name) {
-      patch.name = validateSpaceName(args.name);
-    }
-    if (args.dynamic !== undefined) {
-      patch.dynamic = args.dynamic;
-    }
-    if (enablingAutoFile) {
-      patch.autoFile = true;
-      patch.autoFileSince = Date.now();
-    } else if (!nextAutoFile && space.autoFile === true) {
-      patch.autoFile = false;
-      patch.autoFileSince = undefined;
-    }
-    await ctx.db.patch(space._id, patch);
-    if (enablingDynamic) {
-      await ctx.scheduler.runAfter(
-        0,
-        internal.aiRecommendForSpace.recommendForSpace,
-        {
-          spaceId: space._id,
-        },
-      );
-    }
-    return null;
-  },
-});
-
-export const deleteSpace = authedMutation({
-  args: { id: v.id("spaces") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const space = await ctx.db.get(args.id);
-    if (space === null || space.userId !== userId) {
-      throw new Error("Space not found");
-    }
-    await ctx.db.delete(space._id);
-    await deleteTripsForSpace(ctx, space._id);
-    const more = await deleteSpaceRemains(ctx, space._id);
-    if (more) {
-      await ctx.scheduler.runAfter(0, internal.spaces.purgeSpaceMemberships, {
-        spaceId: space._id,
-      });
-    }
-    return null;
-  },
-});
-
-async function deleteSpaceRemains(
-  ctx: MutationCtx,
-  spaceId: Id<"spaces">,
-): Promise<boolean> {
-  const moreJoins = await deleteMembershipsForSpace(
-    ctx,
-    spaceId,
-    SPACE_DELETE_BATCH,
-  );
-  const sharesDone = await deletePlanSharesForSpace(ctx, spaceId);
-  return moreJoins || !sharesDone;
-}
-
-export const purgeSpaceMemberships = internalMutation({
-  args: { spaceId: v.id("spaces") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const more = await deleteSpaceRemains(ctx, args.spaceId);
-    if (more) {
-      await ctx.scheduler.runAfter(0, internal.spaces.purgeSpaceMemberships, {
-        spaceId: args.spaceId,
-      });
-    }
-    return null;
-  },
-});
-
-async function requireItemAndSpace(
-  ctx: MutationCtx,
-  userId: string,
-  itemId: Id<"items">,
-  spaceId: Id<"spaces">,
-): Promise<{ item: Doc<"items">; space: Doc<"spaces"> }> {
-  const item = await ctx.db.get(itemId);
-  if (item === null || item.userId !== userId) {
-    throw new Error("Item not found");
-  }
-  const space = await ctx.db.get(spaceId);
-  if (space === null || space.userId !== userId) {
-    throw new Error("Space not found");
-  }
-  return { item, space };
-}
-
-async function scheduleSteering(
-  ctx: MutationCtx,
-  userId: Id<"users">,
-  item: Doc<"items">,
-  spaceId: Id<"spaces">,
-): Promise<boolean> {
-  if (item.status !== "ready") {
-    return false;
-  }
-  if (!(await hasProEntitlement(ctx, userId))) {
-    return false;
-  }
-  if (!(await aiAllowed(ctx, userId))) {
-    return false;
-  }
-  const { ok } = await rateLimiter.limit(ctx, "steerItem", {
-    key: userId,
-  });
-  if (!ok) {
-    return false;
-  }
-  await ctx.scheduler.runAfter(0, internal.ai.steerItemForSpace, {
-    itemId: item._id,
-    spaceId,
-    budgetCharged: true,
-  });
-  return true;
-}
-
-export const addItemToSpace = authedMutation({
-  args: { itemId: v.id("items"), spaceId: v.id("spaces") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const { item } = await requireItemAndSpace(
-      ctx,
-      userId,
-      args.itemId,
-      args.spaceId,
-    );
-    const row = await getMembership(ctx, args.itemId, args.spaceId);
-    if (row === null) {
-      await insertMembership(ctx, {
-        userId,
-        spaceId: args.spaceId,
-        itemId: args.itemId,
-        status: "saved",
-        savedAt: item._creationTime,
-      });
-    } else if (effectiveStatus(row) !== "saved") {
-      await setMembershipStatus(ctx, row, "saved");
-    } else {
-      return null;
-    }
-    await scheduleSteering(ctx, userId, item, args.spaceId);
-    return null;
-  },
-});
-
-export const removeItemFromSpace = authedMutation({
-  args: { itemId: v.id("items"), spaceId: v.id("spaces") },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    await requireItemAndSpace(ctx, userId, args.itemId, args.spaceId);
-    const row = await getMembership(ctx, args.itemId, args.spaceId);
-    if (row !== null && effectiveStatus(row) === "saved") {
-      await setMembershipStatus(ctx, row, "dismissed");
-    }
-    return null;
-  },
-});
-
-export const acceptSuggestion = authedMutation({
-  args: { itemId: v.id("items"), spaceId: v.id("spaces") },
-  returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const { item } = await requireItemAndSpace(
-      ctx,
-      userId,
-      args.itemId,
-      args.spaceId,
-    );
-    const row = await getMembership(ctx, args.itemId, args.spaceId);
-    if (row === null || effectiveStatus(row) !== "suggested") {
-      return false;
-    }
-    await setMembershipStatus(ctx, row, "saved");
-    await scheduleSteering(ctx, userId, item, args.spaceId);
-    return true;
-  },
-});
-
-export const undoAcceptSuggestion = authedMutation({
-  args: { itemId: v.id("items"), spaceId: v.id("spaces") },
-  returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    await requireItemAndSpace(ctx, userId, args.itemId, args.spaceId);
-    const row = await getMembership(ctx, args.itemId, args.spaceId);
-    if (row !== null && effectiveStatus(row) === "saved") {
-      await setMembershipStatus(ctx, row, "suggested");
-      return true;
-    }
-    return false;
-  },
-});
-
-export const dismissSuggestion = authedMutation({
-  args: { itemId: v.id("items"), spaceId: v.id("spaces") },
-  returns: v.boolean(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    await requireItemAndSpace(ctx, userId, args.itemId, args.spaceId);
-    const row = await getMembership(ctx, args.itemId, args.spaceId);
-    if (row === null || effectiveStatus(row) !== "suggested") {
-      return false;
-    }
-    await setMembershipStatus(ctx, row, "dismissed");
-    return true;
-  },
-});
-
-export const acceptAllSuggestions = authedMutation({
-  args: { spaceId: v.id("spaces") },
-  returns: v.number(),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const space = await ctx.db.get(args.spaceId);
-    if (space === null || space.userId !== userId) {
-      throw new Error("Space not found");
-    }
-    const { suggested } = await splitJoins(ctx, space._id);
-    let steeringAllowed = true;
-    for (const row of suggested) {
-      await setMembershipStatus(ctx, row, "saved");
-      if (!steeringAllowed) {
-        continue;
-      }
-      const item = await ctx.db.get(row.itemId);
-      if (item !== null && item.status === "ready") {
-        steeringAllowed = await scheduleSteering(ctx, userId, item, space._id);
-      }
-    }
-    return suggested.length;
-  },
-});
-
 export const listSpacesInternal = internalQuery({
   args: { userId: v.string() },
   returns: v.array(v.object(spaceFields)),
@@ -755,33 +346,6 @@ export const survivingCandidates = internalQuery({
         surviving.push(itemId);
     }
     return surviving;
-  },
-});
-
-export const claimPlanInternal = internalMutation({
-  args: { spaceId: v.id("spaces"), city: v.optional(v.string()) },
-  returns: v.object({
-    spaceName: v.string(),
-    sources: v.array(planSourceValidator),
-    been: v.array(v.string()),
-  }),
-  handler: async (ctx, args) => {
-    const { userId, space } = await claimSpaceForPlanning(ctx, args.spaceId);
-    const sources = (await planSaves(ctx, args.spaceId, userId, args.city)).map(
-      ({ item }) => toPlanSource(item, args.city),
-    );
-    if (sources.length === 0) {
-      return { spaceName: space.name, sources, been: [] };
-    }
-    await rateLimiter.limit(ctx, "makePlan", {
-      key: userId,
-      throws: true,
-    });
-    return {
-      spaceName: space.name,
-      sources,
-      been: await beenPlaces(ctx, userId, sources),
-    };
   },
 });
 

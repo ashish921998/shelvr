@@ -423,20 +423,6 @@ async function deleteShare(ctx: MutationCtx, share: Doc<"planShares">) {
   await ctx.db.delete(share._id);
 }
 
-export async function deletePlanSharesForSpace(
-  ctx: MutationCtx,
-  spaceId: Id<"spaces">,
-): Promise<boolean> {
-  const shares = await ctx.db
-    .query("planShares")
-    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-    .take(DELETE_BATCH);
-  for (const share of shares) {
-    await deleteShare(ctx, share);
-  }
-  return shares.length !== DELETE_BATCH;
-}
-
 export async function deletePlanSharesForUser(
   ctx: MutationCtx,
   userKey: string,

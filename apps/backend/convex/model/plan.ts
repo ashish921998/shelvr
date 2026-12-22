@@ -303,16 +303,6 @@ export function sanitizePicks<T extends RawPlanPlace>(
   return fresh.slice(0, limit);
 }
 
-export function sanitizePlan(
-  raw: RawPlanPlace[],
-  sources: PlanSource[],
-  been: ReadonlySet<string> = new Set(),
-): PlanPlace[] {
-  return sanitizePicks(raw, sources, been, MAX_PLAN_PLACES).map(
-    ({ place }) => place,
-  );
-}
-
 /** Stored map labels may include an area after the name. */
 export function splitSavedPlace(value: string): { name: string; area: string } {
   const [name, ...area] = value.split(",");

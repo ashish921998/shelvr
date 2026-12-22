@@ -104,7 +104,7 @@ it("an unconfirmed mailbox is excluded from provider sync and confirmation is si
   ).toHaveLength(1);
 });
 
-it("server expiry fences stale timers and ignores a caller-supplied past clock", async () => {
+it("server expiry fences stale timers", async () => {
   vi.useFakeTimers();
   vi.setSystemTime(100000);
   const t = newConvexTest();
@@ -116,31 +116,28 @@ it("server expiry fences stale timers and ignores a caller-supplied past clock",
       expiresAt: 90000,
       updatedAt: 50000,
     });
-    await ctx.db.insert("items", {
-      userId: id,
-      type: "note",
-      status: "ready",
-      tags: [],
-      searchText: "",
-    });
     return id;
   });
+  const status = () =>
+    t.run(
+      async (ctx) =>
+        (
+          await ctx.db
+            .query("subscriptions")
+            .withIndex("by_user", (q) => q.eq("userId", userId))
+            .unique()
+        )?.status,
+    );
   await t.mutation(internal.subscriptions.expireSubscription, {
     userId,
     expiresAt: 80000,
   });
-  const auth = t.withIdentity({ subject: `${userId}|session` });
-  expect(
-    await auth.query(api.items.listRecentItems, { limit: 5, now: 1 }),
-  ).toHaveLength(1);
+  expect(await status()).toBe("pro");
   await t.mutation(internal.subscriptions.expireSubscription, {
     userId,
     expiresAt: 90000,
   });
-  expect(
-    await auth.query(api.items.listRecentItems, { limit: 5, now: 1 }),
-  ).toEqual([]);
-  expect(await auth.query(api.items.listRecentItems, { limit: 5 })).toEqual([]);
+  expect(await status()).toBe("lapsed");
 });
 
 it("unconfirmed rows cannot fill the confirmed provider retry window", async () => {
