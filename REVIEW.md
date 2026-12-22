@@ -11,7 +11,7 @@ against REVIEW.md."
 4. Prove every finding with a failing command or a `file:line` path.
 5. Report the count first, then each finding. Then stop.
 
-`CLAUDE.md` and `AGENTS.md` hold the rules this file checks. When they disagree, they win.
+`AGENTS.md` holds the rules behind this file. When they disagree, it wins.
 
 ## Who reviews
 
@@ -93,8 +93,7 @@ it. Flag it in the report.
 
 ## When a review misses something
 
-- The same finding twice means a rule should become a lint, type or test, with a row in
-  the `AGENTS.md` rules table.
+- The same finding twice means a rule should become a lint, type or test.
 - A bug that shipped past review becomes a case in `tools/review-eval`. Score any change
   to this file against those cases.
 
