@@ -13,7 +13,6 @@ export function releaseTime(
   const [, day, patch = "0"] = FORMATS[provider].exec(release) ?? [];
   const midnight = day === undefined ? NaN : Date.parse(`${day}T00:00:00Z`);
   if (
-    day === undefined ||
     !Number.isFinite(midnight) ||
     new Date(midnight).toISOString().slice(0, 10) !== day
   )

@@ -336,9 +336,10 @@ async function decideGroup(
       : time;
   const existing = existingRow && {
     ...existingRow,
-    ...(existingRow.source === request.source
-      ? { observedAt: known(existingRow.observedAt) }
-      : {}),
+    observedAt:
+      existingRow.source === request.source
+        ? known(existingRow.observedAt)
+        : existingRow.observedAt,
   };
   const decided = decide(
     observation,

@@ -89,17 +89,19 @@ async function previewPlace(
     groups: openPlaceGroups(place),
   });
   for (const { outcome, changesVenue } of outcomes) {
-    const counter =
-      outcome === "apply"
-        ? changesVenue
-          ? "changed"
-          : "refreshed"
-        : (FIELD_COUNTER[outcome] ?? "refused");
-    counts.fields[counter]++;
+    counts.fields[fieldCounter(outcome, changesVenue)]++;
     if (outcome === "apply" || outcome === "conflict")
       counts.cost.projectedWrites++;
     if (changesVenue) counts.cost.projectedWrites++;
   }
+}
+
+function fieldCounter(
+  outcome: string,
+  changesVenue: boolean,
+): keyof PreviewCounts["fields"] {
+  if (outcome !== "apply") return FIELD_COUNTER[outcome] ?? "refused";
+  return changesVenue ? "changed" : "refreshed";
 }
 
 function disagree(match: IdMatch, other: IdMatch): boolean {

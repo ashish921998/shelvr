@@ -304,8 +304,8 @@ provider decision in the architecture is settled.
   as optional, because stored rows carry it. Before the Phase 3B.3 pilot, look for `overture` rows in
   `placeFieldSources` and `placeFieldExpirations` whose time is not a release time. Import the newest
   release first there, because the order inside 60 days of those times is unknown.
-- **What Phase 3B.2 needs.** The importer must call `isOutdated` before
-  any write, and `acceptRelease` only after a write that did not conflict, as `storeCatalog` does. It
-  must attach a provider ref before it proposes dated fields and pass `release: true`. The matcher must supply `ambiguousMatches`, `incompleteCandidates` and
-  `unknownCities`, and must treat records that share a source record (115 in the sample) as possible
-  duplicates and never as an automatic merge.
+- **What Phase 3B.2 needs.** The importer must call `isOutdated` before any write, and `acceptRelease`
+  only after a write that did not conflict, as `storeCatalog` does. It must attach a provider ref before
+  it proposes dated fields and pass `release: true`. The matcher must supply `ambiguousMatches`,
+  `incompleteCandidates` and `unknownCities`, and must treat records that share a source record (115 in
+  the sample) as possible duplicates and never as an automatic merge.

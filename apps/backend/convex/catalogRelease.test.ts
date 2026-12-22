@@ -54,6 +54,16 @@ const only = async (t: TestBackend) => {
   return place;
 };
 
+const mirrored = (t: TestBackend) =>
+  t.run((ctx) =>
+    ctx.db.insert("places", {
+      ...venue,
+      source: "overture",
+      status: "catalog",
+      addedAt: IMPORTED_AT,
+    }),
+  );
+
 const ownEveryFact = (t: TestBackend, placeId: Id<"places">) =>
   t.mutation(internal.placeProvenance.propose, {
     placeId,
@@ -336,14 +346,7 @@ describe("a venue imported before releases were recorded", () => {
     "takes $release after a backfill on 22 December gave a mirrored id its reference",
     async ({ release, report }) => {
       const t = newConvexTest();
-      await t.run((ctx) =>
-        ctx.db.insert("places", {
-          ...venue,
-          source: "overture",
-          status: "catalog",
-          addedAt: IMPORTED_AT,
-        }),
-      );
+      await mirrored(t);
       await t.mutation(internal.placeRefs.backfillPage, { cursor: null });
       expect((await everything(t)).refs).toHaveLength(1);
       expect(await send(t, release)).toMatchObject(report);
@@ -352,14 +355,7 @@ describe("a venue imported before releases were recorded", () => {
 
   it("accepts any release when it holds only a mirrored id", async () => {
     const t = newConvexTest();
-    await t.run((ctx) =>
-      ctx.db.insert("places", {
-        ...venue,
-        source: "overture",
-        status: "catalog",
-        addedAt: IMPORTED_AT,
-      }),
-    );
+    await mirrored(t);
     expect(await send(t, OCTOBER, { appleId: "a1" })).toMatchObject({
       existing: 1,
     });

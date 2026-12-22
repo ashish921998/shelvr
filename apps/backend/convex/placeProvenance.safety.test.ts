@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import type { Provider } from "./model/placeRefFields";
+import { attach } from "./placeImportPreview.test.helpers";
 import { newConvexTest } from "./test.setup";
 
 type Backend = ReturnType<typeof newConvexTest>;
@@ -19,25 +19,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-async function attach(
-  t: Backend,
-  placeId: Id<"places">,
-  provider: Provider,
-  ref: string,
-  state: "active" | "retired" = "active",
-) {
-  await t.run((ctx) =>
-    ctx.db.insert("placeProviderRefs", {
-      placeId,
-      provider,
-      ref,
-      state,
-      matchedBy: "import",
-      matchedAt: 1,
-    }),
-  );
-}
 
 async function venue(t: Backend, name = "Cafe") {
   const placeId = await t.run((ctx) =>
@@ -472,7 +453,7 @@ describe("merging two venues", () => {
     await attach(t, catalog, "foursquare", "f-1");
     return { curated, catalog };
   };
-  const before = Date.parse("2026-12-16");
+  const released = Date.parse("2026-12-16");
   const merge = (t: Backend) =>
     t.mutation(internal.places.storeCatalog, {
       release: DECEMBER,
@@ -516,9 +497,9 @@ describe("merging two venues", () => {
   it("closes the losing venue's conflicts and keeps a licensed proposal's limit", async () => {
     const t = newConvexTest();
     const { curated, catalog } = await setup(t);
-    await price(t, catalog, "overture", 2, before, { ref: "o-1" });
+    await price(t, catalog, "overture", 2, released, { ref: "o-1" });
     expect(
-      await price(t, catalog, "foursquare", 4, before, {
+      await price(t, catalog, "foursquare", 4, released, {
         ref: "f-1",
         expiresAt: NOW + 9,
       }),
@@ -530,7 +511,7 @@ describe("merging two venues", () => {
     expect(review?.status).toBe("resolved");
     expect(review?.proposedValue).toBeUndefined();
     expect(
-      await price(t, curated, "foursquare", 4, before, { ref: "f-1" }),
+      await price(t, curated, "foursquare", 4, released, { ref: "f-1" }),
     ).toEqual(["refuse_stale_observation"]);
   });
 
@@ -538,7 +519,7 @@ describe("merging two venues", () => {
     const t = newConvexTest();
     const { curated, catalog } = await setup(t);
     const send = (placeId: Id<"places">, source: Source, value: number) =>
-      price(t, placeId, source, value, before, {
+      price(t, placeId, source, value, released, {
         ref: source === "overture" ? "o-1" : "f-1",
       });
     await send(catalog, "overture", 2);

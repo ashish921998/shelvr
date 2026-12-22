@@ -2244,9 +2244,10 @@ resolution and the importer are Phase 3B.2.
 **Time and authority of an observation.**
 
 - `observedAt` for a catalog import is its release date (`model/openRelease.ts`), not the time it ran.
-  `places:storeCatalog` needs a `release`. An older release never replaces a newer one, and an
-  accepted record sent again changes nothing while the venue and its reviews are unchanged. `latest`, a malformed
-  date and a future release are refused. A record's own `update_time` is not used, because it can go backwards between releases.
+  `places:storeCatalog` needs a `release`. An older release never replaces a newer one, and an accepted
+  record sent again changes nothing while the venue and its reviews are unchanged. `latest`, a malformed
+  date and a future release are refused. A record's own `update_time` is not used, because it can go
+  backwards between releases.
 - An Overture or Foursquare writer passes the provider `ref`, not a claim that it is active.
   `proposeGroups` looks the ref up in the same transaction. A retired ref, an unknown one, another
   venue's, or a missing one never changes the venue. A dated one still leaves its time in
@@ -2284,39 +2285,37 @@ unknown and not open. Emails, phones, websites and social links are dropped. A r
 has no locality, or has an Overture confidence under 0.8 may refresh a venue we already hold but may
 not create one.
 
-**Release freshness** (`model/catalogRelease.ts`). One rule runs before any catalog write.
-`storeCatalog` finds every venue that a record's ids name, then compares the record's release with the
-newest release accepted for each of them. If the record is older than any of them, it writes nothing:
-no reference, no merge, no fact and no review. The report counts it as `stale`. An identical release may
-run again, and a newer one goes through the normal checks. An accepted record sent again changes
-nothing while the venue and its reviews are unchanged. The first dated import of a Phase 3A venue is not
-a repeat: it stores the release and can redate the facts. A record from the same release with other data can still
-update the venue, so the last one sent wins. A repeat of a conflict opens a new review if an editor
-closed the last one. When a stronger source replaced a fact and then expired, a repeat fills the fact
-only if the replaced fact was from an older release. If it was from the same release, the fact stays
-empty until a newer release. A Phase 3A fact has no known release, so the first dated import can fill
-it, as described below. The rule is about venues we hold: an older release can still add a venue whose
-id no venue has.
+**Release freshness** (`model/catalogRelease.ts`). One rule runs before any catalog write. `storeCatalog`
+finds every venue that a record's ids name, then compares the record's release with the newest release
+accepted for each of them. If the record is older than any of them, it writes nothing: no reference, no
+merge, no fact and no review. The report counts it as `stale`. An identical release may run again, and a
+newer one goes through the normal checks. An accepted record sent again changes nothing while the venue
+and its reviews are unchanged. The first dated import of a Phase 3A venue is not a repeat: it stores the
+release and can redate the facts. A record from the same release with other data can still update the
+venue, so the last one sent wins. A repeat of a conflict opens a new review if an editor closed the last
+one. When a stronger source replaced a fact and then expired, a repeat fills the fact only if the
+replaced fact was from an older release. If it was from the same release, the fact stays empty until a
+newer release. A Phase 3A fact has no known release, so the first dated import can fill it, as described
+below. The rule is about venues we hold: an older release can still add a venue whose id no venue has.
 
 - The accepted release is `placeProviderRefs.newestRelease` on the Overture reference, written only by
-  `acceptRelease` (`model/providerRefs.ts`). It lives on the
-  reference because a merge moves the reference, and because it stays when an editor owns every fact.
-  Retired references count.
+  `acceptRelease` (`model/providerRefs.ts`). It lives on the reference because a merge moves the
+  reference, and because it stays when an editor owns every fact. Retired references count.
 - A record that ends as a conflict does not advance it.
 - `propose` applies the same time to every fact, so an older observation cannot fill a field that the
   newer release left empty.
 - An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
   rules protect it from every later import.
 - A reference stored before this field existed has no accepted release. The rule then uses the venue's
-  Overture times: its facts, the facts another source replaced, those of venues merged into it, and when an import or
-  the reference backfill wrote the reference, less 60 days.
+  Overture times: its facts, the facts another source replaced, those of venues merged into it, and when
+  an import or the reference backfill wrote the reference, less 60 days.
 - Rows that Phase 3A wrote hold the time the import ran, not the release. A release time is midnight UTC
   plus a patch number below 1,000 milliseconds, so any other time is one of these rows. Overture keeps a
   release for about 60 days, so the imported release was at most 60 days older than that time. A release
   older than that is refused. A later one is accepted and replaces the time with its own. Inside those 60
-  days the order is unknown, so the first dated import wins even if it is older than the one Phase 3A read. After that import, a
-  leftover Phase 3A time counts as it stands, so a fact that import did not supply waits for a release
-  dated after it.
+  days the order is unknown, so the first dated import wins even if it is older than the one Phase 3A
+  read. After that import, a leftover Phase 3A time counts as it stands, so a fact that import did not
+  supply waits for a release dated after it.
 - A venue with none of these times has no known release, and accepts any.
 
 **Preview** (`placeImportPreview:previewBatch`, an internal query). It uses the writer's own decision
