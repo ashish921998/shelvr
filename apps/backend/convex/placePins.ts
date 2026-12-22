@@ -109,9 +109,12 @@ function nearEachOther(pins: Pin[], cities: readonly string[]): Pin[] {
   const placed = [...groups.values()].flatMap((group) =>
     dropStrays(group).filter((pin) => pin !== null),
   );
+  const anchored = new Set(placed.map((pin) => cityKey(pin.city ?? "")));
+  const missingCity = cities.some((city) => !anchored.has(cityKey(city)));
   return pins.filter((pin) =>
     pin.city === undefined
-      ? placed.length < 3 ||
+      ? missingCity ||
+        placed.length < 3 ||
         placed.some((other) => keepNearby([pin], other)[0] !== null)
       : placed.includes(pin),
   );

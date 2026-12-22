@@ -1854,6 +1854,26 @@ describe("placePins", () => {
 });
 
 describe("far-from-city check", () => {
+  it("keeps an unlabeled suburb while a second city has no anchor", async () => {
+    const { t, itemId, pins } = await setup(["A", "B", "C", "Riverside"]);
+    await t.run((ctx) => ctx.db.patch(itemId, { cities: ["Lisbon", "Porto"] }));
+    await storeCurrentPins(t, {
+      itemId,
+      found: [
+        { name: "A", city: "Lisbon", lat: 38.707, lng: -9.1457 },
+        { name: "B", city: "Lisbon", lat: 38.71, lng: -9.14 },
+        { name: "C", city: "Lisbon", lat: 38.72, lng: -9.14 },
+        {
+          name: "Riverside",
+          city: "Vila Nova de Gaia",
+          lat: 41.13,
+          lng: -8.61,
+        },
+      ],
+    });
+    expect((await pins())?.map((pin) => pin.name)).toContain("Riverside");
+  });
+
   it("checks each city of a save that names several, keeping the second city's places", async () => {
     const { t, itemId, pins } = await setup([
       "Time Out",
