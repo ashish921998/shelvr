@@ -190,6 +190,22 @@ describe("an Overture place", () => {
   });
 });
 
+describe("text that cannot be stored", () => {
+  it("keeps an emoji and rejects half of one", () => {
+    const named = (primary: string) =>
+      normalizeOpenPlace("overture", overture({ names: { primary } }));
+    expect(named("Cafe \u{1F375}")).toMatchObject({ kind: "place" });
+    expect(named("Cafe \ud83c")).toMatchObject({ kind: "rejected" });
+  });
+
+  it("rejects a type that is too long", () => {
+    const hierarchy = ["cafe", "x".repeat(201)];
+    expect(
+      normalizeOpenPlace("overture", overture({ taxonomy: { hierarchy } })),
+    ).toEqual({ kind: "rejected", reason: "invalid_text" });
+  });
+});
+
 describe("a row with a value that is not text", () => {
   const broken = { toString: null };
 

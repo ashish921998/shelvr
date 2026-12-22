@@ -9,7 +9,6 @@ import {
 } from "node:fs";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { isMainModule } from "./main-module.mjs";
 
@@ -36,11 +35,15 @@ const { releaseTime } =
 const { previewReport } =
   await import("../apps/backend/convex/model/previewCounts.ts");
 
-const lines = (file) =>
-  createInterface({
-    input: createReadStream(file, "utf8"),
-    crlfDelay: Infinity,
-  });
+async function* lines(file) {
+  let rest = "";
+  for await (const chunk of createReadStream(file, "utf8")) {
+    const parts = (rest + chunk).split("\n");
+    rest = parts.pop();
+    yield* parts;
+  }
+  if (rest !== "") yield rest;
+}
 const add = (counts, key) => {
   counts[key] = (counts[key] ?? 0) + 1;
 };
@@ -58,7 +61,12 @@ function parse(line) {
 function sourceRecord(feature) {
   const sources = feature?.properties?.sources;
   const whole = Array.isArray(sources)
-    ? sources.find((source) => source?.property === "" && source.record_id)
+    ? sources.find(
+        (source) =>
+          source?.property === "" &&
+          typeof source.dataset === "string" &&
+          typeof source.record_id === "string",
+      )
     : undefined;
   return whole ? `${whole.dataset} ${whole.record_id}` : undefined;
 }
@@ -155,7 +163,8 @@ export async function preview(directory, run = convexRun) {
   let failedBatch;
   for await (const batch of lines(join(directory, "batches.jsonl"))) {
     try {
-      parts.push(await run(batch));
+      const now = Date.now();
+      parts.push(await run(JSON.stringify({ ...JSON.parse(batch), now })));
     } catch {
       failedBatch = parts.length + 1;
       break;

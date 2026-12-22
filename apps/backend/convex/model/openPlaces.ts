@@ -71,7 +71,8 @@ const strings = (value: unknown): string[] => {
 };
 
 function text(value: unknown, max = MAX_TEXT): string | undefined {
-  if (typeof value !== "string") return undefined;
+  if (typeof value !== "string" || /\p{Surrogate}/u.test(value))
+    return undefined;
   const tidy = value.normalize("NFC").replace(/\s+/g, " ").trim();
   return tidy.length > 0 && tidy.length <= max ? tidy : undefined;
 }
@@ -101,6 +102,7 @@ export function placeProblem(place: OpenPlace): RejectReason | null {
   const { address, brandKey, locality, region, countryCode, postalCode } =
     place;
   const words = [
+    ...path,
     ...aliases,
     address,
     brandKey,

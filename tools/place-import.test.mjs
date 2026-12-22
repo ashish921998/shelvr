@@ -87,6 +87,21 @@ test("prepare keeps each batch small enough to pass as one argument", async (t) 
   assert.equal(written.flatMap((line) => JSON.parse(line).places).length, 100);
 });
 
+test("prepare reads one row a line whatever the row holds", async (t) => {
+  const odd = { toString: null };
+  const source = { property: "", license: "CDLA-Permissive-2.0" };
+  const { read, kept } = await prepare(
+    workspace(t, [
+      feature("a", { names: { primary: "Cafe\u2028Bar" } }),
+      feature("b", {
+        sources: [{ ...source, dataset: "meta", record_id: odd }],
+      }),
+      feature("c", { sources: [{ ...source, dataset: odd, record_id: "1" }] }),
+    ]),
+  );
+  assert.deepEqual({ read, kept }, { read: 3, kept: 3 });
+});
+
 test("prepare counts every row once and writes batches of at most 100", async (t) => {
   const options = workspace(t, [
     ...Array.from(

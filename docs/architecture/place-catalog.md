@@ -2658,7 +2658,8 @@ needed, because the tool runs the backend's own normalization code.
    - `fields.locked` are groups an editor protected. `fields.stale` means a newer release was already
      imported.
    - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
-     counts every `needsMatching` record as a new venue and leaves out indexes. `cost.newVenueBytes`
+     counts every `needsMatching` record as a new venue. It counts an open conflict again when nothing
+     about it changed, and leaves out indexes and expiration history. `cost.newVenueBytes`
      estimates the storage those new venues would add. It leaves out updates to venues we already hold.
 
 The batches are separate queries, so a write between two of them can appear in one and not another.

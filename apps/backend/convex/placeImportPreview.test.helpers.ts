@@ -27,6 +27,7 @@ export const preview = (
     provider: "overture",
     release,
     places,
+    now: Date.now(),
   });
 
 export async function attach(

@@ -13,6 +13,7 @@ export const previewBatch = internalQuery({
     provider: v.union(v.literal("overture"), v.literal("foursquare")),
     release: v.string(),
     places: v.array(openPlaceValidator),
+    now: v.number(),
   },
   returns: v.object({
     records: countsValidatorOf(PREVIEW_COUNTERS.records),
@@ -20,10 +21,10 @@ export const previewBatch = internalQuery({
     fields: countsValidatorOf(PREVIEW_COUNTERS.fields),
     cost: countsValidatorOf(PREVIEW_COUNTERS.cost),
   }),
-  handler: async (ctx, { provider, release, places }) => {
+  handler: async (ctx, { provider, release, places, now }) => {
     if (places.length > MAX_BATCH)
       throw new Error("Preview batch is too large");
-    const observedAt = releaseTime(provider, release, Date.now());
+    const observedAt = releaseTime(provider, release, now);
     return await previewPlaces(ctx, { provider, observedAt }, places);
   },
 });
