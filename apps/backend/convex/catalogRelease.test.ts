@@ -329,6 +329,27 @@ describe("a venue imported before releases were recorded", () => {
     expect((await only(t)).name).toBe("New Cafe");
   });
 
+  it.each([
+    { release: "2026-10-22.0", report: { stale: 1 } },
+    { release: "2026-10-23.0", report: { existing: 1 } },
+  ])(
+    "takes $release after a backfill on 22 December gave a mirrored id its reference",
+    async ({ release, report }) => {
+      const t = newConvexTest();
+      await t.run((ctx) =>
+        ctx.db.insert("places", {
+          ...venue,
+          source: "overture",
+          status: "catalog",
+          addedAt: IMPORTED_AT,
+        }),
+      );
+      await t.mutation(internal.placeRefs.backfillPage, { cursor: null });
+      expect((await everything(t)).refs).toHaveLength(1);
+      expect(await send(t, release)).toMatchObject(report);
+    },
+  );
+
   it("accepts any release when it holds only a mirrored id", async () => {
     const t = newConvexTest();
     await t.run((ctx) =>

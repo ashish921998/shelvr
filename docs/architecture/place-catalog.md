@@ -2302,8 +2302,8 @@ release can still add a venue whose id no venue has.
 - An editor's correction is not a release. It applies whatever release is stored, and the rank and lock
   rules protect it from every later import.
 - A reference stored before this field existed has no accepted release. The rule then uses the venue's
-  Overture times: its facts, the facts another source replaced, those of venues merged into it, and when an import attached
-  the reference, less 60 days.
+  Overture times: its facts, the facts another source replaced, those of venues merged into it, and when an import or
+  the reference backfill wrote the reference, less 60 days.
 - Rows that Phase 3A wrote hold the time the import ran, not the release. A release time is midnight UTC
   plus a patch number below 1,000 milliseconds, so any other time is one of these rows. Overture keeps a
   release for about 60 days, so the imported release was at most 60 days older than that time. A release
@@ -2335,10 +2335,10 @@ Nothing was imported into a shared deployment, and this is not a statement about
 | New, under 0.8 confidence                              | 2,900                   |
 | New, closed or without a locality                      | 3                       |
 | Records that share a source record with an earlier one | 115                     |
-| Documents and bytes the preview read                   | 10,300 and 2.3 MB       |
-| Largest batch                                          | 1,302 documents, 291 KB |
+| Documents and bytes the preview read                   | 8,500 and 2.0 MB        |
+| Largest batch                                          | 1,054 documents, 252 KB |
 
-Projected, not measured: 22,220 writes and about 4 MB of documents before indexes, if every new record
+Projected, not measured: 22,172 writes and about 4 MB of documents before indexes, if every new record
 became a venue.
 
 ### Phase 3: ingestion, provider matching and enrichment
