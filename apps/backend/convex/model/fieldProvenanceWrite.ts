@@ -154,21 +154,6 @@ async function expireProposals(
       q.gte("proposedExpiresAt", 0).lte("proposedExpiresAt", now),
     )
     .take(cap);
-  for (const review of due) {
-    const { placeId, field, proposedSource, proposedObservedAt } = review;
-    if (
-      placeId !== undefined &&
-      field !== undefined &&
-      proposedSource !== undefined &&
-      proposedObservedAt !== undefined
-    )
-      await recordExpiration(ctx, {
-        placeId,
-        field,
-        source: proposedSource,
-        observedAt: proposedObservedAt,
-      });
-  }
   await resolveConflicts(ctx, due, now);
   return due.length;
 }
@@ -444,7 +429,11 @@ async function upsertConflict(
     currentValue: result.currentValue,
     proposedValue: result.proposedValue,
     proposedObservedAt: observation.observedAt,
-    proposedExpiresAt: observation.expiresAt,
+    proposedExpiresAt:
+      observation.expiresAt ??
+      (match?.proposedObservedAt === observation.observedAt
+        ? match.proposedExpiresAt
+        : undefined),
     ...(observation.sourceUrl ? { sourceUrl: observation.sourceUrl } : {}),
   };
   if (match) {
@@ -477,7 +466,20 @@ async function resolveConflicts(
   open: Doc<"placeMatchReviews">[],
   resolvedAt: number,
 ): Promise<void> {
-  for (const review of open)
+  for (const review of open) {
+    const { placeId, field, proposedSource, proposedObservedAt } = review;
+    if (
+      placeId !== undefined &&
+      field !== undefined &&
+      proposedSource !== undefined &&
+      proposedObservedAt !== undefined
+    )
+      await recordExpiration(ctx, {
+        placeId,
+        field,
+        source: proposedSource,
+        observedAt: proposedObservedAt,
+      });
     await ctx.db.patch(review._id, {
       status: "resolved",
       resolvedAt,
@@ -485,6 +487,7 @@ async function resolveConflicts(
       proposedValue: undefined,
       proposedExpiresAt: undefined,
     });
+  }
 }
 
 async function openValueConflicts(

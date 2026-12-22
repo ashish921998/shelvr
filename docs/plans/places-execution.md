@@ -212,7 +212,9 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   `sourceUrl`, `currentValue`, `proposedValue`, `proposedObservedAt` and `proposedExpiresAt`, and `by_place_and_field_and_status`. Existing
   provider reviews are unchanged. An editor write, or one by a source that outranks
   the stored one, resolves open value conflicts for that group. A resolved conflict keeps its sources
-  and times and drops both values, because either may be licensed.
+  and times and drops both values, because either may be licensed. However it closes, the proposing source and
+  its `observedAt` go to `placeFieldExpirations` first, so the same proposal sent again is refused and
+  a newer one is accepted.
 - **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows and leases exactly those rows
   for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the
   lease ends. The completion path is `propose`, which checks rank and locks again.

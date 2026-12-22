@@ -43,17 +43,17 @@ the open rows by harm with a suggested check.
 
 ## Coverage
 
-370 invariants: 34 covered, 336 open.
+370 invariants: 33 covered, 337 open.
 
 | Enforced by  | Rows |
 | ------------ | ---- |
 | `TLA+`       | 1    |
 | `exhaustive` | 2    |
-| `property`   | 26   |
+| `property`   | 25   |
 | `type`       | 2    |
 | `lint`       | 1    |
 | `CI`         | 2    |
-| `example`    | 244  |
+| `example`    | 245  |
 | `review`     | 16   |
 | `none`       | 76   |
 
@@ -62,7 +62,7 @@ the open rows by harm with a suggested check.
 | privacy   | 85   | 9       | 76   |
 | security  | 28   | 3       | 25   |
 | money     | 56   | 1       | 55   |
-| data loss | 24   | 5       | 19   |
+| data loss | 24   | 4       | 20   |
 | stuck     | 52   | 3       | 49   |
 | display   | 125  | 13      | 112  |
 
@@ -75,7 +75,7 @@ the open rows by harm with a suggested check.
 | PLAN   | Saved date plans                       | 4    | 1       |
 | TRIP   | Trips                                  | 7    | 0       |
 | VISIT  | Visits and passport                    | 7    | 0       |
-| PLACE  | Places                                 | 14   | 8       |
+| PLACE  | Places                                 | 14   | 7       |
 | ACCT   | Accounts and the API contract          | 21   | 3       |
 | BILL   | Billing and entitlement                | 21   | 1       |
 | INV    | Invites                                | 7    | 0       |
@@ -353,7 +353,7 @@ action was in flight").
 | PLACE-08 | A place's `mergedInto` names a surviving place, so readers follow it once; merged rows never appear in Discover or catalog search.                                                                                            | `places.ts:reconcileVerifiedPair` (the only writer), `discoverCards`, `searchCatalog`, `model/providerRefs.ts:canonicalPlace`               | `example` `places.test.ts`, `placeRefs.test.ts`; `placeRefs:audit` (`mergeChains`, `missingMergeTargets`)                                                      | display   |
 | PLACE-09 | A weaker or equal different source never replaces a stronger field group, and Apple never becomes its source.                                                                                                                 | `model/fieldProvenance.ts:decide` → `model/fieldProvenanceWrite.ts:proposeGroups`                                                           | `property` `model/fieldProvenance.property.test.ts`                                                                                                            | data loss |
 | PLACE-10 | An editorial lock changes only when the next source is `editor`, and the row stays locked. No automated value clears it. `expireDue` keeps the lock, except on a group with no `places` column, whose expired row it deletes. | `decide` (`locked`), `places.ts:curate`                                                                                                     | `property` `model/fieldProvenance.property.test.ts`; `example` `placeProvenance.test.ts`                                                                       | data loss |
-| PLACE-11 | A venue has at most one `placeFieldSources` row per field group, and every row names a place that exists.                                                                                                                     | `proposeGroups` reads `by_place_and_field` and patches that row; `expireDue` deletes a row whose place is gone                              | `property` `auditProvenance`; `example` `placeProvenance.test.ts`                                                                                              | data loss |
+| PLACE-11 | A venue has at most one `placeFieldSources` row per field group, and every row names a place that exists.                                                                                                                     | `proposeGroups` reads `by_place_and_field` and patches that row; `expireDue` deletes a row whose place is gone                              | `example` `placeProvenance.test.ts`; partial `property` `auditProvenance`                                                                                      | data loss |
 | PLACE-12 | `locked` is set only with source `editor`. An AI draft does not change a public `places` field.                                                                                                                               | `decide` draft result; `auditProvenance`                                                                                                    | `property` `model/fieldProvenance.property.test.ts`                                                                                                            | data loss |
 | PLACE-13 | While a `value_conflict` is open, only an editor or a higher-ranked source changes the stored group, and the same venue, group and proposed source have one open review.                                                      | `upsertConflict`, `by_place_and_field_and_status`                                                                                           | `example` `placeProvenance.test.ts`; partial `property` `auditProvenance`                                                                                      | data loss |
 | PLACE-14 | Expiration clears only the optional keys the deadline covers. `identity` and `point` do not keep a deadline, and `name`, `city`, `lat`, `lng` and `cityId` stay. An expired value needs a newer observation to return.        | `nextExpiry`, `expirationPlan`, `expireDueFields`                                                                                           | `example` `placeProvenance.test.ts`; partial `property` `placeProvenance.property.test.ts`                                                                     | data loss |
@@ -863,6 +863,7 @@ between them). The suggested property tests for those rows run random sequences 
 | IOS-56   | data loss | example           | property test: interleaved reads and two removals never drop a place another edit kept.                                                                                                                                                                                                                                                                             |
 | AND-29   | data loss | example           | shared fixture: the note length limit exported by the server and read by both apps.                                                                                                                                                                                                                                                                                 |
 | PAR-15   | data loss | example           | shared fixture: one server-constants JSON, `SAVE_ERROR_CODES` and limits included, read by both apps.                                                                                                                                                                                                                                                               |
+| PLACE-11 | data loss | example           | property test: random proposals and expiry through `proposeGroups` and `expireDueFields` keep one row per venue and group, each naming a stored place.                                                                                                                                                                                                              |
 | PLACE-13 | data loss | example           | property test: random proposals through `proposeGroups` keep one open review per venue, group and source.                                                                                                                                                                                                                                                           |
 | PLACE-14 | data loss | example           | property test: random due rows through `expireDueFields` never clear a kept key.                                                                                                                                                                                                                                                                                    |
 

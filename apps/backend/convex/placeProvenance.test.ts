@@ -1019,6 +1019,124 @@ describe("place provenance", () => {
     expect((await review())?.status).toBe("resolved");
   });
 
+  it.each([
+    ["a higher-ranked source", "official"],
+    ["the stored value expiring", "stored expiry"],
+    ["the proposed value expiring", "proposed expiry"],
+  ] as const)(
+    "refuses a proposal sent again after %s closed its review",
+    async (_, closer) => {
+      const t = newConvexTest();
+      const placeId = await venue(t);
+      const price = (
+        source: "overture" | "foursquare" | "official",
+        priceLevel: number,
+        observedAt: number,
+        expiresAt: number,
+      ) =>
+        propose(
+          t,
+          placeId,
+          source,
+          "price",
+          { priceLevel },
+          { observedAt, expiresAt },
+        );
+      const level = async () =>
+        (await t.run((ctx) => ctx.db.get(placeId)))?.priceLevel;
+      await price("overture", 2, 10, closer === "proposed expiry" ? 35 : 25);
+      expect(await price("foursquare", 4, 20, 30)).toEqual(["conflict"]);
+      if (closer === "official")
+        expect(await price("official", 3, 22, 25)).toEqual(["apply"]);
+      for (const now of [25, 30, 40, 40]) {
+        await expire(t, now);
+        for (const observedAt of [19, 20])
+          if (now >= 30)
+            expect(await price("foursquare", 4, observedAt, 30)).toEqual([
+              "refuse_stale_observation",
+            ]);
+      }
+      expect(await level()).toBeUndefined();
+      const review = await t.run((ctx) =>
+        ctx.db.query("placeMatchReviews").unique(),
+      );
+      expect(review?.status).toBe("resolved");
+      expect(review?.currentValue).toBeUndefined();
+      expect(review?.proposedValue).toBeUndefined();
+      const [kept] = await t.run((ctx) =>
+        ctx.db
+          .query("placeFieldExpirations")
+          .withIndex("by_place_and_field_and_source", (q) =>
+            q
+              .eq("placeId", placeId)
+              .eq("field", "price")
+              .eq("source", "foursquare"),
+          )
+          .collect(),
+      );
+      expect(kept).toEqual({
+        _id: expect.any(String),
+        _creationTime: expect.any(Number),
+        placeId,
+        field: "price",
+        source: "foursquare",
+        observedAt: 20,
+      });
+      expect(await price("foursquare", 4, 21, 60)).toEqual(["apply"]);
+      expect(await level()).toBe(4);
+    },
+  );
+
+  it.each(["Mon-Sat", "Mon-Fri"])(
+    "refuses a proposal sent again after an editor set %s and it expired",
+    async (chosen) => {
+      const t = newConvexTest();
+      const placeId = await venue(t);
+      const hours = (
+        source: "editor" | "overture" | "foursquare",
+        summary: string,
+        observedAt: number,
+        expiresAt?: number,
+      ) =>
+        propose(
+          t,
+          placeId,
+          source,
+          "hours",
+          { summary },
+          { observedAt, expiresAt },
+        );
+      await hours("overture", "Mon-Fri", 10, 25);
+      expect(await hours("foursquare", "Daily", 20, 30)).toEqual(["conflict"]);
+      expect(await hours("editor", chosen, 22, 25)).toEqual(["apply"]);
+      await expire(t, 25);
+      await expire(t, 40);
+      expect(await sources(t, placeId)).toEqual([]);
+      expect(await hours("foursquare", "Daily", 20, 30)).toEqual([
+        "refuse_stale_observation",
+      ]);
+      expect(await sources(t, placeId)).toEqual([]);
+      expect(await hours("foursquare", "Daily", 41, 60)).toEqual(["apply"]);
+    },
+  );
+
+  it("keeps a proposal's deadline when the same observation is sent again without it", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (
+      source: "overture" | "foursquare",
+      priceLevel: number,
+      extra: Record<string, unknown> = {},
+    ) => propose(t, placeId, source, "price", { priceLevel }, extra);
+    await price("overture", 2);
+    await price("foursquare", 3, { expiresAt: 30 });
+    await price("foursquare", 3);
+    await expire(t, 30);
+    expect(
+      await t.run((ctx) => ctx.db.query("placeMatchReviews").unique()),
+    ).toMatchObject({ status: "resolved" });
+  });
+
   it("is not done while more expired proposals are waiting", async () => {
     const t = newConvexTest();
     for (const name of ["A", "B", "C"]) {
