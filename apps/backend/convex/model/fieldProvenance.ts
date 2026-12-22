@@ -173,6 +173,7 @@ export function decide(
   existing: ProvenanceView | null,
   stored: Record<string, FieldValue | undefined>,
   pendingConflict: boolean,
+  expiredObservedAt?: number,
 ): DecideResult {
   const group = fieldsFor(observation.field);
   if (group === null) return { kind: "refuse", reason: "unknown_field" };
@@ -180,6 +181,11 @@ export function decide(
     return { kind: "refuse", reason: "retired_reference" };
   if (observation.source === "apple")
     return { kind: "refuse", reason: "provider_policy" };
+  if (
+    expiredObservedAt !== undefined &&
+    observation.observedAt <= expiredObservedAt
+  )
+    return { kind: "refuse", reason: "stale_observation" };
   const proposal = acceptedValues(observation, group);
   const conflict = isConflict(existing, observation, group, stored, proposal);
   const outranks =
@@ -399,8 +405,10 @@ function draftDecision(
     existing.observedAt === observation.observedAt &&
     sameValue(existing.draft ?? [], draft) &&
     (existing.summary ?? "") === summary &&
-    (existing.refreshAt ?? null) === (observation.refreshAt ?? null) &&
-    (existing.expiresAt ?? null) === (observation.expiresAt ?? null)
+    keepsStored(existing.refreshAt, observation.refreshAt) &&
+    keepsStored(existing.expiresAt, observation.expiresAt) &&
+    keepsStored(existing.sourceUrl, observation.sourceUrl) &&
+    existing.confidence === observation.confidence
   )
     return { kind: "unchanged" };
   return { kind: "draft", summary, draft };
@@ -484,6 +492,10 @@ function applyDecision(
   };
 }
 
+function keepsStored<T>(stored: T | undefined, sent: T | undefined): boolean {
+  return sent === undefined || sent === stored;
+}
+
 function metadataMatches(
   existing: ProvenanceView | null,
   observation: FieldObservation,
@@ -498,10 +510,10 @@ function metadataMatches(
   return (
     existing.source === observation.source &&
     existing.observedAt === observation.observedAt &&
-    (existing.refreshAt ?? null) === (observation.refreshAt ?? null) &&
+    keepsStored(existing.refreshAt, observation.refreshAt) &&
     (existing.expiresAt ?? null) === (expiry.expiresAt ?? null) &&
     sameValue(existing.expiringKeys ?? [], expiry.expiringKeys ?? []) &&
-    (existing.sourceUrl ?? null) === (observation.sourceUrl ?? null) &&
+    keepsStored(existing.sourceUrl, observation.sourceUrl) &&
     (existing.confidence ?? null) === (confidence ?? null) &&
     sameValue(existing.draft ?? [], draft ?? []) &&
     (existing.summary ?? "") === summary &&

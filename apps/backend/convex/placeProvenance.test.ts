@@ -42,6 +42,10 @@ async function propose(
   });
 }
 
+async function expire(t: Backend, now: number) {
+  await t.mutation(internal.placeProvenance.expireDue, { now, cursor: null });
+}
+
 async function sources(t: Backend, placeId: Id<"places">) {
   return await t.run(async (ctx) =>
     ctx.db
@@ -638,6 +642,268 @@ describe("place provenance", () => {
         { observedAt: 61 },
       ),
     ).toEqual(["refuse_locked"]);
+  });
+
+  it("does not let a delayed or repeated refresh bring back an expired value", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (
+      source: "overture" | "foursquare",
+      priceLevel: number,
+      extra: Record<string, unknown>,
+    ) => propose(t, placeId, source, "price", { priceLevel }, extra);
+    const stored = async () =>
+      (await t.run((ctx) => ctx.db.get(placeId)))?.priceLevel;
+    const licensed = { observedAt: 20, expiresAt: 30 };
+    await price("overture", 2, licensed);
+    await expire(t, 40);
+    expect(await price("overture", 1, { observedAt: 10 })).toEqual([
+      "refuse_stale_observation",
+    ]);
+    expect(await price("overture", 2, licensed)).toEqual([
+      "refuse_stale_observation",
+    ]);
+    expect(await stored()).toBeUndefined();
+    expect(await sources(t, placeId)).toEqual([]);
+    expect(await price("overture", 3, { observedAt: 21 })).toEqual(["apply"]);
+    expect(await stored()).toBe(3);
+  });
+
+  it("keeps only the source and time of an expired value", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await propose(
+      t,
+      placeId,
+      "official",
+      "hours",
+      { summary: "Mon 9-5" },
+      { expiresAt: 30, sourceUrl: "https://example.com/hours" },
+    );
+    await expire(t, 40);
+    const kept = await t.run((ctx) =>
+      ctx.db.query("placeFieldExpirations").collect(),
+    );
+    expect(
+      kept.map(({ _id, _creationTime, ...row }) => {
+        expect([typeof _id, typeof _creationTime]).toEqual([
+          "string",
+          "number",
+        ]);
+        return row;
+      }),
+    ).toEqual([
+      { placeId, field: "hours", source: "official", observedAt: 10 },
+    ]);
+    expect(
+      await propose(t, placeId, "official", "hours", { summary: "Mon 9-5" }),
+    ).toEqual(["refuse_stale_observation"]);
+    expect(
+      await propose(
+        t,
+        placeId,
+        "official",
+        "hours",
+        { summary: "Mon 8-4" },
+        { observedAt: 11 },
+      ),
+    ).toEqual(["apply"]);
+  });
+
+  it("lets another source fill an expired group and still refuses each source's expired value", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const price = (
+      source: "overture" | "foursquare",
+      priceLevel: number,
+      observedAt: number,
+      expiresAt: number,
+    ) =>
+      propose(
+        t,
+        placeId,
+        source,
+        "price",
+        { priceLevel },
+        { observedAt, expiresAt },
+      );
+    await price("overture", 2, 20, 30);
+    await expire(t, 40);
+    expect(await price("foursquare", 3, 15, 50)).toEqual(["apply"]);
+    await expire(t, 60);
+    expect(await price("overture", 2, 20, 30)).toEqual([
+      "refuse_stale_observation",
+    ]);
+    expect(await price("foursquare", 3, 15, 50)).toEqual([
+      "refuse_stale_observation",
+    ]);
+    expect(
+      await t.run((ctx) => ctx.db.query("placeFieldExpirations").collect()),
+    ).toHaveLength(2);
+  });
+
+  it("refuses a licensed value that a higher-ranked source replaced before it expired", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const overture = () =>
+      propose(
+        t,
+        placeId,
+        "overture",
+        "price",
+        { priceLevel: 2 },
+        { observedAt: 20, expiresAt: 30 },
+      );
+    await overture();
+    expect(
+      await propose(
+        t,
+        placeId,
+        "official",
+        "price",
+        { priceLevel: 3 },
+        { observedAt: 12, expiresAt: 25 },
+      ),
+    ).toEqual(["apply"]);
+    await expire(t, 40);
+    expect(await overture()).toEqual(["refuse_stale_observation"]);
+  });
+
+  it("does not bring back an expired address beside a kept city", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const address = () =>
+      propose(
+        t,
+        placeId,
+        "overture",
+        "address",
+        { city: "Lisbon", address: "1 Rua" },
+        { observedAt: 20, expiresAt: 30 },
+      );
+    await address();
+    await expire(t, 40);
+    expect(await address()).toEqual(["refuse_stale_observation"]);
+    expect(
+      (await t.run((ctx) => ctx.db.get(placeId)))?.address,
+    ).toBeUndefined();
+  });
+
+  it.each([
+    { lat: 123, lng: 237 },
+    { lat: 90.01, lng: 0 },
+    { lat: 0, lng: -180.01 },
+    { lat: Number.NaN, lng: 0 },
+    { lat: 0, lng: Number.NaN },
+    { lat: Number.POSITIVE_INFINITY, lng: 0 },
+    { lat: 0, lng: Number.NEGATIVE_INFINITY },
+    { lat: 123 },
+    { lng: 237 },
+    { lat: Number.NaN },
+    { lat: null, lng: 237 },
+  ])("rejects the point %o before writing any group", async (point) => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    await expect(
+      t.mutation(internal.placeProvenance.propose, {
+        placeId,
+        source: "editor",
+        observedAt: 20,
+        groups: [
+          { field: "address", address: "1 Rua" },
+          { field: "point", ...point },
+        ],
+      }),
+    ).rejects.toThrow("Point is out of range");
+    const place = await t.run((ctx) => ctx.db.get(placeId));
+    expect(place).toMatchObject({ lat: 38.72, lng: -9.14 });
+    expect(place?.address).toBeUndefined();
+    expect(await sources(t, placeId)).toEqual([]);
+  });
+
+  it("accepts a point on the bounds and a valid partial one", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    expect(
+      await propose(t, placeId, "editor", "point", { lat: -90, lng: 180 }),
+    ).toEqual(["apply"]);
+    expect(
+      await propose(
+        t,
+        placeId,
+        "editor",
+        "point",
+        { lat: 40 },
+        { observedAt: 11 },
+      ),
+    ).toEqual(["apply"]);
+    expect(await t.run((ctx) => ctx.db.get(placeId))).toMatchObject({
+      lat: 40,
+      lng: 180,
+    });
+  });
+
+  it("rejects an oversized value, list or request", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const long = "a".repeat(201);
+    await expect(
+      propose(t, placeId, "official", "identity", { name: long }),
+    ).rejects.toThrow("too long");
+    await expect(
+      propose(t, placeId, "official", "identity", {
+        name: "Cafe",
+        aliases: [long],
+      }),
+    ).rejects.toThrow("too long");
+    await expect(
+      propose(t, placeId, "official", "attributes", {
+        features: Array.from({ length: 51 }, () => "wifi"),
+      }),
+    ).rejects.toThrow("too long");
+    await expect(
+      propose(
+        t,
+        placeId,
+        "official",
+        "hours",
+        {},
+        {
+          groups: Array.from({ length: 51 }, () => ({
+            field: "hours",
+            summary: "Mon",
+          })),
+        },
+      ),
+    ).rejects.toThrow("Too many groups");
+  });
+
+  it("stores a draft's new confidence or source URL and settles on a replay", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const draft = (extra: Record<string, unknown>) =>
+      propose(t, placeId, "ai_draft", "attributes", { draft: ["cosy"] }, extra);
+    const first = { confidence: 0.2, refreshAt: 90 };
+    expect(await draft(first)).toEqual(["draft"]);
+    expect(await draft(first)).toEqual(["unchanged"]);
+    expect(await draft({ confidence: 0.9 })).toEqual(["draft"]);
+    expect(await draft({ confidence: 0.9 })).toEqual(["unchanged"]);
+    const linked = { confidence: 0.9, sourceUrl: "https://example.com/a" };
+    expect(await draft(linked)).toEqual(["draft"]);
+    expect(await draft({ confidence: 0.9 })).toEqual(["unchanged"]);
+    expect(await sources(t, placeId)).toMatchObject([
+      { confidence: 0.9, refreshAt: 90, sourceUrl: linked.sourceUrl },
+    ]);
+  });
+
+  it("settles when a replay omits the refresh time and source URL already stored", async () => {
+    const t = newConvexTest();
+    const placeId = await venue(t);
+    const kind = (extra: Record<string, unknown>) =>
+      propose(t, placeId, "overture", "type", { kind: "coffee" }, extra);
+    await kind({ refreshAt: 90, sourceUrl: "https://example.com/a" });
+    expect(await kind({})).toEqual(["unchanged"]);
+    expect(await kind({ refreshAt: 95 })).toEqual(["apply"]);
   });
 
   it("does not carry a dated AI draft past its deadline", async () => {

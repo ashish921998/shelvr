@@ -17,8 +17,12 @@ import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
 import type { ProvenanceSource } from "./placeRefFields";
+import { validPoint } from "./tripPlace";
 
 const SOURCE_URL_LIMIT = 500;
+const VALUE_LIMIT = 200;
+const LIST_LIMIT = 50;
+const GROUP_LIMIT = 50;
 const LEASE_MS = 10 * 60 * 1000;
 const DUE_PAGE = 50;
 const OPEN_CONFLICTS = 8;
@@ -49,6 +53,7 @@ export async function proposeGroups(
   request: ProposeRequest,
 ): Promise<string[]> {
   assertObservation(request);
+  assertGroups(place, request.groups);
   let current = place;
   const outcomes: string[] = [];
   for (const group of request.groups) {
@@ -149,6 +154,7 @@ async function expireRow(
   const before = await ctx.db.get(row.placeId);
   if (before) await clearExpiredFields(ctx, before, row.expiringKeys ?? keys);
   const place = await ctx.db.get(row.placeId);
+  if (place) await recordExpiration(ctx, row);
   const stored = place ? storedValues(place) : {};
   const group = fieldsFor(row.field) ?? [];
   const kept = group.filter((key) => stored[key] !== undefined);
@@ -166,6 +172,36 @@ async function expireRow(
   });
 }
 
+async function expirationRow(
+  ctx: MutationCtx,
+  placeId: Id<"places">,
+  field: string,
+  source: ProvenanceSource,
+) {
+  return await ctx.db
+    .query("placeFieldExpirations")
+    .withIndex("by_place_and_field_and_source", (q) =>
+      q.eq("placeId", placeId).eq("field", field).eq("source", source),
+    )
+    .unique();
+}
+
+async function recordExpiration(
+  ctx: MutationCtx,
+  { placeId, field, source, observedAt }: Doc<"placeFieldSources">,
+): Promise<void> {
+  const known = await expirationRow(ctx, placeId, field, source);
+  if (!known)
+    await ctx.db.insert("placeFieldExpirations", {
+      placeId,
+      field,
+      source,
+      observedAt,
+    });
+  else if (known.observedAt < observedAt)
+    await ctx.db.patch(known._id, { observedAt });
+}
+
 async function proposeOne(
   ctx: MutationCtx,
   place: Doc<"places">,
@@ -175,11 +211,18 @@ async function proposeOne(
   const existingRow = await provenanceRow(ctx, place._id, group.field);
   const open = await openValueConflicts(ctx, place._id, group.field);
   const observation = observationFor(request, group);
+  const expired = await expirationRow(
+    ctx,
+    place._id,
+    group.field,
+    request.source,
+  );
   const result = decide(
     observation,
     existingRow,
     storedValues(place),
     open.length > 0,
+    expired?.observedAt,
   );
   if (result.kind === "refuse")
     return { outcome: outcomeName(result), place: null };
@@ -276,6 +319,8 @@ async function writeProvenance(
     ...(draft ? { draft } : {}),
   };
   if (existing) {
+    if (!sameSource && existing.expiresAt !== undefined)
+      await recordExpiration(ctx, existing);
     await ctx.db.patch(existing._id, {
       ...fields,
       refreshAt,
@@ -449,4 +494,34 @@ function assertObservation(request: ProposeRequest): void {
       request.confidence > 1)
   )
     throw new Error("Confidence must be between 0 and 1");
+}
+
+function assertGroups(
+  place: Doc<"places">,
+  groups: readonly GroupInput[],
+): void {
+  if (groups.length > GROUP_LIMIT) throw new Error("Too many groups");
+  for (const { field, values = {} } of groups) {
+    for (const value of Object.values(values))
+      if (!fitsLimit(value)) throw new Error("Place value is too long");
+    if (
+      field === "point" &&
+      !validPoint(
+        coordinate(values.lat, place.lat),
+        coordinate(values.lng, place.lng),
+      )
+    )
+      throw new Error("Point is out of range");
+  }
+}
+
+function fitsLimit(value: unknown): boolean {
+  if (typeof value === "string") return value.length <= VALUE_LIMIT;
+  if (Array.isArray(value))
+    return value.length <= LIST_LIMIT && value.every(fitsLimit);
+  return true;
+}
+
+function coordinate(value: unknown, stored: number): number {
+  return typeof value === "number" ? value : stored;
 }

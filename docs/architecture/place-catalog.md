@@ -2203,6 +2203,8 @@ rules above are what the code enforces. A few bounds are tighter than the later 
 - An automated source that outranks the stored one must supply every filled field of the group.
   `expiringKeys` names the values an `expiresAt` covers. Only those are cleared; the row, its source
   and its lock stay while the group still holds a value or is locked.
+- `placeFieldExpirations` keeps the venue, group, source and `observedAt` of an expired value, and no
+  value. That source must send a newer observation before it can fill the group again.
 - While a `value_conflict` is open, only an editor or a source that outranks the stored one may set
   the value, and doing so resolves it. A refresh by the stored source waits, unlike the rule above.
 - `hours`, `contact`, `booking` and each `text:<locale>` group have no table yet. Their row stores

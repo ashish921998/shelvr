@@ -189,6 +189,9 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   not replace, and a value written without a deadline by an editor does not get one. When two
   deadlines meet in one group, the earlier one covers both.
   An AI draft is stored on the provenance row and does not change `places`.
+- **Input limits.** `proposeGroups` checks the whole request before it writes. A point must pass
+  `validPoint`; when only `lat` or `lng` is sent, the stored other half completes it. A string is at
+  most 200 characters, a list 50 entries, and a request 50 groups.
 - **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
   cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
   `price` (`priceLevel`), `attributes` (`features`). `hours`, `contact`, `booking` and `text:<locale>`
@@ -214,7 +217,11 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 - **Expiration.** `expireDue` reads `by_expires_at` one page at a time. It clears the fields
   in `expiringKeys`, resolves the group's open value conflicts and blanks their `currentValue`. The
   provenance row stays while the group still holds a value or is locked, so a kept `city` keeps its
-  source. Otherwise the row is deleted. It does not clear `name`, `city`, `lat`,
+  source. Otherwise the row is deleted. `placeFieldExpirations` then keeps the venue, group, source
+  and `observedAt` of what expired, and no value. An observation from that source at or before that
+  time is refused, so a delayed or repeated refresh cannot bring the value back. A newer one is
+  accepted, and other sources are not held back. A dated value that a higher-ranked source replaces
+  is recorded the same way. It does not clear `name`, `city`, `lat`,
   `lng` or `cityId`. `identity` and `point` cannot store `expiresAt`. A row that already has one
   has the deadline cleared and the venue left as it is, so those rows do not sit at the front of
   the due index. A lock does not keep a licensed field past `expiresAt`. Point expiration stays
@@ -230,8 +237,8 @@ calls the new functions. Rollback: stop calling `leaseDue` (it is not scheduled)
 Keep calling `expireDue` until it reports `done` and no row has an `expiresAt`, or clear those fields
 by hand: once it stops, a licensed value past its `expiresAt` stays on `places`. Nothing in this
 phase sets `expiresAt` in production, so today there is nothing to clear.
-Leave `placeFieldSources` and the new optional review fields in place. Do not delete the table
-while rows exist. To stop the new decisions, point catalog refresh and curation back at their
+Leave `placeFieldSources`, `placeFieldExpirations` and the new optional review fields in place. Do
+not delete either table while rows exist. To stop the new decisions, point catalog refresh and curation back at their
 direct patches in a later contract; do not do that in the same deploy that adds the table.
 First drain every `expiresAt` row. A direct curation does not update the row, so a deadline left
 behind would clear the value the editor just set.

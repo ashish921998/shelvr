@@ -245,6 +245,13 @@ export default defineSchema({
     .index("by_refresh_at", ["refreshAt"])
     .index("by_expires_at", ["expiresAt"]),
 
+  placeFieldExpirations: defineTable({
+    placeId: v.id("places"),
+    field: v.string(),
+    source: provenanceSourceValidator,
+    observedAt: v.number(),
+  }).index("by_place_and_field_and_source", ["placeId", "field", "source"]),
+
   placeMatchReviews: defineTable({
     reason: matchReviewReasonValidator,
     placeIds: v.array(v.id("places")),
