@@ -4,6 +4,7 @@ import SwiftUI
 struct AlpineLaunchView: View {
   let finish: () -> Void
   @Environment(\.colorScheme) private var scheme
+  @Environment(\.palette) private var palette
   @Environment(\.accessibilityReduceMotion) private var reduced
   @State private var start = Date.now
   @State private var season = LaunchSeason.current()
@@ -24,7 +25,9 @@ struct AlpineLaunchView: View {
             art.map.resizable()
               .overlay(alignment: .bottom) {
                 Text(verbatim: "© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles")
-                  .font(.system(size: 11)).foregroundStyle(.secondary)
+                  .font(.caption2).foregroundStyle(palette.muted)
+                  .multilineTextAlignment(.center)
+                  .padding(.horizontal, ShelvrStyle.Space.inset)
                   .padding(.bottom, 38)
               }
               .opacity(1 - art.smooth((time - 1.65) / 0.4))
@@ -162,8 +165,8 @@ private struct AlpineArt {
     pen.opacity *= 1 - smooth((progress - 0.27) / 0.2)
     let printBounds = CGRect(x: -202, y: -135, width: 404, height: 270)
     let photo = printBounds.insetBy(dx: 14, dy: 14).divided(atDistance: 228, from: .minYEdge).slice
-    paper(Path(roundedRect: printBounds, cornerRadius: 8), in: &pen, color: HomeChromePalette(.light).surface)
-    pen.clip(to: Path(roundedRect: photo, cornerRadius: 3))
+    paper(Path(roundedRect: printBounds, cornerRadius: ShelvrStyle.Radius.tile), in: &pen, color: HomeChromePalette(.light).surface)
+    pen.clip(to: Path(photo))
     let height = photo.width * 1846 / 852
     pen.draw(landscape, in: CGRect(x: photo.minX, y: photo.maxY - height, width: photo.width, height: height))
   }
@@ -179,7 +182,8 @@ private struct AlpineArt {
     let w = 220 + 242 * p
     let h = 146 + 804 * p
     var shape = Path(
-      roundedRect: CGRect(x: -w, y: -h, width: 2 * w, height: 2 * h), cornerRadius: 22)
+      roundedRect: CGRect(x: -w, y: -h, width: 2 * w, height: 2 * h),
+      cornerRadius: ShelvrStyle.Radius.card)
     for x in [-w, w] {
       shape.addEllipse(in: CGRect(x: x - 26, y: -26, width: 52, height: 52))
     }
