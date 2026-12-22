@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
+import { proposeGroups } from "./model/fieldProvenanceWrite";
+import { openPlaceGroups } from "./model/openPlaces";
 import {
   type PreviewCounts,
   previewReport,
@@ -79,6 +81,38 @@ describe("a preview batch", () => {
       cafe("a", { foursquareRef: FOURSQUARE_ID }),
     ]);
     expect(venues).toMatchObject({ conflict: 1, existing: 0 });
+  });
+
+  it("projects the writes that the same proposal makes", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.places.storeCatalog, {
+      release: "2026-11-18.0",
+      places: [
+        {
+          overtureId: "a",
+          name: "Cafe",
+          city: "Lisboa",
+          lat: 38.72,
+          lng: -9.14,
+          kind: "coffee",
+        },
+      ],
+    });
+    const place = cafe("a", { name: "New", lat: 38.73 });
+    const { fields, cost } = await preview(t, [place]);
+    const written = await t.run(async (ctx) => {
+      const venue = await ctx.db.query("places").first();
+      if (!venue) throw new Error("No venue");
+      await proposeGroups(ctx, venue, {
+        source: "overture",
+        observedAt: NOW,
+        ref: "a",
+        groups: openPlaceGroups(place),
+      });
+      return (await ctx.meta.getTransactionMetrics()).documentsWritten.used;
+    });
+    expect(fields.changed).toBeGreaterThan(1);
+    expect(cost).toMatchObject({ projectedWrites: written, newVenueBytes: 0 });
   });
 
   it("counts a field an editor locked as protected", async () => {

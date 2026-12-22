@@ -84,9 +84,8 @@ async function previewPlace(
     counts.fields[counter]++;
     if (outcome === "apply" || outcome === "conflict")
       counts.cost.projectedWrites++;
+    if (changesVenue) counts.cost.projectedWrites++;
   }
-  if (outcomes.some(({ changesVenue }) => changesVenue))
-    counts.cost.projectedWrites++;
 }
 
 function disagree(match: IdMatch, other: IdMatch): boolean {
@@ -118,5 +117,5 @@ function previewNew(
   const refs = place.foursquareRef === undefined ? 1 : 2;
   const rows = 1 + refs + groups.length;
   counts.cost.projectedWrites += rows;
-  counts.cost.projectedBytes += 2 * getDocumentSize(place) + rows * ROW_BYTES;
+  counts.cost.newVenueBytes += 2 * getDocumentSize(place) + rows * ROW_BYTES;
 }

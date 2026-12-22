@@ -2306,7 +2306,7 @@ Nothing was imported into a shared deployment, and this is not a statement about
 | Documents and bytes the preview read                   | 7,000 and 1.6 MB         |
 | Largest batch                                          | 868 documents and 202 KB |
 
-Projected, not measured: 18,398 writes and about 4 MB of documents before indexes, if every new record
+Projected, not measured: 19,209 writes and about 4 MB of documents before indexes, if every new record
 became a venue.
 
 ### Phase 3: ingestion, provider matching and enrichment
@@ -2656,9 +2656,9 @@ needed, because the tool runs the backend's own normalization code.
    - `venues.otherIdMatch` are records whose Foursquare id we hold and whose Overture id we do not.
    - `fields.locked` are groups an editor protected. `fields.stale` means a newer release was already
      imported.
-   - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` and
-     `cost.projectedBytes` are estimates that count every `needsMatching` record as a new venue and
-     leave out indexes.
+   - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
+     counts every `needsMatching` record as a new venue and leaves out indexes. `cost.newVenueBytes`
+     estimates the storage those new venues would add. It leaves out updates to venues we already hold.
 
 The batches are separate queries, so a write between two of them can appear in one and not another.
 Preview again after any import. For a Foursquare file, pass `foursquare`, a release such as `2026-12-17`

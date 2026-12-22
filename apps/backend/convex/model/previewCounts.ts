@@ -38,7 +38,7 @@ export const PREVIEW_COUNTERS = {
     documentsRead: "info",
     bytesRead: "info",
     projectedWrites: "info",
-    projectedBytes: "info",
+    newVenueBytes: "info",
   },
 } as const satisfies Record<string, Severities>;
 
