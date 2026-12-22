@@ -1,8 +1,6 @@
 # Shelvr for Android
 
-The Android app. It replaced the retired Expo client
-([Android migration plan](../../docs/plans/android-migration.md)) and ports the Swift app in
-`apps/ios`.
+The Android app. It replaced the retired Expo client and ports the Swift app in `apps/ios`.
 
 - `kit` is plain Kotlin on the JVM, with no Android dependency: `AppEnvironment`, the Convex Auth
   session (`auth/`), the OAuth callback flow, `Backend`, which owns the signed-in state, and the

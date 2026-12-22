@@ -2,15 +2,10 @@
 import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, internal } from "./_generated/api";
+import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { parsePaymentTelemetry } from "./model/paymentTelemetry";
-import {
-  newConvexTest,
-  revenuecatSnapshot,
-  seedNotes,
-  signedInUser,
-} from "./test.setup";
+import { newConvexTest, revenuecatSnapshot, signedInUser } from "./test.setup";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 9, 12, 12);
@@ -451,67 +446,6 @@ describe("webhook events and RevenueCat's own record", () => {
       { numRuns: RUNS },
     );
     expect(blankGranted).toBeGreaterThan(0);
-  });
-});
-
-describe("Pro-only reads", () => {
-  const rowKind = fc.constantFrom(
-    "none",
-    "pro",
-    "trialing",
-    "lapsed",
-    "lifetime",
-  );
-
-  it("return saves only while the subscription is live, whatever clock the client sends", async () => {
-    let expiredButClientBehind = 0;
-    let served = 0;
-    await fc.assert(
-      fc.asyncProperty(
-        rowKind,
-        fc.integer({ min: -3, max: 3 }),
-        fc.option(fc.integer({ min: -5, max: 5 }), { nil: undefined }),
-        async (kind, expiryDays, clientDays) => {
-          const t = newConvexTest();
-          const { userId, t: user } = await signedInUser(t);
-          await seedNotes(t, userId, 1);
-          const expiresAt = NOW + expiryDays * DAY_MS;
-          if (kind !== "none") {
-            await t.run((ctx) =>
-              ctx.db.insert("subscriptions", {
-                userId,
-                status: kind,
-                expiresAt,
-                updatedAt: NOW,
-              }),
-            );
-          }
-          const clientNow =
-            clientDays === undefined ? undefined : NOW + clientDays * DAY_MS;
-          const result = await user.query(api.items.listRecentItems, {
-            limit: 5,
-            ...(clientNow === undefined ? {} : { now: clientNow }),
-          });
-          const live =
-            kind === "lifetime" ||
-            ((kind === "pro" || kind === "trialing") &&
-              expiresAt > NOW &&
-              (clientNow === undefined || expiresAt > clientNow));
-          if (
-            (kind === "pro" || kind === "trialing") &&
-            expiresAt <= NOW &&
-            clientNow !== undefined &&
-            clientNow < expiresAt
-          )
-            expiredButClientBehind++;
-          if (live) served++;
-          expect(result.length > 0).toBe(live);
-        },
-      ),
-      { numRuns: 160 },
-    );
-    expect(expiredButClientBehind).toBeGreaterThan(0);
-    expect(served).toBeGreaterThan(0);
   });
 });
 

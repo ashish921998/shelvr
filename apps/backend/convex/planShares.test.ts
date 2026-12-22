@@ -780,15 +780,9 @@ describe("queueing the first-vote push", () => {
     expect(await notices()).toMatchObject([{ voterId: "late" }]);
   });
 
-  it("deletes the queued push with its link", async () => {
+  it("deletes the queued push when its expired link is purged", async () => {
     vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "true");
     vi.useFakeTimers();
-    const fixture = await link("Austin");
-    await vote(fixture.backend, fixture.token, "a", ["p0"]);
-    expect(await fixture.notices()).toHaveLength(1);
-    await fixture.t.mutation(api.spaces.deleteSpace, { id: fixture.spaceId });
-    expect(await fixture.notices()).toEqual([]);
-
     const old = await link("Austin");
     await vote(old.backend, old.token, "a", ["p0"]);
     vi.advanceTimersByTime(2 * PLAN_SHARE_TTL_MS + 60_000);
@@ -804,18 +798,6 @@ describe("deletion", () => {
       votes: (await ctx.db.query("planVotes").collect()).length,
     }));
   }
-
-  it("removes a space's links and votes with the space", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
-    await vote(backend, token, "a", ["p0"]);
-
-    await t.mutation(api.spaces.deleteSpace, { id: spaceId });
-    expect(await countRows(backend)).toEqual({ shares: 0, votes: 0 });
-  });
 
   it("removes the account's links and votes with the account", async () => {
     vi.useFakeTimers();

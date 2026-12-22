@@ -23,8 +23,8 @@ workflow described there.
 - `apps/android` is the Kotlin Android app. Logic lives in the `kit` module, which
   `./gradlew :kit:test` runs; `app` holds the screens. `apps/android/README.md` covers
   building and releasing it.
-- The Expo client that used to live in `apps/native` is retired. Installed copies still
-  call the backend, so its public Convex functions stay (see the contract rule in `CLAUDE.md`).
+- The Expo client that used to live in `apps/native` is retired and no longer supported.
+  Functions the released Swift builds call stay (see the contract rule in `CLAUDE.md`).
 
 ### Where things live
 

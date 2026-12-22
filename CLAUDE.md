@@ -13,8 +13,8 @@ running: its findings must meet `REVIEW.md`'s proof rule and use its tags and re
 **Shelvr** is a "save-it-for-later" app. A user saves a link, image or note (most often a reel or
 TikTok); a Convex action reads it and an LLM classifies it (title, tags, cities, places, spaces). Its places show under
 their city on Home, and a city page has a map of them plus Plan a date / Plan a trip. The app
-no longer shows **spaces**, but the backend keeps them for old builds and for the hidden space
-behind each city's plans.
+no longer shows **spaces**, but the backend keeps them for the hidden space behind each city's
+plans.
 
 `apps/ios` is the SwiftUI iOS app and `apps/android` the Kotlin Android app. Their Convex
 backend is the `apps/backend` package, with the functions in `apps/backend/convex` (the source
@@ -49,7 +49,7 @@ read [localization](docs/architecture/localization.md); before simulator QA read
   `aiAllowed` / `isAllowed` (`aiConsent.ts`) first, and so do the current Apple Maps lookups
   (pins, Plan a date, Plan a trip). No preference record means allowed. With a legacy decline
   those calls are skipped; the save is still read (`readPage`) and settles from that reading.
-  The old-build `trips.ts` calls Apple Maps without this check. A MapKit search the person
+  A MapKit search the person
   starts on the phone (share-sheet text, Add a place, Siri's Save a Place) needs no check:
   Shelvr's server sends nothing to Apple, and the person starts the search.
 - **Settlement.** `completionPatch` and `failurePatch` in `model/settlement.ts` decide what a
@@ -62,11 +62,11 @@ read [localization](docs/architecture/localization.md); before simulator QA read
 
 ## What grep won't tell you
 
-- **Old-build code looks dead but is a live contract.** `trips.ts`, `tripData.ts`, `plans.ts`,
-  the space CRUD and suggestion functions in `spaces.ts`,
-  `aiRecommendForSpace.ts` and the `recommendForSpace` wrapper in `ai.ts` have no caller in the
-  current app. Installed builds and queued jobs still call them: do not
-  delete or narrow them (see the contract rule under Working conventions).
+- **Code that looks dead but is a live contract.** `items:listCityItems` has no caller in the
+  current apps, but Swift builds 1.0.14 to 1.0.16 call it. `createSpace` schedules
+  `aiRecommendForSpace.ts`, and jobs queued by older deploys still call the `recommendForSpace`
+  wrapper in `ai.ts`. The `trips` table has no writer, but old rows and account deletion still use
+  it. Do not delete or narrow these (see the contract rule under Working conventions).
 - **Declared because rows carry them.** Keep these in the schema through any rollback:
   `users.deleting`, `users.emailKey`, `items.placeLocations`, `spaceItems.savedAt`, `tripPlans.listId`, `planVotes.name` and
   `planVotes.last`, `sharedListPlaces.went`, the `placeVisits` `stampPlaces` (and their `listPlaceId` and `alsoListPlaceIds`), `backfilled` and `listPlaceId` fields
@@ -125,8 +125,8 @@ enforces most of them, and `REVIEW.md` covers the review-only ones. These rules 
 than a line:
 
 - **Public Convex functions are contracts.** The backend deploys on its own and store
-  builds lag for weeks (retired Expo builds included), so an installed app keeps calling
-  old shapes. Never change a public function's `args` or `returns` in the release that
+  builds lag for weeks, so an installed app keeps calling old shapes. Retired Expo builds
+  (1.0.13 and earlier) are no longer supported. Never change a public function's `args` or `returns` in the release that
   moves the client: expand (add a function or accept both shapes), deploy, move the
   client, then contract once the production channel shows no old bundle calling it.
   `tools/verify-convex-api.mjs` fails a pull request that changes or removes a public

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { emptySummary } from "./model/memberships";
+import { emptySummary, insertMembership } from "./model/memberships";
 import { newConvexTest, seedNotes, signedInUser } from "./test.setup";
 
 const NOW = Date.UTC(2026, 9, 12, 12);
@@ -26,27 +26,6 @@ const SPACES = 3;
 
 const command = fc.oneof(
   {
-    weight: 3,
-    arbitrary: fc.record({
-      kind: fc.constantFrom(
-        "add" as const,
-        "remove" as const,
-        "accept" as const,
-        "dismiss" as const,
-        "undo" as const,
-      ),
-      item: fc.nat(ITEMS - 1),
-      space: fc.nat(SPACES - 1),
-    }),
-  },
-  {
-    weight: 1,
-    arbitrary: fc.record({
-      kind: fc.constant("acceptAll" as const),
-      space: fc.nat(SPACES - 1),
-    }),
-  },
-  {
     weight: 1,
     arbitrary: fc.record({
       kind: fc.constant("deleteItem" as const),
@@ -63,10 +42,18 @@ const command = fc.oneof(
   },
 );
 
+const prior = fc.record({
+  item: fc.nat(ITEMS - 1),
+  space: fc.nat(SPACES - 1),
+  status: fc.constantFrom<Status>("saved", "suggested", "dismissed"),
+});
+
 const key = (item: number, space: number) => `${item}:${space}`;
 
 type Cmd = typeof command extends fc.Arbitrary<infer C> ? C : never;
+type Prior = typeof prior extends fc.Arbitrary<infer P> ? P : never;
 type Harness = {
+  userId: Id<"users">;
   t: ReturnType<typeof newConvexTest>;
   user: Awaited<ReturnType<typeof signedInUser>>["t"];
   itemIds: Id<"items">[];
@@ -102,6 +89,7 @@ async function setup(): Promise<Harness> {
     await ctx.db.insert("spaces", { userId, name: "Legacy", dynamic: true }),
   ]);
   return {
+    userId,
     t,
     user,
     itemIds,
@@ -112,29 +100,6 @@ async function setup(): Promise<Harness> {
     shownBefore: new Map(),
   };
 }
-
-const MEMBER_MUTATIONS = {
-  add: api.spaces.addItemToSpace,
-  remove: api.spaces.removeItemFromSpace,
-  accept: api.spaces.acceptSuggestion,
-  dismiss: api.spaces.dismissSuggestion,
-  undo: api.spaces.undoAcceptSuggestion,
-} as const;
-
-const TRANSITIONS: Record<
-  keyof typeof MEMBER_MUTATIONS,
-  [from: Status | undefined, to: Status][]
-> = {
-  add: [
-    [undefined, "saved"],
-    ["suggested", "saved"],
-    ["dismissed", "saved"],
-  ],
-  remove: [["saved", "dismissed"]],
-  accept: [["suggested", "saved"]],
-  dismiss: [["suggested", "dismissed"]],
-  undo: [["saved", "suggested"]],
-};
 
 function modelAiPass(h: Harness, item: number, wanted: number[]) {
   for (let space = 0; space < SPACES; space++) {
@@ -148,32 +113,35 @@ function modelAiPass(h: Harness, item: number, wanted: number[]) {
   }
 }
 
+async function file(h: Harness, priors: Prior[]) {
+  for (const { item, space, status } of priors) {
+    if (h.model.has(key(item, space))) continue;
+    await h.t.run((ctx) =>
+      insertMembership(ctx, {
+        userId: h.userId,
+        spaceId: h.spaceIds[space],
+        itemId: h.itemIds[item],
+        status,
+        savedAt: NOW,
+      }),
+    );
+    h.model.set(key(item, space), status);
+  }
+}
+
 async function apply(h: Harness, c: Cmd) {
-  if ("item" in c && h.deleted.has(c.item)) return;
-  if (c.kind === "acceptAll") {
-    await h.user.mutation(api.spaces.acceptAllSuggestions, {
-      spaceId: h.spaceIds[c.space],
-    });
-    for (let item = 0; item < ITEMS; item++)
-      if (h.model.get(key(item, c.space)) === "suggested")
-        h.model.set(key(item, c.space), "saved");
-  } else if (c.kind === "deleteItem") {
+  if (h.deleted.has(c.item)) return;
+  if (c.kind === "deleteItem") {
     await h.user.mutation(api.items.deleteItem, { id: h.itemIds[c.item] });
     h.deleted.add(c.item);
     for (let space = 0; space < SPACES; space++)
       h.model.delete(key(c.item, space));
-  } else if (c.kind === "ai") {
+  } else {
     modelAiPass(h, c.item, c.wanted);
     await h.t.mutation(internal.items.setSpacesForItem, {
       itemId: h.itemIds[c.item],
       spaceIds: c.wanted.map((space) => h.spaceIds[space]),
     });
-  } else {
-    const args = { itemId: h.itemIds[c.item], spaceId: h.spaceIds[c.space] };
-    await h.user.mutation(MEMBER_MUTATIONS[c.kind], args);
-    const from = h.model.get(key(c.item, c.space));
-    const step = TRANSITIONS[c.kind].find(([f]) => f === from);
-    if (step) h.model.set(key(c.item, c.space), step[1]);
   }
 }
 
@@ -233,9 +201,12 @@ describe("space memberships", () => {
     let aiOverUserDecision = 0;
     await fc.assert(
       fc.asyncProperty(
+        fc.array(prior, { maxLength: 30 }),
         fc.array(command, { minLength: 10, maxLength: 60 }),
-        async (commands) => {
+        async (priors, commands) => {
           const h = await setup();
+          await file(h, priors);
+          await expectMatchesFullScan(h);
           for (const c of commands) {
             await apply(h, c);
             previewRefilled += await expectMatchesFullScan(h);
@@ -247,16 +218,14 @@ describe("space memberships", () => {
         numRuns: 25,
         examples: [
           [
+            [0, 1, 2, 3, 4].map((item) => ({
+              item,
+              space: 0,
+              status: "saved" as const,
+            })),
             [
-              ...[0, 1, 2, 3, 4].map((item) => ({
-                kind: "add" as const,
-                item,
-                space: 0,
-              })),
-              ...[0, 1, 2, 3, 4].flatMap((item) => [
-                { kind: "remove" as const, item, space: 0 },
-                { kind: "add" as const, item, space: 0 },
-              ]),
+              ...[4, 3].map((item) => ({ kind: "deleteItem" as const, item })),
+              { kind: "ai" as const, item: 0, wanted: [] },
             ],
           ],
         ],
@@ -284,7 +253,7 @@ describe("space names", () => {
     let accepted = 0;
     let refused = 0;
     await fc.assert(
-      fc.asyncProperty(raw, raw, async (first, second) => {
+      fc.asyncProperty(raw, async (first) => {
         const t = newConvexTest();
         const { t: user } = await signedInUser(t, { pro: true });
         const valid = (name: string) =>
@@ -302,18 +271,8 @@ describe("space names", () => {
           expect(error).toBeInstanceOf(ConvexError);
         }
         if (created !== undefined) {
-          const renamed = await user
-            .mutation(api.spaces.updateSpace, { id: created, name: second })
-            .then(
-              () => true,
-              (error: unknown) => {
-                expect(error).toBeInstanceOf(ConvexError);
-                return false;
-              },
-            );
-          expect(renamed).toBe(valid(second));
           const stored = await t.run((ctx) => ctx.db.get(created));
-          expect(stored?.name).toBe(renamed ? second.trim() : first.trim());
+          expect(stored?.name).toBe(first.trim());
         }
         const names = await t.run(async (ctx) =>
           (await ctx.db.query("spaces").collect()).map((s) => s.name),

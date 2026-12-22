@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 
 import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { insertSave, newConvexTest, patchSave } from "./test.setup";
 
 const READING = "x".repeat(100_000);
@@ -80,20 +79,7 @@ describe("a city of saves with long readings", () => {
     expect(filed).toHaveLength(100);
   });
 
-  it("still reads every save of a space that fits in one read", async () => {
-    const { t, seed } = await setup();
-    await seed("Lisbon", 140, 38.7);
-    const id = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-
-    const cards = await t.query(api.spaces.getSpaceCards, { id });
-    expect(cards?.items).toHaveLength(140);
-    const space = await t.query(api.spaces.getSpace, { id });
-    expect(space?.items).toHaveLength(140);
-  });
-
-  it("reads a space's cards near the read limit for someone with many removed places", async () => {
+  it("reads a city near the read limit for someone with many removed places", async () => {
     const { base, t, userId, seed } = await setup();
     await base.run(async (ctx) => {
       for (let i = 0; i < 1500; i += 1) {
@@ -107,28 +93,9 @@ describe("a city of saves with long readings", () => {
       }
     });
     await seed("Lisbon", 170, 38.7);
-    const id = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
 
-    const cards = await t.query(api.spaces.getSpaceCards, { id });
-    expect(cards?.items[0].title).toBe("Lisbon 169");
-  });
-
-  it("keeps a city space of long saves readable, newest first", async () => {
-    const { t, seed } = await setup();
-    await seed("Lisbon", 200, 38.7);
-    const id = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-
-    const cards = await t.query(api.spaces.getSpaceCards, { id });
-    expect(cards?.items.length).toBeGreaterThan(0);
-    expect(cards?.items.length).toBeLessThan(200);
-    expect(cards?.items[0].title).toBe("Lisbon 199");
-    const space = await t.query(api.spaces.getSpace, { id });
-    expect(space?.items.length).toBeGreaterThan(0);
-    expect(space?.items[0].title).toBe("Lisbon 199");
+    const items = await t.query(api.items.listCityItems, { city: "Lisbon" });
+    expect(items[0].title).toBe("Lisbon 169");
   });
 });
 
@@ -316,7 +283,7 @@ describe("Library's city scan over slim rows with titles and links", () => {
 });
 
 describe("a city space filed before every save fit", () => {
-  it("reads its newest saves first once the older ones are filed", async () => {
+  it("files the older saves once, without filing the newest again", async () => {
     const { base, t, userId, seed } = await setup();
     await seed("Lisbon", 200, 38.7);
     await base.run(async (ctx) => {
@@ -340,143 +307,60 @@ describe("a city space filed before every save fit", () => {
         });
       }
     });
-    const id = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-    const newestTitles = Array.from(
-      { length: 42 },
-      (_, i) => `Lisbon ${199 - i}`,
-    );
+    await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" });
 
-    const cards = await t.query(api.spaces.getSpaceCards, { id });
-    expect(cards?.items.slice(0, 42).map(({ title }) => title)).toEqual(
-      newestTitles,
+    const filed = await base.run(
+      async (ctx) => await ctx.db.query("spaceItems").collect(),
     );
-    const space = await t.query(api.spaces.getSpace, { id });
-    expect(space?.items.slice(0, 42).map(({ title }) => title)).toEqual(
-      newestTitles,
-    );
+    expect(filed).toHaveLength(200);
+    expect(new Set(filed.map((row) => row.itemId)).size).toBe(200);
   });
 });
 
-describe("a space whose saves fill most of one read", () => {
-  it(
-    "still opens when it also holds many suggestions with long place lists",
-    { timeout: 60_000 },
-    async () => {
-      const { base, t, userId, seed } = await setup();
-      await seed("Lisbon", 150, 38.7);
-      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-        city: "Lisbon",
-      });
-      const places = Array.from(
-        { length: 300 },
-        (_, i) => `A long place name number ${i} on a long street`,
-      );
-      for (let start = 0; start < 300; start += 50) {
-        await base.run(async (ctx) => {
-          for (let i = start; i < start + 50; i += 1) {
-            const itemId = await insertSave(ctx, {
-              userId,
-              type: "link",
-              status: "ready",
-              title: `Suggestion ${i}`,
-              cities: ["Porto"],
-              places,
-              tags: [],
-              searchText: `Suggestion ${i}`,
-            });
-            await ctx.db.insert("spaceItems", {
-              userId,
-              spaceId,
-              itemId,
-              status: "suggested",
-            });
-          }
-        });
-      }
-
-      const space = await t.query(api.spaces.getSpace, { id: spaceId });
-      expect(space?.items[0].title).toBe("Lisbon 149");
-    },
-  );
-
-  it(
-    "still plans from it when its older saves have long place lists",
-    { timeout: 60_000 },
-    async () => {
-      const { base, t, userId, seed } = await setup();
-      await seed("Lisbon", 1, 38.7);
-      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-        city: "Lisbon",
-      });
-      const places = Array.from(
-        { length: 400 },
-        (_, i) => `A long place name number ${i} on a long street`,
-      );
-      const file = async (
-        count: number,
-        save: (i: number) => Parameters<typeof insertSave>[1],
-      ) => {
-        for (let start = 0; start < count; start += 50) {
-          await base.run(async (ctx) => {
-            for (let i = start; i < Math.min(count, start + 50); i += 1) {
-              const itemId = await insertSave(ctx, save(i));
-              await ctx.db.insert("spaceItems", {
-                userId,
-                spaceId,
-                itemId,
-                status: "saved",
-              });
-            }
-          });
-        }
-      };
-      await file(940, (i) => ({
-        userId,
-        type: "link",
-        status: "ready",
-        title: `Porto ${i}`,
-        cities: ["Porto"],
-        places,
-        tags: [],
-        searchText: `Porto ${i}`,
-      }));
-      await file(60, (i) => ({
-        userId,
-        type: "link",
-        status: "ready",
-        title: `Lisbon ${i}`,
-        cities: ["Lisbon"],
-        content: "€".repeat(100_000),
-        tags: [],
-        searchText: `Lisbon ${i}`,
-        placePins: [{ name: `Lisbon spot ${i}`, lat: 38.7, lng: -9.1 }],
-      }));
-
-      const plan = await t.mutation(internal.spaces.claimPlanInternal, {
-        spaceId,
-      });
-      expect(plan.sources.length).toBeGreaterThan(0);
-      expect(plan.sources[0].title).toBe("Lisbon 59");
-    },
-  );
-});
-
-describe("a city space of saves with wide-character readings", () => {
-  it("counts its cities and plans from it within the read limit", async () => {
+describe("a city of saves with wide-character readings", () => {
+  it("counts its saves and plans from them within the read limit", async () => {
     const { t, seed } = await setup();
     await seed("Lisbon", 60, 38.7, "€".repeat(100_000));
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
+
+    const cities = await t.query(api.items.listCities, {});
+    expect(cities).toEqual([
+      expect.objectContaining({ city: "Lisbon", count: 60 }),
+    ]);
+    const plan = await t.mutation(internal.datePlanData.claimDatePlanInternal, {
       city: "Lisbon",
     });
-
-    const cities = await t.query(api.tripData.tripCities, { spaceId });
-    expect(cities).toEqual([{ city: "Lisbon", count: 60 }]);
-    const plan = await t.mutation(internal.spaces.claimPlanInternal, {
-      spaceId,
-    });
+    if (plan.from !== "saves") throw new Error("Expected a plan from saves");
     expect(plan.sources.length).toBeGreaterThan(0);
+    expect(plan.sources[0].title).toBe("Lisbon 59");
+  });
+});
+
+describe("a city with many places to check against the person's visits", () => {
+  it("still plans a date from every save", { timeout: 60_000 }, async () => {
+    const { base, t, userId } = await setup();
+    await base.run(async (ctx) => {
+      for (let i = 0; i < 60; i += 1) {
+        await insertSave(ctx, {
+          userId,
+          type: "link",
+          status: "ready",
+          title: `Lisbon ${i}`,
+          cities: ["Lisbon"],
+          places: Array.from(
+            { length: 30 },
+            (_, k) => `Spot ${k} of save ${i}, Lisbon`,
+          ),
+          tags: [],
+          searchText: `Lisbon ${i}`,
+        });
+      }
+    });
+
+    const plan = await t.mutation(internal.datePlanData.claimDatePlanInternal, {
+      city: "Lisbon",
+    });
+    if (plan.from !== "saves") throw new Error("Expected a plan from saves");
+    expect(plan.sources).toHaveLength(60);
     expect(plan.sources[0].title).toBe("Lisbon 59");
   });
 });
@@ -530,19 +414,17 @@ describe("an older city behind newer saves with long readings", () => {
 
   it("plans a date and a trip in the older city", async () => {
     const { t } = await lisbonBehindParis();
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
 
-    const plan = await t.mutation(internal.spaces.claimPlanInternal, {
-      spaceId,
+    const plan = await t.mutation(internal.datePlanData.claimDatePlanInternal, {
       city: "Lisbon",
     });
+    const trip = await t.mutation(
+      internal.tripPlannerData.claimTripPlanInternal,
+      { city: "Lisbon", days: 1, interests: [] },
+    );
+    if (plan.from !== "saves" || trip.from !== "saves")
+      throw new Error("Expected plans from saves");
     expect(plan.sources.map(({ title }) => title)).toEqual(["Lisbon 0"]);
-    const trip = await t.mutation(internal.tripData.claimTripInternal, {
-      spaceId,
-      city: "Lisbon",
-    });
     expect(trip.sources.map(({ title }) => title)).toEqual(["Lisbon 0"]);
     expect(trip.pins).toEqual([
       expect.objectContaining({ name: "Lisbon spot 0" }),
@@ -559,136 +441,6 @@ describe("an older city behind newer saves with long readings", () => {
 });
 
 describe("a space ordered by save time", () => {
-  async function fileSaves(
-    base: Awaited<ReturnType<typeof setup>>["base"],
-    userId: Id<"users">,
-    spaceId: Id<"spaces">,
-    count: number,
-    save: (i: number) => Parameters<typeof insertSave>[1],
-  ) {
-    for (let start = 0; start < count; start += 20) {
-      await base.run(async (ctx) => {
-        for (let i = start; i < Math.min(count, start + 20); i += 1) {
-          const itemId = await insertSave(ctx, save(i));
-          await ctx.db.insert("spaceItems", {
-            userId,
-            spaceId,
-            itemId,
-            status: "saved",
-          });
-        }
-      });
-    }
-  }
-
-  it(
-    "lists every save whose full text fits, however long its place list",
-    {
-      timeout: 60_000,
-    },
-    async () => {
-      const { base, t, userId, seed } = await setup();
-      await seed("Lisbon", 1, 38.7, "short");
-      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-        city: "Lisbon",
-      });
-      const places = Array.from(
-        { length: 2_200 },
-        (_, i) => `A long place name number ${i} on a long street`,
-      );
-      await fileSaves(base, userId, spaceId, 39, (i) => ({
-        userId,
-        type: "link",
-        status: "ready",
-        title: `Porto ${i}`,
-        cities: ["Porto"],
-        places,
-        content: "x".repeat(200_000),
-        tags: [],
-        searchText: `Porto ${i}`,
-      }));
-
-      const space = await t.query(api.spaces.getSpace, { id: spaceId });
-      expect(space?.items).toHaveLength(40);
-      expect(space?.items[0].title).toBe("Porto 38");
-    },
-  );
-
-  it(
-    "plans a trip in the city most of its saves are in, past long newer saves",
-    {
-      timeout: 60_000,
-    },
-    async () => {
-      const { base, t, userId, seed } = await setup();
-      await seed("Lisbon", 45, 38.7, "short");
-      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-        city: "Lisbon",
-      });
-      await fileSaves(base, userId, spaceId, 15, (i) => ({
-        userId,
-        type: "link",
-        status: "ready",
-        title: `Paris ${i}`,
-        cities: ["Paris"],
-        content: "x".repeat(300_000),
-        tags: [],
-        searchText: `Paris ${i}`,
-        placePins: [{ name: `Paris spot ${i}`, lat: 48.8, lng: 2.3 }],
-      }));
-
-      const cities = await t.query(api.tripData.tripCities, { spaceId });
-      expect(cities[0]).toEqual({ city: "Lisbon", count: 45 });
-      const trip = await t.mutation(internal.tripData.claimTripInternal, {
-        spaceId,
-      });
-      expect(trip.city).toBe("Lisbon");
-      expect(trip.sources).toHaveLength(45);
-    },
-  );
-
-  it(
-    "plans from it with many places to check against the person's visits",
-    {
-      timeout: 60_000,
-    },
-    async () => {
-      const { base, t, userId, seed } = await setup();
-      await seed("Lisbon", 1, 38.7, "short");
-      const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-        city: "Lisbon",
-      });
-      await fileSaves(base, userId, spaceId, 940, (i) => ({
-        userId,
-        type: "link",
-        status: "ready",
-        title: `Porto ${i}`,
-        cities: ["Porto"],
-        tags: [],
-        searchText: `Porto ${i}`,
-      }));
-      await fileSaves(base, userId, spaceId, 60, (i) => ({
-        userId,
-        type: "link",
-        status: "ready",
-        title: `Lisbon ${i}`,
-        cities: ["Lisbon"],
-        places: Array.from(
-          { length: 30 },
-          (_, k) => `Spot ${k} of save ${i}, Lisbon`,
-        ),
-        tags: [],
-        searchText: `Lisbon ${i}`,
-      }));
-
-      const plan = await t.mutation(internal.spaces.claimPlanInternal, {
-        spaceId,
-      });
-      expect(plan.sources).toHaveLength(60);
-      expect(plan.sources[0].title).toBe("Lisbon 59");
-    },
-  );
-
   it("files each save with its save time, and the backfill adds it to older rows", async () => {
     const { base, t, userId, seed } = await setup();
     await seed("Lisbon", 3, 38.7, "short");

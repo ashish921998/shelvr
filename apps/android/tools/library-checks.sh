@@ -298,7 +298,7 @@ done
 has item_map || { log "FAIL: a save with mapped places shows no map"; shot failure-item-map; exit 1; }
 sleep 2
 shot 15b-item-places-map
-has item_plan || { log "FAIL: a save with a city and places shows no Make a plan button"; exit 1; }
+has item_plan || { log "FAIL: a save with a city and places shows no Plan a date or trip button"; exit 1; }
 for _ in 1 2 3 4 5; do
   adb shell input swipe 40 700 40 1500 300
   sleep 1

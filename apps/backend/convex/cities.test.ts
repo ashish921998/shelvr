@@ -417,6 +417,24 @@ describe("listCities", () => {
     }
   });
 
+  it("takes from a multi-city save only the places labelled with the planned city", async () => {
+    const { base, userId } = await setup();
+    const source = await base.run(async (ctx) => {
+      const id = await insertSave(ctx, {
+        userId,
+        type: "link",
+        status: "ready",
+        title: "Two cities",
+        cities: ["Paris", "Lisbon"],
+        places: ["Micho, Paris", "Taberna, Lisbon", "Unassigned Cafe"],
+        tags: [],
+        searchText: "Two cities",
+      });
+      return toPlanSource((await ctx.db.get(id))!, "Lisbon");
+    });
+    expect(source.places).toEqual(["Taberna, Lisbon"]);
+  });
+
   it("keeps legacy multi-city saves reachable without putting unknown-city pins in both cities", async () => {
     const { t, save, userId } = await setup();
     await save(userId, {

@@ -173,7 +173,6 @@ import type * as placeVisits from "../placeVisits.js";
 import type * as places from "../places.js";
 import type * as placesImport from "../placesImport.js";
 import type * as planShares from "../planShares.js";
-import type * as plans from "../plans.js";
 import type * as reelPlaces from "../reelPlaces.js";
 import type * as savePlaces from "../savePlaces.js";
 import type * as saveVenuePreview from "../saveVenuePreview.js";
@@ -186,7 +185,6 @@ import type * as tripData from "../tripData.js";
 import type * as tripPlanner from "../tripPlanner.js";
 import type * as tripPlannerData from "../tripPlannerData.js";
 import type * as tripShares from "../tripShares.js";
-import type * as trips from "../trips.js";
 import type * as users from "../users.js";
 import type * as waitlist from "../waitlist.js";
 
@@ -362,7 +360,6 @@ declare const fullApi: ApiFromModules<{
   places: typeof places;
   placesImport: typeof placesImport;
   planShares: typeof planShares;
-  plans: typeof plans;
   reelPlaces: typeof reelPlaces;
   savePlaces: typeof savePlaces;
   saveVenuePreview: typeof saveVenuePreview;
@@ -375,7 +372,6 @@ declare const fullApi: ApiFromModules<{
   tripPlanner: typeof tripPlanner;
   tripPlannerData: typeof tripPlannerData;
   tripShares: typeof tripShares;
-  trips: typeof trips;
   users: typeof users;
   waitlist: typeof waitlist;
 }>;
