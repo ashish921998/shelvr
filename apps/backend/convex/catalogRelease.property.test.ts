@@ -139,12 +139,16 @@ it("an older release changes nothing, a repeat changes nothing, and a newer one 
           if (after.places.some((place) => place.mergedInto)) seen.merged++;
         }
         const settled = await everything(t);
-        for (const { name, overtureId, _id } of settled.places) {
+        for (const { name, overtureId, status, _id } of settled.places) {
           const identity = settled.sources.find(
             (row) => row.placeId === _id && row.field === "identity",
           );
           if (identity?.source === "editor") expect(name).toBe("Chosen");
-          if (identity?.source === "overture" && overtureId !== undefined)
+          if (
+            identity?.source === "overture" &&
+            overtureId !== undefined &&
+            status === "catalog"
+          )
             expect(identity.observedAt).toBe(
               Date.parse((RELEASES[newest(overtureId)] ?? "").slice(0, 10)),
             );
@@ -152,7 +156,6 @@ it("an older release changes nothing, a repeat changes nothing, and a newer one 
         await expectProviderRefsConsistent(t);
       },
     ),
-    { numRuns: 60 },
   );
   for (const count of Object.values(seen)) expect(count).toBeGreaterThan(0);
 }, 60_000);

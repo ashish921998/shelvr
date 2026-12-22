@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import { acceptRelease } from "./model/catalogRelease";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { openPlaceGroups } from "./model/openPlaces";
+import { releaseTime } from "./model/openRelease";
 import {
   type PreviewCounts,
   previewReport,
@@ -15,7 +16,7 @@ import {
   known,
   preview,
 } from "./placeImportPreview.test.helpers";
-import { insertPlace } from "./placeRefs.test.helpers";
+import { insertPlace, OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import { newConvexTest } from "./test.setup";
 
 const NOW = Date.UTC(2026, 11, 22);
@@ -134,8 +135,11 @@ describe("a preview batch", () => {
     const first = await preview(t, [cafe("a")]);
     expect(first.fields).toMatchObject({ locked: 3, changed: 0 });
     expect(first.cost.projectedWrites).toBe(1);
-    await t.run((ctx) => acceptRelease(ctx, "overture", "a", NOW));
+    const released = releaseTime("overture", OVERTURE_RELEASE, NOW);
+    await t.run((ctx) => acceptRelease(ctx, "overture", "a", released));
     const again = await preview(t, [cafe("a")]);
+    expect(again.venues).toMatchObject({ existing: 1, outdated: 0 });
+    expect(again.fields).toEqual(first.fields);
     expect(again.cost.projectedWrites).toBe(0);
   });
 
