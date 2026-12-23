@@ -379,9 +379,10 @@ production, so **Lisbon is not populated there**.
   backend, not a hosted one.
 - **Not measured.** The share of people's saved venues that the catalog holds, whose target is 95%. It needs production
   saves.
-- **Readiness.** Ready for one controlled production import of central Lisbon as `catalog` rows, once the decisions
-  below are made. Not ready for Discover, date or trip suggestions.
+- **Readiness.** The importer is ready. A production import is not, until a tested internal function can hide imported venues
+  and another can settle identity reviews and merge catalog venues. After that, central Lisbon only, as `catalog` rows.
+  Not ready for Discover, date or trip suggestions.
 - **Decisions needed.** Foursquare rows inside Overture; website links; where attribution shows; new venue types; what to do with
   a venue that closed or left the source. The report's section 18 has the detail.
-- **What the next phase needs.** The two text searches removed before a larger import, neighbouring cities seeded for any wider
+- **What the next phase needs.** The hide and settle functions above, the two text searches removed before a larger import, neighbouring cities seeded for any wider
   area, a screen to settle reviews, and a source for hours. Audits must be split before about 75,000 venues.

@@ -16,22 +16,22 @@ How to read the numbers:
 
 ## 1. Executive summary
 
-**Verdict: the importer is ready for a controlled production import of central Lisbon. The data is not ready
-to recommend places from.** The import did exactly what its preview said, twice, and survived every
+**Verdict: the importer works, but do not import into production yet. First we need a tested way to hide
+imported venues and to settle reviews, because neither exists. The data is not ready to recommend places from.** The import did exactly what its preview said, twice, and survived every
 interruption. What it produces is a map of venues with a name, a point, an address and a category. It has
 no opening hours, price, photos, atmosphere or measure of quality.
 
-| Question                                     | Answer                                                                                                                                                                                                  |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How many useful venues?                      | 3,116 from 10,616 source rows in central Lisbon. 9,584 from 53,157 in the wider box                                                                                                                     |
-| Are they classified correctly?               | In a sample of 180: 161 right (89%), 10 doubtful (6%), 9 wrong (5%). Worst: landmarks, parks, activities                                                                                                |
-| Are there duplicates or ambiguous matches?   | Yes, few that we can prove. 28 records went to a person instead of in; 17 of those are duplicates. Among the imported, the clearest cases are landmarks stored up to 5 times in different languages     |
-| What do we know about each venue?            | Name, point, category and country: 100%. City 99.5%, address 98%, postcode 97.5%. Cuisine 15.5%, open or closed 0.9%. Hours, price, features, photos: 0%                                                |
-| How many support discovery, dates and trips? | As pins and category lists: all 3,116. As recommendations: none without more data                                                                                                                       |
-| What did it cost?                            | 266 seconds, 164,475 documents read, 18,875 written, 38 MB of local database                                                                                                                            |
-| Is it safe to repeat, stop and refresh?      | Yes. A repeat changed no catalog row. Kill, pause, cancel, changed data and an older real release all behaved                                                                                           |
-| What is missing?                             | Hours, price, quality, photos and features; well-known places the source types oddly or rates low; anything Foursquare alone knows                                                                      |
-| Ready for a controlled production rollout?   | Yes for central Lisbon as `catalog` rows, which show in search but not on Discover, after the decisions in [section 18](#18-outstanding-provider-decisions). Not for Discover, date or trip suggestions |
+| Question                                     | Answer                                                                                                                                                                                                                                          |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How many useful venues?                      | 3,116 from 10,616 source rows in central Lisbon. 9,584 from 53,157 in the wider box                                                                                                                                                             |
+| Are they classified correctly?               | In a sample of 180: 161 right (89%), 10 doubtful (6%), 9 wrong (5%). Worst: landmarks, parks, activities                                                                                                                                        |
+| Are there duplicates or ambiguous matches?   | Yes, few that we can prove. 28 records went to a person instead of in; 17 of those are duplicates. Among the imported, the clearest cases are landmarks stored again under other names and languages, one of them 8 times                       |
+| What do we know about each venue?            | Name, point, category and country: 100%. City 99.5%, address 98%, postcode 97.5%. Cuisine 15.5%, open or closed 0.9%. Hours, price, features, photos: 0%                                                                                        |
+| How many support discovery, dates and trips? | As pins and category lists: all 3,116. As recommendations: none without more data                                                                                                                                                               |
+| What did it cost?                            | 266 seconds, 164,475 documents read, 18,875 written, 38 MB of local database                                                                                                                                                                    |
+| Is it safe to repeat, stop and refresh?      | Yes. A repeat changed no catalog row. Kill, pause, cancel, changed data and an older real release all behaved                                                                                                                                   |
+| What is missing?                             | Hours, price, quality, photos and features; well-known places the source types oddly or rates low; anything Foursquare alone knows                                                                                                              |
+| Ready for a controlled production rollout?   | Not yet. The importer is. Central Lisbon as `catalog` rows, which show in search but not on Discover, can follow once the conditions in [section 19](#19-production-rollout-recommendation) are met. Not for Discover, date or trip suggestions |
 
 Not measured: the share of people's saved venues that the catalog holds. The design's target is 95%. Measuring
 it needs production saves, which this phase may not read.
@@ -133,9 +133,9 @@ wrong: it is Foz do Lizandro, which is not in Lisbon.
 | Reason                             |  Rows | At confidence 0.8 or more | Meaning                                                    |
 | ---------------------------------- | ----: | ------------------------: | ---------------------------------------------------------- |
 | Low confidence, supported category | 2,899 |                         0 | See below: 1,158 are Foursquare rows with a placeholder    |
-| Excluded on purpose                |   212 |                        48 | Never imported. 202 are holiday-rental homes               |
+| Excluded on purpose                |   211 |                        48 | Never imported. 202 are holiday-rental homes               |
 | Services and businesses            | 1,489 |                       269 | Legitimate exclusion: offices, agencies, repairs           |
-| Other shopping                     |   357 |                       158 | Mostly legitimate. 134 are grocery shops                   |
+| Other shopping                     |   357 |                       157 | Mostly legitimate. 134 are grocery shops                   |
 | Community and government           |   339 |                       118 | Legitimate exclusion                                       |
 | Lifestyle services                 |   332 |                       133 | Legitimate exclusion: salons, barbers, gyms                |
 | Travel services                    |   306 |                       152 | Legitimate exclusion: agencies, luggage storage, transport |
@@ -146,12 +146,12 @@ wrong: it is Foz do Lizandro, which is not in Lisbon.
 | Tours and boats                    |   100 |                        19 | **Relevant, no type in our vocabulary**                    |
 | Food and drink shops               |    70 |                        30 | **Relevant, no type:** wine, cheese and tinned-fish shops  |
 | Venues and culture                 |    68 |                        31 | **Relevant, no type:** auditorium, library, fountain, lift |
-| Sport, nature and other culture    |   110 |                        47 | **Partly relevant**                                        |
+| Sport, nature and other culture    |   109 |                        47 | **Partly relevant**                                        |
 | No category at all                 |   343 |                        39 | Cannot be classified                                       |
 | Permanently closed                 |     1 |                         – | Correct                                                    |
 | No locality                        |     2 |                         – | Correct                                                    |
 
-The unsupported groups add up to 4,227, because they include the 2 rows outside the box.
+The unsupported groups add up to the 4,225 of section 3.
 
 The six largest unsupported types are `professional_service` 207, `holiday_rental_home` 202,
 `social_or_community_service` 174, `shopping` alone 141, `grocery_store` 134 and `spa` 127.
@@ -173,10 +173,15 @@ is not calibrated between providers. We did not lower the threshold: section 18 
 Some points are wrong too. Five venues sit on one city-centre point, 38.7167, -9.13333, and Torre
 de la Regaleira, which is in Sintra, has a point in Lisbon.
 
-**Known places.** Of 49 well-known places inside the box, picked by hand, 39 were imported correctly. Missing: Rossio
-square, Café Nicola, Cervejaria Trindade, Elevador de Santa Justa, Elevador da Glória, Miradouro de Santa Luzia,
-Verride, Conserveira de Lisboa, Embaixada and Coliseu dos Recreios. Causes: low confidence, a transport type, or only
-`shopping` or `auditorium`. Three of the four live venues in production were found. Verride was not.
+**Known places.** Of 49 well-known places inside the box, picked by hand:
+
+- **40 are in the catalog,** one of them only in English: Cervejaria Trindade is "Trindade Brewery".
+- **1 is there but wrong:** Rossio square is only "Plaza Del Rossio", about 770 m from the square.
+- **8 are missing:** Café Nicola, Elevador de Santa Justa, Elevador da Glória, Miradouro de Santa Luzia, Verride, Conserveira
+  de Lisboa, Embaixada and Coliseu dos Recreios. Causes: low confidence, or a type we do not import, such as transport,
+  `shopping` or `auditorium`.
+
+Three of the four live venues in production were found. Verride was not.
 
 **Wider box, by category**
 
@@ -292,16 +297,17 @@ not use: similar names, phones and websites from the source file.
 
 **The importer's own rule held:** no two venues with the same folded name are within 300 m of each other.
 
-| Suspected                                      | Pairs | Judged | Duplicate | Different or branch | Cannot tell |
-| ---------------------------------------------- | ----: | -----: | --------: | ------------------: | ----------: |
-| Similar name within 50 m, shared phone or site |     9 |      9 |         5 |                   2 |           2 |
-| Similar name within 50 m, nothing shared       |    88 |     40 |         6 |                  30 |           4 |
-| Different name within 100 m, shared phone      |   124 |     30 |         1 |                  25 |           4 |
+| Suspected                                       | Pairs | Judged | Duplicate | Different or branch | Cannot tell |
+| ----------------------------------------------- | ----: | -----: | --------: | ------------------: | ----------: |
+| Similar name within 300 m, shared phone or site |     9 |      9 |         5 |                   2 |           2 |
+| Similar name within 50 m, nothing shared        |    88 |     40 |         6 |                  30 |           4 |
+| Different name within 100 m, shared phone       |   124 |     30 |         1 |                  25 |           4 |
 
 - **Confirmed: 12 duplicate pairs** in the 79 pairs judged.
 - **Projected: about 22 pairs** among these 221 suspects, so under 1% of the catalog. This counts only what these signals can see.
-- **Not seen by those signals:** the same place in two languages. Castelo de São Jorge is stored 5 times, São Pedro de Alcântara 5
-  times (once in Japanese), the cathedral at least twice and the Arco da Rua Augusta twice. The most famous
+- **Mostly not seen by those signals:** the same place under other names. Castelo de São Jorge is stored 8 times, in
+  Portuguese, Spanish, English, French and Chinese, and four of those points are more than 400 m from the castle. São Pedro de Alcântara is
+  stored 5 times, once in Japanese. The cathedral and the Arco da Rua Augusta are there twice. The most famous
   places are the ones most often duplicated.
 - 508 more pairs have loosely similar names 50 to 300 m apart. Reading them showed mostly shared words, not shared venues.
 - 51 names are used by 121 venues further apart. These look like real branches. A Padaria Portuguesa has 7.
@@ -451,7 +457,7 @@ throwaway copy of the code:
 | Bytes read               |            67.5 MB | 16.7 MB |   -75% |
 | Time inside Convex       |            114.4 s |  75.5 s |   -34% |
 | Slowest call             |             2.48 s |  1.13 s |   -55% |
-| Total time               |            266.3 s | 288.4 s |    +8% |
+| Total time               |            266.3 s | 285.9 s |    +7% |
 | Catalog, reviews, counts |                    |         |   Same |
 
 Without them, a batch no longer gets slower as the catalog fills: 0.60 s for the first 18 and 0.67 s for the
@@ -488,7 +494,8 @@ larger than the central box.
 ## 14. Scalability projections
 
 **Projected, not measured.** Each figure multiplies what the wider box cost for one imported venue: 5.5 source rows,
-77 documents read, 6.2 written, 39 index rows and 12.5 KB of database. Calls hold about 100 rows and take 3.3 to 3.5 seconds.
+77 documents read, 6.2 written, 39 index rows and 12.5 KB of database. Calls hold about 100 rows and take about 3.5 seconds.
+The repeat import is the exception: it uses the central box's ratio of repeat to first import, 0.78.
 
 | Projected                      | 10,000 venues | 100,000 venues | 1,000,000 venues |
 | ------------------------------ | ------------: | -------------: | ---------------: |
@@ -596,21 +603,36 @@ Documentation was corrected: the Phase 3B.2 status, and the open questions this 
 
 ## 19. Production rollout recommendation
 
-**Go, for the central box only, as `catalog` rows, when these are done.** Imported venues show in search at once,
-so this is visible to people even though nothing is published to Discover.
+**Not yet. Then the central box only, as `catalog` rows.** Imported venues show in search at once, so people see
+them even though nothing is published to Discover. The import itself is safe. What is missing is a way back.
 
-Before:
+Conditions, before any production import:
 
-- Decide 1 and 3 above. If 1 is "keep them out", nothing changes in the code.
-- Take a snapshot export of production. There is no undo command.
-- Seed Lisbon, then preview on production. Production has four live venues, so its preview will differ
-  from this one: three of them are in this data and should become reviews, because an Apple point is
-  never matched to open data. Read every difference before starting.
+1. **A tested internal function that hides imported venues,** by release or by id. The design's
+   [Undo](../architecture/place-catalog.md#import-open-data) says to hide what should not show, but no function hides a plain
+   `catalog` venue today. A snapshot is not a substitute: restoring one would also remove what people saved since.
+2. **A tested internal function that settles an identity review and merges two catalog venues.** Neither exists. Without it, 28 reviews and the
+   repeated landmarks stay as they are.
+3. Decisions 1 and 3 of section 18. If the Foursquare rows stay out, that part needs no code.
+4. The four live venues checked by hand. From the code, we expect:
 
-During: use the central box, the newest release and one operator. Stop if the preview is not `ready` or a count differs.
+   | Live venue                     | In this data as             | Expected result                                                             |
+   | ------------------------------ | --------------------------- | --------------------------------------------------------------------------- |
+   | Hotel Mundial                  | The same name               | A review. An Apple point is never matched to open data                      |
+   | Quiosque das Portas do Sol     | The same name               | A review, for the same reason                                               |
+   | Memmo Alfama                   | "Memmo Alfama Hotel Lisboa" | **A second venue.** Search would show the hotel twice until they are merged |
+   | Verride Palácio Santa Catarina | Not in it                   | Nothing                                                                     |
 
-After: both audits, one repeat preview that projects no writes, then search for ten known places in the app. Then
-settle the 28 identity reviews and the duplicated landmarks by hand. No screen exists for that yet.
+`places:storeCatalog`, given both the Overture and the Apple id, already merges a `catalog` venue into a live one, so it should fix
+Memmo Alfama. This pilot did not test it.
+
+Then:
+
+- Take a snapshot export, to inspect and for a disaster only.
+- Seed Lisbon and preview on production. Read every difference from this report before starting.
+- Use the central box, the newest release and one operator. Stop if the preview is not `ready` or a count differs.
+- Run both audits and one repeat preview, which should project no writes. Search for ten known places in the app.
+- Merge the second Memmo Alfama, hide the repeated landmarks, then settle the reviews.
 
 **No-go for now:** more cities or a country; publishing imported venues to Discover; any date or trip suggestion built on
 this data. Those need a review screen, hours and a sign of quality.
