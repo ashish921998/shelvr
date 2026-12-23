@@ -17,6 +17,7 @@ enum BillingIdentity {
     let login = Task {
       _ = await previous?.result
       try Task.checkCancellation()
+      guard WelcomeHandoff.canSelectBillingAccount(id) else { throw BillingFailure.unavailable }
       guard let key = Bundle.main.object(forInfoDictionaryKey: "ShelvrRevenueCatKey") as? String,
         key.hasPrefix(environment.variant == .development ? "test_" : "appl_")
       else { throw BillingFailure.unavailable }
@@ -215,6 +216,7 @@ struct WelcomePurchaseSync: View {
   @State private var attempt = 0
   @State private var failed = false
   @State private var restore = false
+  @State private var linked = false
 
   var body: some View {
     Group {
@@ -223,8 +225,10 @@ struct WelcomePurchaseSync: View {
           Label(copy("pro.loadFailed"), systemImage: "exclamationmark.circle")
         } actions: {
           Button(copy("common.retry")) { attempt += 1 }
-          Button(copy("pro.restore")) { restore = true }
-          Button(copy("common.notNow")) { complete() }
+          if linked {
+            Button(copy("pro.restore")) { restore = true }
+            Button(copy("common.notNow")) { complete() }
+          }
         }
       } else { ProgressView(copy("pro.checking")) }
     }
@@ -240,6 +244,8 @@ struct WelcomePurchaseSync: View {
         try Task.checkCancellation()
         guard backend.sessionGeneration == session, backend.userID == account,
           Purchases.shared.appUserID == account else { return }
+        WelcomeHandoff.didLinkPurchase(to: account)
+        linked = true
         let active: Bool = try await backend.client.action("subscriptions:syncPurchase")
         try Task.checkCancellation()
         guard backend.sessionGeneration == session, backend.userID == account else { return }

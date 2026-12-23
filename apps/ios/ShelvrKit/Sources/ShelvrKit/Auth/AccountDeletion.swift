@@ -15,6 +15,7 @@ final class AccountDeletion {
     let operation = Task {
       try await remove()
       await afterAcceptance()
+      WelcomeHandoff.didLinkPurchase(to: account, defaults: defaults)
       for key in [FirstPlan.key(account), StarterCity.key(account), WelcomeHandoff.progressKey(account),
         WelcomeHandoff.purchaseKey(account), OnboardingHandoff.key(account), "swift.onboarded." + account] {
         defaults.removeObject(forKey: key)

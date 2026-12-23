@@ -12,6 +12,23 @@ public enum WelcomeHandoff {
     "swift.welcome.purchase." + account
   }
 
+  private static let ownerKey = "swift.welcome.billingOwner"
+
+  private static func bindPurchase(to account: String, defaults: UserDefaults) {
+    guard canSelectBillingAccount(account, defaults: defaults) else { return }
+    defaults.set(account, forKey: ownerKey)
+    defaults.set(true, forKey: purchaseKey(account))
+  }
+
+  public static func canSelectBillingAccount(_ account: String?, defaults: UserDefaults = .standard) -> Bool {
+    guard let owner = defaults.string(forKey: ownerKey) else { return true }
+    return owner == account
+  }
+
+  public static func didLinkPurchase(to account: String, defaults: UserDefaults = .standard) {
+    if defaults.string(forKey: ownerKey) == account { defaults.removeObject(forKey: ownerKey) }
+  }
+
   private static let pendingKey = "swift.welcome.signIn"
 
   static func stage(_ purpose: Purpose?, subject: String?, defaults: UserDefaults) {
@@ -29,7 +46,7 @@ public enum WelcomeHandoff {
     guard record["subject"] == subject else { return }
     guard let raw = record["purpose"], let purpose = Purpose(rawValue: raw) else {
       if hasPendingPurchase(defaults) {
-        defaults.set(true, forKey: purchaseKey(account))
+        bindPurchase(to: account, defaults: defaults)
         defaults.removeObject(forKey: progressKey(nil))
       }
       return
@@ -47,7 +64,7 @@ public enum WelcomeHandoff {
     let completed = "swift.onboarded." + account
     let draft = progressKey(nil)
     if hasPendingPurchase(defaults) {
-      defaults.set(true, forKey: purchaseKey(account))
+      bindPurchase(to: account, defaults: defaults)
     }
     switch purpose {
     case .existing:

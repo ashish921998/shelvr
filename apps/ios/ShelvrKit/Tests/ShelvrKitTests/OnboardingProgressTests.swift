@@ -410,6 +410,12 @@ func purchaseFollowsOnlyTheVerifiedWelcomeAccount(purpose: WelcomeHandoff.Purpos
   WelcomeHandoff.stage(purpose, subject: "a", defaults: defaults)
   WelcomeHandoff.consume(subject: "a", account: "right", defaults: defaults)
   #expect(defaults.bool(forKey: WelcomeHandoff.purchaseKey("right")))
+  #expect(WelcomeHandoff.canSelectBillingAccount("right", defaults: defaults))
+  #expect(!WelcomeHandoff.canSelectBillingAccount(nil, defaults: defaults))
+  WelcomeHandoff.didLinkPurchase(to: "wrong", defaults: defaults)
+  #expect(!WelcomeHandoff.canSelectBillingAccount("wrong", defaults: defaults))
+  WelcomeHandoff.didLinkPurchase(to: "right", defaults: defaults)
+  #expect(WelcomeHandoff.canSelectBillingAccount("wrong", defaults: defaults))
   #expect(defaults.bool(forKey: "swift.onboarded.right") == (purpose == .existing))
   #expect(defaults.data(forKey: WelcomeHandoff.progressKey(nil)) == nil)
 }
