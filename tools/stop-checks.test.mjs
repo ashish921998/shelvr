@@ -578,6 +578,56 @@ describe("the stop hook", { concurrency: 4 }, () => {
       },
     );
 
+  hookTest(
+    "a folder this session edited, then moved twice, gets every check",
+    async (t) => {
+      const { repo, stop, calls, transcript } = setup(t);
+      const src = join(repo.dir, "apps/web/src");
+      repo.commit("add", {
+        "apps/web/src/old lib/moved.ts": "export const m = 1;\n",
+      });
+      repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+      renameSync(join(src, "old lib"), join(src, "mid lib"));
+      repo.commit("move");
+      renameSync(join(src, "mid lib"), join(src, "new lib"));
+      const later = Date.now() / 1000 + 60;
+      const path = transcript([
+        use("Edit", { file_path: join(src, "old lib/moved.ts") }, NOW),
+        use(
+          "Bash",
+          {
+            command:
+              "mv 'apps/web/src/old lib' 'apps/web/src/mid lib' && git commit -am x && mv 'apps/web/src/mid lib' 'apps/web/src/new lib'",
+          },
+          later,
+        ),
+        result(later + 1),
+      ]);
+      assert.equal((await stop({ transcript: path })).status, 0);
+      const lines = calls();
+      assert.deepEqual(checksFor(lines), ["eslint", "tsc", "vitest"]);
+      assert.ok(lines.some((line) => line.includes("new lib/moved.ts")));
+    },
+  );
+
+  hookTest(
+    "writing a new file where another session moved one from does not claim the moved file",
+    async (t) => {
+      const { repo, stop, calls, transcript } = setup(t);
+      mkdirSync(join(repo.dir, "apps/backend/convex"), { recursive: true });
+      renameSync(join(repo.dir, A), join(repo.dir, "apps/backend/convex/a.ts"));
+      repo.commit("their move");
+      edit(repo, A, NOW);
+      const path = transcript([
+        use("Write", { file_path: join(repo.dir, A) }, NOW),
+      ]);
+      assert.equal((await stop({ transcript: path })).status, 0);
+      const lines = calls();
+      assert.deepEqual(checksFor(lines), ["eslint", "tsc", "vitest"]);
+      assert.ok(!lines.some((line) => line.includes("apps/backend")));
+    },
+  );
+
   hookTest("a folder another session renamed is not checked", async (t) => {
     const { repo, stop, calls, transcript } = setup(t);
     renameSync(

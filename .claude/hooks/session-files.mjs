@@ -1,4 +1,10 @@
-import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  createReadStream,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import { basename, join } from "node:path";
 
 import { isMainModule } from "../../tools/main-module.mjs";
@@ -143,6 +149,7 @@ if (isMainModule(import.meta.url)) {
       renames.some(
         ({ from, to }) =>
           to === file &&
+          !existsSync(from) &&
           changedBySession({ ...activity, runs: moves }, from, roots),
       );
     process.stdout.write(`${own ? "own" : "other"}\0${file}\0`);

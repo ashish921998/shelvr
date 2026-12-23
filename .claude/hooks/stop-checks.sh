@@ -42,8 +42,9 @@ trap 'rm -rf "$work"' EXIT
 
 cp "$(git rev-parse --git-path index)" "$work/index" 2>/dev/null
 GIT_INDEX_FILE="$work/index" git add --all --intent-to-add 2>/dev/null
-renames=(-z -M -l0 --diff-filter=R --name-status)
+renames=(-z -M -l1000 --diff-filter=R --name-status)
 {
+  GIT_INDEX_FILE="$work/index" git diff "${renames[@]}" "$baseline"
   GIT_INDEX_FILE="$work/index" git diff "${renames[@]}" HEAD
   git log "${renames[@]}" --format= "$baseline..HEAD"
 } >"$work/renames" 2>/dev/null
