@@ -630,10 +630,11 @@ waits for the Apple §2.3 answer in the design. `places:storeCatalog` can do tha
 Then:
 
 - Take a snapshot export, to inspect and for a disaster only.
-- Use the central box, the newest release and one operator. Import those same batches into an empty local backend first.
-  A newer release has other rows, so compare production with that local run and not with the counts in this report.
-- Seed Lisbon and preview on production. Stop if the preview is not `ready`, or if it differs from the local preview in a
-  way the four live venues do not explain. After the import, stop if its counts differ from the production preview.
+- Use the central box, the newest release and one operator. First take an empty local backend that runs the code
+  deployed to production, seed Lisbon with the same names, preview, keep a copy of `preview.json`, and import. A newer
+  release has other rows, so this local run is the baseline, not the counts in this report.
+- Seed Lisbon and preview on production. Stop if the preview is not `ready`, or if it differs from the kept local preview
+  in a way the four live venues do not explain. After the import, stop if its counts differ from the production preview.
 - Run both audits and one repeat preview, which should project no writes. Search for ten known places in the app.
 - Hide the second Memmo Alfama and the repeated landmarks, then settle the reviews that name no Apple venue.
 
@@ -751,10 +752,14 @@ overturemaps download --bbox=-9.2298,38.6913,-9.0863,38.7968 -f geojsonseq --typ
 node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon/wider-2026-12-16.0.geojsonl ~/shelvr-data/lisbon/prepared-wider --coverage=-9.2298,38.6913,-9.0863,38.7968
 ```
 
-Seed Lisbon. The pilot also passed 14 more names, one for each language in Wikidata `Q597`:
+Each run below names the checkout and the directory it needs. `start` reads the `preview.json` in the directory it is given,
+so always preview the same directory, on the same backend, just before it.
+
+**The central import,** in the pilot checkout. Seed Lisbon with the 15 names the pilot used, in 15 languages,
+from Wikidata `Q597`. With fewer names, more records go to review as an unknown city:
 
 ```sh
-pnpm --filter backend exec convex run cityIdentity:seedCity '{"name":"Lisbon","countryCode":"PT","regionCode":"PT-11","lat":38.708042,"lng":-9.139016,"timezone":"Europe/Lisbon","slug":"lisbon","wikidataId":"Q597","names":[{"name":"Lisboa","locale":"pt"}]}'
+pnpm --filter backend exec convex run cityIdentity:seedCity '{"name":"Lisbon","countryCode":"PT","regionCode":"PT-11","lat":38.708042,"lng":-9.139016,"timezone":"Europe/Lisbon","slug":"lisbon","wikidataId":"Q597","names":[{"name":"Lisboa","locale":"pt"},{"name":"Lissabon","locale":"de"},{"name":"Lisbonne","locale":"fr"},{"name":"Lisbona","locale":"it"},{"name":"Lizbona","locale":"pl"},{"name":"Λισαβόνα","locale":"el"},{"name":"Лиссабон","locale":"ru"},{"name":"Лісабон","locale":"uk"},{"name":"リスボン","locale":"ja"},{"name":"리스본","locale":"ko"},{"name":"里斯本","locale":"zh"},{"name":"لشبونة","locale":"ar"},{"name":"Lisabon","locale":"cs"},{"name":"Lisszabon","locale":"hu"},{"name":"Lizbon","locale":"tr"}]}'
 ```
 
 Preview, import and audit:
@@ -771,7 +776,13 @@ node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared
 node tools/place-import.mjs audit
 ```
 
-For the older-release check, run November over that finished December catalog. Every usable record should be refused as
+Repeat those three for the idempotency check. Take a snapshot of every table before and after, and compare them:
+
+```sh
+pnpm --filter backend exec convex export --path ~/shelvr-data/lisbon/after.zip
+```
+
+**November over December,** in the same checkout, after the central import. Every usable record should be refused as
 `outdated`:
 
 ```sh
@@ -782,23 +793,14 @@ node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared-2026-11-18.0
 node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-2026-11-18.0
 ```
 
-For the monthly refresh, use another checkout with an empty backend and a seeded Lisbon. Run those two November commands
-first, then the December `preview` and `start`.
+The other three runs each need **a new checkout with an empty backend**. Repeat the steps above in it: a new worktree path, the
+install, the cleared variables, `convex init`, the target check, the placeholder key, a running `convex dev` and the
+Lisbon seed. Stop the other local backend first.
 
-For the wider box, use one more checkout with an empty backend and a seeded Lisbon:
+**The monthly refresh.** In a new checkout, run the two November commands first, then `preview` and `start` with
+`prepared`.
 
-```sh
-node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared-wider
-```
-
-```sh
-node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-wider
-```
-
-`start` reads the `preview.json` in the directory it is given, so always preview the same directory, on the same backend,
-just before it. To continue a stopped run, give `resume` that same directory.
-
-Repeat `preview` and `start` for the idempotency check. For recovery, kill the tool during `start`, then:
+**Recovery.** In a new checkout, preview `prepared`, start it, and kill the tool partway. Then find the run and continue it:
 
 ```sh
 node tools/place-import.mjs status
@@ -808,10 +810,14 @@ node tools/place-import.mjs status
 node tools/place-import.mjs resume ~/shelvr-data/lisbon/prepared <run id>
 ```
 
-Take a snapshot of every table before and after, and compare them:
+**The wider box.** In a new checkout:
 
 ```sh
-pnpm --filter backend exec convex export --path ~/shelvr-data/lisbon/after.zip
+node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared-wider
+```
+
+```sh
+node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-wider
 ```
 
 Per-call times, reads and writes come from the backend's own function log, which is what `convex logs` reads. The
