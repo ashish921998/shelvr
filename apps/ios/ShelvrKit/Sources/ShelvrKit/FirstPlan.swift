@@ -139,7 +139,9 @@ public struct FirstPlan: Codable, Equatable, Sendable {
         if dateOptions(dateChoices, in: places).count < stopLimit, let last = route[index].indices.last {
           route[index][last] = Stop("hybrid.stop", available.removeLast())
         }
-      } else if let slot = route[index].firstIndex(where: { $0.label == "trip.slotWalk" }) {
+      } else if let slot = route[index].firstIndex(where: { stop in
+        style == .walk ? stop.label != "trip.slotWalk" : stop.label == "trip.slotWalk"
+      }) {
         route[index][slot] = Stop("hybrid.stop", available.removeLast())
       }
     }

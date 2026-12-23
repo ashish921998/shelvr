@@ -51,6 +51,7 @@ import ShelvrInbox
         let plan = FirstPlan(progress)
         let stops = plan.days(in: places, reel: reel).flatMap { $0 }
         #expect(stops.contains { $0.isFromReel(reel) })
+        if style == .walk { #expect(stops.contains { $0.name == places.walk }) }
         #expect(stops.count == (spend == .simple ? 2 : 3))
         #expect(Set(stops.map(\.name)).count == stops.count)
         let names = plan.days(in: places).flatMap { $0.map(\.name) }
