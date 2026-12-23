@@ -2,6 +2,22 @@
 <!-- Generated from locales/ja.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">ja</string>
+    <string name="hybrid_estimate" formatted="false">だいたいで大丈夫です。</string>
+    <string name="hybrid_pickAll" formatted="false">好きなものをいくつでも選んでね。</string>
+    <string name="hybrid_ideas" formatted="false">ほかのアイデア</string>
+    <string name="hybrid_city" formatted="false">どこでデートする？</string>
+    <string name="hybrid_dateCity" formatted="false">次のデートを楽しむ街を選んでね。</string>
+    <string name="hybrid_destination" formatted="false">次はどこへ？</string>
+    <string name="hybrid_dream" formatted="false">まだ予定がない？憧れの旅先を選んでね。</string>
+    <string name="hybrid_noCity" formatted="false">見つかりません。別の都市を試してください。</string>
+    <string name="hybrid_party" formatted="false">誰と行く？</string>
+    <string name="hybrid_focus" formatted="false">何に興味がある？</string>
+    <string name="hybrid_duration" formatted="false">何日間滞在する？</string>
+    <string name="hybrid_practice" formatted="false">リールのシェアを試そう</string>
+    <string name="hybrid_arrow" formatted="false">シェアの矢印をタップ</string>
+    <string name="hybrid_reveal" formatted="false">リール1本から3か所を発見。</string>
+    <string name="hybrid_habit" formatted="false">次は「シェア」→「Shelvr」をタップ。</string>
+    <string name="hybrid_stop" formatted="false">立ち寄り先</string>
     <string name="tripShare_manage" formatted="false">共有中の旅行リンク</string>
     <string name="tripShare_more" formatted="false">他の旅行リンク</string>
     <string name="tripPlanner_stopActions" formatted="false">%{name}のオプション</string>

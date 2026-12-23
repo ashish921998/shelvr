@@ -11,7 +11,7 @@ extension FirstPlan {
 extension FirstPlan.Stop {
   public var kind: PlaceKind {
     switch label {
-    case "trip.slotWalk", "onboarding.sceneMorning", "onboarding.sceneAfternoon": .activities
+    case "hybrid.stop", "trip.slotWalk", "onboarding.sceneMorning", "onboarding.sceneAfternoon": .activities
     case "trip.slotDrinks": .drinks
     case "trip.slotDessert": .dessert
     case "trip.slotCoffee": .coffee
@@ -20,6 +20,7 @@ extension FirstPlan.Stop {
   }
 
   public func icon(in city: FirstPlan.City?) -> String {
+    if label == "hybrid.stop" { return "📍" }
     if let key = city?.icons?[name], let icon = MapPlace.stopIcon(key) { return icon }
     if kind != .activities, let cuisine = MapPlace.cuisineIcon(named: name) { return cuisine }
     let key = switch label {

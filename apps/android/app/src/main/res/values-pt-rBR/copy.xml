@@ -2,6 +2,22 @@
 <!-- Generated from locales/pt-BR.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">pt-BR</string>
+    <string name="hybrid_estimate" formatted="false">Pode ser uma estimativa.</string>
+    <string name="hybrid_pickAll" formatted="false">Escolha tudo de que gosta.</string>
+    <string name="hybrid_ideas" formatted="false">Mais ideias</string>
+    <string name="hybrid_city" formatted="false">Onde vamos sair?</string>
+    <string name="hybrid_dateCity" formatted="false">Escolha uma cidade para o próximo encontro.</string>
+    <string name="hybrid_destination" formatted="false">Qual é o próximo destino?</string>
+    <string name="hybrid_dream" formatted="false">Sem planos? Escolha o destino dos seus sonhos.</string>
+    <string name="hybrid_noCity" formatted="false">Nenhum resultado. Tente outra cidade.</string>
+    <string name="hybrid_party" formatted="false">Quem vai com você?</string>
+    <string name="hybrid_focus" formatted="false">Do que você gosta?</string>
+    <string name="hybrid_duration" formatted="false">Quantos dias vai ficar?</string>
+    <string name="hybrid_practice" formatted="false">Experimente compartilhar um reel</string>
+    <string name="hybrid_arrow" formatted="false">Toque na seta de compartilhar</string>
+    <string name="hybrid_reveal" formatted="false">Um reel. Três lugares.</string>
+    <string name="hybrid_habit" formatted="false">Da próxima vez, toque em Compartilhar → Shelvr.</string>
+    <string name="hybrid_stop" formatted="false">Parada</string>
     <string name="tripShare_manage" formatted="false">Links de viagem compartilhados</string>
     <string name="tripShare_more" formatted="false">Mais links de viagem</string>
     <string name="tripPlanner_stopActions" formatted="false">Opções de %{name}</string>

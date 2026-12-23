@@ -180,7 +180,7 @@ struct PracticeShareGuide: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 18) {
-      Text(copy(["aha.coachShare", "aha.coachMore", "aha.coachShelvr"][stage]))
+      Text(copy(stage == 0 ? "aha.coachShare" : "aha.coachShelvr"))
         .font(.title2.bold()).accessibilityAddTraits(.isHeader)
       if stage == 2 {
         Text(copy("aha.sheetApps")).font(.subheadline.weight(.semibold)).foregroundStyle(palette.muted)
@@ -192,9 +192,27 @@ struct PracticeShareGuide: View {
             .background(palette.surface, in: .rect(cornerRadius: 16))
             .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(Color("AccentColor"), lineWidth: 3) }
         }.buttonStyle(.plain)
+      } else if stage == 1 {
+        HStack(alignment: .top, spacing: ShelvrStyle.Space.row) {
+          FirstRunPicture(name: "source-messages", ext: "png").placeTile().accessibilityHidden(true)
+          FirstRunPicture(name: "source-notes", ext: "png").placeTile().accessibilityHidden(true)
+          Button(action: complete) {
+            VStack {
+              FirstRunPicture(name: "first-run-icon", ext: "png").placeTile()
+                .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile).strokeBorder(ShelvrStyle.accent, lineWidth: 3) }
+              Text("Shelvr").font(.caption.bold())
+            }
+          }.buttonStyle(.plain).frame(maxWidth: .infinity)
+          Button { stage = 2 } label: {
+            VStack {
+              Image(systemName: "ellipsis").frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
+                .background(palette.surface).placeTile()
+              Text(copy("aha.sheetMore")).font(.caption)
+            }
+          }.buttonStyle(.plain)
+        }
       } else {
-        let items = stage == 0 ? [("aha.sheetStory","plus"), ("aha.shareMessages","message"), ("aha.sheetShareTo","square.and.arrow.up")] :
-          [("aha.sheetMail","envelope"), ("aha.sheetNotes","note.text"), ("aha.sheetMore","ellipsis")]
+        let items = [("aha.sheetStory","plus"), ("aha.shareMessages","message"), ("aha.sheetShareTo","square.and.arrow.up")]
         HStack(alignment: .top) {
           ForEach(items.indices, id: \.self) { i in
             let tile = VStack(spacing: 6) {
