@@ -3,6 +3,7 @@ import SwiftUI
 import UserNotifications
 
 struct SaveReminderPreference: View {
+  var onShown: (() -> Void)?
   @Environment(PushDevice.self) private var pushDevice
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -19,7 +20,7 @@ struct SaveReminderPreference: View {
       if let preferences {
         Toggle(copy("notifications.remindersToggle"), isOn: Binding(get: { permitted && preferences.remindersEnabled }, set: { value in
           Task { await set(value) }
-        })).disabled(busy)
+        })).disabled(busy).onAppear { onShown?() }
       }
       if readFailed {
         Text(copy("errors.retrySoon")).font(.footnote).foregroundStyle(.secondary)

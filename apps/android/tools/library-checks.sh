@@ -178,6 +178,21 @@ scroll_to_save_row() {
 }
 
 count() { ui | grep -o "resource-id=\"$1\"" | wc -l | tr -d " "; }
+wait_for_search() {
+  local want=$1 gone=$2 dump
+  for ((i = 0; i < 30; i += 2)); do
+    dump=$(ui)
+    if [[ -n $dump ]] && grep -qF "$want" <<<"$dump" && ! grep -qF "$gone" <<<"$dump"; then
+      log "search shows '$want' without '$gone'"
+      return 0
+    fi
+    sleep 2
+  done
+  log "FAIL: search for '$want' did not filter out '$gone'"
+  shot failure-search
+  ui >"$OUT/failure-search.xml"
+  exit 1
+}
 
 frames() {
   adb shell dumpsys gfxinfo "$PKG" reset >/dev/null
@@ -226,7 +241,7 @@ log "3. search"
 tap library_search
 adb shell input text ramen
 adb shell input keyevent KEYCODE_ENTER
-wait_for save_row "" 30
+wait_for_search "Weeknight Miso Ramen" "Houston eats"
 sleep 2
 shot 13-search
 tap library_search_clear
@@ -283,7 +298,7 @@ done
 has item_map || { log "FAIL: a save with mapped places shows no map"; shot failure-item-map; exit 1; }
 sleep 2
 shot 15b-item-places-map
-has item_plan || { log "FAIL: a save with a city and places shows no Make a plan button"; exit 1; }
+has item_plan || { log "FAIL: a save with a city and places shows no Plan a date or trip button"; exit 1; }
 for _ in 1 2 3 4 5; do
   adb shell input swipe 40 700 40 1500 300
   sleep 1

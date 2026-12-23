@@ -9,6 +9,8 @@ on:
       - "apps/ios/TestData/**"
       - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/map-*.json"
       - "apps/ios/Shelvr/CityPictures/**"
+      - "apps/ios/Shelvr/LaunchPictures/**"
+      - "apps/ios/Shelvr/Fonts/**"
       - "apps/ios/Shelvr/OnboardingReels.json"
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/backend/convex/testdata/push/**"
@@ -25,6 +27,8 @@ on:
       - "apps/ios/TestData/**"
       - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/map-*.json"
       - "apps/ios/Shelvr/CityPictures/**"
+      - "apps/ios/Shelvr/LaunchPictures/**"
+      - "apps/ios/Shelvr/Fonts/**"
       - "apps/ios/Shelvr/OnboardingReels.json"
       - "apps/backend/convex/model/tripCountries.json"
       - "apps/backend/convex/testdata/push/**"
@@ -67,7 +71,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ -n "$BASE_SHA" ]] && git diff --quiet "$BASE_SHA" HEAD -- \
-            apps/android apps/ios/Shelvr/CityPictures apps/ios/Shelvr/OnboardingReels.json \
+            apps/android apps/ios/Shelvr/CityPictures apps/ios/Shelvr/LaunchPictures apps/ios/Shelvr/Fonts \
+            apps/ios/Shelvr/OnboardingReels.json \
             ':(exclude)apps/android/*/src/test/**' ':(exclude)apps/android/benchmark' \
             ':(exclude)apps/android/package.json' ':(exclude)apps/android/*.md'; then
             echo "emulator=false" >> "$GITHUB_OUTPUT"
@@ -86,6 +91,9 @@ jobs:
 
       - name: Test kit and check it against Android 8 APIs
         run: ./gradlew :kit:check :app:testDebugUnitTest
+
+      - name: Lint the app
+        run: ./gradlew :app:lintDebug
 
       - name: Use the shared debug keystore
         env:

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, components, internal } from "./_generated/api";
 import { indexPlace } from "./model/placeIndex";
+import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import { newConvexTest } from "./test.setup";
 
 const fetchGoogleMapsList = vi.hoisted(() => vi.fn());
@@ -88,6 +89,14 @@ async function rows(t: ReturnType<typeof newConvexTest>) {
   return await t.run((ctx) => ctx.db.query("places").collect());
 }
 
+async function refs(t: ReturnType<typeof newConvexTest>) {
+  return await t.run((ctx) => ctx.db.query("placeProviderRefs").collect());
+}
+
+async function reviews(t: ReturnType<typeof newConvexTest>) {
+  return await t.run((ctx) => ctx.db.query("placeMatchReviews").collect());
+}
+
 describe("places:store", () => {
   it("inserts live rows and dedupes by appleId within and across calls", async () => {
     const t = newConvexTest();
@@ -95,12 +104,12 @@ describe("places:store", () => {
       city: "Lisbon",
       places: [cafe("A"), cafe("A"), cafe("B")],
     });
-    expect(first).toEqual({ added: 2, existing: 1 });
+    expect(first).toEqual({ added: 2, existing: 1, conflicts: 0 });
     const again = await t.mutation(internal.places.store, {
       city: "Lisbon",
       places: [cafe("A"), cafe("B")],
     });
-    expect(again).toEqual({ added: 0, existing: 2 });
+    expect(again).toEqual({ added: 0, existing: 2, conflicts: 0 });
     expect(await rows(t)).toMatchObject([
       { appleId: "A", status: "live", city: "Lisbon" },
       { appleId: "B", status: "live" },
@@ -191,7 +200,10 @@ describe("places:searchCatalog", () => {
       const { base, user } = await signedIn();
       const venue = catalogCafe("overture-a");
       const importOverture = () =>
-        base.mutation(internal.places.storeCatalog, { places: [venue] });
+        base.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
+          places: [venue],
+        });
       const curateApple = () =>
         base.mutation(internal.places.store, {
           city: venue.city,
@@ -246,6 +258,7 @@ describe("places:searchCatalog", () => {
         })),
       });
       await base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: offsets("overture").map((offset, index) => ({
           ...catalogCafe(`overture-${index}`),
           lat: venue.lat + offset,
@@ -273,7 +286,10 @@ describe("places:searchCatalog", () => {
         })),
       ],
     });
-    await base.mutation(internal.places.storeCatalog, { places: [venue] });
+    await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [venue],
+    });
     const result = await user.query(api.places.searchCatalog, {
       text: "Juniper",
     });
@@ -289,6 +305,7 @@ describe("places:searchCatalog", () => {
       places: [{ ...cafe("apple", venue.name), ...LISBON }],
     });
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         { ...venue, appleId: "different-apple" },
         { ...catalogCafe("far"), lat: LISBON.lat + 0.01 },
@@ -304,6 +321,7 @@ describe("places:searchCatalog", () => {
     const otherId = await base.run((ctx) => ctx.db.insert("users", {}));
     const other = base.withIdentity({ subject: `${otherId}|session-2` });
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [catalogCafe("overture-a")],
     });
     await base.mutation(internal.places.store, {
@@ -358,6 +376,7 @@ describe("places:searchCatalog", () => {
   it("excludes hidden rows and supports a one-character prefix", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         catalogCafe("hidden", "東京 Hidden"),
         catalogCafe("found", "東京本店"),
@@ -379,6 +398,7 @@ describe("places:searchCatalog", () => {
   it("requires every query word to match a venue name prefix", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         catalogCafe("exact", "Black Sugar"),
         catalogCafe("accented", "Bláck Sugar Coffee"),
@@ -397,6 +417,7 @@ describe("places:searchCatalog", () => {
   it("keeps the combining dot inside a lowercased Turkish venue token", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [catalogCafe("istanbul", "İstanbul Sweets")],
     });
     for (const text of ["istanbul", "istanbul sweets"]) {
@@ -411,6 +432,7 @@ describe("places:searchCatalog", () => {
   it("checks words beyond the full-text index term limit", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         catalogCafe("coffee", "Black Sugar Coffee"),
         catalogCafe("bakery", "Black Sugar Bakery"),
@@ -426,6 +448,7 @@ describe("places:searchCatalog", () => {
   it("caps results and puts an exact match first across the two indexed scopes", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: Array.from({ length: 21 }, (_, index) =>
         catalogCafe(`catalog-${index}`, `Juniper ${index}`),
       ),
@@ -449,7 +472,10 @@ describe("places:storeCatalog", () => {
       const { base, user } = await signedIn();
       const venue = catalogCafe("overture-a");
       const importOverture = () =>
-        base.mutation(internal.places.storeCatalog, { places: [venue] });
+        base.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
+          places: [venue],
+        });
       const curateApple = () =>
         base.mutation(internal.places.store, {
           city: "Porto",
@@ -474,16 +500,63 @@ describe("places:storeCatalog", () => {
       expect(curated).toBeDefined();
       await expect(
         base.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
           places: [
             { ...venue, appleId: "curated" },
             catalogCafe("overture-b", "Another Café"),
           ],
         }),
-      ).resolves.toEqual({ added: 1, existing: 1 });
-      expect(await rows(base)).toMatchObject([
-        { ...curated, overtureId: venue.overtureId },
-        { overtureId: "overture-b", status: "catalog" },
-      ]);
+      ).resolves.toEqual({ added: 1, existing: 1, conflicts: 0 });
+      const after = await rows(base);
+      const merged = after.find((row) => row.mergedInto !== undefined);
+      expect(after).toHaveLength(3);
+      expect(after).toEqual(
+        expect.arrayContaining([
+          { ...curated, overtureId: venue.overtureId },
+          expect.objectContaining({
+            name: venue.name,
+            status: "hidden",
+            mergedInto: curated?._id,
+          }),
+          expect.objectContaining({
+            overtureId: "overture-b",
+            status: "catalog",
+          }),
+        ]),
+      );
+      expect(merged).not.toHaveProperty("overtureId");
+      const owned = (await refs(base)).map(
+        ({ placeId, provider, ref, state }) => ({
+          placeId,
+          provider,
+          ref,
+          state,
+        }),
+      );
+      const other = after.find((row) => row.overtureId === "overture-b");
+      expect(owned).toHaveLength(3);
+      expect(owned).toEqual(
+        expect.arrayContaining([
+          {
+            placeId: curated?._id,
+            provider: "apple",
+            ref: "curated",
+            state: "active",
+          },
+          {
+            placeId: curated?._id,
+            provider: "overture",
+            ref: "overture-a",
+            state: "active",
+          },
+          {
+            placeId: other?._id,
+            provider: "overture",
+            ref: "overture-b",
+            state: "active",
+          },
+        ]),
+      );
       expect(
         await user.query(api.places.searchCatalog, { text: "Verified" }),
       ).toMatchObject([{ _id: curated?._id, ...PORTO, kinds: ["dessert"] }]);
@@ -501,6 +574,7 @@ describe("places:storeCatalog", () => {
     const { base, user } = await signedIn();
     const place = catalogCafe("overture-a");
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [{ ...place, appleId: "apple-a" }],
     });
     const [before] = await rows(base);
@@ -513,9 +587,10 @@ describe("places:storeCatalog", () => {
     };
     await expect(
       base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: [refreshed],
       }),
-    ).resolves.toEqual({ added: 0, existing: 1 });
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await rows(base)).toEqual([
       { ...before, ...refreshed, searchName: "cedar bakery" },
     ]);
@@ -542,62 +617,70 @@ describe("places:storeCatalog", () => {
     const [curated] = await rows(base);
     const places = [{ ...catalogCafe("overture-a"), appleId: "curated" }];
     await expect(
-      base.mutation(internal.places.storeCatalog, { places }),
-    ).resolves.toEqual({ added: 0, existing: 1 });
+      base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
+        places,
+      }),
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     await expect(
-      base.mutation(internal.places.storeCatalog, { places }),
-    ).resolves.toEqual({ added: 0, existing: 1 });
+      base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
+        places,
+      }),
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await rows(base)).toEqual([
       { ...curated, overtureId: "overture-a" },
     ]);
     expect(await names(user, LISBON_BOX)).toEqual(["Curated Café"]);
   });
 
-  it("promotes the same catalog ID using the verified venue facts and point", async () => {
+  it("promotes a catalog venue to live without letting Apple replace its facts", async () => {
     const { base, user } = await signedIn();
     const place = catalogCafe("overture-a");
     await expect(
       base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: [place, { ...place, appleId: "apple-a" }],
       }),
-    ).resolves.toEqual({ added: 1, existing: 1 });
+    ).resolves.toEqual({ added: 1, existing: 1, conflicts: 0 });
     const [catalog] = await rows(base);
     expect(catalog).toMatchObject({
       overtureId: "overture-a",
       appleId: "apple-a",
     });
-    const verified = {
-      ...cafe("apple-a", "Verified Bakery"),
-      ...PORTO,
-      category: "Bakery",
-    };
     await base.mutation(internal.places.store, {
       city: "Porto",
-      places: [verified],
+      places: [
+        {
+          ...cafe("apple-a", "Verified Bakery"),
+          ...PORTO,
+          category: "Bakery",
+        },
+      ],
     });
     const [live] = await rows(base);
     expect(live).toMatchObject({
-      ...verified,
       _id: catalog._id,
-      city: "Porto",
+      name: place.name,
+      city: "Lisbon",
+      ...LISBON,
+      kind: "coffee",
       status: "live",
+      appleId: "apple-a",
       overtureId: "overture-a",
       source: "overture",
     });
-    expect(live).not.toHaveProperty("kind");
-    const [result] = await user.query(api.places.searchCatalog, {
-      text: "Verified",
-    });
-    expect(result).toMatchObject({
-      ...verified,
-      _id: catalog._id,
-      source: "overture",
-      kinds: ["dessert"],
-    });
-    expect(await names(user, LISBON_BOX)).toEqual([]);
+    expect(live).not.toHaveProperty("category");
+    expect(
+      await user.query(api.places.searchCatalog, { text: "Verified" }),
+    ).toEqual([]);
+    expect(
+      await user.query(api.places.searchCatalog, { text: "Juniper" }),
+    ).toMatchObject([{ _id: catalog._id, kinds: ["coffee"], ...LISBON }]);
+    expect(await names(user, LISBON_BOX)).toEqual([place.name]);
     expect(
       await names(user, { west: -8.7, south: 41.1, east: -8.5, north: 41.2 }),
-    ).toEqual(["Verified Bakery"]);
+    ).toEqual([]);
   });
 
   it.each([undefined, "UnmappedCategory"])(
@@ -606,6 +689,7 @@ describe("places:storeCatalog", () => {
       const { base, user } = await signedIn();
       const place = catalogCafe("overture-a");
       await base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: [{ ...place, appleId: "apple-a" }],
       });
       await base.mutation(internal.places.store, {
@@ -618,18 +702,41 @@ describe("places:storeCatalog", () => {
     },
   );
 
-  it("rejects conflicting identities without applying any of the batch", async () => {
+  it("records a conflicting identity for review, changes neither venue and stores the rest of the batch", async () => {
     const t = newConvexTest();
     const a = { ...catalogCafe("overture-a"), appleId: "apple-a" };
     const b = { ...catalogCafe("overture-b"), appleId: "apple-b" };
-    await t.mutation(internal.places.storeCatalog, { places: [a, b] });
+    await t.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [a, b],
+    });
     const existing = await rows(t);
+    const existingRefs = await refs(t);
+    const batch = {
+      release: OVERTURE_RELEASE,
+      places: [catalogCafe("overture-c"), { ...a, appleId: "apple-b" }],
+    };
     await expect(
-      t.mutation(internal.places.storeCatalog, {
-        places: [catalogCafe("overture-c"), { ...a, appleId: "apple-b" }],
-      }),
-    ).rejects.toThrow("Conflicting catalog place identifiers");
-    expect(await rows(t)).toEqual(existing);
+      t.mutation(internal.places.storeCatalog, batch),
+    ).resolves.toEqual({ added: 1, existing: 0, conflicts: 1 });
+    await expect(
+      t.mutation(internal.places.storeCatalog, batch),
+    ).resolves.toEqual({ added: 0, existing: 1, conflicts: 1 });
+    const after = await rows(t);
+    expect(after.slice(0, 2)).toEqual(existing);
+    expect(after[2]).toMatchObject({ overtureId: "overture-c" });
+    expect((await refs(t)).slice(0, 4)).toEqual(existingRefs);
+    expect(await reviews(t)).toMatchObject([
+      {
+        reason: "provider_conflict",
+        provider: "overture",
+        ref: "overture-a",
+        placeIds: [existing[1]._id, existing[0]._id],
+        name: a.name,
+        city: a.city,
+        status: "open",
+      },
+    ]);
   });
 
   it("rejects an oversized batch or malformed rows", async () => {
@@ -637,6 +744,7 @@ describe("places:storeCatalog", () => {
     const place = catalogCafe("overture-a");
     await expect(
       t.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: Array.from({ length: 101 }, () => place),
       }),
     ).rejects.toThrow("Catalog batch is too large");
@@ -646,7 +754,10 @@ describe("places:storeCatalog", () => {
       { ...place, name: " " },
     ]) {
       await expect(
-        t.mutation(internal.places.storeCatalog, { places: [invalid] }),
+        t.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
+          places: [invalid],
+        }),
       ).rejects.toThrow("Invalid catalog place");
     }
     expect(await rows(t)).toEqual([]);
@@ -912,6 +1023,7 @@ describe("places:curate", () => {
   it("refuses to edit catalog-only places", async () => {
     const base = newConvexTest();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [catalogCafe("overture-a")],
     });
     const [row] = await rows(base);
@@ -1042,6 +1154,7 @@ describe("places:reindexPage", () => {
     vi.useFakeTimers();
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: Array.from({ length: 60 }, (_, i) => catalogCafe(`catalog-${i}`)),
     });
     await storeAll(base, [venue("Live", LISBON.lat, LISBON.lng)]);
@@ -1112,12 +1225,14 @@ describe("places:addByName", () => {
     expect(first).toEqual({
       added: 1,
       existing: 0,
+      conflicts: 0,
       missed: ["Far Cafe", "Nowhere"],
     });
     const second = await t.action(internal.places.addByName, args);
     expect(second).toEqual({
       added: 0,
       existing: 1,
+      conflicts: 0,
       missed: ["Far Cafe", "Nowhere"],
     });
     expect(await rows(t)).toMatchObject([
@@ -1144,7 +1259,12 @@ describe("places:addByName", () => {
       city: "Lisbon",
       names: ["Pastl Cafe", "  ", " Time Out Market "],
     });
-    expect(report).toEqual({ added: 1, existing: 0, missed: ["Pastl Cafe"] });
+    expect(report).toEqual({
+      added: 1,
+      existing: 0,
+      conflicts: 0,
+      missed: ["Pastl Cafe"],
+    });
     expect(await rows(t)).toMatchObject([
       { name: "Time Out Market", appleId: "ID-Time Out Market Lisboa" },
     ]);
@@ -1209,6 +1329,7 @@ describe("places:importGoogleMapsList", () => {
     expect(report).toEqual({
       added: 1,
       existing: 0,
+      conflicts: 0,
       missed: ["Unknown", "No point", "Drifted", "Renamed"],
     });
     expect(await rows(t)).toMatchObject([

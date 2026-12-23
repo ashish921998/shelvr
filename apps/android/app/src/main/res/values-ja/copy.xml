@@ -2,6 +2,22 @@
 <!-- Generated from locales/ja.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">ja</string>
+    <string name="hybrid_estimate" formatted="false">だいたいで大丈夫です。</string>
+    <string name="hybrid_pickAll" formatted="false">好きなものをいくつでも選んでね。</string>
+    <string name="hybrid_ideas" formatted="false">ほかのアイデア</string>
+    <string name="hybrid_city" formatted="false">どこでデートする？</string>
+    <string name="hybrid_dateCity" formatted="false">次のデートを楽しむ街を選んでね。</string>
+    <string name="hybrid_destination" formatted="false">次はどこへ？</string>
+    <string name="hybrid_dream" formatted="false">まだ予定がない？憧れの旅先を選んでね。</string>
+    <string name="hybrid_noCity" formatted="false">見つかりません。別の都市を試してください。</string>
+    <string name="hybrid_party" formatted="false">誰と行く？</string>
+    <string name="hybrid_focus" formatted="false">何に興味がある？</string>
+    <string name="hybrid_duration" formatted="false">何日間滞在する？</string>
+    <string name="hybrid_practice" formatted="false">リールのシェアを試そう</string>
+    <string name="hybrid_arrow" formatted="false">シェアの矢印をタップ</string>
+    <string name="hybrid_reveal" formatted="false">リール1本から3か所を発見。</string>
+    <string name="hybrid_habit" formatted="false">次は「シェア」→「Shelvr」をタップ。</string>
+    <string name="hybrid_stop" formatted="false">立ち寄り先</string>
     <string name="tripShare_manage" formatted="false">共有中の旅行リンク</string>
     <string name="tripShare_more" formatted="false">他の旅行リンク</string>
     <string name="tripPlanner_stopActions" formatted="false">%{name}のオプション</string>
@@ -272,9 +288,9 @@
     <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
     <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>
     <string name="account_signingIn" formatted="false">サインイン中</string>
-    <string name="account_signInTitle" formatted="false">サインインすると、保存したものをどのデバイスでも安全に保てます</string>
+    <string name="account_signInTitle" formatted="false">サインインすると、保存した場所や旅行プランが同期されます。</string>
     <string name="account_signInNotFinished" formatted="false">サインインが完了しませんでした。もう一度お試しください。</string>
-    <string name="account_appleUnavailable" formatted="false">現在、このiPhoneでは「Appleでサインイン」を利用できません。設定でAppleアカウントにサインインしているか確認するか、Googleで続けてください。</string>
+    <string name="account_appleUnavailable" formatted="false">Appleでサインインできません。「設定」でApple Accountを確認してください。</string>
     <string name="account_appleFailed" formatted="false">Appleでのサインインを完了できませんでした。もう一度お試しいただくか、Googleで続けてください。</string>
     <string name="account_apple" formatted="false">Appleで続ける</string>
     <string name="account_google" formatted="false">Googleで続ける</string>
@@ -771,6 +787,7 @@
     <string name="home_nextUpCook" formatted="false">作るために保存</string>
     <string name="home_nextUpWatch" formatted="false">見るために保存</string>
     <string name="home_nextUpOpen" formatted="false">あとで見るために保存</string>
+    <string name="splash_mapCredit" formatted="false">© OpenStreetMap の貢献者 · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">イントロをスキップ</string>
     <string name="splash_tagline" formatted="false">あとで見るために保存</string>
     <string name="refundConsent_title" formatted="false">更新された利用規約</string>
@@ -1021,12 +1038,7 @@
     <string name="onboarding_sceneMessages" formatted="false">メッセージ</string>
     <string name="onboarding_sceneNotes" formatted="false">メモ</string>
     <string name="onboarding_sceneMore" formatted="false">その他</string>
-    <string name="onboarding_sceneLisbon" formatted="false">リスボン</string>
-    <string name="onboarding_sceneSpaceMeta" formatted="false">12件の保存 · 9か所</string>
     <string name="onboarding_scenePlaceTag" formatted="false">場所</string>
-    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
-    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
-    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
     <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
     <string name="onboarding_sceneFiled" formatted="false">リスボンに整理しました</string>
     <string name="onboarding_sceneDayTitle" formatted="false">1日目 · アルファマと川</string>
@@ -1034,11 +1046,6 @@
     <string name="onboarding_sceneLunch" formatted="false">昼食</string>
     <string name="onboarding_sceneAfternoon" formatted="false">午後</string>
     <string name="onboarding_sceneEvening" formatted="false">夜</string>
-    <string name="signInScene_fromReels" formatted="false">保存したリール3本から</string>
-    <string name="signInScene_dateTitle" formatted="false">デート・アルファマ</string>
-    <string name="signInScene_sunset" formatted="false">夕日</string>
-    <string name="signInScene_dinner" formatted="false">ディナー</string>
-    <string name="signInScene_dessert" formatted="false">デザート</string>
     <string name="opener_getStarted" formatted="false">はじめる</string>
     <string name="map_kindFood" formatted="false">グルメ</string>
     <string name="map_kindCoffee" formatted="false">カフェ</string>
@@ -1776,7 +1783,7 @@
     <string name="datePlan_reverse" formatted="false">順番を入れ替え</string>
     <string name="datePlan_unlockFirst" formatted="false">最初のスポットの固定を解除</string>
     <string name="datePlan_fromList" formatted="false">リストから</string>
-    <string name="datePlan_previewInvite" formatted="false">招待をプレビュー</string>
+    <string name="datePlan_inviteDate" formatted="false">デートに誘う</string>
     <string name="datePlan_inviteTitle" formatted="false">招待メッセージ</string>
     <string name="datePlan_invite" formatted="false">%{city}でデートしない？\n%{when}\n\n%{stops}</string>
     <string name="datePlan_edit" formatted="false">プランを編集</string>

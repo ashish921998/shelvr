@@ -8,6 +8,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.core.net.toUri
 import app.shelvr.kit.links.AppLink
 import app.shelvr.kit.links.PushNotificationOpen
@@ -19,22 +25,31 @@ class MainActivity : ComponentActivity() {
     private val session: SessionViewModel by viewModels()
     private val shell: ShellViewModel by viewModels()
     private val push get() = (application as ShelvrApplication).push
+    private var launching by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        launching = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN &&
+            intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true
         shell.resumePushChecks(Analytics::notificationOpened, push::accountSentTo)
         if (savedInstanceState == null) consume(intent)
         NotificationPermission.askWhenSignedIn(this)
         setContent {
             ShelvrTheme {
-                ShelvrRoot(session, shell, openBrowser = ::openBrowser)
+                Box {
+                    Box(if (launching) Modifier.clearAndSetSemantics { } else Modifier) {
+                        ShelvrRoot(session, shell, openBrowser = ::openBrowser)
+                    }
+                    if (launching) AlpineLaunch { launching = false }
+                }
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        launching = false
         consume(intent)
     }
 

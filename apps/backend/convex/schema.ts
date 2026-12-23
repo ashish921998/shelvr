@@ -11,7 +11,6 @@ import {
   enrichmentValidator,
   failureReasonValidator,
   intentValidator,
-  placeFeatureValidator,
   placeKindValidator,
   placePinsValidator,
   placeCuisinesValidator,
@@ -19,6 +18,11 @@ import {
   postMediaValidator,
   recipeValidator,
 } from "./model/itemFields";
+import {
+  matchReviewReasonValidator,
+  provenanceSourceValidator,
+  providerValidator,
+} from "./model/placeRefFields";
 import {
   cancelSurveyOutcomeValidator,
   cancelSurveyReasonValidator,
@@ -118,7 +122,7 @@ export default defineSchema({
     category: v.optional(v.string()),
     cuisine: v.optional(cuisineValidator),
     kind: v.optional(placeKindValidator),
-    features: v.optional(v.array(placeFeatureValidator)),
+    features: v.optional(v.array(v.string())),
     sources: v.optional(v.array(v.object({ url: v.string() }))),
     status: v.union(
       v.literal("live"),
@@ -126,11 +130,47 @@ export default defineSchema({
       v.literal("catalog"),
     ),
     addedAt: v.number(),
+    slug: v.optional(v.string()),
+    aliases: v.optional(v.array(v.string())),
+    brandKey: v.optional(v.string()),
+    mergedInto: v.optional(v.id("places")),
+    address: v.optional(v.string()),
+    neighborhood: v.optional(v.string()),
+    region: v.optional(v.string()),
+    countryCode: v.optional(v.string()),
+    postalCode: v.optional(v.string()),
+    timezone: v.optional(v.string()),
+    cityId: v.optional(v.id("cities")),
+    type: v.optional(v.string()),
+    sourceType: v.optional(v.string()),
+    cuisines: v.optional(v.array(v.string())),
+    emoji: v.optional(v.string()),
+    priceLevel: v.optional(v.number()),
+    verification: v.optional(
+      v.union(v.literal("matched"), v.literal("editor")),
+    ),
+    verifiedAt: v.optional(v.number()),
+    operatingStatus: v.optional(
+      v.union(
+        v.literal("open"),
+        v.literal("temporarily_closed"),
+        v.literal("closed"),
+      ),
+    ),
+    pickedAt: v.optional(v.number()),
+    updatedAt: v.optional(v.number()),
   })
     .index("by_status", ["status"])
     .index("by_apple_id", ["appleId"])
     .index("by_overture_id", ["overtureId"])
     .index("by_city_and_name_and_lat", ["city", "name", "lat"])
+    .index("by_slug", { fields: ["slug"] })
+    .index("by_city_id_and_type", { fields: ["cityId", "type"] })
+    .index("by_city_id_and_picked_at", {
+      fields: ["cityId", "pickedAt"],
+    })
+    .index("by_brand_key", { fields: ["brandKey"] })
+    .index("by_merged_into", { fields: ["mergedInto"] })
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["status", "searchName"],
@@ -138,7 +178,112 @@ export default defineSchema({
     .searchIndex("search_folded_name", {
       searchField: "searchName",
       filterFields: ["status"],
+    })
+    .searchIndex("search_folded_name_by_city", {
+      searchField: "searchName",
+      filterFields: ["status", "cityId"],
     }),
+
+  cities: defineTable({
+    name: v.string(),
+    region: v.optional(v.string()),
+    regionCode: v.optional(v.string()),
+    countryCode: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    timezone: v.string(),
+    slug: v.optional(v.string()),
+    wikidataId: v.optional(v.string()),
+    mergedInto: v.optional(v.id("cities")),
+    addedAt: v.number(),
+  })
+    .index("by_slug", ["slug"])
+    .index("by_wikidata_id", ["wikidataId"]),
+
+  cityNames: defineTable({
+    cityId: v.id("cities"),
+    name: v.string(),
+    folded: v.string(),
+    countryCode: v.string(),
+    locale: v.optional(v.string()),
+  })
+    .index("by_folded_and_country_code", ["folded", "countryCode"])
+    .index("by_city_id", ["cityId"]),
+
+  placeProviderRefs: defineTable({
+    placeId: v.id("places"),
+    provider: providerValidator,
+    ref: v.string(),
+    state: v.union(v.literal("active"), v.literal("retired")),
+    matchedBy: v.union(
+      v.literal("import"),
+      v.literal("checked_search"),
+      v.literal("editor"),
+    ),
+    matchedAt: v.number(),
+    checkedAt: v.optional(v.number()),
+    newestRelease: v.optional(v.number()),
+  })
+    .index("by_provider_and_ref", ["provider", "ref"])
+    .index("by_place_and_provider", ["placeId", "provider"])
+    .index("by_matched_at", ["matchedAt"]),
+
+  placeFieldSources: defineTable({
+    placeId: v.id("places"),
+    field: v.string(),
+    source: provenanceSourceValidator,
+    sourceUrl: v.optional(v.string()),
+    confidence: v.optional(v.number()),
+    observedAt: v.number(),
+    refreshAt: v.optional(v.number()),
+    expiresAt: v.optional(v.number()),
+    expiringKeys: v.optional(v.array(v.string())),
+    locked: v.optional(v.literal(true)),
+    draft: v.optional(v.array(v.string())),
+    summary: v.optional(v.string()),
+  })
+    .index("by_place_and_field", ["placeId", "field"])
+    .index("by_refresh_at", ["refreshAt"])
+    .index("by_expires_at", ["expiresAt"]),
+
+  placeFieldExpirations: defineTable({
+    placeId: v.id("places"),
+    field: v.string(),
+    source: provenanceSourceValidator,
+    observedAt: v.number(),
+  }).index("by_place_and_field_and_source", ["placeId", "field", "source"]),
+
+  placeMatchReviews: defineTable({
+    reason: matchReviewReasonValidator,
+    placeIds: v.array(v.id("places")),
+    provider: v.optional(providerValidator),
+    ref: v.optional(v.string()),
+    name: v.optional(v.string()),
+    city: v.optional(v.string()),
+    searchName: v.optional(v.string()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    field: v.optional(v.string()),
+    placeId: v.optional(v.id("places")),
+    existingSource: v.optional(provenanceSourceValidator),
+    proposedSource: v.optional(provenanceSourceValidator),
+    sourceUrl: v.optional(v.string()),
+    currentValue: v.optional(v.string()),
+    proposedValue: v.optional(v.string()),
+    proposedObservedAt: v.optional(v.number()),
+    proposedExpiresAt: v.optional(v.number()),
+    status: v.union(
+      v.literal("open"),
+      v.literal("resolved"),
+      v.literal("dismissed"),
+    ),
+    createdAt: v.number(),
+    resolvedAt: v.optional(v.number()),
+  })
+    .index("by_status_and_created_at", ["status", "createdAt"])
+    .index("by_proposed_expires_at", ["proposedExpiresAt"])
+    .index("by_provider_and_ref_and_status", ["provider", "ref", "status"])
+    .index("by_place_and_field_and_status", ["placeId", "field", "status"]),
 
   placeRemovals: defineTable({
     userId: v.string(),

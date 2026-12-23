@@ -5,17 +5,42 @@ public struct OnboardingProgress: Codable, Sendable {
     case opener, goal, savedCount, been, city, party, style, spend, focus, duration, chart, cityEcho, ahaShare, firstSave, ahaSpots, carousel, notifications, summary
   }
 
-  public static let flowVersion = 28
+  public static let flowVersion = 29
   public static let stepIDs: [Step: String] = [
     .opener: "opener", .savedCount: "saved_count", .goal: "goal", .been: "been_cities", .chart: "progress_chart",
     .city: "city", .cityEcho: "city_echo", .ahaShare: "aha_share", .firstSave: "first_save", .ahaSpots: "aha_spots",
     .carousel: "carousel", .notifications: "notification_ask", .summary: "summary"]
 
+  public enum WelcomeOffer: String, Codable, Sendable {
+    case dismissed, unavailable, purchased
+  }
+
+  public var welcomeProduct: String?
+  public var welcomeOffer: WelcomeOffer?
   public var awaitingAccountAccess: Bool?
   public var viewed: Set<Step>?
   public var completed: Set<Step>?
   public var step: Step = .opener
   public var style: FirstPlan.Style?
+  private var extraStyles: [FirstPlan.Style]?
+  private var extraInterests: [FirstPlan.Focus]?
+
+  public var activities: [FirstPlan.Style] {
+    get { style.map { [$0] + (extraStyles ?? []) } ?? [] }
+    set {
+      style = newValue.first
+      extraStyles = newValue.count > 1 ? Array(newValue.dropFirst()) : nil
+    }
+  }
+
+  public var interests: [FirstPlan.Focus] {
+    get { focus.map { [$0] + (extraInterests ?? []) } ?? [] }
+    set {
+      focus = newValue.first
+      extraInterests = newValue.count > 1 ? Array(newValue.dropFirst()) : nil
+    }
+  }
+
   public var spend: FirstPlan.Spend?
   public var party: FirstPlan.Party?
   public var focus: FirstPlan.Focus?
@@ -34,13 +59,15 @@ public struct OnboardingProgress: Codable, Sendable {
   public var steps: [Step] {
     Step.allCases.filter { step in
       switch step {
-      case .savedCount, .been, .carousel: false
+      case .savedCount, .been, .carousel, .chart, .cityEcho, .firstSave, .notifications: false
       case .style, .spend: !plansTrip
       case .party, .focus, .duration: plansTrip
       default: true
       }
     }
   }
+
+  public var selectedDays: Int { min(TripSetup.maxDays, max(1, duration ?? 3)) }
 
   public var needsAnswer: Bool {
     switch step {
@@ -50,7 +77,6 @@ public struct OnboardingProgress: Codable, Sendable {
     case .spend: spend == nil
     case .party: party == nil
     case .focus: focus == nil
-    case .duration: duration == nil
     default: false
     }
   }
@@ -82,10 +108,10 @@ public struct OnboardingProgress: Codable, Sendable {
     if goals != [goal] {
       completed = completed?.intersection([.opener])
       viewed = viewed?.intersection([.opener, .goal])
-      style = nil
+      activities = []
       spend = nil
       party = nil
-      focus = nil
+      interests = []
       duration = nil
       city = nil
     }
@@ -94,31 +120,31 @@ public struct OnboardingProgress: Codable, Sendable {
   }
 
   public mutating func advance(skipping: Bool = false) {
+    if step == .duration && !skipping { duration = selectedDays }
     if skipping {
       switch step {
       case .goal: choose(goal: "date")
       case .savedCount: savedCount = nil
       case .been: visitedCities = []
       case .city: city = nil
-      case .style: style = nil
+      case .style: activities = []
       case .spend: spend = nil
       case .party: party = nil
-      case .focus: focus = nil
+      case .focus: interests = []
       case .duration: duration = nil
       default: break
       }
     }
     if step == .ahaShare {
       skippedShare = skipping
-      step = skipping ? .ahaSpots : .firstSave
+      step = .ahaSpots
     } else if let next = neighbor(1) { step = next }
   }
 
-  public mutating func back(notificationsAnswered: Bool = false) {
+  public mutating func back() {
     awaitingAccountAccess = nil
-    if step == .ahaSpots, skippedShare { step = .ahaShare }
-    else if step == .summary, notificationsAnswered { step = .ahaSpots }
-    else if let previous = neighbor(-1) { step = previous }
+    if welcomeOffer != .purchased { welcomeOffer = nil }
+    if let previous = neighbor(-1) { step = previous }
   }
 
   private func neighbor(_ offset: Int) -> Step? {

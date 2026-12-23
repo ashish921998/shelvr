@@ -690,7 +690,7 @@ not defensible.
 
 Suggestions stay in-app: a count on the Spaces tab and a card inside the
 space. The app no longer has either, since spaces left the UI; the backend
-still writes suggestions for old builds. Revisit a push only if in-app data shows suggestions systematically go
+still writes suggestions, which no current app shows. Revisit a push only if in-app data shows suggestions systematically go
 unseen **and** users who triage them show better retention. Even then it
 competes for the same two slots.
 
@@ -862,7 +862,7 @@ notificationKinds: defineTable({
   .index("by_user_and_kind", ["userId", "kind"]),
 ```
 
-Expand/contract, as `CLAUDE.md` requires:
+Expand/contract, as `AGENTS.md` requires:
 
 1. **Expand.** `weeklyShelfEnabled` keeps being written and read exactly as
    today; a write mirrors into the `weekly_shelf` row. `getPreferences` gains
@@ -1075,7 +1075,7 @@ in-plan experiment, `reading_time` in R2, that decides whether to build it.
 Treat geofencing as research and Screen Time as gated work whose entitlement
 paperwork is already moving.
 
-Each release respects the deploy order in `AGENTS.md` → Deployment: the Convex deploy lands
+Each release respects the deploy order in `AGENTS.md`: the Convex deploy lands
 before the client update that needs it, public shapes expand before clients
 move, and nothing contracts until the production channel shows no old bundle
 calling it.

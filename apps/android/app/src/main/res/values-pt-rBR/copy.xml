@@ -2,6 +2,22 @@
 <!-- Generated from locales/pt-BR.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">pt-BR</string>
+    <string name="hybrid_estimate" formatted="false">Pode ser uma estimativa.</string>
+    <string name="hybrid_pickAll" formatted="false">Escolha tudo de que gosta.</string>
+    <string name="hybrid_ideas" formatted="false">Mais ideias</string>
+    <string name="hybrid_city" formatted="false">Onde vamos sair?</string>
+    <string name="hybrid_dateCity" formatted="false">Escolha uma cidade para o próximo encontro.</string>
+    <string name="hybrid_destination" formatted="false">Qual é o próximo destino?</string>
+    <string name="hybrid_dream" formatted="false">Sem planos? Escolha o destino dos seus sonhos.</string>
+    <string name="hybrid_noCity" formatted="false">Nenhum resultado. Tente outra cidade.</string>
+    <string name="hybrid_party" formatted="false">Quem vai com você?</string>
+    <string name="hybrid_focus" formatted="false">Do que você gosta?</string>
+    <string name="hybrid_duration" formatted="false">Quantos dias vai ficar?</string>
+    <string name="hybrid_practice" formatted="false">Experimente compartilhar um reel</string>
+    <string name="hybrid_arrow" formatted="false">Toque na seta de compartilhar</string>
+    <string name="hybrid_reveal" formatted="false">Um reel. Três lugares.</string>
+    <string name="hybrid_habit" formatted="false">Da próxima vez, toque em Compartilhar → Shelvr.</string>
+    <string name="hybrid_stop" formatted="false">Parada</string>
     <string name="tripShare_manage" formatted="false">Links de viagem compartilhados</string>
     <string name="tripShare_more" formatted="false">Mais links de viagem</string>
     <string name="tripPlanner_stopActions" formatted="false">Opções de %{name}</string>
@@ -274,9 +290,9 @@
     <string name="share_queued" formatted="false">Adicionado. Abra o Shelvr para concluir o salvamento.</string>
     <string name="share_queuedSignIn" formatted="false">Adicionado. Abra o Shelvr e entre para concluir o salvamento.</string>
     <string name="account_signingIn" formatted="false">Entrando</string>
-    <string name="account_signInTitle" formatted="false">Entre para manter seus itens salvos seguros em todos os seus dispositivos</string>
+    <string name="account_signInTitle" formatted="false">Entre para sincronizar seus lugares e viagens.</string>
     <string name="account_signInNotFinished" formatted="false">O login não foi concluído. Tente novamente.</string>
-    <string name="account_appleUnavailable" formatted="false">Iniciar sessão com a Apple não está disponível neste iPhone agora. Confira em Ajustes se você iniciou sessão na sua Conta Apple ou continue com Google.</string>
+    <string name="account_appleUnavailable" formatted="false">Não foi possível entrar com a Apple. Confira sua Conta Apple nos Ajustes.</string>
     <string name="account_appleFailed" formatted="false">A Apple não conseguiu concluir o login. Tente novamente ou continue com Google.</string>
     <string name="account_apple" formatted="false">Continuar com Apple</string>
     <string name="account_google" formatted="false">Continuar com Google</string>
@@ -813,6 +829,7 @@
     <string name="home_nextUpCook" formatted="false">Salvo para cozinhar</string>
     <string name="home_nextUpWatch" formatted="false">Salvo para assistir</string>
     <string name="home_nextUpOpen" formatted="false">Salvo para depois</string>
+    <string name="splash_mapCredit" formatted="false">© colaboradores do OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Pular introdução</string>
     <string name="splash_tagline" formatted="false">Guarde para depois</string>
     <string name="refundConsent_title" formatted="false">Termos atualizados</string>
@@ -1075,12 +1092,7 @@
     <string name="onboarding_sceneMessages" formatted="false">Mensagens</string>
     <string name="onboarding_sceneNotes" formatted="false">Notas</string>
     <string name="onboarding_sceneMore" formatted="false">Mais</string>
-    <string name="onboarding_sceneLisbon" formatted="false">Lisboa</string>
-    <string name="onboarding_sceneSpaceMeta" formatted="false">12 salvos · 9 lugares</string>
     <string name="onboarding_scenePlaceTag" formatted="false">Lugar</string>
-    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
-    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
-    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
     <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
     <string name="onboarding_sceneFiled" formatted="false">Guardado em Lisboa</string>
     <string name="onboarding_sceneDayTitle" formatted="false">Dia 1 · Alfama e o rio</string>
@@ -1088,11 +1100,6 @@
     <string name="onboarding_sceneLunch" formatted="false">Almoço</string>
     <string name="onboarding_sceneAfternoon" formatted="false">Tarde</string>
     <string name="onboarding_sceneEvening" formatted="false">Noite</string>
-    <string name="signInScene_fromReels" formatted="false">De 3 reels que você salvou</string>
-    <string name="signInScene_dateTitle" formatted="false">Encontro · Alfama</string>
-    <string name="signInScene_sunset" formatted="false">Pôr do sol</string>
-    <string name="signInScene_dinner" formatted="false">Jantar</string>
-    <string name="signInScene_dessert" formatted="false">Sobremesa</string>
     <string name="opener_getStarted" formatted="false">Começar</string>
     <string name="map_kindFood" formatted="false">Comida</string>
     <string name="map_kindCoffee" formatted="false">Café</string>
@@ -1944,7 +1951,7 @@
     <string name="datePlan_reverse" formatted="false">Inverter a ordem</string>
     <string name="datePlan_unlockFirst" formatted="false">Liberar a primeira parada</string>
     <string name="datePlan_fromList" formatted="false">Da lista</string>
-    <string name="datePlan_previewInvite" formatted="false">Ver o convite</string>
+    <string name="datePlan_inviteDate" formatted="false">Convidar para o encontro</string>
     <string name="datePlan_inviteTitle" formatted="false">Seu convite</string>
     <string name="datePlan_invite" formatted="false">Vamos sair em %{city}?\n%{when}\n\n%{stops}</string>
     <string name="datePlan_edit" formatted="false">Editar o plano</string>

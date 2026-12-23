@@ -411,6 +411,56 @@ describe("saved date plans", () => {
     expect(plan.stops[0].area).toHaveLength(60);
   });
 
+  it("edits a plan whose save was deleted, keeping the stop without its save", async () => {
+    const { a, b } = await setup();
+    const [kept, deleted, neverPlanned, foreign] = await a.t.run((ctx) =>
+      Promise.all(
+        [a, a, a, b].map(({ userId }) =>
+          ctx.db.insert("items", {
+            userId,
+            type: "note",
+            status: "ready",
+            tags: [],
+            searchText: "",
+          }),
+        ),
+      ),
+    );
+    const date = "2026-12-05";
+    const stops = [
+      { ...STOPS[0], itemId: kept },
+      { ...STOPS[1], itemId: deleted },
+    ];
+    const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
+      city: "Lisbon",
+      date,
+      stops,
+    });
+    await a.t.run(async (ctx) => {
+      await ctx.db.delete(deleted);
+      await ctx.db.delete(neverPlanned);
+    });
+    const edit = (editedStops: typeof stops) =>
+      a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        date,
+        edit: { kind: "classic", stops: editedStops },
+        time: { minute: 20 * 60 },
+      });
+    for (const itemId of [neverPlanned, foreign]) {
+      await expect(edit([stops[0], { ...STOPS[1], itemId }])).rejects.toThrow(
+        "Save not found",
+      );
+    }
+    await edit(stops);
+    const [plan] = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: date,
+      to: date,
+    });
+    expect(plan.time).toEqual({ minute: 20 * 60 });
+    expect(plan.stops).toEqual([stops[0], STOPS[1]]);
+  });
+
   it("keeps another account out of a plan", async () => {
     const { a, b } = await setup();
     const planId = await a.t.mutation(api.savedDatePlans.saveDatePlan, {
