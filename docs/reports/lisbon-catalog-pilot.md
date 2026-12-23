@@ -636,7 +636,10 @@ Then:
 - Seed Lisbon and preview on production. Stop if the preview is not `ready`, or if its `counts` differ from the kept local
   preview in a way the four live venues do not explain. After the import, stop if its counts differ from the production
   preview. Leave `cost` out of both comparisons: it is an estimate, and an import does not report it.
-- Run both audits and one repeat preview, which should project no writes. Search for ten known places in the app.
+  On the December data, a simulated preview with stand-ins for the four venues gave 2 fewer created venues and
+  references, and 2 more ambiguous matches and opened reviews. Nothing else in `counts` changed.
+- Run both audits and one repeat preview, which should project no writes. Search the app for ten
+  known places that the local import holds. All ten should appear.
 - Hide the second Memmo Alfama and the repeated landmarks, then settle the reviews that name no Apple venue.
 
 **No-go for now:** more cities or a country; publishing imported venues to Discover; any date or trip suggestion built on
@@ -823,6 +826,12 @@ node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared-wider
 
 ```sh
 node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-wider
+```
+
+This run took about 31 minutes. If it stops partway, take the run id from `status` and continue it:
+
+```sh
+node tools/place-import.mjs resume ~/shelvr-data/lisbon/prepared-wider <run id>
 ```
 
 Per-call times, reads and writes come from the backend's own function log, which is what `convex logs` reads. The
