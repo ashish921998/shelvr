@@ -5,6 +5,7 @@ on:
     paths:
       - "apps/ios/**"
       - "apps/backend/convex/**"
+      - "locales/**"
       - "tools/e2e-ios.mjs"
       - ".github/workflows/e2e-ios.yml"
   push:
@@ -12,6 +13,7 @@ on:
     paths:
       - "apps/ios/**"
       - "apps/backend/convex/**"
+      - "locales/**"
       - "tools/e2e-ios.mjs"
       - ".github/workflows/e2e-ios.yml"
   workflow_dispatch:

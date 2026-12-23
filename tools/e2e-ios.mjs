@@ -37,18 +37,14 @@ export function assertLoopback(url) {
   return url;
 }
 
-const CLOUD_TARGETS = [
-  "CONVEX_DEPLOYMENT",
-  "CONVEX_DEPLOY_KEY",
-  "CONVEX_SELF_HOSTED_URL",
-  "CONVEX_SELF_HOSTED_ADMIN_KEY",
-];
-
 export function localConvexEnv(env) {
-  const local = { ...env, CONVEX_AGENT_MODE: "anonymous" };
-  for (const name of CLOUD_TARGETS) delete local[name];
-  return local;
+  const local = Object.fromEntries(
+    Object.entries(env).filter(([name]) => !name.startsWith("CONVEX_")),
+  );
+  return { ...local, CONVEX_AGENT_MODE: "anonymous" };
 }
+
+const running = new Set();
 
 export function envValue(text, key) {
   const line = text.split("\n").find((entry) => entry.startsWith(`${key}=`));
@@ -189,10 +185,12 @@ async function tailBackend(flags) {
     },
   );
   const chunks = [];
+  running.add(log.pid);
   for (const stream of [log.stdout, log.stderr]) {
     stream.on("data", (chunk) => chunks.push(chunk));
   }
   const stop = () => {
+    running.delete(log.pid);
     try {
       process.kill(-log.pid, "SIGTERM");
     } catch {
@@ -234,6 +232,7 @@ function runTests(udid, url, selectors) {
     `SHELVR_CONVEX_URL=${url}`,
     "SHELVR_APP_ID=app.shelvr.save.e2e",
     "INFOPLIST_KEY_CFBundleDisplayName=Shelvr E2E",
+    "SHELVR_URL_SCHEME=shelvr-e2e",
     "SHELVR_POSTHOG_TOKEN=",
     "SHELVR_SENTRY_DSN=",
     ...selectors,
@@ -245,20 +244,26 @@ function runTests(udid, url, selectors) {
     });
     const chunks = [];
     let pending = "";
+    let ran = 0;
     const show = /^(Test Case|\*\* TEST|.*error:|Testing failed)/;
     const onData = (chunk) => {
       chunks.push(chunk);
       pending += chunk.toString();
       const lines = pending.split("\n");
       pending = lines.pop() ?? "";
-      for (const line of lines) if (show.test(line)) console.log(line);
+      for (const line of lines) {
+        if (show.test(line)) console.log(line);
+        if (/^Test Case .* (passed|failed) /.test(line)) ran += 1;
+      }
     };
     child.stdout.on("data", onData);
     child.stderr.on("data", onData);
     child.on("close", (code) => {
       writeFileSync(logPath, Buffer.concat(chunks));
       console.log(`xcodebuild log: ${logPath}`);
-      done(code ?? 1);
+      if (code === 0 && ran === 0)
+        console.error("No journey ran; check the name.");
+      done(code === 0 && ran === 0 ? 1 : (code ?? 1));
     });
   });
 }
@@ -271,14 +276,20 @@ async function main(argv) {
   const udid = pickDevice(process.env, localEnv);
   prepareDevice(udid);
   const started = Date.now();
-  const backend = await startBackend();
-  console.log(`local backend ready at ${backend.url}`);
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.once(signal, () => {
-      backend.stop();
+      for (const pid of running) {
+        try {
+          process.kill(-pid, "SIGTERM");
+        } catch {
+          continue;
+        }
+      }
       process.exit(argv.includes("--serve") ? 0 : 130);
     });
   }
+  const backend = await startBackend();
+  console.log(`local backend ready at ${backend.url}`);
   if (argv.includes("--serve")) return new Promise(() => {});
   let code = 1;
   try {

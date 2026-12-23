@@ -69,6 +69,7 @@ test("the Convex CLI never sees a cloud deployment", () => {
     CONVEX_DEPLOY_KEY: "key",
     CONVEX_SELF_HOSTED_URL: "https://example.com",
     CONVEX_SELF_HOSTED_ADMIN_KEY: "key",
+    CONVEX_DEPLOYMENT_TOKEN: "key",
   });
   assert.deepEqual(env, { PATH: "/bin", CONVEX_AGENT_MODE: "anonymous" });
 });
