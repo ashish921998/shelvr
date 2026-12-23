@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import type { OpenPlace } from "./model/openPlaces";
-import { setProviderRef } from "./model/providerRefs";
+import { recordReview, setProviderRef } from "./model/providerRefs";
 import {
   attach,
   cafe,
@@ -912,6 +913,85 @@ describe("older releases", () => {
       newReferences: 0,
     });
     expect(await catalogOf(t)).toEqual(before);
+  });
+});
+
+describe("reviews with no source", () => {
+  const holdApple = (t: TestBackend, placeId: Id<"places">) =>
+    t.run((ctx) =>
+      setProviderRef(ctx, {
+        placeId,
+        provider: "apple",
+        ref: "apple",
+        mode: "attach",
+        matchedBy: "editor",
+      }),
+    );
+  const refusedPair = async (t: TestBackend) => {
+    await seedLisbon(t);
+    const held = await known(t, "a");
+    const other = await catalogVenue(t, "Cafe");
+    await holdApple(t, other);
+    const report = await t.mutation(internal.places.storeCatalog, {
+      release: RELEASES.older,
+      places: [
+        {
+          name: "Cafe",
+          city: "Lisboa",
+          lat: 38.72,
+          lng: -9.14,
+          kind: "coffee",
+          appleId: "apple",
+          overtureId: "a",
+        },
+      ],
+    });
+    expect(report.conflicts).toBe(1);
+    expect(await openReasons(t)).toEqual(["provider_conflict"]);
+    return { held, other };
+  };
+
+  it("stay open while the two venues they name are apart", async () => {
+    const t = newConvexTest();
+    await refusedPair(t);
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts.venues.existing).toBe(1);
+    expect(await openReasons(t)).toEqual(["provider_conflict"]);
+  });
+
+  it("close at the next import once the two venues are one", async () => {
+    const t = newConvexTest();
+    const { held, other } = await refusedPair(t);
+    await t.run((ctx) =>
+      ctx.db.patch(other, {
+        mergedInto: held,
+        status: "hidden",
+        appleId: undefined,
+      }),
+    );
+    await holdApple(t, held);
+    await importChecked(t, [cafe("a")]);
+    expect(await openReasons(t)).toEqual([]);
+  });
+
+  it("close at the next import once no two venues share the id", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const held = await known(t, "a");
+    const other = await catalogVenue(t, "Other", { overtureId: "a" });
+    await t.run((ctx) =>
+      recordReview(ctx, {
+        reason: "possible_duplicate",
+        provider: "overture",
+        ref: "a",
+        placeIds: [held, other],
+      }),
+    );
+    await importChecked(t, [cafe("a")]);
+    expect(await openReasons(t)).toContain("possible_duplicate");
+    await t.run((ctx) => ctx.db.patch(other, { overtureId: undefined }));
+    await importChecked(t, [cafe("a")]);
+    expect(await openReasons(t)).toEqual([]);
   });
 });
 

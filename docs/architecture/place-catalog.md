@@ -2425,7 +2425,8 @@ nothing subscribes to the query, and its `now` argument already changes on every
 provider that sends it, however often it is sent, dated by the newest release that sent it. A writer that
 names no source, such as `storeCatalog` or a merge, keeps its own review beside them. A record that
 resolves closes its own reviews of its ids and those with no source, except a `value_conflict`. A
-provider never closes, dates or rewrites a review that another provider opened. An
+`provider_conflict` with no source stays open while it names a venue other than the one that now holds
+the id, so two venues that a merge refused stay in review until they are one. A provider never closes, dates or rewrites a review that another provider opened. An
 `unknown_city` review stays open until the venue really holds a `cityId`. After an import read its whole coverage with no invalid or outdated record, `finish` dismisses
 the open reviews of that provider, inside that coverage, that are dated before that release and lie outside every newer completed import: the record
 has left the source. Nothing else is removed when a record disappears, neither the venue nor its

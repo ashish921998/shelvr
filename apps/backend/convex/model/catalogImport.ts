@@ -27,6 +27,7 @@ import {
 import { foldedSearchName } from "./placeName";
 import type { MatchReviewReason } from "./placeRefFields";
 import {
+  canonicalPlace,
   type ImportId,
   type ImportRecord,
   matchIds,
@@ -183,8 +184,7 @@ export async function importPlace(
   const city = ours
     ? await reviewCity(ctx, placeId, incoming)
     : { unknown: false, opened: false };
-  const placed = (await ctx.db.get(placeId))?.cityId !== undefined;
-  await settleReviews(ctx, run, incoming.ids, placed);
+  await settleReviews(ctx, run, incoming.ids, placeId);
   await confirmReviews(ctx, run, own);
   return {
     outcome,
@@ -475,19 +475,35 @@ async function reviewCity(
   return { unknown: true, opened };
 }
 
+async function namesAnotherVenue(
+  ctx: QueryCtx,
+  { proposedSource, reason, placeIds }: Review,
+  placeId: Id<"places">,
+): Promise<boolean> {
+  if (proposedSource !== undefined || reason !== "provider_conflict")
+    return false;
+  for (const id of placeIds) {
+    const named = await canonicalPlace(ctx, id);
+    if (named.kind === "place" && named.place._id !== placeId) return true;
+  }
+  return false;
+}
+
 async function settleReviews(
   ctx: MutationCtx,
   run: Release,
   ids: readonly ImportId[],
-  placed: boolean,
+  placeId: Id<"places">,
 ): Promise<void> {
+  const placed = (await ctx.db.get(placeId))?.cityId !== undefined;
   for (const { provider, ref } of ids)
     for (const row of await openReviews(ctx, provider, ref))
       if (
         row.reason !== "value_conflict" &&
         (row.proposedSource ?? run.provider) === run.provider &&
         (row.proposedObservedAt ?? 0) <= run.observedAt &&
-        (row.reason !== "unknown_city" || placed)
+        (row.reason !== "unknown_city" || placed) &&
+        !(await namesAnotherVenue(ctx, row, placeId))
       )
         await ctx.db.patch(row._id, {
           status: "resolved",
