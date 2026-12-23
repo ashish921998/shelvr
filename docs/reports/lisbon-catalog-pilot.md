@@ -633,8 +633,9 @@ Then:
 - Use the central box, the newest release and one operator. First take an empty local backend that runs the code
   deployed to production, seed Lisbon with the same names, preview, keep a copy of `preview.json`, and import. A newer
   release has other rows, so this local run is the baseline, not the counts in this report.
-- Seed Lisbon and preview on production. Stop if the preview is not `ready`, or if it differs from the kept local preview
-  in a way the four live venues do not explain. After the import, stop if its counts differ from the production preview.
+- Seed Lisbon and preview on production. Stop if the preview is not `ready`, or if its `counts` differ from the kept local
+  preview in a way the four live venues do not explain. After the import, stop if its counts differ from the production
+  preview. Leave `cost` out of both comparisons: it is an estimate, and an import does not report it.
 - Run both audits and one repeat preview, which should project no writes. Search for ten known places in the app.
 - Hide the second Memmo Alfama and the repeated landmarks, then settle the reviews that name no Apple venue.
 
@@ -780,12 +781,15 @@ node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared
 node tools/place-import.mjs audit
 ```
 
-Repeat those three for the idempotency check. Take a snapshot of every table before and after, and compare them. Use
-`before.zip` for the first one:
+For the idempotency check, take a snapshot, repeat those three, and take another. Use `before.zip` for the first one:
 
 ```sh
 pnpm --filter backend exec convex export --path ~/shelvr-data/lisbon/after.zip
 ```
+
+These eight tables should be identical, ids and timestamps included: `places`, `placeProviderRefs`, `placeFieldSources`,
+`placeFieldExpirations`, `placeMatchReviews`, `placeDetails`, `cities` and `cityNames`. `placeImportRuns` always gains one
+row, the repeat's own run.
 
 **November over December.** In that same checkout, after the central import. Every usable record should be refused as
 `outdated`:
