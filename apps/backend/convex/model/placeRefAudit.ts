@@ -191,8 +191,20 @@ export async function auditRef(
     const held = await canonicalPlace(ctx, holder._id);
     if (held.kind === "place" && held.place._id === owner.place._id) continue;
     const reviewed =
-      (await openReview(ctx, row.provider, row.ref, "possible_duplicate")) ??
-      (await openReview(ctx, row.provider, row.ref, "provider_conflict"));
+      (await openReview(
+        ctx,
+        row.provider,
+        row.ref,
+        "possible_duplicate",
+        "any",
+      )) ??
+      (await openReview(
+        ctx,
+        row.provider,
+        row.ref,
+        "provider_conflict",
+        "any",
+      ));
     counts[
       reviewed
         ? "reviewedRefConflicts"
@@ -219,6 +231,9 @@ export async function auditReview(
       q.eq("provider", provider).eq("ref", ref).eq("status", "open"),
     )
     .take(20);
-  const same = twins.filter((twin) => twin.reason === row.reason);
+  const same = twins.filter(
+    (twin) =>
+      twin.reason === row.reason && twin.proposedSource === row.proposedSource,
+  );
   if (same.length > 1 && same[0]._id === row._id) counts.duplicateOpenReviews++;
 }

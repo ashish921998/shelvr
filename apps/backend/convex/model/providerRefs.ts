@@ -22,6 +22,7 @@ export const MAX_REVIEW_PLACES = 5;
 export const MAX_MIRROR_HOLDERS = 25;
 export const MAX_REFS_PER_PROVIDER = 50;
 const MAX_REF_LENGTH = 200;
+const MAX_OPEN_REVIEWS = 20;
 
 export type Canonical =
   | { kind: "place"; place: Place }
@@ -158,7 +159,7 @@ export async function mirrorVerdict(
   if (own.kind === "owned")
     return { kind: "unique", place: own.place, row: own.row };
   const review = reviewOf(provider, ref, own);
-  const open = await openReview(ctx, provider, ref, review.reason);
+  const open = await openReview(ctx, provider, ref, review.reason, "any");
   return {
     kind: "shared",
     owners: own.places.length,
@@ -297,7 +298,13 @@ export function importTarget(
 
 export type ImportRecord = Pick<
   Doc<"placeMatchReviews">,
-  "name" | "city" | "searchName" | "lat" | "lng"
+  | "name"
+  | "city"
+  | "searchName"
+  | "lat"
+  | "lng"
+  | "proposedSource"
+  | "proposedObservedAt"
 >;
 
 export type ReviewDraft = {
@@ -308,35 +315,61 @@ export type ReviewDraft = {
   record?: ImportRecord;
 };
 
+const openReviewsOf = (ctx: QueryCtx, provider: Provider, ref: string) =>
+  ctx.db
+    .query("placeMatchReviews")
+    .withIndex("by_provider_and_ref_and_status", (q) =>
+      q.eq("provider", provider).eq("ref", ref).eq("status", "open"),
+    );
+
+export const openReviews = (ctx: QueryCtx, provider: Provider, ref: string) =>
+  openReviewsOf(ctx, provider, ref).take(MAX_OPEN_REVIEWS);
+
+type ReviewSource = Doc<"placeMatchReviews">["proposedSource"];
+
 export async function openReview(
   ctx: QueryCtx,
   provider: Provider,
   ref: string,
   reason: MatchReviewReason,
+  source: ReviewSource | "any",
 ): Promise<Doc<"placeMatchReviews"> | null> {
-  for await (const row of ctx.db
-    .query("placeMatchReviews")
-    .withIndex("by_provider_and_ref_and_status", (q) =>
-      q.eq("provider", provider).eq("ref", ref).eq("status", "open"),
-    ))
-    if (row.reason === reason) return row;
+  for await (const row of openReviewsOf(ctx, provider, ref))
+    if (
+      row.reason === reason &&
+      (source === "any" || row.proposedSource === source)
+    )
+      return row;
   return null;
 }
 
 export async function recordReview(
   ctx: MutationCtx,
   draft: ReviewDraft,
-): Promise<Id<"placeMatchReviews">> {
-  const open = await openReview(ctx, draft.provider, draft.ref, draft.reason);
+): Promise<{ reviewId: Id<"placeMatchReviews">; opened: boolean }> {
+  const open = await openReview(
+    ctx,
+    draft.provider,
+    draft.ref,
+    draft.reason,
+    draft.record?.proposedSource,
+  );
   const placeIds = [
     ...new Set([...draft.placeIds, ...(open?.placeIds ?? [])]),
   ].slice(0, MAX_REVIEW_PLACES);
   if (open) {
-    if (placeIds.some((id, i) => id !== open.placeIds[i]))
-      await ctx.db.patch(open._id, { placeIds });
-    return open._id;
+    const sent = draft.record?.proposedObservedAt ?? -Infinity;
+    const newer = sent > (open.proposedObservedAt ?? -Infinity);
+    const fields = {
+      ...(newer ? draft.record : {}),
+      ...(placeIds.some((id, i) => id !== open.placeIds[i])
+        ? { placeIds }
+        : {}),
+    };
+    if (Object.keys(fields).length > 0) await ctx.db.patch(open._id, fields);
+    return { reviewId: open._id, opened: false };
   }
-  return await ctx.db.insert("placeMatchReviews", {
+  const reviewId = await ctx.db.insert("placeMatchReviews", {
     reason: draft.reason,
     placeIds,
     provider: draft.provider,
@@ -345,6 +378,7 @@ export async function recordReview(
     status: "open",
     createdAt: Date.now(),
   });
+  return { reviewId, opened: true };
 }
 
 export type RefMode = "attach" | "replace" | "retire";
@@ -498,14 +532,19 @@ export async function planProviderRef(
 export type RefOutcome =
   | { kind: "unchanged"; refId: Id<"placeProviderRefs"> }
   | { kind: "written"; refId: Id<"placeProviderRefs"> }
-  | { kind: "conflict"; reviewId: Id<"placeMatchReviews"> };
+  | {
+      kind: "conflict";
+      reviewId: Id<"placeMatchReviews">;
+    };
 
 export async function applyRefPlan(
   ctx: MutationCtx,
   plan: RefPlan,
 ): Promise<RefOutcome> {
-  if (plan.kind === "conflict")
-    return { kind: "conflict", reviewId: await recordReview(ctx, plan.review) };
+  if (plan.kind === "conflict") {
+    const { reviewId } = await recordReview(ctx, plan.review);
+    return { kind: "conflict", reviewId };
+  }
   const { request, existing, writes, mirror, strays } = plan;
   const { placeId, provider, ref, matchedBy } = request;
   const matchedAt = Date.now();

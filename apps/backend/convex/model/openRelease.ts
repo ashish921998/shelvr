@@ -1,4 +1,6 @@
-export type OpenProvider = "overture" | "foursquare";
+import type { DatasetHeader } from "./openDataset";
+
+export type OpenProvider = DatasetHeader["provider"];
 
 const FORMATS: Record<OpenProvider, RegExp> = {
   overture: /^(\d{4}-\d{2}-\d{2})\.(\d{1,3})$/,

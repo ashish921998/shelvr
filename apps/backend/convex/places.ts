@@ -42,7 +42,9 @@ import {
   matchIds,
   setProviderRef,
 } from "./model/providerRefs";
-import { releaseTarget } from "./model/catalogRelease";
+import { newerCoverages } from "./model/catalogImport";
+import { attachImportIds, releaseTarget } from "./model/catalogRelease";
+import { type Coverage, covers } from "./model/openDataset";
 import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
 import { releaseTime } from "./model/openRelease";
 import { distanceKm } from "./model/trip";
@@ -457,36 +459,14 @@ async function insertCatalogPlace(
   });
 }
 
-async function attachCatalogIds(
-  ctx: MutationCtx,
-  placeId: Id<"places">,
-  ids: ImportId[],
-  record: ImportRecord,
-  observedAt: number,
-): Promise<RefPlan | undefined> {
-  const plans: RefPlan[] = [];
-  for (const id of ids)
-    plans.push(
-      await planProviderRef(ctx, {
-        ...id,
-        placeId,
-        mode: "attach",
-        matchedBy: "import",
-        release: id.provider === "overture" ? observedAt : undefined,
-        record,
-      }),
-    );
-  const refused = plans.find((plan) => plan.kind === "conflict");
-  for (const plan of refused ? [refused] : plans) await applyRefPlan(ctx, plan);
-  return refused;
-}
-
 async function storeCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
   observedAt: number,
+  newer: readonly Coverage[],
 ): Promise<Stored | "stale"> {
   validateCatalogImport(place);
+  if (newer.some((coverage) => covers(coverage, place))) return "stale";
   const { overtureId, appleId } = place;
   const record = importRecord(place);
   const ids: ImportId[] = [{ provider: "overture", ref: overtureId }];
@@ -519,7 +499,14 @@ async function storeCatalogPlace(
   const placeId = added
     ? await insertCatalogPlace(ctx, place)
     : target.place._id;
-  if (await attachCatalogIds(ctx, placeId, ids, record, observedAt)) {
+  const { refused } = await attachImportIds(
+    ctx,
+    placeId,
+    ids,
+    { provider: "overture", observedAt },
+    { matchedBy: "import", record },
+  );
+  if (refused) {
     if (added) throw new Error("Conflicting catalog place identifiers");
     return "conflict";
   }
@@ -548,10 +535,14 @@ export const storeCatalog = internalMutation({
     if (places.length + withAppleId.length > MAX_CATALOG_IMPORT)
       throw new Error("Catalog batch is too large");
     const observedAt = releaseTime("overture", release, Date.now());
+    const newer = await newerCoverages(ctx, {
+      provider: "overture",
+      observedAt,
+    });
     const report = { added: 0, existing: 0, conflicts: 0 };
     let stale = 0;
     for (const place of places) {
-      const stored = await storeCatalogPlace(ctx, place, observedAt);
+      const stored = await storeCatalogPlace(ctx, place, observedAt, newer);
       if (stored === "stale") stale++;
       else report[stored === "conflict" ? "conflicts" : stored]++;
     }

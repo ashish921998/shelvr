@@ -267,12 +267,17 @@ provider decision in the architecture is settled.
 
 | Step | Scope                                                                                                          | State                                                    |
 | ---- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Implemented and tested in its pull request. Not deployed |
-| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Not started                                              |
+| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                      |
+| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Implemented and tested in its pull request. Not deployed |
 | 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Not started                                              |
 
 ### Phase 3B.1
 
+- **PR:** #1270, merged as `62e52445cfeffc163438ea99bfee5f2d3fc260d9`.
+- **Deployed:** yes, by
+  [Deploy run 51062703308](https://github.com/ashish921998/shelvr/actions/runs/51062703308). The merge commit
+  is in this repository's history. That the deploy succeeded is as reported in the Phase 3B.2 brief; this
+  tracker did not query production.
 - **Built.** See "Phase 3B.1 as built" in the design. The new modules are `model/openRelease.ts`,
   `model/placeVocab.ts`, `model/openPlaces.ts`, `model/previewCounts.ts`, `model/importPreview.ts`,
   `model/catalogRelease.ts`, `model/placeReleaseBackfill.ts`, `placeImportPreview.ts` and `tools/place-import.mjs`. One optional field,
@@ -305,8 +310,43 @@ provider decision in the architecture is settled.
   import with a `release` on a deployment that ran a Phase 3A import, follow the Release time backfill
   runbook in the design. Then import the newest release first, because the order inside 60 days of the
   old times is unknown. The backfill has not run on any deployment.
-- **What Phase 3B.2 needs.** The importer must get its target from `releaseTarget`, which refuses an
-  older release, and pass `release` when it attaches the provider ref, as `storeCatalog` does. It must
-  attach the ref before it proposes dated fields. The matcher must supply `ambiguousMatches`,
-  `incompleteCandidates` and `unknownCities`, and must treat records that share a source record (115 in
-  the sample) as possible duplicates and never as an automatic merge.
+
+### Phase 3B.2
+
+- **Built.** See "Phase 3B.2 as built" in the design. Two tables, `placeDetails` and `placeImportRuns`, and two
+  indexes on `places`, `by_search_name_and_lat` and `by_search_name_and_apple_id`, and one optional field, `placeMatchReviews.lastSeenAt`. New internal functions in `placeImports.ts`. No cron, public
+  function or client change.
+- **Tested.** Examples of every matching, conflict, city, release and run rule in `placeImports.test.ts`,
+  `placeImports.runs.test.ts` and `placeDetails.test.ts`. Property tests in
+  `placeImports.property.test.ts`: random imports and edits keep the catalog sound and do what the preview
+  said; an import that is stopped, repeated and raced ends like one that ran once; and random rejected
+  rows, areas, releases and cancellations dismiss exactly the reviews whose record left the source.
+  `placeImports.workflow.test.ts` runs the operator's tool and the local check on `convex-test`.
+- **Real local backend.** Codex ran the local check at `aa2c32418`, when it had 12 steps, and all passed:
+  246 synthetic venues and 246 references, and both audits clean. The same review found four faults,
+  which are fixed since:
+
+  | Found by Codex                                               | Now                                                                      |
+  | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+  | A venue joined one with another confirmed city and country   | An `ambiguous_match` review, by name and by Foursquare id                |
+  | A rejected source row let the next import dismiss its review | Rows left out are sent as an id alone, and an unidentified row stops all |
+  | An import could be cancelled after it had dismissed reviews  | A `finalizing` state that only completes                                 |
+  | A preview was ready for a dataset that `validate` refused    | One dataset check for `validate`, `preview`, `start` and `resume`        |
+
+- **Not verified.** The local check has 16 steps now and has to run again on a real local backend:
+  [Check an import on a local backend](../architecture/place-catalog.md#check-an-import-on-a-local-backend).
+  The Foursquare adapter still has only synthetic rows. Transaction times, search ranking and concurrent
+  transactions on a real catalog were not observed.
+- **Deploy.** A normal merge. The deploy waits while the new indexes are built. Production held four places
+  when it was last read, so that is short. Not staging them is an accepted
+  exception in the design. The two tables start empty, and nothing calls the new functions.
+- **Rollback.** Revert the code. If any import ran, first `cancel` open runs, or `finish` one that is `finalizing`, and keep the two tables, the
+  indexes, `placeProviderRefs.newestRelease` and `placeMatchReviews.lastSeenAt` declared. The design says what to do with a
+  `placeDetails` value that expires.
+- **Open decisions.**
+  1. Which contact fields of Overture and Foursquare we may keep, and how to leave out personal ones. The
+     importer drops all of them until this is answered.
+  2. Whether an import should refresh facts of a `live` venue, such as one that closed. Today it does not.
+  3. Whether the two text searches are worth their cost beside the exact-name index. The pilot measures it.
+- **What Phase 3B.3 needs.** The local check passed, the Lisbon cities seeded, decision 1 answered or
+  explicitly left as it is, and one provider chosen for the area.

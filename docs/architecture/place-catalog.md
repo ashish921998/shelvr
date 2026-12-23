@@ -10,7 +10,8 @@ rollback). What is built is listed
 under [Today](#today). Phases 1, 2A, 2B, 2C and 3A are merged and deployed: the `places` fields,
 `cities`, `cityNames`, `placeProviderRefs`, `placeMatchReviews`, `placeFieldSources` and
 `placeFieldExpirations` are in `schema.ts`, and the six Phase 2A `places` indexes are enabled.
-Phase 3B.1, the ingestion foundation, is in the code and has not run against production. The rest of
+Phase 3B.1, the ingestion foundation, is merged and deployed. Phase 3B.2, the matcher and the importer, is
+in the code and has not been deployed. No import has run against production. The rest of
 [Proposed schema](#proposed-schema) is still a proposal. Progress and the production steps still to
 run are tracked in [places execution](../plans/places-execution.md).
 
@@ -673,6 +674,9 @@ Notes on the schema:
   `searchCatalog` then reads `search_folded_name_by_city` the way it read `search_folded_name`:
   by `status`, with no `cityId` argument. `search_name` still covers rows with no `searchName`.
   `search_folded_name`, the older geographic and provider indexes, and `cities.by_slug` stay.
+  Exception, accepted for Phase 3B.2: `by_search_name_and_lat` and `by_search_name_and_apple_id` are
+  not staged. The table held a handful of venues, so the deploy hardly waits, and the importer cannot
+  run without them. An index added after an import has filled the table starts `staged` again.
 
 ## Data dictionary
 
@@ -2166,7 +2170,8 @@ XL more than a month or several PRs that each need a store build.
     `replace` makes the id active and retires the place's other ids for that provider, writing a
     retired row for a mirror that had no ref; `retire` keeps the mirror.
   - **Conflicts.** A request is planned from reads first and written only if nothing conflicts. A
-    conflict writes one open review, deduplicated by provider, id and reason, and nothing else:
+    conflict writes one open review, deduplicated by the id's provider, the id, the reason and the
+    provider that sent it, and nothing else:
     `possible_duplicate` when two or more surviving places claim the id, or when more places hold
     its mirror than one read takes, `provider_conflict` when
     a broken owner holds it or when an `attach` meets another active id. Writers report
@@ -2241,7 +2246,7 @@ rules above are what the code enforces. A few bounds are tighter than the later 
 ### Phase 3B.1 as built
 
 Phase 3B.1 prepares open data and previews an import. It adds no way to import one: the matcher, city
-resolution and the importer are Phase 3B.2.
+resolution and the importer are [Phase 3B.2](#phase-3b2-as-built).
 
 **Time and authority of an observation.**
 
@@ -2321,9 +2326,9 @@ newer release. The rule is about venues we hold: an older release can still add 
 **Preview** (`placeImportPreview:previewBatch`, an internal query). It uses the writer's own decision
 code, so a predicted change is the change `propose` would make with the groups in `openPlaceGroups`, which
 the Phase 3B.2 importer will send. `places:storeCatalog`, today's only catalog writer, sends fewer
-fields. The preview is never ready in this phase:
-`ambiguousMatches`, `incompleteCandidates` and `unknownCities` need the matcher, and a missing count
-blocks readiness instead of reading as zero. See
+fields. The preview was never ready in this phase:
+`ambiguousMatches`, `incompleteCandidates` and `unknownCities` needed the matcher, and a missing count
+blocks readiness instead of reading as zero. Phase 3B.2 replaced it with the importer itself. See
 [Preview an open-data import](#preview-an-open-data-import).
 
 **Measured on 22 December 2026.** Overture `2026-12-16.0`, central Lisbon
@@ -2345,6 +2350,186 @@ Nothing was imported into a shared deployment, and this is not a statement about
 
 Projected, not measured: 22,172 writes and about 4 MB of documents before indexes, if every new record
 became a venue.
+
+### Phase 3B.2 as built
+
+Phase 3B.2 adds the matcher, city resolution, the importer and `placeDetails`. It has not run on a
+shared or production deployment. No public function, client or schedule changed.
+
+**One decision path** (`model/catalogImport.ts`). `importPlace` decides and writes one record. The
+preview runs that same function on `shadowWrites`, a layer that keeps every write in memory and lets
+later reads see it. So preview and import cannot disagree about a rule, and records of one file see
+each other, in one batch or several. A property test compares their counts for random sequences.
+
+The shared write path stamps its rows with `Date.now()`, so the preview reads the clock inside a query,
+which the Convex guidelines advise against. This is accepted: no count or decision reads those stamps,
+nothing subscribes to the query, and its `now` argument already changes on every call.
+
+**Which venue a record is**, in order:
+
+1. A newer completed or finalizing import of the same provider covers its point, or a newer release of that provider
+   opened a review for it: outdated. Nothing is written. At most 500 newer imports are compared, and with
+   more the import is refused.
+2. `releaseTarget`, with the record's own id and an Overture record's Foursquare id. Ids that disagree
+   are a `provider_conflict` or `possible_duplicate` review, and neither venue changes. A record found by
+   its own id is that venue, unless the provider moved it more than 300 m from the point that provider
+   gave before: a moved business is a new venue, so an editor decides. A record found only by its
+   Foursquare id must also agree on the name, the 50 m, the kind and the city and country.
+3. A closed, uncertain or cityless record may refresh the venue that holds its own id. It never creates
+   a venue or claims one, not even through a Foursquare id.
+4. `matchVenue` (`model/placeMatcher.ts`), among venues with the same folded name.
+
+| Venues with that folded name                                             | Result                            |
+| ------------------------------------------------------------------------ | --------------------------------- |
+| More than the reads can hold                                             | `incomplete_candidates`           |
+| One whose merge is broken, or in the same city with only an Apple point  | `ambiguous_match`                 |
+| Two or more within 50 m                                                  | `ambiguous_match`                 |
+| One within 50 m that holds another id of the record's provider           | `provider_conflict`               |
+| One within 50 m of another kind, such as a hotel and a cafe              | `ambiguous_match`                 |
+| One within 50 m in another known city or country                         | `ambiguous_match`                 |
+| One within 50 m, nothing against it                                      | The same venue (`checked_search`) |
+| One from 50 to 300 m                                                     | `ambiguous_match`                 |
+| One from 300 m to 50 km that this provider has not listed under other id | `ambiguous_match`                 |
+| Others from 300 m to 50 km                                               | A new venue: another branch       |
+| None                                                                     | A new venue                       |
+
+- Food, drinks, coffee and dessert count as one kind, because providers disagree on them.
+- **City and country** (`locationsClash` in `model/cityResolution.ts`). A side's city is its `cityId`,
+  followed through a city merge. Its country is that city's country, or else the country code it was
+  sent. Two known cities that differ, or two known countries that differ, never join, by name or by a
+  Foursquare id. Two names of one city are the same city, and a city or country that is not known is
+  against nothing. A record found by its own id is not tested, because it is already that venue: its
+  provider may correct the city, and another source's city stays behind a `value_conflict` review.
+- Every status is a candidate. A merged row is tested by its own name and point, then stands for the
+  venue it was merged into.
+- A venue whose only point came from Apple is never matched to open data by distance, and a list of
+  candidates puts it last instead of ranking it. That waits for
+  the Apple answer under "Needs legal confirmation", so it always goes to a person.
+- **Reads.** The two `search_folded_name_by_city` searches of rule 3 above are kept. Convex text search
+  returns rows that match any word, so the 100-row cap alone would send every "Café Something" in a full
+  city to review. `places.by_search_name_and_lat` reads the exact folded name inside 50 km of
+  latitude, whatever city a row is in. `places.by_search_name_and_apple_id` reads the venues of that
+  name that hold an Apple id, wherever they are, because those are compared by city. These two reads
+  decide whether every candidate was seen. So a chain with 100 venues of one name inside that band, or
+  100 with an Apple id, sends its next new branch to review. A venue
+  with no `searchName` would be invisible here, so `start`, every batch and the preview refuse to run
+  while one exists. Every writer sets it, and `places:backfillSearchName` fills old rows. Whether the
+  searches are still worth their cost is for the pilot to measure.
+
+**What an import writes.**
+
+- A new venue is `catalog`. The importer never sets `live`, `pickedAt`, an Apple id or a photo.
+- **Facts change only on a `catalog` venue**, through `proposeEach`, with every Phase 3A rule. A `live` or
+  `hidden` venue only gains references, as with `storeCatalog`.
+- A rename keeps the old name as an alias. A fact a release leaves out stays.
+- A second provider's point within 50 m, or its spelling of the same folded name, is agreement and not a
+  conflict. A different address or type is a `value_conflict`.
+- The city text of a venue we hold changes only with its `cityId`.
+- `cityId` comes from `resolveCity` with the locality, country, region and point. No answer means none is
+  stored and an `unknown_city` review. No city is ever created.
+
+**Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review per
+provider that sends it, however often it is sent, dated by the newest release that sent it. A writer that
+names no source, such as `storeCatalog` or a merge, keeps its own review beside them. A record that
+resolves closes its own reviews of its ids and those with no source, except a `value_conflict`. A
+`provider_conflict` with no source stays open while it names a venue other than the one that now holds
+the id, so two venues that a merge refused stay in review until they are one. A provider never closes, dates or rewrites a review that another provider opened. An
+`unknown_city` review stays open until the venue really holds a `cityId`. Nothing else is removed when a
+record disappears, neither the venue nor its reference.
+
+**When a review is dismissed.** `finish` dismisses a review when its record has left the source: the
+review is of that provider, inside the coverage, dated before the release, and outside every newer
+import. A record we did not import is not a record that left, so absence has to be proved:
+
+- **Coverage and processing are two claims.** The coverage says which area the file holds. It does not
+  say that we could use every row of it. In central Lisbon 4,568 of 10,616 rows were rejected.
+- **A row we leave out still travels.** `prepare` sends each rejected, repeated or out-of-area row as
+  `{skipped: true, ref, foursquareRef?}`, with nothing else from it. The importer marks that record's
+  own reviews as last seen in the release (`lastSeenAt`), so they stay. It writes nothing else, and
+  nothing where a newer import covered the review. The review keeps the date of the facts it shows. `records.skipped` counts them.
+- **A row without a usable id** could be any record. So could an Overture row whose `sources` are missing, unreadable or name two Foursquare records,
+  which hold the Foursquare id that a review may be filed under. Only a row whose every source has a licence we accept
+  can still import its venue (`keptUnidentified`). One with no `sources` is rejected as `unlicensed`. The header counts all of these as `unidentified`, and one
+  is enough to dismiss nothing. So is one record that the backend calls invalid or outdated.
+- **It is bound to the data.** Skipped rows are inside the batches and `unidentified` is inside the
+  header, so the checksum and the hash chain cover both. The backend decides from the run it stored,
+  not from what the tool says at the end.
+
+A completed import with rows left out still keeps older releases out of its area. That only refuses
+older facts. It never removes anything.
+
+**Runs** (`placeImportRuns`, `placeImports.ts`). A run holds the provider, release, coverage, checksum,
+checkpoint and counts, and no venue. The states are in
+[State machines](state-machines.md). A batch and its checkpoint are one mutation, so a stopped, repeated or
+raced import ends like one that ran once. A batch too large for one mutation continues from
+`nextRecord`.
+
+- **The operator's tool sends the batches.** The design sketched a scheduled chain. A chain would need
+  the dataset stored in Convex first, and the backend keeps no copy of a source. The backend does not
+  trust the tool instead: the checksum is a hash chain over the header and every batch
+  (`model/openDataset.ts`), `start` checks it, and each batch must be the next link. Changed,
+  reordered, missing or extra data is refused before anything is written.
+- A second import of a provider is refused while one is open.
+- **Reviews are dismissed only in `finalizing`.** `finish` first checks that every batch was read. Then
+  the first page of 100 reviews and the move to `finalizing` are one mutation, and a last page is one
+  mutation with `completed`. From `finalizing` the only way on is `completed`: it refuses `cancel` and
+  `pause`, and a failure is recorded and changes no state. `placeImports:finish` goes on from the stored cursor, and
+  the tool's `resume` and `finish` commands read the open reviews again from the start, which is safe to repeat. So a cancelled import dismissed nothing. A `finalizing` import already protects its area from
+  older releases.
+
+**`placeDetails`.** One row per venue, only when it holds something. It has the facts of the sketch above:
+hours, contact, booking, reservations, walk-ins, cost, visit length, seating, accessibility and diet.
+Left out until something can fill them honestly: vibes, occasions, groups, dayparts, seasons, noise and
+dress code. `verifiedAt` is not stored, because `placeFieldSources.observedAt` says it. `placeProvenance:propose`
+writes these fields with the same ranks, locks, conflicts and deadlines. A missing value means unknown,
+never no.
+
+**The importer does not fill `placeDetails`.** Overture and Foursquare send websites, phones and social
+links. Whether we may keep each of them, and how to tell a business phone from a personal one, was not
+confirmed: the providers' documentation could not be opened from the environment that built this. The
+importer still drops them. **Decision needed** before anyone turns them on.
+
+**Performance.** Measured with `convex-test` and Convex's transaction limits, not on a real backend:
+
+| Per call of `importBatch`          | New venues | Venues we hold, unchanged |
+| ---------------------------------- | ---------- | ------------------------- |
+| Records                            | 66         | 57                        |
+| Index and search reads, limit 4096 | 2,906      | 2,909                     |
+| Documents read, limit 32,000       | 3,069      | 2,109                     |
+| Documents written, limit 16,000    | 594        | 0                         |
+
+With 4,000 similar names in the catalog the documents read rose to 9,669. They stop rising there, because every
+read is capped. A call stops at 70% of any limit. `prepare` took 3 seconds and `validate` 2 seconds for
+100,000 synthetic records, a 24 MB file.
+
+Projected from those numbers, not measured: 10,000 new venues need about 150 calls, 100,000 about 1,500
+and 1,000,000 about 15,000. Each new venue is about 9 documents and 2 KB before indexes. Each call starts
+one `convex run`, which will probably cost more than the mutation. The preview keeps what it predicted in
+memory on the operator's machine, so split a country into cities. The time a real mutation takes is
+unknown until the local check and the pilot.
+
+**Limits to know.**
+
+- A second provider over the same area opens many `value_conflict` reviews, one for each address or type
+  that differs, and the group waits for an editor. Import one provider per area until Phase 4 has a
+  review screen.
+- No screen resolves a review. A new reference attached to the right venue settles it at the next import.
+- A record that left the source keeps its venue and its active reference.
+- A run that was cancelled does not count as having covered its area.
+- A record that moved out of the downloaded area is not in the file, so its review inside the area is
+  dismissed as gone.
+- Rows left out of an import cost calls: each is one or two index reads, and 100 fit one batch.
+- The preview sends what it predicted back as one command argument of at most 128 KB on Linux. It sends
+  only venues with the same name or id, and only the matched fields of the far ones.
+- `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
+
+**Rollback.** Revert the code and keep the schema: `placeDetails` and `placeImportRuns`
+must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
+does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
+`fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
+
+**Before Phase 3B.3:** the local check above on a real backend; the answer on contact fields; the pilot's
+cities seeded; and the release time backfill where it applies.
 
 ### Phase 3: ingestion, provider matching and enrichment
 
@@ -2649,11 +2834,11 @@ overturemaps download --bbox=-122.4105,37.7827,-122.4050,37.7880 -f geojson --ty
 node tools/prepare-catalog-import.mjs /tmp/shelvr-venues.geojson 'San Francisco' 2026-12-16.0 > /tmp/shelvr-catalog-batches.jsonl
 ```
 
-Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. A batch holds at most 100 places, and a place with an `appleId` counts twice. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
+Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record inside an area that a newer completed import covered counts in `stale` and changes nothing. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. A batch holds at most 100 places, and a place with an `appleId` counts twice. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
 
 The `open` rule and the exact locality name leave very little. In central Lisbon, 99% of Overture's
 records state no operating status and the city is spelled several ways, so this tool keeps 41 of 10,616.
-Phase 3B.2's importer replaces it.
+[Import open data](#import-open-data) replaces it.
 
 ### Preview an open-data import
 
@@ -2670,12 +2855,15 @@ needed, because the tool runs the backend's own normalization code.
 2. Prepare it. The directory must not exist yet:
 
    ```sh
-   node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon.geojsonl ~/shelvr-data/lisbon-prepared
+   node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon.geojsonl ~/shelvr-data/lisbon-prepared --coverage=-9.155,38.706,-9.125,38.722
    ```
 
    It writes `batches.jsonl`, with at most 100 records and about 100 KB a line, and then `manifest.json`. A directory
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
-   `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`.
+   `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`. `kept` are the
+   records to import. `skipped` are rows that were left out and are sent as an id alone. `unidentified`
+   are rows without a usable id, or Overture rows without readable `sources`
+   (`keptUnidentified` of these have accepted licences and are among the `kept`): with one of those the import still runs, and dismisses no review.
 
 3. If the deployment ever ran a Phase 3A catalog import, finish the
    [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
@@ -2693,26 +2881,182 @@ needed, because the tool runs the backend's own normalization code.
    `batchesRead` is lower than `dataset.batches`. Fix the cause and run the whole preview again.
    `complete` means every batch was read. It does not mean the import is ready.
 
-5. Read the report.
-   - `readiness.ready` is `false` until Phase 3B.2 supplies the counts in `readiness.missing`.
-   - `venues.needsMatching` are records with no venue under their id. They may be new, or a venue we
-     already hold under another id. Only the matcher can tell.
-   - `venues.otherIdMatch` are records whose Foursquare id we hold and whose Overture id we do not.
-   - `venues.outdated` are records older than a release already accepted for their venue. The import
-     skips them.
-   - The preview also counts the facts of a venue already on Discover. `storeCatalog` leaves those
-     facts alone, so the count is too high there.
-   - `fields.locked` are groups an editor protected. `fields.stale` means a newer release was already
-     imported.
-   - `cost.documentsRead` and `cost.bytesRead` are measured. `cost.projectedWrites` is an estimate that
-     counts every `needsMatching` record as a new venue, and the release stamp on each reference. It counts an open conflict again when nothing
-     about it changed, and leaves out indexes, expiration history, the new time on a fact that an open
-     conflict protects, and the reference for a Foursquare id that is new to a venue we hold. `cost.newVenueBytes`
-     estimates the storage those new venues would add. It leaves out updates to venues we already hold.
+5. Read the report. It is also stored as `preview.json` in the directory, and an import needs it.
+   - `readiness.ready` says whether an import may start. `readiness.blocking` says why not: a record the
+     backend calls invalid, or a `dataset.` problem. Those are exactly the problems `validate` finds,
+     because the preview runs the same check first, and `start` and `resume` run it again. A missing
+     count or an unread batch blocks too. `status` can be `complete` while `ready` is false.
+   - `readiness.investigate` never blocks. Each of these records becomes a review or is skipped by
+     itself, and the rest of the import goes on. Read the counts before you start all the same.
+   - `venues.created`, `matched` and `existing` are new venues, venues found by the matcher or by a
+     Foursquare id, and venues found by the record's own id. `venues.conflict` are ids that disagree.
+     `venues.needsReview` is `matching.ambiguousMatches` plus `matching.incompleteCandidates`.
+     `venues.outdated` is older than a release we already took. `venues.retiredRef` names a venue only
+     by an id we retired. `closed`, `low_confidence` and `no_locality` may not create a venue.
+   - `matching.unknownCities` are venues that would be stored without a `cityId`. Seed the city first
+     if the number is large.
+   - `changes.updated` and `unchanged` count the venues we hold. `fields` counts their field groups:
+     `locked` is protected by an editor, `weakerSource` by a stronger source, and `conflict` opens a
+     review.
+   - Every section in `exact` equals what the import will count if nothing else writes in between.
+     `cost` is an estimate: reads are measured on the preview, writes and inserted bytes are counted
+     without indexes.
 
-The batches are separate queries, so a write between two of them can appear in one and not another.
-Preview again after any import. For a Foursquare file, pass `foursquare`, a release such as `2026-12-17`
+Batches are previewed in order, and each one sees what the earlier ones would have written. They are
+separate queries, so another writer can still come between them. Preview again after any import. For a Foursquare file, pass `foursquare`, a release such as `2026-12-17`
 and one JSON row a line with the [documented columns](https://docs.foursquare.com/data-products/docs/places-os-data-schema).
+
+### Import open data
+
+Everything here is internal and run by an operator. Nothing schedules it, and it publishes nothing:
+every new venue is `catalog`, which shows in search and not on Discover. **No import has run on
+production, and Phase 3B.3 decides when one does.**
+
+Before the first import on a deployment: run `places:backfillSearchName` with `{"cursor":null}` if a venue
+has no search name, which the preview and `start` refuse, finish the
+[Release time backfill](#release-time-backfill) if it ever ran a Phase 3A import, and seed the cities
+of the area with `cityIdentity:seedCity`. A venue in a city we do not hold is still stored, without a
+`cityId` and with an `unknown_city` review.
+
+1. Download one area and prepare it with the box you downloaded. The box is what the import claims to
+   have read completely, so never pass a larger one:
+
+   ```sh
+   node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon.geojsonl ~/shelvr-data/lisbon-prepared --coverage=-9.155,38.706,-9.125,38.722
+   ```
+
+2. `validate` checks the files offline: the release, the coverage, the checksum, the counts, every
+   record, and that no source row was unreadable. `inspect` prints the manifest and the last preview.
+
+   ```sh
+   node tools/place-import.mjs validate ~/shelvr-data/lisbon-prepared
+   ```
+
+3. Preview, and read the report as described above.
+
+   ```sh
+   node tools/place-import.mjs preview ~/shelvr-data/lisbon-prepared
+   ```
+
+4. Start. It refuses unless the last preview was ready, for this same data, on this same deployment.
+
+   ```sh
+   node tools/place-import.mjs start ~/shelvr-data/lisbon-prepared
+   ```
+
+   It prints the finished run. Its `counts` should equal the preview's.
+
+5. Audit. Both parts must be `ready`. It reads the whole catalog in one Convex action, which may run for
+   10 minutes, so whether it finishes on a very large catalog is for the pilot to measure.
+
+   ```sh
+   node tools/place-import.mjs audit
+   ```
+
+Preview once more: `cost.projectedWrites` should be close to zero. The second run can settle a record
+that waited for a change later in the same file.
+
+| Command                   | What it does                                                              |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `status [run id]`         | The last ten runs, or one: state, checkpoint, counts and failure          |
+| `pause <run id>`          | Stops after the batch in progress. The tool that was sending exits with 3 |
+| `resume <directory> <id>` | Checks the data against the run's checksum and goes on from there         |
+| `finish <run id>`         | Ends a `finalizing` run without the prepared directory                    |
+| `cancel <run id>`         | Ends the run for good. Venues it already wrote stay, and no review closes |
+
+`pause` and `cancel` are refused once a run is `finalizing`: all its data is in, and only old reviews are
+being closed. `resume` it instead, or `finish` it if the prepared directory is gone.
+
+Exit codes: 0 done, 1 failed, incomplete or still finalizing, 2 wrong usage, 3 paused or cancelled.
+
+**Which deployment.** The one `apps/backend` is configured for. Production needs `--prod`, and `start`,
+`resume`, `finish`, `pause` and `cancel` there also need `--confirm-production`. If the shell or the env file
+already points at production, every command refuses until `--prod` is given. A deploy key wins over the
+configured deployment, as it does in Convex, whether it is `CONVEX_DEPLOY_KEY` or
+`CONVEX_DEPLOYMENT_TOKEN`. A preview counts only for the deployment it ran on. A self-hosted
+deployment is refused.
+
+**When something fails.**
+
+- A batch that fails three times stops the run as `failed` with its number. The failed call wrote
+  nothing, and earlier calls for the same batch stay, because the checkpoint counts them. Fix the cause and `resume`. If the batch was written and only its answer was lost, the tool
+  goes on instead.
+- If the tool stops while a run is `finalizing`, the run stays so. `status` shows the failure if the tool could
+  still report it, but not if the tool or the machine died. In both cases `resume` or `finish` closes the rest. There is nothing to undo.
+- If the tool or the machine dies, the run stays `running`. `resume` it: a batch that was already
+  written is recognized and not written twice.
+- If the data changed, `resume` refuses. Restore the prepared directory, or `cancel`, prepare a new one
+  and start again. Venues are found by their ids, so nothing is created twice.
+- A second import of the same provider is refused while one is open.
+
+**Undo.** There is no command that removes an import, because later edits, saves and imports may rest on
+its venues. Stop with `cancel`, and hide what should not show in search. The rows of one import are
+those whose reference has that release as `newestRelease`.
+
+### Check an import on a local backend
+
+`tools/verify-place-import.mjs` runs the whole workflow on synthetic venues against a real, empty,
+local Convex backend. It refuses any deployment that is not local, and one that already holds places.
+The same steps run in CI on `convex-test`, which is not a real backend: it has no concurrent
+transactions and no real search index. Use a separate checkout, so your own `.env.local` stays as it is:
+
+```sh
+git fetch origin
+```
+
+```sh
+git worktree add ../shelvr-import-check <commit>
+```
+
+```sh
+cd ../shelvr-import-check && pnpm install --frozen-lockfile
+```
+
+```sh
+cd apps/backend && export CONVEX_AGENT_MODE=anonymous
+```
+
+```sh
+pnpm exec convex init && pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
+```
+
+Start the backend in this terminal and leave it running. `convex dev --once` is not enough: the local
+backend stops when that command exits, and the check then cannot read its tables.
+
+```sh
+pnpm exec convex dev
+```
+
+When it says that the functions are ready, open a second terminal in the same `apps/backend` directory of
+the check's own checkout:
+
+```sh
+export CONVEX_AGENT_MODE=anonymous
+```
+
+```sh
+node ../../tools/verify-place-import.mjs
+```
+
+`apps/backend/.env.local` must now name an `anonymous:` or `local:` deployment. The script needs no
+account, no provider key and no network beyond the download of the local backend. Stop the first terminal
+with Ctrl+C when the check has ended.
+
+Expected: sixteen numbered lines, then `The place import workflow passed`, and exit code 0. The steps are:
+an empty deployment; three cities and a dataset; a preview that writes nothing; an import with exactly
+the previewed counts; two clean audits; the same dataset again; no row changed by it; an older release;
+nothing newer changed; a second dataset interrupted after its first batch, with one lost answer, that
+refuses other data and then resumes; the same result as the uninterrupted one; a file with an unreadable
+row that is never ready; a rejected row whose review stays; a cleanup that stops halfway, refuses `cancel`
+and then finishes; a venue of another country at the same point that goes to review; and every venue
+`catalog`.
+
+It failed if it prints `FAILED:`, exits with 1, or stops before line 16. The last numbered line is the
+last step that passed. Remove the checkout and its backend before trying again:
+
+```sh
+cd ../../../shelvr && git worktree remove --force ../shelvr-import-check
+```
 
 ### Provider reference backfill
 

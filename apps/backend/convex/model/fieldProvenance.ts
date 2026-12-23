@@ -1,4 +1,6 @@
 import type { ProvenanceSource } from "./placeRefFields";
+import type { placeDetailValidators } from "./placeDetailsFields";
+import { stableJson } from "./stableJson";
 
 export type { ProvenanceSource };
 
@@ -17,7 +19,7 @@ export const FIELD_GROUPS = [
 
 export type FieldGroup = (typeof FIELD_GROUPS)[number];
 
-type FieldKind = "string" | "number" | "list";
+type FieldKind = "string" | "number" | "boolean" | "list" | "object";
 
 const PLACE_FIELDS = {
   name: { group: "identity", kind: "string", required: true },
@@ -48,31 +50,62 @@ const PLACE_FIELDS = {
   { group: FieldGroup; kind: FieldKind; required?: true }
 >;
 
-type PlaceField = keyof typeof PLACE_FIELDS;
+const DETAIL_FIELDS = {
+  hours: { group: "hours", kind: "object" },
+  website: { group: "contact", kind: "string" },
+  phone: { group: "contact", kind: "string" },
+  instagram: { group: "contact", kind: "string" },
+  tiktok: { group: "contact", kind: "string" },
+  menuUrl: { group: "booking", kind: "string" },
+  booking: { group: "booking", kind: "object" },
+  reservations: { group: "booking", kind: "string" },
+  walkIns: { group: "booking", kind: "boolean" },
+  costPerPerson: { group: "price", kind: "object" },
+  visitMinutes: { group: "attributes", kind: "object" },
+  seating: { group: "attributes", kind: "object" },
+  accessibility: { group: "attributes", kind: "object" },
+  dietary: { group: "attributes", kind: "list" },
+} as const satisfies Record<
+  keyof typeof placeDetailValidators,
+  { group: FieldGroup; kind: FieldKind }
+>;
 
-export const PLACE_FIELD_KEYS = Object.keys(PLACE_FIELDS) as PlaceField[];
+const FIELDS: Record<
+  string,
+  { group: FieldGroup; kind: FieldKind; required?: true }
+> = { ...PLACE_FIELDS, ...DETAIL_FIELDS };
+
+export const PLACE_FIELD_KEYS = Object.keys(PLACE_FIELDS);
+export const DETAIL_FIELD_KEYS = Object.keys(DETAIL_FIELDS);
 
 const GROUP_FIELDS: Record<string, readonly string[]> = Object.fromEntries(
   FIELD_GROUPS.map((group) => [
     group,
-    PLACE_FIELD_KEYS.filter((key) => PLACE_FIELDS[key].group === group),
+    Object.keys(FIELDS).filter((key) => FIELDS[key]?.group === group),
   ]),
 );
+
+const DETAIL_GROUPS = new Set<string>(
+  Object.values(DETAIL_FIELDS).map(({ group }) => group),
+);
+
+const SUMMARY_GROUPS = new Set(["hours", "contact", "booking"]);
+
+export const holdsDetails = (field: string) => DETAIL_GROUPS.has(field);
 
 export function acceptsValue(
   key: string,
   value: FieldValue | undefined,
 ): boolean {
-  if (!Object.hasOwn(PLACE_FIELDS, key)) return false;
-  const spec: { kind: FieldKind; required?: true } =
-    PLACE_FIELDS[key as PlaceField];
+  const spec = Object.hasOwn(FIELDS, key) ? FIELDS[key] : undefined;
+  if (spec === undefined) return false;
   if (value === undefined) return spec.required !== true;
-  if (spec.kind === "list") return Array.isArray(value);
+  if (Array.isArray(value)) return spec.kind === "list";
   return typeof value === spec.kind;
 }
 
 const REQUIRED_FIELDS = new Set<string>(
-  PLACE_FIELD_KEYS.filter((key) => "required" in PLACE_FIELDS[key]),
+  PLACE_FIELD_KEYS.filter((key) => FIELDS[key]?.required),
 );
 const EXPIRATION_KEEP = new Set(["name", "city", "lat", "lng", "cityId"]);
 const EXPIRATION_DISABLED = new Set<string>(["identity", "point"]);
@@ -87,7 +120,14 @@ const SOURCE_RANK: Record<ProvenanceSource, number> = {
   ai_draft: 5,
 };
 
-export type FieldValue = string | number | boolean | string[];
+export type FieldValue =
+  | string
+  | number
+  | boolean
+  | string[]
+  | Record<string, unknown>;
+
+type Values = Record<string, FieldValue | null | undefined>;
 
 export type ProvenanceView = {
   source: ProvenanceSource;
@@ -159,8 +199,30 @@ export function fieldsFor(field: string): readonly string[] | null {
   return TEXT_FIELD.test(field) ? [] : null;
 }
 
-export function expirationPlan(field: string): ExpirationPlan {
-  const group = fieldsFor(field);
+export function groupKeys(
+  field: string,
+  ...known: Values[]
+): readonly string[] | null {
+  const keys = fieldsFor(field);
+  if (keys === null || !SUMMARY_GROUPS.has(field)) return keys;
+  return keys.some((key) => known.some((values) => values[key] !== undefined))
+    ? keys
+    : [];
+}
+
+function observedKeys(
+  observation: FieldObservation,
+  stored: Values,
+): readonly string[] | null {
+  const { field } = observation;
+  const accepted = acceptedValues(observation, fieldsFor(field) ?? []);
+  return groupKeys(field, accepted, stored);
+}
+
+export function expirationPlan(
+  field: string,
+  group: readonly string[] | null = fieldsFor(field),
+): ExpirationPlan {
   if (group === null || EXPIRATION_DISABLED.has(field))
     return { kind: "skip_disabled" };
   return {
@@ -180,7 +242,7 @@ export function decide(
   pendingConflict: boolean,
   expiredObservedAt?: number,
 ): DecideResult {
-  const group = fieldsFor(observation.field);
+  const group = observedKeys(observation, stored);
   if (group === null) return { kind: "refuse", reason: "unknown_field" };
   if (observation.authority?.state === "retired")
     return { kind: "refuse", reason: "retired_reference" };
@@ -304,7 +366,7 @@ function coversStored(
   observation: FieldObservation,
   stored: Record<string, FieldValue | undefined>,
 ): boolean {
-  const group = fieldsFor(observation.field) ?? [];
+  const group = observedKeys(observation, stored) ?? [];
   if (group.length === 0) return suppliedSummary(observation) !== undefined;
   const proposal = acceptedValues(observation, group);
   return group.every(
@@ -317,7 +379,10 @@ export function nextExpiry(
   observation: FieldObservation,
   stored: Record<string, FieldValue | undefined>,
 ): { expiresAt?: number; expiringKeys?: string[] } {
-  const plan = expirationPlan(observation.field);
+  const plan = expirationPlan(
+    observation.field,
+    observedKeys(observation, stored),
+  );
   const before = existing?.expiresAt;
   const sameSource = existing?.source === observation.source;
   if (
@@ -375,7 +440,7 @@ export function confirmedExpiry(
     observation.observedAt < existing.observedAt
   )
     return null;
-  const group = fieldsFor(observation.field) ?? [];
+  const group = observedKeys(observation, stored) ?? [];
   const values = Object.fromEntries(
     Object.entries(acceptedValues(observation, group)).filter(([key, value]) =>
       sameValue(stored[key], value),
@@ -616,7 +681,7 @@ export function canonical(
     .sort()
     .flatMap((key) => {
       const value = values[key];
-      return value === undefined ? [] : [`${key}=${JSON.stringify(value)}`];
+      return value === undefined ? [] : [`${key}=${stableJson(value)}`];
     });
   return clip(`${field}: ${parts.join(", ")}`);
 }
@@ -626,5 +691,5 @@ function clip(value: string): string {
 }
 
 function sameValue(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
+  return stableJson(left) === stableJson(right);
 }
