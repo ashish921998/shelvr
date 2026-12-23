@@ -714,6 +714,23 @@ describe("facts someone else owns", () => {
     expect(await openReasons(t)).toEqual(["value_conflict"]);
   });
 
+  it("keeps the city review while an editor holds the address", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a")], { release: RELEASES.middle });
+    const [{ _id: placeId }] = await venues(t);
+    await t.mutation(internal.placeProvenance.propose, {
+      placeId,
+      source: "editor",
+      observedAt: 1,
+      groups: [{ field: "address", address: "Rua 1" }],
+    });
+    await seedLisbon(t);
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.dismissedReviews).toBe(0);
+    expect((await venues(t))[0].cityId).toBeUndefined();
+    expect(await openReasons(t)).toEqual(["unknown_city"]);
+  });
+
   it("does not erase a fact the new release leaves out", async () => {
     const t = newConvexTest();
     await seedLisbon(t);
@@ -823,6 +840,26 @@ describe("older releases", () => {
     expect(run.counts.venues).toMatchObject({ created: 1, outdated: 0 });
   });
 
+  it("are stale for the older catalog import too", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a")]);
+    const place = {
+      city: "Lisboa",
+      lat: 38.73,
+      lng: -9.14,
+      kind: "coffee" as const,
+    };
+    const report = await t.mutation(internal.places.storeCatalog, {
+      release: RELEASES.middle,
+      places: [
+        { ...place, name: "Gone", overtureId: "gone" },
+        { ...place, name: "Outside", overtureId: "outside", lat: 41 },
+      ],
+    });
+    expect(report).toMatchObject({ added: 1, stale: 1 });
+    expect((await venues(t)).map(({ name }) => name)).not.toContain("Gone");
+  });
+
   it("still add venues outside the area a newer release covered", async () => {
     const t = newConvexTest();
     await seedLisbon(t);
@@ -890,6 +927,71 @@ describe("reviews of records that left the source", () => {
       counts: { venues: { outdated: 1 } },
     });
     expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+  });
+
+  it("stay when another provider repeats the place they dispute", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const record = cafe("a", { foursquareRef: FOURSQUARE_ID });
+    await importAll(t, [cafe(FOURSQUARE_ID)], {
+      provider: "foursquare",
+      release: "2026-11-01",
+    });
+    await importAll(t, [record], { release: RELEASES.middle });
+    await importAll(t, [cafe(FOURSQUARE_ID, north(500))], {
+      provider: "foursquare",
+      release: "2026-12-10",
+    });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+    await importChecked(t, [record]);
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+  });
+
+  describe("about a Foursquare id that an Overture record sends", () => {
+    const OTHER_ID = "e".repeat(24);
+    const disputed = async (t: TestBackend) => {
+      await seedLisbon(t);
+      const placeId = await known(t, "a");
+      await attach(t, placeId, "foursquare", FOURSQUARE_ID);
+      return cafe("a", { foursquareRef: OTHER_ID });
+    };
+
+    it("are dismissed when the Overture record is gone", async () => {
+      const t = newConvexTest();
+      const record = await disputed(t);
+      await importAll(t, [record], { release: RELEASES.older });
+      expect(await reviews(t)).toMatchObject([
+        { provider: "foursquare", ref: OTHER_ID, proposedSource: "overture" },
+      ]);
+      await importChecked(t, [record], { release: RELEASES.middle });
+      expect(await openReasons(t)).toEqual(["provider_conflict"]);
+      const run = await importChecked(t, [bar]);
+      expect(run.dismissedReviews).toBe(1);
+      expect(await openReasons(t)).toEqual([]);
+    });
+
+    it("keep what Foursquare itself proposed", async () => {
+      const t = newConvexTest();
+      const record = await disputed(t);
+      const proposal = {
+        name: "From Foursquare",
+        proposedSource: "foursquare" as const,
+        proposedObservedAt: Date.UTC(2026, 9, 1),
+      };
+      await t.run((ctx) =>
+        ctx.db.insert("placeMatchReviews", {
+          reason: "provider_conflict",
+          placeIds: [],
+          provider: "foursquare",
+          ref: OTHER_ID,
+          ...proposal,
+          status: "open",
+          createdAt: 0,
+        }),
+      );
+      await importChecked(t, [record]);
+      expect(await reviews(t)).toMatchObject([{ ...proposal, status: "open" }]);
+    });
   });
 
   it("stay when the import covered another area", async () => {

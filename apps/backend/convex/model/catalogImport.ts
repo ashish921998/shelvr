@@ -83,10 +83,10 @@ type Decision =
       drafts: ReviewDraft[];
     };
 
-export async function importContext(
+export async function newerCoverages(
   ctx: QueryCtx,
   { provider, observedAt }: Release,
-): Promise<ImportContext> {
+): Promise<Coverage[]> {
   const runs = await ctx.db
     .query("placeImportRuns")
     .withIndex("by_provider_and_state_and_observed_at", (q) =>
@@ -101,7 +101,23 @@ export async function importContext(
     throw new Error(
       "Too many newer imports to compare. Import a newer release",
     );
-  return { provider, observedAt, newer: runs.map((run) => run.coverage) };
+  return runs.map((run) => run.coverage);
+}
+
+export async function importContext(
+  ctx: QueryCtx,
+  { provider, observedAt }: Release,
+): Promise<ImportContext> {
+  const unnamed = await ctx.db
+    .query("places")
+    .withIndex("by_search_name_and_lat", (q) => q.eq("searchName", undefined))
+    .first();
+  if (unnamed !== null)
+    throw new Error(
+      "A venue has no search name. Run places:backfillSearchName first",
+    );
+  const newer = await newerCoverages(ctx, { provider, observedAt });
+  return { provider, observedAt, newer };
 }
 
 export async function hasBudget(ctx: QueryCtx): Promise<boolean> {
@@ -125,7 +141,9 @@ export async function importPlace(
   if (run.newer.some((coverage) => covers(coverage, place)))
     return { outcome: "outdated", ...none };
   const incoming = await incomingOf(ctx, run, place);
-  const own = await openReviews(ctx, run.provider, place.ref);
+  const own: Review[] = [];
+  for (const { provider, ref } of incoming.ids)
+    own.push(...(await openReviews(ctx, provider, ref)));
   if (
     own.some(
       (row) =>
@@ -165,7 +183,7 @@ export async function importPlace(
   const city = ours
     ? await reviewCity(ctx, placeId, incoming)
     : { unknown: false, opened: false };
-  const placed = ours ? !city.unknown : venue.cityId !== undefined;
+  const placed = (await ctx.db.get(placeId))?.cityId !== undefined;
   await settleReviews(ctx, run, incoming.ids, placed);
   await confirmReviews(ctx, run, own);
   return {
@@ -467,6 +485,7 @@ async function settleReviews(
     for (const row of await openReviews(ctx, provider, ref))
       if (
         row.reason !== "value_conflict" &&
+        (row.proposedSource ?? run.provider) === run.provider &&
         (row.proposedObservedAt ?? 0) <= run.observedAt &&
         (row.reason !== "unknown_city" || placed)
       )

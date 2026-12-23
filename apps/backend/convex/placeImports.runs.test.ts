@@ -10,6 +10,7 @@ import {
   expectCatalogSound,
   finishImport,
   importDataset,
+  previewDataset,
   named,
   RELEASES,
   sendBatch,
@@ -41,7 +42,7 @@ const cancel = (t: TestBackend, runId: Run) =>
 const finish = (t: TestBackend, runId: Run) =>
   t.mutation(placeImports.finish, { runId });
 const fail = (t: TestBackend, runId: Run, batch: number) =>
-  t.mutation(placeImports.fail, { runId, batch });
+  t.mutation(placeImports.fail, { runId, batch, record: 0 });
 const resume = (t: TestBackend, runId: Run, { checksum }: Dataset) =>
   t.mutation(placeImports.resume, { runId, checksum });
 
@@ -59,6 +60,17 @@ const withoutTimes = async (t: TestBackend) => {
 };
 
 describe("starting an import", () => {
+  it("waits until every venue has a search name", async () => {
+    const t = newConvexTest();
+    const placeId = await insertPlace(t, "Bar", { searchName: undefined });
+    const dataset = await six();
+    await expect(startImport(t, dataset)).rejects.toThrow("search name");
+    await expect(previewDataset(t, dataset)).rejects.toThrow("search name");
+    await t.mutation(internal.places.backfillSearchName, { cursor: null });
+    expect((await t.run((ctx) => ctx.db.get(placeId)))?.searchName).toBe("bar");
+    await startImport(t, dataset);
+  });
+
   it("refuses an empty dataset, a bad area, a bad release and a wrong checksum", async () => {
     const t = newConvexTest();
     const good = await six();
@@ -212,6 +224,7 @@ describe("importing a batch", () => {
     const partial = await sendBatch(t, runId, dataset, 0);
     expect(partial.nextBatch).toBe(0);
     expect(partial.nextRecord).toBeGreaterThan(25);
+    expect(await fail(t, runId, 0)).toMatchObject({ state: "running" });
     const run = await finishImport(t, runId, dataset);
     expect(run).toMatchObject({
       state: "completed",

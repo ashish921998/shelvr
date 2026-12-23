@@ -33,9 +33,7 @@ const outline = ({ table, row }: ShadowRow): ShadowRow => ({
 });
 
 const hasOutline = ({ row }: ShadowRow) =>
-  row.searchName !== undefined &&
-  row.appleId === undefined &&
-  row.mergedInto === undefined;
+  row.appleId === undefined && row.mergedInto === undefined;
 
 export class CarriedRows {
   private readonly rows = new Map<string, ShadowRow>();
@@ -55,11 +53,7 @@ export class CarriedRows {
       const { table, row, otherNames = [] } = entry;
       this.rows.set(row._id, entry);
       for (const name of otherNames) this.link(`other ${name}`, row._id);
-      if (table === "places")
-        this.link(
-          `name ${row.searchName ?? foldedSearchName(String(row.name))}`,
-          row._id,
-        );
+      if (table === "places") this.link(`name ${row.searchName}`, row._id);
       else if (typeof row.placeId === "string") {
         this.link(`rows ${row.placeId}`, row._id);
         if (table === "placeProviderRefs")

@@ -1,6 +1,7 @@
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { foldedSearchName } from "./model/placeName";
 import type { TestBackend } from "./test.setup";
 
 type PlaceFields = Partial<WithoutSystemFields<Doc<"places">>>;
@@ -16,6 +17,7 @@ export async function insertPlace(
   return await t.run((ctx) =>
     ctx.db.insert("places", {
       name,
+      searchName: foldedSearchName(name),
       city: "Lisbon",
       ...LISBON,
       status: "live",

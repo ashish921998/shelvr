@@ -42,7 +42,9 @@ import {
   matchIds,
   setProviderRef,
 } from "./model/providerRefs";
+import { newerCoverages } from "./model/catalogImport";
 import { attachImportIds, releaseTarget } from "./model/catalogRelease";
+import { type Coverage, covers } from "./model/openDataset";
 import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
 import { releaseTime } from "./model/openRelease";
 import { distanceKm } from "./model/trip";
@@ -461,8 +463,10 @@ async function storeCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
   observedAt: number,
+  newer: readonly Coverage[],
 ): Promise<Stored | "stale"> {
   validateCatalogImport(place);
+  if (newer.some((coverage) => covers(coverage, place))) return "stale";
   const { overtureId, appleId } = place;
   const record = importRecord(place);
   const ids: ImportId[] = [{ provider: "overture", ref: overtureId }];
@@ -531,10 +535,14 @@ export const storeCatalog = internalMutation({
     if (places.length + withAppleId.length > MAX_CATALOG_IMPORT)
       throw new Error("Catalog batch is too large");
     const observedAt = releaseTime("overture", release, Date.now());
+    const newer = await newerCoverages(ctx, {
+      provider: "overture",
+      observedAt,
+    });
     const report = { added: 0, existing: 0, conflicts: 0 };
     let stale = 0;
     for (const place of places) {
-      const stored = await storeCatalogPlace(ctx, place, observedAt);
+      const stored = await storeCatalogPlace(ctx, place, observedAt, newer);
       if (stored === "stale") stale++;
       else report[stored === "conflict" ? "conflicts" : stored]++;
     }

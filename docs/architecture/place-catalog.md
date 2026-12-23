@@ -2394,8 +2394,9 @@ each other, in one batch or several. A property test compares their counts for r
   returns rows that match any word, so the 100-row cap alone would send every "Café Something" in a full
   city to review. `places.by_search_name_and_lat` reads the exact folded name inside 50 km of
   latitude, whatever city a row is in, and it alone decides whether every candidate was seen. So a
-  chain with 100 venues of one name inside that band sends its next new branch to review. It also reads
-  rows that have no `searchName` yet, so the matcher does not depend on that backfill. Whether the
+  chain with 100 venues of one name inside that band sends its next new branch to review. A venue
+  with no `searchName` would be invisible here, so `start`, every batch and the preview refuse to run
+  while one exists. Every writer sets it, and `places:backfillSearchName` fills old rows. Whether the
   searches are still worth their cost is for the pilot to measure.
 
 **What an import writes.**
@@ -2412,7 +2413,8 @@ each other, in one batch or several. A property test compares their counts for r
 
 **Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review however often it
 is sent, dated by the newest release that sent it. A record that resolves closes its own reviews, except
-a `value_conflict`. After an import read its whole coverage with no invalid or outdated record, `finish` dismisses
+a `value_conflict`. A provider never closes, dates or rewrites a review that another provider opened. An
+`unknown_city` review stays open until the venue really holds a `cityId`. After an import read its whole coverage with no invalid or outdated record, `finish` dismisses
 the open reviews of that provider, inside that coverage, that are dated before that release: the record
 has left the source. Nothing else is removed when a record disappears, neither the venue nor its
 reference.
@@ -2446,12 +2448,12 @@ importer still drops them. **Decision needed** before anyone turns them on.
 
 | Per call of `importBatch`          | New venues | Venues we hold, unchanged |
 | ---------------------------------- | ---------- | ------------------------- |
-| Records                            | 69         | 59                        |
-| Index and search reads, limit 4096 | 2,899      | 2,892                     |
-| Documents read, limit 32,000       | 3,243      | 2,124                     |
-| Documents written, limit 16,000    | 621        | 0                         |
+| Records                            | 67         | 57                        |
+| Index and search reads, limit 4096 | 2,883      | 2,909                     |
+| Documents read, limit 32,000       | 3,149      | 2,109                     |
+| Documents written, limit 16,000    | 603        | 0                         |
 
-With 4,000 similar names in the catalog the documents read rose to 7,463 and stopped there, because every
+With 4,000 similar names in the catalog the documents read rose to 9,849. They stop rising there, because every
 read is capped. A call stops at 70% of any limit. `prepare` took 3 seconds and `validate` 2 seconds for
 100,000 synthetic records, a 24 MB file.
 
@@ -2782,7 +2784,7 @@ overturemaps download --bbox=-122.4105,37.7827,-122.4050,37.7880 -f geojson --ty
 node tools/prepare-catalog-import.mjs /tmp/shelvr-venues.geojson 'San Francisco' 2026-12-16.0 > /tmp/shelvr-catalog-batches.jsonl
 ```
 
-Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. A batch holds at most 100 places, and a place with an `appleId` counts twice. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
+Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record inside an area that a newer completed import covered counts in `stale` and changes nothing. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. A batch holds at most 100 places, and a place with an `appleId` counts twice. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
 
 The `open` rule and the exact locality name leave very little. In central Lisbon, 99% of Overture's
 records state no operating status and the city is spelled several ways, so this tool keeps 41 of 10,616.
@@ -2856,7 +2858,8 @@ Everything here is internal and run by an operator. Nothing schedules it, and it
 every new venue is `catalog`, which shows in search and not on Discover. **No import has run on
 production, and Phase 3B.3 decides when one does.**
 
-Before the first import on a deployment: finish the
+Before the first import on a deployment: run `places:backfillSearchName` with `{"cursor":null}` if a venue
+has no search name, which the preview and `start` refuse, finish the
 [Release time backfill](#release-time-backfill) if it ever ran a Phase 3A import, and seed the cities
 of the area with `cityIdentity:seedCity`. A venue in a city we do not hold is still stored, without a
 `cityId` and with an `unknown_city` review.
@@ -2889,7 +2892,8 @@ of the area with `cityIdentity:seedCity`. A venue in a city we do not hold is st
 
    It prints the finished run. Its `counts` should equal the preview's.
 
-5. Audit. Both parts must be `ready`.
+5. Audit. Both parts must be `ready`. It reads the whole catalog in one Convex action, which may run for
+   10 minutes, so whether it finishes on a very large catalog is for the pilot to measure.
 
    ```sh
    node tools/place-import.mjs audit
@@ -2909,12 +2913,16 @@ Exit codes: 0 done, 1 failed or incomplete, 2 wrong usage, 3 paused or cancelled
 
 **Which deployment.** The one `apps/backend` is configured for. Production needs `--prod`, and `start`,
 `resume`, `pause` and `cancel` there also need `--confirm-production`. If the shell or the env file
-already points at production, every command refuses until `--prod` is given.
+already points at production, every command refuses until `--prod` is given. A deploy key wins over the
+configured deployment, as it does in Convex, whether it is `CONVEX_DEPLOY_KEY` or
+`CONVEX_DEPLOYMENT_TOKEN`. A preview counts only for the deployment it ran on. A self-hosted
+deployment is refused.
 
 **When something fails.**
 
-- A batch that fails three times stops the run as `failed` with its number. Nothing of that batch was
-  written. Fix the cause and `resume`.
+- A batch that fails three times stops the run as `failed` with its number. The failed call wrote
+  nothing. Fix the cause and `resume`. If the batch was written and only its answer was lost, the tool
+  goes on instead.
 - If the tool or the machine dies, the run stays `running`. `resume` it: a batch that was already
   written is recognized and not written twice.
 - If the data changed, `resume` refuses. Restore the prepared directory, or `cancel`, prepare a new one

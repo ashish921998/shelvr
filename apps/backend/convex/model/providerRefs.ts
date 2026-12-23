@@ -346,8 +346,12 @@ export async function recordReview(
   ].slice(0, MAX_REVIEW_PLACES);
   if (open) {
     const sent = draft.record?.proposedObservedAt ?? -Infinity;
+    const source = draft.record?.proposedSource;
+    const newer =
+      (open.proposedSource ?? source) === source &&
+      sent > (open.proposedObservedAt ?? -Infinity);
     const fields = {
-      ...(sent > (open.proposedObservedAt ?? -Infinity) ? draft.record : {}),
+      ...(newer ? draft.record : {}),
       ...(placeIds.some((id, i) => id !== open.placeIds[i])
         ? { placeIds }
         : {}),

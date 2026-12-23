@@ -120,7 +120,7 @@ export async function moveRun(
 }
 
 export const hasLeftSource = (review: Doc<"placeMatchReviews">, run: Run) =>
-  review.provider === run.provider &&
+  (review.provider === run.provider || review.provider === "foursquare") &&
   review.proposedSource === run.provider &&
   review.ref !== undefined &&
   review.reason !== "value_conflict" &&

@@ -10,7 +10,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isMainModule } from "./main-module.mjs";
-import { BACKEND, configuredEnv, convexCall } from "./place-import-run.mjs";
+import {
+  BACKEND,
+  configuredEnv,
+  convexCall,
+  deployKeyOf,
+  WHOLE_CATALOG,
+} from "./place-import-run.mjs";
 import {
   PREVIEW,
   prepare,
@@ -180,7 +186,7 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
   };
   const audit = async () => {
     for (const name of ["placeImports:audit", "placeRefs:audit"]) {
-      const { readiness, scanComplete } = await call(name, {});
+      const { readiness, scanComplete } = await call(name, WHOLE_CATALOG);
       assert.equal(scanComplete, true, `${name} did not finish`);
       assert.deepEqual(readiness.blocking, [], `${name} found problems`);
       assert.equal(readiness.ready, true, `${name} is not ready`);
@@ -311,7 +317,7 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
 function requireLocal() {
   const env = configuredEnv();
   const local = /^(local|anonymous):/.test(env.CONVEX_DEPLOYMENT ?? "");
-  if (!local || env.CONVEX_DEPLOY_KEY || env.CONVEX_SELF_HOSTED_URL)
+  if (!local || deployKeyOf(env) || env.CONVEX_SELF_HOSTED_URL)
     throw new Error(
       "This check only runs on a local Convex deployment. See the runbook in docs/architecture/place-catalog.md",
     );

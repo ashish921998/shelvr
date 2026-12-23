@@ -262,6 +262,7 @@ describe("an import that is stopped, repeated and raced", () => {
               await rough.mutation(placeImports.fail, {
                 runId,
                 batch: nextBatch,
+                record: 0,
               });
             else if (act === "finish" && nextBatch < batches) {
               const early = rough.mutation(placeImports.finish, { runId });

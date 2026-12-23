@@ -4,7 +4,6 @@ import { isOutdated, type Release } from "./catalogRelease";
 import { CITY_CONFIRM_KM, MAX_CITY_NAME_ROWS } from "./cityResolution";
 import { provenanceRow } from "./fieldProvenanceWrite";
 import { LATITUDE_REACH, MATCH_KM } from "./matchDistance";
-import { foldedSearchName } from "./placeName";
 import { placeKey } from "./plan";
 import type { MatchReviewReason } from "./placeRefFields";
 import {
@@ -82,35 +81,29 @@ async function searchByName(
   return pages.flat();
 }
 
-const searchNameOf = ({ searchName, name }: Place) =>
-  searchName ?? foldedSearchName(name);
-
 async function namesakes(
   ctx: QueryCtx,
   record: MatchRecord,
 ): Promise<{ rows: Place[]; complete: boolean }> {
   const { searchName, lat } = record;
-  const inReach = (name: string | undefined) =>
-    ctx.db
-      .query("places")
-      .withIndex("by_search_name_and_lat", (q) =>
-        q
-          .eq("searchName", name)
-          .gte("lat", lat - LATITUDE_REACH)
-          .lte("lat", lat + LATITUDE_REACH),
-      )
-      .take(MAX_CANDIDATES);
   const searched = await searchByName(ctx, record);
-  const exact = await inReach(searchName);
-  const unfolded = await inReach(undefined);
+  const exact = await ctx.db
+    .query("places")
+    .withIndex("by_search_name_and_lat", (q) =>
+      q
+        .eq("searchName", searchName)
+        .gte("lat", lat - LATITUDE_REACH)
+        .lte("lat", lat + LATITUDE_REACH),
+    )
+    .take(MAX_CANDIDATES);
   const rows = new Map(
-    [...searched, ...exact, ...unfolded]
-      .filter((row) => searchNameOf(row) === searchName)
+    [...searched, ...exact]
+      .filter((row) => row.searchName === searchName)
       .map((row) => [row._id, row]),
   );
   return {
     rows: [...rows.values()],
-    complete: exact.length < MAX_CANDIDATES && unfolded.length < MAX_CANDIDATES,
+    complete: exact.length < MAX_CANDIDATES,
   };
 }
 

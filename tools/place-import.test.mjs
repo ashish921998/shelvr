@@ -313,10 +313,17 @@ const whole = (request) => {
   return { ...counts, next: places.length, changed: [] };
 };
 
-function fakeServer({ failures = 0, stopAt } = {}) {
+function fakeServer({ failures = 0, lost = 0, stopAt } = {}) {
   const calls = [];
-  let run = { runId: "run", state: "running", nextBatch: 0, batches: 0 };
+  let run = {
+    runId: "run",
+    state: "running",
+    nextBatch: 0,
+    nextRecord: 0,
+    batches: 0,
+  };
   let left = failures;
+  let unanswered = lost;
   const call = async (name, args) => {
     const step = name.split(":")[1];
     calls.push(step);
@@ -331,9 +338,13 @@ function fakeServer({ failures = 0, stopAt } = {}) {
         nextBatch: args.batch + 1,
         state: args.batch === stopAt ? "paused" : "running",
       };
+    if (step === "importBatch" && unanswered > 0) {
+      unanswered--;
+      throw new Error("No answer");
+    }
     if (step === "resume") run = { ...run, state: "running" };
     if (step === "finish") run = { ...run, state: "completed" };
-    if (step === "fail")
+    if (step === "fail" && args.batch === run.nextBatch)
       run = { ...run, state: "failed", failure: { batch: args.batch } };
     return run;
   };
@@ -482,6 +493,36 @@ test("start retries a batch, then records the failure without its content", asyn
   assert.ok(!JSON.stringify(run).includes("private"));
 });
 
+test("start goes on when the server took a batch but every answer was lost", async (t) => {
+  const options = workspace(t, many(250));
+  await prepare(options);
+  await savePreview(options.output, "dev", whole);
+  const server = fakeServer({ lost: 3 });
+  const run = await start(options.output, server);
+  assert.equal(run.state, "completed");
+  assert.equal(run.nextBatch, 3);
+  assert.equal(server.calls.filter((call) => call === "fail").length, 1);
+});
+
+test("the local check refuses a deploy key under either name", () => {
+  const script = fileURLToPath(
+    new URL("./verify-place-import.mjs", import.meta.url),
+  );
+  for (const name of ["CONVEX_DEPLOY_KEY", "CONVEX_DEPLOYMENT_TOKEN"]) {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [script], {
+      encoding: "utf8",
+      env: {
+        PATH: "",
+        CONVEX_DEPLOYMENT: "anonymous:check",
+        [name]: "prod:example|secret",
+      },
+    });
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.match(stderr, /only runs on a local/);
+  }
+});
+
 test("a pause stops the driver, and resume sends only what is left", async (t) => {
   const options = workspace(t, many(250));
   await prepare(options);
@@ -501,21 +542,44 @@ test("a pause stops the driver, and resume sends only what is left", async (t) =
 
 test("production is only used when it is asked for, and written only when confirmed", () => {
   const dev = { CONVEX_DEPLOYMENT: "dev:example" };
+  const PRODUCTION = "production of dev:example";
   assert.equal(chooseTarget({ writes: true }, dev), "dev:example");
-  assert.equal(chooseTarget({ prod: true }, dev), "production");
+  assert.equal(chooseTarget({ prod: true }, dev), PRODUCTION);
   assert.throws(
     () => chooseTarget({ prod: true, writes: true }, dev),
     /--confirm-production/,
   );
   assert.equal(
     chooseTarget({ prod: true, writes: true, confirmed: true }, dev),
-    "production",
+    PRODUCTION,
   );
   for (const env of [
     { CONVEX_DEPLOY_KEY: "prod:example|secret" },
     { CONVEX_DEPLOYMENT: "prod:example" },
+    { ...dev, CONVEX_DEPLOYMENT_TOKEN: "prod:example|secret" },
+    { ...dev, CONVEX_DEPLOY_KEY: "example|secret" },
+    { ...dev, CONVEX_DEPLOY_KEY: "secret" },
   ])
-    assert.throws(() => chooseTarget({}, env), /--prod/);
+    assert.throws(
+      () => chooseTarget({}, env),
+      ({ message }) => /--prod/.test(message) && !/secret/.test(message),
+    );
+  assert.equal(
+    chooseTarget({ prod: true }, { CONVEX_DEPLOY_KEY: "secret" }),
+    "production of a deploy key",
+  );
+  assert.throws(
+    () => chooseTarget({ prod: true }, { CONVEX_DEPLOY_KEY: "dev:one|secret" }),
+    /not for production/,
+  );
+  assert.throws(
+    () => chooseTarget({}, { CONVEX_SELF_HOSTED_URL: "https://one.example" }),
+    /self-hosted/,
+  );
+  assert.notEqual(
+    chooseTarget({ prod: true }, { CONVEX_DEPLOYMENT: "dev:other" }),
+    PRODUCTION,
+  );
   assert.equal(
     chooseTarget({}, { CONVEX_DEPLOY_KEY: "dev:example|secret" }),
     "dev:example",

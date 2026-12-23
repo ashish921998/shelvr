@@ -11,7 +11,12 @@ import { registerHooks } from "node:module";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { isMainModule } from "./main-module.mjs";
-import { chooseTarget, convexCall, drive } from "./place-import-run.mjs";
+import {
+  chooseTarget,
+  convexCall,
+  drive,
+  WHOLE_CATALOG,
+} from "./place-import-run.mjs";
 
 const MAX_BATCH_BYTES = 100_000;
 const MAX_ARGUMENT_BYTES = 120_000;
@@ -442,8 +447,8 @@ const COMMANDS = {
   audit: {
     args: [0],
     run: async (_, { call }) => ({
-      imports: await call("placeImports:audit", {}),
-      references: await call("placeRefs:audit", {}),
+      imports: await call("placeImports:audit", WHOLE_CATALOG),
+      references: await call("placeRefs:audit", WHOLE_CATALOG),
     }),
     exit: ({ imports, references }) =>
       imports.readiness.ready && references.readiness.ready ? 0 : EXIT.failed,

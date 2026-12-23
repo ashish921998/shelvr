@@ -206,12 +206,12 @@ export const pause = internalMutation({
 });
 
 export const fail = internalMutation({
-  args: { ...runArgs, batch: v.number() },
+  args: { ...runArgs, batch: v.number(), record: v.number() },
   returns: progressValidator,
-  handler: async (ctx, { runId, batch }) => {
+  handler: async (ctx, { runId, batch, record }) => {
     const run = await getRun(ctx, runId);
-    if (run.state !== "running" || batch !== run.nextBatch)
-      return progressOf(run);
+    const current = batch === run.nextBatch && record === run.nextRecord;
+    if (run.state !== "running" || !current) return progressOf(run);
     logEvent("warn", "place_import_failed", { runId, batch });
     const failure = { batch, at: Date.now() };
     return progressOf(await moveRun(ctx, run, "fail", { failure }));
