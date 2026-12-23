@@ -327,7 +327,8 @@ provider decision in the architecture is settled.
   before the pilot. The Foursquare adapter still has only synthetic rows. Real transaction times, search
   ranking and concurrent transactions were not observed.
 - **Deploy.** A normal merge. The deploy waits while the new indexes are built. Production held four places
-  when it was last read, so that is short. The two tables start empty, and nothing calls the new functions.
+  when it was last read, so that is short. Not staging them is an accepted
+  exception in the design. The two tables start empty, and nothing calls the new functions.
 - **Rollback.** Revert the code. If any import ran, first `cancel` open runs, and keep the two tables, the
   indexes and `placeProviderRefs.newestRelease` declared. The design says what to do with a
   `placeDetails` value that expires.

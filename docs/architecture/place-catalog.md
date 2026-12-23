@@ -674,6 +674,9 @@ Notes on the schema:
   `searchCatalog` then reads `search_folded_name_by_city` the way it read `search_folded_name`:
   by `status`, with no `cityId` argument. `search_name` still covers rows with no `searchName`.
   `search_folded_name`, the older geographic and provider indexes, and `cities.by_slug` stay.
+  Exception, accepted for Phase 3B.2: `by_search_name_and_lat` and `by_search_name_and_apple_id` are
+  not staged. The table held a handful of venues, so the deploy hardly waits, and the importer cannot
+  run without them. An index added after an import has filled the table starts `staged` again.
 
 ## Data dictionary
 
@@ -2357,6 +2360,10 @@ shared or production deployment. No public function, client or schedule changed.
 preview runs that same function on `shadowWrites`, a layer that keeps every write in memory and lets
 later reads see it. So preview and import cannot disagree about a rule, and records of one file see
 each other, in one batch or several. A property test compares their counts for random sequences.
+
+The shared write path stamps its rows with `Date.now()`, so the preview reads the clock inside a query,
+which the Convex guidelines advise against. This is accepted: no count or decision reads those stamps,
+nothing subscribes to the query, and its `now` argument already changes on every call.
 
 **Which venue a record is**, in order:
 
