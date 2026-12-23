@@ -929,6 +929,25 @@ describe("reviews of records that left the source", () => {
     expect(await openReasons(t)).toEqual(["ambiguous_match"]);
   });
 
+  it("stay in an area that a newer import covered", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const blocker = { ...north(200), foursquareRef: FOURSQUARE_ID };
+    await catalogVenue(t, "Cafe", { searchName: "cafe", ...north(200) });
+    await importAll(t, [cafe("a")], { release: RELEASES.older });
+    await importAll(t, [bar, cafe("bad", { ...blocker, name: " " })]);
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+    const run = await importAll(t, [named("c", "Outside", { lng: 5 })], {
+      release: RELEASES.middle,
+      coverage: { ...AREA, east: 10 },
+    });
+    expect(run).toMatchObject({
+      dismissedReviews: 0,
+      counts: { venues: { outdated: 0 } },
+    });
+    expect(await openReasons(t)).toContain("ambiguous_match");
+  });
+
   it("stay when another provider repeats the place they dispute", async () => {
     const t = newConvexTest();
     await seedLisbon(t);

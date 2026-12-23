@@ -2415,7 +2415,7 @@ each other, in one batch or several. A property test compares their counts for r
 is sent, dated by the newest release that sent it. A record that resolves closes its own reviews, except
 a `value_conflict`. A provider never closes, dates or rewrites a review that another provider opened. An
 `unknown_city` review stays open until the venue really holds a `cityId`. After an import read its whole coverage with no invalid or outdated record, `finish` dismisses
-the open reviews of that provider, inside that coverage, that are dated before that release: the record
+the open reviews of that provider, inside that coverage, that are dated before that release and lie outside every newer completed import: the record
 has left the source. Nothing else is removed when a record disappears, neither the venue nor its
 reference.
 
@@ -2476,7 +2476,9 @@ unknown until the local check and the pilot.
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
 **Rollback.** Revert the code and keep the schema: `placeDetails`, `placeImportRuns` and
-`by_search_name_and_lat` must stay declared once a row uses them. Cancel open runs first.
+`by_search_name_and_lat` must stay declared once a row uses them. Cancel open runs first. Older code
+does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
+`fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 
 **Before Phase 3B.3:** the local check above on a real backend; the answer on contact fields; the pilot's
 cities seeded; and the release time backfill where it applies.
@@ -2921,7 +2923,7 @@ deployment is refused.
 **When something fails.**
 
 - A batch that fails three times stops the run as `failed` with its number. The failed call wrote
-  nothing. Fix the cause and `resume`. If the batch was written and only its answer was lost, the tool
+  nothing, and earlier calls for the same batch stay, because the checkpoint counts them. Fix the cause and `resume`. If the batch was written and only its answer was lost, the tool
   goes on instead.
 - If the tool or the machine dies, the run stays `running`. `resume` it: a batch that was already
   written is recognized and not written twice.

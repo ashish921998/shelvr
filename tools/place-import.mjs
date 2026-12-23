@@ -284,15 +284,26 @@ async function previewBatch({ provider, release, places }, carried, run) {
   return parts;
 }
 
+function checkBatch({ provider, release, places }, manifest, refs) {
+  if (provider !== manifest.provider || release !== manifest.release)
+    throw new Error("Batch names another provider or release");
+  for (const { ref } of places) {
+    if (refs.has(ref)) throw new Error("An id appears twice");
+    refs.add(ref);
+  }
+}
+
 export async function preview(directory, run) {
   const manifest = readJson(directory, "manifest.json");
   const carried = new CarriedRows();
+  const refs = new Set();
   const digests = [];
   const parts = [];
   let failedBatch;
   for await (const batch of batchesOf(directory)) {
     try {
       if (digests.length === manifest.batches) throw new Error("Extra batch");
+      checkBatch(batch, manifest, refs);
       parts.push(...(await previewBatch(batch, carried, run)));
       digests.push(await batchDigest(batch.places));
     } catch {

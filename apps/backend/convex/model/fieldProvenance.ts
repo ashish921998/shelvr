@@ -210,6 +210,15 @@ export function groupKeys(
     : [];
 }
 
+function observedKeys(
+  observation: FieldObservation,
+  stored: Values,
+): readonly string[] | null {
+  const { field } = observation;
+  const accepted = acceptedValues(observation, fieldsFor(field) ?? []);
+  return groupKeys(field, accepted, stored);
+}
+
 export function expirationPlan(
   field: string,
   group: readonly string[] | null = fieldsFor(field),
@@ -233,7 +242,7 @@ export function decide(
   pendingConflict: boolean,
   expiredObservedAt?: number,
 ): DecideResult {
-  const group = groupKeys(observation.field, observation.values, stored);
+  const group = observedKeys(observation, stored);
   if (group === null) return { kind: "refuse", reason: "unknown_field" };
   if (observation.authority?.state === "retired")
     return { kind: "refuse", reason: "retired_reference" };
@@ -357,7 +366,7 @@ function coversStored(
   observation: FieldObservation,
   stored: Record<string, FieldValue | undefined>,
 ): boolean {
-  const group = groupKeys(observation.field, observation.values, stored) ?? [];
+  const group = observedKeys(observation, stored) ?? [];
   if (group.length === 0) return suppliedSummary(observation) !== undefined;
   const proposal = acceptedValues(observation, group);
   return group.every(
@@ -372,7 +381,7 @@ export function nextExpiry(
 ): { expiresAt?: number; expiringKeys?: string[] } {
   const plan = expirationPlan(
     observation.field,
-    groupKeys(observation.field, observation.values, stored),
+    observedKeys(observation, stored),
   );
   const before = existing?.expiresAt;
   const sameSource = existing?.source === observation.source;
@@ -431,7 +440,7 @@ export function confirmedExpiry(
     observation.observedAt < existing.observedAt
   )
     return null;
-  const group = groupKeys(observation.field, observation.values, stored) ?? [];
+  const group = observedKeys(observation, stored) ?? [];
   const values = Object.fromEntries(
     Object.entries(acceptedValues(observation, group)).filter(([key, value]) =>
       sameValue(stored[key], value),

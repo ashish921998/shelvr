@@ -1,5 +1,5 @@
 import type { FunctionArgs } from "convex/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { attach } from "./placeImportPreview.test.helpers";
@@ -119,14 +119,31 @@ describe("structured place details", () => {
     expect(await details(t, placeId)).toMatchObject([{ hours }]);
   });
 
+  it("keeps a summary when the next value says nothing", async () => {
+    const { t, say } = await venue();
+    await say("official", 10, [{ field: "contact", summary: "Kept" }]);
+    await say("official", 11, [{ field: "contact", website: "unknown" }]);
+    await say("official", 12, [{ field: "contact", website: null }]);
+    const rows = await t.run((ctx) =>
+      ctx.db.query("placeFieldSources").collect(),
+    );
+    expect(rows.map(({ summary }) => summary)).toEqual(["Kept"]);
+  });
+
   it("clears only the group that expired", async () => {
     const { t, placeId, say } = await venue();
-    await say("official", 10, [{ field: "hours", hours }], { expiresAt: 100 });
+    const expiresAt = Date.now() + 60_000;
+    expect(
+      await say("official", 10, [{ field: "hours", hours }], { expiresAt }),
+    ).toEqual(["apply"]);
     await say("official", 10, [{ field: "attributes", dietary: ["vegan"] }]);
+    expect(await details(t, placeId)).toMatchObject([{ hours }]);
+    vi.useFakeTimers({ toFake: ["Date"], now: expiresAt + 1 });
     await t.mutation(internal.placeProvenance.expireDue, {
-      now: 101,
+      now: expiresAt + 1,
       cursor: null,
     });
+    vi.useRealTimers();
     const [row] = await details(t, placeId);
     expect(row).toMatchObject({ dietary: ["vegan"] });
     expect(row).not.toHaveProperty("hours");

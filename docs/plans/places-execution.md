@@ -329,7 +329,8 @@ provider decision in the architecture is settled.
 - **Deploy.** A normal merge. The deploy waits while the new index is built. Production held four places
   when it was last read, so that is short. The two tables start empty, and nothing calls the new functions.
 - **Rollback.** Revert the code. If any import ran, first `cancel` open runs, and keep the two tables, the
-  index and `placeProviderRefs.newestRelease` declared.
+  index and `placeProviderRefs.newestRelease` declared. The design says what to do with a
+  `placeDetails` value that expires.
 - **Open decisions.**
   1. Which contact fields of Overture and Foursquare we may keep, and how to leave out personal ones. The
      importer drops all of them until this is answered.

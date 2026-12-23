@@ -1,7 +1,7 @@
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { covers, type DatasetHeader } from "./openDataset";
+import { type Coverage, covers, type DatasetHeader } from "./openDataset";
 
 type Run = Doc<"placeImportRuns">;
 
@@ -119,12 +119,21 @@ export async function moveRun(
   return await patchRun(ctx, run, { ...fields, state: to });
 }
 
-export const hasLeftSource = (review: Doc<"placeMatchReviews">, run: Run) =>
-  (review.provider === run.provider || review.provider === "foursquare") &&
-  review.proposedSource === run.provider &&
-  review.ref !== undefined &&
-  review.reason !== "value_conflict" &&
-  (review.proposedObservedAt ?? Infinity) < run.observedAt &&
-  review.lat !== undefined &&
-  review.lng !== undefined &&
-  covers(run.coverage, { lat: review.lat, lng: review.lng });
+export function hasLeftSource(
+  review: Doc<"placeMatchReviews">,
+  run: Run,
+  newer: readonly Coverage[],
+): boolean {
+  const { lat, lng, provider, proposedSource, proposedObservedAt } = review;
+  if (lat === undefined || lng === undefined) return false;
+  const point = { lat, lng };
+  return (
+    (provider === run.provider || provider === "foursquare") &&
+    proposedSource === run.provider &&
+    review.ref !== undefined &&
+    review.reason !== "value_conflict" &&
+    (proposedObservedAt ?? Infinity) < run.observedAt &&
+    covers(run.coverage, point) &&
+    !newer.some((area) => covers(area, point))
+  );
+}

@@ -6,7 +6,11 @@ import {
   internalQuery,
   type MutationCtx,
 } from "./_generated/server";
-import { importContext, importPlaces } from "./model/catalogImport";
+import {
+  importContext,
+  newerCoverages,
+  importPlaces,
+} from "./model/catalogImport";
 import {
   countPage,
   countsValidatorOf,
@@ -189,7 +193,8 @@ async function dismissReviews(
     .query("placeMatchReviews")
     .withIndex("by_status_and_created_at", (q) => q.eq("status", "open"))
     .paginate(paging(run.reviewCursor ?? null, REVIEW_PAGE));
-  const left = page.filter((review) => hasLeftSource(review, run));
+  const newer = await newerCoverages(ctx, run);
+  const left = page.filter((review) => hasLeftSource(review, run, newer));
   for (const { _id } of left)
     await ctx.db.patch(_id, { status: "dismissed", resolvedAt: Date.now() });
   return {

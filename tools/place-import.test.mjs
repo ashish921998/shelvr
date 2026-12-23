@@ -460,6 +460,24 @@ test("preview is not ready when the data no longer matches its checksum", async 
   assert.deepEqual(report.readiness.blocking, ["dataset.altered"]);
 });
 
+test("preview stops at a batch of another release and at a repeated id", async (t) => {
+  const options = workspace(t, many(2));
+  await prepare(options);
+  const file = join(options.output, "batches.jsonl");
+  const original = readFileSync(file, "utf8");
+  for (const [from, to] of [
+    [RELEASE, "2026-10-21.0"],
+    ["id-1", "id-0"],
+  ]) {
+    writeFileSync(file, original.replace(from, to));
+    const report = await preview(options.output, () =>
+      assert.fail("Nothing to ask"),
+    );
+    assert.equal(report.failedBatch, 1);
+    assert.equal(report.readiness.ready, false);
+  }
+});
+
 test("start needs a ready preview of the same data on the same deployment", async (t) => {
   const options = workspace(t, many(2));
   await prepare(options);
