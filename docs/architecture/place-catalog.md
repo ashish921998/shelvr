@@ -2970,11 +2970,11 @@ cd apps/backend && export CONVEX_AGENT_MODE=anonymous
 ```
 
 ```sh
-npx convex init && npx convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
+pnpm exec convex init && pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
 ```
 
 ```sh
-npx convex dev --once
+pnpm exec convex dev --once
 ```
 
 ```sh
