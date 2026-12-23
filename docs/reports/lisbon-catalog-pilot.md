@@ -637,7 +637,7 @@ Then:
   preview in a way the four live venues do not explain. After the import, stop if its counts differ from the production
   preview. Leave `cost` out of both comparisons: it is an estimate, and an import does not report it.
   On the December data, a simulated preview with stand-ins for the four venues gave 2 fewer created venues and
-  references, and 2 more ambiguous matches and opened reviews. Nothing else in `counts` changed.
+  references, and 2 more ambiguous matches (also counted in `needsReview`) and opened reviews. Nothing else in `counts` changed.
 - Run both audits and one repeat preview, which should project no writes. Search the app for ten
   known places that the local import holds. All ten should appear.
 - Hide the second Memmo Alfama and the repeated landmarks, then settle the reviews that name no Apple venue.
