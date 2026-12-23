@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -39,6 +40,12 @@ function setup(t) {
     join(scratch, "pnpm"),
     `#!/bin/sh
 echo "$*" >>"${log}"
+if [ -n "$FAKE_OVERLAP" ]; then
+  case "$*" in
+    *eslint*) touch "${scratch}/linting" ;;
+    *tsc*) for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "${scratch}/linting" ] && exit 0; sleep 0.3; done; exit 1 ;;
+  esac
+fi
 if [ -n "$FAKE_TIMEOUT" ]; then
   case "$*" in *"$FAKE_TIMEOUT"*) exit 124 ;; esac
 fi
@@ -66,6 +73,7 @@ exit 0
     fail = "",
     timeout = "",
     transcript,
+    overlap = "",
   } = {}) => {
     const result = spawnSync("bash", [HOOK], {
       input: JSON.stringify({
@@ -81,6 +89,7 @@ exit 0
         XDG_CACHE_HOME: join(scratch, "cache"),
         FAKE_FAIL: fail,
         FAKE_TIMEOUT: timeout,
+        FAKE_OVERLAP: overlap,
       },
     });
     return result;
@@ -325,7 +334,7 @@ const result = (seconds, id = "x") => ({
   timestamp: at(seconds),
   message: { content: [{ type: "tool_result", tool_use_id: id }] },
 });
-const NOW = 1_800_000_000;
+const NOW = 1_750_000_000;
 function edit(repo, file, seconds, text = "export const a = 2;\n") {
   writeFileSync(join(repo.dir, file), text);
   utimesSync(join(repo.dir, file), seconds, seconds);
@@ -443,4 +452,102 @@ hookTest("an Android kit change runs only the kit tests", (t) => {
   chmodSync(join(repo.dir, "apps/android/gradlew"), 0o755);
   assert.equal(stop().status, 2);
   assert.deepEqual(calls(), ["gradlew -p apps/android :kit:test --quiet"]);
+});
+
+hookTest("a named file saved after the command ended is not checked", (t) => {
+  const { repo, stop, transcript } = setup(t);
+  edit(repo, A, NOW + 60);
+  const path = transcript([
+    use("Bash", { command: `cat ${A}` }, NOW),
+    result(NOW + 1),
+  ]);
+  assert.equal(stop({ fail: "tsc", transcript: path }).status, 0);
+});
+
+hookTest("a file reformatted by this session's commit is checked", (t) => {
+  const { repo, stop, transcript } = setup(t);
+  edit(repo, A, NOW + 60);
+  const path = transcript([
+    use("Bash", { command: `cat > ${A}` }, NOW, "write"),
+    result(NOW + 1, "write"),
+    use("Bash", { command: "git commit -am change" }, NOW + 58, "commit"),
+    result(NOW + 62, "commit"),
+  ]);
+  assert.equal(stop({ fail: "tsc", transcript: path }).status, 2);
+});
+
+hookTest("a file written by a background command is checked", (t) => {
+  const { repo, stop, transcript } = setup(t);
+  edit(repo, A, NOW + 60);
+  const path = transcript([
+    use("Bash", { command: `gen > ${A}`, run_in_background: true }, NOW),
+    result(NOW + 1),
+  ]);
+  assert.equal(stop({ fail: "tsc", transcript: path }).status, 2);
+});
+
+hookTest("a file moved into an app keeps its old mtime but is checked", (t) => {
+  const { repo, stop, transcript } = setup(t);
+  edit(repo, "draft.ts", NOW);
+  const started = Date.now() / 1000 - 1;
+  renameSync(
+    join(repo.dir, "draft.ts"),
+    join(repo.dir, "apps/web/src/lib/draft.ts"),
+  );
+  const path = transcript([
+    use("Bash", { command: "mv draft.ts apps/web/src/lib/" }, started),
+    result(started + 3),
+  ]);
+  assert.equal(stop({ fail: "eslint", transcript: path }).status, 2);
+});
+
+hookTest("another session's deletion of a same-named file is ignored", (t) => {
+  const { repo, stop, transcript } = setup(t);
+  rmSync(join(repo.dir, A));
+  const path = transcript([
+    use("Bash", { command: "rm apps/web/src/other/a.ts" }, NOW, "rm"),
+    use("Bash", { command: `cat ${A}` }, NOW, "cat"),
+  ]);
+  assert.equal(stop({ fail: "tsc", transcript: path }).status, 0);
+});
+
+hookTest(
+  "with another session's files present, an unchanged failure is sent back once",
+  (t) => {
+    const { repo, stop, transcript } = setup(t);
+    edit(repo, A, NOW);
+    edit(repo, "apps/web/src/lib/theirs.ts", NOW);
+    const path = transcript([
+      use("Edit", { file_path: join(repo.dir, A) }, NOW),
+    ]);
+    const args = { fail: "tsc", transcript: path };
+    assert.equal(stop(args).status, 2);
+    assert.equal(stop({ ...args, active: true }).status, 0);
+    edit(repo, A, NOW, "export const a = 3;\n");
+    assert.equal(stop(args).status, 2);
+  },
+);
+
+hookTest("an app's checks run at the same time", (t) => {
+  const { repo, stop } = setup(t);
+  edit(repo, A, NOW);
+  assert.equal(stop({ overlap: "1" }).status, 0);
+});
+
+hookTest("each app check may take 90 s and each kit check 150 s", (t) => {
+  const { repo, stop, log, calls } = setup(t);
+  writeFileSync(
+    join(dirname(log), "timeout"),
+    `#!/bin/sh\necho "limit $1" >>"${log}"\n`,
+  );
+  chmodSync(join(dirname(log), "timeout"), 0o755);
+  edit(repo, A, NOW);
+  repo.commit("kit", { "apps/ios/ShelvrKit/Sources/A.swift": "let a = 1\n" });
+  assert.equal(stop().status, 0);
+  assert.deepEqual(calls().sort(), [
+    "limit 150",
+    "limit 90",
+    "limit 90",
+    "limit 90",
+  ]);
 });

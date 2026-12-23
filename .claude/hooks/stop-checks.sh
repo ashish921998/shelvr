@@ -36,21 +36,25 @@ done < <({
 
 # Sessions can share a checkout, and git cannot say which one changed a file. The transcript can.
 own_indexes() {
-  local mtimes
-  mtimes=$(perl -e 'print "[", join(",", map { (stat $_)[9] // 0 } @ARGV), "]"' -- "${changed[@]}") || return 1
+  local times
+  times=$(perl -e 'print "[", join(",", map { my @s = stat $_; @s ? "[$s[9],$s[10]]" : "[]" } @ARGV), "]"' -- "${changed[@]}") || return 1
   {
     cat "$transcript"
     find "${transcript%.jsonl}/subagents" -name '*.jsonl' -exec cat {} + 2>/dev/null || true
   } | { grep -E '"type":"tool_(use|result)"' || true; } |
-    jq -nRr --arg root "$root" --arg dir "${CLAUDE_PROJECT_DIR:-$root}" --argjson mtimes "$mtimes" '
+    jq -nRr --arg root "$root" --arg dir "${CLAUDE_PROJECT_DIR:-$root}" --argjson times "$times" '
       def seconds: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
       reduce (inputs | fromjson? | .timestamp as $at | .message.content | arrays[] | objects | . + {at: $at}) as $e
         ({edited: {}, runs: {}};
           if $e.type == "tool_use" and ($e.name | IN("Edit", "Write", "MultiEdit", "NotebookEdit")) then
             .edited[$e.input.file_path // $e.input.notebook_path // ""] = true
           elif $e.type == "tool_use" and $e.name == "Bash" and $e.at then
-            .runs[$e.id] = {from: ($e.at | seconds), command: ($e.input.command // "")}
-          elif $e.type == "tool_result" and $e.at and .runs[$e.tool_use_id] then
+            .runs[$e.id] = {
+              from: ($e.at | seconds),
+              command: ($e.input.command // ""),
+              background: ($e.input.run_in_background == true)
+            }
+          elif $e.type == "tool_result" and $e.at and .runs[$e.tool_use_id].background == false then
             .runs[$e.tool_use_id].to = ($e.at | seconds) + 1
           else . end)
       | .edited as $edited
@@ -59,12 +63,17 @@ own_indexes() {
       | to_entries[]
       | .key as $i
       | .value as $file
-      | $mtimes[$i] as $written
+      | ($file | split("/")) as $parts
+      | [$runs[] | select(.command | contains($parts[-1]))] as $naming
       | select(
           $edited[$root + "/" + $file] or $edited[$dir + "/" + $file]
-          or any($runs[];
-              (.command | contains($file | split("/") | last))
-              and ($written == 0 or (.from <= $written and $written <= (.to // now)))))
+          or if $times[$i] == [] then
+              any($naming[].command; contains($parts[-2:] | join("/")) and test("\\b(rm|mv|unlink|trash)\\b"))
+            else
+              ($naming | length > 0)
+              and any(($naming + [$runs[] | select(.command | test("git commit|prettier|format|--fix|--write"))])[];
+                . as $run | any($times[$i][]; $run.from <= . and . <= ($run.to // now)))
+            end)
       | $i' --args "${changed[@]}"
 }
 others=()
@@ -108,6 +117,11 @@ fingerprint=$(
   } | git hash-object --stdin
 ) || exit 0
 [ "$fingerprint" = "$(cat "$state/settled" 2>/dev/null)" ] && exit 0
+if [ ${#others[@]} -gt 0 ] && [ "$fingerprint" = "$(cat "$state/failed" 2>/dev/null)" ]; then
+  echo "stop-checks: still failing with no change from this session; letting Claude stop." >&2
+  echo "$fingerprint" >"$state/settled"
+  exit 0
+fi
 
 if [ "$bounces" -ge "$max_bounces" ]; then
   echo "stop-checks: still failing after $max_bounces fix attempts; letting Claude stop." >&2
@@ -134,7 +148,7 @@ collect() {
   [ ${#checks[@]} -gt 0 ] || return 0
   wait
   for n in "${!checks[@]}"; do
-    status=$(cat "$logs/$n.status")
+    status=$(cat "$logs/$n.status" 2>/dev/null || echo 124)
     if [ "$status" -eq 124 ]; then
       timed_out=true
     elif [ "$status" -ne 0 ]; then
