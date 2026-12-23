@@ -451,6 +451,17 @@ describe("matching a record to a venue", () => {
     expect(run.counts.venues).toMatchObject({ matched: 1, conflict: 1 });
   });
 
+  it("previews a newer release of far records that share a source record", async () => {
+    const t = newConvexTest();
+    const records = [
+      cafe("a", { foursquareRef: FOURSQUARE_ID }),
+      cafe("b", { foursquareRef: FOURSQUARE_ID, ...north(500) }),
+    ];
+    await importChecked(t, records, { release: RELEASES.middle, size: 1 });
+    const run = await importChecked(t, records, { size: 1 });
+    expect(run.counts.venues).toMatchObject({ existing: 1, needsReview: 1 });
+  });
+
   it("previews a chain with one branch in each batch inside one argument", async () => {
     const t = newConvexTest();
     await seedLisbon(t);
@@ -633,6 +644,16 @@ describe("cities", () => {
     await t.run((ctx) => ctx.db.patch(_id, { status: "live" }));
     await importChecked(t, [cafe("a")]);
     expect(await openReasons(t)).toEqual(["unknown_city"]);
+  });
+
+  it("takes the city text of the release that first resolves its city", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a", { locality: "Belem" })], {
+      release: RELEASES.middle,
+    });
+    const cityId = await seedLisbon(t);
+    await importChecked(t, [cafe("a")]);
+    expect(await venues(t)).toMatchObject([{ city: "Lisboa", cityId }]);
   });
 
   it("does not respell the city of a venue without a new city", async () => {

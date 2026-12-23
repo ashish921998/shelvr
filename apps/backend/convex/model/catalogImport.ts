@@ -377,10 +377,7 @@ function addressOf(
   { cityId }: MatchRecord,
   created: boolean,
 ): NonNullable<GroupInput["values"]> {
-  const moved =
-    cityId !== undefined &&
-    venue.cityId !== undefined &&
-    venue.cityId !== cityId;
+  const moved = cityId !== undefined && venue.cityId !== cityId;
   return {
     ...(cityId === undefined ? {} : { cityId }),
     ...(locality !== undefined && (created || moved) ? { city: locality } : {}),

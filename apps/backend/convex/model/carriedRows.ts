@@ -5,6 +5,7 @@ import type { ShadowRow } from "./shadowWrites";
 
 const MATCHED_FIELDS = [
   "_id",
+  "name",
   "searchName",
   "lat",
   "lng",
