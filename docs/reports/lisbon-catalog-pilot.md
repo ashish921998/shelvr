@@ -259,8 +259,8 @@ documents written, so that estimate is about 16% high.
 | `placeDetails`, users, saves, save links      | 0                                               |
 | Database file                                 | 3.06 MB before, 41.08 MB after                  |
 
-The audits were also ready in the middle of a killed import, in the middle of finalization, after the older
-release and after the refresh. @@CITYAUDIT@@
+The audits were also ready after a killed import, during an interrupted cleanup, after the older release and after
+the refresh. @@CITYAUDIT@@
 
 ## 8. Duplicate analysis
 
@@ -330,16 +330,51 @@ Real December data on a separate database, unless noted. The process was killed 
 | `start` again with the same data           | Continued the same run to the end: 3,116 venues                      |
 | Compared with the uninterrupted import     | Identical: venues, references, facts, reviews                        |
 
-@@RECROWS@@
-| Kill during finalization, first page of reviews closed | Run stays `finalizing`. `cancel`, `pause` and a new import are refused. Audits ready |
-| `finish` afterwards | Completed. It closed exactly the 11 reviews whose record had left the source, of 515 open. None were lost |
+| `cancel` after 6 batches of a repeat import | Tool exits with 3. Catalog unchanged, no review closed. Resuming it is refused |
+| `pause` after 11 batches of a repeat import | Tool exits with 3. `resume` completed it. Catalog unchanged |
+| Kill during cleanup, then the audits | Run stays `finalizing`. Both audits ready, one open run counted |
+| `cancel`, `pause` or another dataset in that state | All refused |
+| Kill after the first page of old reviews was closed | 2 closed so far. `start` with the same data continued it and closed exactly the 11 whose record had left the source, of 515 open. None were lost |
 
-The finalization test used a real strip of the central box in both releases, on a backend with no city
+The cleanup tests used a real strip of the central box in both releases, on a backend with no city
 seeded. That opens a review for nearly every venue, which is what makes the cleanup longer than one page.
 
 ## 12. Release freshness verification
 
-@@FRESH@@
+Every release here is real. No synthetic or relabelled release was used.
+
+**An older release after a newer one.** November was imported over the finished December catalog.
+
+| Check                                 | Result                                                   |
+| ------------------------------------- | -------------------------------------------------------- |
+| Usable November records               | 5,140. All 5,140 were refused as `outdated`              |
+| Venues, references, facts and reviews | Identical before and after, including ids and timestamps |
+| Reviews closed                        | 0                                                        |
+| Preview equals import; audits         | Yes; ready                                               |
+
+**A normal monthly refresh.** On another database November was imported first, 2,823 venues, then December.
+
+| Result of the December refresh                     | Venues |
+| -------------------------------------------------- | -----: |
+| Known by id and kept their Shelvr id               |  2,757 |
+| – of these, at least one fact changed              |    385 |
+| Created                                            |    418 |
+| Sent to review: ambiguous 22, provider conflict 13 |     35 |
+| Total afterwards                                   |  3,241 |
+| Lost                                               |      0 |
+
+A refreshed catalog is not the same as a fresh one, which has 3,116 venues:
+
+- **148 venues exist only in the refreshed one.** 53 have left the source, 67 are now rated below 0.8, 10
+  have a December category we do not import, and 18 went to review in the fresh import. Nothing removes or marks these. That is the
+  documented rule, and over a year it will add up.
+- **23 venues exist only in the fresh one.** In the refresh they went to review, because the venue they resemble was already there.
+- Of the 3,093 in both, 3,063 hold the same facts, aliases aside. The other 30 mostly keep a value that December left out. Two
+  keep November's wrong region `PT-18`. Two moved more than 300 m and wait for a person, as designed.
+- A repeat preview after the refresh projected 16 writes and 2 new venues, not zero. Both records had been held
+  back by a venue that was renamed later in the same file. The runbook describes this.
+
+@@LOCK@@
 
 **What changed between the two real releases, central box**
 
