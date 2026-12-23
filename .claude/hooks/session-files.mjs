@@ -1,12 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 
 import { isMainModule } from "../../tools/main-module.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-const REWRITES = /git commit|prettier|format|--fix|--write|\b(mv|cp|rsync)\b/;
+const REWRITES = /git commit|prettier|format|--fix|--write/;
+const COPIES = /\b(mv|cp|rsync)\b/;
 const REMOVES = /\b(rm|mv|unlink|trash)\b/;
+const FINISHED = /<tool-use-id>([^<]+)<.*<status>/;
+const FROM_ROOT = /^(\.{0,2}\/.*)?apps\//;
 const APP_FOLDER = /^(apps\/(?:ios\/|android\/)?[^/]+)\/(.+)\/[^/]+$/;
 const seconds = (time) => Math.floor(new Date(time) / 1000);
 
@@ -22,9 +25,11 @@ export async function readActivity(lines) {
   const edited = new Set();
   const runs = new Map();
   for await (const line of lines) {
-    if (!line.includes('"type":"tool_')) continue;
+    const finished = line.match(FINISHED)?.[1];
+    if (!finished && !line.includes('"type":"tool_')) continue;
     const entry = parse(line);
     const at = entry?.timestamp && seconds(entry.timestamp);
+    if (at && runs.has(finished)) runs.get(finished).to = at + 1;
     const content = entry?.message?.content;
     for (const block of Array.isArray(content) ? content : []) {
       const input = block?.input;
@@ -39,7 +44,9 @@ export async function readActivity(lines) {
         });
       } else if (block?.type === "tool_result" && at) {
         const run = runs.get(block.tool_use_id);
-        if (run && !run.background) run.to = at + 1;
+        const inBackground =
+          run?.background || entry.toolUseResult?.backgroundTaskId;
+        if (run && !inBackground) run.to = at + 1;
       }
     }
   }
@@ -51,7 +58,7 @@ function namesFolderOf(file, command) {
   if (!folder || !command.includes(app)) return false;
   const words = command
     .split(/[\s"';&|()]+/)
-    .filter((word) => word.includes(app) || !word.includes("apps/"))
+    .filter((word) => word.includes(app) || !FROM_ROOT.test(word))
     .map((word) => `/${word.replace(/\/(\*.*)?$/, "")}`);
   return folder
     .split("/")
@@ -72,11 +79,31 @@ export function changedBySession({ edited, runs }, file, roots, times) {
   }
   const rewriting = runs.filter(
     ({ command }) =>
-      REWRITES.test(command) &&
-      (naming.length > 0 || namesFolderOf(file, command)),
+      (naming.length > 0 && REWRITES.test(command)) ||
+      ((REWRITES.test(command) || COPIES.test(command)) &&
+        namesFolderOf(file, command)),
   );
   return [...naming, ...rewriting].some(({ from, to }) =>
     times.some((time) => from <= time && time <= to),
+  );
+}
+
+function movedBySession({ runs }, from, to) {
+  if (basename(from) !== basename(to)) return false;
+  const before = from.split("/");
+  const after = to.split("/");
+  while (before.length && before[0] === after[0]) {
+    before.shift();
+    after.shift();
+  }
+  while (before.length && before.at(-1) === after.at(-1)) {
+    before.pop();
+    after.pop();
+  }
+  return runs.some(
+    ({ command }) =>
+      /\bmv\b/.test(command) &&
+      [...before, ...after].every((folder) => command.includes(folder)),
   );
 }
 
@@ -118,17 +145,17 @@ if (isMainModule(import.meta.url)) {
   const own = files.filter((file) =>
     changedBySession(activity, file, roots, fileTimes(file)),
   );
-  const edited = [...activity.edited].filter((path) =>
-    roots.some((folder) => path?.startsWith(`${folder}/`)),
+  const edited = roots.flatMap((folder) =>
+    [...activity.edited]
+      .filter((path) => path?.startsWith(`${folder}/`))
+      .map((path) => relative(folder, path)),
   );
-  const gone = new Set(
-    [...own, ...edited]
-      .filter((path) => !existsSync(path))
-      .map((path) => basename(path)),
-  );
+  const gone = [...own, ...edited].filter((path) => !existsSync(path));
   const old = filesIn(baseline, files);
   const moved = files.filter(
-    (file) => !old.has(file) && gone.has(basename(file)),
+    (file) =>
+      !old.has(file) &&
+      gone.some((path) => movedBySession(activity, path, file)),
   );
   const mine = new Set([...own, ...moved]);
   for (const file of files)

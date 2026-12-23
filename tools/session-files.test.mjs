@@ -86,6 +86,45 @@ const cases = [
     true,
   ],
   [
+    "saved after a background command that named it had finished",
+    [
+      ...bash(write, NOW, NOW + 1, { run_in_background: true }),
+      JSON.stringify({
+        type: "queue-operation",
+        timestamp: new Date((NOW + 30) * 1000).toISOString(),
+        content: `<task-notification>\n<tool-use-id>${write}@${NOW}</tool-use-id>\n<status>completed</status>`,
+      }),
+    ],
+    [NOW + 60],
+    false,
+  ],
+  [
+    "read earlier, then saved while an unrelated file was copied",
+    [
+      ...bash(`cat ${FILE}`, NOW - 60, NOW - 59),
+      ...bash("cp notes.txt backup.txt", NOW, NOW + 9),
+    ],
+    [NOW + 5],
+    false,
+  ],
+  [
+    "written late by a command moved to the background partway",
+    [
+      bash(write, NOW)[0],
+      JSON.stringify({
+        ...JSON.parse(
+          line(NOW + 1, {
+            type: "tool_result",
+            tool_use_id: `${write}@${NOW}`,
+          }),
+        ),
+        toolUseResult: { backgroundTaskId: "b1" },
+      }),
+    ],
+    [NOW + 60],
+    true,
+  ],
+  [
     "moved in, keeping its old modified time",
     bash("mv a.ts apps/web/src/lib/", NOW, NOW + 2),
     [NOW - 9000, NOW + 1],
@@ -194,6 +233,13 @@ const cases = [
     true,
   ],
 ];
+
+test("a folder called apps inside an app still counts when it is reformatted", async () => {
+  const command = "cd apps/web && prettier --write src/apps/admin";
+  const activity = await readActivity(bash(command, NOW, NOW + 9));
+  const file = "apps/web/src/apps/admin/a.ts";
+  assert.equal(changedBySession(activity, file, [ROOT], [NOW + 5]), true);
+});
 
 for (const [name, lines, times, expected] of cases)
   test(`${name}: ${expected ? "this session's" : "not this session's"}`, async () => {

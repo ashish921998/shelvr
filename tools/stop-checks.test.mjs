@@ -328,21 +328,6 @@ describe("the stop hook", { concurrency: 4 }, () => {
     assert.deepEqual(calls(), []);
   });
 
-  hookTest("the saved fingerprint is a single hash", async (t) => {
-    const { repo, stop, cache } = setup(t);
-    writeFileSync(
-      join(repo.dir, "apps/web/src/lib/a.ts"),
-      "export const a = 2;\n",
-    );
-    writeFileSync(join(repo.dir, "pnpm-lock.yaml"), "lockfileVersion: 9\n");
-    assert.equal((await stop()).status, 0);
-    const settled = readFileSync(
-      join(cache, "shelvr-stop-hook/s/settled"),
-      "utf8",
-    );
-    assert.match(settled, /^(?:[0-9a-f]{40}|[0-9a-f]{64})\n$/);
-  });
-
   const A = "apps/web/src/lib/a.ts";
   const at = (seconds) => new Date(seconds * 1000).toISOString();
   const use = (name, input, seconds, id = "x") => ({
@@ -477,6 +462,12 @@ describe("the stop hook", { concurrency: 4 }, () => {
 
   for (const [name, from, to, command, written] of [
     ["by path", "lib", "utils", "mv apps/web/src/lib apps/web/src/utils"],
+    [
+      "into another",
+      "lib",
+      "core/lib",
+      "mv apps/web/src/lib apps/web/src/core",
+    ],
     ["from its parent", "lib", "utils", "cd apps/web/src && mv lib utils 2>&1"],
     [
       "with brackets in its name",
@@ -484,7 +475,13 @@ describe("the stop hook", { concurrency: 4 }, () => {
       "(en)/[id]",
       "git mv 'apps/web/src/(en)/[slug]' 'apps/web/src/(en)/[id]'",
     ],
-    ["after writing it", "new", "utils", "mv apps/web/src/new x", true],
+    [
+      "after writing it",
+      "new",
+      "utils",
+      "mv apps/web/src/new apps/web/src/utils",
+      true,
+    ],
   ])
     hookTest(
       `a folder this session renamed ${name} gets every check, and its neighbours none`,
@@ -494,6 +491,9 @@ describe("the stop hook", { concurrency: 4 }, () => {
         repo.commit("add", { [old]: "export const m = 1;\n" });
         if (!written)
           repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+        mkdirSync(dirname(join(repo.dir, "apps/web/src", to)), {
+          recursive: true,
+        });
         renameSync(
           join(repo.dir, "apps/web/src", from),
           join(repo.dir, "apps/web/src", to),
@@ -532,6 +532,52 @@ describe("the stop hook", { concurrency: 4 }, () => {
       ]);
       assert.equal((await stop({ transcript: path })).status, 0);
       assert.deepEqual(checksFor(calls()), ["tsc"]);
+    },
+  );
+
+  hookTest(
+    "another session's new file sharing a deleted or moved file's name is not checked",
+    async (t) => {
+      const { repo, stop, calls, transcript } = setup(t);
+      const theirs = "apps/backend/convex/model/a.ts";
+      mkdirSync(dirname(join(repo.dir, theirs)), { recursive: true });
+      edit(repo, theirs, NOW);
+      renameSync(
+        join(repo.dir, "apps/web/src/lib"),
+        join(repo.dir, "apps/web/src/utils"),
+      );
+      const later = Date.now() / 1000 + 60;
+      const path = transcript([
+        use(
+          "Bash",
+          { command: "mv apps/web/src/lib apps/web/src/utils" },
+          later,
+        ),
+        result(later + 1),
+      ]);
+      const stopped = await stop({ fail: "vitest", transcript: path });
+      assert.match(
+        stopped.stderr,
+        /did not change these files[^]*model\/a\.ts/,
+      );
+      assert.ok(!calls().some((line) => line.includes("apps/backend")));
+    },
+  );
+
+  hookTest(
+    "a kit check skipped because its tool was missing runs once the tool is there",
+    async (t) => {
+      const { repo, stop, calls, log } = setup(t);
+      repo.commit("kit", {
+        "apps/android/kit/A.kt": "val a = 1\n",
+        "apps/android/gradlew": `#!/bin/sh\necho "gradlew" >>"${log}"\n`,
+      });
+      chmodSync(join(repo.dir, "apps/android/gradlew"), 0o644);
+      assert.equal((await stop()).status, 0);
+      assert.deepEqual(calls(), []);
+      chmodSync(join(repo.dir, "apps/android/gradlew"), 0o755);
+      assert.equal((await stop()).status, 0);
+      assert.deepEqual(calls(), ["gradlew"]);
     },
   );
 

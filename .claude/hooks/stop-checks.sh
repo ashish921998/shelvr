@@ -55,6 +55,8 @@ fi
 
 fingerprint=$(
   {
+    command -v swift
+    [ -x apps/android/gradlew ] && echo gradlew
     present=()
     for f in pnpm-lock.yaml "${changed[@]}"; do
       if [ -f "$f" ]; then
