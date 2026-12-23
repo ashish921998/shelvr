@@ -630,9 +630,10 @@ waits for the Apple §2.3 answer in the design. `places:storeCatalog` can do tha
 Then:
 
 - Take a snapshot export, to inspect and for a disaster only.
-- Seed Lisbon and preview on production. Read every difference from this report before starting.
-- Use the central box, the newest release and one operator. Stop if the preview is not `ready`, if a
-  difference from this report is not explained by the four live venues, or if the import's counts differ from that preview.
+- Use the central box, the newest release and one operator. Import those same batches into an empty local backend first.
+  A newer release has other rows, so compare production with that local run and not with the counts in this report.
+- Seed Lisbon and preview on production. Stop if the preview is not `ready`, or if it differs from the local preview in a
+  way the four live venues do not explain. After the import, stop if its counts differ from the production preview.
 - Run both audits and one repeat preview, which should project no writes. Search for ten known places in the app.
 - Hide the second Memmo Alfama and the repeated landmarks, then settle the reviews that name no Apple venue.
 
@@ -740,7 +741,7 @@ overturemaps download --bbox=-9.155,38.706,-9.125,38.722 -f geojsonseq --type=pl
 node tools/place-import.mjs prepare overture 2026-11-18.0 ~/shelvr-data/lisbon/central-2026-11-18.0.geojsonl ~/shelvr-data/lisbon/prepared-2026-11-18.0 --coverage=-9.155,38.706,-9.125,38.722
 ```
 
-The wider box needs its own file, directory and coverage. Import it into another checkout with an empty backend:
+The wider box needs its own file, directory and coverage:
 
 ```sh
 overturemaps download --bbox=-9.2298,38.6913,-9.0863,38.7968 -f geojsonseq --type=place -r 2026-12-16.0 -o ~/shelvr-data/lisbon/wider-2026-12-16.0.geojsonl
@@ -769,6 +770,33 @@ node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared
 ```sh
 node tools/place-import.mjs audit
 ```
+
+For the older-release check, run November over that finished December catalog. Every usable record should be refused as
+`outdated`:
+
+```sh
+node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared-2026-11-18.0
+```
+
+```sh
+node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-2026-11-18.0
+```
+
+For the monthly refresh, use another checkout with an empty backend and a seeded Lisbon. Run those two November commands
+first, then the December `preview` and `start`.
+
+For the wider box, use one more checkout with an empty backend and a seeded Lisbon:
+
+```sh
+node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared-wider
+```
+
+```sh
+node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-wider
+```
+
+`start` reads the `preview.json` in the directory it is given, so always preview the same directory, on the same backend,
+just before it. To continue a stopped run, give `resume` that same directory.
 
 Repeat `preview` and `start` for the idempotency check. For recovery, kill the tool during `start`, then:
 
