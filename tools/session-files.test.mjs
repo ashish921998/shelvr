@@ -30,6 +30,11 @@ const bash = (command, from, to, input = {}) => {
   ];
 };
 
+const nothing = [
+  line(NOW, null),
+  line(NOW, { type: "tool_use", name: "Edit" }),
+  line(NOW, { type: "tool_use", name: "Bash", input: { command: null } }),
+];
 const write = `cat > ${FILE}`;
 const cases = [
   ["no tools used", [], [NOW], false],
@@ -104,6 +109,7 @@ const cases = [
     undefined,
     false,
   ],
+  ["tool entries with parts missing", nothing, [NOW], false],
   ["a command with no timestamp", bash(write, 0), [NOW], false],
   [
     "a broken transcript line before the edit",

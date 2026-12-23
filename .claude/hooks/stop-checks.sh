@@ -55,9 +55,18 @@ if [ -r "$transcript" ] &&
 fi
 
 fingerprint=$(
-  for f in pnpm-lock.yaml "${changed[@]}"; do
-    printf '%s\0%s\n' "$f" "$(git hash-object -- "$f" 2>/dev/null)"
-  done | git hash-object --stdin
+  {
+    present=()
+    for f in pnpm-lock.yaml "${changed[@]}"; do
+      if [ -f "$f" ]; then
+        present+=("$f")
+        printf 'present %s\0' "$f"
+      else
+        printf 'deleted %s\0' "$f"
+      fi
+    done
+    [ ${#present[@]} -eq 0 ] || git hash-object -- "${present[@]}"
+  } | git hash-object --stdin
 ) || exit 0
 [ "$fingerprint" = "$(cat "$state/settled" 2>/dev/null)" ] && exit 0
 if [ "$bounces" -ge "$max_bounces" ]; then
@@ -66,6 +75,7 @@ if [ "$bounces" -ge "$max_bounces" ]; then
 fi
 
 failures=""
+failed_checks=""
 timed_out=false
 checks=()
 start() {
@@ -86,6 +96,7 @@ collect() {
     if [ "$status" -eq 124 ]; then
       timed_out=true
     elif [ "$status" -ne 0 ]; then
+      failed_checks+="${checks[n]%%:*};"
       failures+=$'\n'"### ${checks[n]}"$'\n'"$(tail -n 60 "$work/$n.log")"$'\n'
     fi
   done
@@ -133,15 +144,16 @@ if [ -z "$failures" ]; then
   exit 0
 fi
 
-if [ ${#others[@]} -gt 0 ] && [ "$fingerprint" = "$(cat "$state/failed" 2>/dev/null)" ]; then
+failure="$fingerprint $failed_checks"
+if [ ${#others[@]} -gt 0 ] && [ "$failure" = "$(cat "$state/failed" 2>/dev/null)" ]; then
   echo "stop-checks: still failing, and this session's files have not changed; letting Claude stop." >&2
   echo "$fingerprint" >"$state/settled"
   exit 0
 fi
 
 bounces=$((bounces + 1))
-echo "$bounces" >"$state/bounces"
-echo "$fingerprint" >"$state/failed"
+echo "$bounces" >"$state/bounces" || exit 0
+echo "$failure" >"$state/failed"
 [ "$bounces" -lt "$max_bounces" ] || echo "$fingerprint" >"$state/settled"
 {
   echo "Checks failed on the files you changed (attempt $bounces of $max_bounces). Fix them before finishing:"

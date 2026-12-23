@@ -1,6 +1,5 @@
 import { createReadStream, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
-import { createInterface } from "node:readline";
 
 import { isMainModule } from "../../tools/main-module.mjs";
 
@@ -26,12 +25,17 @@ export async function readActivity(lines) {
     const at = entry?.timestamp && seconds(entry.timestamp);
     const content = entry?.message?.content;
     for (const block of Array.isArray(content) ? content : []) {
-      if (block.type === "tool_use" && EDIT_TOOLS.has(block.name)) {
-        edited.add(block.input.file_path ?? block.input.notebook_path);
-      } else if (block.type === "tool_use" && block.name === "Bash" && at) {
-        const { command = "", run_in_background: background } = block.input;
-        runs.set(block.id, { command, background, from: at, to: Infinity });
-      } else if (block.type === "tool_result" && at) {
+      const input = block?.input;
+      if (block?.type === "tool_use" && EDIT_TOOLS.has(block.name)) {
+        edited.add(input?.file_path ?? input?.notebook_path);
+      } else if (block?.type === "tool_use" && block.name === "Bash" && at) {
+        runs.set(block.id, {
+          command: input?.command ?? "",
+          background: input?.run_in_background,
+          from: at,
+          to: Infinity,
+        });
+      } else if (block?.type === "tool_result" && at) {
         const run = runs.get(block.tool_use_id);
         if (run && !run.background) run.to = at + 1;
       }
@@ -70,8 +74,15 @@ function subagentTranscripts(transcript) {
 }
 
 async function* transcriptLines(transcript) {
-  for (const path of [transcript, ...subagentTranscripts(transcript)])
-    yield* createInterface({ input: createReadStream(path) });
+  for (const path of [transcript, ...subagentTranscripts(transcript)]) {
+    let rest = "";
+    for await (const chunk of createReadStream(path, "utf8")) {
+      const lines = (rest + chunk).split("\n");
+      rest = lines.pop();
+      yield* lines;
+    }
+    yield rest;
+  }
 }
 
 if (isMainModule(import.meta.url)) {

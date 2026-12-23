@@ -545,4 +545,46 @@ describe("the stop hook", { concurrency: 4 }, () => {
       assert.ok(slowest < settings.hooks.Stop[0].hooks[0].timeout);
     },
   );
+
+  hookTest(
+    "an edit whose text holds a line separator is still checked",
+    async (t) => {
+      const { repo, stop, transcript } = setup(t);
+      edit(repo, A, NOW);
+      const path = transcript([
+        use(
+          "Edit",
+          { file_path: join(repo.dir, A), new_string: "a\u2028b" },
+          NOW,
+        ),
+      ]);
+      assert.equal((await stop({ fail: "tsc", transcript: path })).status, 2);
+    },
+  );
+
+  hookTest(
+    "a fix elsewhere that breaks a different check sends Claude back again",
+    async (t) => {
+      const { repo, stop, transcript } = setup(t);
+      edit(repo, A, NOW);
+      edit(repo, "apps/web/src/lib/theirs.ts", NOW);
+      const path = transcript([
+        use("Edit", { file_path: join(repo.dir, A) }, NOW),
+      ]);
+      const again = { active: true, transcript: path };
+      assert.equal((await stop({ fail: "tsc", transcript: path })).status, 2);
+      assert.equal((await stop({ ...again, fail: "eslint" })).status, 2);
+      assert.equal((await stop({ ...again, fail: "eslint" })).status, 0);
+    },
+  );
+
+  hookTest(
+    "Claude can stop when the send-back count cannot be saved",
+    async (t) => {
+      const { repo, stop, cache } = setup(t);
+      edit(repo, A, NOW);
+      mkdirSync(join(cache, "shelvr-stop-hook/s/bounces"), { recursive: true });
+      assert.equal((await stop({ fail: "tsc" })).status, 0);
+    },
+  );
 });
