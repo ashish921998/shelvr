@@ -8,6 +8,20 @@
     "supper": "O'Retorno",
     "brunch": "Caravelle",
     "coffee": "Soul Cafe Barcelona",
+    "additionalDays": [
+      ["Casa Batlló", "La Pedrera"],
+      ["Arc de Triomf", "Parc de la Ciutadella"],
+      ["Museu Picasso", "El Born Centre de Cultura i Memòria"],
+      ["Mercat de la Boqueria", "Palau Güell"],
+      ["Plaça d’Espanya", "Museu Nacional d’Art de Catalunya"],
+      ["Fundació Joan Miró", "Jardins de Laribal"],
+      ["Castell de Montjuïc", "Mirador de l’Alcalde"],
+      ["Platja de la Barceloneta", "Port Vell"],
+      ["CosmoCaixa", "Jardins de la Tamarita"],
+      ["Tibidabo", "Temple del Sagrat Cor"],
+      ["Monestir de Pedralbes", "Parc de Cervantes"],
+      ["Mercat de Santa Caterina", "Museu d’Història de Barcelona"]
+    ],
     "days": [
       [
         "Catedral de Barcelona",
@@ -33,6 +47,20 @@
     "supper": "Âmago",
     "brunch": "Zenith",
     "coffee": "Brotéria",
+    "additionalDays": [
+      ["Miradouro de Santa Luzia", "Sé de Lisboa"],
+      ["Museu Nacional do Azulejo", "Convento do Beato"],
+      ["Oceanário de Lisboa", "Telecabine Lisboa"],
+      ["Museu Calouste Gulbenkian", "Parque Eduardo VII"],
+      ["Elevador de Santa Justa", "Convento do Carmo"],
+      ["Mercado da Ribeira", "Ribeira das Naus"],
+      ["MAAT", "Museu Nacional dos Coches"],
+      ["Museu da Marinha", "Padrão dos Descobrimentos"],
+      ["Basílica da Estrela", "Jardim da Estrela"],
+      ["Miradouro da Graça", "Panteão Nacional"],
+      ["Jardim Botânico de Lisboa", "Praça do Príncipe Real"],
+      ["Igreja de São Roque", "Miradouro de São Pedro de Alcântara"]
+    ],
     "days": [
       [
         "Castelo de São Jorge",
@@ -63,6 +91,20 @@
     "supper": "Barrafina Dean Street",
     "brunch": "The Breakfast Club Soho",
     "coffee": "Monmouth Coffee",
+    "additionalDays": [
+      ["British Museum", "Russell Square"],
+      ["Tower of London", "St Katharine Docks"],
+      ["Natural History Museum", "Victoria and Albert Museum"],
+      ["Buckingham Palace", "St James’s Park"],
+      ["Westminster Abbey", "Big Ben"],
+      ["Shakespeare’s Globe", "Tate Modern"],
+      ["Greenwich Park", "Cutty Sark"],
+      ["Camden Market", "Primrose Hill"],
+      ["Portobello Road Market", "Kensington Palace"],
+      ["St Paul’s Cathedral", "Millennium Bridge"],
+      ["National Gallery", "Trafalgar Square"],
+      ["Hyde Park", "Serpentine Gallery"]
+    ],
     "days": [
       ["Covent Garden Market", "Kiln", "Carnaby Street", "Andrew Edmunds"],
       ["Southwark Cathedral", "Padella", "Tower Bridge", "José Tapas Bar"]
@@ -86,6 +128,23 @@
     "supper": "Gjelina",
     "brunch": "Cafe Gratitude",
     "coffee": "Gjusta",
+    "additionalDays": [
+      ["The Broad", "Walt Disney Concert Hall"],
+      ["Grand Central Market", "The Last Bookstore"],
+      ["Getty Center", "Getty Central Garden"],
+      ["La Brea Tar Pits", "Academy Museum of Motion Pictures"],
+      ["Hollywood Walk of Fame", "TCL Chinese Theatre"],
+      ["Runyon Canyon Park", "Sunset Strip"],
+      ["The Original Farmers Market", "The Grove"],
+      ["Venice Beach", "Abbot Kinney Boulevard"],
+      ["Los Angeles County Museum of Art", "Petersen Automotive Museum"],
+      ["Olvera Street", "Union Station"],
+      ["Little Tokyo", "Japanese American National Museum"],
+      [
+        "California Science Center",
+        "Natural History Museum of Los Angeles County"
+      ]
+    ],
     "days": [
       ["Griffith Observatory", "Kismet", "Hollyhock House", "All Time"],
       ["Santa Monica Pier", "Gjusta", "Venice Canals", "Felix Trattoria"]
@@ -108,6 +167,20 @@
     "supper": "Joe's Pizza",
     "brunch": "Russ & Daughters Cafe",
     "coffee": "Caffe Reggio",
+    "additionalDays": [
+      ["Central Park", "Metropolitan Museum of Art"],
+      ["MoMA", "Rockefeller Center"],
+      ["Bryant Park", "Grand Central Terminal"],
+      ["Battery Park", "Wall Street"],
+      ["Chelsea Market", "Little Island"],
+      ["Times Square", "Broadway Theatre"],
+      ["Guggenheim Museum", "Cooper Hewitt"],
+      ["Prospect Park", "Brooklyn Botanic Garden"],
+      ["Chinatown", "Little Italy"],
+      ["Empire State Building", "Madison Square Park"],
+      ["American Museum of Natural History", "Riverside Park"],
+      ["Whitney Museum of American Art", "Hudson River Park"]
+    ],
     "days": [
       ["The High Line", "Via Carota", "Washington Square Park", "L'Artusi"],
       ["Brooklyn Bridge", "Juliana's", "Brooklyn Bridge Park", "Celestine"]
@@ -134,6 +207,20 @@
     "supper": "Bouillon Chartier",
     "brunch": "Holybelly",
     "coffee": "Café de Flore",
+    "additionalDays": [
+      ["Musée du Louvre", "Jardin des Tuileries"],
+      ["Tour Eiffel", "Champ de Mars"],
+      ["Sacré-Cœur", "Place du Tertre"],
+      ["Musée d’Orsay", "Musée de l’Orangerie"],
+      ["Arc de Triomphe", "Champs-Élysées"],
+      ["Sainte-Chapelle", "Conciergerie"],
+      ["Musée Rodin", "Les Invalides"],
+      ["Canal Saint-Martin", "Place de la République"],
+      ["Parc des Buttes-Chaumont", "Belleville"],
+      ["Musée Picasso", "Musée Carnavalet"],
+      ["Palais Garnier", "Galeries Lafayette Haussmann"],
+      ["Jardin des Plantes", "Grande Mosquée de Paris"]
+    ],
     "days": [
       [
         "Notre-Dame de Paris",
@@ -161,6 +248,20 @@
     "supper": "Lokál Dlouhááá",
     "brunch": "Café Savoy",
     "coffee": "Kavárna Slavia",
+    "additionalDays": [
+      ["Prague Astronomical Clock", "Church of Our Lady before Týn"],
+      ["Dancing House", "Náplavka"],
+      ["Vyšehrad", "Basilica of St Peter and St Paul"],
+      ["Letná Park", "Prague Metronome"],
+      ["National Museum", "Wenceslas Square"],
+      ["Municipal House", "Powder Tower"],
+      ["Strahov Monastery", "Loreta"],
+      ["Lennon Wall", "Kampa Island"],
+      ["Old Jewish Cemetery", "Spanish Synagogue"],
+      ["Prague Zoo", "Prague Botanical Garden"],
+      ["Žižkov Television Tower", "Riegrovy sady"],
+      ["National Theatre", "Slovanský ostrov"]
+    ],
     "days": [
       [
         "Old Town Square",
@@ -191,6 +292,20 @@
     "supper": "Flour + Water",
     "brunch": "Wildseed",
     "coffee": "Kopiku Indonesian Coffee",
+    "additionalDays": [
+      ["Golden Gate Bridge", "Fort Point"],
+      ["de Young Museum", "Japanese Tea Garden"],
+      ["Ferry Building", "Embarcadero"],
+      ["Pier 39", "Fisherman’s Wharf"],
+      ["Palace of Fine Arts", "Crissy Field"],
+      ["Painted Ladies", "Alamo Square"],
+      ["Chinatown", "City Lights Booksellers"],
+      ["SFMOMA", "Yerba Buena Gardens"],
+      ["Cliff House", "Sutro Baths"],
+      ["California Academy of Sciences", "Conservatory of Flowers"],
+      ["Ghirardelli Square", "Aquatic Park"],
+      ["Baker Beach", "Lands End"]
+    ],
     "days": [
       [
         "Mission Dolores Park",
@@ -219,6 +334,20 @@
     "supper": "Woo Lae Oak",
     "brunch": "Grain Seoul",
     "coffee": "Koriko Cafe",
+    "additionalDays": [
+      ["Changdeokgung Palace", "Jongmyo Shrine"],
+      ["Gwangjang Market", "Cheonggyecheon"],
+      ["Myeongdong Cathedral", "Namdaemun Market"],
+      ["Insadong", "Jogyesa Temple"],
+      ["Seoul Forest", "Seongsu-dong"],
+      ["Hongdae", "Gyeongui Line Forest Park"],
+      ["National Museum of Korea", "Yongsan Family Park"],
+      ["Bongeunsa Temple", "Starfield Library"],
+      ["Lotte World Tower", "Seokchon Lake"],
+      ["Yeouido Hangang Park", "The Hyundai Seoul"],
+      ["Deoksugung Palace", "Seoul Museum of Art"],
+      ["Namsangol Hanok Village", "Namsan Park"]
+    ],
     "days": [
       [
         "Gyeongbokgung Palace",
@@ -249,6 +378,20 @@
     "supper": "Godaime Hanayama Udon Nihonbashi",
     "brunch": "TASTE THE WORLD Ginza",
     "coffee": "ATELIER MATCHA",
+    "additionalDays": [
+      ["Ueno Park", "Tokyo National Museum"],
+      ["Tsukiji Outer Market", "Hamarikyu Gardens"],
+      ["Shinjuku Gyoen", "Golden Gai"],
+      ["Tokyo Tower", "Zojoji Temple"],
+      ["Takeshita Street", "Omotesando"],
+      ["Imperial Palace East Gardens", "Tokyo Station"],
+      ["teamLab Planets", "Toyosu Market"],
+      ["Akihabara", "Kanda Myojin"],
+      ["Roppongi Hills", "Mori Art Museum"],
+      ["Yoyogi Park", "Shibuya Sky"],
+      ["Inokashira Park", "Ghibli Museum"],
+      ["Odaiba Seaside Park", "DiverCity Tokyo Plaza"]
+    ],
     "days": [
       [
         "Meiji Jingu",
@@ -275,6 +418,20 @@
     "supper": "Pai Northern Thai Kitchen",
     "brunch": "Avenue Open Kitchen",
     "coffee": "Carbonic Coffee (Baldwin)",
+    "additionalDays": [
+      ["Royal Ontario Museum", "Yorkville"],
+      ["Casa Loma", "Spadina Museum"],
+      ["Distillery District", "Corktown Common"],
+      ["St Lawrence Market", "Berczy Park"],
+      ["Art Gallery of Ontario", "Grange Park"],
+      ["Toronto Islands", "Centre Island Beach"],
+      ["Harbourfront Centre", "Toronto Music Garden"],
+      ["High Park", "Roncesvalles Avenue"],
+      ["Nathan Phillips Square", "Eaton Centre"],
+      ["Fort York", "The Bentway"],
+      ["Trinity Bellwoods Park", "Queen Street West"],
+      ["Chorley Park", "Don Valley Brick Works Park"]
+    ],
     "days": [
       [
         "CN Tower",
@@ -306,6 +463,20 @@
     "supper": "Aba",
     "brunch": "Wishbone",
     "coffee": "Sawada Coffee",
+    "additionalDays": [
+      ["Art Institute of Chicago", "Millennium Park"],
+      ["Field Museum", "Shedd Aquarium"],
+      ["Navy Pier", "Ohio Street Beach"],
+      ["Lincoln Park Zoo", "Lincoln Park Conservatory"],
+      ["Willis Tower", "Union Station"],
+      ["Chicago Riverwalk", "Wrigley Building"],
+      ["Wrigley Field", "Southport Corridor"],
+      ["Museum of Science and Industry", "Jackson Park"],
+      ["Garfield Park Conservatory", "Garfield Park"],
+      ["Buckingham Fountain", "Grant Park"],
+      ["Chicago Cultural Center", "Maggie Daley Park"],
+      ["Museum of Contemporary Art Chicago", "Water Tower Place"]
+    ],
     "days": [
       [
         "Chicago Architecture Center",
@@ -339,6 +510,20 @@
     "supper": "Sushi Kashiba",
     "brunch": "Biscuit Bitch Pike Place",
     "coffee": "Pegasus Coffee Bar",
+    "additionalDays": [
+      ["Space Needle", "Chihuly Garden and Glass"],
+      ["Museum of Pop Culture", "Pacific Science Center"],
+      ["Gas Works Park", "Fremont Troll"],
+      ["Ballard Locks", "National Nordic Museum"],
+      ["Seattle Art Museum", "Seattle Public Library Central Branch"],
+      ["Pioneer Square", "Smith Tower"],
+      ["Woodland Park Zoo", "Green Lake Park"],
+      ["Kerry Park", "Queen Anne Avenue"],
+      ["Washington Park Arboretum", "Seattle Japanese Garden"],
+      ["Alki Beach", "Alki Point Lighthouse"],
+      ["Volunteer Park", "Seattle Asian Art Museum"],
+      ["University of Washington Quad", "Burke Museum"]
+    ],
     "days": [
       [
         "Pike Place Market",
@@ -375,6 +560,20 @@
     "supper": "Nixta Taqueria",
     "brunch": "Snooze, an A.M. Eatery",
     "coffee": "The Buzz Mill",
+    "additionalDays": [
+      ["Texas State Capitol", "Waterloo Park"],
+      ["Zilker Metropolitan Park", "Barton Springs Pool"],
+      ["Lady Bird Johnson Wildflower Center", "Veloway Park"],
+      ["Mount Bonnell", "Mayfield Park"],
+      ["South Congress Avenue", "Congress Avenue Bridge"],
+      ["The Contemporary Austin Laguna Gloria", "Reed Park"],
+      ["LBJ Presidential Library", "Texas Science & Natural History Museum"],
+      ["East Sixth Street", "Esther’s Follies"],
+      ["Umlauf Sculpture Garden", "Zilker Botanical Garden"],
+      ["Austin Central Library", "Seaholm District"],
+      ["McKinney Falls State Park", "Upper McKinney Falls"],
+      ["Mueller Lake Park", "Thinkery"]
+    ],
     "days": [
       [
         "Blanton Museum of Art",
@@ -408,6 +607,20 @@
     "supper": "El Carlos Elegante",
     "brunch": "Little Daisy",
     "coffee": "San Martin Bakery and Restaurant",
+    "additionalDays": [
+      ["Dallas Arboretum", "White Rock Lake"],
+      ["Reunion Tower", "John F. Kennedy Memorial Plaza"],
+      ["Perot Museum of Nature and Science", "Dallas World Aquarium"],
+      ["Bishop Arts District", "Texas Theatre"],
+      ["Dallas Zoo", "Lake Cliff Park"],
+      ["Nasher Sculpture Center", "Crow Museum of Asian Art"],
+      ["Fair Park", "African American Museum of Dallas"],
+      ["Deep Ellum", "Deep Ellum Art Co."],
+      ["Katy Trail", "Reverchon Park"],
+      ["Pioneer Plaza", "Dallas City Hall"],
+      ["Dallas Farmers Market", "Main Street Garden Park"],
+      ["Trinity Groves", "Ronald Kirk Bridge"]
+    ],
     "days": [
       [
         "The Sixth Floor Museum at Dealey Plaza",
@@ -435,6 +648,20 @@
     "supper": "Partage",
     "brunch": "Bellagio Patisserie",
     "coffee": "Bellagio Patisserie",
+    "additionalDays": [
+      ["Fountains of Bellagio", "Bellagio Gallery of Fine Art"],
+      ["Fremont Street Experience", "The Mob Museum"],
+      ["Neon Museum", "Las Vegas Natural History Museum"],
+      ["High Roller", "LINQ Promenade"],
+      ["The Venetian Grand Canal Shoppes", "Madame Tussauds Las Vegas"],
+      ["Shark Reef Aquarium", "Welcome to Fabulous Las Vegas Sign"],
+      ["Springs Preserve", "Nevada State Museum Las Vegas"],
+      ["Red Rock Canyon Visitor Center", "Calico Hills"],
+      ["The STRAT", "Las Vegas Arts District"],
+      ["The Forum Shops at Caesars Palace", "Flamingo Wildlife Habitat"],
+      ["New York New York Hotel", "Park MGM"],
+      ["Wynn Las Vegas", "Fashion Show Las Vegas"]
+    ],
     "days": [
       [
         "Meow Wolf Las Vegas' Omega Mart",
@@ -466,6 +693,20 @@
     "supper": "Tableau Bar Bistro",
     "brunch": "Their There",
     "coffee": "Pallet Coffee Roasters - West Broadway",
+    "additionalDays": [
+      ["Stanley Park", "Vancouver Aquarium"],
+      ["Granville Island Public Market", "False Creek"],
+      ["Canada Place", "Vancouver Convention Centre"],
+      ["Gastown Steam Clock", "Maple Tree Square"],
+      ["Queen Elizabeth Park", "Bloedel Conservatory"],
+      ["VanDusen Botanical Garden", "Oakridge"],
+      ["Kitsilano Beach", "Vanier Park"],
+      ["Science World", "Olympic Village"],
+      ["Museum of Anthropology at UBC", "Nitobe Memorial Garden"],
+      ["Dr. Sun Yat-Sen Classical Chinese Garden", "Chinatown Millennium Gate"],
+      ["Robson Street", "Christ Church Cathedral"],
+      ["Jericho Beach", "Spanish Banks"]
+    ],
     "days": [
       [
         "Museum of Vancouver",
@@ -499,6 +740,20 @@
     "supper": "Le Violon",
     "brunch": "Café St-Barth - Breakfast",
     "coffee": "Café Castel",
+    "additionalDays": [
+      ["Old Port of Montreal", "Bonsecours Market"],
+      ["Mount Royal Chalet", "Kondiaronk Belvedere"],
+      ["Montreal Botanical Garden", "Montreal Insectarium"],
+      ["Montreal Biodome", "Olympic Stadium"],
+      ["Jean-Talon Market", "Little Italy"],
+      ["Montreal Museum of Fine Arts", "Golden Square Mile"],
+      ["Atwater Market", "Lachine Canal"],
+      ["Place des Arts", "Quartier des Spectacles"],
+      ["Pointe-à-Callière", "Place Royale"],
+      ["Parc Jean-Drapeau", "Biosphère"],
+      ["McGill University", "Redpath Museum"],
+      ["Mile End", "Saint-Viateur Street"]
+    ],
     "days": [
       [
         "Saint Joseph's Oratory of Mount Royal",
@@ -526,6 +781,20 @@
     "supper": "El Perro y La Galleta - Restaurant",
     "brunch": "Watts Cantina",
     "coffee": "FELIZ COFFEE TO STAY",
+    "additionalDays": [
+      ["Museo del Prado", "Real Jardín Botánico"],
+      ["Parque del Retiro", "Puerta de Alcalá"],
+      ["Palacio Real de Madrid", "Catedral de la Almudena"],
+      ["Plaza Mayor", "Mercado de San Miguel"],
+      ["Templo de Debod", "Plaza de España"],
+      ["Gran Vía", "Puerta del Sol"],
+      ["Museo Thyssen-Bornemisza", "Paseo del Prado"],
+      ["El Rastro", "La Latina"],
+      ["Museo Sorolla", "Paseo de la Castellana"],
+      ["Plaza de Santa Ana", "Barrio de las Letras"],
+      ["Casa de Campo", "Lago de la Casa de Campo"],
+      ["Museo Arqueológico Nacional", "Plaza de Colón"]
+    ],
     "days": [
       [
         "Museo Nacional Centro de Arte Reina Sofía",
@@ -554,6 +823,20 @@
     "supper": "annelies",
     "brunch": "Café Morgenrot",
     "coffee": "Zeit für Brot",
+    "additionalDays": [
+      ["Brandenburg Gate", "Reichstag"],
+      ["Museum Island", "Berlin Cathedral"],
+      ["East Side Gallery", "Oberbaum Bridge"],
+      ["Alexanderplatz", "Berlin TV Tower"],
+      ["Tiergarten", "Victory Column"],
+      ["Checkpoint Charlie", "Topography of Terror"],
+      ["Kreuzberg", "Markthalle Neun"],
+      ["Tempelhofer Feld", "Bergmannstraße"],
+      ["Berlin Wall Memorial", "Mauerpark"],
+      ["Hackescher Markt", "Neue Synagoge"],
+      ["Potsdamer Platz", "Kulturforum"],
+      ["Berlin Zoological Garden", "Kaiser Wilhelm Memorial Church"]
+    ],
     "days": [
       [
         "German Spy Museum",
@@ -579,6 +862,20 @@
     "supper": "Nima Sushi",
     "brunch": "Todo Modo",
     "coffee": "La Cité",
+    "additionalDays": [
+      ["Uffizi Gallery", "Ponte Vecchio"],
+      ["Cathedral of Santa Maria del Fiore", "Giotto’s Bell Tower"],
+      ["Galleria dell’Accademia", "Museo di San Marco"],
+      ["Palazzo Vecchio", "Piazza della Signoria"],
+      ["Palazzo Pitti", "Ponte Santa Trinita"],
+      ["Mercato Centrale", "Basilica di San Lorenzo"],
+      ["Basilica di Santa Croce", "Mercato di Sant’Ambrogio"],
+      ["Museo Galileo", "Arno River"],
+      ["Bargello Museum", "Casa di Dante"],
+      ["Palazzo Strozzi", "Piazza della Repubblica"],
+      ["Giardino Bardini", "Porta San Niccolò"],
+      ["Fortezza da Basso", "Giardino della Fortezza"]
+    ],
     "days": [
       [
         "Basilica of Santa Maria Novella",
@@ -611,6 +908,20 @@
     "supper": "nNea Pizza",
     "brunch": "Bosco",
     "coffee": "Back to Black",
+    "additionalDays": [
+      ["Anne Frank House", "Westerkerk"],
+      ["Dam Square", "Royal Palace Amsterdam"],
+      ["NEMO Science Museum", "National Maritime Museum"],
+      ["Stedelijk Museum", "Museumplein"],
+      ["Jordaan", "Noordermarkt"],
+      ["A’DAM Lookout", "Eye Filmmuseum"],
+      ["Hortus Botanicus", "ARTIS"],
+      ["Rembrandt House Museum", "Waterlooplein"],
+      ["Begijnhof", "Bloemenmarkt"],
+      ["De Negen Straatjes", "Woonbootmuseum"],
+      ["Oude Kerk", "Ons’ Lieve Heer op Solder"],
+      ["Westerpark", "Westergas"]
+    ],
     "days": [
       [
         "Rijksmuseum",
@@ -639,6 +950,20 @@
     "supper": "Trattoria della Barchetta dal 1924",
     "brunch": "Sant' Eustachio Caffè",
     "coffee": "Ciampini Roma",
+    "additionalDays": [
+      ["Colosseum", "Roman Forum"],
+      ["Pantheon", "Piazza Navona"],
+      ["Trevi Fountain", "Spanish Steps"],
+      ["Vatican Museums", "St Peter’s Basilica"],
+      ["Castel Sant’Angelo", "Ponte Sant’Angelo"],
+      ["Trastevere", "Basilica di Santa Maria in Trastevere"],
+      ["Campo de’ Fiori", "Palazzo Farnese"],
+      ["Piazza del Popolo", "Terrazza del Pincio"],
+      ["Baths of Caracalla", "Circus Maximus"],
+      ["Basilica di San Clemente", "San Giovanni in Laterano"],
+      ["MAXXI", "Auditorium Parco della Musica"],
+      ["Testaccio Market", "Pyramid of Cestius"]
+    ],
     "days": [
       [
         "Capitoline Museums",
@@ -670,6 +995,20 @@
     "supper": "Sakura벚꽃",
     "brunch": "Sonny",
     "coffee": "Coffee Collective Bernikow",
+    "additionalDays": [
+      ["Nyhavn", "Amalienborg Palace"],
+      ["Tivoli Gardens", "City Hall Square"],
+      ["Rosenborg Castle", "King’s Garden"],
+      ["The Little Mermaid", "Kastellet"],
+      ["Christiansborg Palace", "Thorvaldsens Museum"],
+      ["Round Tower", "Strøget"],
+      ["National Museum of Denmark", "Ny Carlsberg Glyptotek"],
+      ["Torvehallerne", "Botanical Garden"],
+      ["Church of Our Saviour", "Christiania"],
+      ["Designmuseum Danmark", "Frederik’s Church"],
+      ["Copenhagen Zoo", "Frederiksberg Palace"],
+      ["Superkilen", "Assistens Cemetery"]
+    ],
     "days": [
       [
         "Nikolaj Art Gallery",
@@ -699,6 +1038,20 @@
     "supper": "Antica Osteria del Mare",
     "brunch": "Hygge",
     "coffee": "NOWHERE - CAFE",
+    "additionalDays": [
+      ["Galleria Vittorio Emanuele II", "Teatro alla Scala"],
+      ["Castello Sforzesco", "Parco Sempione"],
+      ["Pinacoteca di Brera", "Orto Botanico di Brera"],
+      ["Darsena", "Naviglio Grande"],
+      ["Piazza Gae Aulenti", "Bosco Verticale"],
+      ["Fondazione Prada", "Porta Romana"],
+      ["Arco della Pace", "Triennale Milano"],
+      ["Basilica di San Lorenzo", "Colonne di San Lorenzo"],
+      ["CityLife", "Allianz Tower"],
+      ["Museo del Novecento", "Palazzo Reale"],
+      ["Corso Buenos Aires", "Porta Venezia"],
+      ["Cimitero Monumentale", "Chinatown"]
+    ],
     "days": [
       [
         "Basilica of Sant'Ambrogio",
@@ -730,6 +1083,20 @@
     "supper": "Versailles Restaurant",
     "brunch": "GreenStreet Cafe",
     "coffee": "Panther Coffee Wynwood",
+    "additionalDays": [
+      ["South Pointe Park", "Ocean Drive"],
+      ["Art Deco Historic District", "Lummus Park"],
+      ["Lincoln Road", "Miami Beach Botanical Garden"],
+      ["Bayside Marketplace", "Skyviews Miami"],
+      ["Phillip and Patricia Frost Museum of Science", "Maurice A. Ferré Park"],
+      ["Miami Design District", "Institute of Contemporary Art Miami"],
+      ["Coconut Grove", "Peacock Park"],
+      ["Venetian Pool", "Miracle Mile"],
+      ["Crandon Park", "Bill Baggs Cape Florida State Park"],
+      ["Matheson Hammock Park", "Fairchild Tropical Botanic Garden"],
+      ["Jungle Island", "Joia Beach"],
+      ["Brickell City Centre", "Miami Circle"]
+    ],
     "days": [
       [
         "Vizcaya Museum & Gardens",
@@ -767,6 +1134,20 @@
     "supper": "Row 34",
     "brunch": "The Friendly Toast",
     "coffee": "George Howell Coffee",
+    "additionalDays": [
+      ["New England Aquarium", "Long Wharf"],
+      ["Paul Revere House", "Old North Church"],
+      ["Boston Tea Party Ships & Museum", "Boston Children’s Museum"],
+      ["Boston Public Library", "Copley Square"],
+      ["Fenway Park", "Kenmore Square"],
+      ["USS Constitution Museum", "Bunker Hill Monument"],
+      ["Harvard Square", "Harvard Art Museums"],
+      ["MIT Museum", "Kendall Square"],
+      ["Institute of Contemporary Art Boston", "Fan Pier Park"],
+      ["Arnold Arboretum", "Jamaica Pond"],
+      ["Museum of Science", "Charles River Esplanade"],
+      ["Newbury Street", "Prudential Center"]
+    ],
     "days": [
       ["Boston Common", "Quincy Market", "Faneuil Hall", "Giacomo's North End"],
       [
@@ -799,6 +1180,20 @@
     "supper": "Herb & Wood",
     "brunch": "Morning Glory",
     "coffee": "Bird Rock Coffee Roasters",
+    "additionalDays": [
+      ["San Diego Zoo", "Spanish Village Art Center"],
+      ["USS Midway Museum", "Seaport Village"],
+      ["Old Town San Diego State Historic Park", "Presidio Park"],
+      ["Gaslamp Quarter", "Petco Park"],
+      ["Coronado Beach", "Hotel del Coronado"],
+      ["Mission Beach", "Belmont Park"],
+      ["Torrey Pines State Natural Reserve", "Torrey Pines State Beach"],
+      ["Birch Aquarium", "La Jolla Shores"],
+      ["Arts District Liberty Station", "Liberty Station"],
+      ["Little Italy", "Waterfront Park"],
+      ["Ocean Beach", "Dog Beach"],
+      ["Fleet Science Center", "San Diego Natural History Museum"]
+    ],
     "days": [
       [
         "Balboa Park",
@@ -833,6 +1228,20 @@
     "supper": "Hugo's",
     "brunch": "The Breakfast Klub",
     "coffee": "Blacksmith",
+    "additionalDays": [
+      ["Space Center Houston", "Nassau Bay Peninsula Wildlife Park"],
+      ["Museum of Fine Arts Houston", "Contemporary Arts Museum Houston"],
+      ["Houston Zoo", "McGovern Centennial Gardens"],
+      ["Discovery Green", "Daikin Park"],
+      ["Market Square Park", "Allen’s Landing"],
+      ["The Galleria", "Gerald D. Hines Waterwall Park"],
+      ["Memorial Park", "Houston Arboretum & Nature Center"],
+      ["Rice University", "Rice Village"],
+      ["Rothko Chapel", "Houston Center for Photography"],
+      ["The Heights", "19th Street Houston Heights"],
+      ["Sam Houston Park", "Houston City Hall"],
+      ["Children’s Museum Houston", "The Health Museum"]
+    ],
     "days": [
       [
         "Buffalo Bayou Park Cistern",
@@ -866,6 +1275,23 @@
     "supper": "South City Kitchen Buckhead",
     "brunch": "Buttermilk Kitchen",
     "coffee": "Chrome Yellow Trading Co",
+    "additionalDays": [
+      ["Centennial Olympic Park", "National Center for Civil and Human Rights"],
+      ["High Museum of Art", "Woodruff Arts Center"],
+      ["Historic Fourth Ward Skatepark", "Atlanta BeltLine Eastside Trail"],
+      ["Krog Street Market", "Krog Street Tunnel"],
+      ["Zoo Atlanta", "Grant Park"],
+      ["Atlanta History Center", "Swan House"],
+      ["Oakland Cemetery", "Cabbagetown"],
+      ["Fernbank Museum", "Fernbank Forest"],
+      ["Little Five Points", "Freedom Park"],
+      ["College Football Hall of Fame", "Mercedes-Benz Stadium"],
+      [
+        "Jackson Street Bridge",
+        "Martin Luther King Jr. National Historical Park"
+      ],
+      ["Fox Theatre", "Georgia Tech"]
+    ],
     "days": [
       [
         "Georgia Aquarium",
@@ -902,6 +1328,20 @@
     "supper": "City House",
     "brunch": "Biscuit Love",
     "coffee": "Barista Parlor",
+    "additionalDays": [
+      ["Broadway", "Bridgestone Arena"],
+      ["Johnny Cash Museum", "Patsy Cline Museum"],
+      ["Tennessee State Capitol", "Bicentennial Capitol Mall State Park"],
+      ["Nashville Farmers’ Market", "Tennessee State Museum"],
+      ["Music Row", "Historic RCA Studio B"],
+      ["Belmont Mansion", "Hillsboro Village"],
+      ["Cheekwood Estate & Gardens", "Percy Warner Park"],
+      ["Shelby Park", "Shelby Bottoms Greenway"],
+      ["Frist Art Museum", "Union Station Nashville"],
+      ["Nissan Stadium", "John Seigenthaler Pedestrian Bridge"],
+      ["12 South", "Sevier Park"],
+      ["Marathon Village", "Nelson’s Green Brier Distillery"]
+    ],
     "days": [
       [
         "Country Music Hall of Fame and Museum",
@@ -936,6 +1376,23 @@
     "supper": "Safta",
     "brunch": "Snooze Union Station",
     "coffee": "Crema Coffee House",
+    "additionalDays": [
+      ["Denver Museum of Nature & Science", "City Park"],
+      ["Denver Zoo", "Ferril Lake"],
+      ["Coors Field", "McGregor Square"],
+      ["Colorado State Capitol", "Civic Center Park"],
+      [
+        "Molly Brown House Museum",
+        "Cathedral Basilica of the Immaculate Conception"
+      ],
+      ["Mestizo-Curtis Park", "RiNo Art District"],
+      ["Museum of Contemporary Art Denver", "Commons Park"],
+      ["Washington Park", "South Pearl Street"],
+      ["Denver Aquarium", "Elitch Gardens"],
+      ["Red Rocks Amphitheatre", "Trading Post Trail"],
+      ["Denver Public Library", "Clyfford Still Museum"],
+      ["Colorado Convention Center", "Denver Performing Arts Complex"]
+    ],
     "days": [
       [
         "Denver Botanic Gardens",
@@ -968,6 +1425,20 @@
     "supper": "Vernick Food & Drink",
     "brunch": "Parc",
     "coffee": "La Colombe Fishtown",
+    "additionalDays": [
+      ["Love Park", "Philadelphia City Hall"],
+      ["Eastern State Penitentiary", "Fairmount Avenue"],
+      ["Rodin Museum", "The Franklin Institute"],
+      ["Philadelphia’s Magic Gardens", "South Street"],
+      ["Elfreth’s Alley", "Betsy Ross House"],
+      ["Penn’s Landing", "Spruce Street Harbor Park"],
+      ["Rittenhouse Square", "Walnut Street"],
+      ["Philadelphia Zoo", "Please Touch Museum"],
+      ["Italian Market", "Passyunk Avenue"],
+      ["National Constitution Center", "Franklin Square"],
+      ["University of Pennsylvania", "Penn Museum"],
+      ["Museum of the American Revolution", "Carpenters’ Hall"]
+    ],
     "days": [
       [
         "Independence Hall",
@@ -1001,6 +1472,26 @@
     "supper": "Rasika",
     "brunch": "Founding Farmers",
     "coffee": "Compass Coffee",
+    "additionalDays": [
+      ["White House", "Lafayette Square"],
+      [
+        "National Air and Space Museum",
+        "National Museum of the American Indian"
+      ],
+      ["National Gallery of Art", "National Gallery of Art Sculpture Garden"],
+      [
+        "National Museum of Natural History",
+        "National Museum of American History"
+      ],
+      ["United States Botanic Garden", "Bartholdi Park"],
+      ["Jefferson Memorial", "Tidal Basin"],
+      ["Martin Luther King Jr. Memorial", "Franklin Delano Roosevelt Memorial"],
+      ["Smithsonian National Zoo", "Woodley Park"],
+      ["National Portrait Gallery", "Chinatown"],
+      ["Union Station", "National Postal Museum"],
+      ["Dupont Circle", "Phillips Collection"],
+      ["The Wharf", "International Spy Museum"]
+    ],
     "days": [
       [
         "Lincoln Memorial",
@@ -1032,6 +1523,20 @@
     "supper": "Kann",
     "brunch": "Screen Door",
     "coffee": "Stumptown Coffee Roasters",
+    "additionalDays": [
+      ["Pittock Mansion", "Washington Park"],
+      ["Oregon Zoo", "Hoyt Arboretum"],
+      ["Portland Art Museum", "South Park Blocks"],
+      ["OMSI", "Tilikum Crossing"],
+      ["Pioneer Courthouse Square", "Director Park"],
+      ["Alberta Arts District", "Alberta Park"],
+      ["Forest Park", "Lower Macleay Park"],
+      ["Hawthorne Boulevard", "Mount Tabor Park"],
+      ["Portland Saturday Market", "Burnside Bridge"],
+      ["Pearl District", "Jamison Square"],
+      ["Mississippi Avenue", "Peninsula Park Rose Garden"],
+      ["Sellwood Riverfront Park", "Oaks Amusement Park"]
+    ],
     "days": [
       [
         "Powell's City of Books",
@@ -1064,6 +1569,23 @@
     "supper": "Prato",
     "brunch": "Briarpatch Restaurant",
     "coffee": "Lineage Coffee Roasting",
+    "additionalDays": [
+      ["Magic Kingdom Park", "Disney’s Contemporary Resort"],
+      ["EPCOT", "Disney’s BoardWalk"],
+      ["Disney’s Hollywood Studios", "Disney’s Yacht Club Resort"],
+      ["Disney’s Animal Kingdom", "Disney’s Animal Kingdom Lodge"],
+      ["Universal Studios Florida", "Universal CityWalk Orlando"],
+      ["Islands of Adventure", "Universal’s Cabana Bay Beach Resort"],
+      ["SeaWorld Orlando", "Discovery Cove"],
+      ["Orlando Science Center", "Loch Haven Park"],
+      ["Winter Park Central Park", "Rollins Museum of Art"],
+      ["Lake Nona Town Center", "Boxi Park"],
+      ["International Drive", "Pointe Orlando"],
+      [
+        "Orange County Regional History Center",
+        "Dr. Phillips Center for the Performing Arts"
+      ]
+    ],
     "days": [
       [
         "Harry P. Leu Gardens",
@@ -1092,6 +1614,20 @@
     "supper": "Cured at Pearl",
     "brunch": "The Guenther House",
     "coffee": "Local Coffee Founders",
+    "additionalDays": [
+      ["Historic Market Square", "San Fernando Cathedral"],
+      ["The Pearl", "Museum Reach"],
+      ["Brackenridge Park", "Japanese Tea Garden"],
+      ["San Antonio Zoo", "Witte Museum"],
+      ["Tower of the Americas", "Hemisfair"],
+      ["La Villita", "Arneson River Theatre"],
+      ["King William Historic District", "Blue Star Arts Complex"],
+      ["Mission Concepción", "Mission County Park"],
+      ["Mission San Juan", "Mission Espada"],
+      ["McNay Art Museum", "Alamo Heights"],
+      ["San Antonio Missions National Historical Park", "Espada Aqueduct"],
+      ["San Pedro Creek Culture Park", "San Pedro Springs Park"]
+    ],
     "days": [
       ["The Alamo", "Schilo's", "San Antonio Museum of Art", "Boudro's"],
       ["Mission San José", "Rosario's", "Confluence Park", "Bliss"]
@@ -1116,6 +1652,20 @@
     "supper": "Al Ustad Special Kabab",
     "brunch": "Bistro Des Arts",
     "coffee": "The Sum of Us",
+    "additionalDays": [
+      ["Dubai Mall", "Dubai Fountain"],
+      ["Dubai Museum of the Future", "Emirates Towers"],
+      ["Jumeirah Mosque", "Etihad Museum"],
+      ["Kite Beach", "Umm Suqeim Beach"],
+      ["Dubai Frame", "Zabeel Park"],
+      ["Dubai Creek", "Dubai Spice Souk"],
+      ["JBR Beach", "Bluewaters Island"],
+      ["Palm Jumeirah", "The View at The Palm"],
+      ["Atlantis The Palm", "Aquaventure Waterpark"],
+      ["Dubai Opera", "Burj Park"],
+      ["Mall of the Emirates", "Ski Dubai"],
+      ["Alserkal Avenue", "The Courtyard Al Quoz"]
+    ],
     "days": [
       [
         "Al Seef",
@@ -1142,6 +1692,20 @@
     "supper": "Err Urban Rustic Thai",
     "brunch": "Roast The Commons",
     "coffee": "Roots at The Commons",
+    "additionalDays": [
+      ["Chatuchak Weekend Market", "Queen Sirikit Park"],
+      ["Wat Saket", "Wat Ratchanatdaram"],
+      ["Yaowarat Road", "Wat Traimit"],
+      ["Siam Paragon", "Bangkok Art and Culture Centre"],
+      ["Benjakitti Park", "Terminal 21 Asok"],
+      ["Erawan Shrine", "CentralWorld"],
+      ["Khao San Road", "Phra Sumen Fort"],
+      ["ICONSIAM", "Khlong San"],
+      ["Wat Benchamabophit", "Dusit Palace"],
+      ["Museum Siam", "Pak Khlong Talat"],
+      ["Asiatique The Riverfront", "Wat Yannawa"],
+      ["National Museum Bangkok", "Sanam Luang"]
+    ],
     "days": [
       [
         "The Grand Palace",
@@ -1164,6 +1728,20 @@
     "supper": "Jumbo Seafood Riverside Point",
     "brunch": "Wild Honey Mandarin Gallery",
     "coffee": "Common Man Coffee Roasters",
+    "additionalDays": [
+      ["Marina Bay Sands", "ArtScience Museum"],
+      ["Chinatown Heritage Centre", "Sri Mariamman Temple"],
+      ["Little India", "Tekka Centre"],
+      ["Sultan Mosque", "Haji Lane"],
+      ["Orchard Road", "Fort Canning Park"],
+      ["Clarke Quay", "Boat Quay"],
+      ["National Museum of Singapore", "Peranakan Museum"],
+      ["Siloso Beach", "Fort Siloso"],
+      ["East Coast Park", "Katong"],
+      ["Singapore Zoo", "River Wonders"],
+      ["Asian Civilisations Museum", "Victoria Theatre"],
+      ["Jewel Changi Airport", "Changi Experience Studio"]
+    ],
     "days": [
       ["Merlion Park", "Lau Pa Sat", "Gardens by the Bay", "Satay by the Bay"],
       [
@@ -1190,6 +1768,20 @@
     "supper": "Mr. Wong",
     "brunch": "Bills Surry Hills",
     "coffee": "Single O Surry Hills",
+    "additionalDays": [
+      ["Sydney Harbour Bridge", "The Rocks"],
+      ["Darling Harbour", "Australian National Maritime Museum"],
+      ["Taronga Zoo", "Bradleys Head"],
+      ["Manly Beach", "Shelly Beach"],
+      ["Hyde Park", "St Mary’s Cathedral"],
+      ["Art Gallery of New South Wales", "Mrs Macquarie’s Chair"],
+      ["Queen Victoria Building", "Sydney Tower Eye"],
+      ["Barangaroo Reserve", "Walsh Bay"],
+      ["Luna Park Sydney", "Milsons Point"],
+      ["Watsons Bay", "The Gap"],
+      ["Centennial Park", "Paddington Markets"],
+      ["Sydney Fish Market", "Glebe Foreshore"]
+    ],
     "days": [
       [
         "Sydney Opera House",
@@ -1223,6 +1815,20 @@
     "supper": "Supernormal",
     "brunch": "Higher Ground",
     "coffee": "Patricia Coffee Brewers",
+    "additionalDays": [
+      ["Federation Square", "Flinders Street Station"],
+      ["Melbourne Museum", "Carlton Gardens"],
+      ["Royal Exhibition Building", "Lygon Street"],
+      ["Hosier Lane", "St Paul’s Cathedral"],
+      ["Fitzroy Gardens", "Cooks’ Cottage"],
+      ["St Kilda Beach", "Luna Park Melbourne"],
+      ["Melbourne Cricket Ground", "Australian Sports Museum"],
+      ["South Melbourne Market", "Albert Park Lake"],
+      ["Shrine of Remembrance", "Kings Domain"],
+      ["Fitzroy", "Brunswick Street"],
+      ["Eureka Skydeck", "Southbank Promenade"],
+      ["Melbourne Zoo", "Royal Park"]
+    ],
     "days": [
       [
         "Queen Victoria Market",
@@ -1256,6 +1862,20 @@
     "supper": "Çiya Sofrası",
     "brunch": "Van Kahvaltı Evi",
     "coffee": "Kronotrop Cihangir",
+    "additionalDays": [
+      ["Galata Tower", "Galata Bridge"],
+      ["Grand Bazaar", "Süleymaniye Mosque"],
+      ["Spice Bazaar", "Yeni Cami"],
+      ["Dolmabahçe Palace", "Beşiktaş"],
+      ["Ortaköy Mosque", "Yıldız Park"],
+      ["İstiklal Avenue", "Taksim Square"],
+      ["Kadıköy Market", "Moda"],
+      ["Balat", "Fener"],
+      ["Istanbul Archaeological Museums", "Hagia Irene"],
+      ["Karaköy", "Istanbul Modern"],
+      ["Pierre Loti Hill", "Eyüp Sultan Mosque"],
+      ["Sultanahmet Square", "Museum of Turkish and Islamic Arts"]
+    ],
     "days": [
       [
         "Hagia Sophia",
@@ -1286,6 +1906,20 @@
     "supper": "Steirereck",
     "brunch": "Café Central",
     "coffee": "Café Sperl",
+    "additionalDays": [
+      ["Kunsthistorisches Museum", "Maria-Theresien-Platz"],
+      ["Prater", "Wiener Riesenrad"],
+      ["Naschmarkt", "Secession Building"],
+      ["Vienna State Opera", "Albertina"],
+      ["Karlskirche", "Karlsplatz"],
+      ["Hundertwasserhaus", "Kunst Haus Wien"],
+      ["MuseumsQuartier", "Leopold Museum"],
+      ["Rathausplatz", "Burgtheater"],
+      ["Volksgarten", "Austrian Parliament Building"],
+      ["Danube Tower", "Donaupark"],
+      ["Schönbrunn Zoo", "Gloriette"],
+      ["Graben", "Peterskirche"]
+    ],
     "days": [
       [
         "St. Stephen's Cathedral",
@@ -1312,6 +1946,20 @@
     "supper": "Menza",
     "brunch": "Déryné",
     "coffee": "Espresso Embassy",
+    "additionalDays": [
+      ["Széchenyi Thermal Bath", "City Park"],
+      ["Heroes’ Square", "Museum of Fine Arts"],
+      ["Matthias Church", "Castle District"],
+      ["Great Market Hall", "Liberty Bridge"],
+      ["Dohány Street Synagogue", "Gozsdu Udvar"],
+      ["Hungarian State Opera", "Andrássy Avenue"],
+      ["Gellért Hill", "Cave Church"],
+      ["Chain Bridge", "Clark Ádám Square"],
+      ["Vajdahunyad Castle", "House of Music Hungary"],
+      ["Váci Street", "Vörösmarty Square"],
+      ["Shoes on the Danube Bank", "Liberty Square"],
+      ["Rudas Baths", "Elisabeth Bridge"]
+    ],
     "days": [
       [
         "Hungarian Parliament Building",
@@ -1344,6 +1992,20 @@
     "supper": "Chapter One",
     "brunch": "Brother Hubbard North",
     "coffee": "3fe Grand Canal Street",
+    "additionalDays": [
+      ["Guinness Storehouse", "St James’s Gate"],
+      ["Dublin Castle", "Chester Beatty"],
+      ["Temple Bar", "Ha’penny Bridge"],
+      ["National Gallery of Ireland", "Merrion Square"],
+      ["Phoenix Park", "Dublin Zoo"],
+      ["Kilmainham Gaol", "Irish Museum of Modern Art"],
+      ["Christ Church Cathedral", "Dublinia"],
+      ["Grafton Street", "Molly Malone Statue"],
+      ["Jameson Distillery Bow St.", "Smithfield Square"],
+      ["O’Connell Street", "General Post Office"],
+      ["St Anne’s Park", "Bull Island"],
+      ["National Botanic Gardens", "Glasnevin Cemetery"]
+    ],
     "days": [
       [
         "EPIC The Irish Emigration Museum",
@@ -1374,6 +2036,20 @@
     "supper": "Rosetta",
     "brunch": "Lalo!",
     "coffee": "Café Avellaneda",
+    "additionalDays": [
+      ["Zócalo", "Templo Mayor"],
+      ["Frida Kahlo Museum", "Mercado de Coyoacán"],
+      ["Museo Soumaya", "Museo Jumex"],
+      ["Alameda Central", "Museo Mural Diego Rivera"],
+      ["Palacio Nacional", "Catedral Metropolitana"],
+      ["Casa Luis Barragán", "Bosque de Chapultepec"],
+      ["Ángel de la Independencia", "Paseo de la Reforma"],
+      ["Plaza Río de Janeiro", "Mercado Roma"],
+      ["Canales de Xochimilco", "Embarcadero Nativitas"],
+      ["Museo de Arte Moderno", "Museo Tamayo"],
+      ["Plaza Garibaldi", "Museo del Tequila y el Mezcal"],
+      ["Ciudad Universitaria", "Espacio Escultórico"]
+    ],
     "days": [
       [
         "Museo Nacional de Antropología",
@@ -1405,6 +2081,20 @@
     "supper": "Locavore NXT",
     "brunch": "Milk & Madu Ubud",
     "coffee": "Seniman Coffee Studio",
+    "additionalDays": [
+      ["Tegallalang Rice Terrace", "Bali Pulina"],
+      ["Pura Tirta Empul", "Gunung Kawi Tampaksiring"],
+      ["Goa Gajah", "Yeh Pulu"],
+      ["Ubud Art Market", "Saraswati Temple"],
+      ["Tanah Lot", "Batu Bolong Temple"],
+      ["Uluwatu Temple", "Suluban Beach"],
+      ["Nusa Dua Beach", "Water Blow"],
+      ["Sanur Beach", "Sindhu Night Market"],
+      ["Ulun Danu Beratan Temple", "Bali Botanic Garden"],
+      ["Tirta Gangga", "Taman Ujung"],
+      ["Mount Batur", "Lake Batur"],
+      ["Pura Besakih", "Bukit Jambul"]
+    ],
     "days": [
       [
         "Sacred Monkey Forest Sanctuary",
@@ -1437,6 +2127,20 @@
     "supper": "Kushikatsu Daruma Shinsekai",
     "brunch": "West Wood Bakers",
     "coffee": "LiLo Coffee Roasters",
+    "additionalDays": [
+      ["Osaka Aquarium Kaiyukan", "Tempozan Giant Ferris Wheel"],
+      ["Umeda Sky Building", "Grand Front Osaka"],
+      ["Shinsekai", "Tsutenkaku"],
+      ["Sumiyoshi Taisha", "Sumiyoshi Park"],
+      ["Shinsaibashi Shopping Street", "Amerikamura"],
+      ["Hozenji Temple", "Namba Yasaka Shrine"],
+      ["Tennoji Park", "Abeno Harukas"],
+      ["Osaka Museum of History", "NHK Osaka Hall"],
+      ["Nakanoshima Museum of Art", "Osaka Science Museum"],
+      ["Universal Studios Japan", "Universal CityWalk Osaka"],
+      ["Osaka Tenmangu", "Tenjinbashisuji Shopping Street"],
+      ["Expo ’70 Commemorative Park", "Tower of the Sun"]
+    ],
     "days": [
       [
         "Osaka Castle",
@@ -1470,6 +2174,20 @@
     "supper": "The Chairman",
     "brunch": "The Cupping Room Sheung Wan",
     "coffee": "Halfway Coffee",
+    "additionalDays": [
+      ["Tian Tan Buddha", "Po Lin Monastery"],
+      ["Star Ferry Pier Central", "Hong Kong Observation Wheel"],
+      ["Tsim Sha Tsui Clock Tower", "Hong Kong Cultural Centre"],
+      ["Ladies’ Market", "Sneakers Street"],
+      ["Temple Street Night Market", "Tin Hau Temple Yau Ma Tei"],
+      ["Wong Tai Sin Temple", "Nan Lian Garden"],
+      ["Hong Kong Park", "Flagstaff House Museum of Tea Ware"],
+      ["Tai Kwun", "PMQ"],
+      ["Repulse Bay", "Stanley Market"],
+      ["Ocean Park Hong Kong", "Wong Chuk Hang"],
+      ["Victoria Park", "Causeway Bay"],
+      ["West Kowloon Art Park", "M+ Museum"]
+    ],
     "days": [
       [
         "Man Mo Temple",

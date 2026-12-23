@@ -40,6 +40,7 @@ import ShelvrInbox
     }
   }
   for (id, places) in cities {
+    let reel = try #require(reels.first { $0.id == id }).places.map(\.name)
     var progress = OnboardingProgress()
     progress.choose(goal: "date")
     progress.city = id
@@ -47,7 +48,13 @@ import ShelvrInbox
       progress.style = style
       for spend in FirstPlan.Spend.allCases {
         progress.spend = spend
-        let names = FirstPlan(progress).days(in: places).flatMap { $0.map(\.name) }
+        let plan = FirstPlan(progress)
+        let stops = plan.days(in: places, reel: reel).flatMap { $0 }
+        #expect(stops.contains { $0.isFromReel(reel) })
+        if style == .walk { #expect(stops.contains { $0.name == places.walk }) }
+        #expect(stops.count == (spend == .simple ? 2 : 3))
+        #expect(Set(stops.map(\.name)).count == stops.count)
+        let names = plan.days(in: places).flatMap { $0.map(\.name) }
         #expect(Set(names.map { $0.lowercased() }).count == (spend == .simple ? 2 : 3), "\(id) \(style)")
       }
     }
@@ -59,7 +66,8 @@ import ShelvrInbox
         progress.focus = focus
         for duration in 1...3 {
           progress.duration = duration
-          let days = FirstPlan(progress).days(in: places)
+          let days = FirstPlan(progress).days(in: places, reel: reel)
+          #expect(days.contains { day in day.contains { $0.isFromReel(reel) } })
           if party == .couple && focus != .food {
             #expect(days.first?.last?.label == "datePlan.slotDinner", "\(id) \(focus)")
           }
@@ -145,4 +153,77 @@ import ShelvrInbox
   let days = FirstPlan(progress).days(in: toronto)
   #expect(days.count == 3)
   #expect(days.flatMap { $0 }.filter { $0.name.lowercased().hasPrefix("pai") }.count == 1)
+}
+
+@Test func combinedChoicesSurviveReopeningAndRespectStopLimits() throws {
+  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Shelvr")
+  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
+  let places = try #require(cities["barcelona"])
+  let reel = ["Reel A", "Reel B", "Reel C"]
+  var draft = OnboardingProgress()
+  draft.choose(goal: "date")
+  draft.city = "barcelona"
+  draft.activities = [.dinner, .dessert, .walk, .coffee]
+  draft.spend = .simple
+  let date = try JSONDecoder().decode(FirstPlan.self, from: JSONEncoder().encode(FirstPlan(draft)))
+  let stops = try #require(date.days(in: places, reel: reel).first)
+  #expect(stops.map(\.name) == [places.dinner, places.dessert])
+  #expect(date.moreIdeas(in: places, reel: reel).map(\.name) == [places.walk, places.coffee, "Reel C"])
+  draft.activities = [.coffee, .walk]
+  draft.spend = .extra
+  let longer = FirstPlan(draft)
+  #expect(longer.days(in: places, reel: reel).first?.map(\.name) == [places.coffee, places.walk, "Reel C"])
+  #expect(longer.moreIdeas(in: places, reel: reel).isEmpty)
+  draft.activities = [.coffee, .dessert]
+  draft.spend = .simple
+  draft.city = "las-vegas"
+  let vegas = try #require(cities["las-vegas"])
+  let shared = try #require(FirstPlan(draft).days(in: vegas, reel: reel).first)
+  #expect(shared.map(\.name) == [vegas.coffee, "Reel C"])
+  #expect(shared.first?.otherLabels == ["trip.slotDessert"])
+  draft.choose(goal: "travel")
+  draft.interests = [.food, .sights, .outdoors]
+  draft.duration = 1
+  for (id, city) in cities {
+    draft.city = id
+    let trip = try JSONDecoder().decode(FirstPlan.self, from: JSONEncoder().encode(FirstPlan(draft)))
+    let day = try #require(trip.days(in: city, reel: reel).first)
+    let names = Set(day.map(\.name))
+    #expect(names.isSuperset(of: [city.brunch, city.days[0][0], city.walk, "Reel A"]), "\(id)")
+    #expect(names.count == day.count)
+  }
+}
+
+@Test func onboardingCoversEveryTripLengthWithoutDuplicateStops() throws {
+  struct Reel: Decodable {
+    struct Place: Decodable { let name: String }
+    let id: String
+    let places: [Place]
+  }
+  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Shelvr")
+  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
+  let reels = try JSONDecoder().decode([Reel].self, from: Data(contentsOf: folder.appendingPathComponent("OnboardingReels.json")))
+  for reel in reels {
+    let city = try #require(cities[reel.id])
+    let names = reel.places.map(\.name)
+    var draft = OnboardingProgress()
+    draft.choose(goal: "travel")
+    draft.city = reel.id
+    draft.interests = [.food, .sights, .outdoors]
+    for skipped in [false, true] {
+      draft.skippedShare = skipped
+      for length in 1...TripSetup.maxDays {
+        draft.duration = length
+        let plan = try JSONDecoder().decode(FirstPlan.self, from: JSONEncoder().encode(FirstPlan(draft)))
+        let days = plan.days(in: city, reel: names)
+        #expect(days.count == length, "\(reel.id), \(length)")
+        #expect(days.allSatisfy { $0.count >= 2 }, "\(reel.id), \(length)")
+        let stops = days.flatMap { $0 }.map { $0.name.lowercased() }
+        #expect(Set(stops).count == stops.count, "\(reel.id), \(length)")
+        if !skipped {
+          #expect(days.joined().contains { $0.isFromReel(names) }, "\(reel.id), \(length)")
+        }
+      }
+    }
+  }
 }

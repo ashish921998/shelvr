@@ -89,6 +89,7 @@ struct OnboardingSampleMap: View {
   @State private var photos: [UIImage?] = []
   @State private var failed = false
   @State private var shown = 0
+  @State private var selected: Int?
 
   static func top(badge: Bool) -> CGFloat { badge ? 64 : 10 }
 
@@ -100,7 +101,9 @@ struct OnboardingSampleMap: View {
           ForEach(picture.points.indices, id: \.self) { index in
             pin(index)
               .scaleEffect(index < shown ? 1 : 0.2).opacity(index < shown ? 1 : 0)
-              .position(x: picture.points[index].x * geometry.size.width, y: picture.points[index].y * geometry.size.height)
+              .position(x: (index < shown ? picture.points[index].x : 0.5) * geometry.size.width,
+                y: (index < shown ? picture.points[index].y : 0.5) * geometry.size.height)
+              .zIndex(selected == index ? 1 : 0)
           }
         } else if failed {
           Map(initialPosition: .automatic, interactionModes: []) {
@@ -148,12 +151,24 @@ struct OnboardingSampleMap: View {
     }
     .animation(reduced ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: shown == places.count)
     .clipShape(.rect(cornerRadius: 16))
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(names.formatted(.list(type: .and)))
+    .sensoryFeedback(.selection, trigger: shown) { old, new in drop && !reduced && new == old + 1 }
+    .overlay(alignment: .bottom) {
+      if let selected, names.indices.contains(selected) {
+        Text(names[selected]).font(.subheadline.bold()).multilineTextAlignment(.center)
+          .padding(ShelvrStyle.Space.related).background(.regularMaterial, in: Capsule())
+          .padding(ShelvrStyle.Space.related).allowsHitTesting(false)
+      }
+    }
   }
 
-  private func pin(_ index: Int) -> SampleMapPin {
-    SampleMapPin(name: index < names.count ? names[index] : "", photo: index < photos.count ? photos[index] : nil)
+  private func pin(_ index: Int) -> some View {
+    let name = index < names.count ? names[index] : ""
+    return Button { selected = selected == index ? nil : index } label: {
+      SampleMapPin(name: name, photo: index < photos.count ? photos[index] : nil)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(name)
+    .accessibilityAddTraits(selected == index ? .isSelected : [])
   }
 }
 
@@ -218,18 +233,18 @@ struct OnboardingReelCard: View {
       VStack(alignment: .leading, spacing: 8) {
         Text(copy("aha.sampleBadge")).font(.caption.bold()).textCase(.uppercase).tracking(0.8)
           .padding(.horizontal, 8).padding(.vertical, 3).background(.black.opacity(0.45), in: Capsule())
-        if playing { Text(creator).font(.subheadline.bold()) }
+        Text(creator).font(.subheadline.bold())
       }.foregroundStyle(.white).padding(12).accessibilityHidden(true)
       VStack(alignment: .trailing, spacing: 22) {
         Image(systemName: "heart.fill").frame(width: 48).opacity(0.4).accessibilityHidden(true)
         Image(systemName: "bubble.right.fill").frame(width: 48).opacity(0.4).accessibilityHidden(true)
         Button(action: onShare) {
           HStack(spacing: 16) {
-            Text(copy("aha.coachTapThis")).font(.subheadline.bold()).foregroundStyle(Color.black)
+            Text(copy("hybrid.arrow")).font(.subheadline.bold()).foregroundStyle(Color.black)
               .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
               .padding(.horizontal, 12).padding(.vertical, 7).background(ShelvrStyle.accent, in: Capsule())
               .offset(x: nudge ? 0 : 6)
-            Image(systemName: "square.and.arrow.up.fill").frame(width: 48, height: 48)
+            Image(systemName: "paperplane").frame(width: 48, height: 48)
               .background(.black.opacity(0.35), in: Circle())
               .overlay { Circle().strokeBorder(ShelvrStyle.accent, lineWidth: 3) }
           }
@@ -243,7 +258,6 @@ struct OnboardingReelCard: View {
     .frame(maxWidth: 340)
     .containerRelativeFrame(.vertical) { height, _ in min(max(height - 150, 320), 604) }
     .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.story))
-    .overlay { SaveSourceIcons().allowsHitTesting(false) }
     .overlay(alignment: .bottom) {
       Label { Text(result) } icon: { PlacePinGlyph(width: 12).foregroundStyle(palette.primaryText) }
         .font(.subheadline.bold()).foregroundStyle(palette.foreground).lineLimit(1).minimumScaleFactor(0.75)

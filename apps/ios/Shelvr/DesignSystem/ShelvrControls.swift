@@ -46,6 +46,7 @@ struct ShelvrChoice: View {
   var emoji: String?
   var picture: String?
   var prominent = false
+  var multiple = false
   let selected: Bool
   let action: () -> Void
   @Environment(\.palette) private var palette
@@ -68,7 +69,8 @@ struct ShelvrChoice: View {
         }
         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        Image(systemName: selected ? "checkmark.circle.fill" : prominent ? "chevron.right" : "circle")
+        Image(systemName: multiple ? (selected ? "checkmark.square.fill" : "square")
+          : selected ? "checkmark.circle.fill" : prominent ? "chevron.right" : "circle")
           .font(prominent ? .title3 : .body)
           .foregroundStyle(selected ? palette.primaryText : palette.muted).accessibilityHidden(true)
       }
