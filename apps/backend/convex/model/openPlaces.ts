@@ -199,6 +199,21 @@ function overtureIds(feature: unknown) {
   };
 }
 
+function hasReadableSources(feature: unknown): boolean {
+  const sources = list(record(record(feature).properties).sources).map(record);
+  return (
+    sources.length > 0 &&
+    sources.every(
+      ({ dataset, property, record_id: id }) =>
+        typeof dataset === "string" &&
+        typeof property === "string" &&
+        (dataset !== "Foursquare" ||
+          property !== "" ||
+          (typeof id === "string" && FOURSQUARE_ID.test(id))),
+    )
+  );
+}
+
 const foursquareIds = (row: unknown) => {
   const { fsq_place_id: ref } = record(row);
   return { ref: typeof ref === "string" ? ref : "" };
@@ -281,11 +296,7 @@ export function skippedPlace(
   provider: OpenProvider,
   raw: unknown,
 ): SkippedPlace | null {
-  if (
-    provider === "overture" &&
-    list(record(record(raw).properties).sources).length === 0
-  )
-    return null;
+  if (provider === "overture" && !hasReadableSources(raw)) return null;
   const ids = provider === "overture" ? overtureIds(raw) : foursquareIds(raw);
   const place = { skipped: true as const, ...ids };
   return validIds(place) ? place : null;

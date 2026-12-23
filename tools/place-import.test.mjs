@@ -125,7 +125,7 @@ test("prepare counts every row once and writes batches of at most 100", async (t
     feature("hospital", {
       taxonomy: { hierarchy: ["health_care", "hospital"] },
     }),
-    feature("unlicensed", { sources: [{}] }),
+    feature("unlicensed", { sources: [{ property: "", dataset: "meta" }] }),
     feature("twin", {
       sources: [
         {
@@ -512,7 +512,7 @@ test("a source row that cannot be read is a finished scan and not ready", async 
 test("rejected rows with an id do not stop an import, and rows without one are reported", async (t) => {
   const options = workspace(t, [
     feature("a"),
-    feature("b", { sources: [{}] }),
+    feature("b", { sources: [{ property: "", dataset: "meta" }] }),
     feature(" "),
   ]);
   const manifest = await prepare(options);
@@ -530,7 +530,10 @@ test("the checksum changes when a row could no longer be identified", async (t) 
   for (const rows of [
     [feature("a")],
     [feature("a"), feature(" ")],
-    [feature("a"), feature("b", { sources: [{}] })],
+    [
+      feature("a"),
+      feature("b", { sources: [{ property: "", dataset: "meta" }] }),
+    ],
   ])
     checksums.add((await prepare(workspace(t, rows))).checksum);
   assert.equal(checksums.size, 3);

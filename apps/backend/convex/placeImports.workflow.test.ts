@@ -151,8 +151,6 @@ async function toolOn(t: TestBackend, directory: string) {
   };
 }
 
-const NEWEST = "2026-12-20.0";
-
 const openRefs = async (t: TestBackend) =>
   (await reviews(t))
     .filter(({ status }) => status === "open")
@@ -257,11 +255,21 @@ describe("source rows that prepare leaves out", () => {
       feature("other"),
     ]);
     expect(run.dismissedReviews).toBe(0);
-    const { run: blank } = await importRows(NEWEST, [
-      feature("old", { sources: [] }),
-      feature("other"),
-    ]);
-    expect(blank).toMatchObject({ unidentified: 1, dismissedReviews: 0 });
+    const [source] = linked("2").sources;
+    for (const [day, sources] of [
+      undefined,
+      [],
+      [{}],
+      [null],
+      [{ ...source, property: null }],
+      [{ ...source, record_id: "unusable" }],
+    ].entries()) {
+      const { run: blank } = await importRows(`2026-12-${17 + day - 1}.1`, [
+        feature("old", { sources, name: "" }),
+        feature("other"),
+      ]);
+      expect(blank).toMatchObject({ unidentified: 1, dismissedReviews: 0 });
+    }
   });
 
   it("let a valid row of the same release correct the review", async () => {

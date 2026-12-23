@@ -2447,7 +2447,7 @@ import. A record we did not import is not a record that left, so absence has to 
   `{skipped: true, ref, foursquareRef?}`, with nothing else from it. The importer marks that record's
   own reviews as last seen in the release (`lastSeenAt`), so they stay. It writes nothing else, and
   the review keeps the date of the facts it shows. `records.skipped` counts them.
-- **A row without a usable id** could be any record. So could an Overture row without its `sources`,
+- **A row without a usable id** could be any record. So could an Overture row whose `sources` are missing or unreadable,
   which hold the Foursquare id that a review may be filed under. The header counts these as `unidentified`, and one
   is enough to dismiss nothing. So is one record that the backend calls invalid or outdated.
 - **It is bound to the data.** Skipped rows are inside the batches and `unidentified` is inside the
@@ -2861,7 +2861,7 @@ needed, because the tool runs the backend's own normalization code.
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
    `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`. `kept` are the
    records to import. `skipped` are rows that were left out and are sent as an id alone. `unidentified`
-   are rows without a usable id, or Overture rows without `sources`: with one of those the import still runs, and dismisses no review.
+   are rows without a usable id, or Overture rows without readable `sources`: with one of those the import still runs, and dismisses no review.
 
 3. If the deployment ever ran a Phase 3A catalog import, finish the
    [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
