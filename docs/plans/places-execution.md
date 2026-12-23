@@ -340,7 +340,7 @@ provider decision in the architecture is settled.
 - **Deploy.** A normal merge. The deploy waits while the new indexes are built. Production held four places
   when it was last read, so that is short. Not staging them is an accepted
   exception in the design. The two tables start empty, and nothing calls the new functions.
-- **Rollback.** Revert the code. If any import ran, first `cancel` open runs, and keep the two tables, the
+- **Rollback.** Revert the code. If any import ran, first `cancel` open runs, or `finish` one that is `finalizing`, and keep the two tables, the
   indexes, `placeProviderRefs.newestRelease` and `placeMatchReviews.lastSeenAt` declared. The design says what to do with a
   `placeDetails` value that expires.
 - **Open decisions.**
