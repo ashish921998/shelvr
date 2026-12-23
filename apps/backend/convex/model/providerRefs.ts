@@ -325,18 +325,20 @@ const openReviewsOf = (ctx: QueryCtx, provider: Provider, ref: string) =>
 export const openReviews = (ctx: QueryCtx, provider: Provider, ref: string) =>
   openReviewsOf(ctx, provider, ref).take(MAX_OPEN_REVIEWS);
 
+type ReviewSource = Doc<"placeMatchReviews">["proposedSource"];
+
+export const sameReviewSource = (a: ReviewSource, b: ReviewSource) =>
+  (a ?? b) === (b ?? a);
+
 export async function openReview(
   ctx: QueryCtx,
   provider: Provider,
   ref: string,
   reason: MatchReviewReason,
-  source?: Doc<"placeMatchReviews">["proposedSource"],
+  source?: ReviewSource,
 ): Promise<Doc<"placeMatchReviews"> | null> {
   for await (const row of openReviewsOf(ctx, provider, ref))
-    if (
-      row.reason === reason &&
-      (source ?? row.proposedSource) === (row.proposedSource ?? source)
-    )
+    if (row.reason === reason && sameReviewSource(row.proposedSource, source))
       return row;
   return null;
 }

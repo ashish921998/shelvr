@@ -15,6 +15,7 @@ import {
   mirrorHolders,
   mirrorOf,
   openReview,
+  sameReviewSource,
   mirrorVerdict,
   refRows,
   refsOf,
@@ -219,6 +220,10 @@ export async function auditReview(
       q.eq("provider", provider).eq("ref", ref).eq("status", "open"),
     )
     .take(20);
-  const same = twins.filter((twin) => twin.reason === row.reason);
+  const same = twins.filter(
+    (twin) =>
+      twin.reason === row.reason &&
+      sameReviewSource(twin.proposedSource, row.proposedSource),
+  );
   if (same.length > 1 && same[0]._id === row._id) counts.duplicateOpenReviews++;
 }
