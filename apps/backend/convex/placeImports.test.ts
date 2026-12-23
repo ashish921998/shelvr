@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import type { OpenPlace } from "./model/openPlaces";
+import type { OpenPlace, SentPlace } from "./model/openPlaces";
 import { zeroDecisions } from "./model/previewCounts";
 import { recordReview, setProviderRef } from "./model/providerRefs";
 import {
@@ -45,7 +45,7 @@ afterEach(() => {
 
 async function importChecked(
   t: TestBackend,
-  places: OpenPlace[],
+  places: SentPlace[],
   options?: Parameters<typeof datasetOf>[1],
 ) {
   const before = await venues(t);
@@ -526,6 +526,23 @@ describe("matching a record to a venue", () => {
     });
     const run = await importAll(t, [named("a", "Cafe Novo")]);
     expect(run.counts.venues).toMatchObject({ created: 1, needsReview: 0 });
+  });
+
+  it("predicts a clash with a venue whose id is repeated in a later batch", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const run = await importChecked(
+      t,
+      [
+        named("a", "First"),
+        named("b", "Second"),
+        { skipped: true, ref: "a" },
+        named("c", "Third"),
+        named("late", "First"),
+      ],
+      { size: 2 },
+    );
+    expect(run.counts.venues).toMatchObject({ created: 3, conflict: 1 });
   });
 });
 

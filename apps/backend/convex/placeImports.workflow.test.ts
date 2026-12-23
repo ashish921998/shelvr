@@ -33,7 +33,6 @@ type Tool = {
   ) => Promise<{
     status: string;
     readiness: { ready: boolean };
-    counts: Record<string, Record<string, number>>;
   }>;
   start: (
     directory: string,
@@ -278,27 +277,6 @@ describe("source rows that prepare leaves out", () => {
     expect(await reviews(t)).toMatchObject([
       { status: "open", name: "New name", lat: 38.721 },
     ]);
-  });
-
-  it("are previewed like they are imported when an id repeats", async () => {
-    const t = newConvexTest();
-    await seedLisbon(t);
-    const { prepared, preview, importRows } = await toolOn(t, directory);
-    const cafes = (letter: string, count: number) =>
-      Array.from({ length: count }, (_, i) => feature(`${letter}${i}`));
-    const rows = [
-      ...cafes("r", 100),
-      feature("r0"),
-      ...cafes("n", 99),
-      feature("late", { name: "Cafe r0" }),
-    ];
-    const { output } = await prepared(RELEASES.middle, rows);
-    const { counts } = await preview(output);
-    rmSync(output, { recursive: true });
-    const { run } = await importRows(RELEASES.middle, rows);
-    const { cost: _, ...predicted } = counts;
-    expect(run.counts).toEqual(predicted);
-    expect(run.counts.venues).toMatchObject({ created: 199, conflict: 1 });
   });
 
   it("still keep an older release out of the area", async () => {
