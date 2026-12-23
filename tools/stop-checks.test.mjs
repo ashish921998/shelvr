@@ -2,13 +2,15 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -47,6 +49,11 @@ exit 0
 `,
   );
   chmodSync(join(scratch, "pnpm"), 0o755);
+  writeFileSync(
+    join(scratch, "swift"),
+    `#!/bin/sh\necho "swift $*" >>"${log}"\n[ "$FAKE_FAIL" != swift ]\n`,
+  );
+  chmodSync(join(scratch, "swift"), 0o755);
   repo.commit("root", {
     "apps/web/src/lib/a.ts": "export const a = 1;\n",
     "README.md": "readme\n",
@@ -58,9 +65,14 @@ exit 0
     active = false,
     fail = "",
     timeout = "",
+    transcript,
   } = {}) => {
     const result = spawnSync("bash", [HOOK], {
-      input: JSON.stringify({ session_id: session, stop_hook_active: active }),
+      input: JSON.stringify({
+        session_id: session,
+        stop_hook_active: active,
+        transcript_path: transcript,
+      }),
       encoding: "utf8",
       env: {
         ...process.env,
@@ -78,11 +90,17 @@ exit 0
     writeFileSync(log, "");
     return lines;
   };
-  return { repo, stop, calls, cache: join(scratch, "cache") };
+  const transcript = (entries, name = "t.jsonl") => {
+    const path = join(scratch, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, entries.map((e) => JSON.stringify(e)).join("\n"));
+    return path;
+  };
+  return { repo, stop, calls, transcript, log, cache: join(scratch, "cache") };
 }
 
 const checksFor = (lines) =>
-  lines.map((line) => line.split(" exec ")[1].split(" ")[0]);
+  lines.map((line) => line.split(" exec ")[1].split(" ")[0]).sort();
 
 hookTest(
   "no changed app file lets Claude stop without running a check",
@@ -107,7 +125,7 @@ hookTest(
     assert.equal(first.status, 2);
     assert.match(first.stderr, /attempt 1 of 3/);
     assert.match(first.stderr, /fake vitest failure/);
-    assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+    assert.deepEqual(checksFor(calls()), ["eslint", "tsc", "vitest"]);
 
     assert.equal(stop({ active: true, fail: "vitest" }).status, 2);
     assert.equal(stop({ active: true, fail: "vitest" }).status, 2);
@@ -141,7 +159,7 @@ hookTest("changes committed on the branch are still checked", (t) => {
   const { repo, stop, calls } = setup(t);
   repo.commit("change", { "apps/web/src/lib/a.ts": "export const a = 2;\n" });
   assert.equal(stop({ fail: "tsc" }).status, 2);
-  assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+  assert.deepEqual(checksFor(calls()), ["eslint", "tsc", "vitest"]);
 });
 
 hookTest(
@@ -186,7 +204,7 @@ hookTest("without origin/main, committed changes are diffed from main", (t) => {
   repo.git("checkout", "--quiet", "-b", "feature");
   repo.commit("change", { "apps/web/src/lib/a.ts": "export const a = 2;\n" });
   assert.equal(stop({ fail: "tsc" }).status, 2);
-  assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+  assert.deepEqual(checksFor(calls()), ["eslint", "tsc", "vitest"]);
 });
 
 hookTest("a path with a tab or a double quote is still checked", (t) => {
@@ -226,7 +244,7 @@ hookTest("a run where a check only timed out is not settled", (t) => {
   assert.match(timedOut.stderr, /timed out/);
   calls();
   assert.equal(stop({ fail: "eslint" }).status, 2);
-  assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+  assert.deepEqual(checksFor(calls()), ["eslint", "tsc", "vitest"]);
 });
 
 hookTest(
@@ -259,10 +277,10 @@ hookTest(
     calls();
     writeFileSync(join(repo.dir, "apps/web/tsconfig.json"), "{}\n");
     assert.equal(stop().status, 0);
-    assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+    assert.deepEqual(checksFor(calls()), ["eslint", "tsc", "vitest"]);
     writeFileSync(join(repo.dir, "pnpm-lock.yaml"), "lockfileVersion: 9\n");
     assert.equal(stop().status, 0);
-    assert.deepEqual(checksFor(calls()), ["tsc", "eslint", "vitest"]);
+    assert.deepEqual(checksFor(calls()), ["eslint", "tsc", "vitest"]);
   },
 );
 
@@ -293,4 +311,136 @@ hookTest("the saved fingerprint is a single hash", (t) => {
     "utf8",
   );
   assert.match(settled, /^(?:[0-9a-f]{40}|[0-9a-f]{64})\n$/);
+});
+
+const A = "apps/web/src/lib/a.ts";
+const at = (seconds) => new Date(seconds * 1000).toISOString();
+const use = (name, input, seconds, id = "x") => ({
+  type: "assistant",
+  timestamp: at(seconds),
+  message: { content: [{ type: "tool_use", id, name, input }] },
+});
+const result = (seconds, id = "x") => ({
+  type: "user",
+  timestamp: at(seconds),
+  message: { content: [{ type: "tool_result", tool_use_id: id }] },
+});
+const NOW = 1_800_000_000;
+function edit(repo, file, seconds, text = "export const a = 2;\n") {
+  writeFileSync(join(repo.dir, file), text);
+  utimesSync(join(repo.dir, file), seconds, seconds);
+}
+
+hookTest("a file another session changed is not checked", (t) => {
+  const { repo, stop, calls, transcript } = setup(t);
+  edit(repo, A, NOW);
+  const path = transcript([
+    use("Bash", { command: `cat ${A}` }, NOW + 60),
+    result(NOW + 61),
+  ]);
+  assert.equal(stop({ fail: "tsc", transcript: path }).status, 0);
+  assert.deepEqual(calls(), []);
+});
+
+hookTest("a session that used no tools is not checked", (t) => {
+  const { repo, stop, calls, transcript } = setup(t);
+  edit(repo, A, NOW);
+  assert.equal(stop({ fail: "tsc", transcript: transcript([]) }).status, 0);
+  assert.deepEqual(calls(), []);
+});
+
+hookTest("a file this session edited is checked, and only that file", (t) => {
+  const { repo, stop, calls, transcript } = setup(t);
+  edit(repo, A, NOW);
+  edit(repo, "apps/web/src/lib/theirs.ts", NOW);
+  const path = transcript([
+    use("Edit", { file_path: join(repo.dir, A) }, NOW - 500),
+    result(NOW - 499),
+  ]);
+  const stopped = stop({ fail: "vitest", transcript: path });
+  assert.equal(stopped.status, 2);
+  assert.match(stopped.stderr, /did not change these files[^]*theirs\.ts/);
+  const lines = calls();
+  assert.deepEqual(checksFor(lines), ["eslint", "tsc", "vitest"]);
+  assert.ok(!lines.some((line) => line.includes("theirs.ts")));
+});
+
+hookTest("a file written by this session's shell command is checked", (t) => {
+  const { repo, stop, transcript } = setup(t);
+  edit(repo, A, NOW + 5);
+  const path = transcript([
+    use("Bash", { command: `sed -i s/1/2/ ${A}` }, NOW),
+    result(NOW + 10),
+  ]);
+  assert.equal(stop({ fail: "tsc", transcript: path }).status, 2);
+});
+
+hookTest("a file saved elsewhere during a slow command is not checked", (t) => {
+  const { repo, stop, calls, transcript } = setup(t);
+  edit(repo, A, NOW + 5);
+  const path = transcript([
+    use("Bash", { command: "pnpm test" }, NOW),
+    result(NOW + 60),
+  ]);
+  assert.equal(stop({ fail: "tsc", transcript: path }).status, 0);
+  assert.deepEqual(calls(), []);
+});
+
+hookTest("a file this session's subagent edited is checked", (t) => {
+  const { repo, stop, transcript } = setup(t);
+  edit(repo, A, NOW);
+  transcript(
+    [use("Write", { file_path: join(repo.dir, A) }, NOW)],
+    "t/subagents/agent-1.jsonl",
+  );
+  assert.equal(stop({ fail: "tsc", transcript: transcript([]) }).status, 2);
+});
+
+hookTest("a file this session deleted still typechecks its app", (t) => {
+  const { repo, stop, calls, transcript } = setup(t);
+  rmSync(join(repo.dir, A));
+  const path = transcript([
+    use("Bash", { command: `rm ${A}` }, NOW),
+    result(NOW + 1),
+  ]);
+  assert.equal(stop({ transcript: path }).status, 0);
+  assert.deepEqual(checksFor(calls()), ["tsc"]);
+});
+
+hookTest("without a readable transcript every changed file is checked", (t) => {
+  const { repo, stop } = setup(t);
+  edit(repo, A, NOW);
+  assert.equal(stop({ fail: "tsc", transcript: "/nonexistent" }).status, 2);
+});
+
+hookTest("a transcript entry without a timestamp is skipped", (t) => {
+  const { repo, stop, calls, transcript } = setup(t);
+  edit(repo, A, NOW);
+  const untimed = use("Bash", { command: "ls" }, NOW, "untimed");
+  delete untimed.timestamp;
+  assert.equal(
+    stop({ fail: "tsc", transcript: transcript([untimed]) }).status,
+    0,
+  );
+  assert.deepEqual(calls(), []);
+});
+
+hookTest("a ShelvrKit change runs only the Swift package tests", (t) => {
+  const { repo, stop, calls } = setup(t);
+  repo.commit("kit", { "apps/ios/ShelvrKit/Sources/A.swift": "let a = 1\n" });
+  assert.equal(stop({ fail: "swift" }).status, 2);
+  assert.deepEqual(calls(), [
+    "swift test --package-path apps/ios/ShelvrKit --skip Live",
+  ]);
+});
+
+hookTest("an Android kit change runs only the kit tests", (t) => {
+  const { repo, stop, calls, log } = setup(t);
+  repo.commit("kit", {
+    "apps/android/kit/A.kt": "val a = 1\n",
+    "apps/android/gradlew": `#!/bin/sh\necho "gradlew $*" >>"${log}"\nexit 1\n`,
+  });
+  chmodSync(join(repo.dir, "apps/android/gradlew"), 0o755);
+  assert.equal(stop().status, 2);
+  assert.deepEqual(calls(), ["gradlew -p apps/android :kit:test --quiet"]);
 });
