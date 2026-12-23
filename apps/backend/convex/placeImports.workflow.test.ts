@@ -76,20 +76,37 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("passes the local verification workflow within the transaction limits", async () => {
-  const { verifyPlaceImport } = (await import(
-    toolAt("verify-place-import.mjs")
-  )) as { verifyPlaceImport: Verify };
-  const t = newConvexTest({ transactionLimits: true });
-  const steps: string[] = [];
-  await verifyPlaceImport({
-    call: callOn(t),
-    rows: (table) => t.run((ctx) => ctx.db.query(table).collect()),
-    log: (line) => steps.push(line),
-    wait: async () => {},
-  });
-  expect(steps).toHaveLength(16);
-}, 120_000);
+const cancelThrowsAtOnce =
+  (call: Call): Call =>
+  (name, args) => {
+    if (name === "placeImports:cancel")
+      throw new Error(
+        "Command failed: pnpm\nUncaught Error: Cannot cancel an import that is finalizing",
+      );
+    return call(name, args);
+  };
+
+it.each([
+  ["", (call: Call) => call],
+  [" when the command line throws at once", cancelThrowsAtOnce],
+])(
+  "passes the local verification workflow%s",
+  async (_, adapt) => {
+    const { verifyPlaceImport } = (await import(
+      toolAt("verify-place-import.mjs")
+    )) as { verifyPlaceImport: Verify };
+    const t = newConvexTest({ transactionLimits: true });
+    const steps: string[] = [];
+    await verifyPlaceImport({
+      call: adapt(callOn(t)),
+      rows: (table) => t.run((ctx) => ctx.db.query(table).collect()),
+      log: (line) => steps.push(line),
+      wait: async () => {},
+    });
+    expect(steps).toHaveLength(16);
+  },
+  120_000,
+);
 
 type Change = {
   name?: string;

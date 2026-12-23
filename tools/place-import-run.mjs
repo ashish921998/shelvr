@@ -43,7 +43,7 @@ export function chooseTarget(
   return production ? `production of ${configured}` : configured;
 }
 
-export function convexCall(name, args, prod = false) {
+export function convexCall(name, args, prod = false, stderr = "inherit") {
   const output = execFileSync(
     "pnpm",
     [
@@ -60,7 +60,7 @@ export function convexCall(name, args, prod = false) {
       cwd: ROOT,
       encoding: "utf8",
       maxBuffer: 256 * 1024 * 1024,
-      stdio: ["ignore", "pipe", "inherit"],
+      stdio: ["ignore", "pipe", stderr],
     },
   );
   return JSON.parse(output);

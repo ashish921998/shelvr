@@ -389,7 +389,7 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
     assert.equal(halfway.state, "finalizing");
     assert.ok(halfway.dismissedReviews > 0);
     const { runId } = halfway;
-    await assert.rejects(call("placeImports:cancel", { runId }));
+    await assertCancelRefused(call, runId);
     const ended = await resume(emptied, runId, options);
     assert.equal(ended.state, "completed");
     assert.equal(ended.dismissedReviews, UNLISTED);
@@ -433,6 +433,21 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
   }
 }
 
+export const assertCancelRefused = (call, runId) =>
+  assert.rejects(
+    async () => await call("placeImports:cancel", { runId }),
+    /Cannot cancel an import that is finalizing/,
+  );
+
+export function localCall(name, args) {
+  try {
+    return convexCall(name, args, false, "pipe");
+  } catch (error) {
+    process.stderr.write(error.stderr ?? "");
+    throw error;
+  }
+}
+
 function requireLocal() {
   const env = configuredEnv();
   const local = /^(local|anonymous):/.test(env.CONVEX_DEPLOYMENT ?? "");
@@ -466,7 +481,7 @@ if (isMainModule(import.meta.url)) {
   try {
     requireLocal();
     await verifyPlaceImport({
-      call: convexCall,
+      call: localCall,
       rows: convexRows,
       log: (line) => process.stdout.write(`${line}\n`),
     });

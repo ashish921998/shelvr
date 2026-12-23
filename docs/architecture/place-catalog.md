@@ -2448,8 +2448,8 @@ import. A record we did not import is not a record that left, so absence has to 
   own reviews as last seen in the release (`lastSeenAt`), so they stay. It writes nothing else, and
   nothing where a newer import covered the review. The review keeps the date of the facts it shows. `records.skipped` counts them.
 - **A row without a usable id** could be any record. So could an Overture row whose `sources` are missing, unreadable or name two Foursquare records,
-  which hold the Foursquare id that a review may be filed under. That row still imports its venue when the rest of
-  it is valid (`keptUnidentified`). The header counts all of these as `unidentified`, and one
+  which hold the Foursquare id that a review may be filed under. Only a row whose every source has a licence we accept
+  can still import its venue (`keptUnidentified`). One with no `sources` is rejected as `unlicensed`. The header counts all of these as `unidentified`, and one
   is enough to dismiss nothing. So is one record that the backend calls invalid or outdated.
 - **It is bound to the data.** Skipped rows are inside the batches and `unidentified` is inside the
   header, so the checksum and the hash chain cover both. The backend decides from the run it stored,
@@ -2863,7 +2863,7 @@ needed, because the tool runs the backend's own normalization code.
    `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`. `kept` are the
    records to import. `skipped` are rows that were left out and are sent as an id alone. `unidentified`
    are rows without a usable id, or Overture rows without readable `sources`
-   (`keptUnidentified` of these are among the `kept`): with one of those the import still runs, and dismisses no review.
+   (`keptUnidentified` of these have accepted licences and are among the `kept`): with one of those the import still runs, and dismisses no review.
 
 3. If the deployment ever ran a Phase 3A catalog import, finish the
    [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
