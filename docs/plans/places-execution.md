@@ -358,8 +358,8 @@ provider decision in the architecture is settled.
 
 ### Phase 3B.3
 
-The full results are in the [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). Nothing was imported into
-production, so **Lisbon is not populated there**.
+The full results are in the [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). **The
+pilot added nothing to production**, which already had four live Lisbon venues.
 
 - **What ran.** The code of `e02c95a31`, unchanged, on isolated local Convex backends, with real Overture releases
   `2026-12-16.0` and `2026-11-18.0`. Overture is the one provider. Contact fields stayed off.

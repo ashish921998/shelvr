@@ -661,30 +661,41 @@ deployment. **Clear them in every terminal you use here, before any other comman
 unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY
 ```
 
-Create the local backend, with a placeholder where the code only checks that a key exists:
-
-```sh
-cd apps/backend && export CONVEX_AGENT_MODE=anonymous
-```
-
-```sh
-pnpm exec convex init && pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
-```
-
-Leave this running in its own terminal:
-
-```sh
-pnpm exec convex dev
-```
-
-In a second terminal, clear the same variables, go to the root of the checkout and set the mode:
+Create the local backend, from the root of the checkout:
 
 ```sh
 export CONVEX_AGENT_MODE=anonymous
 ```
 
-Then print the target that the tools will really use, by the importer's own rules. Go on only if it starts with
-`anonymous:` or `local:`. Repeat this in every checkout, before its first write:
+```sh
+pnpm --filter backend exec convex init
+```
+
+Print the target that the tools will really use, by the importer's own rules. **Go on only if it starts with
+`anonymous:` or `local:`.** Do this in every checkout and every terminal, before the first write there:
+
+```sh
+node --input-type=module -e 'import { chooseTarget } from "./tools/place-import-run.mjs"; console.log(chooseTarget({}))'
+```
+
+Set a placeholder where the code only checks that a key exists:
+
+```sh
+pnpm --filter backend exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
+```
+
+Leave this running in its own terminal:
+
+```sh
+pnpm --filter backend exec convex dev
+```
+
+In a second terminal, clear the same variables, go to the root of the checkout, set the mode and print the target
+again:
+
+```sh
+export CONVEX_AGENT_MODE=anonymous
+```
 
 ```sh
 node --input-type=module -e 'import { chooseTarget } from "./tools/place-import-run.mjs"; console.log(chooseTarget({}))'
