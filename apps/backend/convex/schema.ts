@@ -276,6 +276,7 @@ export default defineSchema({
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),
     proposedObservedAt: v.optional(v.number()),
+    lastSeenAt: v.optional(v.number()),
     proposedExpiresAt: v.optional(v.number()),
     status: v.union(
       v.literal("open"),

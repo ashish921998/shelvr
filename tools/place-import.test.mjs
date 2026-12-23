@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  finish,
   prepare,
   preview,
   resume,
@@ -124,7 +125,7 @@ test("prepare counts every row once and writes batches of at most 100", async (t
     feature("hospital", {
       taxonomy: { hierarchy: ["health_care", "hospital"] },
     }),
-    feature("unlicensed", { sources: [] }),
+    feature("unlicensed", { sources: [{}] }),
     feature("twin", {
       sources: [
         {
@@ -511,7 +512,7 @@ test("a source row that cannot be read is a finished scan and not ready", async 
 test("rejected rows with an id do not stop an import, and rows without one are reported", async (t) => {
   const options = workspace(t, [
     feature("a"),
-    feature("b", { sources: [] }),
+    feature("b", { sources: [{}] }),
     feature(" "),
   ]);
   const manifest = await prepare(options);
@@ -529,7 +530,7 @@ test("the checksum changes when a row could no longer be identified", async (t) 
   for (const rows of [
     [feature("a")],
     [feature("a"), feature(" ")],
-    [feature("a"), feature("b", { sources: [] })],
+    [feature("a"), feature("b", { sources: [{}] })],
   ])
     checksums.add((await prepare(workspace(t, rows))).checksum);
   assert.equal(checksums.size, 3);
@@ -657,6 +658,18 @@ test("a cleanup that stops halfway is reported and goes on with resume", async (
   const run = await resume(options.output, "run", server);
   assert.equal(run.state, "completed");
   assert.deepEqual(server.calls, ["resume", "finish", "finish"]);
+});
+
+test("finish ends a cleanup without the prepared files", async (t) => {
+  const options = workspace(t, many(2));
+  await prepare(options);
+  await savePreview(options.output, "dev", whole);
+  const server = fakeServer({ pages: 3 });
+  await start(options.output, server);
+  rmSync(options.output, { recursive: true });
+  server.calls.length = 0;
+  assert.equal((await finish("run", server)).state, "completed");
+  assert.deepEqual(server.calls, ["finish", "finish"]);
 });
 
 test("the local check refuses a deploy key under either name", () => {

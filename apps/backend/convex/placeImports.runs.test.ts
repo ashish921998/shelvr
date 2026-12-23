@@ -438,6 +438,7 @@ describe("removing reviews", () => {
     await expect(cancel(t, runId)).rejects.toThrow("Cannot cancel");
     const other = await datasetOf([cafe("b")]);
     await expect(resume(t, runId, other)).rejects.toThrow("different dataset");
+    await t.run((ctx) => ctx.db.patch(runId, { reviewCursor: "unusable" }));
     const resumed = await resume(t, runId, dataset);
     expect(resumed).toMatchObject({ state: "finalizing" });
     expect(resumed.failure).toBeUndefined();

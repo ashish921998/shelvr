@@ -1,7 +1,7 @@
 import type { QueryCtx } from "../_generated/server";
 import { importContext, importPlaces } from "./catalogImport";
 import type { Release } from "./catalogRelease";
-import type { SentPlace } from "./openPlaces";
+import { isSkipped, type SentPlace } from "./openPlaces";
 import { type PreviewCounts, tallyRecord, zeroPreview } from "./previewCounts";
 import { type ShadowRow, shadowWrites } from "./shadowWrites";
 
@@ -13,7 +13,7 @@ export async function previewPlaces(
 ): Promise<{ counts: PreviewCounts; next: number; changed: ShadowRow[] }> {
   const counts = zeroPreview();
   const shadow = shadowWrites(ctx, {
-    label: places[0]?.ref ?? "",
+    label: places.find((place) => !isSkipped(place))?.ref ?? "",
     now,
     carried,
   });

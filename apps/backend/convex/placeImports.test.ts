@@ -1293,6 +1293,33 @@ describe("reviews of records that left the source", () => {
     });
   });
 
+  it("stay when their record was skipped here and is alive next door", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const south = { ...AREA, north: 38.75 };
+    const beyond = { ...AREA, south: 38.75 };
+    const x = (name: string, lat: number) =>
+      named("x", name, { lat, locality: "Unlisted" });
+    const middle = { release: RELEASES.middle };
+    await importAll(t, [x("Old name", 38.749), bar], {
+      release: RELEASES.older,
+      coverage: south,
+    });
+    await importAll(t, [{ skipped: true, ref: "x" }, bar], {
+      ...middle,
+      coverage: south,
+    });
+    await importAll(t, [x("New name", 38.7505)], {
+      ...middle,
+      coverage: beyond,
+    });
+    expect(await reviews(t)).toMatchObject([
+      { status: "open", name: "New name", lat: 38.7505 },
+    ]);
+    const run = await importAll(t, [bar], { coverage: south });
+    expect(run.dismissedReviews).toBe(0);
+  });
+
   it("stay when the import covered another area", async () => {
     const t = newConvexTest();
     await seedLisbon(t);

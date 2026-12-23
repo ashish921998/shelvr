@@ -251,7 +251,7 @@ export const resume = internalMutation({
     const run = await getRun(ctx, runId);
     if (run.checksum !== checksum)
       throw new Error("This import started from a different dataset");
-    const healed = { failure: undefined };
+    const healed = { failure: undefined, reviewCursor: undefined };
     return progressOf(
       run.state === "finalizing"
         ? await patchRun(ctx, run, healed)

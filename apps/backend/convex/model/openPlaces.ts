@@ -281,6 +281,11 @@ export function skippedPlace(
   provider: OpenProvider,
   raw: unknown,
 ): SkippedPlace | null {
+  if (
+    provider === "overture" &&
+    list(record(record(raw).properties).sources).length === 0
+  )
+    return null;
   const ids = provider === "overture" ? overtureIds(raw) : foursquareIds(raw);
   const place = { skipped: true as const, ...ids };
   return validIds(place) ? place : null;

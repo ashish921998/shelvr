@@ -145,7 +145,8 @@ export function hasLeftSource(
   run: Run,
   newer: readonly Coverage[],
 ): boolean {
-  const { lat, lng, provider, proposedSource, proposedObservedAt } = review;
+  const { lat, lng, provider, proposedSource, lastSeenAt } = review;
+  const proposedAt = review.proposedObservedAt ?? Infinity;
   if (lat === undefined || lng === undefined) return false;
   const point = { lat, lng };
   return (
@@ -153,7 +154,7 @@ export function hasLeftSource(
     proposedSource === run.provider &&
     review.ref !== undefined &&
     review.reason !== "value_conflict" &&
-    (proposedObservedAt ?? Infinity) < run.observedAt &&
+    Math.max(proposedAt, lastSeenAt ?? 0) < run.observedAt &&
     covers(run.coverage, point) &&
     !newer.some((area) => covers(area, point))
   );

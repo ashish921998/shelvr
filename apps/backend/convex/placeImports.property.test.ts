@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { covers } from "./model/openDataset";
-import type { OpenPlace, SentPlace } from "./model/openPlaces";
+import { isSkipped, type OpenPlace, type SentPlace } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
 import { cafe, seedLisbon } from "./placeImportPreview.test.helpers";
 import {
@@ -66,6 +66,9 @@ const delivery = fc.record({
   provider: fc.constantFrom<OpenProvider>("overture", "foursquare"),
   release: fc.integer({ min: 0, max: 2 }),
   size: fc.integer({ min: 1, max: 4 }),
+  skipped: fc.array(fc.tuple(fc.nat(5), fc.integer({ min: 0, max: 4 })), {
+    maxLength: 3,
+  }),
   records: fc.uniqueArray(record, {
     minLength: 1,
     maxLength: 5,
@@ -74,11 +77,25 @@ const delivery = fc.record({
 });
 type Delivery = typeof delivery extends fc.Arbitrary<infer T> ? T : never;
 
-const datasetFor = ({ provider, release, size, records }: Delivery) =>
-  datasetOf(
-    records.map((sent) => placeOf(provider, sent)),
-    { provider, release: DATES[provider][release], size },
-  );
+const datasetFor = ({
+  provider,
+  release,
+  size,
+  skipped,
+  records,
+}: Delivery) => {
+  const places: SentPlace[] = records.map((sent) => placeOf(provider, sent));
+  for (const [at, id] of skipped)
+    places.splice(at, 0, {
+      skipped: true,
+      ref: provider === "overture" ? `o${id}` : foursquareId(id),
+    });
+  return datasetOf(places, {
+    provider,
+    release: DATES[provider][release],
+    size,
+  });
+};
 
 const editorStep = fc.record({
   venue: fc.nat(6),
@@ -436,6 +453,7 @@ describe("reviews of records that left the source", () => {
               await open(`o${i}`, spot(i), release, provider);
           });
           const covered: { at: number; area: typeof AREA }[] = [];
+          const seenAt = new Map<string, number>();
           for (const step of runs) {
             const dataset = await cleanupDataset(step);
             const { header } = dataset;
@@ -453,7 +471,8 @@ describe("reviews of records that left the source", () => {
                 whole &&
                 row.status === "open" &&
                 row.proposedSource === "overture" &&
-                row.proposedObservedAt! < at &&
+                Math.max(row.proposedObservedAt!, seenAt.get(row.ref!) ?? 0) <
+                  at &&
                 !named.has(row.ref!) &&
                 covers(header.coverage, row as { lat: number; lng: number }) &&
                 !covered.some(
@@ -474,6 +493,9 @@ describe("reviews of records that left the source", () => {
               expected.map(({ _id }) => _id),
             );
             expect(run.dismissedReviews).toBe(expected.length);
+            for (const place of dataset.batches.slice(0, run.nextBatch).flat())
+              if (isSkipped(place) || place.name !== " ")
+                seenAt.set(place.ref, Math.max(at, seenAt.get(place.ref) ?? 0));
             if (run.state === "completed")
               covered.push({ at, area: header.coverage });
             seen.add(`${run.state} ${expected.length > 100 ? "pages" : ""}`);

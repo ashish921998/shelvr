@@ -28,13 +28,14 @@ const USAGE = `Usage:
   node tools/place-import.mjs preview <directory>
   node tools/place-import.mjs start <directory>
   node tools/place-import.mjs resume <directory> <run id>
+  node tools/place-import.mjs finish <run id>
   node tools/place-import.mjs status [run id]
   node tools/place-import.mjs pause <run id>
   node tools/place-import.mjs cancel <run id>
   node tools/place-import.mjs audit
 
 Commands use the deployment that apps/backend is configured for. Production needs --prod,
-and start, resume, pause and cancel on production also need --confirm-production.
+and start, resume, finish, pause and cancel on production also need --confirm-production.
 
 Exit codes: 0 done, 1 failed, incomplete or still finalizing, 2 wrong usage, 3 paused or cancelled.
 `;
@@ -455,6 +456,13 @@ export async function resume(directory, runId, { call, wait }) {
   return await drive(run, dataset, call, wait);
 }
 
+export async function finish(runId, { call }) {
+  while (true) {
+    const run = await call("placeImports:finish", { runId });
+    if (run.state !== "finalizing") return run;
+  }
+}
+
 export async function savePreview(directory, target, run) {
   const report = { target, ...(await preview(directory, run)) };
   writeFileSync(
@@ -521,6 +529,12 @@ const COMMANDS = {
     args: [2],
     writes: true,
     run: ([directory, runId], options) => resume(directory, runId, options),
+    exit: runExit,
+  },
+  finish: {
+    args: [1],
+    writes: true,
+    run: ([runId], { call }) => finish(runId, { call }),
     exit: runExit,
   },
   status: {

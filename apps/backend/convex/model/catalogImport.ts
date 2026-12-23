@@ -221,14 +221,15 @@ async function skipPlace(
   run: Release,
   place: SkippedPlace,
 ): Promise<void> {
-  for (const { provider, ref } of idsOf(run, place)) {
-    const open = await openReviews(ctx, provider, ref);
-    await confirmReviews(
-      ctx,
-      run,
-      open.filter(({ reason }) => reason !== "value_conflict"),
-    );
-  }
+  for (const { provider, ref } of idsOf(run, place))
+    for (const row of await openReviews(ctx, provider, ref))
+      if (
+        row.proposedSource === run.provider &&
+        row.reason !== "value_conflict" &&
+        Math.max(row.proposedObservedAt ?? 0, row.lastSeenAt ?? 0) <
+          run.observedAt
+      )
+        await ctx.db.patch(row._id, { lastSeenAt: run.observedAt });
 }
 
 async function incomingOf(

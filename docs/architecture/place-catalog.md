@@ -2444,9 +2444,11 @@ import. A record we did not import is not a record that left, so absence has to 
 - **Coverage and processing are two claims.** The coverage says which area the file holds. It does not
   say that we could use every row of it. In central Lisbon 4,568 of 10,616 rows were rejected.
 - **A row we leave out still travels.** `prepare` sends each rejected, repeated or out-of-area row as
-  `{skipped: true, ref, foursquareRef?}`, with nothing else from it. The importer dates that record's
-  own reviews with the release, so they stay, and writes nothing else. `records.skipped` counts them.
-- **A row without a usable id** could be any record. The header counts these as `unidentified`, and one
+  `{skipped: true, ref, foursquareRef?}`, with nothing else from it. The importer marks that record's
+  own reviews as last seen in the release (`lastSeenAt`), so they stay. It writes nothing else, and
+  the review keeps the date of the facts it shows. `records.skipped` counts them.
+- **A row without a usable id** could be any record. So could an Overture row without its `sources`,
+  which hold the Foursquare id that a review may be filed under. The header counts these as `unidentified`, and one
   is enough to dismiss nothing. So is one record that the backend calls invalid or outdated.
 - **It is bound to the data.** Skipped rows are inside the batches and `unidentified` is inside the
   header, so the checksum and the hash chain cover both. The backend decides from the run it stored,
@@ -2470,8 +2472,8 @@ raced import ends like one that ran once. A batch too large for one mutation con
 - **Reviews are dismissed only in `finalizing`.** `finish` first checks that every batch was read. Then
   the first page of 100 reviews and the move to `finalizing` are one mutation, and a last page is one
   mutation with `completed`. From `finalizing` the only way on is `completed`: it refuses `cancel` and
-  `pause`, a failure is recorded and changes no state, and `finish` or `resume` goes on from the stored
-  cursor. So a cancelled import dismissed nothing. A `finalizing` import already protects its area from
+  `pause`, and a failure is recorded and changes no state. `finish` goes on from the stored cursor, and
+  `resume` reads the open reviews again from the start, which is safe to repeat. So a cancelled import dismissed nothing. A `finalizing` import already protects its area from
   older releases.
 
 **`placeDetails`.** One row per venue, only when it holds something. It has the facts of the sketch above:
@@ -2521,7 +2523,7 @@ unknown until the local check and the pilot.
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
 **Rollback.** Revert the code and keep the schema: `placeDetails` and `placeImportRuns`
-must stay declared once they have rows, and the two indexes cost nothing to keep. Cancel open runs first. Older code
+must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, and the two indexes cost nothing to keep. Cancel open runs first. Older code
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 
@@ -2859,7 +2861,7 @@ needed, because the tool runs the backend's own normalization code.
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
    `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`. `kept` are the
    records to import. `skipped` are rows that were left out and are sent as an id alone. `unidentified`
-   are rows without a usable id: with one of those the import still runs, and dismisses no review.
+   are rows without a usable id, or Overture rows without `sources`: with one of those the import still runs, and dismisses no review.
 
 3. If the deployment ever ran a Phase 3A catalog import, finish the
    [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
@@ -2957,15 +2959,16 @@ that waited for a change later in the same file.
 | `status [run id]`         | The last ten runs, or one: state, checkpoint, counts and failure          |
 | `pause <run id>`          | Stops after the batch in progress. The tool that was sending exits with 3 |
 | `resume <directory> <id>` | Checks the data against the run's checksum and goes on from there         |
+| `finish <run id>`         | Ends a `finalizing` run without the prepared directory                    |
 | `cancel <run id>`         | Ends the run for good. Venues it already wrote stay, and no review closes |
 
 `pause` and `cancel` are refused once a run is `finalizing`: all its data is in, and only old reviews are
-being closed. `resume` it instead.
+being closed. `resume` it instead, or `finish` it if the prepared directory is gone.
 
 Exit codes: 0 done, 1 failed, incomplete or still finalizing, 2 wrong usage, 3 paused or cancelled.
 
 **Which deployment.** The one `apps/backend` is configured for. Production needs `--prod`, and `start`,
-`resume`, `pause` and `cancel` there also need `--confirm-production`. If the shell or the env file
+`resume`, `finish`, `pause` and `cancel` there also need `--confirm-production`. If the shell or the env file
 already points at production, every command refuses until `--prod` is given. A deploy key wins over the
 configured deployment, as it does in Convex, whether it is `CONVEX_DEPLOY_KEY` or
 `CONVEX_DEPLOYMENT_TOKEN`. A preview counts only for the deployment it ran on. A self-hosted
@@ -2977,7 +2980,7 @@ deployment is refused.
   nothing, and earlier calls for the same batch stay, because the checkpoint counts them. Fix the cause and `resume`. If the batch was written and only its answer was lost, the tool
   goes on instead.
 - If the tool stops while a run is `finalizing`, the run stays so and `status` shows the failure. `resume`
-  goes on with the next page of reviews. There is nothing to undo.
+  or `finish` closes the rest. There is nothing to undo.
 - If the tool or the machine dies, the run stays `running`. `resume` it: a batch that was already
   written is recognized and not written twice.
 - If the data changed, `resume` refuses. Restore the prepared directory, or `cancel`, prepare a new one

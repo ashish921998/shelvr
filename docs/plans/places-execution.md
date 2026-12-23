@@ -314,7 +314,7 @@ provider decision in the architecture is settled.
 ### Phase 3B.2
 
 - **Built.** See "Phase 3B.2 as built" in the design. Two tables, `placeDetails` and `placeImportRuns`, and two
-  indexes on `places`, `by_search_name_and_lat` and `by_search_name_and_apple_id`. New internal functions in `placeImports.ts`. No cron, public
+  indexes on `places`, `by_search_name_and_lat` and `by_search_name_and_apple_id`, and one optional field, `placeMatchReviews.lastSeenAt`. New internal functions in `placeImports.ts`. No cron, public
   function or client change.
 - **Tested.** Examples of every matching, conflict, city, release and run rule in `placeImports.test.ts`,
   `placeImports.runs.test.ts` and `placeDetails.test.ts`. Property tests in
@@ -341,7 +341,7 @@ provider decision in the architecture is settled.
   when it was last read, so that is short. Not staging them is an accepted
   exception in the design. The two tables start empty, and nothing calls the new functions.
 - **Rollback.** Revert the code. If any import ran, first `cancel` open runs, and keep the two tables, the
-  indexes and `placeProviderRefs.newestRelease` declared. The design says what to do with a
+  indexes, `placeProviderRefs.newestRelease` and `placeMatchReviews.lastSeenAt` declared. The design says what to do with a
   `placeDetails` value that expires.
 - **Open decisions.**
   1. Which contact fields of Overture and Foursquare we may keep, and how to leave out personal ones. The
