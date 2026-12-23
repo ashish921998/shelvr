@@ -148,6 +148,7 @@ wrong: it is Foz do Lizandro, which is not in Lisbon.
 | Venues and culture                 |    68 |                        31 | **Relevant, no type:** auditorium, library, fountain, lift |
 | Sport, nature and other culture    |   109 |                        47 | **Partly relevant**                                        |
 | No category at all                 |   343 |                        39 | Cannot be classified                                       |
+| Outside the box                    |     2 |                         1 | Correct                                                    |
 | Permanently closed                 |     1 |                         – | Correct                                                    |
 | No locality                        |     2 |                         – | Correct                                                    |
 
@@ -178,7 +179,7 @@ de la Regaleira, which is in Sintra, has a point in Lisbon.
 - **40 are in the catalog,** one of them only in English: Cervejaria Trindade is "Trindade Brewery".
 - **1 is there but wrong:** Rossio square is only "Plaza Del Rossio", about 770 m from the square.
 - **8 are missing:** Café Nicola, Elevador de Santa Justa, Elevador da Glória, Miradouro de Santa Luzia, Verride, Conserveira
-  de Lisboa, Embaixada and Coliseu dos Recreios. Causes: low confidence, or a type we do not import, such as transport,
+  de Lisboa, Embaixada and Coliseu dos Recreios. Causes: low confidence, not in the source at all, or a type we do not import, such as transport,
   `shopping` or `auditorium`.
 
 Three of the four live venues in production were found. Verride was not.
@@ -331,8 +332,8 @@ person's review or alternative names, not a looser automatic match.
   source is wrong and the importer was right to doubt it. The other 5 have a neighbouring town or a street
   as the city. These venues are stored without a city.
 
-No screen exists to settle a review. At 1.4 reviews per 100 new venues, one person can handle central
-Lisbon by hand, and a country cannot be handled that way.
+No screen exists to settle a review. At 1.4 reviews per 100 new venues, one person could handle central
+Lisbon by hand once a function to settle reviews exists. A country cannot be handled that way.
 
 ## 10. Idempotency results
 
@@ -616,15 +617,15 @@ Conditions, before any production import:
 3. Decisions 1 and 3 of section 18. If the Foursquare rows stay out, that part needs no code.
 4. The four live venues checked by hand. From the code, we expect:
 
-   | Live venue                     | In this data as             | Expected result                                                             |
-   | ------------------------------ | --------------------------- | --------------------------------------------------------------------------- |
-   | Hotel Mundial                  | The same name               | A review. An Apple point is never matched to open data                      |
-   | Quiosque das Portas do Sol     | The same name               | A review, for the same reason                                               |
-   | Memmo Alfama                   | "Memmo Alfama Hotel Lisboa" | **A second venue.** Search would show the hotel twice until they are merged |
-   | Verride Palácio Santa Catarina | Not in it                   | Nothing                                                                     |
+   | Live venue                     | In this data as             | Expected result                                                                   |
+   | ------------------------------ | --------------------------- | --------------------------------------------------------------------------------- |
+   | Hotel Mundial                  | The same name               | A review. An Apple point is never matched to open data                            |
+   | Quiosque das Portas do Sol     | The same name               | A review, for the same reason                                                     |
+   | Memmo Alfama                   | "Memmo Alfama Hotel Lisboa" | **A second venue.** Search would show the hotel twice until the new one is hidden |
+   | Verride Palácio Santa Catarina | Not in it                   | Nothing                                                                           |
 
-`places:storeCatalog`, given both the Overture and the Apple id, already merges a `catalog` venue into a live one, so it should fix
-Memmo Alfama. This pilot did not test it.
+Hide the second Memmo Alfama, and leave the two reviews open. Do not merge or match any of them yet: joining an Apple venue to open data
+waits for the Apple §2.3 answer in the design. `places:storeCatalog` can do that merge once the answer allows it.
 
 Then:
 
@@ -632,7 +633,7 @@ Then:
 - Seed Lisbon and preview on production. Read every difference from this report before starting.
 - Use the central box, the newest release and one operator. Stop if the preview is not `ready` or a count differs.
 - Run both audits and one repeat preview, which should project no writes. Search for ten known places in the app.
-- Merge the second Memmo Alfama, hide the repeated landmarks, then settle the reviews.
+- Hide the second Memmo Alfama and the repeated landmarks, then settle the reviews that name no Apple venue.
 
 **No-go for now:** more cities or a country; publishing imported venues to Discover; any date or trip suggestion built on
 this data. Those need a review screen, hours and a sign of quality.
