@@ -39,7 +39,9 @@ private enum BillingFailure: Error { case unavailable }
 
 struct BillingSheet: View {
   let destination: BillingDestination
+  var recoveringWelcome = false
   var beforeSignIn = false
+  var welcomeProduct: (String) -> Void = { _ in }
   var placement = "pro_gate"
   var goalVariables: [String: String] = [:]
   var availabilityChanged: (Bool) -> Void = { _ in }
@@ -136,7 +138,8 @@ struct BillingSheet: View {
           let info = try await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent)
           try Task.checkCancellation()
           guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
-          if info.entitlements.active[proKey] != nil {
+          if let entitlement = info.entitlements.active[proKey] {
+            welcomeProduct(entitlement.productIdentifier)
             confirmed()
             dismiss()
             return
@@ -159,7 +162,8 @@ struct BillingSheet: View {
           let info = try await Purchases.shared.restorePurchases()
           try Task.checkCancellation()
           guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
-          if info.entitlements.active[proKey] == nil { noPurchase = true } else {
+          let matched = WelcomeHandoff.hasPurchasedProduct(account: id, active: info.activeSubscriptions)
+          if info.entitlements.active[proKey] == nil || (recoveringWelcome && !matched) { noPurchase = true } else {
             if let event = PaywallFunnel.shared.recordAccess(.restore, unlessActive: true) { Analytics.capture("entitlement_activated", event) }
             sync()
           }
@@ -184,6 +188,7 @@ struct BillingSheet: View {
       if let event = PaywallFunnel.shared.recordAccess(restored ? .restore : .purchase) { Analytics.capture("entitlement_activated", event) }
     }
     if beforeSignIn {
+      welcomeProduct(entitlement.productIdentifier)
       confirmed()
       dismiss()
     } else { sync() }
@@ -211,6 +216,7 @@ struct BillingSheet: View {
 struct WelcomePurchaseSync: View {
   let account: String
   let complete: () -> Void
+  let postpone: () -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var attempt = 0
@@ -227,13 +233,13 @@ struct WelcomePurchaseSync: View {
           Button(copy("common.retry")) { attempt += 1 }
           if linked {
             Button(copy("pro.restore")) { restore = true }
-            Button(copy("common.notNow")) { complete() }
           }
+          Button(copy("common.notNow")) { if linked { complete() } else { postpone() } }
         }
       } else { ProgressView(copy("pro.checking")) }
     }
     .sheet(isPresented: $restore) {
-      BillingSheet(destination: .restore, confirmed: complete)
+      BillingSheet(destination: .restore, recoveringWelcome: true, confirmed: complete)
     }
     .task(id: attempt) {
       let session = backend.sessionGeneration
@@ -246,6 +252,14 @@ struct WelcomePurchaseSync: View {
           Purchases.shared.appUserID == account else { return }
         WelcomeHandoff.didLinkPurchase(to: account)
         linked = true
+        let info = try await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent)
+        try Task.checkCancellation()
+        guard backend.sessionGeneration == session, backend.userID == account,
+          Purchases.shared.appUserID == account else { return }
+        guard WelcomeHandoff.hasPurchasedProduct(account: account, active: info.activeSubscriptions) else {
+          failed = true
+          return
+        }
         let active: Bool = try await backend.client.action("subscriptions:syncPurchase")
         try Task.checkCancellation()
         guard backend.sessionGeneration == session, backend.userID == account else { return }

@@ -48,6 +48,7 @@ private struct OnboardingAccount: View {
   @Binding var pendingLink: AppLink?
   @AppStorage private var complete: Bool
   @AppStorage private var syncing: Bool
+  @State private var postponed = false
   @State private var finale: OnboardingAnswers?
 
   init(account: String, pendingLink: Binding<AppLink?>) {
@@ -58,8 +59,11 @@ private struct OnboardingAccount: View {
   }
 
   var body: some View {
-    if syncing {
-      WelcomePurchaseSync(account: account) { syncing = false }
+    if syncing && !postponed {
+      WelcomePurchaseSync(account: account, complete: {
+        syncing = false
+        UserDefaults.standard.removeObject(forKey: WelcomeHandoff.productKey(account))
+      }, postpone: { postponed = true })
     } else if complete {
       SignedInView(pendingLink: $pendingLink).modifier(OnboardingReplay(account: account))
         .onAppear { UserDefaults.standard.set(true, forKey: WelcomeHandoff.finishedKey) }
@@ -233,7 +237,8 @@ struct OnboardingForm: View {
           requestSignIn()
         } else if purchased || free || unavailable { finish(offerInvite: !inviteOffer.offered) } else { inviteDue = true }
       }) {
-        BillingSheet(destination: .paywall, beforeSignIn: account == nil, placement: "onboarding", goalVariables: goalVariables,
+        BillingSheet(destination: .paywall, beforeSignIn: account == nil,
+          welcomeProduct: { progress.welcomeProduct = $0 }, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
             unavailable = !available
             if !available { paywall = false }

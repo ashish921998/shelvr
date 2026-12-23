@@ -210,6 +210,16 @@ import ShelvrInbox
     draft.choose(goal: "travel")
     draft.city = reel.id
     draft.interests = [.food, .sights, .outdoors]
+    draft.duration = 15
+    for party in FirstPlan.Party.allCases {
+      draft.party = party
+      for interests: [FirstPlan.Focus] in [[.sights, .outdoors], [.sights, .food], [.outdoors, .food], FirstPlan.Focus.allCases] {
+        draft.interests = interests
+        let trip = FirstPlan(draft).days(in: city)
+        #expect(trip.allSatisfy { $0.count >= 2 }, "\(reel.id), \(party), \(interests)")
+      }
+    }
+    draft.party = nil
     for skipped in [false, true] {
       draft.skippedShare = skipped
       for length in 1...TripSetup.maxDays {

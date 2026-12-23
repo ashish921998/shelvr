@@ -12,11 +12,20 @@ public enum WelcomeHandoff {
     "swift.welcome.purchase." + account
   }
 
+  public static func productKey(_ account: String) -> String { purchaseKey(account) + ".product" }
+
+  public static func hasPurchasedProduct(account: String, active: Set<String>, defaults: UserDefaults = .standard) -> Bool {
+    guard defaults.bool(forKey: purchaseKey(account)) else { return false }
+    guard let expected = defaults.string(forKey: productKey(account)) else { return !active.isEmpty }
+    return active.contains(expected)
+  }
+
   private static let ownerKey = "swift.welcome.billingOwner"
 
   private static func bindPurchase(to account: String, defaults: UserDefaults) {
     guard canSelectBillingAccount(account, defaults: defaults) else { return }
     defaults.set(account, forKey: ownerKey)
+    defaults.set(pendingPurchase(defaults)?.welcomeProduct, forKey: productKey(account))
     defaults.set(true, forKey: purchaseKey(account))
   }
 
@@ -45,7 +54,7 @@ public enum WelcomeHandoff {
     defer { defaults.removeObject(forKey: pendingKey) }
     guard record["subject"] == subject else { return }
     guard let raw = record["purpose"], let purpose = Purpose(rawValue: raw) else {
-      if hasPendingPurchase(defaults) {
+      if pendingPurchase(defaults) != nil {
         bindPurchase(to: account, defaults: defaults)
         defaults.removeObject(forKey: progressKey(nil))
       }
@@ -54,16 +63,16 @@ public enum WelcomeHandoff {
     apply(purpose, to: account, defaults: defaults)
   }
 
-  private static func hasPendingPurchase(_ defaults: UserDefaults) -> Bool {
+  private static func pendingPurchase(_ defaults: UserDefaults) -> OnboardingProgress? {
     guard let data = defaults.data(forKey: progressKey(nil)),
-      let progress = try? JSONDecoder().decode(OnboardingProgress.self, from: data) else { return false }
-    return progress.welcomeOffer == .purchased
+      let progress = try? JSONDecoder().decode(OnboardingProgress.self, from: data) else { return nil }
+    return progress.welcomeOffer == .purchased ? progress : nil
   }
 
   static func apply(_ purpose: Purpose, to account: String, defaults: UserDefaults) {
     let completed = "swift.onboarded." + account
     let draft = progressKey(nil)
-    if hasPendingPurchase(defaults) {
+    if pendingPurchase(defaults) != nil {
       bindPurchase(to: account, defaults: defaults)
     }
     switch purpose {

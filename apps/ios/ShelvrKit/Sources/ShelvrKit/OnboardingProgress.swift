@@ -15,6 +15,7 @@ public struct OnboardingProgress: Codable, Sendable {
     case dismissed, unavailable, purchased
   }
 
+  public var welcomeProduct: String?
   public var welcomeOffer: WelcomeOffer?
   public var awaitingAccountAccess: Bool?
   public var viewed: Set<Step>?
