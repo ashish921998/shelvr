@@ -470,9 +470,12 @@ test("preview stops at a batch of another release and at a repeated id", async (
     ["id-1", "id-0"],
   ]) {
     writeFileSync(file, original.replace(from, to));
-    const report = await preview(options.output, () =>
-      assert.fail("Nothing to ask"),
-    );
+    let asked = 0;
+    const report = await preview(options.output, (request) => {
+      asked++;
+      return whole(request);
+    });
+    assert.equal(asked, 0);
     assert.equal(report.failedBatch, 1);
     assert.equal(report.readiness.ready, false);
   }

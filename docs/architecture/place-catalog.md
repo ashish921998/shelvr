@@ -2167,7 +2167,8 @@ XL more than a month or several PRs that each need a store build.
     `replace` makes the id active and retires the place's other ids for that provider, writing a
     retired row for a mirror that had no ref; `retire` keeps the mirror.
   - **Conflicts.** A request is planned from reads first and written only if nothing conflicts. A
-    conflict writes one open review, deduplicated by provider, id and reason, and nothing else:
+    conflict writes one open review, deduplicated by the id's provider, the id, the reason and the
+    provider that sent it, and nothing else:
     `possible_duplicate` when two or more surviving places claim the id, or when more places hold
     its mirror than one read takes, `provider_conflict` when
     a broken owner holds it or when an `attach` meets another active id. Writers report
@@ -2413,8 +2414,9 @@ each other, in one batch or several. A property test compares their counts for r
 - `cityId` comes from `resolveCity` with the locality, country, region and point. No answer means none is
   stored and an `unknown_city` review. No city is ever created.
 
-**Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review however often it
-is sent, dated by the newest release that sent it. A record that resolves closes its own reviews, except
+**Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review per
+provider that sends it, however often it is sent, dated by the newest release that sent it. A record
+that resolves closes its own reviews, except
 a `value_conflict`. A provider never closes, dates or rewrites a review that another provider opened. An
 `unknown_city` review stays open until the venue really holds a `cityId`. After an import read its whole coverage with no invalid or outdated record, `finish` dismisses
 the open reviews of that provider, inside that coverage, that are dated before that release and lie outside every newer completed import: the record

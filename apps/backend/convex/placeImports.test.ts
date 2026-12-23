@@ -1011,10 +1011,31 @@ describe("reviews of records that left the source", () => {
       expect(await openReasons(t)).toEqual([]);
     });
 
+    it("stay for Foursquare when only the Overture record is gone", async () => {
+      const t = newConvexTest();
+      const record = await disputed(t);
+      await importAll(t, [record], { release: RELEASES.middle });
+      await importAll(t, [cafe(OTHER_ID)], {
+        provider: "foursquare",
+        release: "2026-11-01",
+      });
+      const run = await importChecked(t, [bar]);
+      expect(run.dismissedReviews).toBe(1);
+      const open = (await reviews(t)).filter(({ status }) => status === "open");
+      expect(open).toMatchObject([
+        {
+          reason: "provider_conflict",
+          ref: OTHER_ID,
+          proposedSource: "foursquare",
+        },
+      ]);
+    });
+
     it("keep what Foursquare itself proposed", async () => {
       const t = newConvexTest();
       const record = await disputed(t);
       const proposal = {
+        placeIds: [await insertPlace(t, "Candidate")],
         name: "From Foursquare",
         proposedSource: "foursquare" as const,
         proposedObservedAt: Date.UTC(2026, 9, 1),
@@ -1022,7 +1043,6 @@ describe("reviews of records that left the source", () => {
       await t.run((ctx) =>
         ctx.db.insert("placeMatchReviews", {
           reason: "provider_conflict",
-          placeIds: [],
           provider: "foursquare",
           ref: OTHER_ID,
           ...proposal,
@@ -1031,7 +1051,10 @@ describe("reviews of records that left the source", () => {
         }),
       );
       await importChecked(t, [record]);
-      expect(await reviews(t)).toMatchObject([{ ...proposal, status: "open" }]);
+      expect(await reviews(t)).toMatchObject([
+        { ...proposal, status: "open" },
+        { ref: OTHER_ID, proposedSource: "overture", status: "open" },
+      ]);
     });
   });
 

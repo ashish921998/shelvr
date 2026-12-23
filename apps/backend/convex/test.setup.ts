@@ -315,16 +315,18 @@ export async function expectProviderRefsConsistent(
     expect(place, `${key} on an existing place`).toBeDefined();
     expect(place?.mergedInto, `${key} on a surviving place`).toBeUndefined();
   }
+  const open = reviews.filter((review) => review.status === "open");
   const reviewed = new Set(
-    reviews
-      .filter((review) => review.status === "open")
-      .map(({ provider, ref, reason, placeId, field, proposedSource }) =>
-        reason === "value_conflict"
-          ? `${placeId}|${field}|${proposedSource}|${reason}`
-          : `${provider}|${ref}|${reason}`,
-      ),
+    open.map(({ provider, ref, reason }) => `${provider}|${ref}|${reason}`),
   );
-  expect(reviewed.size).toBe(reviews.filter((r) => r.status === "open").length);
+  const problems = new Set(
+    open.map(({ provider, ref, reason, placeId, field, proposedSource }) =>
+      reason === "value_conflict"
+        ? `${placeId}|${field}|${proposedSource}|${reason}`
+        : `${provider}|${ref}|${proposedSource}|${reason}`,
+    ),
+  );
+  expect(problems.size).toBe(open.length);
   const holders = new Map<RefKey, Set<Id<"places">>>();
   for (const place of places)
     for (const provider of ["apple", "overture"] as const) {

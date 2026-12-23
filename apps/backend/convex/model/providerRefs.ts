@@ -330,9 +330,14 @@ export async function openReview(
   provider: Provider,
   ref: string,
   reason: MatchReviewReason,
+  source?: Doc<"placeMatchReviews">["proposedSource"],
 ): Promise<Doc<"placeMatchReviews"> | null> {
   for await (const row of openReviewsOf(ctx, provider, ref))
-    if (row.reason === reason) return row;
+    if (
+      row.reason === reason &&
+      (source ?? row.proposedSource) === (row.proposedSource ?? source)
+    )
+      return row;
   return null;
 }
 
@@ -340,16 +345,19 @@ export async function recordReview(
   ctx: MutationCtx,
   draft: ReviewDraft,
 ): Promise<{ reviewId: Id<"placeMatchReviews">; opened: boolean }> {
-  const open = await openReview(ctx, draft.provider, draft.ref, draft.reason);
+  const open = await openReview(
+    ctx,
+    draft.provider,
+    draft.ref,
+    draft.reason,
+    draft.record?.proposedSource,
+  );
   const placeIds = [
     ...new Set([...draft.placeIds, ...(open?.placeIds ?? [])]),
   ].slice(0, MAX_REVIEW_PLACES);
   if (open) {
     const sent = draft.record?.proposedObservedAt ?? -Infinity;
-    const source = draft.record?.proposedSource;
-    const newer =
-      (open.proposedSource ?? source) === source &&
-      sent > (open.proposedObservedAt ?? -Infinity);
+    const newer = sent > (open.proposedObservedAt ?? -Infinity);
     const fields = {
       ...(newer ? draft.record : {}),
       ...(placeIds.some((id, i) => id !== open.placeIds[i])

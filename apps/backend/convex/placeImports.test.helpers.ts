@@ -240,7 +240,7 @@ export async function expectCatalogSound(
         ({ provider, ref, reason, placeId, field, proposedSource }) =>
           reason === "value_conflict"
             ? `${placeId} ${field} ${proposedSource}`
-            : `${provider} ${ref} ${reason}`,
+            : `${provider} ${ref} ${proposedSource} ${reason}`,
       ),
     ),
   ).toEqual([]);
