@@ -7,6 +7,8 @@ on:
       - "apps/backend/convex/**"
       - "locales/**"
       - "tools/e2e-ios.mjs"
+      - "tools/main-module.mjs"
+      - "apps/backend/package.json"
       - ".github/workflows/e2e-ios.yml"
   push:
     branches: [main]
@@ -15,6 +17,8 @@ on:
       - "apps/backend/convex/**"
       - "locales/**"
       - "tools/e2e-ios.mjs"
+      - "tools/main-module.mjs"
+      - "apps/backend/package.json"
       - ".github/workflows/e2e-ios.yml"
   workflow_dispatch:
 

@@ -6,6 +6,8 @@ import {
   envValue,
   jwtKeys,
   localConvexEnv,
+  finishedCase,
+  missingJourneys,
   pickDevice,
   testSelectors,
 } from "./e2e-ios.mjs";
@@ -72,4 +74,20 @@ test("the Convex CLI never sees a cloud deployment", () => {
     CONVEX_DEPLOYMENT_TOKEN: "key",
   });
   assert.deepEqual(env, { PATH: "/bin", CONVEX_AGENT_MODE: "anonymous" });
+});
+
+test("a requested journey that did not run is reported", () => {
+  const ran = new Set();
+  for (const line of [
+    "Test Case '-[ShelvrUITests.SaveLinkJourney testSavedReelSettles]' passed (40.1 seconds).",
+    "Test Case '-[ShelvrUITests.SaveLinkJourney testSavedReelSettles]' started.",
+  ]) {
+    for (const name of finishedCase(line) ?? []) ran.add(name);
+  }
+  const selectors = testSelectors([
+    "SaveLinkJourney",
+    "SaveLinkJourney/testSavedReelSettles",
+    "SaveLinkJorney",
+  ]);
+  assert.deepEqual(missingJourneys(selectors, ran), ["SaveLinkJorney"]);
 });

@@ -74,6 +74,19 @@ export function testSelectors(names) {
     .map((name) => `-only-testing:${TEST_TARGET}/${name}`);
 }
 
+export function missingJourneys(selectors, ran) {
+  return selectors
+    .map((selector) => selector.split("/").slice(1).join("/"))
+    .filter((name) => !ran.has(name));
+}
+
+export function finishedCase(line) {
+  const match = /^Test Case '-\[\w+\.(\w+) (\w+)\]' (passed|failed) /.exec(
+    line,
+  );
+  return match && [match[1], `${match[1]}/${match[2]}`];
+}
+
 export function jwtKeys() {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", {
     modulusLength: 2048,
@@ -240,11 +253,13 @@ function runTests(udid, url, selectors) {
   const logPath = join(WORK, "xcodebuild.log");
   return new Promise((done) => {
     const child = spawn("xcodebuild", args, {
+      detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
+    running.add(child.pid);
     const chunks = [];
     let pending = "";
-    let ran = 0;
+    const ran = new Set();
     const show = /^(Test Case|\*\* TEST|.*error:|Testing failed)/;
     const onData = (chunk) => {
       chunks.push(chunk);
@@ -253,17 +268,24 @@ function runTests(udid, url, selectors) {
       pending = lines.pop() ?? "";
       for (const line of lines) {
         if (show.test(line)) console.log(line);
-        if (/^Test Case .* (passed|failed) /.test(line)) ran += 1;
+        for (const name of finishedCase(line) ?? []) ran.add(name);
       }
     };
     child.stdout.on("data", onData);
     child.stderr.on("data", onData);
     child.on("close", (code) => {
+      running.delete(child.pid);
       writeFileSync(logPath, Buffer.concat(chunks));
       console.log(`xcodebuild log: ${logPath}`);
-      if (code === 0 && ran === 0)
-        console.error("No journey ran; check the name.");
-      done(code === 0 && ran === 0 ? 1 : (code ?? 1));
+      const missing = missingJourneys(selectors, ran);
+      if (code === 0 && (ran.size === 0 || missing.length > 0)) {
+        console.error(
+          `No test ran for: ${missing.join(", ") || "any journey"}`,
+        );
+        done(1);
+        return;
+      }
+      done(code ?? 1);
     });
   });
 }
