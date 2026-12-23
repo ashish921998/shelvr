@@ -93,7 +93,7 @@ start() {
   shift 2
   checks+=("$label failed: $*")
   {
-    timeout "$limit" "$@" >"$work/$n.log" 2>&1
+    timeout -k 2 "$limit" "$@" >"$work/$n.log" 2>&1
     echo $? >"$work/$n.status"
   } &
 }
@@ -103,7 +103,7 @@ collect() {
   wait
   for n in "${!checks[@]}"; do
     status=$(cat "$work/$n.status" 2>/dev/null || echo 124)
-    if [ "$status" -eq 124 ]; then
+    if [ "$status" -eq 124 ] || [ "$status" -eq 137 ]; then
       timed_out=true
     elif [ "$status" -ne 0 ]; then
       failed_checks+="${checks[n]%%:*};"

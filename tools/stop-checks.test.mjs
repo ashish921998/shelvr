@@ -47,6 +47,13 @@ if [ -n "$FAKE_OVERLAP" ]; then
     *tsc*) for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "${scratch}/linting" ] && exit 0; sleep 0.3; done; exit 1 ;;
   esac
 fi
+if [ -n "$FAKE_STUBBORN" ]; then
+  case "$*" in *"$FAKE_STUBBORN"*)
+    trap '' TERM
+    for _ in 1 2 3 4 5 6 7 8; do sleep 1; done
+    echo "outlived its limit" >>"${log}" ;;
+  esac
+fi
 if [ -n "$FAKE_TIMEOUT" ]; then
   case "$*" in *"$FAKE_TIMEOUT"*) exit 124 ;; esac
 fi
@@ -75,6 +82,7 @@ exit 0
     timeout = "",
     transcript,
     overlap = "",
+    stubborn = "",
   } = {}) => {
     const env = {
       ...process.env,
@@ -84,6 +92,7 @@ exit 0
       FAKE_FAIL: fail,
       FAKE_TIMEOUT: timeout,
       FAKE_OVERLAP: overlap,
+      FAKE_STUBBORN: stubborn,
     };
     return new Promise((resolve) => {
       const hook = execFile("bash", [HOOK], { env }, (error, stdout, stderr) =>
@@ -809,12 +818,36 @@ describe("the stop hook", { concurrency: 4 }, () => {
   });
 
   hookTest(
+    "a check that ignores being told to stop is killed and counted as timed out",
+    async (t) => {
+      const { repo, stop, calls, log } = setup(t);
+      edit(repo, A, NOW);
+      const real = spawnSync("sh", ["-c", "command -v timeout"], {
+        encoding: "utf8",
+      }).stdout.trim();
+      writeFileSync(
+        join(dirname(log), "timeout"),
+        `#!/bin/sh
+if [ "$1" = -k ]; then grace="-k $2"; shift 2; fi
+shift
+exec "${real}" $grace 1 "$@"
+`,
+      );
+      chmodSync(join(dirname(log), "timeout"), 0o755);
+      const stopped = await stop({ stubborn: "tsc" });
+      assert.equal(stopped.status, 0);
+      assert.match(stopped.stderr, /timed out/);
+      assert.ok(!calls().includes("outlived its limit"));
+    },
+  );
+
+  hookTest(
     "the slowest possible run fits the hook's own timeout",
     async (t) => {
       const { repo, stop, log, calls } = setup(t);
       writeFileSync(
         join(dirname(log), "timeout"),
-        `#!/bin/sh\necho "$2 $1" >>"${log}"\n`,
+        `#!/bin/sh\n[ "$1" = -k ] || exit 1\necho "$4 $(($2 + $3))" >>"${log}"\n`,
       );
       chmodSync(join(dirname(log), "timeout"), 0o755);
       edit(repo, A, NOW);

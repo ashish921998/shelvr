@@ -17,7 +17,7 @@ const REWRITES = new RegExp(
     "(prettier|swift[ -]format)\\b[^;&|\\n]* -(w|i|-in-place)\\b",
     "ktlint\\b[^;&|\\n]* (-F|--format)\\b",
     "swiftformat\\b",
-    "\\b(pnpm|npm|yarn)( run)? format\\b(?!:)",
+    "\\b(pnpm|npm|yarn)( -\\S+( [^-\\s]\\S*)?)*( run)?( -\\S+)* format\\b(?!:)",
   ].join("|"),
 );
 const COPIES = /\b(mv|cp|rsync)\b/;
