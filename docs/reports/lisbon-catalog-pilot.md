@@ -649,11 +649,11 @@ Each block is one command. They use a separate worktree, so your own `.env.local
 Get a clean checkout of the commit:
 
 ```sh
-git fetch origin && git worktree add ../shelvr-pilot e02c95a31ea18cfa4b00a206a3d1f1a6c2a56d8c
+git fetch origin && git worktree add ../shelvr-import-check e02c95a31ea18cfa4b00a206a3d1f1a6c2a56d8c
 ```
 
 ```sh
-cd ../shelvr-pilot && pnpm install --frozen-lockfile
+cd ../shelvr-import-check && pnpm install --frozen-lockfile
 ```
 
 A deploy key or deployment name in the shell wins over the local settings, and `convex run` would then write to that
@@ -755,7 +755,11 @@ node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon/w
 Each run below names the checkout and the directory it needs. `start` reads the `preview.json` in the directory it is given,
 so always preview the same directory, on the same backend, just before it.
 
-**The central import,** in the pilot checkout. Seed Lisbon with the 15 names the pilot used, in 15 languages,
+Where a run says **a new checkout**, it needs an empty backend, so not the one that ran the synthetic check. Repeat the steps
+above in it: a new worktree path, the install, the cleared variables, `convex init`, the target check, the placeholder key, a
+running `convex dev` and then the Lisbon seed below. Stop the other local backend first.
+
+**The central import.** In a new checkout, seed Lisbon with the 15 names the pilot used, in 15 languages,
 from Wikidata `Q597`. With fewer names, more records go to review as an unknown city:
 
 ```sh
@@ -776,13 +780,14 @@ node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared
 node tools/place-import.mjs audit
 ```
 
-Repeat those three for the idempotency check. Take a snapshot of every table before and after, and compare them:
+Repeat those three for the idempotency check. Take a snapshot of every table before and after, and compare them. Use
+`before.zip` for the first one:
 
 ```sh
 pnpm --filter backend exec convex export --path ~/shelvr-data/lisbon/after.zip
 ```
 
-**November over December,** in the same checkout, after the central import. Every usable record should be refused as
+**November over December.** In that same checkout, after the central import. Every usable record should be refused as
 `outdated`:
 
 ```sh
@@ -792,10 +797,6 @@ node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared-2026-11-18.0
 ```sh
 node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-2026-11-18.0
 ```
-
-The other three runs each need **a new checkout with an empty backend**. Repeat the steps above in it: a new worktree path, the
-install, the cleared variables, `convex init`, the target check, the placeholder key, a running `convex dev` and the
-Lisbon seed. Stop the other local backend first.
 
 **The monthly refresh.** In a new checkout, run the two November commands first, then `preview` and `start` with
 `prepared`.
