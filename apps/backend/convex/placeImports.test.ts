@@ -378,6 +378,102 @@ describe("matching a record to a venue", () => {
     expect(await venues(t)).toHaveLength(100);
   });
 
+  it("does not call a venue new when branches of another city fill the read", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const { cityId } = await t.mutation(internal.cityIdentity.seedCity, {
+      ...LISBON_CITY,
+      name: "Almada",
+      names: [],
+      lat: 38.68,
+      lng: -9.16,
+      wikidataId: "Q900003",
+    });
+    await t.run(async (ctx) => {
+      for (let i = 0; i <= 100; i++)
+        await ctx.db.insert("places", {
+          name: "Cafe",
+          searchName: "cafe",
+          city: "Almada",
+          cityId,
+          lat: i === 100 ? 38.72 : 38.5,
+          lng: i === 100 ? -9.14 : 20 + i * 0.01,
+          kind: "coffee",
+          status: "catalog",
+          addedAt: 0,
+        });
+    });
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts).toMatchObject({
+      venues: { created: 0, needsReview: 1 },
+      matching: { incompleteCandidates: 1 },
+    });
+  });
+
+  it("lists venues that only Apple placed last when it cannot decide", async () => {
+    const t = newConvexTest();
+    const apple = await catalogVenue(t, "Cafe", {
+      searchName: "cafe",
+      appleId: "I1",
+    });
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 100; i++)
+        await ctx.db.insert("places", {
+          name: "Cafe",
+          searchName: "cafe",
+          city: "Elsewhere",
+          lat: 38.73,
+          lng: 100,
+          status: "catalog",
+          addedAt: 0,
+        });
+    });
+    await importAll(t, [cafe("a")]);
+    const [review] = await reviews(t);
+    expect(review.reason).toBe("incomplete_candidates");
+    expect(review.placeIds).toHaveLength(5);
+    expect(review.placeIds).not.toContain(apple);
+  });
+
+  it("predicts a venue that a later batch reaches through a merged name", async () => {
+    const t = newConvexTest();
+    const survivor = await catalogVenue(t, "Grand Cafe", {
+      searchName: "grand cafe",
+    });
+    await catalogVenue(t, "Cafe", {
+      searchName: "cafe",
+      status: "hidden",
+      mergedInto: survivor,
+    });
+    const run = await importChecked(t, [named("a", "Grand Cafe"), cafe("b")], {
+      size: 1,
+    });
+    expect(run.counts.venues).toMatchObject({ matched: 1, conflict: 1 });
+  });
+
+  it("previews a chain with one branch in each batch inside one argument", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const branch = (i: number) => ({
+      ...north(400 * (i - 52)),
+      address: `Rua ${i}`,
+      operatingStatus: "open" as const,
+      foursquareRef: String(i).padStart(24, "a"),
+    });
+    const dataset = await datasetOf(
+      Array.from({ length: 105 }, (_, i) =>
+        named(`08f390ca-${String(i).padStart(27, "0")}`, "Chain", branch(i)),
+      ),
+      { size: 1 },
+    );
+    const sizes: number[] = [];
+    const predicted = await previewDataset(t, dataset, sizes);
+    expect(Math.max(...sizes)).toBeLessThan(120_000);
+    const run = await importDataset(t, dataset);
+    expect(run.counts).toEqual(predicted);
+    expect(run.counts.venues).toMatchObject({ created: 100, needsReview: 5 });
+  }, 60_000);
+
   it("settles a crowded search when the exact name is rare", async () => {
     const t = newConvexTest();
     await t.run(async (ctx) => {
@@ -454,6 +550,21 @@ describe("ids that disagree", () => {
     ]);
   });
 
+  it.each([
+    [{ operatingStatus: "closed" as const }, "closed"],
+    [{ confidence: 0.1 }, "low_confidence"],
+  ])("lets no doubtful record claim a venue: %o", async (fields, outcome) => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Cafe", { searchName: "cafe" });
+    await attach(t, placeId, "foursquare", FOURSQUARE_ID);
+    const before = await catalogOf(t);
+    const run = await importChecked(t, [
+      cafe("a", { foursquareRef: FOURSQUARE_ID, ...fields }),
+    ]);
+    expect(run.counts.venues).toMatchObject({ [outcome]: 1, matched: 0 });
+    expect(await catalogOf(t)).toEqual(before);
+  });
+
   it("reviews an id that moved more than 300 metres instead of moving the venue", async () => {
     const t = newConvexTest();
     await importAll(t, [cafe("a")], { release: RELEASES.middle });
@@ -513,6 +624,22 @@ describe("cities", () => {
     expect(await t.run((ctx) => ctx.db.query("cities").collect())).toHaveLength(
       1,
     );
+  });
+
+  it("keeps the review of a venue that went live without a city", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a")], { release: RELEASES.middle });
+    const [{ _id }] = await venues(t);
+    await t.run((ctx) => ctx.db.patch(_id, { status: "live" }));
+    await importChecked(t, [cafe("a")]);
+    expect(await openReasons(t)).toEqual(["unknown_city"]);
+  });
+
+  it("does not respell the city of a venue without a new city", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a")], { release: RELEASES.middle });
+    await importChecked(t, [cafe("a", { locality: "Lisbon" })]);
+    expect(await venues(t)).toMatchObject([{ city: "Lisboa" }]);
   });
 
   it("puts venues in the right one of two cities that share a name", async () => {
@@ -630,6 +757,51 @@ describe("older releases", () => {
     expect(await catalogOf(t)).toEqual(before);
   });
 
+  it("stay out however many newer imports ran since", async () => {
+    const t = newConvexTest();
+    const { runId } = await importAll(t, [cafe("a")]);
+    const copy = (count: number) =>
+      t.run(async (ctx) => {
+        const run = await ctx.db.get(runId);
+        if (run === null) throw new Error("No run");
+        const { _id, _creationTime, ...fields } = run;
+        for (let i = 0; i < count; i++)
+          await ctx.db.insert("placeImportRuns", {
+            ...fields,
+            coverage: { ...AREA, west: 20, east: 21 },
+          });
+      });
+    await copy(60);
+    const old = await datasetOf([named("gone", "Gone")], {
+      release: RELEASES.older,
+    });
+    const run = await importDataset(t, old);
+    expect(run.counts.venues).toMatchObject({ outdated: 1, created: 0 });
+    await copy(450);
+    await expect(startImport(t, old)).rejects.toThrow("Too many newer");
+  });
+
+  it("do not date a record of another provider", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const placeId = await catalogVenue(t, "Another");
+    await attach(t, placeId, "foursquare", FOURSQUARE_ID);
+    await attach(t, placeId, "overture", "b", "retired");
+    await importAll(t, [cafe("b", { foursquareRef: "f".repeat(24) })]);
+    expect(await reviews(t)).toMatchObject([
+      { reason: "provider_conflict", proposedSource: "overture" },
+    ]);
+    const open = (await reviews(t))[0];
+    await t.run((ctx) =>
+      ctx.db.patch(open._id, { provider: "foursquare", ref: "e".repeat(24) }),
+    );
+    const run = await importAll(t, [named("e".repeat(24), "Separate")], {
+      provider: "foursquare",
+      release: "2026-12-10",
+    });
+    expect(run.counts.venues).toMatchObject({ created: 1, outdated: 0 });
+  });
+
   it("still add venues outside the area a newer release covered", async () => {
     const t = newConvexTest();
     await seedLisbon(t);
@@ -680,6 +852,23 @@ describe("reviews of records that left the source", () => {
     const run = await importChecked(t, [bar]);
     expect(run.dismissedReviews).toBe(1);
     expect(await reviews(t)).toMatchObject([{ status: "dismissed" }]);
+  });
+
+  it("stay when the record was sent but was older than its venue", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await catalogVenue(t, "Cafe", { searchName: "cafe", ...north(200) });
+    await importAll(t, [cafe("x")], { release: RELEASES.older });
+    const newer = await datasetOf([cafe("y", north(200))]);
+    const { runId } = await startImport(t, newer);
+    await sendBatch(t, runId, newer, 0);
+    await t.mutation(internal.placeImports.cancel, { runId });
+    const run = await importAll(t, [cafe("x")], { release: RELEASES.middle });
+    expect(run).toMatchObject({
+      dismissedReviews: 0,
+      counts: { venues: { outdated: 1 } },
+    });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
   });
 
   it("stay when the import covered another area", async () => {

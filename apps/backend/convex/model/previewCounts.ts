@@ -138,7 +138,7 @@ export function addCounts(
   }
 }
 
-export const addDecisions = (total: CountTable, part: DecisionCounts) =>
+export const addDecisions = (total: CountTable, part: CountTable) =>
   addCounts(total, part, DECISION_COUNTERS);
 
 export function previewReport(

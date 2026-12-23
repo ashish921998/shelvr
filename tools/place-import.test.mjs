@@ -424,6 +424,21 @@ test("preview carries what earlier batches changed and asks again for the rest",
   assert.equal(report.readiness.ready, true);
 });
 
+test("preview does not send reviews that name no record", async (t) => {
+  const options = workspace(t, many(150));
+  await prepare(options);
+  const carried = [];
+  await preview(options.output, (request) => {
+    carried.push(JSON.parse(request).carried.length);
+    const row = { _id: `~${carried.length}`, placeId: "~far" };
+    return {
+      ...whole(request),
+      changed: [{ table: "placeMatchReviews", row }],
+    };
+  });
+  assert.deepEqual(carried, [0, 0]);
+});
+
 test("preview is not ready when the data no longer matches its checksum", async (t) => {
   const options = workspace(t, many(2));
   await prepare(options);

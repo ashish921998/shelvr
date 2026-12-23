@@ -2359,14 +2359,16 @@ each other, in one batch or several. A property test compares their counts for r
 
 **Which venue a record is**, in order:
 
-1. A newer completed import of the same provider covers its point, or a newer release opened a review
-   for it: outdated. Nothing is written.
+1. A newer completed import of the same provider covers its point, or a newer release of that provider
+   opened a review for it: outdated. Nothing is written. At most 500 newer imports are compared, and with
+   more the import is refused.
 2. `releaseTarget`, with the record's own id and an Overture record's Foursquare id. Ids that disagree
    are a `provider_conflict` or `possible_duplicate` review, and neither venue changes. A record found by
    its own id is that venue, unless the provider moved it more than 300 m from the point that provider
    gave before: a moved business is a new venue, so an editor decides. A record found only by its
    Foursquare id must also agree on the name, the 50 m and the kind.
-3. A closed, uncertain or cityless record stops here. It may refresh a venue and never create or claim one.
+3. A closed, uncertain or cityless record may refresh the venue that holds its own id. It never creates
+   a venue or claims one, not even through a Foursquare id.
 4. `matchVenue` (`model/placeMatcher.ts`), among venues with the same folded name.
 
 | Venues with that folded name                                             | Result                            |
@@ -2385,14 +2387,16 @@ each other, in one batch or several. A property test compares their counts for r
 - Food, drinks, coffee and dessert count as one kind, because providers disagree on them.
 - Every status is a candidate. A merged row is tested by its own name and point, then stands for the
   venue it was merged into.
-- A venue whose only point came from Apple is never compared with open data by distance. That waits for
+- A venue whose only point came from Apple is never matched to open data by distance, and a list of
+  candidates puts it last instead of ranking it. That waits for
   the Apple answer under "Needs legal confirmation", so it always goes to a person.
 - **Reads.** The two `search_folded_name_by_city` searches of rule 3 above are kept. Convex text search
   returns rows that match any word, so the 100-row cap alone would send every "Café Something" in a full
   city to review. `places.by_search_name_and_lat` reads the exact folded name inside 50 km of
-  latitude, and a full search counts as complete when that read is. It also reads rows that have no
-  `searchName` yet, so the matcher does not depend on that backfill. Whether the searches are still
-  worth their cost is for the pilot to measure.
+  latitude, whatever city a row is in, and it alone decides whether every candidate was seen. So a
+  chain with 100 venues of one name inside that band sends its next new branch to review. It also reads
+  rows that have no `searchName` yet, so the matcher does not depend on that backfill. Whether the
+  searches are still worth their cost is for the pilot to measure.
 
 **What an import writes.**
 
@@ -2408,7 +2412,7 @@ each other, in one batch or several. A property test compares their counts for r
 
 **Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review however often it
 is sent, dated by the newest release that sent it. A record that resolves closes its own reviews, except
-a `value_conflict`. After an import read its whole coverage with no invalid record, `finish` dismisses
+a `value_conflict`. After an import read its whole coverage with no invalid or outdated record, `finish` dismisses
 the open reviews of that provider, inside that coverage, that are dated before that release: the record
 has left the source. Nothing else is removed when a record disappears, neither the venue nor its
 reference.
@@ -2465,6 +2469,8 @@ unknown until the local check and the pilot.
 - No screen resolves a review. A new reference attached to the right venue settles it at the next import.
 - A record that left the source keeps its venue and its active reference.
 - A run that was cancelled does not count as having covered its area.
+- The preview sends what it predicted back as one command argument of at most 128 KB on Linux. It sends
+  only venues with the same name or id, and only the matched fields of the far ones.
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
 **Rollback.** Revert the code and keep the schema: `placeDetails`, `placeImportRuns` and

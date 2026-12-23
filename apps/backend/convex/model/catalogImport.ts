@@ -9,6 +9,7 @@ import {
   provenanceRow,
 } from "./fieldProvenanceWrite";
 import { type Coverage, covers } from "./openDataset";
+import { isElsewhere, isNear } from "./matchDistance";
 import {
   type CreateBlock,
   createBlock,
@@ -19,8 +20,6 @@ import {
 } from "./openPlaces";
 import {
   hasApplePoint,
-  isElsewhere,
-  isNear,
   kindsClash,
   type MatchRecord,
   matchVenue,
@@ -37,7 +36,7 @@ import {
 } from "./providerRefs";
 
 const MAX_ALIASES = 10;
-const MAX_NEWER_RUNS = 50;
+const MAX_NEWER_RUNS = 500;
 const BUDGET_SHARE = 0.7;
 
 export type ImportContext = Release & { newer: Coverage[] };
@@ -97,7 +96,11 @@ export async function importContext(
         .gt("observedAt", observedAt),
     )
     .order("desc")
-    .take(MAX_NEWER_RUNS);
+    .take(MAX_NEWER_RUNS + 1);
+  if (runs.length > MAX_NEWER_RUNS)
+    throw new Error(
+      "Too many newer imports to compare. Import a newer release",
+    );
   return { provider, observedAt, newer: runs.map((run) => run.coverage) };
 }
 
@@ -123,7 +126,13 @@ export async function importPlace(
     return { outcome: "outdated", ...none };
   const incoming = await incomingOf(ctx, run, place);
   const own = await openReviews(ctx, run.provider, place.ref);
-  if (own.some((row) => (row.proposedObservedAt ?? 0) > run.observedAt))
+  if (
+    own.some(
+      (row) =>
+        row.proposedSource === run.provider &&
+        (row.proposedObservedAt ?? 0) > run.observedAt,
+    )
+  )
     return { outcome: "outdated", ...none };
   const decision = await decideVenue(ctx, run, incoming);
   if (!("placeId" in decision)) {
@@ -156,7 +165,9 @@ export async function importPlace(
   const city = ours
     ? await reviewCity(ctx, placeId, incoming)
     : { unknown: false, opened: false };
-  await settleReviews(ctx, run, incoming.ids, city.unknown);
+  const placed = ours ? !city.unknown : venue.cityId !== undefined;
+  await settleReviews(ctx, run, incoming.ids, placed);
+  await confirmReviews(ctx, run, own);
   return {
     outcome,
     attached,
@@ -224,6 +235,7 @@ async function decideVenue(
   ): ReviewDraft => ({ reason, ...ids[0], placeIds, record });
   const matches = await matchIds(ctx, ids, record);
   const target = await releaseTarget(ctx, matches, run, record);
+  const block = createBlock(run.provider, place);
   switch (target.kind) {
     case "outdated":
       return { outcome: "outdated", drafts: [] };
@@ -244,6 +256,7 @@ async function decideVenue(
     case "write": {
       const venue = target.place;
       const own = matches[0].kind === "current";
+      if (!own && block !== null) return { outcome: block, drafts: [] };
       const agrees = own
         ? !(await hasMoved(ctx, run, venue, place))
         : await sameVenue(ctx, venue, match);
@@ -261,7 +274,6 @@ async function decideVenue(
     case "insert":
       break;
   }
-  const block = createBlock(run.provider, place);
   if (block !== null) return { outcome: block, drafts: [] };
   const found = await matchVenue(ctx, match, run);
   switch (found.kind) {
@@ -366,7 +378,9 @@ function addressOf(
   created: boolean,
 ): NonNullable<GroupInput["values"]> {
   const moved =
-    cityId === undefined ? venue.cityId === undefined : venue.cityId !== cityId;
+    cityId !== undefined &&
+    venue.cityId !== undefined &&
+    venue.cityId !== cityId;
   return {
     ...(cityId === undefined ? {} : { cityId }),
     ...(locality !== undefined && (created || moved) ? { city: locality } : {}),
@@ -450,14 +464,14 @@ async function settleReviews(
   ctx: MutationCtx,
   run: Release,
   ids: readonly ImportId[],
-  unknownCity: boolean,
+  placed: boolean,
 ): Promise<void> {
   for (const { provider, ref } of ids)
     for (const row of await openReviews(ctx, provider, ref))
       if (
         row.reason !== "value_conflict" &&
         (row.proposedObservedAt ?? 0) <= run.observedAt &&
-        !(row.reason === "unknown_city" && unknownCity)
+        (row.reason !== "unknown_city" || placed)
       )
         await ctx.db.patch(row._id, {
           status: "resolved",

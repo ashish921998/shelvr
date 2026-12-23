@@ -11,7 +11,7 @@ const shadowRowsValidator = v.array(
   v.object({
     table: v.string(),
     row: v.any(),
-    storedName: v.optional(v.string()),
+    otherNames: v.optional(v.array(v.string())),
   }),
 );
 

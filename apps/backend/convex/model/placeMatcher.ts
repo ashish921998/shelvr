@@ -3,6 +3,7 @@ import type { QueryCtx } from "../_generated/server";
 import { isOutdated, type Release } from "./catalogRelease";
 import { CITY_CONFIRM_KM, MAX_CITY_NAME_ROWS } from "./cityResolution";
 import { provenanceRow } from "./fieldProvenanceWrite";
+import { LATITUDE_REACH, MATCH_KM } from "./matchDistance";
 import { foldedSearchName } from "./placeName";
 import { placeKey } from "./plan";
 import type { MatchReviewReason } from "./placeRefFields";
@@ -17,10 +18,8 @@ import { distanceKm, SAME_PLACE_KM } from "./trip";
 
 type Place = Doc<"places">;
 
-const MATCH_KM = 0.05;
 const MAX_CANDIDATES = 100;
 const MAX_SEARCH_TERMS = 16;
-const LATITUDE_REACH = CITY_CONFIRM_KM / 110;
 
 const EAT_AND_DRINK = new Set(["food", "drinks", "coffee", "dessert"]);
 
@@ -48,16 +47,6 @@ export type MatchDecision =
 
 type Found = { place: Place; km: number };
 
-export const isNear = (
-  a: { lat: number; lng: number },
-  b: { lat: number; lng: number },
-) => distanceKm(a, b) <= MATCH_KM;
-
-export const isElsewhere = (
-  a: { lat: number; lng: number },
-  b: { lat: number; lng: number },
-) => distanceKm(a, b) > SAME_PLACE_KM;
-
 const family = (kind: string) => (EAT_AND_DRINK.has(kind) ? "eat" : kind);
 
 export const kindsClash = (a: string | undefined, b: string | undefined) =>
@@ -76,7 +65,7 @@ export async function hasApplePoint(
 async function searchByName(
   ctx: QueryCtx,
   { searchName, cityId }: MatchRecord,
-): Promise<{ rows: Place[]; complete: boolean }> {
+): Promise<Place[]> {
   const text = searchName.split(" ").slice(0, MAX_SEARCH_TERMS).join(" ");
   const search = (city?: { id: Id<"cities"> | undefined }) =>
     ctx.db
@@ -90,10 +79,7 @@ async function searchByName(
     cityId === undefined
       ? [await search()]
       : [await search({ id: cityId }), await search({ id: undefined })];
-  return {
-    rows: pages.flat(),
-    complete: pages.every((page) => page.length < MAX_CANDIDATES),
-  };
+  return pages.flat();
 }
 
 const searchNameOf = ({ searchName, name }: Place) =>
@@ -118,15 +104,13 @@ async function namesakes(
   const exact = await inReach(searchName);
   const unfolded = await inReach(undefined);
   const rows = new Map(
-    [...searched.rows, ...exact, ...unfolded]
+    [...searched, ...exact, ...unfolded]
       .filter((row) => searchNameOf(row) === searchName)
       .map((row) => [row._id, row]),
   );
   return {
     rows: [...rows.values()],
-    complete:
-      unfolded.length < MAX_CANDIDATES &&
-      (searched.complete || exact.length < MAX_CANDIDATES),
+    complete: exact.length < MAX_CANDIDATES && unfolded.length < MAX_CANDIDATES,
   };
 }
 
@@ -201,6 +185,18 @@ function review(
   };
 }
 
+function byDistance(rows: readonly Place[], record: MatchRecord): Place[] {
+  const fromApple = (place: Place) => place.appleId !== undefined;
+  return [
+    ...rows
+      .filter((place) => !fromApple(place))
+      .map((place) => ({ place, km: distanceKm(place, record) }))
+      .sort((a, b) => a.km - b.km)
+      .map(({ place }) => place),
+    ...rows.filter(fromApple),
+  ];
+}
+
 const idsOf = (found: readonly Found[]) => found.map(({ place }) => place._id);
 
 export async function matchVenue(
@@ -212,10 +208,7 @@ export async function matchVenue(
   if (!complete)
     return review(
       "incomplete_candidates",
-      rows
-        .map((place) => ({ place, km: distanceKm(place, record) }))
-        .sort((a, b) => a.km - b.km)
-        .map(({ place }) => place._id),
+      byDistance(rows, record).map((place) => place._id),
     );
   const { found, undecidable } = await candidates(ctx, record, rows);
   const near = found.filter(({ km }) => km <= MATCH_KM);

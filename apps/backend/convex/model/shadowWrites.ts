@@ -1,5 +1,5 @@
 import { getDocumentSize } from "convex/values";
-import type { TableNames } from "../_generated/dataModel";
+import type { Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { foldedSearchName } from "./placeName";
 
@@ -12,8 +12,10 @@ const CATALOG_TABLES = [
   "placeDetails",
 ] as const satisfies readonly TableNames[];
 
+const MAX_MERGED = 100;
+
 type Row = Record<string, unknown> & { _id: string };
-export type ShadowRow = { table: string; row: Row; storedName?: string };
+export type ShadowRow = { table: string; row: Row; otherNames?: string[] };
 
 type Bound = {
   op: "eq" | "gt" | "gte" | "lt" | "lte";
@@ -32,11 +34,6 @@ const isVirtual = (id: unknown) => typeof id === "string" && id.startsWith("~");
 
 const words = (text: unknown) =>
   typeof text === "string" ? text.toLowerCase().split(/\s+/) : [];
-
-const storedNameOf = (stored: Record<string, unknown> | null) =>
-  typeof stored?.name === "string"
-    ? { storedName: foldedSearchName(stored.name) }
-    : {};
 
 function within(row: Row, { op, field, value }: Bound): boolean {
   const held = row[field];
@@ -166,6 +163,18 @@ export function shadowWrites(
     };
   };
 
+  const otherNames = async (row: Row): Promise<string[]> => {
+    if (isVirtual(row._id)) return [];
+    const id = row._id as Id<"places">;
+    const stored = await ctx.db.get(id);
+    const merged = await ctx.db
+      .query("places")
+      .withIndex("by_merged_into", (q) => q.eq("mergedInto", id))
+      .take(MAX_MERGED);
+    const renamed = stored !== null && stored.name !== row.name ? [stored] : [];
+    return [...renamed, ...merged].map(({ name }) => foldedSearchName(name));
+  };
+
   const stripped = (row: Record<string, unknown>) =>
     Object.fromEntries(
       Object.entries(row).filter(([, value]) => value !== undefined),
@@ -208,8 +217,13 @@ export function shadowWrites(
       for (const id of ids) {
         const row = await get(id);
         if (row === null) continue;
-        const stored = isVirtual(id) ? null : await ctx.db.get(id as never);
-        changed.push({ table: tableOf(id), row, ...storedNameOf(stored) });
+        const table = tableOf(id);
+        const names = table === "places" ? await otherNames(row) : [];
+        changed.push({
+          table,
+          row,
+          ...(names.length > 0 ? { otherNames: names } : {}),
+        });
       }
       return changed;
     },

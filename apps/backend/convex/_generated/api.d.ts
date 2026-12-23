@@ -85,6 +85,7 @@ import type * as model_itemFields from "../model/itemFields.js";
 import type * as model_legalConsent from "../model/legalConsent.js";
 import type * as model_localization from "../model/localization.js";
 import type * as model_log from "../model/log.js";
+import type * as model_matchDistance from "../model/matchDistance.js";
 import type * as model_memberships from "../model/memberships.js";
 import type * as model_notificationFields from "../model/notificationFields.js";
 import type * as model_notificationSchedule from "../model/notificationSchedule.js";
@@ -283,6 +284,7 @@ declare const fullApi: ApiFromModules<{
   "model/legalConsent": typeof model_legalConsent;
   "model/localization": typeof model_localization;
   "model/log": typeof model_log;
+  "model/matchDistance": typeof model_matchDistance;
   "model/memberships": typeof model_memberships;
   "model/notificationFields": typeof model_notificationFields;
   "model/notificationSchedule": typeof model_notificationSchedule;

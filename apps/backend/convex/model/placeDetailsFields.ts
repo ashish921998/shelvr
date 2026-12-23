@@ -73,11 +73,15 @@ const tidy = (text: string, max: number) =>
   text.length > 0 && text.length <= max && text === text.trim();
 
 function publicUrl(value: string): boolean {
-  if (!tidy(value, MAX_URL) || !URL.canParse(value)) return false;
-  const { protocol, username, password } = new URL(value);
-  return (
-    (protocol === "https:" || protocol === "http:") && !username && !password
-  );
+  if (!tidy(value, MAX_URL)) return false;
+  try {
+    const { protocol, username, password } = new URL(value);
+    return (
+      (protocol === "https:" || protocol === "http:") && !username && !password
+    );
+  } catch {
+    return false;
+  }
 }
 
 const whole = (value: number, min: number, max: number) =>

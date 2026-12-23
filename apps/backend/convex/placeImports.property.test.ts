@@ -38,7 +38,7 @@ const foursquareId = (i: number) => String(i).padStart(24, "f");
 const record = fc.record({
   id: fc.integer({ min: 0, max: 4 }),
   linked: fc.option(fc.integer({ min: 0, max: 4 }), { nil: undefined }),
-  name: fc.constantFrom("Cafe", "Café", "Bar"),
+  name: fc.constantFrom("Cafe", "Café", "Bar", "Grand Bar"),
   metres: fc.constantFrom(0, 30, 200, 2_000),
   locality: fc.constantFrom("Lisboa", "Unlisted", undefined),
   address: fc.constantFrom(undefined, "Rua 1", "Rua 2"),
@@ -121,6 +121,17 @@ async function seedCatalog(t: TestBackend) {
     }),
   );
   await insertPlace(t, "Bar", { status: "hidden", lat: 38.7, city: "Porto" });
+  const survivor = await insertPlace(t, "Grand Bar", {
+    searchName: "grand bar",
+    status: "catalog",
+    lat: 38.72 + 200 * METRES,
+  });
+  await insertPlace(t, "Bar", {
+    searchName: "bar",
+    status: "hidden",
+    lat: 38.72 + 200 * METRES,
+    mergedInto: survivor,
+  });
 }
 
 const chosen = async (t: TestBackend) => {

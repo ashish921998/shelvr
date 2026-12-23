@@ -285,6 +285,22 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
     assert.equal(final.places.length, 2 * (VENUES + 3));
     assert.ok(final.places.every(({ status }) => status === "catalog"));
     assert.ok(final.places.every(({ pickedAt }) => pickedAt === undefined));
+    const placeId = final.places[0]._id;
+    const website = "https://verification.example";
+    assert.deepEqual(
+      await call("placeProvenance:propose", {
+        placeId,
+        source: "editor",
+        observedAt: Date.now(),
+        groups: [{ field: "contact", website }],
+      }),
+      ["apply"],
+    );
+    const details = await rows("placeDetails");
+    assert.deepEqual(
+      details.map((row) => [row.placeId, row.website]),
+      [[placeId, website]],
+    );
     await audit();
     log("12. Every imported venue is catalog-only and both audits pass");
   } finally {

@@ -118,21 +118,24 @@ export const importAll = async (
 export async function previewDataset(
   t: TestBackend,
   { header: { provider, release }, batches }: Dataset,
+  sizes: number[] = [],
 ): Promise<CountTable> {
   const total: CountTable = zeroDecisions();
   const carried = new CarriedRows();
   for (const batch of batches)
     for (let done = 0; done < batch.length; ) {
       const places = batch.slice(done);
+      const request = {
+        provider,
+        release,
+        places,
+        now: Date.now(),
+        carried: carried.forPlaces(places),
+      };
+      sizes.push(JSON.stringify(request).length);
       const { next, changed, ...counts } = await t.query(
         internal.placeImportPreview.previewBatch,
-        {
-          provider,
-          release,
-          places,
-          now: Date.now(),
-          carried: carried.forPlaces(places),
-        },
+        request,
       );
       carried.add(changed as ShadowRow[]);
       addDecisions(total, counts);

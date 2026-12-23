@@ -84,6 +84,7 @@ export const start = internalMutation({
     if (!validCoverage(coverage)) throw new Error("Invalid coverage");
     if ((await datasetChecksum(header, first)) !== checksum)
       throw new Error("The manifest does not match its checksum");
+    await importContext(ctx, { provider, observedAt });
     const open = await openRun(ctx, provider);
     if (open?.checksum === checksum) return progressOf(open);
     if (open)
@@ -133,7 +134,8 @@ export const importBatch = internalMutation({
       run.nextRecord,
       (result) => tallyRecord(counts, result),
     );
-    const total = structuredClone(run.counts);
+    const total = zeroDecisions();
+    addDecisions(total, run.counts);
     addDecisions(total, counts);
     const done = next === places.length;
     const moved = await patchRun(ctx, run, {
@@ -158,7 +160,9 @@ export const finish = internalMutation({
       run.counts.records?.total !== run.records
     )
       throw new Error("The import has not read its whole dataset");
-    const { dismissed, cursor } = run.counts.records.invalid
+    const partial =
+      run.counts.records.invalid > 0 || run.counts.venues.outdated > 0;
+    const { dismissed, cursor } = partial
       ? { dismissed: 0, cursor: undefined }
       : await dismissReviews(ctx, run);
     const done = cursor === undefined;
