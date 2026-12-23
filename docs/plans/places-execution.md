@@ -265,11 +265,11 @@ Three pull requests, each reviewed and merged before the next starts. All three 
 of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
 provider decision in the architecture is settled.
 
-| Step | Scope                                                                                                          | State               |
-| ---- | -------------------------------------------------------------------------------------------------------------- | ------------------- |
-| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed |
-| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed |
-| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Not started         |
+| Step | Scope                                                                                                          | State                                          |
+| ---- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                            |
+| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                            |
+| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Measured on a local backend. Pull request open |
 
 ### Phase 3B.1
 
@@ -353,6 +353,7 @@ provider decision in the architecture is settled.
   1. Which contact fields of Overture and Foursquare we may keep, and how to leave out personal ones. The
      importer drops all of them until this is answered.
   2. Whether an import should refresh facts of a `live` venue, such as one that closed. Today it does not.
-  3. Whether the two text searches are worth their cost beside the exact-name index. The pilot measures it.
+  3. Whether the two text searches are worth their cost beside the exact-name index. The
+     pilot found the same catalog without them, for 71% fewer reads.
 - **What Phase 3B.3 needs.** The local check passed, the Lisbon cities seeded, decision 1 answered or
   explicitly left as it is, and one provider chosen for the area.

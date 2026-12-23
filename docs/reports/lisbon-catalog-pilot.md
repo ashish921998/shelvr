@@ -418,7 +418,24 @@ network in between, so its times will differ. The counts of reads and writes sho
 - Closing reviews took 0.02 seconds in the central import, because there were none to close.
 
 **The text searches cost more than they give.** For every new venue the matcher runs two text searches beside its
-exact-name index. @@AB@@
+exact-name index. We imported the same data into a new database with those two searches switched off, in a
+throwaway copy of the code:
+
+| Central import           | With text searches | Without | Change |
+| ------------------------ | -----------------: | ------: | -----: |
+| Documents read           |            164,475 |  46,951 |   -71% |
+| Bytes read               |            67.5 MB | 16.7 MB |   -75% |
+| Time inside Convex       |            114.4 s |  75.5 s |   -34% |
+| Slowest call             |             2.48 s |  1.13 s |   -55% |
+| Total time               |            266.3 s | 288.4 s |    +8% |
+| Catalog, reviews, counts |                    |         |   Same |
+
+Without them, a batch no longer gets slower as the catalog fills: 0.60 s for the first 18 and 0.67 s for the
+last 17. The total did not improve, because starting `convex run` happened to take longer in the second run. The
+code agrees with the result: the matcher keeps only rows whose folded name is exactly equal, and the exact-name indexes already
+return those. One effect was not exercised: which venues a review lists when more than 100 share a name.
+We recommend removing the searches in a small change of its own, with that case covered. They are not a fault, so this phase
+left them.
 
 @@CITYPERF@@
 
