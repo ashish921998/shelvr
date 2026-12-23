@@ -175,6 +175,7 @@ export default defineSchema({
     .index("by_brand_key", { fields: ["brandKey"] })
     .index("by_merged_into", { fields: ["mergedInto"] })
     .index("by_search_name_and_lat", ["searchName", "lat"])
+    .index("by_search_name_and_apple_id", ["searchName", "appleId"])
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["status", "searchName"],

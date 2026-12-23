@@ -410,6 +410,28 @@ describe("matching a record to a venue", () => {
     });
   });
 
+  it("sees a venue of its city that only Apple placed behind a full search", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      for (let i = 0; i <= 100; i++)
+        await ctx.db.insert("places", {
+          name: "Cafe",
+          searchName: "cafe",
+          city: i === 100 ? "Lisboa" : "Elsewhere",
+          appleId: `I${i}`,
+          lat: 10,
+          lng: 10,
+          status: "live",
+          addedAt: 0,
+        });
+    });
+    const dataset = await datasetOf([cafe("a")]);
+    const predicted = await previewDataset(t, dataset);
+    const run = await importDataset(t, dataset);
+    expect(run.counts).toEqual(predicted);
+    expect(run.counts.venues).toMatchObject({ created: 0, needsReview: 1 });
+  });
+
   it("lists venues that only Apple placed last when it cannot decide", async () => {
     const t = newConvexTest();
     const apple = await catalogVenue(t, "Cafe", {

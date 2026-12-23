@@ -2393,8 +2393,10 @@ each other, in one batch or several. A property test compares their counts for r
 - **Reads.** The two `search_folded_name_by_city` searches of rule 3 above are kept. Convex text search
   returns rows that match any word, so the 100-row cap alone would send every "Café Something" in a full
   city to review. `places.by_search_name_and_lat` reads the exact folded name inside 50 km of
-  latitude, whatever city a row is in, and it alone decides whether every candidate was seen. So a
-  chain with 100 venues of one name inside that band sends its next new branch to review. A venue
+  latitude, whatever city a row is in. `places.by_search_name_and_apple_id` reads the venues of that
+  name that hold an Apple id, wherever they are, because those are compared by city. These two reads
+  decide whether every candidate was seen. So a chain with 100 venues of one name inside that band, or
+  100 with an Apple id, sends its next new branch to review. A venue
   with no `searchName` would be invisible here, so `start`, every batch and the preview refuse to run
   while one exists. Every writer sets it, and `places:backfillSearchName` fills old rows. Whether the
   searches are still worth their cost is for the pilot to measure.
@@ -2448,12 +2450,12 @@ importer still drops them. **Decision needed** before anyone turns them on.
 
 | Per call of `importBatch`          | New venues | Venues we hold, unchanged |
 | ---------------------------------- | ---------- | ------------------------- |
-| Records                            | 67         | 57                        |
-| Index and search reads, limit 4096 | 2,883      | 2,909                     |
-| Documents read, limit 32,000       | 3,149      | 2,109                     |
-| Documents written, limit 16,000    | 603        | 0                         |
+| Records                            | 66         | 57                        |
+| Index and search reads, limit 4096 | 2,906      | 2,909                     |
+| Documents read, limit 32,000       | 3,069      | 2,109                     |
+| Documents written, limit 16,000    | 594        | 0                         |
 
-With 4,000 similar names in the catalog the documents read rose to 9,849. They stop rising there, because every
+With 4,000 similar names in the catalog the documents read rose to 9,669. They stop rising there, because every
 read is capped. A call stops at 70% of any limit. `prepare` took 3 seconds and `validate` 2 seconds for
 100,000 synthetic records, a 24 MB file.
 
@@ -2475,8 +2477,8 @@ unknown until the local check and the pilot.
   only venues with the same name or id, and only the matched fields of the far ones.
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
-**Rollback.** Revert the code and keep the schema: `placeDetails`, `placeImportRuns` and
-`by_search_name_and_lat` must stay declared once a row uses them. Cancel open runs first. Older code
+**Rollback.** Revert the code and keep the schema: `placeDetails` and `placeImportRuns`
+must stay declared once they have rows, and the two indexes cost nothing to keep. Cancel open runs first. Older code
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 

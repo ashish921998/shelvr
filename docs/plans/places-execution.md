@@ -313,8 +313,8 @@ provider decision in the architecture is settled.
 
 ### Phase 3B.2
 
-- **Built.** See "Phase 3B.2 as built" in the design. Two tables, `placeDetails` and `placeImportRuns`, and one
-  index, `places.by_search_name_and_lat`. New internal functions in `placeImports.ts`. No cron, public
+- **Built.** See "Phase 3B.2 as built" in the design. Two tables, `placeDetails` and `placeImportRuns`, and two
+  indexes on `places`, `by_search_name_and_lat` and `by_search_name_and_apple_id`. New internal functions in `placeImports.ts`. No cron, public
   function or client change.
 - **Tested.** Examples of every matching, conflict, city, release and run rule in `placeImports.test.ts`,
   `placeImports.runs.test.ts` and `placeDetails.test.ts`. Two property tests in
@@ -326,10 +326,10 @@ provider decision in the architecture is settled.
   [Check an import on a local backend](../architecture/place-catalog.md#check-an-import-on-a-local-backend)
   before the pilot. The Foursquare adapter still has only synthetic rows. Real transaction times, search
   ranking and concurrent transactions were not observed.
-- **Deploy.** A normal merge. The deploy waits while the new index is built. Production held four places
+- **Deploy.** A normal merge. The deploy waits while the new indexes are built. Production held four places
   when it was last read, so that is short. The two tables start empty, and nothing calls the new functions.
 - **Rollback.** Revert the code. If any import ran, first `cancel` open runs, and keep the two tables, the
-  index and `placeProviderRefs.newestRelease` declared. The design says what to do with a
+  indexes and `placeProviderRefs.newestRelease` declared. The design says what to do with a
   `placeDetails` value that expires.
 - **Open decisions.**
   1. Which contact fields of Overture and Foursquare we may keep, and how to leave out personal ones. The

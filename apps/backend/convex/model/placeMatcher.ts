@@ -96,14 +96,21 @@ async function namesakes(
         .lte("lat", lat + LATITUDE_REACH),
     )
     .take(MAX_CANDIDATES);
+  const withAppleId = await ctx.db
+    .query("places")
+    .withIndex("by_search_name_and_apple_id", (q) =>
+      q.eq("searchName", searchName).gt("appleId", undefined),
+    )
+    .take(MAX_CANDIDATES);
   const rows = new Map(
-    [...searched, ...exact]
+    [...searched, ...exact, ...withAppleId]
       .filter((row) => row.searchName === searchName)
       .map((row) => [row._id, row]),
   );
   return {
     rows: [...rows.values()],
-    complete: exact.length < MAX_CANDIDATES,
+    complete:
+      exact.length < MAX_CANDIDATES && withAppleId.length < MAX_CANDIDATES,
   };
 }
 

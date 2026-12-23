@@ -38,6 +38,7 @@ const words = (text: unknown) =>
 function within(row: Row, { op, field, value }: Bound): boolean {
   const held = row[field];
   if (op === "eq") return held === value;
+  if (value === undefined && op === "gt") return held !== undefined;
   if (typeof held !== typeof value || held === undefined) return false;
   const [a, b] = [held as number, value as number];
   return { gt: a > b, gte: a >= b, lt: a < b, lte: a <= b }[op];
