@@ -157,6 +157,34 @@ const cases = [
     undefined,
     false,
   ],
+  [
+    "saved while a command named this app and another app's folder",
+    bash(
+      "prettier --write apps/android/kit/src apps/web/package.json",
+      NOW,
+      NOW + 9,
+    ),
+    [NOW + 5],
+    false,
+  ],
+  [
+    "copied in with its folder",
+    bash("cp -r fixtures/lib apps/web/src/lib", NOW, NOW + 2),
+    [NOW + 1],
+    true,
+  ],
+  [
+    "its folder reformatted through the app's folder option",
+    bash("pnpm --dir=apps/web exec prettier --write src", NOW, NOW + 9),
+    [NOW + 5],
+    true,
+  ],
+  [
+    "moved in with a wildcard",
+    bash("mv drafts/*.ts apps/web/src/lib/", NOW, NOW + 1),
+    [NOW - 9000, NOW + 1],
+    true,
+  ],
   ["tool entries with parts missing", nothing, [NOW], false],
   ["a command with no timestamp", bash(write, 0), [NOW], false],
   [

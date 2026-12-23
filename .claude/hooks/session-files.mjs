@@ -1,10 +1,11 @@
-import { createReadStream, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 
 import { isMainModule } from "../../tools/main-module.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-const REWRITES = /git commit|prettier|format|--fix|--write/;
+const REWRITES = /git commit|prettier|format|--fix|--write|\b(mv|cp|rsync)\b/;
 const REMOVES = /\b(rm|mv|unlink|trash)\b/;
 const APP_FOLDER = /^(apps\/(?:ios\/|android\/)?[^/]+)\/(.+)\/[^/]+$/;
 const seconds = (time) => Math.floor(new Date(time) / 1000);
@@ -50,6 +51,7 @@ function namesFolderOf(file, command) {
   if (!folder || !command.includes(app)) return false;
   const words = command
     .split(/[\s"';&|()]+/)
+    .filter((word) => word.includes(app) || !word.includes("apps/"))
     .map((word) => `/${word.replace(/\/(\*.*)?$/, "")}`);
   return folder
     .split("/")
@@ -103,16 +105,32 @@ async function* transcriptLines(transcript) {
   }
 }
 
+function filesIn(baseline, files) {
+  const args = ["ls-tree", "-rz", "--name-only", baseline, "--", ...files];
+  return new Set(execFileSync("git", args, { encoding: "utf8" }).split("\0"));
+}
+
 if (isMainModule(import.meta.url)) {
-  const [transcript, root, projectDir, ...files] = process.argv.slice(2);
+  const [transcript, root, projectDir, baseline, ...files] =
+    process.argv.slice(2);
+  const roots = [root, projectDir];
   const activity = await readActivity(transcriptLines(transcript));
-  for (const file of files) {
-    const own = changedBySession(
-      activity,
-      file,
-      [root, projectDir],
-      fileTimes(file),
-    );
-    process.stdout.write(`${own ? "own" : "other"}\0${file}\0`);
-  }
+  const own = files.filter((file) =>
+    changedBySession(activity, file, roots, fileTimes(file)),
+  );
+  const edited = [...activity.edited].filter((path) =>
+    roots.some((folder) => path?.startsWith(`${folder}/`)),
+  );
+  const gone = new Set(
+    [...own, ...edited]
+      .filter((path) => !existsSync(path))
+      .map((path) => basename(path)),
+  );
+  const old = filesIn(baseline, files);
+  const moved = files.filter(
+    (file) => !old.has(file) && gone.has(basename(file)),
+  );
+  const mine = new Set([...own, ...moved]);
+  for (const file of files)
+    process.stdout.write(`${mine.has(file) ? "own" : "other"}\0${file}\0`);
 }

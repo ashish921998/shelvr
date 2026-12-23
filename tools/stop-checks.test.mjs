@@ -475,6 +475,92 @@ describe("the stop hook", { concurrency: 4 }, () => {
     },
   );
 
+  for (const [name, from, to, command, written] of [
+    ["by path", "lib", "utils", "mv apps/web/src/lib apps/web/src/utils"],
+    ["from its parent", "lib", "utils", "cd apps/web/src && mv lib utils 2>&1"],
+    [
+      "with brackets in its name",
+      "(en)/[slug]",
+      "(en)/[id]",
+      "git mv 'apps/web/src/(en)/[slug]' 'apps/web/src/(en)/[id]'",
+    ],
+    ["after writing it", "new", "utils", "mv apps/web/src/new x", true],
+  ])
+    hookTest(
+      `a folder this session renamed ${name} gets every check, and its neighbours none`,
+      async (t) => {
+        const { repo, stop, calls, transcript } = setup(t);
+        const old = `apps/web/src/${from}/moved.ts`;
+        repo.commit("add", { [old]: "export const m = 1;\n" });
+        if (!written)
+          repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+        renameSync(
+          join(repo.dir, "apps/web/src", from),
+          join(repo.dir, "apps/web/src", to),
+        );
+        mkdirSync(join(repo.dir, "apps/web/src", to), { recursive: true });
+        edit(repo, `apps/web/src/${to}/theirs.ts`, NOW);
+        const later = Date.now() / 1000 + 60;
+        const path = transcript([
+          ...(written
+            ? [use("Write", { file_path: join(repo.dir, old) }, NOW)]
+            : []),
+          use("Bash", { command }, later),
+          result(later + 1),
+        ]);
+        assert.equal((await stop({ transcript: path })).status, 0);
+        const lines = calls();
+        assert.deepEqual(checksFor(lines), ["eslint", "tsc", "vitest"]);
+        assert.ok(lines.some((line) => line.includes(`${to}/moved.ts`)));
+        assert.ok(!lines.some((line) => line.includes("theirs.ts")));
+      },
+    );
+
+  hookTest(
+    "a file sharing its name with one this session deleted is not checked",
+    async (t) => {
+      const { repo, stop, calls, transcript } = setup(t);
+      const theirs = "apps/web/src/other/a.ts";
+      repo.commit("add", { [theirs]: "export const o = 1;\n" });
+      repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+      rmSync(join(repo.dir, A));
+      edit(repo, theirs, NOW);
+      const later = Date.now() / 1000 + 60;
+      const path = transcript([
+        use("Bash", { command: `rm ${A}` }, later),
+        result(later + 1),
+      ]);
+      assert.equal((await stop({ transcript: path })).status, 0);
+      assert.deepEqual(checksFor(calls()), ["tsc"]);
+    },
+  );
+
+  for (const [name, theirs, stops] of [
+    ["with another session's files present", true, [2, 0]],
+    ["after the third send-back", false, [2, 2, 2, 0]],
+  ])
+    hookTest(
+      `a check that timed out beside a failure runs again next turn, ${name}`,
+      async (t) => {
+        const { repo, stop, calls, transcript } = setup(t);
+        edit(repo, A, NOW);
+        if (theirs) edit(repo, "apps/web/src/lib/theirs.ts", NOW);
+        const path = transcript([
+          use("Edit", { file_path: join(repo.dir, A) }, NOW),
+        ]);
+        const args = { fail: "eslint", timeout: "tsc", transcript: path };
+        for (const [index, status] of stops.entries())
+          assert.equal(
+            (await stop({ ...args, active: index > 0 })).status,
+            status,
+          );
+        calls();
+        assert.equal((await stop(args)).status, 0);
+        assert.deepEqual(checksFor(calls()), ["eslint", "tsc", "vitest"]);
+        assert.equal((await stop({ ...args, fail: "vitest" })).status, 2);
+      },
+    );
+
   hookTest(
     "with another session's files present, an unchanged failure is sent back once",
     async (t) => {

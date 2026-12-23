@@ -43,7 +43,7 @@ trap 'rm -rf "$work"' EXIT
 others=()
 owner_note="Could not tell which files this session changed, so all of them were checked."
 if [ -r "$transcript" ] &&
-  node "$session_files" "$transcript" "$root" "${CLAUDE_PROJECT_DIR:-$root}" "${changed[@]}" >"$work/owners" 2>/dev/null; then
+  node "$session_files" "$transcript" "$root" "${CLAUDE_PROJECT_DIR:-$root}" "$baseline" "${changed[@]}" >"$work/owners" 2>/dev/null; then
   own=()
   while IFS= read -r -d '' owner && IFS= read -r -d '' f; do
     if [ "$owner" = own ]; then own+=("$f"); else others+=("$f"); fi
@@ -132,28 +132,30 @@ if native_touched apps/android/kit && [ -x apps/android/gradlew ]; then
   collect
 fi
 
+settle() { $timed_out || echo "$fingerprint" >"$state/settled"; }
+
 if [ -z "$failures" ] && $timed_out; then
   echo "stop-checks: a check timed out; these files will be checked again at the next stop." >&2
   exit 0
 fi
 
 if [ -z "$failures" ]; then
-  echo "$fingerprint" >"$state/settled"
+  settle
   echo 0 >"$state/bounces"
   exit 0
 fi
 
 failure="$fingerprint $failed_checks"
-if [ ${#others[@]} -gt 0 ] && [ "$failure" = "$(cat "$state/failed" 2>/dev/null)" ]; then
+if { [ ${#others[@]} -gt 0 ] || { $timed_out && [ "$active" != "true" ]; }; } && [ "$failure" = "$(cat "$state/failed" 2>/dev/null)" ]; then
   echo "stop-checks: still failing, and this session's files have not changed; letting Claude stop." >&2
-  echo "$fingerprint" >"$state/settled"
+  settle
   exit 0
 fi
 
 bounces=$((bounces + 1))
 echo "$bounces" >"$state/bounces" || exit 0
 echo "$failure" >"$state/failed"
-[ "$bounces" -lt "$max_bounces" ] || echo "$fingerprint" >"$state/settled"
+[ "$bounces" -lt "$max_bounces" ] || settle
 {
   echo "Checks failed on the files you changed (attempt $bounces of $max_bounces). Fix them before finishing:"
   echo "$failures"
