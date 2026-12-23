@@ -468,6 +468,18 @@ describe("the stop hook", { concurrency: 4 }, () => {
       "core/lib",
       "mv apps/web/src/lib apps/web/src/core",
     ],
+    [
+      "with escaped brackets",
+      "(en)/[slug]",
+      "(en)/[id]",
+      String.raw`mv apps/web/src/\(en\)/\[slug\] apps/web/src/\(en\)/\[id\]`,
+    ],
+    [
+      "with a wildcard from inside it",
+      "lib",
+      "utils",
+      "cd apps/web/src/lib && mv * ../utils/",
+    ],
     ["from its parent", "lib", "utils", "cd apps/web/src && mv lib utils 2>&1"],
     [
       "with brackets in its name",
@@ -561,6 +573,32 @@ describe("the stop hook", { concurrency: 4 }, () => {
         /did not change these files[^]*model\/a\.ts/,
       );
       assert.ok(!calls().some((line) => line.includes("apps/backend")));
+    },
+  );
+
+  hookTest(
+    "an unrelated move does not claim another session's file beside a deleted one",
+    async (t) => {
+      const { repo, stop, calls, transcript } = setup(t);
+      rmSync(join(repo.dir, A));
+      mkdirSync(join(repo.dir, "apps/web/src/lib/new"), { recursive: true });
+      edit(repo, "apps/web/src/lib/new/a.ts", NOW);
+      const later = Date.now() / 1000 + 60;
+      const path = transcript([
+        use("Bash", { command: `rm ${A}` }, later, "rm"),
+        result(later + 1, "rm"),
+        use(
+          "Bash",
+          {
+            command: "mv apps/web/src/other/new.ts apps/web/src/other/newer.ts",
+          },
+          later + 2,
+          "mv",
+        ),
+        result(later + 3, "mv"),
+      ]);
+      assert.equal((await stop({ transcript: path })).status, 0);
+      assert.deepEqual(checksFor(calls()), ["tsc"]);
     },
   );
 

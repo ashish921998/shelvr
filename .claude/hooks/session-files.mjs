@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
-import { basename, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 import { isMainModule } from "../../tools/main-module.mjs";
 
@@ -37,7 +37,7 @@ export async function readActivity(lines) {
         edited.add(input?.file_path ?? input?.notebook_path);
       } else if (block?.type === "tool_use" && block.name === "Bash" && at) {
         runs.set(block.id, {
-          command: input?.command ?? "",
+          command: (input?.command ?? "").replaceAll("\\", ""),
           background: input?.run_in_background,
           from: at,
           to: Infinity,
@@ -88,23 +88,37 @@ export function changedBySession({ edited, runs }, file, roots, times) {
   );
 }
 
+const namesPath = (word, path) =>
+  `/${path}`.endsWith(`/${word}`) || word.endsWith(`/${path}`);
+
 function movedBySession({ runs }, from, to) {
   if (basename(from) !== basename(to)) return false;
-  const before = from.split("/");
-  const after = to.split("/");
-  while (before.length && before[0] === after[0]) {
-    before.shift();
-    after.shift();
-  }
-  while (before.length && before.at(-1) === after.at(-1)) {
-    before.pop();
-    after.pop();
-  }
-  return runs.some(
-    ({ command }) =>
-      /\bmv\b/.test(command) &&
-      [...before, ...after].every((folder) => command.includes(folder)),
-  );
+  const moves = from.split("/").flatMap((_, depth, parts) => {
+    const source = parts.slice(0, depth + 1).join("/");
+    const rest = from.slice(source.length);
+    const target = to.slice(0, to.length - rest.length);
+    if (!to.endsWith(rest) || target === source) return [];
+    return basename(target) === basename(source)
+      ? [
+          [source, target],
+          [source, dirname(target)],
+        ]
+      : [[source, target]];
+  });
+  return runs.some(({ command }) => {
+    if (!/\bmv\b/.test(command)) return false;
+    const words = command
+      .split(/[\s"';&|]+/)
+      .map((word) => word.replace(/^(\.\.?\/)+|\/(\*.*)?$/g, ""))
+      .filter(Boolean);
+    return moves.some(([source, target]) => {
+      const start = words.findIndex((word) => namesPath(word, source));
+      return (
+        start >= 0 &&
+        words.slice(start + 1).some((word) => namesPath(word, target))
+      );
+    });
+  });
 }
 
 function fileTimes(path) {
