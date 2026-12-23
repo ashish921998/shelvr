@@ -631,7 +631,8 @@ Then:
 
 - Take a snapshot export, to inspect and for a disaster only.
 - Seed Lisbon and preview on production. Read every difference from this report before starting.
-- Use the central box, the newest release and one operator. Stop if the preview is not `ready` or a count differs.
+- Use the central box, the newest release and one operator. Stop if the preview is not `ready`, if a
+  difference from this report is not explained by the four live venues, or if the import's counts differ from that preview.
 - Run both audits and one repeat preview, which should project no writes. Search for ten known places in the app.
 - Hide the second Memmo Alfama and the repeated landmarks, then settle the reviews that name no Apple venue.
 
@@ -640,7 +641,7 @@ this data. Those need a review screen, hours and a sign of quality.
 
 ## 20. Exact reproduction commands
 
-Each block is one command. `<checkout>` is a separate worktree, so your own `.env.local` stays as it is. An
+Each block is one command. They use a separate worktree, so your own `.env.local` stays as it is. An
 `overture` release is kept for about 60 days, so keep the raw file.
 
 Get a clean checkout of the commit:
@@ -651,6 +652,13 @@ git fetch origin && git worktree add ../shelvr-pilot e02c95a31ea18cfa4b00a206a3d
 
 ```sh
 cd ../shelvr-pilot && pnpm install --frozen-lockfile
+```
+
+A deploy key or deployment name in the shell wins over the local settings, and `convex run` would then write to that
+deployment. **Clear them in every terminal you use here, before any other command:**
+
+```sh
+unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY
 ```
 
 Create the local backend, with a placeholder where the code only checks that a key exists:
@@ -669,11 +677,17 @@ Leave this running in its own terminal:
 pnpm exec convex dev
 ```
 
-In a second terminal, from the root of the checkout, check that the target is local before anything else. It must
-print `anonymous:` or `local:`:
+In a second terminal, clear the same variables, go to the root of the checkout and set the mode:
 
 ```sh
-export CONVEX_AGENT_MODE=anonymous && grep '^CONVEX_DEPLOYMENT=' apps/backend/.env.local
+export CONVEX_AGENT_MODE=anonymous
+```
+
+Then print the target that the tools will really use, by the importer's own rules. Go on only if it starts with
+`anonymous:` or `local:`. Repeat this in every checkout, before its first write:
+
+```sh
+node --input-type=module -e 'import { chooseTarget } from "./tools/place-import-run.mjs"; console.log(chooseTarget({}))'
 ```
 
 Run the synthetic check on the empty backend. Use another checkout for the pilot itself, because the check
@@ -693,8 +707,7 @@ mkdir -p ~/shelvr-data/lisbon && overturemaps download --bbox=-9.155,38.706,-9.1
 shasum -a 256 ~/shelvr-data/lisbon/central-2026-12-16.0.geojsonl
 ```
 
-For the wider box use `--bbox=-9.2298,38.6913,-9.0863,38.7968`, and for the older release `-r 2026-11-18.0`. If
-the client's catalog lookup answers 429, add `--no-stac`: it reads the same public files.
+If the client's catalog lookup answers 429, add `--no-stac`: it reads the same public files.
 
 Prepare and validate:
 
@@ -704,6 +717,26 @@ node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon/c
 
 ```sh
 node tools/place-import.mjs validate ~/shelvr-data/lisbon/prepared
+```
+
+The older release needs its own file, its own directory and its own release name:
+
+```sh
+overturemaps download --bbox=-9.155,38.706,-9.125,38.722 -f geojsonseq --type=place -r 2026-11-18.0 -o ~/shelvr-data/lisbon/central-2026-11-18.0.geojsonl
+```
+
+```sh
+node tools/place-import.mjs prepare overture 2026-11-18.0 ~/shelvr-data/lisbon/central-2026-11-18.0.geojsonl ~/shelvr-data/lisbon/prepared-2026-11-18.0 --coverage=-9.155,38.706,-9.125,38.722
+```
+
+The wider box needs its own file, directory and coverage. Import it into another checkout with an empty backend:
+
+```sh
+overturemaps download --bbox=-9.2298,38.6913,-9.0863,38.7968 -f geojsonseq --type=place -r 2026-12-16.0 -o ~/shelvr-data/lisbon/wider-2026-12-16.0.geojsonl
+```
+
+```sh
+node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon/wider-2026-12-16.0.geojsonl ~/shelvr-data/lisbon/prepared-wider --coverage=-9.2298,38.6913,-9.0863,38.7968
 ```
 
 Seed Lisbon. The pilot also passed 14 more names, one for each language in Wikidata `Q597`:
