@@ -460,7 +460,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
     },
   );
 
-  for (const [name, from, to, command, written] of [
+  for (const [name, from, to, command, edited] of [
     ["by path", "lib", "utils", "mv apps/web/src/lib apps/web/src/utils"],
     [
       "into another",
@@ -488,11 +488,17 @@ describe("the stop hook", { concurrency: 4 }, () => {
       "git mv 'apps/web/src/(en)/[slug]' 'apps/web/src/(en)/[id]'",
     ],
     [
-      "after writing it",
-      "new",
-      "utils",
-      "mv apps/web/src/new apps/web/src/utils",
+      "with a space in its name",
+      "old lib",
+      "new lib",
+      "mv 'apps/web/src/old lib' 'apps/web/src/new lib'",
       true,
+    ],
+    [
+      "with the target named first",
+      "lib",
+      "core/lib",
+      "mv -t apps/web/src/core apps/web/src/lib",
     ],
   ])
     hookTest(
@@ -501,8 +507,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
         const { repo, stop, calls, transcript } = setup(t);
         const old = `apps/web/src/${from}/moved.ts`;
         repo.commit("add", { [old]: "export const m = 1;\n" });
-        if (!written)
-          repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+        repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
         mkdirSync(dirname(join(repo.dir, "apps/web/src", to)), {
           recursive: true,
         });
@@ -514,19 +519,35 @@ describe("the stop hook", { concurrency: 4 }, () => {
         edit(repo, `apps/web/src/${to}/theirs.ts`, NOW);
         const later = Date.now() / 1000 + 60;
         const path = transcript([
-          ...(written
-            ? [use("Write", { file_path: join(repo.dir, old) }, NOW)]
+          ...(edited
+            ? [use("Edit", { file_path: join(repo.dir, old) }, NOW)]
             : []),
           use("Bash", { command }, later),
           result(later + 1),
         ]);
+        const index = repo.git("ls-files", "--stage");
         assert.equal((await stop({ transcript: path })).status, 0);
+        assert.equal(repo.git("ls-files", "--stage"), index);
         const lines = calls();
         assert.deepEqual(checksFor(lines), ["eslint", "tsc", "vitest"]);
         assert.ok(lines.some((line) => line.includes(`${to}/moved.ts`)));
         assert.ok(!lines.some((line) => line.includes("theirs.ts")));
       },
     );
+
+  hookTest("a folder another session renamed is not checked", async (t) => {
+    const { repo, stop, calls, transcript } = setup(t);
+    renameSync(
+      join(repo.dir, "apps/web/src/lib"),
+      join(repo.dir, "apps/web/src/utils"),
+    );
+    const path = transcript([
+      use("Bash", { command: `cat ${A}` }, NOW),
+      result(NOW + 1),
+    ]);
+    assert.equal((await stop({ fail: "tsc", transcript: path })).status, 0);
+    assert.deepEqual(calls(), []);
+  });
 
   hookTest(
     "a file sharing its name with one this session deleted is not checked",
@@ -576,31 +597,43 @@ describe("the stop hook", { concurrency: 4 }, () => {
     },
   );
 
-  hookTest(
-    "an unrelated move does not claim another session's file beside a deleted one",
-    async (t) => {
-      const { repo, stop, calls, transcript } = setup(t);
-      rmSync(join(repo.dir, A));
-      mkdirSync(join(repo.dir, "apps/web/src/lib/new"), { recursive: true });
-      edit(repo, "apps/web/src/lib/new/a.ts", NOW);
-      const later = Date.now() / 1000 + 60;
-      const path = transcript([
-        use("Bash", { command: `rm ${A}` }, later, "rm"),
-        result(later + 1, "rm"),
-        use(
-          "Bash",
-          {
-            command: "mv apps/web/src/other/new.ts apps/web/src/other/newer.ts",
-          },
-          later + 2,
-          "mv",
-        ),
-        result(later + 3, "mv"),
-      ]);
-      assert.equal((await stop({ transcript: path })).status, 0);
-      assert.deepEqual(checksFor(calls()), ["tsc"]);
-    },
-  );
+  for (const [name, theirs, command, text] of [
+    [
+      "in the same app",
+      "apps/web/src/lib/new/a.ts",
+      "mv apps/web/src/other/new.ts apps/web/src/other/newer.ts",
+      "export const a = 1;\n",
+    ],
+    [
+      "using the same folder names",
+      "apps/web/src/lib/new/a.ts",
+      "cd apps/backend/convex && mv lib new",
+      "export const a = 1;\n",
+    ],
+    [
+      "to another app's folder name",
+      "apps/backend/core/a.ts",
+      "cd apps/web/src && mv lib core",
+    ],
+  ])
+    hookTest(
+      `a move ${name} does not claim another session's file beside a deleted one`,
+      async (t) => {
+        const { repo, stop, calls, transcript } = setup(t);
+        rmSync(join(repo.dir, A));
+        mkdirSync(dirname(join(repo.dir, theirs)), { recursive: true });
+        edit(repo, theirs, NOW, text);
+        const later = Date.now() / 1000 + 60;
+        const path = transcript([
+          use("Bash", { command: `rm ${A}` }, later, "rm"),
+          result(later + 1, "rm"),
+          use("Bash", { command }, later + 2, "mv"),
+          result(later + 3, "mv"),
+        ]);
+        assert.equal((await stop({ transcript: path })).status, 0);
+        assert.deepEqual(checksFor(calls()), ["tsc"]);
+      },
+    );
 
   hookTest(
     "a kit check skipped because its tool was missing runs once the tool is there",

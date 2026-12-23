@@ -241,6 +241,13 @@ test("a folder called apps inside an app still counts when it is reformatted", a
   assert.equal(changedBySession(activity, file, [ROOT], [NOW + 5]), true);
 });
 
+test("a file with a backslash in its name still counts when it is deleted", async () => {
+  const command = String.raw`rm 'apps/web/src/a\b.ts'`;
+  const activity = await readActivity(bash(command, NOW, NOW + 1));
+  const file = String.raw`apps/web/src/a\b.ts`;
+  assert.equal(changedBySession(activity, file, [ROOT], undefined), true);
+});
+
 for (const [name, lines, times, expected] of cases)
   test(`${name}: ${expected ? "this session's" : "not this session's"}`, async () => {
     const activity = await readActivity(lines);

@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { createReadStream, existsSync, readdirSync, statSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, join } from "node:path";
 
 import { isMainModule } from "../../tools/main-module.mjs";
 
@@ -66,8 +65,9 @@ function namesFolderOf(file, command) {
     .some((path) => words.some((word) => word.endsWith(path)));
 }
 
-export function changedBySession({ edited, runs }, file, roots, times) {
-  if (roots.some((root) => edited.has(join(root, file)))) return true;
+export function changedBySession({ edited, runs }, path, roots, times) {
+  if (roots.some((root) => edited.has(join(root, path)))) return true;
+  const file = path.replaceAll("\\", "");
   const naming = runs.filter((run) => run.command.includes(basename(file)));
   if (!times) {
     const tail = file.split("/").slice(-2).join("/");
@@ -86,39 +86,6 @@ export function changedBySession({ edited, runs }, file, roots, times) {
   return [...naming, ...rewriting].some(({ from, to }) =>
     times.some((time) => from <= time && time <= to),
   );
-}
-
-const namesPath = (word, path) =>
-  `/${path}`.endsWith(`/${word}`) || word.endsWith(`/${path}`);
-
-function movedBySession({ runs }, from, to) {
-  if (basename(from) !== basename(to)) return false;
-  const moves = from.split("/").flatMap((_, depth, parts) => {
-    const source = parts.slice(0, depth + 1).join("/");
-    const rest = from.slice(source.length);
-    const target = to.slice(0, to.length - rest.length);
-    if (!to.endsWith(rest) || target === source) return [];
-    return basename(target) === basename(source)
-      ? [
-          [source, target],
-          [source, dirname(target)],
-        ]
-      : [[source, target]];
-  });
-  return runs.some(({ command }) => {
-    if (!/\bmv\b/.test(command)) return false;
-    const words = command
-      .split(/[\s"';&|]+/)
-      .map((word) => word.replace(/^(\.\.?\/)+|\/(\*.*)?$/g, ""))
-      .filter(Boolean);
-    return moves.some(([source, target]) => {
-      const start = words.findIndex((word) => namesPath(word, source));
-      return (
-        start >= 0 &&
-        words.slice(start + 1).some((word) => namesPath(word, target))
-      );
-    });
-  });
 }
 
 function fileTimes(path) {
@@ -146,32 +113,27 @@ async function* transcriptLines(transcript) {
   }
 }
 
-function filesIn(baseline, files) {
-  const args = ["ls-tree", "-rz", "--name-only", baseline, "--", ...files];
-  return new Set(execFileSync("git", args, { encoding: "utf8" }).split("\0"));
+function readRenames(path) {
+  const fields = readFileSync(path, "utf8").split("\0");
+  const oldPaths = new Map();
+  for (let i = 0; i + 2 < fields.length; i += 3)
+    oldPaths.set(fields[i + 2], fields[i + 1]);
+  return oldPaths;
 }
 
 if (isMainModule(import.meta.url)) {
-  const [transcript, root, projectDir, baseline, ...files] =
+  const [transcript, root, projectDir, renames, ...files] =
     process.argv.slice(2);
-  const roots = [root, projectDir];
   const activity = await readActivity(transcriptLines(transcript));
-  const own = files.filter((file) =>
-    changedBySession(activity, file, roots, fileTimes(file)),
-  );
-  const edited = roots.flatMap((folder) =>
-    [...activity.edited]
-      .filter((path) => path?.startsWith(`${folder}/`))
-      .map((path) => relative(folder, path)),
-  );
-  const gone = [...own, ...edited].filter((path) => !existsSync(path));
-  const old = filesIn(baseline, files);
-  const moved = files.filter(
-    (file) =>
-      !old.has(file) &&
-      gone.some((path) => movedBySession(activity, path, file)),
-  );
-  const mine = new Set([...own, ...moved]);
-  for (const file of files)
-    process.stdout.write(`${mine.has(file) ? "own" : "other"}\0${file}\0`);
+  const oldPaths = readRenames(renames);
+  const moves = activity.runs.filter(({ command }) => /\bmv\b/.test(command));
+  const roots = [root, projectDir];
+  for (const file of files) {
+    const oldPath = oldPaths.get(file);
+    const own =
+      changedBySession(activity, file, roots, fileTimes(file)) ||
+      (oldPath &&
+        changedBySession({ ...activity, runs: moves }, oldPath, roots));
+    process.stdout.write(`${own ? "own" : "other"}\0${file}\0`);
+  }
 }
