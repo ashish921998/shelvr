@@ -17,7 +17,7 @@ final class AccountDeletion {
       await afterAcceptance()
       WelcomeHandoff.didLinkPurchase(to: account, defaults: defaults)
       for key in [FirstPlan.key(account), StarterCity.key(account), WelcomeHandoff.progressKey(account),
-        WelcomeHandoff.purchaseKey(account), OnboardingHandoff.key(account), "swift.onboarded." + account] {
+        WelcomeHandoff.productKey(account), WelcomeHandoff.purchaseKey(account), OnboardingHandoff.key(account), "swift.onboarded." + account] {
         defaults.removeObject(forKey: key)
       }
       if defaults.string(forKey: PassportBadgeRows.key)?.hasPrefix(account + "=") == true {

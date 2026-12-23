@@ -92,7 +92,7 @@ struct SaveSpotRevealView: View {
             report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
               "unmapped_count": SaveSpotReveal.unmapped(names.places).count, "waited_ms": waited(context.date)])
           }
-          .task(id: save?.id) {
+          .task(id: pins.isEmpty ? nil : save?.id) {
             guard !offeredReminders, !pins.isEmpty, let save,
               !SampleReel.all.contains(where: { $0.url.absoluteString == save.url }) else { return }
             let settings = await UNUserNotificationCenter.current().notificationSettings()
