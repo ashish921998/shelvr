@@ -815,7 +815,7 @@ node tools/place-import.mjs status
 ```
 
 ```sh
-node tools/place-import.mjs resume ~/shelvr-data/lisbon/prepared <run id>
+node tools/place-import.mjs resume ~/shelvr-data/lisbon/prepared "<run id>"
 ```
 
 **The wider box.** In a new checkout:
@@ -831,7 +831,7 @@ node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared-wider
 This run took about 31 minutes. If it stops partway, take the run id from `status` and continue it:
 
 ```sh
-node tools/place-import.mjs resume ~/shelvr-data/lisbon/prepared-wider <run id>
+node tools/place-import.mjs resume ~/shelvr-data/lisbon/prepared-wider "<run id>"
 ```
 
 Per-call times, reads and writes come from the backend's own function log, which is what `convex logs` reads. The
