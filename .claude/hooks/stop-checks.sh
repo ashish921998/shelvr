@@ -40,7 +40,6 @@ done < <({
 work=$(mktemp -d) || exit 0
 trap 'rm -rf "$work"' EXIT
 
-# Sessions can share a checkout, and git cannot say which one changed a file. The transcript can.
 others=()
 owner_note="Could not tell which files this session changed, so all of them were checked."
 if [ -r "$transcript" ] &&

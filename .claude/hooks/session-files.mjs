@@ -6,6 +6,7 @@ import { isMainModule } from "../../tools/main-module.mjs";
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const REWRITES = /git commit|prettier|format|--fix|--write/;
 const REMOVES = /\b(rm|mv|unlink|trash)\b/;
+const APP_FOLDER = /^(apps\/(?:ios\/|android\/)?[^/]+)\/(.+)\/[^/]+$/;
 const seconds = (time) => Math.floor(new Date(time) / 1000);
 
 function parse(line) {
@@ -44,17 +45,34 @@ export async function readActivity(lines) {
   return { edited, runs: [...runs.values()] };
 }
 
+function namesFolderOf(file, command) {
+  const [, app, folder] = file.match(APP_FOLDER) ?? [];
+  if (!folder || !command.includes(app)) return false;
+  const words = command
+    .split(/[\s"';&|()]+/)
+    .map((word) => `/${word.replace(/\/(\*.*)?$/, "")}`);
+  return folder
+    .split("/")
+    .map((_, depth, parts) => `/${parts.slice(0, depth + 1).join("/")}`)
+    .some((path) => words.some((word) => word.endsWith(path)));
+}
+
 export function changedBySession({ edited, runs }, file, roots, times) {
   if (roots.some((root) => edited.has(join(root, file)))) return true;
   const naming = runs.filter((run) => run.command.includes(basename(file)));
   if (!times) {
     const tail = file.split("/").slice(-2).join("/");
-    return naming.some(
-      ({ command }) => command.includes(tail) && REMOVES.test(command),
+    return runs.some(
+      ({ command }) =>
+        REMOVES.test(command) &&
+        (command.includes(tail) || namesFolderOf(file, command)),
     );
   }
-  if (naming.length === 0) return false;
-  const rewriting = runs.filter((run) => REWRITES.test(run.command));
+  const rewriting = runs.filter(
+    ({ command }) =>
+      REWRITES.test(command) &&
+      (naming.length > 0 || namesFolderOf(file, command)),
+  );
   return [...naming, ...rewriting].some(({ from, to }) =>
     times.some((time) => from <= time && time <= to),
   );
