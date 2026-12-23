@@ -91,3 +91,13 @@ test("a requested journey that did not run is reported", () => {
   ]);
   assert.deepEqual(missingJourneys(selectors, ran), ["SaveLinkJorney"]);
 });
+
+test("a journey that only started is reported as not run", () => {
+  const started =
+    "Test Case '-[ShelvrUITests.PaywallJourney testGate]' started.";
+  assert.equal(finishedCase(started), null);
+  assert.deepEqual(
+    missingJourneys(testSelectors(["PaywallJourney"]), new Set()),
+    ["PaywallJourney"],
+  );
+});
