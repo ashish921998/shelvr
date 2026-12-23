@@ -60,6 +60,7 @@ yarn-error.log*
 !/.claude/hooks/
 /.claude/hooks/*
 !/.claude/hooks/stop-checks.sh
+!/.claude/hooks/session-files.mjs
 */**/.claude/
 .codex/
 .cursor/

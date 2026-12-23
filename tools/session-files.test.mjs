@@ -1,0 +1,120 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import {
+  changedBySession,
+  readActivity,
+} from "../.claude/hooks/session-files.mjs";
+
+const ROOT = "/repo";
+const FILE = "apps/web/src/lib/a.ts";
+const NOW = 1_750_000_000;
+
+const line = (seconds, block) =>
+  JSON.stringify({
+    ...(seconds && { timestamp: new Date(seconds * 1000).toISOString() }),
+    message: { content: [block] },
+  });
+const edit = (path) =>
+  line(NOW, { type: "tool_use", name: "Edit", input: { file_path: path } });
+const bash = (command, from, to, input = {}) => {
+  const id = `${command}@${from}`;
+  return [
+    line(from, {
+      type: "tool_use",
+      id,
+      name: "Bash",
+      input: { command, ...input },
+    }),
+    ...(to ? [line(to, { type: "tool_result", tool_use_id: id })] : []),
+  ];
+};
+
+const write = `cat > ${FILE}`;
+const cases = [
+  ["no tools used", [], [NOW], false],
+  ["edited with a tool", [edit(`${ROOT}/${FILE}`)], [NOW + 500], true],
+  ["the same path in another checkout", [edit(`/other/${FILE}`)], [NOW], false],
+  [
+    "written by a command naming it",
+    bash(write, NOW, NOW + 9),
+    [NOW + 5],
+    true,
+  ],
+  [
+    "saved during a slow command that never names it",
+    bash("pnpm test", NOW, NOW + 60),
+    [NOW + 5],
+    false,
+  ],
+  [
+    "named, but saved after that command ended",
+    bash(`cat ${FILE}`, NOW, NOW + 1),
+    [NOW + 60],
+    false,
+  ],
+  [
+    "named, but saved before that command began",
+    bash(`cat ${FILE}`, NOW, NOW + 1),
+    [NOW - 60],
+    false,
+  ],
+  [
+    "written, then reformatted by this session's commit",
+    [
+      ...bash(write, NOW, NOW + 1),
+      ...bash("git commit -am x", NOW + 58, NOW + 62),
+    ],
+    [NOW + 60],
+    true,
+  ],
+  [
+    "saved during a commit but never named",
+    bash("git commit -am x", NOW, NOW + 9),
+    [NOW + 5],
+    false,
+  ],
+  [
+    "written late by a background command",
+    bash(write, NOW, NOW + 1, { run_in_background: true }),
+    [NOW + 60],
+    true,
+  ],
+  [
+    "moved in, keeping its old modified time",
+    bash("mv a.ts apps/web/src/lib/", NOW, NOW + 2),
+    [NOW - 9000, NOW + 1],
+    true,
+  ],
+  [
+    "deleted by this session",
+    bash(`rm ${FILE}`, NOW, NOW + 1),
+    undefined,
+    true,
+  ],
+  [
+    "deleted elsewhere after this session read it",
+    bash(`cat ${FILE}`, NOW, NOW + 1),
+    undefined,
+    false,
+  ],
+  [
+    "deleted elsewhere while this session deleted a namesake",
+    bash("rm apps/web/src/other/a.ts", NOW, NOW + 1),
+    undefined,
+    false,
+  ],
+  ["a command with no timestamp", bash(write, 0), [NOW], false],
+  [
+    "a broken transcript line before the edit",
+    ['{"type":"tool_', edit(`${ROOT}/${FILE}`)],
+    [NOW],
+    true,
+  ],
+];
+
+for (const [name, lines, times, expected] of cases)
+  test(`${name}: ${expected ? "this session's" : "not this session's"}`, async () => {
+    const activity = await readActivity(lines);
+    assert.equal(changedBySession(activity, FILE, [ROOT], times), expected);
+  });
