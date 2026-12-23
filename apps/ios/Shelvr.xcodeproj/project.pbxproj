@@ -621,7 +621,7 @@
             repositoryURL = "https://github.com/RevenueCat/purchases-ios.git";
             requirement = {kind = exactVersion; version = 5.95.0; };
         };
-        B71000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/PostHog/posthog-ios.git"; requirement = {kind = exactVersion; version = 3.83.0; }; };
+        B71000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/PostHog/posthog-ios.git"; requirement = {kind = exactVersion; version = 4.6.0; }; };
 		B73000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/getsentry/sentry-cocoa.git"; requirement = {kind = exactVersion; version = 9.37.1; }; };
         B72000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/google/GoogleSignIn-iOS"; requirement = {kind = exactVersion; version = 10.1.0; }; };
 /* End XCRemoteSwiftPackageReference section */

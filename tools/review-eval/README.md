@@ -34,8 +34,8 @@ clearly in one earlier PR.
 1. Export the parent of `commit` with no history: `git archive <commit>^ | tar -x -C <dir>`.
    A worktree or clone still carries `.git`, so a reviewer could read the fix in later refs.
 2. Run the reviewer with an empty `HOME` and no memory or project files, so nothing
-   written after the PR reaches it except the guidance under test. If the setup uses a
-   `REVIEW.md` or prompt, copy that version into the export and record its commit; a
+   written after the PR reaches it except the guidance under test. If the setup uses
+   `REVIEW.md`, `AGENTS.md` or a prompt, copy that version into the export and record its commit; a
    baseline run uses none.
 3. Hand the reviewer the PR's diff (`git diff <commit>^ <commit>`) as the change to review,
    with the same prompt it gets on a real PR. Do not give it the PR thread, later commits,
@@ -68,8 +68,8 @@ at least twice and treat a gap smaller than two targets as noise.
   real test is new escapes: when a bug ships past review, add it here before changing any
   prompt, and see whether the changed setup would have caught it.
 - Rules learned from these bugs are now written down (the public Convex contract rule came
-  from #46). A reviewer given today's `REVIEW.md`, `CLAUDE.md` or memory gets a hint the
+  from #46). A reviewer given today's `REVIEW.md`, `AGENTS.md` or memory gets a hint the
   original reviewer did not have. Note which files each run used.
 
-When a new bug escapes review, add it here as a `bug` case and add the rule it broke to
-`REVIEW.md`.
+When a new bug escapes review, add it here as a `bug` case and make the rule it broke
+hard to break again, as `AGENTS.md` describes.

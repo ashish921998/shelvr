@@ -213,21 +213,6 @@ async function refreshPinsFor(
   }
 }
 
-export async function setMembershipStatus(
-  ctx: MutationCtx,
-  row: Doc<"spaceItems">,
-  status: MembershipStatus,
-): Promise<void> {
-  const from = effectiveStatus(row);
-  if (status === "saved") {
-    await ctx.db.patch(row._id, { status });
-  } else {
-    await ctx.db.patch(row._id, { status, intents: undefined });
-    await refreshPinsFor(ctx, row);
-  }
-  await applyTransition(ctx, row.spaceId, row.itemId, from, status);
-}
-
 export async function deleteMembership(
   ctx: MutationCtx,
   row: Doc<"spaceItems">,
@@ -254,20 +239,4 @@ export async function deleteMembershipsForItem(
   for (const join of joins) {
     await deleteMembership(ctx, join);
   }
-}
-
-export async function deleteMembershipsForSpace(
-  ctx: MutationCtx,
-  spaceId: Id<"spaces">,
-  limit: number,
-): Promise<boolean> {
-  const joins = await ctx.db
-    .query("spaceItems")
-    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-    .take(limit + 1);
-  for (const join of joins.slice(0, limit)) {
-    await ctx.db.delete(join._id);
-    await refreshPinsFor(ctx, join);
-  }
-  return joins.length > limit;
 }

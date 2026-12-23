@@ -273,13 +273,13 @@
     <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
     <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>
     <string name="account_signingIn" formatted="false">Signing in</string>
-    <string name="account_signInTitle" formatted="false">Sign in to keep your saves safe on every device</string>
+    <string name="account_signInTitle" formatted="false">Sign in to keep your places and trips in sync.</string>
     <string name="account_signInNotFinished" formatted="false">Sign-in didn\'t finish. Try again.</string>
-    <string name="account_appleUnavailable" formatted="false">Sign in with Apple isn\'t available on this iPhone right now. Check that you\'re signed in to your Apple Account in Settings, or continue with Google.</string>
+    <string name="account_appleUnavailable" formatted="false">Apple sign-in is unavailable. Check your Apple Account in Settings.</string>
     <string name="account_appleFailed" formatted="false">Apple couldn\'t finish signing you in. Try again, or continue with Google.</string>
     <string name="account_apple" formatted="false">Continue with Apple</string>
     <string name="account_google" formatted="false">Continue with Google</string>
-    <string name="account_anonymous" formatted="false">Continue without account</string>
+    <string name="account_anonymous" formatted="false">Continue without an account</string>
     <string name="addSheet_title" formatted="false">Add spots</string>
     <string name="addSheet_pasteLink" formatted="false">Paste a link</string>
     <string name="addSheet_pasteLinkHint" formatted="false">A reel, TikTok or web page</string>
@@ -792,6 +792,7 @@
     <string name="home_nextUpCook" formatted="false">Saved to cook</string>
     <string name="home_nextUpWatch" formatted="false">Saved to watch</string>
     <string name="home_nextUpOpen" formatted="false">Saved for later</string>
+    <string name="splash_mapCredit" formatted="false">© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Skip intro</string>
     <string name="splash_tagline" formatted="false">Save it for later</string>
     <string name="refundConsent_title" formatted="false">Updated terms</string>
@@ -1048,12 +1049,7 @@
     <string name="onboarding_sceneMessages" formatted="false">Messages</string>
     <string name="onboarding_sceneNotes" formatted="false">Notes</string>
     <string name="onboarding_sceneMore" formatted="false">More</string>
-    <string name="onboarding_sceneLisbon" formatted="false">Lisbon</string>
-    <string name="onboarding_sceneSpaceMeta" formatted="false">12 saves · 9 places</string>
     <string name="onboarding_scenePlaceTag" formatted="false">Place</string>
-    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
-    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
-    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
     <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
     <string name="onboarding_sceneFiled" formatted="false">Filed in Lisbon</string>
     <string name="onboarding_sceneDayTitle" formatted="false">Day 1 · Alfama and the river</string>
@@ -1061,11 +1057,6 @@
     <string name="onboarding_sceneLunch" formatted="false">Lunch</string>
     <string name="onboarding_sceneAfternoon" formatted="false">Afternoon</string>
     <string name="onboarding_sceneEvening" formatted="false">Evening</string>
-    <string name="signInScene_fromReels" formatted="false">From 3 reels you saved</string>
-    <string name="signInScene_dateTitle" formatted="false">Date night · Alfama</string>
-    <string name="signInScene_sunset" formatted="false">Sunset</string>
-    <string name="signInScene_dinner" formatted="false">Dinner</string>
-    <string name="signInScene_dessert" formatted="false">Dessert</string>
     <string name="opener_getStarted" formatted="false">Get started</string>
     <string name="map_kindFood" formatted="false">Food</string>
     <string name="map_kindCoffee" formatted="false">Coffee</string>
@@ -1860,7 +1851,7 @@
     <string name="datePlan_reverse" formatted="false">Swap order</string>
     <string name="datePlan_unlockFirst" formatted="false">Unlock first stop</string>
     <string name="datePlan_fromList" formatted="false">From the list</string>
-    <string name="datePlan_previewInvite" formatted="false">Preview invite</string>
+    <string name="datePlan_inviteDate" formatted="false">Invite your date</string>
     <string name="datePlan_inviteTitle" formatted="false">Your invite</string>
     <string name="datePlan_invite" formatted="false">Want to go out in %{city}?\n%{when}\n\n%{stops}</string>
     <string name="datePlan_edit" formatted="false">Edit plan</string>

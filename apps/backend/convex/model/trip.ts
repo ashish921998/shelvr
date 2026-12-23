@@ -1,6 +1,5 @@
 import { type Infer, v } from "convex/values";
-import type { Id } from "../_generated/dataModel";
-import { placeKey, type PlanPlace } from "./plan";
+import { placeKey } from "./plan";
 
 // Geometry lives here, not beside the Apple Maps client, because the app
 // imports this module: anything it imports ships in the app bundle.
@@ -192,36 +191,12 @@ export const tripStopValidator = v.object({
   lat: v.optional(v.number()),
   lng: v.optional(v.number()),
 });
-export type TripStop = Infer<typeof tripStopValidator>;
 
 export const tripDayValidator = v.object({
   areas: v.array(v.string()),
   stops: v.array(tripStopValidator),
   gaps: v.array(tripSlotValidator),
 });
-export type TripDay = Infer<typeof tripDayValidator>;
-
-export type TripCandidate = PlanPlace & {
-  slot: TripSlot | "any";
-  location?: LatLng;
-};
-
-function slotOf(candidate: TripCandidate): TripSlot {
-  return candidate.slot === "any" ? "afternoon" : candidate.slot;
-}
-
-function toStop(candidate: TripCandidate): TripStop {
-  return {
-    itemId: candidate.itemId,
-    name: candidate.name,
-    ...(candidate.area !== undefined ? { area: candidate.area } : {}),
-    why: candidate.why,
-    slot: slotOf(candidate),
-    ...(candidate.location !== undefined
-      ? { lat: candidate.location.lat, lng: candidate.location.lng }
-      : {}),
-  };
-}
 
 function centroid(points: LatLng[]): LatLng {
   const sum = points.reduce(
@@ -282,118 +257,6 @@ export function clusterPlaces(
   return assignment;
 }
 
-function areaKey(area: string | undefined): string {
-  return (area ?? "").split(",")[0].trim().toLowerCase();
-}
-
-function dayAreas(stops: { area?: string }[]): string[] {
-  const counts = new Map<string, { label: string; count: number }>();
-  for (const stop of stops) {
-    const key = areaKey(stop.area);
-    if (key === "") continue;
-    const label = (stop.area ?? "").split(",")[0].trim();
-    const entry = counts.get(key) ?? { label, count: 0 };
-    entry.count++;
-    counts.set(key, entry);
-  }
-  return [...counts.values()]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 2)
-    .map((entry) => entry.label);
-}
-
-function orderDay(stops: TripCandidate[]): TripCandidate[] {
-  const ordered: TripCandidate[] = [];
-  for (const slot of TRIP_SLOTS) {
-    const group = stops.filter((stop) => slotOf(stop) === slot);
-    while (group.length > 0) {
-      const from = ordered[ordered.length - 1]?.location;
-      let pick = 0;
-      if (from !== undefined) {
-        let best = Infinity;
-        group.forEach((stop, i) => {
-          if (stop.location === undefined) return;
-          const d = distanceKm(from, stop.location);
-          if (d < best) {
-            best = d;
-            pick = i;
-          }
-        });
-      }
-      ordered.push(group.splice(pick, 1)[0]);
-    }
-  }
-  return ordered;
-}
-
-const MEALS: TripSlot[] = ["lunch", "dinner"];
-
-function dayGaps(slots: Set<TripSlot>, stopCount: number): TripSlot[] {
-  return stopCount === 0 ? [] : MEALS.filter((meal) => !slots.has(meal));
-}
-
-export function dayOf<Stop extends Pick<TripStop, "area" | "slot">>(
-  stops: Stop[],
-): { areas: string[]; stops: Stop[]; gaps: TripSlot[] } {
-  return {
-    areas: dayAreas(stops),
-    stops,
-    gaps: dayGaps(new Set(stops.map((s) => s.slot)), stops.length),
-  };
-}
-
-/** Lays out ranked places (best first) as `days` days at `pace`; places past the room, or that no day can take, go to `wishlist` in rank order. */
-export function buildTrip(
-  candidates: TripCandidate[],
-  options: { days: number; pace: TripPace },
-): { days: TripDay[]; wishlist: TripStop[] } {
-  const perDay = STOPS_PER_DAY[options.pace];
-  const room = perDay * options.days;
-  const chosen = candidates.slice(0, room);
-  const wishlist: TripCandidate[] = candidates.slice(room);
-
-  const located = chosen.filter((c) => c.location !== undefined);
-  const groups: TripCandidate[][] = Array.from(
-    { length: options.days },
-    () => [],
-  );
-  const assignment = clusterPlaces(
-    located.map((c) => c.location as LatLng),
-    options.days,
-    perDay,
-  );
-  located.forEach((candidate, i) => groups[assignment[i]].push(candidate));
-
-  for (const candidate of chosen.filter((c) => c.location === undefined)) {
-    const key = areaKey(candidate.area);
-    const open = groups.filter((group) => group.length < perDay);
-    const target =
-      (key !== "" &&
-        open.find((group) => group.some((s) => areaKey(s.area) === key))) ||
-      [...open].sort((a, b) => a.length - b.length)[0];
-    if (target === undefined) {
-      wishlist.push(candidate);
-    } else {
-      target.push(candidate);
-    }
-  }
-
-  const rank = new Map(candidates.map((c, i) => [c, i]));
-  const firstRank = (group: TripCandidate[]) =>
-    group.length === 0
-      ? Infinity
-      : Math.min(...group.map((c) => rank.get(c) ?? Infinity));
-  const days = [...groups]
-    .sort((a, b) => firstRank(a) - firstRank(b))
-    .map((group): TripDay => dayOf(orderDay(group).map(toStop)));
-  return {
-    days,
-    wishlist: wishlist
-      .sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0))
-      .map(toStop),
-  };
-}
-
 /** The median point: one stray place cannot drag it away from the rest. */
 export function middleOf(points: LatLng[]): LatLng | null {
   if (points.length === 0) return null;
@@ -443,56 +306,4 @@ export function lookupQuery(
     parts.push(city.trim());
   }
   return parts.filter(Boolean).join(", ");
-}
-
-export type SavedPin = { itemId: Id<"items">; name: string } & LatLng;
-
-/** The map pin the save already has for this place, so a trip never looks it up again. */
-export function savedPinFor(
-  candidate: TripCandidate,
-  pins: SavedPin[],
-): LatLng | null {
-  const key = placeKey(candidate.name);
-  const pin = pins.find(
-    (p) => p.itemId === candidate.itemId && placeKey(p.name) === key,
-  );
-  return pin ? { lat: pin.lat, lng: pin.lng } : null;
-}
-
-export function swapStop(
-  trip: { days: TripDay[]; wishlist: TripStop[] },
-  dayIndex: number,
-  stopIndex: number,
-): { days: TripDay[]; wishlist: TripStop[]; replacement: TripStop } | null {
-  const day = trip.days[dayIndex];
-  const stop = day?.stops[stopIndex];
-  if (stop === undefined || trip.wishlist.length === 0) return null;
-  const at = (s: TripStop): LatLng | null =>
-    s.lat !== undefined && s.lng !== undefined
-      ? { lat: s.lat, lng: s.lng }
-      : null;
-  const from = at(stop);
-  const score = (s: TripStop, rank: number) => {
-    const point = at(s);
-    const distance =
-      from !== null && point !== null ? distanceKm(from, point) : 1_000;
-    return [s.slot === stop.slot ? 0 : 1, distance, rank];
-  };
-  const ranked = trip.wishlist
-    .map((s, rank) => ({ rank, key: score(s, rank) }))
-    .sort(
-      (a, b) =>
-        a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2],
-    );
-  const best = ranked[0].rank;
-  const replacement = trip.wishlist[best];
-  const stops = day.stops
-    .map((s, i) => (i === stopIndex ? replacement : s))
-    .sort((a, b) => TRIP_SLOTS.indexOf(a.slot) - TRIP_SLOTS.indexOf(b.slot));
-  const days = trip.days.map((d, i) => (i === dayIndex ? dayOf(stops) : d));
-  return {
-    days,
-    wishlist: [...trip.wishlist.filter((_, i) => i !== best), stop],
-    replacement,
-  };
 }

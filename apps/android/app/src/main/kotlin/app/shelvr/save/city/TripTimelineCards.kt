@@ -87,13 +87,13 @@ fun onTripDayColor(): Color = if (darkTheme()) Color(0xFF191510) else Color.Whit
 @Composable
 fun rememberTripClock(): TripClock {
     val context = LocalContext.current
-    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val locale = LocalConfiguration.current.locales[0]
     val hours24 = DateFormat.is24HourFormat(context)
     return remember(locale, hours24) { TripClock(DateFormat.getBestDateTimePattern(locale, if (hours24) "Hm" else "hm"), locale) }
 }
 
 @Composable
-private fun locale(): Locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+private fun locale(): Locale = LocalConfiguration.current.locales[0]
 
 private fun lengthText(minutes: Int, locale: Locale): String {
     val format = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW)

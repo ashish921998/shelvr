@@ -1,6 +1,6 @@
 # A useful Map before you have saved much
 
-Status: plan only, nothing built. Written 2026-11-19; step 0 added the same day.
+Status: step 0 is built; steps 1 to 3 are plans only. Written 2026-11-19; step 0 added the same day.
 
 ## Problem
 
@@ -11,7 +11,7 @@ caller's ready saves and nothing else, and `src/app/(app)/(tabs)/(map)/index.tsx
 Decided order (2026-11-19):
 
 0. **Now: a `places` table we fill by hand, shown on everyone's Map.** This fills the map without
-   waiting for users. It is the next thing to build.
+   waiting for users. Built; see below.
 1. Later, once there are enough users: aggregate counts ("Saved by 10+ people"). No profiles.
 2. Later: add places from public reels into the same `places` table, through the reading pipeline.
 3. Later: profiles and follows, seeded from shared-list members.
@@ -80,7 +80,7 @@ only what puts a pin on the map and what Apple cannot give us: our city, the kin
 and where we found the place.
 
 - **Other fields wait for the screen that shows them.** Adding an optional field later deploys
-  cleanly. Removing one that rows store is the one-way door in `CLAUDE.md`. Even Corner fills its
+  cleanly. Removing one that rows store is the one-way door in `AGENTS.md`. Even Corner fills its
   extras unevenly: a neighborhood on 35 of the 456 places, finer categories on 118.
 - **`appleId` stays required.** Every row comes from an Apple lookup, and a tap needs it to open the
   card. Loosening it to optional when a second provider (Mapbox, Foursquare) arrives deploys cleanly.
@@ -130,8 +130,8 @@ to 60 places each. With the Google Maps import, a city takes about an hour.
 
 - `places:forMap`: `authedQuery`, returns `live` rows (id, name, point, city, Apple id, category,
   cuisine and kinds), up to 3,000. Step 0 shipped it with `args: {}` and no `Convex-Api: changed`
-  trailer, because it was new. Phase 2 of [place-catalog.md](../architecture/place-catalog.md)
-  leaves it unchanged for the phase 1 client.
+  trailer, because it was new. The Discover-by-area change in
+  [place-catalog.md](../architecture/place-catalog.md) left it unchanged for the client of the time.
 - `places:inArea`: `authedQuery`, takes a `box` and returns `{ places, complete }`: the same rows as
   `forMap`, and whether the read covered the whole area. Added in phase 2; the Map reads it.
 
@@ -198,8 +198,9 @@ allowed, keep the name and city we typed and look the point up on the device whe
 ## Constraints from earlier decisions
 
 The long-term place model is now [place-catalog.md](../architecture/place-catalog.md): one
-`places` row per venue and a `savedPlaces` row per place a save names. Its counts phase replaces
-step 1 below.
+`places` row per venue and a private `savePlaceLinks` row per place a save names. Its Phase 7
+(`placeStats`) replaces step 1 below and keeps its privacy reasoning, and its Phase 10 covers
+editorial guides.
 
 `docs/architecture/places.md` ("The larger design, and why not now") rejected a shared place catalog
 for eight reasons. Its last paragraph names the conditions for revisiting it: admit only
@@ -218,7 +219,7 @@ paragraph:
 | 7. The first model guess becomes everyone's     | Step 1 shares no model output. Step 2's places are reviewed by a person before they go live.                                                                         |
 | 8. Late writes after the account deletion drain | The per-user sync checks `liveOwner` inside the mutation that writes, and the drain deletes the user's rows.                                                         |
 
-The "Privacy rules the code enforces on purpose" in `CLAUDE.md` still hold. Notably, public item reads
+The privacy rules in `docs/architecture/invariants.md` still hold. Notably, public item reads
 strip `places` and `placeLocations`, and `sharedListPlaces` copies no save title or text. Nothing below
 loosens either rule.
 

@@ -272,9 +272,9 @@
     <string name="share_queued" formatted="false">추가했어요. Shelvr를 열면 저장이 완료돼요.</string>
     <string name="share_queuedSignIn" formatted="false">추가했어요. Shelvr를 열고 로그인하면 저장이 완료돼요.</string>
     <string name="account_signingIn" formatted="false">로그인 중</string>
-    <string name="account_signInTitle" formatted="false">로그인하면 저장한 것을 모든 기기에서 안전하게 보관할 수 있어요</string>
+    <string name="account_signInTitle" formatted="false">로그인하면 저장한 장소와 여행 계획이 동기화돼요.</string>
     <string name="account_signInNotFinished" formatted="false">로그인이 완료되지 않았어요. 다시 시도해 주세요.</string>
-    <string name="account_appleUnavailable" formatted="false">지금 이 iPhone에서는 Apple로 로그인을 사용할 수 없어요. 설정에서 Apple 계정에 로그인되어 있는지 확인하거나 Google로 계속해 주세요.</string>
+    <string name="account_appleUnavailable" formatted="false">Apple로 로그인할 수 없어요. 설정에서 Apple 계정을 확인해 주세요.</string>
     <string name="account_appleFailed" formatted="false">Apple 로그인을 완료하지 못했어요. 다시 시도하거나 Google로 계속해 주세요.</string>
     <string name="account_apple" formatted="false">Apple로 계속</string>
     <string name="account_google" formatted="false">Google로 계속</string>
@@ -771,6 +771,7 @@
     <string name="home_nextUpCook" formatted="false">요리하려고 저장함</string>
     <string name="home_nextUpWatch" formatted="false">보려고 저장함</string>
     <string name="home_nextUpOpen" formatted="false">나중에 보려고 저장함</string>
+    <string name="splash_mapCredit" formatted="false">© OpenStreetMap 기여자 · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">인트로 건너뛰기</string>
     <string name="splash_tagline" formatted="false">나중을 위해 저장하세요</string>
     <string name="refundConsent_title" formatted="false">업데이트된 약관</string>
@@ -1021,12 +1022,7 @@
     <string name="onboarding_sceneMessages" formatted="false">메시지</string>
     <string name="onboarding_sceneNotes" formatted="false">메모</string>
     <string name="onboarding_sceneMore" formatted="false">더 보기</string>
-    <string name="onboarding_sceneLisbon" formatted="false">리스본</string>
-    <string name="onboarding_sceneSpaceMeta" formatted="false">저장 12개 · 장소 9곳</string>
     <string name="onboarding_scenePlaceTag" formatted="false">장소</string>
-    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
-    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
-    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
     <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
     <string name="onboarding_sceneFiled" formatted="false">리스본에 정리됨</string>
     <string name="onboarding_sceneDayTitle" formatted="false">1일차 · 알파마와 강변</string>
@@ -1034,11 +1030,6 @@
     <string name="onboarding_sceneLunch" formatted="false">점심</string>
     <string name="onboarding_sceneAfternoon" formatted="false">오후</string>
     <string name="onboarding_sceneEvening" formatted="false">저녁</string>
-    <string name="signInScene_fromReels" formatted="false">저장한 릴스 3개로</string>
-    <string name="signInScene_dateTitle" formatted="false">데이트 · 알파마</string>
-    <string name="signInScene_sunset" formatted="false">노을</string>
-    <string name="signInScene_dinner" formatted="false">저녁</string>
-    <string name="signInScene_dessert" formatted="false">디저트</string>
     <string name="opener_getStarted" formatted="false">시작하기</string>
     <string name="map_kindFood" formatted="false">맛집</string>
     <string name="map_kindCoffee" formatted="false">카페</string>
@@ -1776,7 +1767,7 @@
     <string name="datePlan_reverse" formatted="false">순서 바꾸기</string>
     <string name="datePlan_unlockFirst" formatted="false">첫 장소 고정 해제</string>
     <string name="datePlan_fromList" formatted="false">목록에서</string>
-    <string name="datePlan_previewInvite" formatted="false">초대 미리 보기</string>
+    <string name="datePlan_inviteDate" formatted="false">데이트에 초대하기</string>
     <string name="datePlan_inviteTitle" formatted="false">초대 메시지</string>
     <string name="datePlan_invite" formatted="false">%{city}에서 데이트할래?\n%{when}\n\n%{stops}</string>
     <string name="datePlan_edit" formatted="false">계획 수정</string>

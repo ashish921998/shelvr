@@ -1,0 +1,312 @@
+# Places execution tracker
+
+This tracks the phases of the [global places design](../architecture/place-catalog.md): what is
+merged, what is deployed, and which production steps are still to run. The design is the source of
+truth for what each phase does; this page records only where each one stands.
+
+## Phase 1: architecture, migration audit and preview
+
+- **PR:** #1249, merged 21 December 2026 as `9f5307685444cc8c07496ed39d4e282e84ce6b38`.
+- **Deployed:** yes. The Deploy workflow for that commit succeeded at 02:48 UTC.
+- **Production preview:** the Phase 2B brief reports it ran (449 historical saves, 591 candidate
+  Apple ids). This tracker did not re-check it.
+
+## Phase 2A: optional place fields, staged indexes and city identities
+
+- **PR:** #1256, merged 21 December 2026 as `b37e038cceaa0c8acb0193ea8313cfa7ba0c4b21`.
+- **Deployed:** yes. The Deploy workflow for that commit succeeded at 05:43 UTC, and its log shows
+  the six staged indexes added: `places.by_brand_key`, `by_city_id_and_picked_at`,
+  `by_city_id_and_type`, `by_merged_into`, `by_slug` and `search_folded_name_by_city`.
+- **Staged index backfill:** verified 21 December 2026 on production `amiable-setter-120`
+  (`GET /api/get_indexes`). Each `places` index below has `backfill.state` `done` and is still
+  staged. `cities.by_slug` is a separate index and is already enabled.
+
+  | Index                               | Backfill | Staged |
+  | ----------------------------------- | -------- | ------ |
+  | `places.by_slug`                    | done     | yes    |
+  | `places.by_city_id_and_type`        | done     | yes    |
+  | `places.by_city_id_and_picked_at`   | done     | yes    |
+  | `places.by_brand_key`               | done     | yes    |
+  | `places.by_merged_into`             | done     | yes    |
+  | `places.search_folded_name_by_city` | done     | yes    |
+
+## Phase 2B: provider references, match reviews and the catalog backfill
+
+- **PR:** #1257, merged 21 December 2026 at 12:28 UTC as
+  `1cdfe93644c87c24679f341b61b8e4834d42ed9f`. That commit was the tip of `main` when this
+  record was written.
+- **CI:** the push to `main` passed,
+  [CI run 50800668591](https://github.com/ashish921998/shelvr/actions/runs/50800668591).
+- **Deployed:** yes. [Deploy run 50801307139](https://github.com/ashish921998/shelvr/actions/runs/50801307139)
+  succeeded, and the Deploy Convex production job checked out that commit. The selected
+  production deployment is `amiable-setter-120` (`https://amiable-setter-120.convex.cloud`).
+  `placeRefs:dryRun`, `placeRefs:audit`, `placeRefs:backfillPage` and `saveVenuePreview:preview`
+  are present there.
+- **Built:** `placeProviderRefs`, `placeMatchReviews`, `setProviderRef` as the only writer of refs
+  and mirrors, every catalog writer moved onto it, `reconcileVerifiedPair` merging instead of
+  deleting, and `placeRefs:dryRun`, `placeRefs:backfillPage` and `placeRefs:audit`. See "PR 2 as
+  built" in the design.
+- **Production dry run, before any write.** `scanComplete: true`, one page. 4 catalog venues, all
+  4 holding a provider id. The audit splits those ids: 4 Apple, 0 Overture. Writes the backfill
+  would make: 4 active refs, 0 retired refs, 0 new reviews. Already present: 0 refs, 0 reviews.
+  `brokenOwners` 0, `invalidIds` 0, `conflicts` 0, `laterHolders` 0.
+- **Audit before.** `scanComplete: true`, `readiness.ready: false`. The only blocker was
+  `places.uniqueIdsWithoutRef` = 4. Places 4, Apple ids 4, Overture ids 0, refs 0, open reviews 0.
+  Every other place, ref, and review counter was 0.
+- **Save preview before.** Read-only `saveVenuePreview:preview`, `scanComplete: true`,
+  `readiness.ready: true`, blocking empty. 451 saves (449 ready, 2 failed, 0 processing), 1,520
+  place occurrences, 1,189 pins, 644 distinct provider ids, 893 candidates, 0 catalog matches.
+  Projection rows 449, with 0 orphans, 0 stale, 0 duplicates, 0 missing and 0 owner mismatches.
+  0 unrepresented sources and 0 sources claimed twice. Investigate, not blocking:
+  `saves.excluded_address` 39 and `saves.unpairedNamesWithPin` 10. The Phase 1 note of 449 saves
+  and 1,519 occurrences predates this preview.
+- **Catalog backfill.** `placeRefs:backfillPage` from `{"cursor":null}` on 21 December 2026.
+  One page examined 4 venues and logged `place_refs_backfilled` with `done: true` and
+  `paused: false`. Created 4 active refs, 0 retired refs, and 0 reviews. No continuation was
+  scheduled.
+- **Audit after.** `scanComplete: true`, `readiness.ready: true`, blocking and investigate empty.
+  `uniqueIdsWithoutRef` 0. Apple ids 4, Overture ids 0. Refs 4, all active. Every other counter
+  was 0.
+- **Idempotency.** A second `placeRefs:dryRun` counted 4 existing refs and 0 writes.
+  `scanComplete: true`. The backfill was not run again.
+- **Save preview after.** Same aggregates as the preview before, including 0 catalog matches.
+  Matching still reads `places.by_apple_id`. No save provider id is one of the four catalog ids.
+- **Production readiness:** the catalog-only backfill is complete on production. It did not
+  migrate saves, write `savePlaces` or `savePlaceLinks`, or change venue facts.
+
+## Outstanding risks
+
+- The live catalog is four public venues. The backfill created only active Apple refs. It did not
+  exercise a retired ref, a shared id or a conflict review.
+- No venue has an Overture id.
+- `saves.excluded_address` 39 and `saves.unpairedNamesWithPin` 10 were unchanged by the backfill.
+- Phase 2C is deployed. The six indexes are enabled. See the verification under Phase 2C.
+
+## Phase 2C: enable the staged indexes and move catalog search
+
+- **PR:** #1262, merged 21 December 2026 as `f452106ad6e5f4b55244c4e0a8d15188fe0427a7`.
+- **CI:** the push to `main` passed,
+  [CI run 50862958375](https://github.com/ashish921998/shelvr/actions/runs/50862958375).
+- **Deployed:** yes. [Deploy run 50863603697](https://github.com/ashish921998/shelvr/actions/runs/50863603697)
+  succeeded. The Convex production job checked out that commit and deployed to
+  `amiable-setter-120` (`https://amiable-setter-120.convex.cloud`). The deploy log lists the six
+  `places` indexes under "These indexes are now enabled".
+- **What it changes.** Removes `staged: true` from the six `places` indexes listed under Phase 2A,
+  keeping each name and field list. `searchCatalog` reads `search_folded_name_by_city` with the
+  same `status` filter it used on `search_folded_name`, and still does not pass `cityId`.
+  `search_name` still supplies rows that have no `searchName`.
+- **What it leaves.** `search_name`, `search_folded_name`, the geographic indexes, the provider
+  identifier indexes, and `cities.by_slug`. No client change. `searchCatalog`'s arguments and
+  returns stay the same, so installed iOS, Android and Expo builds keep calling it.
+- **Why one deploy.** Convex 1.48.0 enables a staged index by dropping `staged` from an unchanged
+  definition. The deploy reports that as `enabled_indexes`, which is the existing backfilled index
+  becoming readable, not a new index. Functions in that deploy are registered only after the
+  indexes in it are ready. Production's backfill is already `done`, so this deploy does not wait
+  on a rebuild. `search_folded_name` stays in the schema as the rollback reader.
+
+### Readiness checked before this change
+
+Checked 21 December 2026 with read-only calls. No production mutation ran.
+
+- Production is `amiable-setter-120` (`https://amiable-setter-120.convex.cloud`), project `shelvr`.
+  `placeRefs:audit` returned `scanComplete: true`, `readiness.ready: true`, blocking and
+  investigate empty, 4 places, 4 active refs, 0 open reviews.
+- `placeRefs:dryRun` returned `scanComplete: true`, 4 existing refs and 0 writes.
+- `GET /api/get_indexes` on that deployment: each of the six `places` indexes has
+  `backfill.state` `done` and `staged: true`. `cities.by_slug` is a different index, backfill
+  `done`, `staged: false`.
+- The default dev deployment `amicable-antelope-639` has the same six indexes backfilled and
+  staged. The project deployments list had no preview deployment. `deploy.yml` publishes this
+  schema only to production, from `main`.
+
+`convex-test` builds indexes from the schema directly. Its passing queries show the enabled
+definitions are usable. They are not evidence that production has finished backfill; the
+`get_indexes` read above is.
+
+### Compatibility
+
+- Live and catalog venues stay searchable. Hidden and merged-away venues stay out of
+  `searchCatalog`.
+- A missing `cityId` does not drop a venue. The public search never filters on it.
+- Ranking, exact and prefix matching, accent and case folding, punctuation, the 16-term index
+  query, the 160-character cap, the 80-candidate reads and the 20-result cap stay as they are.
+- The cutover is four search reads, the same number as before: two statuses on
+  `search_folded_name_by_city`, and two on `search_name`.
+
+### Rollback
+
+Point `searchCatalog` back at `search_folded_name` and deploy that reader. Leave the six indexes
+enabled and do not delete them or the rows they cover. `search_folded_name` is unchanged, so the
+old reader works as soon as that deploy is live. Putting `staged: true` back is not the rollback:
+it would make the index unreadable again, and it is unnecessary if the reader has moved off it.
+
+### Verified after the deploy
+
+Checked 21 December 2026 with read-only calls. No production mutation ran.
+
+1. Main CI for `f452106ad` passed.
+2. Deploy run 50863603697 checked out that commit onto `amiable-setter-120` and reported the six
+   indexes enabled.
+3. `GET /api/get_indexes`: `by_slug`, `by_city_id_and_type`, `by_city_id_and_picked_at`,
+   `by_brand_key`, `by_merged_into` and `search_folded_name_by_city` are `staged: false` and
+   `backfill.state` `done`. None of the six remains staged.
+4. `places:searchCatalog` on production, as a signed-in account, returned Memmo Alfama, Verride
+   Palácio Santa Catarina, Hotel Mundial and Quiosque das Portas do Sol. The deployed function
+   reads `search_folded_name_by_city`. None of the four rows has a `cityId`.
+5. `places:inArea` for the Lisbon box returned those four live venues and `complete: true`.
+   Production has no `catalog`, `hidden` or merged row, so there was nothing further to exclude.
+6. `placeRefs:audit` returned `scanComplete: true`, `readiness.ready: true`, blocking and
+   investigate empty, 4 places, 4 active Apple refs, 0 Overture refs, 0 open reviews.
+7. `placeRefs:dryRun` returned `scanComplete: true`, 4 existing refs, and 0 active, retired or
+   review writes. `placeRefs:backfillPage` was not run.
+8. `saveVenuePreview:preview` returned `scanComplete: true`, `readiness.ready: true`. Saves 471
+   (was 451), place occurrences 1,543 (was 1,520), catalog matches 0. `excluded_address` 40
+   (was 39) and `unpairedNamesWithPin` 10. The extra saves and one excluded address are new
+   activity since the Phase 2B preview. Projection rows 469, with 0 orphans, 0 stale, 0 duplicates
+   and 0 owner mismatches.
+
+## Phase 3A: provenance, locks, conflicts, refresh and expiration
+
+- **PR:** #1263, merged 22 December 2026 at 06:29 UTC as
+  `7555924cb4f34d1e867c3a5fcc880a102309b8aa`.
+- **CI:** the push to `main` passed,
+  [CI run 50990662364](https://github.com/ashish921998/shelvr/actions/runs/50990662364).
+- **Deployed:** yes. [Deploy run 50991323682](https://github.com/ashish921998/shelvr/actions/runs/50991323682)
+  succeeded at `3acf3e77432500d713101eba010bc177b323aa26`, which contains that merge.
+- **Verified on production:** no. The deploy succeeded, but nobody has read the new tables or called
+  the new functions there. No production writer of provenance has run since, as far as this tracker knows.
+- **What it adds.** `placeFieldSources`, one row per venue and field group. `model/fieldProvenance.ts`
+  decides an update. `model/fieldProvenanceWrite.ts` applies the decision, records a
+  `value_conflict`, leases a due refresh and expires a due group. `placeProvenance:propose`,
+  `leaseDue` and `expireDue` are internal. No cron is registered.
+- **Source rank.** Editor, then official, then Overture and Foursquare together, then community,
+  then an AI draft. Apple is refused as a durable source. A retired provider ref is refused.
+  An editor write locks the group. Only a later editor write can change it, and the lock stays.
+  The same source may refresh when `observedAt` is greater than or equal to the stored one. An
+  older observation is refused. A different source of the same rank that disagrees opens one
+  `value_conflict` and does not change the venue. A later disagreement from the
+  same source updates that open conflict in place. It keeps the proposal's deadline unless it brings
+  a new one, and its source URL replaces or clears the old one. An older
+  one is refused. While it is open, an editor or a source that outranks the stored one may set the
+  value, which resolves the conflict. Every other automated write to the group is refused, a refresh
+  by the stored source included. If that refresh repeats a stored value, its time and any earlier
+  deadline are still recorded, so the value does not outlive the deadline its source sent.
+  An update that supplies nothing never replaces a stored summary or takes the group. An automated
+  source that outranks the stored one must supply every filled field of the group, or it is
+  refused. An editor may change one field. A deadline covers only the values it
+  came with, listed in `expiringKeys`. A later partial write keeps the deadline on the values it did
+  not replace, and a value written without a deadline by an editor does not get one. When two
+  deadlines meet in one group, the earlier one covers both.
+  An AI draft is stored on the provenance row and does not change `places`.
+- **Input limits.** `proposeGroups` checks the whole request before it writes. A point must pass
+  `validPoint`; when only `lat` or `lng` is sent, the stored other half completes it. A string is at
+  most 200 characters, a list 50 entries, and a request 50 groups. A longer `summary` or `draft` is
+  clipped. Times must be finite and not negative.
+- **Field groups.** `identity` (name, aliases, brand), `point` (lat, lng), `address` (city,
+  cityId, street, neighbourhood, region, country, postal code, timezone), `type`, `operatingStatus`,
+  `price` (`priceLevel`), `attributes` (`features`). `hours`, `contact`, `booking` and `text:<locale>`
+  record provenance and a public summary only. `placeDetails` and `placeTexts` are not created.
+- **Legacy rows.** A populated group with no provenance row is not given a guessed source. An
+  automated observation may claim it, and fill its empty keys, only when it supplies the stored
+  value of every populated key. Otherwise it is refused, because the row would let that source
+  replace or expire values it never supplied.
+- **Writers.** New catalog rows record Overture provenance for the groups they set, so a later
+  Overture refresh can update those groups. `places.store`, `addByName` and
+  `placesImport.importGoogleMapsList` still create a live row from Apple, and a later Apple
+  observation cannot replace a stored group. Promoting a catalog row to live no longer copies
+  Apple's name, city, point or category over the catalog facts. A repeated catalog import writes
+  only the groups whose values changed (Phase 3B.1 replaced this rule with the release date). `places.curate` is an editor write and
+  locks the groups it sets.
+- **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
+  `sourceUrl`, `currentValue`, `proposedValue`, `proposedObservedAt` and `proposedExpiresAt`, and `by_place_and_field_and_status`. Existing
+  provider reviews are unchanged. An editor write, or one by a source that outranks
+  the stored one, resolves open value conflicts for that group. A resolved conflict keeps its sources
+  and times and drops both values, because either may be licensed. However it closes, the proposing source and
+  its `observedAt` go to `placeFieldExpirations` first, so the same proposal sent again is refused and
+  a newer one is accepted.
+- **Refresh.** `leaseDue` reads `by_refresh_at` up to 50 due rows and leases exactly those rows
+  for 10 minutes by moving `refreshAt`. A venue with more due groups gets the rest in a later call. A second worker does not see them until the
+  lease ends. The completion path is `propose`, which checks rank and locks again.
+- **Expiration.** `expireDue` reads `by_expires_at` one page at a time. It clears the fields
+  in `expiringKeys`, resolves the group's open value conflicts. It also resolves
+  a conflict whose proposed value has passed `proposedExpiresAt`, up to one page a call, and reports
+  `done` only when none is left. The
+  provenance row stays while the group still holds a value or is locked, so a kept `city` keeps its
+  source. Otherwise the row is deleted. `placeFieldExpirations` then keeps the venue, group, source
+  and `observedAt` of what expired, and no value. An observation from that source at or before that
+  time is refused, so a delayed or repeated refresh cannot bring the value back. A newer one is
+  accepted, and other sources are not held back. A value that another source replaces is recorded
+  the same way. It does not clear `name`, `city`, `lat`,
+  `lng` or `cityId`. `identity` and `point` cannot store `expiresAt`. A row that already has one
+  has the deadline cleared and the venue left as it is, so those rows do not sit at the front of
+  the due index. A lock does not keep a licensed field past `expiresAt`. Point expiration stays
+  disabled until Phase 3D.
+- **Not in this pull request.** Overture or Foursquare import, website fetches, AI calls, a
+  production schedule, an admin screen, `placeDetails`, `placeTexts`, save links, and any public
+  API change.
+
+### Deployment
+
+Deploy the backend before any client that assumes provenance exists. Nothing in the installed apps
+calls the new functions. Rollback: stop calling `leaseDue` (it is not scheduled).
+Keep calling `expireDue` until it reports `done` and no row has an `expiresAt` or `proposedExpiresAt`, or clear those fields
+by hand: once it stops, a licensed value past its `expiresAt` stays on `places`. Nothing in this
+phase sets `expiresAt` in production, so today there is nothing to clear.
+Leave `placeFieldSources`, `placeFieldExpirations` and the new optional review fields in place. Do
+not delete either table while rows exist. To stop the new decisions, point catalog refresh back at its
+direct patch in a later contract; do not do that in the same deploy that adds the table.
+First drain every `expiresAt` row, because a direct patch does not update the row and a deadline
+left behind would clear the new value. Keep `places.curate` on `proposeGroups` throughout. A direct
+edit records no lock, so a later Overture update could overwrite it once decisions resume.
+
+## Phase 3B: ingestion, matching and the first pilot
+
+Three pull requests, each reviewed and merged before the next starts. All three call `propose` instead
+of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
+provider decision in the architecture is settled.
+
+| Step | Scope                                                                                                          | State                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Implemented and tested in its pull request. Not deployed |
+| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Not started                                              |
+| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Not started                                              |
+
+### Phase 3B.1
+
+- **Built.** See "Phase 3B.1 as built" in the design. The new modules are `model/openRelease.ts`,
+  `model/placeVocab.ts`, `model/openPlaces.ts`, `model/previewCounts.ts`, `model/importPreview.ts`,
+  `model/catalogRelease.ts`, `model/placeReleaseBackfill.ts`, `placeImportPreview.ts` and `tools/place-import.mjs`. One optional field,
+  `placeProviderRefs.newestRelease`. No cron, public function or client change.
+- **Phase 3A limitations.**
+
+  | Limitation                                                       | Result                                                                 |
+  | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+  | An observation that had already expired was accepted             | Fixed: refused by the server's clock                                   |
+  | A refused licensed observation could return without its deadline | Fixed: its source and time are remembered                              |
+  | A merge lost the losing venue's expiration history               | Fixed: copied to the surviving venue                                   |
+  | Several deadlines in one group use the earliest                  | Reviewed and kept. It can clear a value early and never keeps one late |
+  | A replayed old dataset could overwrite newer facts               | Fixed: an import is dated by its release                               |
+  | A replayed old dataset could attach an id or merge two venues    | Fixed: an older release cannot change a venue we hold                  |
+  | Phase 3A rows are dated by the import run, not the release       | Fixed: `placeProvenance:backfillReleases` converts them once           |
+  | The caller asserted that its provider ref was active             | Fixed: checked against the database in the same transaction            |
+
+- **Tested.** Regression tests for each row above in `placeProvenance.safety.test.ts` and
+  `catalogRelease.test.ts`. A property test in `catalogRelease.property.test.ts` sends older, identical
+  and newer releases with different Overture and Apple ids. Property tests
+  that a preview predicts the write and that release order does not matter, in
+  `placeImportPreview.property.test.ts`. An isolated local backend previewed 6,048 real Lisbon records
+  from 61 batches, and a repeated and an older `storeCatalog` batch of 100 left every row the same.
+- **Not verified.** The Foursquare adapter has only synthetic rows, because its download needs an
+  account. Nothing ran on the shared development deployment or on production.
+- **Deploy and rollback.** The only changed entry points are internal: `places:storeCatalog` now needs
+  `release`, and `placeProvenance:propose` takes `ref` instead of `authority`. No schedule calls them.
+  Once an import has run on a deployment, a revert must keep `placeProviderRefs.newestRelease` declared
+  as optional, because stored rows carry it. Before the first
+  import with a `release` on a deployment that ran a Phase 3A import, follow the Release time backfill
+  runbook in the design. Then import the newest release first, because the order inside 60 days of the
+  old times is unknown. The backfill has not run on any deployment.
+- **What Phase 3B.2 needs.** The importer must get its target from `releaseTarget`, which refuses an
+  older release, and pass `release` when it attaches the provider ref, as `storeCatalog` does. It must
+  attach the ref before it proposes dated fields. The matcher must supply `ambiguousMatches`,
+  `incompleteCandidates` and `unknownCities`, and must treat records that share a source record (115 in
+  the sample) as possible duplicates and never as an automatic merge.

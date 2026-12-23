@@ -21,6 +21,7 @@ public struct SharedListDetail: Decodable {
     public let firstName: String?
     public let isYou, isOwner: Bool
     public var id: String { userId }
+    public func name(copy: Copy) -> String { isYou ? copy("sharedLists.you") : firstName ?? copy("sharedLists.someone") }
   }
 
   public struct Place: Decodable, Identifiable {

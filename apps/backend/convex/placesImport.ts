@@ -51,10 +51,12 @@ export const importGoogleMapsList = internalAction({
         ...(at.category ? { category: at.category } : {}),
       });
     }
-    const stored: { added: number; existing: number } = await ctx.runMutation(
-      internal.places.store,
-      { city, places: found, source: args.url },
-    );
+    const stored: { added: number; existing: number; conflicts: number } =
+      await ctx.runMutation(internal.places.store, {
+        city,
+        places: found,
+        source: args.url,
+      });
     logEvent("info", "places_imported", { ...stored, missed: missed.length });
     return { ...stored, missed };
   },

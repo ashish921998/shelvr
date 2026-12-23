@@ -132,6 +132,8 @@ android {
     }
 
     sourceSets["main"].assets.srcDir("../../ios/Shelvr/CityPictures")
+    sourceSets["main"].assets.srcDir("../../ios/Shelvr/LaunchPictures")
+    sourceSets["main"].assets.srcDir("../../ios/Shelvr/Fonts")
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"

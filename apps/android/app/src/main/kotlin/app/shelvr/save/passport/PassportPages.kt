@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -170,8 +171,9 @@ private fun PassportCardArt(section: PassportSection) {
     ) {
         Text(stringResource(R.string.passport_cardKicker).uppercase(), color = Color.Black, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         Text(section.city ?: stringResource(R.string.passport_elsewhere), color = Color.Black, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        val locale = LocalConfiguration.current.locales[0]
         section.monthMillis?.let {
-            val month = java.text.SimpleDateFormat("LLLL yyyy", java.util.Locale.getDefault()).format(java.util.Date(it))
+            val month = java.text.SimpleDateFormat("LLLL yyyy", locale).format(java.util.Date(it))
             Text(month, color = Color.Black, style = MaterialTheme.typography.bodyMedium)
         }
         HorizontalDivider(color = Color.Black.copy(alpha = 0.2f))
@@ -467,6 +469,8 @@ fun FriendPassportScreen(token: String, compareInitially: Boolean, back: () -> U
     val both = stringResource(R.string.passportShare_both)
     val onlyYou = stringResource(R.string.passportShare_onlyYou)
     val onlyThemNoName = stringResource(R.string.passportShare_onlyThemNoName)
+    val elsewhere = stringResource(R.string.passport_elsewhere)
+    val fromFriendNoName = stringResource(R.string.passportShare_fromFriendNoName)
     val saveLabel = stringResource(R.string.common_save)
     val placesLabel = stringResource(R.string.passport_places)
     CityScaffold(title, back) { padding ->
@@ -494,7 +498,7 @@ fun FriendPassportScreen(token: String, compareInitially: Boolean, back: () -> U
                     }
                     if (!compare) {
                         row.byCity.forEachIndexed { index, group ->
-                            item(key = "group-$index") { Heading(group.city ?: context.getString(R.string.passport_elsewhere)) }
+                            item(key = "group-$index") { Heading(group.city ?: elsewhere) }
                             items(group.names.size, key = { "name-$index-$it" }) { Text(group.names[it], Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) }
                         }
                     } else {
@@ -514,7 +518,7 @@ fun FriendPassportScreen(token: String, compareInitially: Boolean, back: () -> U
                                         item(key = "save") {
                                             PrimaryButton("$saveLabel (${result.toSave})", enabled = !busy, modifier = Modifier.padding(16.dp).testTag("friend_save"), onClick = {
                                                 val note = result.ownerName?.let { context.copy(R.string.passportShare_fromFriend, "name" to it) }
-                                                    ?: context.getString(R.string.passportShare_fromFriendNoName)
+                                                    ?: fromFriendNoName
                                                 gate.run({
                                                     val outcome = backend.mutate<SavedFriendPlaces?>(PassportCalls.saveFriendPlaces(token, note))
                                                     if (outcome == null) inactive = true else saved = (saved ?: 0) + outcome.saved

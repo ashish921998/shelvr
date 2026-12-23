@@ -93,6 +93,22 @@ extension CityDate {
     return reversed ? pair.reversed() : pair
   }
 
+  public static func empty(city: String, kind: String) -> CityDate {
+    CityDate(status: "no_anchor", city: city, kind: kind, stops: [], evenings: [])
+  }
+
+  public func holding(_ plan: SavedDatePlan) -> CityDate? {
+    let kind = plan.kind ?? kind
+    let options = kind == self.kind ? stops : []
+    let pair = zip(plan.stops, plan.evening).map { saved, stop in
+      options.first { $0.slot == stop.slot && saved.matches($0) } ?? stop
+    }
+    guard pair.count == 2, let first = pair.firstIndex(where: { $0.slot == "first" }),
+      let second = pair.firstIndex(where: { $0.slot == "second" }) else { return nil }
+    let others = options.filter { option in !pair.contains { $0.slot == option.slot && $0.isSameVenue(as: option) } }
+    return CityDate(status: "ready", city: city, kind: kind, stops: pair + others, evenings: [Evening(first: first, second: second)])
+  }
+
   public static func firstSlot(at position: Int, reversed: Bool) -> Bool { (position == 0) != reversed }
 
   public func canReverse(_ evening: Evening) -> Bool {
@@ -127,8 +143,10 @@ extension SavedDatePlan {
     return DateLook.forPlan(kind: kind, second: evening.first { $0.slot == "second" })
   }
 
+  public var startsWithSecond: Bool { evening.first?.slot == "second" }
+
   public var firstSpot: DateStart? {
-    guard let first = stops.first, first.itemId != nil else { return nil }
+    guard let first = stops.first, first.itemId != nil, !startsWithSecond else { return nil }
     return DateStart(name: first.name, lat: first.lat, lng: first.lng, appleId: first.appleId)
   }
 

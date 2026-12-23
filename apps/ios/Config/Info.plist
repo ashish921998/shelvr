@@ -26,6 +26,13 @@
 	<string>Shelvr shows where you are on the map so you can find the places you saved nearby.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Shelvr saves images you share, like your Passport story, to your photos.</string>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Background</string>
+		<key>UIImageName</key>
+		<string>LaunchWordmark</string>
+	</dict>
 	<key>UIAppFonts</key>
 	<array>
 		<string>CrimsonProRoman-Regular.ttf</string>

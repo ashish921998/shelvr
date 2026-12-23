@@ -13,94 +13,53 @@ struct FirstRunPicture: View {
   }
 }
 
-struct BrandLockup: View {
-  let palette: HomeChromePalette
+struct BrandIcon: View {
   @ScaledMetric(relativeTo: .largeTitle) private var icon: CGFloat = 34
 
   var body: some View {
-    HStack(spacing: 9) {
-      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: icon, height: icon)
-        .clipShape(.rect(cornerRadius: icon * 0.22, style: .continuous))
-      Text("shelvr").wordmarkFont(38)
-    }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: icon, height: icon)
+      .clipShape(.rect(cornerRadius: icon * 0.22, style: .continuous))
   }
 }
 
-struct LisbonSignInHero: View {
+struct BrandLockup: View {
   let palette: HomeChromePalette
-  @Environment(\.copy) private var copy
-  @Environment(\.accessibilityReduceMotion) private var reduced
+  nonisolated static let spacing: CGFloat = 9
+
+  static var wordmark: some View {
+    Text("shelvr").wordmarkFont(38)
+  }
+
+  static func row<Label: View>(palette: HomeChromePalette, @ViewBuilder label: () -> Label) -> some View {
+    HStack(spacing: spacing) {
+      BrandIcon()
+      label()
+    }.foregroundStyle(palette.foreground).accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+  }
+
+  var body: some View {
+    Self.row(palette: palette) { Self.wordmark }
+  }
+}
+
+struct SignInLandscape: View {
   @Environment(\.colorScheme) private var scheme
-  @State private var drawn = false
+  @Environment(\.palette) private var palette
 
   var body: some View {
     GeometryReader { bounds in
-      VStack(alignment: .leading, spacing: 5) {
-        Capsule().fill(bezel).frame(width: 64, height: 18)
-          .frame(maxWidth: .infinity).padding(.bottom, 6)
-        Text(copy("onboarding.sceneLisbon")).font(.system(size: 22, weight: .bold))
-        Text(copy("onboarding.sceneSpaceMeta")).font(.caption2).foregroundStyle(palette.muted)
-        route.frame(height: 120)
-        HStack(spacing: 6) {
-          ForEach(["library-city-lisbon", "city-lisbon-food", "library-city-prague"], id: \.self) { photo in
-            FirstRunPicture(name: photo, ext: "jpg").scaledToFill().frame(width: 32, height: 40)
-              .clipShape(.rect(cornerRadius: 6))
-          }
-          Text(copy("signInScene.fromReels")).font(.caption2).foregroundStyle(palette.muted)
+      FirstRunPicture(name: scheme == .dark ? "alpine-night" : "alpine-day", ext: "webp")
+        .scaledToFill()
+        .frame(width: bounds.size.width, height: bounds.size.height, alignment: .center)
+        .clipped()
+        .overlay {
+          LinearGradient(stops: [
+            .init(color: palette.background.opacity(0), location: LaunchTimeline.fadeStart),
+            .init(color: palette.background, location: 1)
+          ], startPoint: .top, endPoint: .bottom)
         }
-        .padding(.vertical, 4)
-        Text(copy("signInScene.dateTitle")).font(.system(size: 15, weight: .bold))
-        ForEach(Array(zip(["signInScene.sunset", "signInScene.dinner", "signInScene.dessert"],
-          ["onboarding.sceneMiradouro", "onboarding.sceneTimeOut", "onboarding.scenePasteis"])), id: \.0) { slot, stop in
-          HStack {
-            Text(copy(slot)).font(.system(size: 11, weight: .bold))
-            Text(copy(stop)).font(.system(size: 12, weight: .regular))
-          }
-        }
-      }
-      .padding(.horizontal, 23).padding(.top, 17)
-      .frame(width: min(236, bounds.size.width * 0.82), height: bounds.size.height + 40, alignment: .top)
-      .background(palette.background, in: .rect(cornerRadius: 46))
-      .overlay { RoundedRectangle(cornerRadius: 46).strokeBorder(bezel, lineWidth: 9) }
-      .overlay { RoundedRectangle(cornerRadius: 46).strokeBorder(palette.border, lineWidth: scheme == .dark ? 1 : 0) }
-      .frame(maxWidth: .infinity)
     }
-    .clipped()
-    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.79),
-      .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
     .accessibilityHidden(true)
-    .onAppear { withAnimation(reduced ? nil : .easeInOut(duration: 1.4)) { drawn = true } }
-  }
-
-  private var bezel: Color { scheme == .dark ? Color(white: 0.055) : palette.foreground }
-
-  private var route: some View {
-    GeometryReader { proxy in
-      let w = proxy.size.width, h = proxy.size.height
-      let pins = [CGPoint(x: 0.24*w, y: 0.32*h), CGPoint(x: 0.62*w, y: 0.22*h), CGPoint(x: 0.70*w, y: 0.68*h)]
-      ZStack {
-        palette.border.opacity(0.6)
-        Canvas { ctx, size in
-          for block in [CGRect(x: 0.06,y: 0.08,width: 0.26,height: 0.18), CGRect(x: 0.4,y: 0.06,width: 0.32,height: 0.14),
-            CGRect(x: 0.08,y: 0.4,width: 0.2,height: 0.24), CGRect(x: 0.5,y: 0.36,width: 0.4,height: 0.18),
-            CGRect(x: 0.32,y: 0.52,width: 0.14,height: 0.16)] {
-            ctx.fill(Path(roundedRect: block.applying(.init(scaleX: size.width, y: size.height)), cornerRadius: 5), with: .color(palette.frame))
-          }
-          var river = Path()
-          river.move(to: CGPoint(x: -8, y: 0.68*h))
-          river.addQuadCurve(to: CGPoint(x: w+8,y: 0.84*h), control: CGPoint(x: 0.5*w,y: h))
-          ctx.stroke(river, with: .color(Color.cyan.opacity(0.24)), lineWidth: 12)
-        }
-        Path { p in
-          p.move(to: pins[0]); p.addQuadCurve(to: pins[1], control: CGPoint(x: w*0.42,y: h*0.09))
-          p.addQuadCurve(to: pins[2], control: CGPoint(x: w*0.79,y: h*0.42))
-        }.trim(from: 0, to: drawn || reduced ? 1 : 0).stroke(palette.primaryText, lineWidth: 2)
-        ForEach(pins.indices, id: \.self) { i in
-          Text(String(i+1)).font(.caption2.bold()).foregroundStyle(Color.black).frame(width: 18,height: 18)
-            .background(Color("AccentColor"), in: Circle()).position(pins[i])
-        }
-      }.clipShape(.rect(cornerRadius: 10))
-    }
   }
 }
 

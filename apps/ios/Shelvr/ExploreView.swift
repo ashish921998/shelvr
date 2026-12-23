@@ -158,8 +158,24 @@ struct ExploreView: View {
           NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
         }
       } else {
-        NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
-          .frame(maxWidth: .infinity)
+        NavigationLink(value: link) {
+          HStack(spacing: ShelvrStyle.Space.row) {
+            Image(systemName: "square.and.arrow.up").font(.title3.weight(.medium))
+              .foregroundStyle(palette.primaryText).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+              Text(copy("howToShare.title")).font(.headline)
+              Text(copy("homePlaces.emptyBody")).font(.subheadline).foregroundStyle(palette.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.muted)
+              .accessibilityHidden(true)
+          }
+          .padding(ShelvrStyle.Space.inset)
+          .pill(palette, radius: ShelvrStyle.Radius.option)
+        }
+        .accessibilityLabel(copy("howToShare.title"))
+        .accessibilityHint(copy("homePlaces.emptyBody"))
+        .padding(.horizontal, ShelvrStyle.Space.screen)
       }
     }
   }

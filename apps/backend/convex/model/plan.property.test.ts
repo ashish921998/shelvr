@@ -2,7 +2,7 @@ import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import type { Id } from "../_generated/dataModel";
-import { sanitizePlan, type PlanSource } from "./plan";
+import { sanitizePicks, type PlanSource } from "./plan";
 
 const SEED = 20261011;
 
@@ -28,12 +28,12 @@ const place = fc.record({
   pickedCity: fc.constantFrom(...CITIES),
 });
 
-describe("sanitizePlan area grounding", () => {
+describe("sanitizePicks area grounding", () => {
   it("never keeps a city the save does not name", () => {
     fc.assert(
       fc.property(place, ({ neighbourhood, savedCity, pickedCity }) => {
         const sources = [source(`Balthazar in ${neighbourhood}, ${savedCity}`)];
-        const [pick] = sanitizePlan(
+        const [{ place: pick }] = sanitizePicks(
           [
             {
               saveNumber: 1,
@@ -43,6 +43,8 @@ describe("sanitizePlan area grounding", () => {
             },
           ],
           sources,
+          new Set(),
+          5,
         );
         const expected =
           pickedCity === savedCity

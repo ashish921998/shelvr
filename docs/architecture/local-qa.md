@@ -47,7 +47,7 @@ To build, install and drive the SwiftUI app, follow
 
 ## Signing in and seeding data
 
-- **Sign-in:** the anonymous "Continue without account" button, which only
+- **Sign-in:** the anonymous "Continue without an account" button, which only
   Debug builds of the SwiftUI app show. The dev deployment must set
   `AUTH_ENABLE_ANONYMOUS=true`. `.agents/skills/verify-shelvr` says how to reach
   it from a clean install.

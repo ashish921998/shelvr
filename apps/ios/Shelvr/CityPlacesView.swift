@@ -202,7 +202,7 @@ struct CityPlacesView: View {
   private func placesSection(_ pins: [CityPlace], saves: [LibrarySave], went: Set<CityPlace>) -> some View {
     let shown = showsAll ? pins : Array(pins.prefix(Self.previewCount))
     let columns = typeSize.isAccessibilitySize ? [GridItem(.flexible())]
-      : [GridItem(.flexible(), spacing: ShelvrStyle.Space.row), GridItem(.flexible())]
+      : [GridItem(.flexible(), spacing: ShelvrStyle.Space.row, alignment: .top), GridItem(.flexible(), alignment: .top)]
     return VStack(alignment: .leading, spacing: ShelvrStyle.Space.row) {
       HStack(alignment: .firstTextBaseline) {
         Text(copy("cityMap.placesList")).displayFont(.title3).accessibilityAddTraits(.isHeader)

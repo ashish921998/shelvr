@@ -205,6 +205,8 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
     val backend = rememberCityBackend()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val leaveBody = stringResource(R.string.sharedLists_leaveBody)
+    val leaveLabel = stringResource(R.string.sharedLists_leave)
     val gate = rememberProGate("shared_list")
     var retry by remember { mutableStateOf(0) }
     var chosen by rememberSaveable(id) { mutableStateOf<String?>(null) }
@@ -281,8 +283,8 @@ fun SharedListScreen(id: String, joined: Boolean, open: (String) -> Unit, back: 
                     leave = {
                         removal = Removal(
                             context.copy(R.string.sharedLists_leaveTitle, "name" to row.name),
-                            context.getString(R.string.sharedLists_leaveBody),
-                            context.getString(R.string.sharedLists_leave),
+                            leaveBody,
+                            leaveLabel,
                         ) {
                             backend.perform(SocialCalls.leave(row.id))
                             Analytics.capture("shared_list_left", mapOf("owner" to row.isOwner))
@@ -332,6 +334,9 @@ private fun ListBody(
     val context = LocalContext.current
     val you = stringResource(R.string.sharedLists_you)
     val someone = stringResource(R.string.sharedLists_someone)
+    val removeMemberBody = stringResource(R.string.sharedLists_removeMemberBody)
+    val removeMemberLabel = stringResource(R.string.sharedLists_removeMember)
+    val removeFromList = stringResource(R.string.sharedLists_removeFromList)
     val density = LocalDensity.current
     val viewport = remember { mutableStateOf(Rect.Zero) }
     val headlines = remember { mutableMapOf<String, Rect>() }
@@ -368,8 +373,8 @@ private fun ListBody(
                             remove(
                                 Removal(
                                     context.copy(R.string.sharedLists_removeMemberTitle, "name" to name),
-                                    context.getString(R.string.sharedLists_removeMemberBody),
-                                    context.getString(R.string.sharedLists_removeMember),
+                                    removeMemberBody,
+                                    removeMemberLabel,
                                 ) { cityBackendFor(context).perform(SocialCalls.removeMember(member.userId, row.id)) },
                             )
                         }) { Icon(Icons.Filled.Close, stringResource(R.string.sharedLists_removeMember)) }
@@ -442,7 +447,7 @@ private fun ListBody(
                 },
             ) {
                 remove(
-                    Removal(place.name, context.getString(R.string.sharedLists_removeFromList), context.getString(R.string.sharedLists_removeFromList)) {
+                    Removal(place.name, removeFromList, removeFromList) {
                         cityBackendFor(context).perform(SocialCalls.removePlace(place.id))
                     },
                 )

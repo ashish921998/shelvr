@@ -189,8 +189,6 @@ struct CalendarView: View {
     let subtitle = agenda.trips.first.map { tripDay in
       copy("tripPlanner.dayWithDate", ["day": tripDay.day.formatted(), "date": tripDay.trip.title])
     } ?? place
-    let layout = type.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 10))
     let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
     return VStack(alignment: .leading, spacing: 0) {
       HStack {
@@ -201,25 +199,9 @@ struct CalendarView: View {
           .accessibilityHidden(true)
       }
       Spacer(minLength: 20)
-      layout {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(kicker).font(.caption.weight(.bold)).textCase(.uppercase).tracking(0.8).opacity(0.9)
-          Text(format(day, .dateTime.day().month(.wide)))
-            .displayFont(.title)
-            .accessibilityLabel(format(day, .dateTime.weekday(.wide).month(.wide).day()))
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityAdjustableAction { direction in
-              switch direction {
-              case .increment: move(1)
-              case .decrement: move(-1)
-              @unknown default: break
-              }
-            }
-          if let subtitle { Text(subtitle).font(.subheadline.weight(.semibold)).opacity(0.9).lineLimit(2) }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .shadow(color: .black.opacity(0.35), radius: 3)
-        if day >= today { planButton }
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .bottom, spacing: 10) { dayHeading(kicker: kicker, subtitle: subtitle) }
+        VStack(alignment: .leading, spacing: 12) { dayHeading(kicker: kicker, subtitle: subtitle) }
       }
     }
     .foregroundStyle(.white)
@@ -230,13 +212,35 @@ struct CalendarView: View {
     .overlay { shape.strokeBorder(palette.stroke) }
   }
 
+  @ViewBuilder private func dayHeading(kicker: String, subtitle: String?) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(kicker).font(.caption.weight(.bold)).textCase(.uppercase).tracking(0.8).opacity(0.9)
+      Text(format(day, .dateTime.day().month(.wide)))
+        .displayFont(.title)
+        .accessibilityLabel(format(day, .dateTime.weekday(.wide).month(.wide).day()))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityAdjustableAction { direction in
+          switch direction {
+          case .increment: move(1)
+          case .decrement: move(-1)
+          @unknown default: break
+          }
+        }
+      if let subtitle { Text(subtitle).font(.subheadline.weight(.semibold)).opacity(0.9).lineLimit(2) }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .shadow(color: .black.opacity(0.35), radius: 3)
+    if day >= today { planButton.layoutPriority(1) }
+  }
+
   private var planButton: some View {
     NavigationLink(value: planLink) {
-      Label(copy("calendar.planDateOrTrip"), systemImage: "figure.walk")
+      Label(copy("calendar.planDateOrTrip"), systemImage: "signpost.right.and.left.fill")
         .font(.subheadline.bold()).foregroundStyle(.black)
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, 14).padding(.vertical, 10)
+        .frame(minHeight: ShelvrStyle.hitTarget)
         .background(.white, in: Capsule())
-        .fixedSize()
     }
     .disabled(loaded == nil)
     .accessibilityLabel(Text(copy("calendar.planDateOrTrip")))
