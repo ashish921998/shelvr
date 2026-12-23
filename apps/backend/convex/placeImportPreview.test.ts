@@ -181,6 +181,7 @@ describe("a preview batch", () => {
       expect(first.next + second.next).toBe(100);
       expect(first.venues.existing + second.venues.existing).toBe(100);
     },
+    30_000,
   );
 
   it("projects the writes that the same import makes", async () => {

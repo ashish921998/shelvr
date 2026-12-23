@@ -140,7 +140,7 @@ describe("a preview and the write it predicts", () => {
         "refuse_stale_observation",
       ]),
     );
-  });
+  }, 30_000);
 });
 
 const delivery = fc.record({

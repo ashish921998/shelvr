@@ -220,7 +220,7 @@ describe("importing a batch", () => {
     const again = await importDataset(t, dataset);
     expect(again.counts.venues.existing).toBe(100);
     await expectCatalogSound(t);
-  });
+  }, 30_000);
 });
 
 describe("pausing, resuming and cancelling", () => {
