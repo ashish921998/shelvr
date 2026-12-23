@@ -21,17 +21,17 @@ to recommend places from.** The import did exactly what its preview said, twice,
 interruption. What it produces is a map of venues with a name, a point, an address and a category. It has
 no opening hours, price, photos, atmosphere or measure of quality.
 
-| Question                                     | Answer                                                                                                                                                                                              |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How many useful venues?                      | 3,116 from 10,616 source rows in central Lisbon. @@CITYIMPORTED@@ from 53,157 in the wider box                                                                                                      |
-| Are they classified correctly?               | In a sample of 180: 161 right (89%), 10 doubtful (6%), 9 wrong (5%). Worst: landmarks, parks, activities                                                                                            |
-| Are there duplicates or ambiguous matches?   | Yes, few that we can prove. 28 records went to a person instead of in; 17 of those are duplicates. Among the imported, the clearest cases are landmarks stored up to 5 times in different languages |
-| What do we know about each venue?            | Name, point, category and country: 100%. City 99.5%, address 98%, postcode 97.5%. Cuisine 15.5%, open or closed 0.9%. Hours, price, features, photos: 0%                                            |
-| How many support discovery, dates and trips? | As pins and category lists: all 3,116. As recommendations: none without more data                                                                                                                   |
-| What did it cost?                            | 266 seconds, 164,475 documents read, 18,875 written, 38 MB of local database                                                                                                                        |
-| Is it safe to repeat, stop and refresh?      | Yes. A repeat changed no catalog row. Kill, pause, cancel, changed data and an older real release all behaved                                                                                       |
-| What is missing?                             | Hours, price, quality, photos and features; well-known places the source types oddly or rates low; anything Foursquare alone knows                                                                  |
-| Ready for a controlled production rollout?   | Yes for central Lisbon as unpublished `catalog` rows, after the decisions in [section 18](#18-outstanding-provider-decisions). Not for Discover, date or trip suggestions                           |
+| Question                                     | Answer                                                                                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How many useful venues?                      | 3,116 from 10,616 source rows in central Lisbon. @@CITYIMPORTED@@ from 53,157 in the wider box                                                                                                          |
+| Are they classified correctly?               | In a sample of 180: 161 right (89%), 10 doubtful (6%), 9 wrong (5%). Worst: landmarks, parks, activities                                                                                                |
+| Are there duplicates or ambiguous matches?   | Yes, few that we can prove. 28 records went to a person instead of in; 17 of those are duplicates. Among the imported, the clearest cases are landmarks stored up to 5 times in different languages     |
+| What do we know about each venue?            | Name, point, category and country: 100%. City 99.5%, address 98%, postcode 97.5%. Cuisine 15.5%, open or closed 0.9%. Hours, price, features, photos: 0%                                                |
+| How many support discovery, dates and trips? | As pins and category lists: all 3,116. As recommendations: none without more data                                                                                                                       |
+| What did it cost?                            | 266 seconds, 164,475 documents read, 18,875 written, 38 MB of local database                                                                                                                            |
+| Is it safe to repeat, stop and refresh?      | Yes. A repeat changed no catalog row. Kill, pause, cancel, changed data and an older real release all behaved                                                                                           |
+| What is missing?                             | Hours, price, quality, photos and features; well-known places the source types oddly or rates low; anything Foursquare alone knows                                                                      |
+| Ready for a controlled production rollout?   | Yes for central Lisbon as `catalog` rows, which show in search but not on Discover, after the decisions in [section 18](#18-outstanding-provider-decisions). Not for Discover, date or trip suggestions |
 
 Not measured: the share of people's saved venues that the catalog holds. The design's target is 95%. Measuring
 it needs production saves, which this phase may not read.
@@ -243,7 +243,8 @@ By kind: food 1,269, stay 452, shopping 422, activities 358, drinks 345, coffee 
 | Reviews opened                       |      44 |     44 | Yes   |
 | Invalid, outdated, duplicate records |       0 |      0 | Yes   |
 
-Every counter was equal, for every import in this pilot that ran to the end. `cost.projectedWrites` said 21,884 and Convex counted 18,875
+The same comparison was equal in the repeat import, the older release, the December refresh and the run without
+text searches.@@CITYEQ@@ `cost.projectedWrites` said 21,884 and Convex counted 18,875
 documents written, so that estimate is about 16% high.
 
 ## 7. Database integrity
@@ -322,18 +323,17 @@ The same December dataset was imported a second time into the same database.
 
 Real December data on a separate database, unless noted. The process was killed with `SIGKILL`.
 
-| Test                                       | Result                                                               |
-| ------------------------------------------ | -------------------------------------------------------------------- |
-| Kill after 35 of 107 batches               | Run stays `running` at batch 35 with 1,085 venues. Both audits ready |
-| `resume` with one word changed in the data | Refused: the dataset does not match its checksum                     |
-| `resume` with the November release         | Refused: the import started from a different dataset                 |
-| `start` again with the same data           | Continued the same run to the end: 3,116 venues                      |
-| Compared with the uninterrupted import     | Identical: venues, references, facts, reviews                        |
-
-| `cancel` after 6 batches of a repeat import | Tool exits with 3. Catalog unchanged, no review closed. Resuming it is refused |
-| `pause` after 11 batches of a repeat import | Tool exits with 3. `resume` completed it. Catalog unchanged |
-| Kill during cleanup, then the audits | Run stays `finalizing`. Both audits ready, one open run counted |
-| `cancel`, `pause` or another dataset in that state | All refused |
+| Test                                                | Result                                                                                                                                           |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kill after 35 of 107 batches                        | Run stays `running` at batch 35 with 1,085 venues. Both audits ready                                                                             |
+| `resume` with one word changed in the data          | Refused: the dataset does not match its checksum                                                                                                 |
+| `resume` with the November release                  | Refused: the import started from a different dataset                                                                                             |
+| `start` again with the same data                    | Continued the same run to the end: 3,116 venues                                                                                                  |
+| Compared with the uninterrupted import              | Identical: venues, references, facts, reviews                                                                                                    |
+| `cancel` after 6 batches of a repeat import         | Tool exits with 3. Catalog unchanged, no review closed. Resuming it is refused                                                                   |
+| `pause` after 11 batches of a repeat import         | Tool exits with 3. `resume` completed it. Catalog unchanged                                                                                      |
+| Kill during cleanup, then the audits                | Run stays `finalizing`. Both audits ready, one open run counted                                                                                  |
+| `cancel`, `pause` or another dataset in that state  | All refused                                                                                                                                      |
 | Kill after the first page of old reviews was closed | 2 closed so far. `start` with the same data continued it and closed exactly the 11 whose record had left the source, of 515 open. None were lost |
 
 The cleanup tests used a real strip of the central box in both releases, on a backend with no city
@@ -447,7 +447,7 @@ left them.
 
 | Use                         | Ready? | Why                                                                                        |
 | --------------------------- | ------ | ------------------------------------------------------------------------------------------ |
-| Global venue search         | Partly | Names work. There is no other-language name, so "Saint George Castle" and "Castelo" differ |
+| Global venue search         | Partly | Names work. Languages do not: "Castelo de São Jorge" and "San Jorge Castle" are two venues |
 | City map and category lists | Yes    | Point, category and city on 99.5%                                                          |
 | Discovery                   | No     | Nothing says which of 1,269 restaurants is worth going to, and there is no photo           |
 | Restaurant recommendations  | No     | No quality, price or hours. Cuisine on 15.5%, and 385 say only "restaurant"                |
@@ -486,7 +486,21 @@ Editors do not need to enrich 3,116 venues. A few hundred, chosen by what people
 
 ## 17. Bugs discovered and fixed
 
-@@BUGS@@
+**No importer fault was confirmed, so no code changed and there is no new regression test.** These looked like
+faults and were checked against the code and the data:
+
+| What we saw                                                    | What it was                                                                              |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Facts differed between the killed and the uninterrupted import | Our comparison: the summary text holds the city's row id, which differs in each database |
+| Two venues kept November facts after the December refresh      | They moved more than 300 m, which the design sends to a person                           |
+| Two venues kept a wrong region that December dropped           | The documented rule that a fact a release leaves out stays. Their city was set correctly |
+| A repeat after the refresh would create 2 venues               | Documented: a record can wait for a venue renamed later in the same file                 |
+| `projectedWrites` was 16% above the real count                 | It is documented as an estimate                                                          |
+
+Weaknesses that are not faults, left as they are: the redundant text searches, exact-name matching that does not see
+other languages, the fixed threshold that shuts out Foursquare, and no handling of venues that left the source.
+
+Documentation was corrected: the Phase 3B.2 status, and the open questions this pilot answered.
 
 ## 18. Outstanding provider decisions
 
@@ -500,7 +514,7 @@ Editors do not need to enrich 3,116 venues. A few hundred, chosen by what people
 4. **Vocabulary.** Whether to add a viewpoint type, food and drink shops, concert halls, tours, and lifts and trams as
    landmarks.
 5. **A venue that closed or left the source.** Today it stays, and a `live` venue is never changed by an import. Overture
-   dropped 5.6% of rows in one month, so a yearly policy is needed.
+   dropped 5.6% of rows in one month, so this needs a policy before regular refreshes.
 6. **Apple points.** Unchanged. Nothing here matches or expires them.
 7. **Text searches in the matcher.** See section 13.
 
@@ -514,12 +528,13 @@ Before:
 - Decide 1 and 3 above. If 1 is "keep them out", nothing changes in the code.
 - Take a snapshot export of production. There is no undo command.
 - Seed Lisbon, then preview on production. Production has four live venues, so its preview will differ
-  slightly from this one. Read those differences before starting.
+  from this one: three of them are in this data and should become reviews, because an Apple point is
+  never matched to open data. Read every difference before starting.
 
 During: use the central box, the newest release and one operator. Stop if the preview is not `ready` or a count differs.
 
-After: both audits, one repeat preview that projects no writes, then search for ten known places in the app. Settle
-the 28 identity reviews and merge the duplicated landmarks first.
+After: both audits, one repeat preview that projects no writes, then search for ten known places in the app. Then
+settle the 28 identity reviews and the duplicated landmarks by hand. No screen exists for that yet.
 
 **No-go for now:** more cities or a country; publishing imported venues to Discover; any date or trip suggestion built on
 this data. Those need a review screen, hours and a sign of quality.
