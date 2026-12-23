@@ -535,6 +535,49 @@ describe("the stop hook", { concurrency: 4 }, () => {
       },
     );
 
+  for (const [name, old, onMain, committed] of [
+    ["from outside the apps", "tools/lib/moved.ts", true, false],
+    [
+      "after it was committed on the branch",
+      "apps/web/src/new/moved.ts",
+      false,
+      false,
+    ],
+    [
+      "and committed, both on the branch",
+      "apps/web/src/new/moved.ts",
+      false,
+      true,
+    ],
+  ])
+    hookTest(
+      `a folder this session wrote, then moved ${name}, gets every check`,
+      async (t) => {
+        const { repo, stop, calls, transcript } = setup(t);
+        repo.commit("add", { [old]: "export const m = 1;\n" });
+        if (onMain) repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+        renameSync(
+          dirname(join(repo.dir, old)),
+          join(repo.dir, "apps/web/src/utils"),
+        );
+        if (committed) repo.commit("move");
+        const later = Date.now() / 1000 + 60;
+        const path = transcript([
+          use("Write", { file_path: join(repo.dir, old) }, NOW),
+          use(
+            "Bash",
+            { command: `mv ${dirname(old)} apps/web/src/utils` },
+            later,
+          ),
+          result(later + 1),
+        ]);
+        assert.equal((await stop({ transcript: path })).status, 0);
+        const lines = calls();
+        assert.deepEqual(checksFor(lines), ["eslint", "tsc", "vitest"]);
+        assert.ok(lines.some((line) => line.includes("utils/moved.ts")));
+      },
+    );
+
   hookTest("a folder another session renamed is not checked", async (t) => {
     const { repo, stop, calls, transcript } = setup(t);
     renameSync(

@@ -115,25 +115,27 @@ async function* transcriptLines(transcript) {
 
 function readRenames(path) {
   const fields = readFileSync(path, "utf8").split("\0");
-  const oldPaths = new Map();
+  const renames = [];
   for (let i = 0; i + 2 < fields.length; i += 3)
-    oldPaths.set(fields[i + 2], fields[i + 1]);
-  return oldPaths;
+    renames.push({ from: fields[i + 1], to: fields[i + 2] });
+  return renames;
 }
 
 if (isMainModule(import.meta.url)) {
-  const [transcript, root, projectDir, renames, ...files] =
+  const [transcript, root, projectDir, renamesPath, ...files] =
     process.argv.slice(2);
   const activity = await readActivity(transcriptLines(transcript));
-  const oldPaths = readRenames(renames);
+  const renames = readRenames(renamesPath);
   const moves = activity.runs.filter(({ command }) => /\bmv\b/.test(command));
   const roots = [root, projectDir];
   for (const file of files) {
-    const oldPath = oldPaths.get(file);
     const own =
       changedBySession(activity, file, roots, fileTimes(file)) ||
-      (oldPath &&
-        changedBySession({ ...activity, runs: moves }, oldPath, roots));
+      renames.some(
+        ({ from, to }) =>
+          to === file &&
+          changedBySession({ ...activity, runs: moves }, from, roots),
+      );
     process.stdout.write(`${own ? "own" : "other"}\0${file}\0`);
   }
 }

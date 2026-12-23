@@ -41,8 +41,12 @@ work=$(mktemp -d) || exit 0
 trap 'rm -rf "$work"' EXIT
 
 cp "$(git rev-parse --git-path index)" "$work/index" 2>/dev/null
-GIT_INDEX_FILE="$work/index" git add --all --intent-to-add -- apps 2>/dev/null
-GIT_INDEX_FILE="$work/index" git diff -z -M -l0 --diff-filter=R --name-status "$baseline" -- apps >"$work/renames" 2>/dev/null
+GIT_INDEX_FILE="$work/index" git add --all --intent-to-add 2>/dev/null
+renames=(-z -M -l0 --diff-filter=R --name-status)
+{
+  GIT_INDEX_FILE="$work/index" git diff "${renames[@]}" HEAD
+  git log "${renames[@]}" --format= "$baseline..HEAD"
+} >"$work/renames" 2>/dev/null
 
 others=()
 owner_note="Could not tell which files this session changed, so all of them were checked."
