@@ -2,9 +2,12 @@ import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import type { OpenPlace } from "./model/openPlaces";
+import { covers } from "./model/openDataset";
+import type { OpenPlace, SentPlace } from "./model/openPlaces";
+import { releaseTime } from "./model/openRelease";
 import { cafe, seedLisbon } from "./placeImportPreview.test.helpers";
 import {
+  AREA,
   catalogOf,
   datasetOf,
   type Dataset,
@@ -13,6 +16,7 @@ import {
   finishImport,
   importDataset,
   previewDataset,
+  reviews,
   sendBatch,
   startImport,
   venues,
@@ -294,5 +298,202 @@ describe("an import that is stopped, repeated and raced", () => {
       ),
       { numRuns: 100 },
     );
+  }, 60_000);
+});
+
+const FILLERS = 101;
+const spot = (i: number) => ({ lat: 38.1 + i * 0.1, lng: i % 2 ? -9.2 : -9.8 });
+const WEST_HALF = { ...AREA, east: -9.5 };
+
+const cleanupRun = fc.record({
+  release: fc.integer({ min: 0, max: 2 }),
+  half: fc.boolean(),
+  fates: fc.array(
+    fc.constantFrom(
+      "sent" as const,
+      "rejected" as const,
+      "invalid" as const,
+      "gone" as const,
+      "gone" as const,
+    ),
+    { minLength: 5, maxLength: 5 },
+  ),
+  unidentified: fc.constantFrom<number>(0, 0, 0, 1),
+  size: fc.integer({ min: 1, max: 4 }),
+  stop: fc.constantFrom(
+    "never" as const,
+    "never" as const,
+    "early" as const,
+    "before cleanup" as const,
+    "during cleanup" as const,
+  ),
+});
+type CleanupRun = typeof cleanupRun extends fc.Arbitrary<infer T> ? T : never;
+
+const seededReview = fc.record({
+  release: fc.integer({ min: 0, max: 2 }),
+  provider: fc.constantFrom<OpenProvider>("overture", "overture", "foursquare"),
+});
+
+const OLD_REVIEWS = Array.from({ length: 5 }, () => ({
+  release: 0 as number,
+  provider: "overture" as OpenProvider,
+}));
+const NEWER_HALF: CleanupRun = {
+  release: 2,
+  half: true,
+  fates: ["gone", "gone", "gone", "gone", "gone"],
+  unidentified: 1,
+  size: 1,
+  stop: "never",
+};
+const OLDER_WHOLE = { ...NEWER_HALF, release: 1, half: false, unidentified: 0 };
+
+const timeOf = (release: number) =>
+  releaseTime("overture", DATES.overture[release], Date.now());
+
+const cleanupDataset = ({
+  release,
+  half,
+  fates,
+  unidentified,
+  size,
+}: CleanupRun) => {
+  const coverage = half ? WEST_HALF : AREA;
+  const places = fates.flatMap((fate, i): SentPlace[] => {
+    if (fate === "gone") return [];
+    if (fate === "rejected" || !covers(coverage, spot(i)))
+      return [{ skipped: true, ref: `o${i}` }];
+    const name = fate === "invalid" ? " " : `Venue ${i}`;
+    return [cafe(`o${i}`, { ...spot(i), name })];
+  });
+  return datasetOf(
+    [
+      ...places,
+      half
+        ? cafe("w", { name: "West", lat: 38.05, lng: -9.8 })
+        : cafe("e", { name: "East", lat: 38.05, lng: -9.2 }),
+    ],
+    { release: DATES.overture[release], coverage, unidentified, size },
+  );
+};
+
+async function drive(t: TestBackend, dataset: Dataset, { stop }: CleanupRun) {
+  const { placeImports } = internal;
+  const { runId } = await startImport(t, dataset);
+  const cancel = () => t.mutation(placeImports.cancel, { runId });
+  if (stop === "early" && dataset.batches.length > 1) {
+    await sendBatch(t, runId, dataset, 0);
+    await expect(t.mutation(placeImports.finish, { runId })).rejects.toThrow(
+      "whole dataset",
+    );
+    return await cancel();
+  }
+  for (const batch of dataset.batches.keys())
+    await sendBatch(t, runId, dataset, batch);
+  if (stop === "before cleanup") return await cancel();
+  const first = await t.mutation(placeImports.finish, { runId });
+  if (stop === "during cleanup") {
+    await expect(cancel()).rejects.toThrow("Cannot cancel");
+    const { state } = await t.mutation(placeImports.fail, {
+      runId,
+      batch: dataset.batches.length,
+      record: 0,
+    });
+    expect(state).toBe(first.state);
+  }
+  return await finishImport(t, runId, dataset);
+}
+
+describe("reviews of records that left the source", () => {
+  it("are dismissed only by a whole, newest and finished import that did not name them", async () => {
+    const seen = new Set<string>();
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(seededReview, { minLength: 5, maxLength: 5 }),
+        fc.boolean(),
+        fc.array(cleanupRun, { minLength: 1, maxLength: 4 }),
+        async (seeds, crowded, runs) => {
+          const t = newConvexTest();
+          await seedLisbon(t);
+          await t.run(async (ctx) => {
+            const open = (
+              ref: string,
+              point: { lat: number; lng: number },
+              release: number,
+              proposedSource: OpenProvider,
+            ) =>
+              ctx.db.insert("placeMatchReviews", {
+                ...{ reason: "ambiguous_match", placeIds: [], ref, ...point },
+                ...{ provider: proposedSource, proposedSource },
+                proposedObservedAt: timeOf(release),
+                status: "open",
+                createdAt: 1,
+              });
+            for (let i = 0; crowded && i < FILLERS; i++)
+              await open(`filler ${i}`, spot(0), 0, "overture");
+            for (const [i, { release, provider }] of seeds.entries())
+              await open(`o${i}`, spot(i), release, provider);
+          });
+          const covered: { at: number; area: typeof AREA }[] = [];
+          for (const step of runs) {
+            const dataset = await cleanupDataset(step);
+            const { header } = dataset;
+            const at = timeOf(step.release);
+            const before = await reviews(t);
+            const run = await drive(t, dataset, step);
+            const named = new Set(dataset.batches.flat().map(({ ref }) => ref));
+            const whole =
+              run.state === "completed" &&
+              step.unidentified === 0 &&
+              run.counts.records.invalid === 0 &&
+              run.counts.venues.outdated === 0;
+            const expected = before.filter(
+              (row) =>
+                whole &&
+                row.status === "open" &&
+                row.proposedSource === "overture" &&
+                row.proposedObservedAt! < at &&
+                !named.has(row.ref!) &&
+                covers(header.coverage, row as { lat: number; lng: number }) &&
+                !covered.some(
+                  (newer) =>
+                    newer.at > at &&
+                    covers(newer.area, row as { lat: number; lng: number }),
+                ),
+            );
+            const open = new Set(
+              before
+                .filter(({ status }) => status === "open")
+                .map(({ _id }) => _id),
+            );
+            const dismissed = (await reviews(t)).filter(
+              ({ _id, status }) => open.has(_id) && status === "dismissed",
+            );
+            expect(dismissed.map(({ _id }) => _id)).toEqual(
+              expected.map(({ _id }) => _id),
+            );
+            expect(run.dismissedReviews).toBe(expected.length);
+            if (run.state === "completed")
+              covered.push({ at, area: header.coverage });
+            seen.add(`${run.state} ${expected.length > 100 ? "pages" : ""}`);
+            if (expected.length > 0) seen.add("dismissed");
+          }
+          await expectCatalogSound(t);
+          const audit = await t.action(internal.placeImports.audit, {});
+          expect(audit.readiness.blocking).toEqual([]);
+        },
+      ),
+      {
+        numRuns: 120,
+        examples: [[OLD_REVIEWS, false, [NEWER_HALF, OLDER_WHOLE]]],
+      },
+    );
+    expect([...seen].sort()).toEqual([
+      "cancelled ",
+      "completed ",
+      "completed pages",
+      "dismissed",
+    ]);
   }, 60_000);
 });

@@ -3,7 +3,7 @@ import { internalQuery } from "./_generated/server";
 import { countsValidatorOf } from "./model/countScan";
 import { previewPlaces } from "./model/importPreview";
 import { openProviderValidator } from "./model/openDataset";
-import { MAX_IMPORT_BATCH, openPlaceValidator } from "./model/openPlaces";
+import { MAX_IMPORT_BATCH, sentPlaceValidator } from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
 import { PREVIEW_COUNTERS } from "./model/previewCounts";
 
@@ -19,7 +19,7 @@ export const previewBatch = internalQuery({
   args: {
     provider: openProviderValidator,
     release: v.string(),
-    places: v.array(openPlaceValidator),
+    places: v.array(sentPlaceValidator),
     now: v.number(),
     carried: v.optional(shadowRowsValidator),
   },

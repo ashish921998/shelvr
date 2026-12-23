@@ -155,6 +155,8 @@ test("prepare counts every row once and writes batches of at most 100", async (t
     duplicateIds: 1,
     sharedSourceRecords: 1,
     outsideCoverage: 0,
+    skipped: 3,
+    unidentified: 1,
     coverage: area,
     bounds: area,
     rejected: { unsupported_type: 1, unlicensed: 1, not_a_place: 1 },
@@ -163,8 +165,12 @@ test("prepare counts every row once and writes batches of at most 100", async (t
   const batches = batchesIn(options.output);
   assert.deepEqual(
     batches.map(({ places }) => places.length),
-    [100, 6],
+    [100, 9],
   );
+  const refs = batches.flatMap(({ places }) =>
+    places.filter(({ skipped }) => skipped).map(({ ref }) => ref),
+  );
+  assert.deepEqual(refs, ["id-0", "hospital", "unlicensed"]);
   assert.ok(batches.every(({ release }) => release === RELEASE));
   assert.ok(!JSON.stringify(batches).includes("private"));
 });
@@ -313,7 +319,7 @@ const whole = (request) => {
   return { ...counts, next: places.length, changed: [] };
 };
 
-function fakeServer({ failures = 0, lost = 0, stopAt } = {}) {
+function fakeServer({ failures = 0, lost = 0, stopAt, pages = 1 } = {}) {
   const calls = [];
   let run = {
     runId: "run",
@@ -324,6 +330,8 @@ function fakeServer({ failures = 0, lost = 0, stopAt } = {}) {
   };
   let left = failures;
   let unanswered = lost;
+  let cleaned = 0;
+  let finishFailures = pages > 1 ? 3 : 0;
   const call = async (name, args) => {
     const step = name.split(":")[1];
     calls.push(step);
@@ -342,9 +350,19 @@ function fakeServer({ failures = 0, lost = 0, stopAt } = {}) {
       unanswered--;
       throw new Error("No answer");
     }
-    if (step === "resume") run = { ...run, state: "running" };
-    if (step === "finish") run = { ...run, state: "completed" };
-    if (step === "fail" && args.batch === run.nextBatch)
+    if (step === "resume" && run.state !== "finalizing")
+      run = { ...run, state: "running" };
+    if (step === "finish") {
+      if (cleaned === 1 && finishFailures > 0) {
+        finishFailures--;
+        throw new Error("No answer");
+      }
+      cleaned++;
+      run = { ...run, state: cleaned < pages ? "finalizing" : "completed" };
+    }
+    if (step === "fail" && run.state === "finalizing")
+      run = { ...run, failure: { batch: args.batch } };
+    else if (step === "fail" && args.batch === run.nextBatch)
       run = { ...run, state: "failed", failure: { batch: args.batch } };
     return run;
   };
@@ -360,6 +378,7 @@ test("prepare keeps only the records inside the declared coverage", async (t) =>
   const manifest = await prepare({ ...options, coverage: COVERAGE });
   assert.equal(manifest.kept, 2);
   assert.equal(manifest.outsideCoverage, 1);
+  assert.equal(manifest.skipped, 1);
   assert.deepEqual(manifest.coverage, COVERAGE);
   await assert.rejects(
     prepare({ ...options, output: `${options.output}2`, coverage: {} }),
@@ -413,6 +432,107 @@ test("validate names what is wrong and never prints a record", async (t) => {
     assert.match(problems.join("\n"), problem);
     assert.ok(!problems.join().includes("Private"));
   }
+});
+
+test("no command accepts a dataset that is not whole and valid", async (t) => {
+  const options = { ...workspace(t, many(150)), coverage: COVERAGE };
+  await prepare(options);
+  const batchesFile = join(options.output, "batches.jsonl");
+  const manifestFile = join(options.output, "manifest.json");
+  const good = readFileSync(batchesFile, "utf8");
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  const [first, second] = good.trim().split("\n");
+  const batch = JSON.parse(first);
+  const altered = (change) =>
+    good.replace(first, JSON.stringify({ ...batch, ...change }));
+  await savePreview(options.output, "dev", whole);
+  const cases = {
+    "unreadable source": [good, { rejected: { not_a_place: 1 } }],
+    "uncounted rejection": [good, { rejected: { invalid_point: 1 } }],
+    "hidden unidentified rows": [good, { unidentified: 1, read: 151 }],
+    "no coverage": [good, { coverage: undefined }],
+    "coverage upside down": [
+      good,
+      { coverage: { ...COVERAGE, south: 39, north: 38 } },
+    ],
+    "coverage with text": [good, { coverage: { ...COVERAGE, west: "-10" } }],
+    "unknown release": [good, { release: "latest" }],
+    "future release": [good, { release: "2999-01-01.0" }],
+    "unknown provider": [good, { provider: "other" }],
+    "wrong checksum": [good, { checksum: "0".repeat(64) }],
+    "other record": [good.replace("Cafe", "Other"), {}],
+    "null record": [altered({ places: [null, ...batch.places.slice(1)] }), {}],
+    "record of the wrong shape": [
+      altered({ places: [{ ref: "id-0", name: 1 }, ...batch.places.slice(1)] }),
+      {},
+    ],
+    "swapped batches": [`${second}\n${first}\n`, {}],
+    "missing batch": [`${first}\n`, {}],
+    "cut last batch": [`${first}\n${second.slice(0, 40)}`, {}],
+    "text after the last batch": [`${good}{"places`, {}],
+    "batch after the last one": [`${good}${second}\n`, {}],
+    "empty dataset": ["", { batches: 0, kept: 0, read: 0 }],
+  };
+  for (const [name, [text, change]] of Object.entries(cases)) {
+    writeFileSync(batchesFile, text);
+    writeFileSync(manifestFile, JSON.stringify({ ...manifest, ...change }));
+    const { status, problems } = await validate(options.output);
+    assert.equal(status, "invalid", name);
+    assert.ok(problems.every(Boolean), name);
+    const report = await preview(options.output, whole);
+    assert.equal(report.readiness.ready, false, name);
+    assert.ok(
+      report.readiness.blocking.some((key) => key.startsWith("dataset.")),
+      name,
+    );
+    const server = fakeServer();
+    const refused = /cannot be imported/;
+    await assert.rejects(start(options.output, server), refused, name);
+    await assert.rejects(resume(options.output, "run", server), refused, name);
+    assert.deepEqual(server.calls, [], name);
+  }
+  writeFileSync(batchesFile, good);
+  writeFileSync(manifestFile, JSON.stringify(manifest));
+  assert.equal((await validate(options.output)).status, "valid");
+  assert.equal((await start(options.output, fakeServer())).state, "completed");
+});
+
+test("a source row that cannot be read is a finished scan and not ready", async (t) => {
+  for (const row of ["null", "not json", '{"type":"Feat']) {
+    const options = workspace(t, [feature("a"), row]);
+    await prepare(options);
+    const report = await preview(options.output, whole);
+    assert.equal(report.status, "complete");
+    assert.equal(report.readiness.ready, false);
+    assert.deepEqual(report.readiness.blocking, ["dataset.unreadableSource"]);
+  }
+});
+
+test("rejected rows with an id do not stop an import, and rows without one are reported", async (t) => {
+  const options = workspace(t, [
+    feature("a"),
+    feature("b", { sources: [] }),
+    feature(" "),
+  ]);
+  const manifest = await prepare(options);
+  assert.equal(manifest.skipped, 1);
+  assert.equal(manifest.unidentified, 1);
+  assert.equal((await validate(options.output)).status, "valid");
+  const report = await savePreview(options.output, "dev", whole);
+  assert.equal(report.readiness.ready, true);
+  assert.deepEqual(report.readiness.investigate, ["dataset.unidentified"]);
+  assert.equal((await start(options.output, fakeServer())).state, "completed");
+});
+
+test("the checksum changes when a row could no longer be identified", async (t) => {
+  const checksums = new Set();
+  for (const rows of [
+    [feature("a")],
+    [feature("a"), feature(" ")],
+    [feature("a"), feature("b", { sources: [] })],
+  ])
+    checksums.add((await prepare(workspace(t, rows))).checksum);
+  assert.equal(checksums.size, 3);
 });
 
 test("preview carries what earlier batches changed and asks again for the rest", async (t) => {
@@ -523,6 +643,20 @@ test("start goes on when the server took a batch but every answer was lost", asy
   assert.equal(run.state, "completed");
   assert.equal(run.nextBatch, 3);
   assert.equal(server.calls.filter((call) => call === "fail").length, 1);
+});
+
+test("a cleanup that stops halfway is reported and goes on with resume", async (t) => {
+  const options = workspace(t, many(2));
+  await prepare(options);
+  await savePreview(options.output, "dev", whole);
+  const server = fakeServer({ pages: 3 });
+  const stopped = await start(options.output, server);
+  assert.equal(stopped.state, "finalizing");
+  assert.deepEqual(stopped.failure, { batch: 1 });
+  server.calls.length = 0;
+  const run = await resume(options.output, "run", server);
+  assert.equal(run.state, "completed");
+  assert.deepEqual(server.calls, ["resume", "finish", "finish"]);
 });
 
 test("the local check refuses a deploy key under either name", () => {

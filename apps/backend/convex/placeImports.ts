@@ -28,6 +28,7 @@ import {
   getRun,
   hasLeftSource,
   headerOf,
+  mayDismissReviews,
   moveRun,
   openRun,
   patchRun,
@@ -45,7 +46,11 @@ import {
   openProviderValidator,
   validCoverage,
 } from "./model/openDataset";
-import { MAX_IMPORT_BATCH, openPlaceValidator } from "./model/openPlaces";
+import {
+  isSkipped,
+  MAX_IMPORT_BATCH,
+  sentPlaceValidator,
+} from "./model/openPlaces";
 import { releaseTime } from "./model/openRelease";
 import {
   auditDetails,
@@ -75,16 +80,20 @@ export const start = internalMutation({
     coverage: coverageValidator,
     batches: v.number(),
     records: v.number(),
+    unidentified: v.number(),
     checksum: v.string(),
     first: v.string(),
   },
   returns: progressValidator,
   handler: async (ctx, { checksum, first, ...header }) => {
     const { provider, release, coverage, batches, records } = header;
+    const { unidentified } = header;
     const now = Date.now();
     const observedAt = releaseTime(provider, release, now);
     if (!isCount(batches) || !isCount(records))
       throw new Error("An import needs at least one record");
+    if (unidentified !== 0 && !isCount(unidentified))
+      throw new Error("Invalid number of unidentified rows");
     if (!validCoverage(coverage)) throw new Error("Invalid coverage");
     if ((await datasetChecksum(header, first)) !== checksum)
       throw new Error("The manifest does not match its checksum");
@@ -92,7 +101,9 @@ export const start = internalMutation({
     const open = await openRun(ctx, provider);
     if (open?.checksum === checksum) return progressOf(open);
     if (open)
-      throw new Error(`Import ${open._id} is still ${open.state}; cancel it`);
+      throw new Error(
+        `Import ${open._id} is still ${open.state}; ${open.state === "finalizing" ? "resume" : "resume or cancel"} it`,
+      );
     const runId = await ctx.db.insert("placeImportRuns", {
       ...header,
       observedAt,
@@ -115,7 +126,7 @@ export const importBatch = internalMutation({
   args: {
     ...runArgs,
     batch: v.number(),
-    places: v.array(openPlaceValidator),
+    places: v.array(sentPlaceValidator),
     rest: v.string(),
   },
   returns: progressValidator,
@@ -128,7 +139,9 @@ export const importBatch = internalMutation({
       throw new Error("Import batch has the wrong size");
     if ((await linkDigest(await batchDigest(places), rest)) !== run.nextDigest)
       throw new Error("Batch does not match the dataset of this import");
-    if (!places.every((place) => covers(run.coverage, place)))
+    if (
+      !places.every((place) => isSkipped(place) || covers(run.coverage, place))
+    )
       throw new Error("Batch has a record outside the coverage");
     const counts = zeroDecisions();
     const next = await importPlaces(
@@ -157,23 +170,25 @@ export const finish = internalMutation({
   returns: progressValidator,
   handler: async (ctx, { runId }) => {
     const run = await getRun(ctx, runId);
-    if (run.state !== "running") return progressOf(run);
+    if (run.state !== "running" && run.state !== "finalizing")
+      return progressOf(run);
     if (
       run.nextBatch !== run.batches ||
       run.nextDigest !== (await headerDigest(headerOf(run))) ||
       run.counts.records?.total !== run.records
     )
       throw new Error("The import has not read its whole dataset");
-    const partial =
-      run.counts.records.invalid > 0 || run.counts.venues.outdated > 0;
-    const { dismissed, cursor } = partial
-      ? { dismissed: 0, cursor: undefined }
-      : await dismissReviews(ctx, run);
+    const { dismissed, cursor } = mayDismissReviews(run)
+      ? await dismissReviews(ctx, run)
+      : { dismissed: 0, cursor: undefined };
     const done = cursor === undefined;
     const moved = await patchRun(ctx, run, {
       dismissedReviews: run.dismissedReviews + dismissed,
       reviewCursor: cursor,
-      ...(done ? { state: "completed", finishedAt: Date.now() } : {}),
+      failure: undefined,
+      ...(done
+        ? { state: "completed", finishedAt: Date.now() }
+        : { state: "finalizing" }),
     });
     if (done)
       logEvent("info", "place_import_completed", {
@@ -216,10 +231,16 @@ export const fail = internalMutation({
   handler: async (ctx, { runId, batch, record }) => {
     const run = await getRun(ctx, runId);
     const current = batch === run.nextBatch && record === run.nextRecord;
-    if (run.state !== "running" || !current) return progressOf(run);
+    const finalizing = run.state === "finalizing";
+    if ((run.state !== "running" && !finalizing) || !current)
+      return progressOf(run);
     logEvent("warn", "place_import_failed", { runId, batch });
     const failure = { batch, at: Date.now() };
-    return progressOf(await moveRun(ctx, run, "fail", { failure }));
+    return progressOf(
+      finalizing
+        ? await patchRun(ctx, run, { failure })
+        : await moveRun(ctx, run, "fail", { failure }),
+    );
   },
 });
 
@@ -230,8 +251,11 @@ export const resume = internalMutation({
     const run = await getRun(ctx, runId);
     if (run.checksum !== checksum)
       throw new Error("This import started from a different dataset");
+    const healed = { failure: undefined };
     return progressOf(
-      await moveRun(ctx, run, "resume", { failure: undefined }),
+      run.state === "finalizing"
+        ? await patchRun(ctx, run, healed)
+        : await moveRun(ctx, run, "resume", healed),
     );
   },
 });

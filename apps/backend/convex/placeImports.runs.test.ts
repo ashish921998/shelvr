@@ -13,6 +13,7 @@ import {
   previewDataset,
   named,
   RELEASES,
+  reviews,
   sendBatch,
   startImport,
   venues,
@@ -339,12 +340,12 @@ describe("finishing an import", () => {
       "does not match",
     );
   });
+});
 
-  it("reads open reviews a page at a time", async () => {
-    const t = newConvexTest();
-    await seedLisbon(t);
-    await t.run(async (ctx) => {
-      for (let i = 0; i < 150; i++)
+describe("removing reviews", () => {
+  const goneReviews = (t: TestBackend, count: number) =>
+    t.run(async (ctx) => {
+      for (let i = 0; i < count; i++)
         await ctx.db.insert("placeMatchReviews", {
           reason: "ambiguous_match",
           placeIds: [],
@@ -358,17 +359,151 @@ describe("finishing an import", () => {
           createdAt: i,
         });
     });
-    const dataset = await datasetOf([cafe("a")]);
+
+  const readyToFinish = async (
+    count: number,
+    options?: Parameters<typeof datasetOf>[1],
+  ) => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await goneReviews(t, count);
+    const dataset = await datasetOf([cafe("a")], options);
     const { runId } = await startImport(t, dataset);
     await sendBatch(t, runId, dataset, 0);
+    return { t, runId, dataset };
+  };
+  const openReviews = async (t: TestBackend) =>
+    (await reviews(t)).filter(({ status }) => status === "open").length;
+
+  it("takes as many pages as it needs, and repeating it changes nothing", async () => {
+    const { t, runId } = await readyToFinish(250);
+    for (const [state, dismissedReviews] of [
+      ["finalizing", 100],
+      ["finalizing", 200],
+      ["completed", 250],
+      ["completed", 250],
+    ] as const)
+      expect(await finish(t, runId)).toMatchObject({ state, dismissedReviews });
+    expect(await openReviews(t)).toBe(0);
+    await expectCatalogSound(t);
+  });
+
+  it("never starts in an import that was cancelled, paused or cut short", async () => {
+    const { t, runId, dataset } = await readyToFinish(101);
+    await pause(t, runId);
+    expect(await finish(t, runId)).toMatchObject({ state: "paused" });
+    await resume(t, runId, dataset);
+    await fail(t, runId, 1);
+    expect(await finish(t, runId)).toMatchObject({ state: "failed" });
+    await resume(t, runId, dataset);
+    await cancel(t, runId);
     expect(await finish(t, runId)).toMatchObject({
-      state: "running",
+      state: "cancelled",
+      dismissedReviews: 0,
+    });
+    const next = await startImport(t, await six());
+    await sendBatch(t, next.runId, await six(), 0);
+    await expect(finish(t, next.runId)).rejects.toThrow("whole dataset");
+    await cancel(t, next.runId);
+    expect(await openReviews(t)).toBe(101);
+  });
+
+  it("cannot be cancelled or paused once it began", async () => {
+    const { t, runId } = await readyToFinish(101);
+    expect(await finish(t, runId)).toMatchObject({
+      state: "finalizing",
       dismissedReviews: 100,
+    });
+    await expect(cancel(t, runId)).rejects.toThrow("Cannot cancel");
+    await expect(pause(t, runId)).rejects.toThrow("Cannot pause");
+    const other = await datasetOf([cafe("b")]);
+    await expect(startImport(t, other)).rejects.toThrow("still finalizing");
+    expect((await t.action(placeImports.audit, {})).readiness).toMatchObject({
+      ready: true,
     });
     expect(await finish(t, runId)).toMatchObject({
       state: "completed",
+      dismissedReviews: 101,
+    });
+  });
+
+  it("goes on after a failure, with the same dataset only", async () => {
+    const { t, runId, dataset } = await readyToFinish(101);
+    await finish(t, runId);
+    expect(await fail(t, runId, 1)).toMatchObject({
+      state: "finalizing",
+      dismissedReviews: 100,
+      failure: { batch: 1 },
+    });
+    await expect(cancel(t, runId)).rejects.toThrow("Cannot cancel");
+    const other = await datasetOf([cafe("b")]);
+    await expect(resume(t, runId, other)).rejects.toThrow("different dataset");
+    const resumed = await resume(t, runId, dataset);
+    expect(resumed).toMatchObject({ state: "finalizing" });
+    expect(resumed.failure).toBeUndefined();
+    expect((await startImport(t, dataset)).runId).toBe(runId);
+    expect(await sendBatch(t, runId, dataset, 0)).toMatchObject({
+      state: "finalizing",
+    });
+    expect(await finishImport(t, runId, dataset)).toMatchObject({
+      state: "completed",
+      dismissedReviews: 101,
+    });
+    expect(await openReviews(t)).toBe(0);
+  });
+
+  it("survives a finish and a cancel at the same time, in either order", async () => {
+    for (const order of ["finish", "cancel"]) {
+      const { t, runId, dataset } = await readyToFinish(101);
+      const both = [finish, cancel];
+      if (order === "cancel") both.reverse();
+      await Promise.allSettled(both.map((step) => step(t, runId)));
+      const run = await finishImport(t, runId, dataset);
+      expect(run).toMatchObject(
+        run.state === "cancelled"
+          ? { dismissedReviews: 0 }
+          : { state: "completed", dismissedReviews: 101 },
+      );
+      expect(await openReviews(t)).toBe(101 - run.dismissedReviews);
+    }
+  });
+
+  it("counts each review once when two workers finish together", async () => {
+    const { t, runId, dataset } = await readyToFinish(150);
+    await Promise.all([finish(t, runId), finish(t, runId)]);
+    expect(await finishImport(t, runId, dataset)).toMatchObject({
+      state: "completed",
       dismissedReviews: 150,
     });
+  });
+
+  it("never happens while the source has rows that nobody can name", async () => {
+    const { t, runId, dataset } = await readyToFinish(3, { unidentified: 1 });
+    expect(await finishImport(t, runId, dataset)).toMatchObject({
+      state: "completed",
+      unidentified: 1,
+      dismissedReviews: 0,
+    });
+    expect(await openReviews(t)).toBe(3);
+  });
+
+  it("already protects its area from an older release", async () => {
+    const { t, runId } = await readyToFinish(101);
+    await finish(t, runId);
+    const report = await t.mutation(internal.places.storeCatalog, {
+      release: RELEASES.older,
+      places: [
+        {
+          overtureId: "late",
+          name: "Late",
+          city: "Lisboa",
+          lat: 38.72,
+          lng: -9.14,
+          kind: "coffee",
+        },
+      ],
+    });
+    expect(report).toMatchObject({ added: 0, stale: 1 });
   });
 });
 

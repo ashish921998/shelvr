@@ -46,6 +46,24 @@ export const openPlaceValidator = v.object({
 
 export type OpenPlace = typeof openPlaceValidator.type;
 
+const skippedPlaceValidator = v.object({
+  skipped: v.literal(true),
+  ref: v.string(),
+  foursquareRef: v.optional(v.string()),
+});
+
+export type SkippedPlace = typeof skippedPlaceValidator.type;
+
+export const sentPlaceValidator = v.union(
+  openPlaceValidator,
+  skippedPlaceValidator,
+);
+
+export type SentPlace = OpenPlace | SkippedPlace;
+
+export const isSkipped = (place: SentPlace): place is SkippedPlace =>
+  "skipped" in place;
+
 export type RejectReason =
   | "not_a_place"
   | "unlicensed"
@@ -93,11 +111,16 @@ function present<T extends Record<string, unknown>>(fields: T) {
   ) as { [K in keyof T]?: Exclude<T[K], undefined> };
 }
 
-export function placeProblem(place: OpenPlace): RejectReason | null {
-  const { ref, foursquareRef, name, path, aliases = [] } = place;
-  if (!ref || ref !== ref.trim() || ref.length > MAX_REF) return "invalid_id";
-  if (foursquareRef !== undefined && !FOURSQUARE_ID.test(foursquareRef))
-    return "invalid_id";
+const validIds = ({ ref, foursquareRef }: SentPlace) =>
+  ref !== "" &&
+  ref === ref.trim() &&
+  ref.length <= MAX_REF &&
+  (foursquareRef === undefined || FOURSQUARE_ID.test(foursquareRef));
+
+export function placeProblem(place: SentPlace): RejectReason | null {
+  if (!validIds(place)) return "invalid_id";
+  if (isSkipped(place)) return null;
+  const { name, path, aliases = [] } = place;
   if (text(name, MAX_NAME) !== name || foldedSearchName(name) === "")
     return "invalid_name";
   if (!validPoint(place.lat, place.lng)) return "invalid_point";
@@ -160,8 +183,29 @@ const OVERTURE_STATUS = new Map<unknown, OpenPlace["operatingStatus"]>([
   ["permanently_closed", "closed"],
 ]);
 
+function overtureIds(feature: unknown) {
+  const { id, properties } = record(feature);
+  const whole = list(record(properties).sources)
+    .map(record)
+    .find(
+      ({ dataset, property }) => dataset === "Foursquare" && property === "",
+    );
+  const foursquareRef = whole?.record_id;
+  return {
+    ref: typeof id === "string" ? id : "",
+    ...(typeof foursquareRef === "string" && FOURSQUARE_ID.test(foursquareRef)
+      ? { foursquareRef }
+      : {}),
+  };
+}
+
+const foursquareIds = (row: unknown) => {
+  const { fsq_place_id: ref } = record(row);
+  return { ref: typeof ref === "string" ? ref : "" };
+};
+
 function normalizeOverture(feature: unknown): Normalized {
-  const { type, id, geometry, properties } = record(feature);
+  const { type, geometry, properties } = record(feature);
   const point = record(geometry);
   const facts = record(properties);
   if (type !== "Feature" || point.type !== "Point" || !isRecord(properties))
@@ -177,20 +221,13 @@ function normalizeOverture(feature: unknown): Normalized {
   const [lng, lat] = list(point.coordinates);
   const address = record(list(facts.addresses)[0]);
   const brand = text(record(record(facts.brand).names).primary);
-  const foursquare = sources.find(
-    ({ dataset, property }) => dataset === "Foursquare" && property === "",
-  )?.record_id;
   return checked({
-    ref: typeof id === "string" ? id : "",
+    ...overtureIds(feature),
     name,
     lat: coordinate(lat),
     lng: coordinate(lng),
     path: strings(record(facts.taxonomy).hierarchy),
     ...present({
-      foursquareRef:
-        typeof foursquare === "string" && FOURSQUARE_ID.test(foursquare)
-          ? foursquare
-          : undefined,
       aliases: overtureAliases(names, name),
       brandKey: (brand && foldedSearchName(brand)) || undefined,
       address: text(address.freeform),
@@ -214,7 +251,7 @@ function normalizeFoursquare(row: unknown): Normalized {
     return path === null ? [] : [path];
   });
   return checked({
-    ref: typeof row.fsq_place_id === "string" ? row.fsq_place_id : "",
+    ...foursquareIds(row),
     name: text(row.name, MAX_NAME) ?? "",
     lat: coordinate(row.latitude),
     lng: coordinate(row.longitude),
@@ -239,6 +276,15 @@ export const normalizeOpenPlace = (
   raw: unknown,
 ): Normalized =>
   provider === "overture" ? normalizeOverture(raw) : normalizeFoursquare(raw);
+
+export function skippedPlace(
+  provider: OpenProvider,
+  raw: unknown,
+): SkippedPlace | null {
+  const ids = provider === "overture" ? overtureIds(raw) : foursquareIds(raw);
+  const place = { skipped: true as const, ...ids };
+  return validIds(place) ? place : null;
+}
 
 export type CreateBlock = "closed" | "low_confidence" | "no_locality";
 

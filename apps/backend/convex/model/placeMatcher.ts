@@ -1,7 +1,11 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { isOutdated, type Release } from "./catalogRelease";
-import { CITY_CONFIRM_KM, MAX_CITY_NAME_ROWS } from "./cityResolution";
+import {
+  CITY_CONFIRM_KM,
+  locationsClash,
+  MAX_CITY_NAME_ROWS,
+} from "./cityResolution";
 import { provenanceRow } from "./fieldProvenanceWrite";
 import { LATITUDE_REACH, MATCH_KM } from "./matchDistance";
 import { placeKey } from "./plan";
@@ -30,6 +34,7 @@ export type MatchRecord = {
   kind?: string;
   locality?: string;
   cityId?: Id<"cities">;
+  countryCode?: string;
 };
 
 export type MatchDecision =
@@ -221,7 +226,8 @@ export async function matchVenue(
   if (only !== undefined) {
     if (await holdsOtherId(ctx, only.place, record.ids))
       return review("provider_conflict", idsOf(near));
-    return kindsClash(only.place.kind, record.kind)
+    return kindsClash(only.place.kind, record.kind) ||
+      (await locationsClash(ctx, only.place, record))
       ? review("ambiguous_match", idsOf(near))
       : { kind: "match", place: only.place };
   }

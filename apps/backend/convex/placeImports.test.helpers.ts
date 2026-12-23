@@ -8,7 +8,7 @@ import {
   type DatasetHeader,
   digestChain,
 } from "./model/openDataset";
-import type { OpenPlace } from "./model/openPlaces";
+import type { SentPlace } from "./model/openPlaces";
 import {
   addDecisions,
   type CountTable,
@@ -31,21 +31,22 @@ export type Dataset = {
   header: DatasetHeader;
   checksum: string;
   chain: string[];
-  batches: OpenPlace[][];
+  batches: SentPlace[][];
 };
 
 export async function datasetOf(
-  places: OpenPlace[],
+  places: SentPlace[],
   {
     provider = "overture",
     release = provider === "overture" ? RELEASES.newer : "2026-12-17",
     coverage = AREA,
     size = 100,
+    unidentified = 0,
   }: Partial<Omit<DatasetHeader, "batches" | "records">> & {
     size?: number;
   } = {},
 ): Promise<Dataset> {
-  const batches: OpenPlace[][] = [];
+  const batches: SentPlace[][] = [];
   for (let i = 0; i < places.length; i += size)
     batches.push(places.slice(i, i + size));
   const header = {
@@ -54,6 +55,7 @@ export async function datasetOf(
     coverage,
     batches: batches.length,
     records: places.length,
+    unidentified,
   };
   const chain = await digestChain(
     header,
@@ -99,7 +101,7 @@ export async function finishImport(
   let run = started;
   while (run.state === "running" && run.nextBatch < run.batches)
     run = await sendBatch(t, runId, dataset, run.nextBatch);
-  while (run.state === "running")
+  while (run.state === "running" || run.state === "finalizing")
     run = await t.mutation(internal.placeImports.finish, { runId });
   return run;
 }
@@ -111,7 +113,7 @@ export async function importDataset(t: TestBackend, dataset: Dataset) {
 
 export const importAll = async (
   t: TestBackend,
-  places: OpenPlace[],
+  places: SentPlace[],
   options?: Parameters<typeof datasetOf>[1],
 ) => importDataset(t, await datasetOf(places, options));
 

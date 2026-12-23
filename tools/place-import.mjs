@@ -36,7 +36,7 @@ const USAGE = `Usage:
 Commands use the deployment that apps/backend is configured for. Production needs --prod,
 and start, resume, pause and cancel on production also need --confirm-production.
 
-Exit codes: 0 done, 1 failed or incomplete, 2 wrong usage, 3 paused or cancelled.
+Exit codes: 0 done, 1 failed, incomplete or still finalizing, 2 wrong usage, 3 paused or cancelled.
 `;
 
 registerHooks({
@@ -46,8 +46,13 @@ registerHooks({
     return next(typescript ? `${specifier}.ts` : specifier, context);
   },
 });
-const { MAX_IMPORT_BATCH, normalizeOpenPlace, placeProblem } =
-  await import("../apps/backend/convex/model/openPlaces.ts");
+const {
+  isSkipped,
+  MAX_IMPORT_BATCH,
+  normalizeOpenPlace,
+  placeProblem,
+  skippedPlace,
+} = await import("../apps/backend/convex/model/openPlaces.ts");
 const { releaseTime } =
   await import("../apps/backend/convex/model/openRelease.ts");
 const { previewReport } =
@@ -93,12 +98,13 @@ function sourceRecord(feature) {
   return whole ? `${whole.dataset} ${whole.record_id}` : undefined;
 }
 
-const headerOf = ({ provider, release, coverage, batches, kept }) => ({
-  provider,
-  release,
-  coverage,
-  batches,
-  records: kept,
+const headerOf = (manifest) => ({
+  provider: manifest.provider,
+  release: manifest.release,
+  coverage: manifest.coverage,
+  batches: manifest.batches,
+  records: manifest.kept + manifest.skipped,
+  unidentified: manifest.unidentified,
 });
 
 async function checksumOf(manifest, digests) {
@@ -123,6 +129,8 @@ export async function prepare({ provider, release, input, output, coverage }) {
     duplicateIds: 0,
     sharedSourceRecords: 0,
     outsideCoverage: 0,
+    skipped: 0,
+    unidentified: 0,
   };
   const rejected = {};
   const unsupportedTypes = {};
@@ -140,6 +148,22 @@ export async function prepare({ provider, release, input, output, coverage }) {
     places = [];
     bytes = 0;
   };
+  const send = async (place) => {
+    const size = Buffer.byteLength(JSON.stringify(place)) + 1;
+    if (places.length === MAX_IMPORT_BATCH || bytes + size > MAX_BATCH_BYTES)
+      await flush();
+    places.push(place);
+    bytes += size;
+  };
+  const skip = async (raw) => {
+    const place = skippedPlace(provider, raw);
+    if (place === null) {
+      totals.unidentified++;
+      return;
+    }
+    totals.skipped++;
+    await send(place);
+  };
   try {
     for await (const line of lines(input)) {
       if (line.trim() === "") continue;
@@ -149,16 +173,19 @@ export async function prepare({ provider, release, input, output, coverage }) {
       if (result.kind === "rejected") {
         add(rejected, result.reason);
         if (result.type !== undefined) add(unsupportedTypes, result.type);
+        await skip(raw);
         continue;
       }
       const { place } = result;
       if (refs.has(place.ref)) {
         totals.duplicateIds++;
+        await skip(raw);
         continue;
       }
       refs.add(place.ref);
       if (coverage !== undefined && !covers(coverage, place)) {
         totals.outsideCoverage++;
+        await skip(raw);
         continue;
       }
       const source = sourceRecord(raw);
@@ -170,11 +197,7 @@ export async function prepare({ provider, release, input, output, coverage }) {
       bounds.north = Math.max(bounds.north, place.lat);
       bounds.west = Math.min(bounds.west, place.lng);
       bounds.east = Math.max(bounds.east, place.lng);
-      const size = Buffer.byteLength(JSON.stringify(place)) + 1;
-      if (places.length === MAX_IMPORT_BATCH || bytes + size > MAX_BATCH_BYTES)
-        await flush();
-      places.push(place);
-      bytes += size;
+      await send(place);
     }
     await flush();
   } finally {
@@ -211,47 +234,108 @@ async function* batchesOf(directory) {
   }
 }
 
-export async function validate(directory) {
+const PROBLEMS = {
+  empty: "the dataset is empty",
+  altered: "the dataset does not match its checksum",
+  invalidRelease: "the release is not valid",
+  invalidCoverage: "the coverage is not valid",
+  unreadableSource: "the source file has rows that could not be read",
+  unreadableBatch: "a batch cannot be read",
+  oversizedBatch: "a batch is too large",
+  otherRelease: "a batch names another provider or release",
+  otherCounts: "the manifest counts other batches or records",
+  repeatedId: "an id appears twice",
+  invalidRecord: "a record is not valid",
+  outsideCoverage: "a record is outside the coverage",
+};
+
+const sum = (counts) => Object.values(counts).reduce((a, b) => a + b, 0);
+
+function manifestProblems({ provider, release, coverage, ...manifest }) {
+  const problems = [];
+  try {
+    releaseTime(provider, release, Date.now());
+  } catch {
+    problems.push("invalidRelease");
+  }
+  if (manifest.kept > 0 && !readableCoverage(coverage))
+    problems.push("invalidCoverage");
+  const { read, kept, skipped, unidentified, rejected = {} } = manifest;
+  const { duplicateIds, outsideCoverage } = manifest;
+  if (rejected.not_a_place) problems.push("unreadableSource");
+  const left = skipped + unidentified;
+  if (
+    read !== kept + left ||
+    left !== sum(rejected) + duplicateIds + outsideCoverage
+  )
+    problems.push("otherCounts");
+  return problems;
+}
+
+const readableCoverage = (coverage) =>
+  ["west", "south", "east", "north"].every((side) =>
+    Number.isFinite(coverage?.[side]),
+  ) && validCoverage(coverage);
+
+function recordProblem(place, coverage, refs) {
+  try {
+    if (placeProblem(place) !== null) return "invalidRecord";
+    if (isSkipped(place)) return undefined;
+    if (refs.has(place.ref)) return "repeatedId";
+    refs.add(place.ref);
+    return readableCoverage(coverage) && !covers(coverage, place)
+      ? "outsideCoverage"
+      : undefined;
+  } catch {
+    return "invalidRecord";
+  }
+}
+
+async function checkDataset(directory) {
   const manifest = readJson(directory, "manifest.json");
-  const problems = new Set();
+  const problems = new Set(manifestProblems(manifest));
   const digests = [];
   const refs = new Set();
+  const sent = { kept: 0, skipped: 0 };
   for await (const batch of batchesOf(directory)) {
     if (batch === null) {
-      problems.add("a batch cannot be read");
+      problems.add("unreadableBatch");
       break;
     }
     if (
       batch.provider !== manifest.provider ||
       batch.release !== manifest.release
     )
-      problems.add("a batch names another provider or release");
-    if (batch.places.length > MAX_IMPORT_BATCH)
-      problems.add("a batch is too large");
+      problems.add("otherRelease");
+    if (batch.places.length > MAX_IMPORT_BATCH) problems.add("oversizedBatch");
     for (const place of batch.places) {
-      if (refs.has(place.ref)) problems.add("an id appears twice");
-      if (placeProblem(place) !== null) problems.add("a record is not valid");
-      else if (!covers(manifest.coverage, place))
-        problems.add("a record is outside the coverage");
-      refs.add(place.ref);
+      const problem = recordProblem(place, manifest.coverage, refs);
+      if (problem !== undefined) problems.add(problem);
+      sent[place?.skipped === true ? "skipped" : "kept"]++;
     }
     digests.push(await batchDigest(batch.places));
   }
-  if (refs.size === 0) problems.add("the dataset is empty");
-  if (manifest.rejected?.not_a_place)
-    problems.add("the source file has rows that could not be read");
-  if (digests.length !== manifest.batches || refs.size !== manifest.kept)
-    problems.add("the manifest counts other batches or records");
+  if (sent.kept === 0) problems.add("empty");
+  if (
+    digests.length !== manifest.batches ||
+    sent.kept !== manifest.kept ||
+    sent.skipped !== manifest.skipped
+  )
+    problems.add("otherCounts");
   else if (
-    refs.size > 0 &&
+    sent.kept > 0 &&
     (await checksumOf(manifest, digests)) !== manifest.checksum
   )
-    problems.add("the dataset does not match its checksum");
+    problems.add("altered");
+  return { manifest, problems: [...problems], digests };
+}
+
+export async function validate(directory) {
+  const { manifest, problems } = await checkDataset(directory);
   return {
-    status: problems.size === 0 ? "valid" : "invalid",
-    problems: [...problems],
+    status: problems.length === 0 ? "valid" : "invalid",
+    problems: problems.map((problem) => PROBLEMS[problem]),
     dataset: manifest,
-    digests,
   };
 }
 
@@ -287,53 +371,54 @@ async function previewBatch({ provider, release, places }, carried, run) {
 function checkBatch({ provider, release, places }, manifest, refs) {
   if (provider !== manifest.provider || release !== manifest.release)
     throw new Error("Batch names another provider or release");
-  for (const { ref } of places) {
-    if (refs.has(ref)) throw new Error("An id appears twice");
-    refs.add(ref);
+  for (const place of places) {
+    if (isSkipped(place)) continue;
+    if (refs.has(place.ref)) throw new Error("An id appears twice");
+    refs.add(place.ref);
   }
 }
 
 export async function preview(directory, run) {
-  const manifest = readJson(directory, "manifest.json");
+  const { manifest, problems } = await checkDataset(directory);
+  const { batches, records, unidentified } = headerOf(manifest);
   const carried = new CarriedRows();
   const refs = new Set();
-  const digests = [];
   const parts = [];
+  let batchesRead = 0;
   let failedBatch;
   for await (const batch of batchesOf(directory)) {
     try {
-      if (digests.length === manifest.batches) throw new Error("Extra batch");
+      if (batchesRead === batches) throw new Error("Extra batch");
       checkBatch(batch, manifest, refs);
       parts.push(...(await previewBatch(batch, carried, run)));
-      digests.push(await batchDigest(batch.places));
+      batchesRead++;
     } catch {
-      failedBatch = digests.length + 1;
+      failedBatch = batchesRead + 1;
       break;
     }
   }
-  const altered =
-    failedBatch === undefined &&
-    manifest.kept > 0 &&
-    (await checksumOf(manifest, digests)) !== manifest.checksum;
   return {
     dataset: manifest,
     ...previewReport(
-      { batches: manifest.batches, records: manifest.kept, altered },
+      { batches, records, unidentified, problems },
       parts,
-      digests.length,
+      batchesRead,
       failedBatch,
     ),
   };
 }
 
 export async function checkedDataset(directory) {
-  const { status, problems, dataset, digests } = await validate(directory);
-  if (status !== "valid")
-    throw new Error(`This dataset cannot be imported: ${problems.join("; ")}`);
-  const chain = await digestChain(headerOf(dataset), digests);
+  const { manifest, problems, digests } = await checkDataset(directory);
+  if (problems.length > 0) {
+    const reasons = problems.map((problem) => PROBLEMS[problem]).join("; ");
+    throw new Error(`This dataset cannot be imported: ${reasons}`);
+  }
+  const header = headerOf(manifest);
+  const chain = await digestChain(header, digests);
   return {
-    header: headerOf(dataset),
-    checksum: dataset.checksum,
+    header,
+    checksum: manifest.checksum,
     first: chain[0],
     async *batches(from) {
       let batch = 0;
@@ -387,7 +472,8 @@ const numbers = (text) => {
 const EXIT = { failed: 1, usage: 2, stopped: 3 };
 
 const runExit = ({ state }) =>
-  ({ completed: 0, failed: EXIT.failed })[state] ?? EXIT.stopped;
+  ({ completed: 0, failed: EXIT.failed, finalizing: EXIT.failed })[state] ??
+  EXIT.stopped;
 
 const COMMANDS = {
   prepare: {
@@ -406,10 +492,7 @@ const COMMANDS = {
   validate: {
     args: [1],
     offline: true,
-    run: async ([directory]) => {
-      const { digests: _, ...report } = await validate(directory);
-      return report;
-    },
+    run: ([directory]) => validate(directory),
     exit: ({ status }) => (status === "valid" ? 0 : EXIT.failed),
   },
   inspect: {

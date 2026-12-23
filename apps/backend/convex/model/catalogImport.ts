@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { attachImportIds, type Release, releaseTarget } from "./catalogRelease";
-import { resolveCity } from "./cityResolution";
+import { locationsClash, resolveCity } from "./cityResolution";
 import {
   type GroupInput,
   type GroupOutcome,
@@ -13,10 +13,13 @@ import { isElsewhere, isNear } from "./matchDistance";
 import {
   type CreateBlock,
   createBlock,
+  isSkipped,
   type OpenPlace,
   openPlaceGroups,
   openPlaceKind,
   placeProblem,
+  type SentPlace,
+  type SkippedPlace,
 } from "./openPlaces";
 import {
   hasApplePoint,
@@ -88,21 +91,25 @@ export async function newerCoverages(
   ctx: QueryCtx,
   { provider, observedAt }: Release,
 ): Promise<Coverage[]> {
-  const runs = await ctx.db
-    .query("placeImportRuns")
-    .withIndex("by_provider_and_state_and_observed_at", (q) =>
-      q
-        .eq("provider", provider)
-        .eq("state", "completed")
-        .gt("observedAt", observedAt),
-    )
-    .order("desc")
-    .take(MAX_NEWER_RUNS + 1);
-  if (runs.length > MAX_NEWER_RUNS)
-    throw new Error(
-      "Too many newer imports to compare. Import a newer release",
-    );
-  return runs.map((run) => run.coverage);
+  const coverages: Coverage[] = [];
+  for (const state of ["finalizing", "completed"] as const) {
+    const runs = await ctx.db
+      .query("placeImportRuns")
+      .withIndex("by_provider_and_state_and_observed_at", (q) =>
+        q
+          .eq("provider", provider)
+          .eq("state", state)
+          .gt("observedAt", observedAt),
+      )
+      .order("desc")
+      .take(MAX_NEWER_RUNS + 1);
+    if (runs.length > MAX_NEWER_RUNS)
+      throw new Error(
+        "Too many newer imports to compare. Import a newer release",
+      );
+    coverages.push(...runs.map((run) => run.coverage));
+  }
+  return coverages;
 }
 
 export async function importContext(
@@ -197,16 +204,41 @@ export async function importPlace(
   };
 }
 
+function idsOf(
+  { provider }: Release,
+  { ref, foursquareRef }: SentPlace,
+): ImportId[] {
+  return [
+    { provider, ref },
+    ...(provider === "overture" && foursquareRef !== undefined
+      ? [{ provider: "foursquare" as const, ref: foursquareRef }]
+      : []),
+  ];
+}
+
+async function skipPlace(
+  ctx: MutationCtx,
+  run: Release,
+  place: SkippedPlace,
+): Promise<void> {
+  for (const { provider, ref } of idsOf(run, place)) {
+    const open = await openReviews(ctx, provider, ref);
+    await confirmReviews(
+      ctx,
+      run,
+      open.filter(({ reason }) => reason !== "value_conflict"),
+    );
+  }
+}
+
 async function incomingOf(
   ctx: QueryCtx,
-  { provider, observedAt }: Release,
+  run: Release,
   place: OpenPlace,
 ): Promise<Incoming> {
-  const { ref, foursquareRef, name, lat, lng, locality } = place;
-  const { region, countryCode } = place;
-  const ids: ImportId[] = [{ provider, ref }];
-  if (provider === "overture" && foursquareRef !== undefined)
-    ids.push({ provider: "foursquare", ref: foursquareRef });
+  const { provider, observedAt } = run;
+  const { name, lat, lng, locality, region, countryCode } = place;
+  const ids = idsOf(run, place);
   const city =
     locality === undefined
       ? null
@@ -237,6 +269,7 @@ async function incomingOf(
       kind: openPlaceKind(place),
       locality,
       cityId: city?.cityId ?? undefined,
+      countryCode,
     },
   };
 }
@@ -338,7 +371,8 @@ async function sameVenue(
     foldedSearchName(venue.name) === match.searchName &&
     !(await hasApplePoint(ctx, venue)) &&
     isNear(venue, match) &&
-    !kindsClash(venue.kind, match.kind)
+    !kindsClash(venue.kind, match.kind) &&
+    !(await locationsClash(ctx, venue, match))
   );
 }
 
@@ -530,19 +564,27 @@ async function confirmReviews(
 export async function importPlaces(
   ctx: MutationCtx,
   run: ImportContext,
-  places: readonly OpenPlace[],
+  places: readonly SentPlace[],
   from: number,
-  tally: (result: RecordResult | "duplicate" | "invalid") => void,
+  tally: (result: RecordResult | "duplicate" | "invalid" | "skipped") => void,
 ): Promise<number> {
-  const seen = new Set(places.slice(0, from).map(({ ref }) => ref));
+  const seen = new Set<string>();
+  for (const place of places.slice(0, from))
+    if (!isSkipped(place)) seen.add(place.ref);
   let next = from;
   while (next < places.length && (next === from || (await hasBudget(ctx)))) {
     const place = places[next];
+    next++;
+    if (isSkipped(place)) {
+      const valid = placeProblem(place) === null;
+      if (valid) await skipPlace(ctx, run, place);
+      tally(valid ? "skipped" : "invalid");
+      continue;
+    }
     if (seen.has(place.ref)) tally("duplicate");
     else if (placeProblem(place) !== null) tally("invalid");
     else tally(await importPlace(ctx, run, place));
     seen.add(place.ref);
-    next++;
   }
   return next;
 }

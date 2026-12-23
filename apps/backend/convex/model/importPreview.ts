@@ -1,14 +1,14 @@
 import type { QueryCtx } from "../_generated/server";
 import { importContext, importPlaces } from "./catalogImport";
 import type { Release } from "./catalogRelease";
-import type { OpenPlace } from "./openPlaces";
+import type { SentPlace } from "./openPlaces";
 import { type PreviewCounts, tallyRecord, zeroPreview } from "./previewCounts";
 import { type ShadowRow, shadowWrites } from "./shadowWrites";
 
 export async function previewPlaces(
   ctx: QueryCtx,
   release: Release,
-  places: readonly OpenPlace[],
+  places: readonly SentPlace[],
   { now, carried }: { now: number; carried: ShadowRow[] },
 ): Promise<{ counts: PreviewCounts; next: number; changed: ShadowRow[] }> {
   const counts = zeroPreview();

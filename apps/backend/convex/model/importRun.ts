@@ -5,12 +5,18 @@ import { type Coverage, covers, type DatasetHeader } from "./openDataset";
 
 type Run = Doc<"placeImportRuns">;
 
-const OPEN_STATES = ["running", "paused", "failed"] as const;
+export const OPEN_STATES = [
+  "running",
+  "paused",
+  "failed",
+  "finalizing",
+] as const;
 
 export const importStateValidator = v.union(
   v.literal("running"),
   v.literal("paused"),
   v.literal("failed"),
+  v.literal("finalizing"),
   v.literal("completed"),
   v.literal("cancelled"),
 );
@@ -21,7 +27,7 @@ const TRANSITIONS = {
   pause: { from: ["running"], to: "paused" },
   fail: { from: ["running"], to: "failed" },
   resume: { from: ["paused", "failed"], to: "running" },
-  cancel: { from: OPEN_STATES, to: "cancelled" },
+  cancel: { from: ["running", "paused", "failed"], to: "cancelled" },
 } as const satisfies Record<
   string,
   { from: readonly ImportState[]; to: ImportState }
@@ -35,6 +41,7 @@ export const progressValidator = v.object({
   state: importStateValidator,
   batches: v.number(),
   records: v.number(),
+  unidentified: v.number(),
   nextBatch: v.number(),
   nextRecord: v.number(),
   dismissedReviews: v.number(),
@@ -53,6 +60,7 @@ export const progressOf = (run: Run): Infer<typeof progressValidator> => ({
   state: run.state,
   batches: run.batches,
   records: run.records,
+  unidentified: run.unidentified,
   nextBatch: run.nextBatch,
   nextRecord: run.nextRecord,
   dismissedReviews: run.dismissedReviews,
@@ -69,7 +77,15 @@ export const headerOf = ({
   coverage,
   batches,
   records,
-}: Run): DatasetHeader => ({ provider, release, coverage, batches, records });
+  unidentified,
+}: Run): DatasetHeader => ({
+  provider,
+  release,
+  coverage,
+  batches,
+  records,
+  unidentified,
+});
 
 export async function getRun(
   ctx: QueryCtx,
@@ -118,6 +134,11 @@ export async function moveRun(
     throw new Error(`Cannot ${step} an import that is ${run.state}`);
   return await patchRun(ctx, run, { ...fields, state: to });
 }
+
+export const mayDismissReviews = ({ unidentified, counts }: Run) =>
+  unidentified === 0 &&
+  counts.records?.invalid === 0 &&
+  counts.venues?.outdated === 0;
 
 export function hasLeftSource(
   review: Doc<"placeMatchReviews">,

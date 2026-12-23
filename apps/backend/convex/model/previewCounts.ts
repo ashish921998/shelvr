@@ -6,6 +6,7 @@ type Severities = Record<string, Severity>;
 const DECISION_COUNTERS = {
   records: {
     total: "info",
+    skipped: "info",
     duplicate: "investigate",
     invalid: "blocks",
   },
@@ -54,11 +55,27 @@ export const PREVIEW_COUNTERS = {
   },
 } as const satisfies Record<string, Severities>;
 
+const DATASET_PROBLEMS = {
+  empty: "blocks",
+  altered: "blocks",
+  invalidRelease: "blocks",
+  invalidCoverage: "blocks",
+  unreadableSource: "blocks",
+  unreadableBatch: "blocks",
+  oversizedBatch: "blocks",
+  otherRelease: "blocks",
+  otherCounts: "blocks",
+  repeatedId: "blocks",
+  invalidRecord: "blocks",
+  outsideCoverage: "blocks",
+} as const satisfies Severities;
+
 const READINESS = {
   ...PREVIEW_COUNTERS,
-  dataset: { empty: "blocks", altered: "blocks" },
+  dataset: { ...DATASET_PROBLEMS, unidentified: "investigate" },
 } as const satisfies Record<string, Severities>;
 
+export type DatasetProblem = keyof typeof DATASET_PROBLEMS;
 type Decisions = typeof DECISION_COUNTERS;
 type Sections = typeof PREVIEW_COUNTERS;
 export type DecisionCounts = { [S in keyof Decisions]: CountsOf<Decisions[S]> };
@@ -96,7 +113,7 @@ export const zeroPreview = (): PreviewCounts => ({
 
 export function tallyRecord(
   counts: DecisionCounts,
-  result: RecordResult | "duplicate" | "invalid",
+  result: RecordResult | "duplicate" | "invalid" | "skipped",
 ): void {
   counts.records.total++;
   if (typeof result === "string") {
@@ -142,17 +159,21 @@ export const addDecisions = (total: CountTable, part: CountTable) =>
   addCounts(total, part, DECISION_COUNTERS);
 
 export function previewReport(
-  expected: { batches: number; records: number; altered?: boolean },
+  expected: {
+    batches: number;
+    records: number;
+    unidentified: number;
+    problems: readonly DatasetProblem[];
+  },
   parts: readonly CountTable[],
   batchesRead: number,
   failedBatch?: number,
 ) {
   const counts: CountTable = zeroPreview();
   for (const part of parts) addCounts(counts, part, PREVIEW_COUNTERS);
-  const altered = expected.altered === true;
   const scanComplete =
     failedBatch === undefined &&
-    !altered &&
+    !expected.problems.includes("altered") &&
     batchesRead === expected.batches &&
     counts.records.total === expected.records;
   return {
@@ -166,8 +187,9 @@ export function previewReport(
       scanComplete,
       ...(counts as PreviewCounts),
       dataset: {
-        empty: expected.records === 0 ? 1 : 0,
-        altered: altered ? 1 : 0,
+        ...zeroOf(DATASET_PROBLEMS),
+        ...Object.fromEntries(expected.problems.map((problem) => [problem, 1])),
+        unidentified: expected.unidentified,
       },
     }),
   };

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { OpenPlace } from "./model/openPlaces";
+import { zeroDecisions } from "./model/previewCounts";
 import { recordReview, setProviderRef } from "./model/providerRefs";
 import {
   attach,
@@ -525,6 +526,124 @@ describe("matching a record to a venue", () => {
     });
     const run = await importAll(t, [named("a", "Cafe Novo")]);
     expect(run.counts.venues).toMatchObject({ created: 1, needsReview: 0 });
+  });
+});
+
+describe("venues with contradictory cities or countries", () => {
+  const WEST = LISBON_CITY;
+  const EAST = {
+    name: "East",
+    countryCode: "ES",
+    lat: 38.72,
+    lng: -9.1398,
+    timezone: "Europe/Madrid",
+    wikidataId: "Q900002",
+    names: [{ name: "Este", locale: "es" }],
+  };
+
+  const seedBoth = async (t: TestBackend) => {
+    for (const city of [WEST, EAST])
+      await t.mutation(internal.cityIdentity.seedCity, city);
+    const cities = await t.run((ctx) => ctx.db.query("cities").collect());
+    const idOf = (name: string) =>
+      cities.find((city) => city.name === name)!._id;
+    return { west: idOf("Lisbon"), east: idOf("East") };
+  };
+  const eastern = (ref: string, fields: Partial<OpenPlace> = {}) =>
+    cafe(ref, {
+      countryCode: "ES",
+      locality: "East",
+      lng: EAST.lng,
+      ...fields,
+    });
+  const foursquare = { provider: "foursquare" as const };
+
+  it("are not joined by name and distance", async () => {
+    const t = newConvexTest();
+    await seedBoth(t);
+    await importChecked(t, [cafe("a", { countryCode: "PT" })]);
+    const record = eastern(FOURSQUARE_ID);
+    const run = await importChecked(t, [record], foursquare);
+    expect(run.counts.venues).toMatchObject({ matched: 0, needsReview: 1 });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+    const [venue, ...more] = await venues(t);
+    expect(more).toEqual([]);
+    expect(await activeRefs(t, venue._id)).toEqual(["overture a"]);
+    const again = await importChecked(t, [record], foursquare);
+    expect(again.counts.changes.openedReviews).toBe(0);
+  });
+
+  it("are not joined by a Foursquare id either", async () => {
+    const t = newConvexTest();
+    await seedBoth(t);
+    await importChecked(t, [cafe(FOURSQUARE_ID)], {
+      ...foursquare,
+      release: "2026-11-01",
+    });
+    const run = await importChecked(t, [
+      eastern("a", { foursquareRef: FOURSQUARE_ID }),
+    ]);
+    expect(run.counts.venues).toMatchObject({ matched: 0, needsReview: 1 });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+  });
+
+  it("are joined when both names lead to one city, also after a merge", async () => {
+    for (const merged of [false, true]) {
+      const t = newConvexTest();
+      const { west, east } = await seedBoth(t);
+      const cityId = merged ? east : west;
+      await catalogVenue(t, "Cafe", { searchName: "cafe", cityId });
+      if (merged)
+        await t.run((ctx) => ctx.db.patch(east, { mergedInto: west }));
+      const run = await importChecked(t, [cafe("a", { locality: "Lisbon" })]);
+      expect(run.counts.venues.matched).toBe(1);
+    }
+  });
+
+  it("are the only ones kept apart, whatever is known about each side", async () => {
+    const countryOf = { west: "PT", east: "ES" } as const;
+    const localityOf = { west: "Lisboa", east: "East" } as const;
+    const cities = [undefined, "west", "east"] as const;
+    const countries = [undefined, "PT", "ES"] as const;
+    const sides = cities.flatMap((city) =>
+      countries.map((country) => ({ city, country })),
+    );
+    const cases = ["name", "id"].flatMap((by) =>
+      sides.flatMap((venue) => sides.map((sent) => ({ by, venue, sent }))),
+    );
+    for (const { by, venue, sent } of cases) {
+      const t = newConvexTest();
+      const ids = await seedBoth(t);
+      const placeId = await catalogVenue(t, "Cafe", {
+        searchName: "cafe",
+        countryCode: venue.country,
+        ...(venue.city ? { cityId: ids[venue.city] } : {}),
+      });
+      if (by === "id") await attach(t, placeId, "foursquare", FOURSQUARE_ID);
+      const run = await importAll(t, [
+        cafe("a", {
+          locality: sent.city ? localityOf[sent.city] : "Unlisted",
+          countryCode: sent.country,
+          ...(by === "id" ? { foursquareRef: FOURSQUARE_ID } : {}),
+        }),
+      ]);
+      const venueIn = venue.city ? countryOf[venue.city] : venue.country;
+      const sentIn = sent.country ?? (sent.city && countryOf[sent.city]);
+      const clash = Boolean(venueIn && sentIn) && venueIn !== sentIn;
+      expect(run.counts.venues, JSON.stringify({ by, venue, sent })).toEqual({
+        ...zeroDecisions().venues,
+        [clash ? "needsReview" : "matched"]: 1,
+      });
+    }
+  }, 30_000);
+
+  it("are kept apart when two cities of one country are both known", async () => {
+    const t = newConvexTest();
+    const { east } = await seedBoth(t);
+    await t.run((ctx) => ctx.db.patch(east, { countryCode: "PT" }));
+    await catalogVenue(t, "Cafe", { searchName: "cafe", cityId: east });
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ matched: 0, needsReview: 1 });
   });
 });
 

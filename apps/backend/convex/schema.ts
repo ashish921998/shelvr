@@ -305,6 +305,7 @@ export default defineSchema({
     coverage: coverageValidator,
     batches: v.number(),
     records: v.number(),
+    unidentified: v.number(),
     state: importStateValidator,
     nextBatch: v.number(),
     nextRecord: v.number(),

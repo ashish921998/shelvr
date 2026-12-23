@@ -317,15 +317,26 @@ provider decision in the architecture is settled.
   indexes on `places`, `by_search_name_and_lat` and `by_search_name_and_apple_id`. New internal functions in `placeImports.ts`. No cron, public
   function or client change.
 - **Tested.** Examples of every matching, conflict, city, release and run rule in `placeImports.test.ts`,
-  `placeImports.runs.test.ts` and `placeDetails.test.ts`. Two property tests in
+  `placeImports.runs.test.ts` and `placeDetails.test.ts`. Property tests in
   `placeImports.property.test.ts`: random imports and edits keep the catalog sound and do what the preview
-  said, and an import that is stopped, repeated and raced ends like one that ran once.
-  `placeImports.workflow.test.ts` runs the local check on `convex-test`.
-- **Not verified.** Nothing ran on a real Convex backend, local or shared: the environment that built
-  this had none. Run
-  [Check an import on a local backend](../architecture/place-catalog.md#check-an-import-on-a-local-backend)
-  before the pilot. The Foursquare adapter still has only synthetic rows. Real transaction times, search
-  ranking and concurrent transactions were not observed.
+  said; an import that is stopped, repeated and raced ends like one that ran once; and random rejected
+  rows, areas, releases and cancellations dismiss exactly the reviews whose record left the source.
+  `placeImports.workflow.test.ts` runs the operator's tool and the local check on `convex-test`.
+- **Real local backend.** Codex ran the local check at `aa2c32418`, when it had 12 steps, and all passed:
+  246 synthetic venues and 246 references, and both audits clean. The same review found four faults,
+  which are fixed since:
+
+  | Found by Codex                                               | Now                                                                      |
+  | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+  | A venue joined one with another confirmed city and country   | An `ambiguous_match` review, by name and by Foursquare id                |
+  | A rejected source row let the next import dismiss its review | Rows left out are sent as an id alone, and an unidentified row stops all |
+  | An import could be cancelled after it had dismissed reviews  | A `finalizing` state that only completes                                 |
+  | A preview was ready for a dataset that `validate` refused    | One dataset check for `validate`, `preview`, `start` and `resume`        |
+
+- **Not verified.** The local check has 16 steps now and has to run again on a real local backend:
+  [Check an import on a local backend](../architecture/place-catalog.md#check-an-import-on-a-local-backend).
+  The Foursquare adapter still has only synthetic rows. Transaction times, search ranking and concurrent
+  transactions on a real catalog were not observed.
 - **Deploy.** A normal merge. The deploy waits while the new indexes are built. Production held four places
   when it was last read, so that is short. Not staging them is an accepted
   exception in the design. The two tables start empty, and nothing calls the new functions.

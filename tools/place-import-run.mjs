@@ -81,6 +81,7 @@ export async function drive(started, dataset, call, wait = sleep) {
   let run = started;
   const { runId } = run;
   const running = () => run.state === "running";
+  const unfinished = () => running() || run.state === "finalizing";
   const step = async (name, args) => {
     run = await attempt(() => call(name, { runId, ...args }), wait);
   };
@@ -89,7 +90,7 @@ export async function drive(started, dataset, call, wait = sleep) {
       for await (const part of dataset.batches(run.nextBatch))
         while (running() && run.nextBatch <= part.batch)
           await step("placeImports:importBatch", part);
-      while (running()) await step("placeImports:finish", {});
+      while (unfinished()) await step("placeImports:finish", {});
       return run;
     } catch {
       const { nextBatch: batch, nextRecord: record } = run;

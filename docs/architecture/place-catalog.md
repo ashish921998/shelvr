@@ -2367,14 +2367,14 @@ nothing subscribes to the query, and its `now` argument already changes on every
 
 **Which venue a record is**, in order:
 
-1. A newer completed import of the same provider covers its point, or a newer release of that provider
+1. A newer completed or finalizing import of the same provider covers its point, or a newer release of that provider
    opened a review for it: outdated. Nothing is written. At most 500 newer imports are compared, and with
    more the import is refused.
 2. `releaseTarget`, with the record's own id and an Overture record's Foursquare id. Ids that disagree
    are a `provider_conflict` or `possible_duplicate` review, and neither venue changes. A record found by
    its own id is that venue, unless the provider moved it more than 300 m from the point that provider
    gave before: a moved business is a new venue, so an editor decides. A record found only by its
-   Foursquare id must also agree on the name, the 50 m and the kind.
+   Foursquare id must also agree on the name, the 50 m, the kind and the city and country.
 3. A closed, uncertain or cityless record may refresh the venue that holds its own id. It never creates
    a venue or claims one, not even through a Foursquare id.
 4. `matchVenue` (`model/placeMatcher.ts`), among venues with the same folded name.
@@ -2386,6 +2386,7 @@ nothing subscribes to the query, and its `now` argument already changes on every
 | Two or more within 50 m                                                  | `ambiguous_match`                 |
 | One within 50 m that holds another id of the record's provider           | `provider_conflict`               |
 | One within 50 m of another kind, such as a hotel and a cafe              | `ambiguous_match`                 |
+| One within 50 m in another known city or country                         | `ambiguous_match`                 |
 | One within 50 m, nothing against it                                      | The same venue (`checked_search`) |
 | One from 50 to 300 m                                                     | `ambiguous_match`                 |
 | One from 300 m to 50 km that this provider has not listed under other id | `ambiguous_match`                 |
@@ -2393,6 +2394,12 @@ nothing subscribes to the query, and its `now` argument already changes on every
 | None                                                                     | A new venue                       |
 
 - Food, drinks, coffee and dessert count as one kind, because providers disagree on them.
+- **City and country** (`locationsClash` in `model/cityResolution.ts`). A side's city is its `cityId`,
+  followed through a city merge. Its country is that city's country, or else the country code it was
+  sent. Two known cities that differ, or two known countries that differ, never join, by name or by a
+  Foursquare id. Two names of one city are the same city, and a city or country that is not known is
+  against nothing. A record found by its own id is not tested, because it is already that venue: its
+  provider may correct the city, and another source's city stays behind a `value_conflict` review.
 - Every status is a candidate. A merged row is tested by its own name and point, then stands for the
   venue it was merged into.
 - A venue whose only point came from Apple is never matched to open data by distance, and a list of
@@ -2427,10 +2434,26 @@ names no source, such as `storeCatalog` or a merge, keeps its own review beside 
 resolves closes its own reviews of its ids and those with no source, except a `value_conflict`. A
 `provider_conflict` with no source stays open while it names a venue other than the one that now holds
 the id, so two venues that a merge refused stay in review until they are one. A provider never closes, dates or rewrites a review that another provider opened. An
-`unknown_city` review stays open until the venue really holds a `cityId`. After an import read its whole coverage with no invalid or outdated record, `finish` dismisses
-the open reviews of that provider, inside that coverage, that are dated before that release and lie outside every newer completed import: the record
-has left the source. Nothing else is removed when a record disappears, neither the venue nor its
-reference.
+`unknown_city` review stays open until the venue really holds a `cityId`. Nothing else is removed when a
+record disappears, neither the venue nor its reference.
+
+**When a review is dismissed.** `finish` dismisses a review when its record has left the source: the
+review is of that provider, inside the coverage, dated before the release, and outside every newer
+import. A record we did not import is not a record that left, so absence has to be proved:
+
+- **Coverage and processing are two claims.** The coverage says which area the file holds. It does not
+  say that we could use every row of it. In central Lisbon 4,568 of 10,616 rows were rejected.
+- **A row we leave out still travels.** `prepare` sends each rejected, repeated or out-of-area row as
+  `{skipped: true, ref, foursquareRef?}`, with nothing else from it. The importer dates that record's
+  own reviews with the release, so they stay, and writes nothing else. `records.skipped` counts them.
+- **A row without a usable id** could be any record. The header counts these as `unidentified`, and one
+  is enough to dismiss nothing. So is one record that the backend calls invalid or outdated.
+- **It is bound to the data.** Skipped rows are inside the batches and `unidentified` is inside the
+  header, so the checksum and the hash chain cover both. The backend decides from the run it stored,
+  not from what the tool says at the end.
+
+A completed import with rows left out still keeps older releases out of its area. That only refuses
+older facts. It never removes anything.
 
 **Runs** (`placeImportRuns`, `placeImports.ts`). A run holds the provider, release, coverage, checksum,
 checkpoint and counts, and no venue. The states are in
@@ -2444,6 +2467,12 @@ raced import ends like one that ran once. A batch too large for one mutation con
   (`model/openDataset.ts`), `start` checks it, and each batch must be the next link. Changed,
   reordered, missing or extra data is refused before anything is written.
 - A second import of a provider is refused while one is open.
+- **Reviews are dismissed only in `finalizing`.** `finish` first checks that every batch was read. Then
+  the first page of 100 reviews and the move to `finalizing` are one mutation, and a last page is one
+  mutation with `completed`. From `finalizing` the only way on is `completed`: it refuses `cancel` and
+  `pause`, a failure is recorded and changes no state, and `finish` or `resume` goes on from the stored
+  cursor. So a cancelled import dismissed nothing. A `finalizing` import already protects its area from
+  older releases.
 
 **`placeDetails`.** One row per venue, only when it holds something. It has the facts of the sketch above:
 hours, contact, booking, reservations, walk-ins, cost, visit length, seating, accessibility and diet.
@@ -2484,6 +2513,9 @@ unknown until the local check and the pilot.
 - No screen resolves a review. A new reference attached to the right venue settles it at the next import.
 - A record that left the source keeps its venue and its active reference.
 - A run that was cancelled does not count as having covered its area.
+- A record that moved out of the downloaded area is not in the file, so its review inside the area is
+  dismissed as gone.
+- Rows left out of an import cost calls: each is one or two index reads, and 100 fit one batch.
 - The preview sends what it predicted back as one command argument of at most 128 KB on Linux. It sends
   only venues with the same name or id, and only the matched fields of the far ones.
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
@@ -2825,7 +2857,9 @@ needed, because the tool runs the backend's own normalization code.
 
    It writes `batches.jsonl`, with at most 100 records and about 100 KB a line, and then `manifest.json`. A directory
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
-   `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`.
+   `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`. `kept` are the
+   records to import. `skipped` are rows that were left out and are sent as an id alone. `unidentified`
+   are rows without a usable id: with one of those the import still runs, and dismisses no review.
 
 3. If the deployment ever ran a Phase 3A catalog import, finish the
    [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
@@ -2844,9 +2878,10 @@ needed, because the tool runs the backend's own normalization code.
    `complete` means every batch was read. It does not mean the import is ready.
 
 5. Read the report. It is also stored as `preview.json` in the directory, and an import needs it.
-   - `readiness.ready` says whether an import may start. `readiness.blocking` says why not. Only four
-     things block: a record the backend calls invalid, an empty dataset, data that does not match its
-     checksum, and a count that is missing. An unread batch does too, through `status`.
+   - `readiness.ready` says whether an import may start. `readiness.blocking` says why not: a record the
+     backend calls invalid, or a `dataset.` problem. Those are exactly the problems `validate` finds,
+     because the preview runs the same check first, and `start` and `resume` run it again. A missing
+     count or an unread batch blocks too. `status` can be `complete` while `ready` is false.
    - `readiness.investigate` never blocks. Each of these records becomes a review or is skipped by
      itself, and the rest of the import goes on. Read the counts before you start all the same.
    - `venues.created`, `matched` and `existing` are new venues, venues found by the matcher or by a
@@ -2886,8 +2921,8 @@ of the area with `cityIdentity:seedCity`. A venue in a city we do not hold is st
    node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon.geojsonl ~/shelvr-data/lisbon-prepared --coverage=-9.155,38.706,-9.125,38.722
    ```
 
-2. `validate` checks the files offline: the checksum, the counts, every record, and that no source row
-   was unreadable. `inspect` prints the manifest and the last preview.
+2. `validate` checks the files offline: the release, the coverage, the checksum, the counts, every
+   record, and that no source row was unreadable. `inspect` prints the manifest and the last preview.
 
    ```sh
    node tools/place-import.mjs validate ~/shelvr-data/lisbon-prepared
@@ -2922,9 +2957,12 @@ that waited for a change later in the same file.
 | `status [run id]`         | The last ten runs, or one: state, checkpoint, counts and failure          |
 | `pause <run id>`          | Stops after the batch in progress. The tool that was sending exits with 3 |
 | `resume <directory> <id>` | Checks the data against the run's checksum and goes on from there         |
-| `cancel <run id>`         | Ends the run for good. Venues it already wrote stay                       |
+| `cancel <run id>`         | Ends the run for good. Venues it already wrote stay, and no review closes |
 
-Exit codes: 0 done, 1 failed or incomplete, 2 wrong usage, 3 paused or cancelled.
+`pause` and `cancel` are refused once a run is `finalizing`: all its data is in, and only old reviews are
+being closed. `resume` it instead.
+
+Exit codes: 0 done, 1 failed, incomplete or still finalizing, 2 wrong usage, 3 paused or cancelled.
 
 **Which deployment.** The one `apps/backend` is configured for. Production needs `--prod`, and `start`,
 `resume`, `pause` and `cancel` there also need `--confirm-production`. If the shell or the env file
@@ -2938,6 +2976,8 @@ deployment is refused.
 - A batch that fails three times stops the run as `failed` with its number. The failed call wrote
   nothing, and earlier calls for the same batch stay, because the checkpoint counts them. Fix the cause and `resume`. If the batch was written and only its answer was lost, the tool
   goes on instead.
+- If the tool stops while a run is `finalizing`, the run stays so and `status` shows the failure. `resume`
+  goes on with the next page of reviews. There is nothing to undo.
 - If the tool or the machine dies, the run stays `running`. `resume` it: a batch that was already
   written is recognized and not written twice.
 - If the data changed, `resume` refuses. Restore the prepared directory, or `cancel`, prepare a new one
@@ -2975,8 +3015,18 @@ cd apps/backend && export CONVEX_AGENT_MODE=anonymous
 pnpm exec convex init && pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
 ```
 
+Start the backend in this terminal and leave it running. `convex dev --once` is not enough: the local
+backend stops when that command exits, and the check then cannot read its tables.
+
 ```sh
-pnpm exec convex dev --once
+pnpm exec convex dev
+```
+
+When it says that the functions are ready, open a second terminal in the same `apps/backend` directory of
+the check's own checkout:
+
+```sh
+export CONVEX_AGENT_MODE=anonymous
 ```
 
 ```sh
@@ -2984,16 +3034,19 @@ node ../../tools/verify-place-import.mjs
 ```
 
 `apps/backend/.env.local` must now name an `anonymous:` or `local:` deployment. The script needs no
-account, no provider key and no network beyond the download of the local backend.
+account, no provider key and no network beyond the download of the local backend. Stop the first terminal
+with Ctrl+C when the check has ended.
 
-Expected: twelve numbered lines, then `The place import workflow passed`, and exit code 0. The steps are:
-an empty deployment; two cities and a dataset; a preview that writes nothing; an import with exactly
+Expected: sixteen numbered lines, then `The place import workflow passed`, and exit code 0. The steps are:
+an empty deployment; three cities and a dataset; a preview that writes nothing; an import with exactly
 the previewed counts; two clean audits; the same dataset again; no row changed by it; an older release;
 nothing newer changed; a second dataset interrupted after its first batch, with one lost answer, that
-refuses other data and then resumes; the same result as the uninterrupted one; and every venue
+refuses other data and then resumes; the same result as the uninterrupted one; a file with an unreadable
+row that is never ready; a rejected row whose review stays; a cleanup that stops halfway, refuses `cancel`
+and then finishes; a venue of another country at the same point that goes to review; and every venue
 `catalog`.
 
-It failed if it prints `FAILED:`, exits with 1, or stops before line 12. The last numbered line is the
+It failed if it prints `FAILED:`, exits with 1, or stops before line 16. The last numbered line is the
 last step that passed. Remove the checkout and its backend before trying again:
 
 ```sh

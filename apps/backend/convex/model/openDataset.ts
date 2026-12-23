@@ -21,6 +21,7 @@ export type DatasetHeader = {
   coverage: Coverage;
   batches: number;
   records: number;
+  unidentified: number;
 };
 
 async function sha256(text: string): Promise<string> {
@@ -42,8 +43,18 @@ export const headerDigest = ({
   coverage,
   batches,
   records,
+  unidentified,
 }: DatasetHeader) =>
-  sha256(stableJson({ provider, release, coverage, batches, records }));
+  sha256(
+    stableJson({
+      provider,
+      release,
+      coverage,
+      batches,
+      records,
+      unidentified,
+    }),
+  );
 
 export const linkDigest = (batch: string, rest: string) =>
   sha256(`${batch}${rest}`);

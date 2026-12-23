@@ -23,12 +23,17 @@ import {
   resume,
   savePreview,
   start,
+  validate,
 } from "./place-import.mjs";
 
 const TARGET = "local verification";
 const OLDER = "2026-10-21.0";
 const NEWER = "2026-11-18.0";
+const LATEST = "2026-12-16.0";
+const FOURSQUARE_RELEASE = "2026-12-10";
 const VENUES = 120;
+const LISTED = VENUES + 3;
+const UNLISTED = 101;
 const SHIFT = 20;
 const WEST = -9.2;
 const SOUTH = 38.7;
@@ -44,7 +49,7 @@ const CATALOG_TABLES = [
 
 const round = (degrees) => Number(degrees.toFixed(6));
 
-const city = (name, shift, wikidataId) => ({
+const city = (name, shift, wikidataId, other = {}) => ({
   name,
   countryCode: "PT",
   lat: SOUTH + 0.05,
@@ -52,6 +57,7 @@ const city = (name, shift, wikidataId) => ({
   timezone: "Europe/Lisbon",
   wikidataId,
   names: [{ name: "Verification City" }],
+  ...other,
 });
 
 function feature(area, index, properties = {}) {
@@ -109,12 +115,44 @@ const coverageOf = ({ shift }) => ({
   north: SOUTH + 0.1,
 });
 
-async function dataset(directory, name, release, area, rows) {
+const unlisted = (area) =>
+  Array.from({ length: UNLISTED }, (_, index) =>
+    feature(area, index, {
+      names: { primary: `Verification Kiosk ${index}` },
+      addresses: [{ freeform: `Rua ${index}`, locality: "Unlisted Village" }],
+    }),
+  );
+
+const unreadable = (row) => ({
+  ...row,
+  geometry: { type: "Point", coordinates: [row.geometry.coordinates[0], 141] },
+});
+
+const foursquareCafe = {
+  fsq_place_id: "a".repeat(24),
+  name: "Verification Cafe 0",
+  latitude: SOUTH,
+  longitude: WEST,
+  locality: "Border City",
+  country: "ES",
+  fsq_category_labels: [
+    "Dining and Drinking > Cafe, Coffee, and Tea House > Café",
+  ],
+};
+
+async function dataset(
+  directory,
+  name,
+  release,
+  area,
+  rows,
+  provider = "overture",
+) {
   const input = join(directory, `${name}.jsonl`);
   writeFileSync(input, rows.map((row) => JSON.stringify(row)).join("\n"));
   const output = join(directory, name);
   await prepare({
-    provider: "overture",
+    provider,
     release,
     input,
     output,
@@ -167,6 +205,7 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
   const directory = mkdtempSync(join(tmpdir(), "shelvr-verify-import-"));
   const plain = { name: "plain", shift: 0 };
   const interrupted = { name: "interrupted", shift: SHIFT };
+  const remote = { name: "remote", shift: 2 * SHIFT };
   const snapshot = async () => {
     const tables = {};
     for (const table of CATALOG_TABLES)
@@ -184,6 +223,15 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
     assert.equal(report.readiness.ready, true);
     return report;
   };
+  const imported = async (...args) => {
+    const output = await dataset(directory, ...args);
+    await preview(output);
+    return await start(output, options);
+  };
+  const openReviews = async (ref) =>
+    (await rows("placeMatchReviews")).filter(
+      (row) => row.status === "open" && row.ref === ref,
+    );
   const audit = async () => {
     for (const name of ["placeImports:audit", "placeRefs:audit"]) {
       const { readiness, scanComplete } = await call(name, WHOLE_CATALOG);
@@ -213,7 +261,15 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
       plain,
       features(plain),
     );
-    log("2. Two synthetic cities and one synthetic dataset are ready");
+    await call(
+      "cityIdentity:seedCity",
+      city("Border City", 0, "Q990000003", {
+        countryCode: "ES",
+        timezone: "Europe/Madrid",
+        names: [],
+      }),
+    );
+    log("2. Three synthetic cities and one synthetic dataset are ready");
 
     const before = await snapshot();
     const planned = await preview(first);
@@ -222,23 +278,23 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
 
     const run = await start(first, options);
     assert.equal(run.state, "completed");
-    assert.equal(run.counts.venues.created, VENUES + 3);
+    assert.equal(run.counts.venues.created, LISTED);
     assert.deepEqual(run.counts, decisions(planned.counts));
     log("4. The import completed with exactly the previewed counts");
 
     await audit();
     log("5. Both audits pass");
 
-    const imported = await snapshot();
+    const kept = await snapshot();
     const repeated = await preview(first);
     assert.equal(repeated.counts.cost.projectedWrites, 0);
     const again = await start(first, options);
     assert.equal(again.state, "completed");
     assert.notEqual(again.runId, run.runId);
-    assert.equal(again.counts.venues.existing, VENUES + 3);
+    assert.equal(again.counts.venues.existing, LISTED);
     log("6. The same dataset imported a second time");
 
-    assert.deepEqual(await snapshot(), imported);
+    assert.deepEqual(await snapshot(), kept);
     log("7. The second import changed no venue, reference, fact or review");
 
     const older = await dataset(directory, "older", OLDER, plain, [
@@ -251,7 +307,7 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
     assert.equal(replay.counts.venues.created, 0);
     log("8. An older release was replayed");
 
-    assert.deepEqual(await snapshot(), imported);
+    assert.deepEqual(await snapshot(), kept);
     log("9. The older release changed nothing newer");
 
     const second = await dataset(
@@ -283,12 +339,75 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
     assert.equal(resumed.state, "completed");
     log("10. An interrupted import refused other data, then resumed");
 
-    const final = await snapshot();
-    assert.deepEqual(settled(final, interrupted), settled(final, plain));
+    const both = await snapshot();
+    assert.deepEqual(settled(both, interrupted), settled(both, plain));
     assert.deepEqual(resumed.counts, run.counts);
     log("11. The interrupted import ended like the uninterrupted one");
 
-    assert.equal(final.places.length, 2 * (VENUES + 3));
+    const damaged = await dataset(directory, "damaged", LATEST, plain, [
+      ...features(plain),
+      null,
+    ]);
+    assert.equal((await validate(damaged)).status, "invalid");
+    const refused = await savePreview(damaged, TARGET, (request) =>
+      call(PREVIEW, request),
+    );
+    assert.equal(refused.status, "complete");
+    assert.equal(refused.readiness.ready, false);
+    await assert.rejects(start(damaged, options), /cannot be imported/);
+    log("12. A file with an unreadable row was never ready and never started");
+
+    const village = `${plain.name}-130`;
+    assert.equal((await openReviews(village)).length, 1);
+    const partial = await imported(
+      "partial",
+      LATEST,
+      plain,
+      features(plain).map((row) =>
+        row.id === village ? unreadable(row) : row,
+      ),
+    );
+    assert.equal(partial.counts.records.skipped, 1);
+    assert.equal(partial.dismissedReviews, 0);
+    assert.equal((await openReviews(village)).length, 1);
+    log("13. A rejected row kept the open review of its venue");
+
+    await imported("remote", NEWER, remote, unlisted(remote));
+    const emptied = await dataset(directory, "emptied", LATEST, remote, [
+      feature(remote, UNLISTED),
+    ]);
+    await preview(emptied);
+    let cleaned = 0;
+    const halfway = await start(emptied, {
+      ...options,
+      call: async (name, args) => {
+        if (name === "placeImports:finish" && ++cleaned > 1)
+          throw new Error("Interrupted");
+        return await call(name, args);
+      },
+    });
+    assert.equal(halfway.state, "finalizing");
+    assert.ok(halfway.dismissedReviews > 0);
+    const { runId } = halfway;
+    await assert.rejects(call("placeImports:cancel", { runId }));
+    const ended = await resume(emptied, runId, options);
+    assert.equal(ended.state, "completed");
+    assert.equal(ended.dismissedReviews, UNLISTED);
+    log("14. A cleanup stopped halfway refused to be cancelled, then finished");
+
+    const border = await imported(
+      "border",
+      FOURSQUARE_RELEASE,
+      plain,
+      [foursquareCafe],
+      "foursquare",
+    );
+    assert.equal(border.counts.venues.matched, 0);
+    assert.equal(border.counts.venues.needsReview, 1);
+    log("15. A venue of another country at the same point went to review");
+
+    const final = await snapshot();
+    assert.equal(final.places.length, 2 * LISTED + UNLISTED + 1);
     assert.ok(final.places.every(({ status }) => status === "catalog"));
     assert.ok(final.places.every(({ pickedAt }) => pickedAt === undefined));
     const placeId = final.places[0]._id;
@@ -308,7 +427,7 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
       [[placeId, website]],
     );
     await audit();
-    log("12. Every imported venue is catalog-only and both audits pass");
+    log("16. Every imported venue is catalog-only and both audits pass");
   } finally {
     rmSync(directory, { recursive: true });
   }

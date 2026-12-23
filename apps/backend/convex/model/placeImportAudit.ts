@@ -2,6 +2,7 @@ import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { CountsOf, Severity } from "./countScan";
 import { DETAIL_FIELD_KEYS } from "./fieldProvenance";
+import { OPEN_STATES } from "./importRun";
 import { validCoverage } from "./openDataset";
 
 const VENUE_COUNTERS = {
@@ -103,13 +104,15 @@ const FINISHED = new Set(["completed", "cancelled"]);
 
 function validCheckpoint(run: Doc<"placeImportRuns">): boolean {
   const { state, batches, records, nextBatch, nextRecord, counts } = run;
+  const cleaning = state === "finalizing" || state === "completed";
   const read = counts.records?.total ?? NaN;
   return (
     validCoverage(run.coverage) &&
     nextBatch <= batches &&
     read <= records &&
     (nextBatch < batches || (nextRecord === 0 && read === records)) &&
-    (state !== "completed" || nextBatch === batches) &&
+    (!cleaning || nextBatch === batches) &&
+    (cleaning || run.dismissedReviews === 0) &&
     FINISHED.has(state) === (run.finishedAt !== undefined) &&
     (state !== "failed" || run.failure !== undefined)
   );
@@ -125,7 +128,7 @@ export async function auditRun(
   if (FINISHED.has(run.state)) return;
   counts.openRuns++;
   const open: Doc<"placeImportRuns">[] = [];
-  for (const state of ["running", "paused", "failed"] as const)
+  for (const state of OPEN_STATES)
     open.push(
       ...(await ctx.db
         .query("placeImportRuns")

@@ -1,5 +1,5 @@
 import { isElsewhere, LATITUDE_REACH } from "./matchDistance";
-import type { OpenPlace } from "./openPlaces";
+import { isSkipped, type SentPlace } from "./openPlaces";
 import { foldedSearchName } from "./placeName";
 import type { ShadowRow } from "./shadowWrites";
 
@@ -64,19 +64,20 @@ export class CarriedRows {
     }
   }
 
-  forPlaces(places: readonly OpenPlace[]): ShadowRow[] {
+  forPlaces(places: readonly SentPlace[]): ShadowRow[] {
     const whole = new Set<string>();
     const outlined = new Set<string>();
     for (const place of places) {
       const refs = [place.ref, place.foursquareRef].filter(
         (ref) => ref !== undefined,
       );
+      for (const ref of refs)
+        for (const id of this.linked(`ref ${ref}`)) whole.add(id);
+      if (isSkipped(place)) continue;
       const name = foldedSearchName(place.name);
       for (const id of this.linked(`other ${name}`)) whole.add(id);
-      for (const ref of refs) {
+      for (const ref of refs)
         for (const id of this.linked(`id ${ref}`)) whole.add(id);
-        for (const id of this.linked(`ref ${ref}`)) whole.add(id);
-      }
       for (const id of this.linked(`name ${name}`)) {
         const venue = this.rows.get(id);
         if (venue === undefined) continue;

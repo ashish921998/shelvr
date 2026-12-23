@@ -61,7 +61,12 @@ describe("a preview batch", () => {
       cafe("nowhere", { locality: undefined }),
       cafe("broken", { lat: 91 }),
     ]);
-    expect(records).toEqual({ total: 10, duplicate: 1, invalid: 1 });
+    expect(records).toEqual({
+      total: 10,
+      skipped: 0,
+      duplicate: 1,
+      invalid: 1,
+    });
     expect(venues).toEqual({
       existing: 1,
       matched: 0,
@@ -282,35 +287,24 @@ describe("a preview report", () => {
     return counts;
   };
 
+  const whole = { batches: 2, records: 107, unidentified: 0, problems: [] };
+
   it("is incomplete, and never ready, when a batch or a record is missing", () => {
     for (const parts of [[], [part(100)], [part(100), part(6)]]) {
-      const report = previewReport(
-        { batches: 2, records: 107 },
-        parts,
-        parts.length,
-      );
+      const report = previewReport(whole, parts, parts.length);
       expect(report.status).toBe("incomplete");
       expect(report.readiness.ready).toBe(false);
     }
   });
 
   it("is incomplete when a batch failed, even if the counts add up", () => {
-    const report = previewReport(
-      { batches: 2, records: 107 },
-      [part(100), part(7)],
-      2,
-      3,
-    );
+    const report = previewReport(whole, [part(100), part(7)], 2, 3);
     expect(report).toMatchObject({ status: "incomplete", failedBatch: 3 });
     expect(report.readiness.ready).toBe(false);
   });
 
   it("is ready once every batch answered with every count", () => {
-    const report = previewReport(
-      { batches: 2, records: 107 },
-      [part(100), part(7)],
-      2,
-    );
+    const report = previewReport(whole, [part(100), part(7)], 2);
     expect(report).toMatchObject({
       status: "complete",
       counts: { records: { total: 107 } },
@@ -320,11 +314,7 @@ describe("a preview report", () => {
 
   it("is complete but still not ready while the matcher's counts are missing", () => {
     const { matching: _, ...unmatched } = part(7);
-    const report = previewReport(
-      { batches: 2, records: 107 },
-      [part(100), unmatched],
-      2,
-    );
+    const report = previewReport(whole, [part(100), unmatched], 2);
     expect(report).toMatchObject({
       status: "complete",
       counts: { records: { total: 107 } },
@@ -341,20 +331,28 @@ describe("a preview report", () => {
   });
 
   it("is not ready for an empty dataset, an altered one or invalid records", () => {
-    const empty = previewReport({ batches: 0, records: 0 }, [], 0);
+    const empty = previewReport(
+      { ...whole, batches: 0, records: 0, problems: ["empty"] },
+      [],
+      0,
+    );
     expect(empty.readiness).toMatchObject({
       ready: false,
       blocking: ["dataset.empty"],
     });
-    const whole = { batches: 1, records: 7 };
-    const altered = previewReport({ ...whole, altered: true }, [part(7)], 1);
+    const small = { ...whole, batches: 1, records: 7 };
+    const altered = previewReport(
+      { ...small, problems: ["altered"] },
+      [part(7)],
+      1,
+    );
     expect(altered).toMatchObject({
       status: "incomplete",
       readiness: { ready: false, blocking: ["dataset.altered"] },
     });
     const broken = part(7);
     broken.records.invalid = 1;
-    const invalid = previewReport(whole, [broken], 1);
+    const invalid = previewReport(small, [broken], 1);
     expect(invalid).toMatchObject({
       status: "complete",
       readiness: { ready: false, blocking: ["records.invalid"] },
