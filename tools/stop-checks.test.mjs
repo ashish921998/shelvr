@@ -4,6 +4,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -879,7 +880,15 @@ describe("the stop hook", { concurrency: 4 }, () => {
     async (t) => {
       const { repo, stop, cache } = setup(t);
       edit(repo, A, NOW);
-      mkdirSync(join(cache, "shelvr-stop-hook/s/bounces"), { recursive: true });
+      assert.equal((await stop({ fail: "tsc" })).status, 2);
+      const saved = readdirSync(cache, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name));
+      assert.ok(saved.length > 0);
+      for (const file of saved) {
+        rmSync(file);
+        mkdirSync(file);
+      }
       assert.equal((await stop({ fail: "tsc" })).status, 0);
     },
   );
