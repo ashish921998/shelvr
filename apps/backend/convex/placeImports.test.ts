@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { OpenPlace } from "./model/openPlaces";
+import { setProviderRef } from "./model/providerRefs";
 import {
   attach,
   cafe,
@@ -1030,6 +1031,41 @@ describe("reviews of records that left the source", () => {
         },
       ]);
     });
+
+    it.each(["before", "after"] as const)(
+      "stay for a refusal with no source, made %s the import",
+      async (when) => {
+        const t = newConvexTest();
+        const record = await disputed(t);
+        const [venue] = await venues(t);
+        const refuse = () =>
+          t.run((ctx) =>
+            setProviderRef(ctx, {
+              placeId: venue!._id,
+              provider: "foursquare",
+              ref: OTHER_ID,
+              mode: "attach",
+              matchedBy: "editor",
+            }),
+          );
+        if (when === "before") await refuse();
+        await importAll(t, [record], { release: RELEASES.middle });
+        if (when === "after") await refuse();
+        const run = await importChecked(t, [bar]);
+        expect(run.dismissedReviews).toBe(1);
+        const open = (await reviews(t)).filter(
+          ({ status }) => status === "open",
+        );
+        expect(open).toMatchObject([
+          {
+            reason: "provider_conflict",
+            ref: OTHER_ID,
+            placeIds: [venue!._id],
+          },
+        ]);
+        expect(open[0]?.proposedSource).toBeUndefined();
+      },
+    );
 
     it("keep what Foursquare itself proposed", async () => {
       const t = newConvexTest();

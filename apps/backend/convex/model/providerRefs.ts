@@ -159,7 +159,7 @@ export async function mirrorVerdict(
   if (own.kind === "owned")
     return { kind: "unique", place: own.place, row: own.row };
   const review = reviewOf(provider, ref, own);
-  const open = await openReview(ctx, provider, ref, review.reason);
+  const open = await openReview(ctx, provider, ref, review.reason, "any");
   return {
     kind: "shared",
     owners: own.places.length,
@@ -327,18 +327,18 @@ export const openReviews = (ctx: QueryCtx, provider: Provider, ref: string) =>
 
 type ReviewSource = Doc<"placeMatchReviews">["proposedSource"];
 
-export const sameReviewSource = (a: ReviewSource, b: ReviewSource) =>
-  (a ?? b) === (b ?? a);
-
 export async function openReview(
   ctx: QueryCtx,
   provider: Provider,
   ref: string,
   reason: MatchReviewReason,
-  source?: ReviewSource,
+  source: ReviewSource | "any",
 ): Promise<Doc<"placeMatchReviews"> | null> {
   for await (const row of openReviewsOf(ctx, provider, ref))
-    if (row.reason === reason && sameReviewSource(row.proposedSource, source))
+    if (
+      row.reason === reason &&
+      (source === "any" || row.proposedSource === source)
+    )
       return row;
   return null;
 }

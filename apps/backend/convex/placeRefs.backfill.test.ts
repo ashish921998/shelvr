@@ -348,8 +348,9 @@ describe("placeRefs audit", () => {
     [
       "a review with no source beside one that has it",
       [undefined, "overture"],
-      1,
+      0,
     ],
+    ["two reviews with no source", [undefined, undefined], 1],
   ] as const)("counts %s of an id", async (_, sources, duplicates) => {
     const t = newConvexTest();
     await t.run(async (ctx) => {
