@@ -2446,9 +2446,10 @@ import. A record we did not import is not a record that left, so absence has to 
 - **A row we leave out still travels.** `prepare` sends each rejected, repeated or out-of-area row as
   `{skipped: true, ref, foursquareRef?}`, with nothing else from it. The importer marks that record's
   own reviews as last seen in the release (`lastSeenAt`), so they stay. It writes nothing else, and
-  the review keeps the date of the facts it shows. `records.skipped` counts them.
-- **A row without a usable id** could be any record. So could an Overture row whose `sources` are missing or unreadable,
-  which hold the Foursquare id that a review may be filed under. The header counts these as `unidentified`, and one
+  nothing where a newer import covered the review. The review keeps the date of the facts it shows. `records.skipped` counts them.
+- **A row without a usable id** could be any record. So could an Overture row whose `sources` are missing, unreadable or name two Foursquare records,
+  which hold the Foursquare id that a review may be filed under. That row still imports its venue when the rest of
+  it is valid (`keptUnidentified`). The header counts all of these as `unidentified`, and one
   is enough to dismiss nothing. So is one record that the backend calls invalid or outdated.
 - **It is bound to the data.** Skipped rows are inside the batches and `unidentified` is inside the
   header, so the checksum and the hash chain cover both. The backend decides from the run it stored,
@@ -2472,8 +2473,8 @@ raced import ends like one that ran once. A batch too large for one mutation con
 - **Reviews are dismissed only in `finalizing`.** `finish` first checks that every batch was read. Then
   the first page of 100 reviews and the move to `finalizing` are one mutation, and a last page is one
   mutation with `completed`. From `finalizing` the only way on is `completed`: it refuses `cancel` and
-  `pause`, and a failure is recorded and changes no state. `finish` goes on from the stored cursor, and
-  `resume` reads the open reviews again from the start, which is safe to repeat. So a cancelled import dismissed nothing. A `finalizing` import already protects its area from
+  `pause`, and a failure is recorded and changes no state. `placeImports:finish` goes on from the stored cursor, and
+  the tool's `resume` and `finish` commands read the open reviews again from the start, which is safe to repeat. So a cancelled import dismissed nothing. A `finalizing` import already protects its area from
   older releases.
 
 **`placeDetails`.** One row per venue, only when it holds something. It has the facts of the sketch above:
@@ -2861,7 +2862,8 @@ needed, because the tool runs the backend's own normalization code.
    without a manifest is an interrupted run: delete it and start again. Read `rejected` and
    `unsupportedTypes` first. A type you expected to import belongs in `model/placeVocab.ts`. `kept` are the
    records to import. `skipped` are rows that were left out and are sent as an id alone. `unidentified`
-   are rows without a usable id, or Overture rows without readable `sources`: with one of those the import still runs, and dismisses no review.
+   are rows without a usable id, or Overture rows without readable `sources`
+   (`keptUnidentified` of these are among the `kept`): with one of those the import still runs, and dismisses no review.
 
 3. If the deployment ever ran a Phase 3A catalog import, finish the
    [Release time backfill](#release-time-backfill) there first. Without it, the preview counts those
@@ -2979,8 +2981,8 @@ deployment is refused.
 - A batch that fails three times stops the run as `failed` with its number. The failed call wrote
   nothing, and earlier calls for the same batch stay, because the checkpoint counts them. Fix the cause and `resume`. If the batch was written and only its answer was lost, the tool
   goes on instead.
-- If the tool stops while a run is `finalizing`, the run stays so and `status` shows the failure. `resume`
-  or `finish` closes the rest. There is nothing to undo.
+- If the tool stops while a run is `finalizing`, the run stays so. `status` shows the failure if the tool could
+  still report it, but not if the tool or the machine died. In both cases `resume` or `finish` closes the rest. There is nothing to undo.
 - If the tool or the machine dies, the run stays `running`. `resume` it: a batch that was already
   written is recognized and not written twice.
 - If the data changed, `resume` refuses. Restore the prepared directory, or `cancel`, prepare a new one

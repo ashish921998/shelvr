@@ -48,6 +48,7 @@ registerHooks({
   },
 });
 const {
+  hasReadableIds,
   isSkipped,
   MAX_IMPORT_BATCH,
   normalizeOpenPlace,
@@ -132,6 +133,7 @@ export async function prepare({ provider, release, input, output, coverage }) {
     outsideCoverage: 0,
     skipped: 0,
     unidentified: 0,
+    keptUnidentified: 0,
   };
   const rejected = {};
   const unsupportedTypes = {};
@@ -194,6 +196,10 @@ export async function prepare({ provider, release, input, output, coverage }) {
         totals.sharedSourceRecords++;
       sources.add(source);
       totals.kept++;
+      if (!hasReadableIds(provider, raw)) {
+        totals.unidentified++;
+        totals.keptUnidentified++;
+      }
       bounds.south = Math.min(bounds.south, place.lat);
       bounds.north = Math.max(bounds.north, place.lat);
       bounds.west = Math.min(bounds.west, place.lng);
@@ -262,9 +268,9 @@ function manifestProblems({ provider, release, coverage, ...manifest }) {
   if (manifest.kept > 0 && !readableCoverage(coverage))
     problems.push("invalidCoverage");
   const { read, kept, skipped, unidentified, rejected = {} } = manifest;
-  const { duplicateIds, outsideCoverage } = manifest;
+  const { duplicateIds, outsideCoverage, keptUnidentified } = manifest;
   if (rejected.not_a_place) problems.push("unreadableSource");
-  const left = skipped + unidentified;
+  const left = skipped + unidentified - keptUnidentified;
   if (
     read !== kept + left ||
     left !== sum(rejected) + duplicateIds + outsideCoverage
@@ -456,11 +462,16 @@ export async function resume(directory, runId, { call, wait }) {
   return await drive(run, dataset, call, wait);
 }
 
-export async function finish(runId, { call }) {
-  while (true) {
-    const run = await call("placeImports:finish", { runId });
-    if (run.state !== "finalizing") return run;
+export async function finish(runId, { call, wait }) {
+  const [stored] = await call("placeImports:status", { runId });
+  let run = stored;
+  if (stored.state === "running")
+    run = await call("placeImports:finish", { runId });
+  if (stored.state === "finalizing") {
+    const { checksum } = stored;
+    run = await call("placeImports:resume", { runId, checksum });
   }
+  return await drive(run, { batches: () => [] }, call, wait);
 }
 
 export async function savePreview(directory, target, run) {
@@ -534,7 +545,7 @@ const COMMANDS = {
   finish: {
     args: [1],
     writes: true,
-    run: ([runId], { call }) => finish(runId, { call }),
+    run: ([runId], options) => finish(runId, options),
     exit: runExit,
   },
   status: {

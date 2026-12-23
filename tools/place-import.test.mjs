@@ -103,16 +103,19 @@ test("prepare keeps each batch small enough to pass as one argument", async (t) 
 test("prepare reads one row a line whatever the row holds", async (t) => {
   const odd = { toString: null };
   const source = { property: "", license: "CDLA-Permissive-2.0" };
-  const { read, kept } = await prepare(
-    workspace(t, [
-      feature("a", { names: { primary: "Cafe\u2028Bar" } }),
-      feature("b", {
-        sources: [{ ...source, dataset: "meta", record_id: odd }],
-      }),
-      feature("c", { sources: [{ ...source, dataset: odd, record_id: "1" }] }),
-    ]),
+  const options = workspace(t, [
+    feature("a", { names: { primary: "Cafe\u2028Bar" } }),
+    feature("b", {
+      sources: [{ ...source, dataset: "meta", record_id: odd }],
+    }),
+    feature("c", { sources: [{ ...source, dataset: odd, record_id: "1" }] }),
+  ]);
+  const { read, kept, unidentified } = await prepare(options);
+  assert.deepEqual(
+    { read, kept, unidentified },
+    { read: 3, kept: 3, unidentified: 1 },
   );
-  assert.deepEqual({ read, kept }, { read: 3, kept: 3 });
+  assert.equal((await validate(options.output)).status, "valid");
 });
 
 test("prepare counts every row once and writes batches of at most 100", async (t) => {
@@ -158,6 +161,7 @@ test("prepare counts every row once and writes batches of at most 100", async (t
     outsideCoverage: 0,
     skipped: 3,
     unidentified: 1,
+    keptUnidentified: 0,
     coverage: area,
     bounds: area,
     rejected: { unsupported_type: 1, unlicensed: 1, not_a_place: 1 },
@@ -336,6 +340,7 @@ function fakeServer({ failures = 0, lost = 0, stopAt, pages = 1 } = {}) {
   const call = async (name, args) => {
     const step = name.split(":")[1];
     calls.push(step);
+    if (step === "status") return [run];
     if (step === "start") run = { ...run, batches: args.batches };
     if (step === "importBatch" && left > 0) {
       left--;
@@ -672,7 +677,48 @@ test("finish ends a cleanup without the prepared files", async (t) => {
   rmSync(options.output, { recursive: true });
   server.calls.length = 0;
   assert.equal((await finish("run", server)).state, "completed");
-  assert.deepEqual(server.calls, ["finish", "finish"]);
+  assert.deepEqual(server.calls, ["status", "resume", "finish", "finish"]);
+});
+
+test("finish reports a cleanup that stops halfway and goes on when repeated", async () => {
+  const server = fakeServer({ pages: 3 });
+  const stopped = await finish("run", server);
+  assert.equal(stopped.state, "finalizing");
+  assert.deepEqual(stopped.failure, { batch: 0 });
+  assert.equal((await finish("run", server)).state, "completed");
+});
+
+test("finish starts the cleanup again when its stored place is unusable", async () => {
+  let run = {
+    runId: "run",
+    state: "finalizing",
+    checksum: "sum",
+    reviewCursor: "unusable",
+  };
+  const call = async (name, args) => {
+    if (name === "placeImports:status") return [run];
+    if (name === "placeImports:resume" && args.checksum === run.checksum)
+      run = { ...run, reviewCursor: undefined };
+    if (name === "placeImports:finish") {
+      if (run.reviewCursor !== undefined) throw new Error("Invalid cursor");
+      run = { ...run, state: "completed" };
+    }
+    return run;
+  };
+  const wait = async () => {};
+  assert.equal((await finish("run", { call, wait })).state, "completed");
+});
+
+test("finish does not fail an import that is still being sent", async () => {
+  const calls = [];
+  const call = async (name) => {
+    calls.push(name);
+    if (name === "placeImports:status")
+      return [{ runId: "run", state: "running" }];
+    throw new Error("The import has not read its whole dataset");
+  };
+  await assert.rejects(finish("run", { call }), /whole dataset/);
+  assert.deepEqual(calls, ["placeImports:status", "placeImports:finish"]);
 });
 
 test("the local check refuses a deploy key under either name", () => {

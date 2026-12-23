@@ -1337,6 +1337,20 @@ describe("reviews of records that left the source", () => {
     expect(run.dismissedReviews).toBe(0);
   });
 
+  it("are not touched by an older release that a newer import covered", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const lost = named("x", "Old name", { locality: "Unlisted" });
+    await importAll(t, [lost], { release: RELEASES.older });
+    await importAll(t, [bar, { skipped: true, ref: "" }]);
+    const before = await reviews(t);
+    expect(before).toMatchObject([{ status: "open", ref: "x" }]);
+    await importAll(t, [{ skipped: true, ref: "x" }, bar], {
+      release: RELEASES.middle,
+    });
+    expect(await reviews(t)).toEqual(before);
+  });
+
   it("stay when the import covered another area", async () => {
     const t = newConvexTest();
     await seedLisbon(t);

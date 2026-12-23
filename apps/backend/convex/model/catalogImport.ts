@@ -8,7 +8,7 @@ import {
   proposeEach,
   provenanceRow,
 } from "./fieldProvenanceWrite";
-import { type Coverage, covers } from "./openDataset";
+import { type Coverage, isCovered } from "./openDataset";
 import { isElsewhere, isNear } from "./matchDistance";
 import {
   type CreateBlock,
@@ -146,8 +146,7 @@ export async function importPlace(
     fields: [],
     unknownCity: false,
   };
-  if (run.newer.some((coverage) => covers(coverage, place)))
-    return { outcome: "outdated", ...none };
+  if (isCovered(place, run.newer)) return { outcome: "outdated", ...none };
   const incoming = await incomingOf(ctx, run, place);
   const own: Review[] = [];
   for (const { provider, ref } of incoming.ids)
@@ -218,7 +217,7 @@ function idsOf(
 
 async function skipPlace(
   ctx: MutationCtx,
-  run: Release,
+  run: ImportContext,
   place: SkippedPlace,
 ): Promise<void> {
   for (const { provider, ref } of idsOf(run, place))
@@ -227,7 +226,8 @@ async function skipPlace(
         row.proposedSource === run.provider &&
         row.reason !== "value_conflict" &&
         Math.max(row.proposedObservedAt ?? 0, row.lastSeenAt ?? 0) <
-          run.observedAt
+          run.observedAt &&
+        !isCovered(row, run.newer)
       )
         await ctx.db.patch(row._id, { lastSeenAt: run.observedAt });
 }

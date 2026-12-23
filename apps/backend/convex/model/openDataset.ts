@@ -88,3 +88,11 @@ export function covers(
     west <= east ? lng >= west && lng <= east : lng >= west || lng <= east;
   return lat >= south && lat <= north && withinLongitude;
 }
+
+export const isCovered = (
+  { lat, lng }: { lat?: number; lng?: number },
+  areas: readonly Coverage[],
+) =>
+  lat !== undefined &&
+  lng !== undefined &&
+  areas.some((area) => covers(area, { lat, lng }));

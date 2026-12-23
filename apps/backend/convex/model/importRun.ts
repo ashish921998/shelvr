@@ -1,7 +1,7 @@
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { type Coverage, covers, type DatasetHeader } from "./openDataset";
+import { type Coverage, type DatasetHeader, isCovered } from "./openDataset";
 
 type Run = Doc<"placeImportRuns">;
 
@@ -145,17 +145,15 @@ export function hasLeftSource(
   run: Run,
   newer: readonly Coverage[],
 ): boolean {
-  const { lat, lng, provider, proposedSource, lastSeenAt } = review;
+  const { provider, proposedSource, lastSeenAt } = review;
   const proposedAt = review.proposedObservedAt ?? Infinity;
-  if (lat === undefined || lng === undefined) return false;
-  const point = { lat, lng };
   return (
     (provider === run.provider || provider === "foursquare") &&
     proposedSource === run.provider &&
     review.ref !== undefined &&
     review.reason !== "value_conflict" &&
     Math.max(proposedAt, lastSeenAt ?? 0) < run.observedAt &&
-    covers(run.coverage, point) &&
-    !newer.some((area) => covers(area, point))
+    isCovered(review, [run.coverage]) &&
+    !isCovered(review, newer)
   );
 }

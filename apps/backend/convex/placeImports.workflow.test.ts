@@ -263,6 +263,7 @@ describe("source rows that prepare leaves out", () => {
       [null],
       [{ ...source, property: null }],
       [{ ...source, record_id: "unusable" }],
+      [...linked("3").sources, source],
     ].entries()) {
       const { run: blank } = await importRows(`2026-12-${17 + day - 1}.1`, [
         feature("old", { sources, name: "" }),
@@ -270,6 +271,16 @@ describe("source rows that prepare leaves out", () => {
       ]);
       expect(blank).toMatchObject({ unidentified: 1, dismissedReviews: 0 });
     }
+    const unreadable = [{ ...source, dataset: undefined }];
+    const { run: kept } = await importRows("2026-12-22.9", [
+      feature("old", { sources: unreadable }),
+      feature("other"),
+    ]);
+    expect(kept).toMatchObject({
+      unidentified: 1,
+      dismissedReviews: 0,
+      counts: { records: { total: 2, skipped: 0 } },
+    });
   });
 
   it("let a valid row of the same release correct the review", async () => {

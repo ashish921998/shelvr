@@ -183,13 +183,14 @@ const OVERTURE_STATUS = new Map<unknown, OpenPlace["operatingStatus"]>([
   ["permanently_closed", "closed"],
 ]);
 
+const isFoursquareRecord = ({ dataset, property }: Raw) =>
+  dataset === "Foursquare" && property === "";
+
 function overtureIds(feature: unknown) {
   const { id, properties } = record(feature);
   const whole = list(record(properties).sources)
     .map(record)
-    .find(
-      ({ dataset, property }) => dataset === "Foursquare" && property === "",
-    );
+    .find(isFoursquareRecord);
   const foursquareRef = whole?.record_id;
   return {
     ref: typeof id === "string" ? id : "",
@@ -203,13 +204,14 @@ function hasReadableSources(feature: unknown): boolean {
   const sources = list(record(record(feature).properties).sources).map(record);
   return (
     sources.length > 0 &&
+    sources.filter(isFoursquareRecord).length <= 1 &&
     sources.every(
-      ({ dataset, property, record_id: id }) =>
-        typeof dataset === "string" &&
-        typeof property === "string" &&
-        (dataset !== "Foursquare" ||
-          property !== "" ||
-          (typeof id === "string" && FOURSQUARE_ID.test(id))),
+      (source) =>
+        typeof source.dataset === "string" &&
+        typeof source.property === "string" &&
+        (!isFoursquareRecord(source) ||
+          (typeof source.record_id === "string" &&
+            FOURSQUARE_ID.test(source.record_id))),
     )
   );
 }
@@ -292,11 +294,14 @@ export const normalizeOpenPlace = (
 ): Normalized =>
   provider === "overture" ? normalizeOverture(raw) : normalizeFoursquare(raw);
 
+export const hasReadableIds = (provider: OpenProvider, raw: unknown) =>
+  provider === "foursquare" || hasReadableSources(raw);
+
 export function skippedPlace(
   provider: OpenProvider,
   raw: unknown,
 ): SkippedPlace | null {
-  if (provider === "overture" && !hasReadableSources(raw)) return null;
+  if (!hasReadableIds(provider, raw)) return null;
   const ids = provider === "overture" ? overtureIds(raw) : foursquareIds(raw);
   const place = { skipped: true as const, ...ids };
   return validIds(place) ? place : null;
