@@ -20,7 +20,7 @@ final class DeleteAccountJourney: XCTestCase {
     alert.buttons["Delete account"].tap()
 
     app.expect(app.buttons["Continue with Apple"], "the sign-in screen after deleting")
-    app.expect(app.buttons["Continue without account"], "the anonymous sign-in on the signed-out start")
+    app.expect(app.buttons["Continue without an account"], "the anonymous sign-in on the signed-out start")
     app.expectGone(app.buttons["Library"], "the Library button once signed out", timeout: 5)
   }
 }

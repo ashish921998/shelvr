@@ -2,6 +2,22 @@
 <!-- Generated from locales/de.json by pnpm localization:generate. Do not edit. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="copy_locale">de</string>
+    <string name="hybrid_estimate" formatted="false">Eine Schätzung reicht.</string>
+    <string name="hybrid_pickAll" formatted="false">Wähle alles aus, was dir gefällt.</string>
+    <string name="hybrid_ideas" formatted="false">Weitere Ideen</string>
+    <string name="hybrid_city" formatted="false">Wo geht’s hin?</string>
+    <string name="hybrid_dateCity" formatted="false">Wähle eine Stadt für dein nächstes Date.</string>
+    <string name="hybrid_destination" formatted="false">Wohin geht’s als Nächstes?</string>
+    <string name="hybrid_dream" formatted="false">Noch keine Pläne? Wähle dein Traumziel.</string>
+    <string name="hybrid_noCity" formatted="false">Keine Treffer. Versuch’s mit einer anderen Stadt.</string>
+    <string name="hybrid_party" formatted="false">Wer kommt mit?</string>
+    <string name="hybrid_focus" formatted="false">Was interessiert dich?</string>
+    <string name="hybrid_duration" formatted="false">Wie lange bleibst du?</string>
+    <string name="hybrid_practice" formatted="false">Teile ein Reel zur Probe</string>
+    <string name="hybrid_arrow" formatted="false">Tippe auf den Teilen-Pfeil</string>
+    <string name="hybrid_reveal" formatted="false">Ein Reel. Drei Orte.</string>
+    <string name="hybrid_habit" formatted="false">Tippe nächstes Mal auf Teilen → Shelvr.</string>
+    <string name="hybrid_stop" formatted="false">Stopp</string>
     <string name="tripShare_manage" formatted="false">Geteilte Reise-Links</string>
     <string name="tripShare_more" formatted="false">Weitere Reise-Links</string>
     <string name="tripPlanner_stopActions" formatted="false">Optionen für %{name}</string>

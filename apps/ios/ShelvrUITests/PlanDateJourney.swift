@@ -21,6 +21,6 @@ final class PlanDateJourney: XCTestCase {
     app.expect(app.staticTexts["Two stops"], "the two-stop evening")
     app.expect(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Lucy'")).firstMatch, "Lucy's as the first stop")
     app.expect(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Marlowe'")).firstMatch, "Marlowe's as the second stop")
-    app.expect(app.buttons["Preview invite"], "the Preview invite button")
+    app.expect(app.buttons["Invite your date"], "the Invite your date button")
   }
 }

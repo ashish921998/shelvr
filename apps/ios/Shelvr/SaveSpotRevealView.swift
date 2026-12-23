@@ -1,6 +1,7 @@
 import MapKit
 import ShelvrKit
 import SwiftUI
+import UserNotifications
 
 struct SaveSpotRevealView: View {
   let id: String
@@ -17,6 +18,8 @@ struct SaveSpotRevealView: View {
   @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
   @State private var save: LibrarySave?
   @State private var loaded = false
+  @State private var offerReminders = false
+  @AppStorage("swift.offeredSaveReminders") private var offeredReminders = false
   @State private var started = Date()
   @State private var ready: Date?
   @State private var reported = false
@@ -89,6 +92,13 @@ struct SaveSpotRevealView: View {
             report("share_spots_revealed", ["pin_count": pinCount, "city_count": cities.count, "unplaced_count": unplaced.count,
               "unmapped_count": SaveSpotReveal.unmapped(names.places).count, "waited_ms": waited(context.date)])
           }
+          .task(id: save?.id) {
+            guard !offeredReminders, !pins.isEmpty, let save,
+              !SampleReel.all.contains(where: { $0.url.absoluteString == save.url }) else { return }
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            guard !Task.isCancelled, settings.authorizationStatus == .notDetermined else { return }
+            offerReminders = true
+          }
           .onChange(of: pins.count + unplaced.count) { _, count in pinCount = max(pinCount, count) }
       }
     }
@@ -160,6 +170,10 @@ struct SaveSpotRevealView: View {
       }
       .padding(.horizontal, ShelvrStyle.Space.screen)
       cards(pins: pins, spots: spots, unmapped: unmapped, showCity: cities.count > 1)
+      if offerReminders && !spots.isEmpty {
+        SaveReminderPreference(onShown: { offeredReminders = true })
+          .padding(.horizontal, ShelvrStyle.Space.screen)
+      }
       Group {
         switch action {
         case .done, .fix, .back:

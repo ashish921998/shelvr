@@ -12,18 +12,22 @@ enum BillingDestination: String, Identifiable {
 enum BillingIdentity {
   static var currentLogin: Task<Void, Error>?
 
-  static func select(_ id: String, environment: AppEnvironment) async throws {
+  static func select(_ id: String?, environment: AppEnvironment, linking: Bool = false) async throws {
     let previous = currentLogin
     let login = Task {
       _ = await previous?.result
       try Task.checkCancellation()
+      guard WelcomeHandoff.canSelectBillingAccount(id) else { throw BillingFailure.unavailable }
       guard let key = Bundle.main.object(forInfoDictionaryKey: "ShelvrRevenueCatKey") as? String,
         key.hasPrefix(environment.variant == .development ? "test_" : "appl_")
       else { throw BillingFailure.unavailable }
       if !Purchases.isConfigured {
-        Purchases.configure(withAPIKey: key, appUserID: id)
-      } else if Purchases.shared.appUserID != id {
-        _ = try await Purchases.shared.logIn(id)
+        Purchases.configure(withAPIKey: key, appUserID: linking ? nil : id)
+      }
+      if let id {
+        if Purchases.shared.appUserID != id { _ = try await Purchases.shared.logIn(id) }
+      } else if !Purchases.shared.isAnonymous {
+        _ = try await Purchases.shared.logOut()
       }
     }
     currentLogin = login
@@ -35,6 +39,7 @@ private enum BillingFailure: Error { case unavailable }
 
 struct BillingSheet: View {
   let destination: BillingDestination
+  var beforeSignIn = false
   var placement = "pro_gate"
   var goalVariables: [String: String] = [:]
   var availabilityChanged: (Bool) -> Void = { _ in }
@@ -48,6 +53,7 @@ struct BillingSheet: View {
   @State private var failed = false
   @State private var attempt = 0
   @State private var noPurchase = false
+  @State private var transacting = false
   @State private var confirmation = BillingConfirmation()
   @State private var paywall: PaywallAttempt?
 
@@ -72,9 +78,18 @@ struct BillingSheet: View {
       } else if let offer, userID != nil {
         PaywallView(offering: offer.offering, displayCloseButton: true)
           .customPaywallVariables(offer.variables.merging(goalVariables.mapValues(CustomVariableValue.string)) { $1 })
-          .onRequestedDismissal { if confirmation.state != .syncing { dismiss() } }
-          .onPurchaseCompleted { info in finish(info, restored: false) }
+          .onRequestedDismissal { if !transacting && confirmation.state != .syncing { dismiss() } }
+          .onPurchaseStarted { _ in transacting = true }
+          .onPurchaseFailure { _ in transacting = false }
+          .onPurchaseCancelled { transacting = false }
+          .onRestoreStarted { transacting = true }
+          .onRestoreFailure { _ in transacting = false }
+          .onPurchaseCompleted { info in
+            transacting = false
+            finish(info, restored: false)
+          }
           .onRestoreCompleted { info in
+            transacting = false
             if info.entitlements.active[proKey] == nil {
               noPurchase = true
             } else {
@@ -91,7 +106,7 @@ struct BillingSheet: View {
       }
     }
     .scrollContentBackground(.visible)
-    .interactiveDismissDisabled(confirmation.state == .syncing)
+    .interactiveDismissDisabled(transacting || confirmation.state == .syncing)
     .onDisappear { capture(paywall?.finish(.cancelled) ?? []) }
     .task(id: attempt) {
       let generation = backend.sessionGeneration
@@ -104,33 +119,50 @@ struct BillingSheet: View {
       }
       var reason = "identity_not_ready"
       do {
-        for try await user in backend.query("users:getCurrentUser", as: AccountView.CurrentUser?.self) {
-          guard let id = user?._id else { throw BillingFailure.unavailable }
-          try await BillingIdentity.select(id, environment: backend.environment)
+        let id: String
+        if beforeSignIn {
+          guard destination == .paywall, backend.status == .signedOut else { return }
+          try await BillingIdentity.select(nil, environment: backend.environment)
+          guard Purchases.shared.isAnonymous else { throw BillingFailure.unavailable }
+          id = Purchases.shared.appUserID
+        } else {
+          guard let account = backend.userID else { throw BillingFailure.unavailable }
+          try await BillingIdentity.select(account, environment: backend.environment)
+          id = account
+        }
+        try Task.checkCancellation()
+        guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
+        if beforeSignIn {
+          let info = try await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent)
           try Task.checkCancellation()
-          if destination == .paywall {
-            reason = "sdk_unavailable"
-            guard let current = try await PaywallOffer.load(copy: copy) else { throw BillingFailure.unavailable }
-            offer = current
+          guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
+          if info.entitlements.active[proKey] != nil {
+            confirmed()
+            dismiss()
+            return
           }
+        }
+        if destination == .paywall {
+          reason = "sdk_unavailable"
+          guard let current = try await PaywallOffer.load(copy: copy) else { throw BillingFailure.unavailable }
+          offer = current
+        }
+        try Task.checkCancellation()
+        guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
+        session = generation
+        userID = id
+        if destination == .paywall, let offer,
+          let started = paywall?.present(offeringID: offer.offering.identifier, trialEligible: offer.trialEligible) {
+          Analytics.capture("paywall_presentation_started", started)
+        }
+        if destination == .restore {
+          let info = try await Purchases.shared.restorePurchases()
           try Task.checkCancellation()
-          guard backend.sessionGeneration == generation else { return }
-          session = generation
-          userID = id
-          if destination == .paywall, let offer,
-            let started = paywall?.present(offeringID: offer.offering.identifier, trialEligible: offer.trialEligible) {
-            Analytics.capture("paywall_presentation_started", started)
+          guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
+          if info.entitlements.active[proKey] == nil { noPurchase = true } else {
+            if let event = PaywallFunnel.shared.recordAccess(.restore, unlessActive: true) { Analytics.capture("entitlement_activated", event) }
+            sync()
           }
-          if destination == .restore {
-            let info = try await Purchases.shared.restorePurchases()
-            try Task.checkCancellation()
-            guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
-            if info.entitlements.active[proKey] == nil { noPurchase = true } else {
-              if let event = PaywallFunnel.shared.recordAccess(.restore, unlessActive: true) { Analytics.capture("entitlement_activated", event) }
-              sync()
-            }
-          }
-          return
         }
       } catch {
         if !Task.isCancelled {
@@ -145,12 +177,16 @@ struct BillingSheet: View {
   private var proKey: String { backend.environment.variant == .production ? "Shelvr Pro" : "shelvr_pro" }
 
   private func finish(_ info: CustomerInfo, restored: Bool) {
-    guard let entitlement = info.entitlements.active[proKey] else { return }
+    guard session == backend.sessionGeneration, Purchases.shared.appUserID == userID,
+      let entitlement = info.entitlements.active[proKey] else { return }
     if destination == .paywall {
       capture(paywall?.finish(restored ? .restored : .purchased, productID: entitlement.productIdentifier) ?? [])
       if let event = PaywallFunnel.shared.recordAccess(restored ? .restore : .purchase) { Analytics.capture("entitlement_activated", event) }
     }
-    sync()
+    if beforeSignIn {
+      confirmed()
+      dismiss()
+    } else { sync() }
   }
 
   private func capture(_ events: [(String, [String: Any])]) {
@@ -169,5 +205,52 @@ struct BillingSheet: View {
       confirmed()
       dismiss()
     })
+  }
+}
+
+struct WelcomePurchaseSync: View {
+  let account: String
+  let complete: () -> Void
+  @Environment(Backend.self) private var backend
+  @Environment(\.copy) private var copy
+  @State private var attempt = 0
+  @State private var failed = false
+  @State private var restore = false
+  @State private var linked = false
+
+  var body: some View {
+    Group {
+      if failed {
+        ContentUnavailableView {
+          Label(copy("pro.loadFailed"), systemImage: "exclamationmark.circle")
+        } actions: {
+          Button(copy("common.retry")) { attempt += 1 }
+          if linked {
+            Button(copy("pro.restore")) { restore = true }
+            Button(copy("common.notNow")) { complete() }
+          }
+        }
+      } else { ProgressView(copy("pro.checking")) }
+    }
+    .sheet(isPresented: $restore) {
+      BillingSheet(destination: .restore, confirmed: complete)
+    }
+    .task(id: attempt) {
+      let session = backend.sessionGeneration
+      failed = false
+      do {
+        guard backend.userID == account else { return }
+        try await BillingIdentity.select(account, environment: backend.environment, linking: true)
+        try Task.checkCancellation()
+        guard backend.sessionGeneration == session, backend.userID == account,
+          Purchases.shared.appUserID == account else { return }
+        WelcomeHandoff.didLinkPurchase(to: account)
+        linked = true
+        let active: Bool = try await backend.client.action("subscriptions:syncPurchase")
+        try Task.checkCancellation()
+        guard backend.sessionGeneration == session, backend.userID == account else { return }
+        if active { complete() } else { failed = true }
+      } catch { if !Task.isCancelled { failed = true } }
+    }
   }
 }
