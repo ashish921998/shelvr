@@ -4,7 +4,16 @@ import { basename, join } from "node:path";
 import { isMainModule } from "../../tools/main-module.mjs";
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
-const REWRITES = /git commit|prettier|format|--fix|--write/;
+const REWRITES = new RegExp(
+  [
+    "git commit",
+    "--(write|fix)\\b(?!-)",
+    "(prettier|swift[ -]format)\\b[^;&|\\n]* -(w|i|-in-place)\\b",
+    "ktlint\\b[^;&|\\n]* (-F|--format)\\b",
+    "swiftformat\\b",
+    "\\b(pnpm|npm|yarn)( run)? format\\b(?!:)",
+  ].join("|"),
+);
 const COPIES = /\b(mv|cp|rsync)\b/;
 const REMOVES = /\b(rm|mv|unlink|trash)\b/;
 const FINISHED = /<tool-use-id>([^<]+)<.*<status>/;

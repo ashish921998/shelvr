@@ -248,6 +248,27 @@ test("a file with a backslash in its name still counts when it is deleted", asyn
   assert.equal(changedBySession(activity, file, [ROOT], undefined), true);
 });
 
+for (const [command, rewrites] of [
+  ["git log --format=%h -5", false],
+  ["gh run list | jq '.[] | format'", false],
+  ["prettier --check apps/web/src/other/b.ts", false],
+  ["pnpm run format:check", false],
+  ["curl --write-out '%{http_code}' localhost", false],
+  ["git commit --fixup HEAD", true],
+  ["pnpm format", true],
+  ["npx prettier -w .", true],
+  ["pnpm exec eslint . --fix", true],
+  ["swift format -i --recursive .", true],
+  ["ktlint -F", true],
+])
+  test(`a file this session read, saved during \`${command}\`, is ${rewrites ? "" : "not "}this session's`, async () => {
+    const activity = await readActivity([
+      ...bash(`cat ${FILE}`, NOW - 60, NOW - 59),
+      ...bash(command, NOW, NOW + 9),
+    ]);
+    assert.equal(changedBySession(activity, FILE, [ROOT], [NOW + 5]), rewrites);
+  });
+
 for (const [name, lines, times, expected] of cases)
   test(`${name}: ${expected ? "this session's" : "not this session's"}`, async () => {
     const activity = await readActivity(lines);
