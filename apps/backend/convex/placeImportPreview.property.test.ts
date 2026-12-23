@@ -61,7 +61,7 @@ const NAMES = ["Cafe", "Café", "Bar"] as const;
 const observation = fc.record({
   release: fc.constantFrom(...RELEASES),
   name: fc.constantFrom(...NAMES),
-  lat: fc.constantFrom(38.72, 38.73),
+  lat: fc.constantFrom(38.72, 38.721),
   type: fc.constantFrom("cafe", "coffee_shop"),
   operatingStatus: fc.constantFrom("open" as const, "closed" as const),
 });

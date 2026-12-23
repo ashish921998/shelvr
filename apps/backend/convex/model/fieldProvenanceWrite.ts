@@ -5,8 +5,10 @@ import {
   canonical,
   confirmedExpiry,
   decide,
+  DETAIL_FIELD_KEYS,
   expirationPlan,
-  fieldsFor,
+  groupKeys,
+  holdsDetails,
   nextExpiry,
   outcomeName,
   type DecideResult,
@@ -18,6 +20,7 @@ import { isOutdated } from "./catalogRelease";
 import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
+import { isDetailField, validDetail } from "./placeDetailsFields";
 import type { ProvenanceSource } from "./placeRefFields";
 import { matchId } from "./providerRefs";
 import { validPoint } from "./tripPlace";
@@ -49,44 +52,49 @@ export type ProposeRequest = {
   groups: GroupInput[];
 };
 
-type PlacePatch = Partial<Doc<"places">>;
+type Details = Doc<"placeDetails">;
+type Stored = Record<string, FieldValue | undefined>;
+
+export type GroupOutcome = {
+  outcome: string;
+  changesVenue: boolean;
+  opensReview: boolean;
+};
 
 export async function proposeGroups(
   ctx: MutationCtx,
   place: Doc<"places">,
   request: ProposeRequest,
 ): Promise<string[]> {
+  const outcomes = await proposeEach(ctx, place, request);
+  return outcomes.map(({ outcome }) => outcome);
+}
+
+export async function proposeEach(
+  ctx: MutationCtx,
+  place: Doc<"places">,
+  request: ProposeRequest,
+): Promise<GroupOutcome[]> {
   assertObservation(request);
   assertGroups(place, request.groups);
   const authority = await authorityOf(ctx, place, request);
   let current = place;
-  const outcomes: string[] = [];
+  const outcomes: GroupOutcome[] = [];
   for (const group of request.groups) {
-    const next = await proposeOne(ctx, current, request, authority, group);
-    outcomes.push(next.outcome);
-    if (next.place) current = next.place;
-  }
-  return outcomes;
-}
-
-export async function previewGroups(
-  ctx: QueryCtx,
-  place: Doc<"places">,
-  request: ProposeRequest,
-): Promise<{ outcome: string; changesVenue: boolean }[]> {
-  assertObservation(request);
-  assertGroups(place, request.groups);
-  const authority = await authorityOf(ctx, place, request);
-  const previews = [];
-  for (const group of request.groups) {
-    const { result } = await decideGroup(ctx, place, request, authority, group);
-    previews.push({
+    const {
+      result,
+      place: next,
+      opensReview = false,
+    } = await proposeOne(ctx, current, request, authority, group);
+    outcomes.push({
       outcome: outcomeName(result),
       changesVenue:
         result.kind === "apply" && Object.keys(result.patch).length > 0,
+      opensReview,
     });
+    if (next) current = next;
   }
-  return previews;
+  return outcomes;
 }
 
 export async function leaseDueRefreshes(
@@ -247,11 +255,21 @@ async function expireRow(
     now,
   );
   const before = await ctx.db.get(row.placeId);
-  if (before) await clearExpiredFields(ctx, before, row.expiringKeys ?? keys);
+  const held = before ? await storedValues(ctx, before, row.field) : {};
+  if (before)
+    await writePlace(
+      ctx,
+      before,
+      Object.fromEntries(
+        (row.expiringKeys ?? keys)
+          .filter((key) => held[key] !== undefined)
+          .map((key) => [key, null]),
+      ),
+    );
   const place = await ctx.db.get(row.placeId);
   if (place) await recordExpiration(ctx, row);
-  const stored = place ? storedValues(place) : {};
-  const group = fieldsFor(row.field) ?? [];
+  const stored = place ? await storedValues(ctx, place, row.field) : {};
+  const group = groupKeys(row.field, held) ?? [];
   const kept = group.filter((key) => stored[key] !== undefined);
   if (!place || (kept.length === 0 && !(row.locked && group.length > 0))) {
     await ctx.db.delete(row._id);
@@ -315,6 +333,7 @@ async function decideGroup(
   const existingRow = await provenanceRow(ctx, place._id, group.field);
   const open = await openValueConflicts(ctx, place._id, group.field);
   const observation = observationFor(request, authority, group);
+  const stored = await storedValues(ctx, place, group.field);
   const expired = await expirationRow(
     ctx,
     place._id,
@@ -324,7 +343,7 @@ async function decideGroup(
   const decided = decide(
     observation,
     existingRow,
-    storedValues(place),
+    stored,
     open.length > 0,
     expired?.observedAt,
   );
@@ -338,7 +357,7 @@ async function decideGroup(
     (proposed?.proposedObservedAt ?? 0) > request.observedAt
       ? { kind: "refuse", reason: "stale_observation" }
       : decided;
-  return { existingRow, open, proposed, observation, result };
+  return { existingRow, open, proposed, observation, stored, result };
 }
 
 function droppedDeadline(
@@ -360,8 +379,12 @@ async function proposeOne(
   request: ProposeRequest,
   authority: Authority,
   group: GroupInput,
-): Promise<{ outcome: string; place: Doc<"places"> | null }> {
-  const { existingRow, open, proposed, observation, result } =
+): Promise<{
+  result: DecideResult;
+  place: Doc<"places"> | null;
+  opensReview?: boolean;
+}> {
+  const { existingRow, open, proposed, observation, stored, result } =
     await decideGroup(ctx, place, request, authority, group);
   if (droppedDeadline(request, existingRow, result))
     await recordExpiration(ctx, {
@@ -372,11 +395,7 @@ async function proposeOne(
     });
   if (result.kind === "refuse") {
     if (existingRow && result.reason === "pending_conflict") {
-      const expiry = confirmedExpiry(
-        existingRow,
-        observation,
-        storedValues(place),
-      );
+      const expiry = confirmedExpiry(existingRow, observation, stored);
       if (expiry)
         await ctx.db.patch(existingRow._id, {
           observedAt: observation.observedAt,
@@ -384,7 +403,7 @@ async function proposeOne(
           expiringKeys: expiry.expiringKeys,
         });
     }
-    return { outcome: outcomeName(result), place: null };
+    return { result, place: null };
   }
   if (result.kind === "conflict") {
     await upsertConflict(
@@ -395,22 +414,19 @@ async function proposeOne(
       existingRow?.source,
       proposed,
     );
-    return { outcome: outcomeName(result), place: null };
+    return { result, place: null, opensReview: proposed === undefined };
   }
   if (result.kind === "unchanged") {
     if (request.source === "editor")
       await resolveConflicts(ctx, open, request.observedAt);
-    return { outcome: outcomeName(result), place: null };
+    return { result, place: null };
   }
-  await writeProvenance(ctx, place, existingRow, observation, result);
+  await writeProvenance(ctx, place, existingRow, observation, stored, result);
   const updated =
-    result.kind === "apply" ? await patchPlace(ctx, place, result.patch) : null;
+    result.kind === "apply" ? await writePlace(ctx, place, result.patch) : null;
   if (result.kind === "apply")
     await resolveConflicts(ctx, open, request.observedAt);
-  return {
-    outcome: outcomeName(result),
-    place: updated ?? place,
-  };
+  return { result, place: updated };
 }
 
 function storedExpiry(
@@ -454,16 +470,13 @@ async function writeProvenance(
   place: Doc<"places">,
   existing: Doc<"placeFieldSources"> | null,
   observation: FieldObservation,
+  stored: Stored,
   result: Extract<DecideResult, { kind: "apply" | "draft" }>,
 ): Promise<void> {
   const sameSource = existing?.source === observation.source;
   const refreshAt =
     observation.refreshAt ?? (sameSource ? existing?.refreshAt : undefined);
-  const { expiresAt, expiringKeys } = nextExpiry(
-    existing,
-    observation,
-    storedValues(place),
-  );
+  const { expiresAt, expiringKeys } = nextExpiry(existing, observation, stored);
   const sourceUrl =
     observation.sourceUrl ?? (sameSource ? existing?.sourceUrl : undefined);
   const confidence =
@@ -503,48 +516,57 @@ async function writeProvenance(
   });
 }
 
-async function patchPlace(
+async function writePlace(
   ctx: MutationCtx,
   place: Doc<"places">,
   changes: Record<string, FieldValue | null>,
 ): Promise<Doc<"places"> | null> {
-  const patch: PlacePatch = {};
-  for (const [key, value] of Object.entries(changes))
-    assignPatch(patch, key, value);
+  const patch: Partial<Doc<"places">> = {};
+  const details: Partial<Details> = {};
+  for (const [key, value] of Object.entries(changes)) {
+    const cleared = value === null ? undefined : value;
+    if (acceptsValue(key, cleared))
+      Object.assign(isDetailField(key) ? details : patch, { [key]: cleared });
+  }
+  if (Object.keys(details).length > 0)
+    await writeDetails(ctx, place._id, details);
   if (typeof patch.name === "string")
     patch.searchName = foldedSearchName(patch.name);
   if (Object.keys(patch).length === 0) return null;
   await ctx.db.patch(place._id, patch);
   const fresh = await ctx.db.get(place._id);
-  if (
-    fresh &&
-    fresh.status === "live" &&
-    ("lat" in changes || "lng" in changes)
-  )
+  if (fresh && fresh.status === "live" && ("lat" in patch || "lng" in patch))
     await indexPlace(ctx, fresh);
   return fresh;
 }
 
-function assignPatch(
-  patch: PlacePatch,
-  key: string,
-  value: FieldValue | null,
-): void {
-  const cleared = value === null ? undefined : value;
-  if (acceptsValue(key, cleared)) Object.assign(patch, { [key]: cleared });
+async function writeDetails(
+  ctx: MutationCtx,
+  placeId: Id<"places">,
+  changes: Partial<Details>,
+): Promise<void> {
+  const row = await detailsRow(ctx, placeId);
+  const left = { ...row, ...changes } as Record<string, unknown>;
+  const empty = DETAIL_FIELD_KEYS.every((key) => left[key] === undefined);
+  if (row === null) {
+    if (!empty)
+      await ctx.db.insert("placeDetails", {
+        ...changes,
+        placeId,
+        updatedAt: Date.now(),
+      });
+  } else if (empty) await ctx.db.delete(row._id);
+  else await ctx.db.patch(row._id, { ...changes, updatedAt: Date.now() });
 }
 
-async function clearExpiredFields(
-  ctx: MutationCtx,
-  place: Doc<"places">,
-  keys: readonly string[],
-): Promise<void> {
-  const patch: PlacePatch = {};
-  for (const key of keys) {
-    if (placeValue(place, key) === undefined) continue;
-    assignPatch(patch, key, null);
-  }
-  if (Object.keys(patch).length > 0) await ctx.db.patch(place._id, patch);
+async function detailsRow(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+): Promise<Details | null> {
+  return await ctx.db
+    .query("placeDetails")
+    .withIndex("by_place", (q) => q.eq("placeId", placeId))
+    .unique();
 }
 
 async function upsertConflict(
@@ -629,7 +651,7 @@ export async function openValueConflicts(
   return rows.filter((row) => row.reason === "value_conflict");
 }
 
-async function provenanceRow(
+export async function provenanceRow(
   ctx: QueryCtx,
   placeId: Id<"places">,
   field: string,
@@ -642,19 +664,29 @@ async function provenanceRow(
     .unique();
 }
 
-function storedValues(
+async function storedValues(
+  ctx: QueryCtx,
   place: Doc<"places">,
-): Record<string, FieldValue | undefined> {
-  const row: Record<string, unknown> = place;
+  field: string,
+): Promise<Stored> {
+  const details = holdsDetails(field)
+    ? await detailsRow(ctx, place._id)
+    : undefined;
+  return {
+    ...pickValues(place, PLACE_FIELD_KEYS),
+    ...pickValues(details ?? {}, DETAIL_FIELD_KEYS),
+  };
+}
+
+function pickValues(
+  row: Record<string, unknown>,
+  keys: readonly string[],
+): Stored {
   return Object.fromEntries(
-    PLACE_FIELD_KEYS.flatMap((key) =>
+    keys.flatMap((key) =>
       row[key] === undefined ? [] : [[key, row[key] as FieldValue]],
     ),
   );
-}
-
-function placeValue(place: Doc<"places">, key: string): FieldValue | undefined {
-  return storedValues(place)[key];
 }
 
 function assertObservation(request: ProposeRequest): void {
@@ -685,8 +717,17 @@ function assertGroups(
 ): void {
   if (groups.length > GROUP_LIMIT) throw new Error("Too many groups");
   for (const { field, values = {} } of groups) {
-    for (const value of Object.values(values))
-      if (!fitsLimit(value)) throw new Error("Place value is too long");
+    for (const [key, value] of Object.entries(values)) {
+      if (!isDetailField(key)) {
+        if (!fitsLimit(value)) throw new Error("Place value is too long");
+      } else if (
+        value !== undefined &&
+        value !== null &&
+        value !== "unknown" &&
+        !validDetail(key, value)
+      )
+        throw new Error("Invalid place detail");
+    }
     if (
       field === "point" &&
       !validPoint(

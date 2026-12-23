@@ -12,7 +12,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { prepare, preview } from "./place-import.mjs";
+import {
+  prepare,
+  preview,
+  resume,
+  savePreview,
+  start,
+  validate,
+} from "./place-import.mjs";
+import { chooseTarget, configuredEnv } from "./place-import-run.mjs";
 
 const RELEASE = "2026-11-18.0";
 
@@ -66,6 +74,7 @@ const counts = (total) => ({
   venues: {},
   fields: {},
   cost: {},
+  next: total,
 });
 const answer = (batch) => counts(JSON.parse(batch).places.length);
 
@@ -134,7 +143,10 @@ test("prepare counts every row once and writes batches of at most 100", async (t
     JSON.parse(readFileSync(join(options.output, "manifest.json"), "utf8")),
     manifest,
   );
-  assert.deepEqual(manifest, {
+  const { checksum, ...rest } = manifest;
+  const area = { south: 38.72, west: -9.14, north: 38.72, east: -9.14 };
+  assert.match(checksum, /^[0-9a-f]{64}$/);
+  assert.deepEqual(rest, {
     provider: "overture",
     release: RELEASE,
     batches: 2,
@@ -142,7 +154,9 @@ test("prepare counts every row once and writes batches of at most 100", async (t
     kept: 106,
     duplicateIds: 1,
     sharedSourceRecords: 1,
-    bounds: { south: 38.72, west: -9.14, north: 38.72, east: -9.14 },
+    outsideCoverage: 0,
+    coverage: area,
+    bounds: area,
     rejected: { unsupported_type: 1, unlicensed: 1, not_a_place: 1 },
     unsupportedTypes: { hospital: 1 },
   });
@@ -268,4 +282,271 @@ test("preview needs the manifest that prepare writes last", async (t) => {
   await prepare(options);
   rmSync(join(options.output, "manifest.json"));
   await assert.rejects(preview(options.output, answer), /manifest/);
+});
+
+const COVERAGE = { west: -10, south: 38, east: -9, north: 39 };
+const many = (count) =>
+  Array.from({ length: count }, (_, i) => feature(`id-${i}`));
+const TOOL = fileURLToPath(new URL("./place-import.mjs", import.meta.url));
+const runTool = (args, env = {}) =>
+  spawnSync(process.execPath, [TOOL, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, ...env },
+  });
+
+const ZERO = await preview(
+  await (async () => {
+    const directory = mkdtempSync(join(tmpdir(), "shelvr-place-import-"));
+    process.on("exit", () => rmSync(directory, { recursive: true }));
+    const input = join(directory, "none.jsonl");
+    writeFileSync(input, "");
+    const output = join(directory, "out");
+    await prepare({ provider: "overture", release: RELEASE, input, output });
+    return output;
+  })(),
+  () => assert.fail("An empty dataset has nothing to ask"),
+);
+const whole = (request) => {
+  const { places } = JSON.parse(request);
+  const counts = structuredClone(ZERO.counts);
+  counts.records.total = places.length;
+  return { ...counts, next: places.length, changed: [] };
+};
+
+function fakeServer({ failures = 0, stopAt } = {}) {
+  const calls = [];
+  let run = { runId: "run", state: "running", nextBatch: 0, batches: 0 };
+  let left = failures;
+  const call = async (name, args) => {
+    const step = name.split(":")[1];
+    calls.push(step);
+    if (step === "start") run = { ...run, batches: args.batches };
+    if (step === "importBatch" && left > 0) {
+      left--;
+      throw new Error("private content");
+    }
+    if (step === "importBatch" && args.batch === run.nextBatch)
+      run = {
+        ...run,
+        nextBatch: args.batch + 1,
+        state: args.batch === stopAt ? "paused" : "running",
+      };
+    if (step === "resume") run = { ...run, state: "running" };
+    if (step === "finish") run = { ...run, state: "completed" };
+    if (step === "fail")
+      run = { ...run, state: "failed", failure: { batch: args.batch } };
+    return run;
+  };
+  return { call, calls, wait: async () => {}, target: "dev" };
+}
+
+test("prepare keeps only the records inside the declared coverage", async (t) => {
+  const options = workspace(t, [
+    feature("in"),
+    feature("out", {}),
+    { ...feature("far"), geometry: { type: "Point", coordinates: [5, 38.72] } },
+  ]);
+  const manifest = await prepare({ ...options, coverage: COVERAGE });
+  assert.equal(manifest.kept, 2);
+  assert.equal(manifest.outsideCoverage, 1);
+  assert.deepEqual(manifest.coverage, COVERAGE);
+  await assert.rejects(
+    prepare({ ...options, output: `${options.output}2`, coverage: {} }),
+    /coverage/,
+  );
+});
+
+test("the checksum changes with the data, the batches, the release and the coverage", async (t) => {
+  const rows = many(3);
+  const checksums = new Set();
+  for (const [data, changes] of [
+    [rows, {}],
+    [rows.slice(1), {}],
+    [rows.toReversed(), {}],
+    [rows, { release: "2026-10-21.0" }],
+    [rows, { coverage: { ...COVERAGE, north: 40 } }],
+  ]) {
+    const options = { ...workspace(t, data), coverage: COVERAGE, ...changes };
+    checksums.add((await prepare(options)).checksum);
+  }
+  assert.equal(checksums.size, 5);
+});
+
+test("validate names what is wrong and never prints a record", async (t) => {
+  const options = { ...workspace(t, many(150)), coverage: COVERAGE };
+  await prepare(options);
+  assert.equal((await validate(options.output)).status, "valid");
+  const file = join(options.output, "batches.jsonl");
+  const manifestFile = join(options.output, "manifest.json");
+  const good = readFileSync(file, "utf8");
+  const goodManifest = readFileSync(manifestFile, "utf8");
+  const [first, second] = good.split("\n");
+  for (const [text, manifest, problem] of [
+    [good.replace("Cafe", "Private"), {}, /checksum/],
+    [`${second}\n${first}\n`, {}, /checksum/],
+    [`${first}\n`, {}, /counts other/],
+    [`${first}\n{"places`, {}, /cannot be read/],
+    [good.replace("38.72", "91"), {}, /not valid/],
+    [good.replace(RELEASE, "2026-10-21.0"), {}, /another provider/],
+    [good, { coverage: { ...COVERAGE, north: 38.5 } }, /outside/],
+    [good, { rejected: { not_a_place: 1 } }, /could not be read/],
+    ["", { batches: 0, kept: 0 }, /empty/],
+  ]) {
+    writeFileSync(file, text);
+    writeFileSync(
+      manifestFile,
+      JSON.stringify({ ...JSON.parse(goodManifest), ...manifest }),
+    );
+    const { status, problems } = await validate(options.output);
+    assert.equal(status, "invalid");
+    assert.match(problems.join("\n"), problem);
+    assert.ok(!problems.join().includes("Private"));
+  }
+});
+
+test("preview carries what earlier batches changed and asks again for the rest", async (t) => {
+  const options = workspace(t, many(150));
+  await prepare(options);
+  const sizes = [];
+  const carried = [];
+  const report = await preview(options.output, (request) => {
+    const { places, carried: rows } = JSON.parse(request);
+    sizes.push(places.length);
+    carried.push(rows.length);
+    const next = Math.min(places.length, 60);
+    const counts = whole(JSON.stringify({ places: places.slice(0, next) }));
+    const row = { _id: `~${sizes.length}`, name: "Cafe", searchName: "cafe" };
+    return { ...counts, changed: [{ table: "places", row }] };
+  });
+  assert.deepEqual(sizes, [100, 40, 50]);
+  assert.deepEqual(carried, [0, 1, 2]);
+  assert.equal(report.status, "complete");
+  assert.equal(report.readiness.ready, true);
+});
+
+test("preview is not ready when the data no longer matches its checksum", async (t) => {
+  const options = workspace(t, many(2));
+  await prepare(options);
+  const file = join(options.output, "batches.jsonl");
+  writeFileSync(file, readFileSync(file, "utf8").replace("Cafe", "Other"));
+  const report = await preview(options.output, whole);
+  assert.equal(report.status, "incomplete");
+  assert.deepEqual(report.readiness.blocking, ["dataset.altered"]);
+});
+
+test("start needs a ready preview of the same data on the same deployment", async (t) => {
+  const options = workspace(t, many(2));
+  await prepare(options);
+  const server = fakeServer();
+  await assert.rejects(start(options.output, server), /Preview this dataset/);
+  await savePreview(options.output, "production", whole);
+  await assert.rejects(start(options.output, server), /Preview this dataset/);
+  await savePreview(options.output, "dev", (request) => {
+    const part = whole(request);
+    part.records.invalid = 1;
+    return part;
+  });
+  await assert.rejects(start(options.output, server), /not ready/);
+  assert.deepEqual(server.calls, []);
+  await savePreview(options.output, "dev", whole);
+  assert.equal((await start(options.output, server)).state, "completed");
+  assert.deepEqual(server.calls, ["start", "importBatch", "finish"]);
+});
+
+test("start retries a batch, then records the failure without its content", async (t) => {
+  const options = workspace(t, many(150));
+  await prepare(options);
+  await savePreview(options.output, "dev", whole);
+  const twice = fakeServer({ failures: 2 });
+  assert.equal((await start(options.output, twice)).state, "completed");
+  const always = fakeServer({ failures: 9 });
+  const run = await start(options.output, always);
+  assert.deepEqual(run.failure, { batch: 0 });
+  assert.equal(run.state, "failed");
+  assert.equal(always.calls.filter((c) => c === "importBatch").length, 3);
+  assert.ok(!JSON.stringify(run).includes("private"));
+});
+
+test("a pause stops the driver, and resume sends only what is left", async (t) => {
+  const options = workspace(t, many(250));
+  await prepare(options);
+  await savePreview(options.output, "dev", whole);
+  const server = fakeServer({ stopAt: 0 });
+  assert.equal((await start(options.output, server)).state, "paused");
+  server.calls.length = 0;
+  const run = await resume(options.output, "run", server);
+  assert.equal(run.state, "completed");
+  assert.deepEqual(server.calls, [
+    "resume",
+    "importBatch",
+    "importBatch",
+    "finish",
+  ]);
+});
+
+test("production is only used when it is asked for, and written only when confirmed", () => {
+  const dev = { CONVEX_DEPLOYMENT: "dev:example" };
+  assert.equal(chooseTarget({ writes: true }, dev), "dev:example");
+  assert.equal(chooseTarget({ prod: true }, dev), "production");
+  assert.throws(
+    () => chooseTarget({ prod: true, writes: true }, dev),
+    /--confirm-production/,
+  );
+  assert.equal(
+    chooseTarget({ prod: true, writes: true, confirmed: true }, dev),
+    "production",
+  );
+  for (const env of [
+    { CONVEX_DEPLOY_KEY: "prod:example|secret" },
+    { CONVEX_DEPLOYMENT: "prod:example" },
+  ])
+    assert.throws(() => chooseTarget({}, env), /--prod/);
+  assert.equal(
+    chooseTarget({}, { CONVEX_DEPLOY_KEY: "dev:example|secret" }),
+    "dev:example",
+  );
+});
+
+test("the deployment is read from the backend's env files, and the shell wins", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "shelvr-place-import-"));
+  t.after(() => rmSync(directory, { recursive: true }));
+  writeFileSync(join(directory, ".env.local"), "CONVEX_DEPLOYMENT=prod:one\n");
+  const read = (env) => configuredEnv(directory, env).CONVEX_DEPLOYMENT;
+  assert.equal(read({}), "prod:one");
+  assert.equal(read({ CONVEX_DEPLOYMENT: "dev:two" }), "dev:two");
+});
+
+test("the command line separates wrong usage from failure and guards production", (t) => {
+  for (const args of [
+    [],
+    ["delete"],
+    ["constructor"],
+    ["start"],
+    ["prepare", "overture", RELEASE, "in", "out"],
+    ["status", "--everything"],
+  ])
+    assert.equal(runTool(args).status, 2, args.join(" "));
+  const refused = runTool(["cancel", "run", "--prod"]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /--confirm-production/);
+  const guarded = runTool(["status"], { CONVEX_DEPLOYMENT: "prod:example" });
+  assert.equal(guarded.status, 1);
+  assert.match(guarded.stderr, /--prod/);
+  const options = workspace(t, many(2));
+  const prepared = runTool([
+    "prepare",
+    "overture",
+    RELEASE,
+    options.input,
+    options.output,
+    "--coverage=-10,38,-9,39",
+  ]);
+  assert.equal(prepared.status, 0, prepared.stderr);
+  assert.equal(runTool(["validate", options.output]).status, 0);
+  assert.equal(
+    JSON.parse(runTool(["inspect", options.output]).stdout).dataset.kept,
+    2,
+  );
+  appendFileSync(join(options.output, "batches.jsonl"), "{\n");
+  assert.equal(runTool(["validate", options.output]).status, 1);
 });

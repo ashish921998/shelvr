@@ -48,6 +48,9 @@ import {
   savedDateStopValidator,
   savedDateTimeValidator,
 } from "./model/datePlan";
+import { importStateValidator } from "./model/importRun";
+import { coverageValidator, openProviderValidator } from "./model/openDataset";
+import { placeDetailValidators } from "./model/placeDetailsFields";
 import { visitSpotValidator } from "./model/placeVisits";
 
 export default defineSchema({
@@ -171,6 +174,7 @@ export default defineSchema({
     })
     .index("by_brand_key", { fields: ["brandKey"] })
     .index("by_merged_into", { fields: ["mergedInto"] })
+    .index("by_search_name_and_lat", ["searchName", "lat"])
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["status", "searchName"],
@@ -284,6 +288,38 @@ export default defineSchema({
     .index("by_proposed_expires_at", ["proposedExpiresAt"])
     .index("by_provider_and_ref_and_status", ["provider", "ref", "status"])
     .index("by_place_and_field_and_status", ["placeId", "field", "status"]),
+
+  placeDetails: defineTable(
+    v
+      .object(placeDetailValidators)
+      .partial()
+      .extend({ placeId: v.id("places"), updatedAt: v.number() }),
+  ).index("by_place", ["placeId"]),
+
+  placeImportRuns: defineTable({
+    provider: openProviderValidator,
+    release: v.string(),
+    observedAt: v.number(),
+    checksum: v.string(),
+    coverage: coverageValidator,
+    batches: v.number(),
+    records: v.number(),
+    state: importStateValidator,
+    nextBatch: v.number(),
+    nextRecord: v.number(),
+    nextDigest: v.string(),
+    reviewCursor: v.optional(v.string()),
+    dismissedReviews: v.number(),
+    counts: v.record(v.string(), v.record(v.string(), v.number())),
+    failure: v.optional(v.object({ batch: v.number(), at: v.number() })),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  }).index("by_provider_and_state_and_observed_at", [
+    "provider",
+    "state",
+    "observedAt",
+  ]),
 
   placeRemovals: defineTable({
     userId: v.string(),

@@ -5,6 +5,8 @@ import { foldedSearchName } from "./placeName";
 import { classify, isExcluded, foursquarePath } from "./placeVocab";
 import { validPoint } from "./tripPlace";
 
+export const MAX_IMPORT_BATCH = 100;
+
 const MAX_REF = 128;
 const MAX_NAME = 200;
 const MAX_TEXT = 200;
@@ -253,6 +255,8 @@ export function createBlock(
     return "low_confidence";
   return locality === undefined ? "no_locality" : null;
 }
+
+export const openPlaceKind = ({ path }: OpenPlace) => classify(path)?.kind;
 
 export function openPlaceGroups(place: OpenPlace): GroupInput[] {
   const { name, aliases, brandKey, lat, lng, operatingStatus } = place;

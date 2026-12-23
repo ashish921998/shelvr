@@ -42,7 +42,7 @@ import {
   matchIds,
   setProviderRef,
 } from "./model/providerRefs";
-import { releaseTarget } from "./model/catalogRelease";
+import { attachImportIds, releaseTarget } from "./model/catalogRelease";
 import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
 import { releaseTime } from "./model/openRelease";
 import { distanceKm } from "./model/trip";
@@ -457,30 +457,6 @@ async function insertCatalogPlace(
   });
 }
 
-async function attachCatalogIds(
-  ctx: MutationCtx,
-  placeId: Id<"places">,
-  ids: ImportId[],
-  record: ImportRecord,
-  observedAt: number,
-): Promise<RefPlan | undefined> {
-  const plans: RefPlan[] = [];
-  for (const id of ids)
-    plans.push(
-      await planProviderRef(ctx, {
-        ...id,
-        placeId,
-        mode: "attach",
-        matchedBy: "import",
-        release: id.provider === "overture" ? observedAt : undefined,
-        record,
-      }),
-    );
-  const refused = plans.find((plan) => plan.kind === "conflict");
-  for (const plan of refused ? [refused] : plans) await applyRefPlan(ctx, plan);
-  return refused;
-}
-
 async function storeCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
@@ -519,7 +495,14 @@ async function storeCatalogPlace(
   const placeId = added
     ? await insertCatalogPlace(ctx, place)
     : target.place._id;
-  if (await attachCatalogIds(ctx, placeId, ids, record, observedAt)) {
+  const { refused } = await attachImportIds(
+    ctx,
+    placeId,
+    ids,
+    { provider: "overture", observedAt },
+    { matchedBy: "import", record },
+  );
+  if (refused) {
     if (added) throw new Error("Conflicting catalog place identifiers");
     return "conflict";
   }

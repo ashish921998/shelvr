@@ -318,7 +318,11 @@ export async function expectProviderRefsConsistent(
   const reviewed = new Set(
     reviews
       .filter((review) => review.status === "open")
-      .map((review) => `${review.provider}|${review.ref}|${review.reason}`),
+      .map(({ provider, ref, reason, placeId, field, proposedSource }) =>
+        reason === "value_conflict"
+          ? `${placeId}|${field}|${proposedSource}|${reason}`
+          : `${provider}|${ref}|${reason}`,
+      ),
   );
   expect(reviewed.size).toBe(reviews.filter((r) => r.status === "open").length);
   const holders = new Map<RefKey, Set<Id<"places">>>();

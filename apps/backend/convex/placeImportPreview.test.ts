@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
-import { proposeGroups } from "./model/fieldProvenanceWrite";
-import { openPlaceGroups } from "./model/openPlaces";
+import { importContext, importPlace } from "./model/catalogImport";
 import { releaseTime } from "./model/openRelease";
 import { importTarget, matchIds, setProviderRef } from "./model/providerRefs";
 import {
@@ -15,6 +14,7 @@ import {
   everything,
   known,
   preview,
+  seedLisbon,
 } from "./placeImportPreview.test.helpers";
 import { insertPlace, OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import { newConvexTest } from "./test.setup";
@@ -55,7 +55,7 @@ describe("a preview batch", () => {
       cafe("gone"),
       cafe("shared"),
       cafe("known-to-foursquare", { foursquareRef: FOURSQUARE_ID }),
-      cafe("new"),
+      cafe("new", { name: "Brand new" }),
       cafe("shut", { operatingStatus: "closed" }),
       cafe("unsure", { confidence: 0.5 }),
       cafe("nowhere", { locality: undefined }),
@@ -64,11 +64,12 @@ describe("a preview batch", () => {
     expect(records).toEqual({ total: 10, duplicate: 1, invalid: 1 });
     expect(venues).toEqual({
       existing: 1,
+      matched: 0,
+      created: 1,
       outdated: 0,
       retiredRef: 1,
       conflict: 1,
-      otherIdMatch: 1,
-      needsMatching: 1,
+      needsReview: 1,
       closed: 1,
       low_confidence: 1,
       no_locality: 1,
@@ -134,7 +135,7 @@ describe("a preview batch", () => {
   );
 
   it.each([true, false])(
-    "fits 100 known venues in one query, Foursquare id known %s",
+    "covers 100 known venues in two queries within the limits, Foursquare id known %s",
     async (foursquareKnown) => {
       const t = newConvexTest({ transactionLimits: true });
       const places = Array.from({ length: 100 }, (_, i) =>
@@ -169,13 +170,20 @@ describe("a preview batch", () => {
             });
           }
         });
-      expect((await preview(t, places)).venues).toMatchObject({
-        existing: 100,
+      const first = await preview(t, places);
+      const second = await t.query(internal.placeImportPreview.previewBatch, {
+        provider: "overture",
+        release: OVERTURE_RELEASE,
+        places: places.slice(first.next),
+        now: Date.now(),
+        carried: first.changed,
       });
+      expect(first.next + second.next).toBe(100);
+      expect(first.venues.existing + second.venues.existing).toBe(100);
     },
   );
 
-  it("projects the writes that the same proposal makes", async () => {
+  it("projects the writes that the same import makes", async () => {
     const t = newConvexTest();
     await t.mutation(internal.places.storeCatalog, {
       release: "2026-11-18.0",
@@ -190,34 +198,24 @@ describe("a preview batch", () => {
         },
       ],
     });
-    const place = cafe("a", { name: "New", lat: 38.73 });
+    const place = cafe("a", { name: "New", lat: 38.721 });
     const { fields, cost } = await preview(t, [place]);
     const written = await t.run(async (ctx) => {
-      const venue = await ctx.db.query("places").first();
-      if (!venue) throw new Error("No venue");
-      await proposeGroups(ctx, venue, {
-        source: "overture",
-        observedAt: NOW,
-        ref: "a",
-        groups: openPlaceGroups(place),
-      });
-      await setProviderRef(ctx, {
-        placeId: venue._id,
+      const run = await importContext(ctx, {
         provider: "overture",
-        ref: "a",
-        mode: "attach",
-        matchedBy: "import",
-        release: NOW,
+        observedAt: releaseTime("overture", OVERTURE_RELEASE, NOW),
       });
+      await importPlace(ctx, run, place);
       return (await ctx.meta.getTransactionMetrics()).documentsWritten.used;
     });
     expect(fields.changed).toBeGreaterThan(1);
-    expect(cost).toMatchObject({ projectedWrites: written, newVenueBytes: 0 });
+    expect(cost.projectedWrites).toBe(written);
+    expect(cost.insertedBytes).toBeGreaterThan(0);
   });
 
   it("counts the release stamp when an editor owns every fact, and nothing on a repeat", async () => {
     const t = newConvexTest();
-    const placeId = await known(t, "a");
+    const placeId = await known(t, "a", await seedLisbon(t));
     await t.mutation(internal.placeProvenance.propose, {
       placeId,
       source: "editor",
@@ -285,7 +283,11 @@ describe("a preview report", () => {
 
   it("is incomplete, and never ready, when a batch or a record is missing", () => {
     for (const parts of [[], [part(100)], [part(100), part(6)]]) {
-      const report = previewReport({ batches: 2, records: 107 }, parts);
+      const report = previewReport(
+        { batches: 2, records: 107 },
+        parts,
+        parts.length,
+      );
       expect(report.status).toBe("incomplete");
       expect(report.readiness.ready).toBe(false);
     }
@@ -295,17 +297,33 @@ describe("a preview report", () => {
     const report = previewReport(
       { batches: 2, records: 107 },
       [part(100), part(7)],
+      2,
       3,
     );
     expect(report).toMatchObject({ status: "incomplete", failedBatch: 3 });
     expect(report.readiness.ready).toBe(false);
   });
 
+  it("is ready once every batch answered with every count", () => {
+    const report = previewReport(
+      { batches: 2, records: 107 },
+      [part(100), part(7)],
+      2,
+    );
+    expect(report).toMatchObject({
+      status: "complete",
+      counts: { records: { total: 107 } },
+      readiness: { ready: true, blocking: [], missing: [], investigate: [] },
+    });
+  });
+
   it("is complete but still not ready while the matcher's counts are missing", () => {
-    const report = previewReport({ batches: 2, records: 107 }, [
-      part(100),
-      part(7),
-    ]);
+    const { matching: _, ...unmatched } = part(7);
+    const report = previewReport(
+      { batches: 2, records: 107 },
+      [part(100), unmatched],
+      2,
+    );
     expect(report).toMatchObject({
       status: "complete",
       counts: { records: { total: 107 } },
@@ -318,6 +336,27 @@ describe("a preview report", () => {
           "matching.unknownCities",
         ],
       },
+    });
+  });
+
+  it("is not ready for an empty dataset, an altered one or invalid records", () => {
+    const empty = previewReport({ batches: 0, records: 0 }, [], 0);
+    expect(empty.readiness).toMatchObject({
+      ready: false,
+      blocking: ["dataset.empty"],
+    });
+    const whole = { batches: 1, records: 7 };
+    const altered = previewReport({ ...whole, altered: true }, [part(7)], 1);
+    expect(altered).toMatchObject({
+      status: "incomplete",
+      readiness: { ready: false, blocking: ["dataset.altered"] },
+    });
+    const broken = part(7);
+    broken.records.invalid = 1;
+    const invalid = previewReport(whole, [broken], 1);
+    expect(invalid).toMatchObject({
+      status: "complete",
+      readiness: { ready: false, blocking: ["records.invalid"] },
     });
   });
 });

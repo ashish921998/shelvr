@@ -43,6 +43,10 @@ const UNOWNED_TABLES: Record<string, string> = {
     "which public source last set a field group on a catalog venue, with no owner key and no save text",
   placeFieldExpirations:
     "when a public source's value on a catalog venue expired, with no value, owner key or save text",
+  placeDetails:
+    "structured public facts about a catalog venue, such as opening hours, with no owner key, no private contact and no save text",
+  placeImportRuns:
+    "progress of an operator's catalog import, counts and a dataset checksum only: no owner key, no venue content, nothing of a person",
   waitlistSignups:
     "the marketing waitlist, keyed by email and consented to apart from any account",
   authVerifiers:

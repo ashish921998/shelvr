@@ -1,0 +1,722 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { internal } from "./_generated/api";
+import type { OpenPlace } from "./model/openPlaces";
+import {
+  attach,
+  cafe,
+  known,
+  LISBON_CITY,
+  seedLisbon,
+} from "./placeImportPreview.test.helpers";
+import {
+  activeRefs,
+  AREA,
+  catalogOf,
+  datasetOf,
+  everythingElse,
+  expectCatalogSound,
+  importAll,
+  importDataset,
+  named,
+  openReasons,
+  previewDataset,
+  RELEASES,
+  reviews,
+  sendBatch,
+  startImport,
+  venues,
+} from "./placeImports.test.helpers";
+import { insertPlace } from "./placeRefs.test.helpers";
+import { newConvexTest, type TestBackend } from "./test.setup";
+
+const FOURSQUARE_ID = "0123456789abcdef01234567";
+const METRES = 1 / 111_195;
+const north = (metres: number) => ({ lat: 38.72 + metres * METRES });
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function importChecked(
+  t: TestBackend,
+  places: OpenPlace[],
+  options?: Parameters<typeof datasetOf>[1],
+) {
+  const before = await venues(t);
+  const others = await everythingElse(t);
+  const dataset = await datasetOf(places, options);
+  const predicted = await previewDataset(t, dataset);
+  const run = await importDataset(t, dataset);
+  expect(run.counts).toEqual(predicted);
+  await expectCatalogSound(t, before);
+  expect(await everythingElse(t)).toEqual(others);
+  return run;
+}
+
+const catalogVenue = (
+  t: TestBackend,
+  name: string,
+  fields: Parameters<typeof insertPlace>[2] = {},
+) => insertPlace(t, name, { status: "catalog", city: "Lisboa", ...fields });
+
+describe("importing a record", () => {
+  it("creates a catalog venue with its reference, facts and city", async () => {
+    const t = newConvexTest();
+    const cityId = await seedLisbon(t);
+    const run = await importChecked(t, [
+      cafe("a", { address: "Rua 1", operatingStatus: "open" }),
+    ]);
+    expect(run).toMatchObject({
+      state: "completed",
+      counts: {
+        venues: { created: 1 },
+        changes: { newReferences: 1, openedReviews: 0 },
+        matching: { unknownCities: 0 },
+      },
+    });
+    const [venue] = await venues(t);
+    expect(venue).toMatchObject({
+      name: "Cafe",
+      searchName: "cafe",
+      city: "Lisboa",
+      cityId,
+      address: "Rua 1",
+      kind: "coffee",
+      operatingStatus: "open",
+      overtureId: "a",
+      source: "overture",
+      status: "catalog",
+    });
+    expect(venue.appleId).toBeUndefined();
+    expect(await activeRefs(t, venue._id)).toEqual(["overture a"]);
+    const { placeFieldSources: facts, placeDetails } = await catalogOf(t);
+    expect(facts).toHaveLength(5);
+    expect(placeDetails).toEqual([]);
+  });
+
+  it("keeps a Foursquare venue free of an Overture source or mirror", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importChecked(t, [cafe(FOURSQUARE_ID, { confidence: undefined })], {
+      provider: "foursquare",
+    });
+    const [venue] = await venues(t);
+    expect(venue.source).toBeUndefined();
+    expect(venue.overtureId).toBeUndefined();
+    expect(await activeRefs(t, venue._id)).toEqual([
+      `foursquare ${FOURSQUARE_ID}`,
+    ]);
+  });
+
+  it("attaches both ids of one record, then joins Foursquare's own file to it", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importChecked(t, [cafe("a", { foursquareRef: FOURSQUARE_ID })]);
+    const run = await importChecked(t, [cafe(FOURSQUARE_ID, north(20))], {
+      provider: "foursquare",
+    });
+    expect(run.counts.venues).toMatchObject({ existing: 1, created: 0 });
+    const [venue, ...more] = await venues(t);
+    expect(more).toEqual([]);
+    expect(await activeRefs(t, venue._id)).toEqual([
+      `foursquare ${FOURSQUARE_ID}`,
+      "overture a",
+    ]);
+    expect(await openReasons(t)).toEqual([]);
+  });
+
+  it("skips records that must not create a venue", async () => {
+    const t = newConvexTest();
+    const run = await importChecked(t, [
+      named("a", "Closed", { operatingStatus: "closed" }),
+      named("b", "Unsure", { confidence: 0.1 }),
+      named("c", "Nowhere", { locality: undefined }),
+    ]);
+    expect(run.counts.venues).toMatchObject({
+      created: 0,
+      closed: 1,
+      low_confidence: 1,
+      no_locality: 1,
+    });
+    expect(await venues(t)).toEqual([]);
+  });
+
+  it("refreshes a venue, keeps its old name as another name, and never moves it to live", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a")], { release: RELEASES.middle });
+    const [before] = await venues(t);
+    const run = await importChecked(t, [
+      cafe("a", { name: "Bistro", address: "Rua 2" }),
+    ]);
+    expect(run.counts).toMatchObject({
+      venues: { existing: 1 },
+      changes: { updated: 1, unchanged: 0 },
+    });
+    const [after] = await venues(t);
+    expect(after).toMatchObject({
+      _id: before._id,
+      name: "Bistro",
+      searchName: "bistro",
+      aliases: ["Cafe"],
+      address: "Rua 2",
+      status: "catalog",
+    });
+  });
+});
+
+describe("matching a record to a venue", () => {
+  it("joins the only venue of that name within 50 metres", async () => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Café", {
+      searchName: "cafe",
+      kind: "food",
+    });
+    const run = await importChecked(t, [cafe("a", north(40))]);
+    expect(run.counts.venues).toMatchObject({ matched: 1, created: 0 });
+    expect(await activeRefs(t, placeId)).toEqual(["overture a"]);
+    const { placeProviderRefs } = await catalogOf(t);
+    expect(placeProviderRefs).toMatchObject([{ matchedBy: "checked_search" }]);
+  });
+
+  it("finds a venue whose folded name was never stored", async () => {
+    const t = newConvexTest();
+    await catalogVenue(t, "Café");
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ matched: 1, created: 0 });
+  });
+
+  it("creates a new venue for another name at the same point", async () => {
+    const t = newConvexTest();
+    await catalogVenue(t, "Hotel", { searchName: "hotel" });
+    const run = await importChecked(t, [cafe("a"), named("b", "Bar")]);
+    expect(run.counts.venues).toMatchObject({ created: 2, needsReview: 0 });
+  });
+
+  it.each<
+    [
+      string,
+      { kind?: "stay"; overtureId?: string; appleId?: string; status?: "live" },
+      number,
+      string,
+    ]
+  >([
+    ["another kind", { kind: "stay" }, 0, "ambiguous_match"],
+    ["a point 200 metres away", {}, 200, "ambiguous_match"],
+    ["an unlisted branch 2 km away", {}, 2_000, "ambiguous_match"],
+    [
+      "another id of the same provider",
+      { overtureId: "other" },
+      0,
+      "provider_conflict",
+    ],
+    [
+      "an Apple point in the same city",
+      { appleId: "I1", status: "live" },
+      0,
+      "ambiguous_match",
+    ],
+  ])("asks for a review over %s", async (_, fields, metres, reason) => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Cafe", {
+      searchName: "cafe",
+      ...fields,
+    });
+    if (fields.overtureId) await attach(t, placeId, "overture", "other");
+    const { appleId } = fields;
+    if (appleId !== undefined)
+      await t.run((ctx) =>
+        ctx.db.insert("placeProviderRefs", {
+          placeId,
+          provider: "apple",
+          ref: appleId,
+          state: "active",
+          matchedBy: "editor",
+          matchedAt: 1,
+        }),
+      );
+    const run = await importChecked(t, [cafe("a", north(metres))]);
+    expect(run.counts.venues.created).toBe(0);
+    expect(run.counts.changes.openedReviews).toBe(1);
+    expect(await venues(t)).toHaveLength(1);
+    expect(await reviews(t)).toMatchObject([
+      {
+        reason,
+        provider: "overture",
+        ref: "a",
+        placeIds: [placeId],
+        status: "open",
+      },
+    ]);
+  });
+
+  it("asks for a review when two venues of that name are near", async () => {
+    const t = newConvexTest();
+    const fields = { searchName: "cafe" };
+    const near = await catalogVenue(t, "Cafe", { ...fields, ...north(10) });
+    const other = await catalogVenue(t, "Cafe", { ...fields, ...north(30) });
+    await importChecked(t, [cafe("a")]);
+    expect(await reviews(t)).toMatchObject([
+      { reason: "ambiguous_match", placeIds: [near, other] },
+    ]);
+  });
+
+  it("keeps two branches of one provider apart, whatever batch each is in", async () => {
+    for (const size of [1, 100]) {
+      const t = newConvexTest();
+      const run = await importChecked(
+        t,
+        [cafe("a"), cafe("b", north(2_000)), cafe("c", north(6_000))],
+        { size },
+      );
+      expect(run.counts.venues).toMatchObject({ created: 3, needsReview: 0 });
+    }
+  });
+
+  it("reviews a second id for one venue in one batch or the next", async () => {
+    for (const size of [1, 100]) {
+      const t = newConvexTest();
+      const run = await importChecked(t, [cafe("a"), cafe("b", north(10))], {
+        size,
+      });
+      expect(run.counts.venues).toMatchObject({ created: 1, conflict: 1 });
+      expect(await openReasons(t)).toContain("provider_conflict");
+    }
+  });
+
+  it("reviews two records of one provider that are 200 metres apart", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const run = await importChecked(t, [cafe("a"), cafe("b", north(200))]);
+    expect(run.counts.venues).toMatchObject({ created: 1, needsReview: 1 });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+  });
+
+  it("predicts a name that an earlier batch of the same import freed", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a")], { release: RELEASES.middle });
+    const run = await importChecked(t, [named("a", "Bar"), cafe("b")], {
+      size: 1,
+    });
+    expect(run.counts.venues).toMatchObject({ existing: 1, created: 1 });
+  });
+
+  it("ignores a venue of that name in another part of the world", async () => {
+    const t = newConvexTest();
+    await catalogVenue(t, "Cafe", { searchName: "cafe", lng: 20 });
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ created: 1, needsReview: 0 });
+  });
+
+  it("matches a hidden venue without showing it", async () => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Cafe", {
+      searchName: "cafe",
+      status: "hidden",
+      address: "Kept",
+    });
+    const run = await importChecked(t, [cafe("a", { address: "Sent" })]);
+    expect(run.counts.venues).toMatchObject({ matched: 1, created: 0 });
+    expect(await activeRefs(t, placeId)).toEqual(["overture a"]);
+    expect(await venues(t)).toMatchObject([
+      { status: "hidden", address: "Kept" },
+    ]);
+  });
+
+  it("follows a merged venue to the one that survived", async () => {
+    const t = newConvexTest();
+    const survivor = await catalogVenue(t, "Grand Cafe", {
+      searchName: "grand cafe",
+    });
+    await catalogVenue(t, "Cafe", {
+      searchName: "cafe",
+      status: "hidden",
+      mergedInto: survivor,
+    });
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ matched: 1, created: 0 });
+    expect(await activeRefs(t, survivor)).toEqual(["overture a"]);
+  });
+
+  it("never follows a merge that loops or points at nothing", async () => {
+    const t = newConvexTest();
+    const loop = await catalogVenue(t, "Cafe", { searchName: "cafe" });
+    await t.run((ctx) => ctx.db.patch(loop, { mergedInto: loop }));
+    const run = await importAll(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ created: 0, needsReview: 1 });
+    expect(await reviews(t)).toMatchObject([
+      { reason: "ambiguous_match", placeIds: [loop] },
+    ]);
+  });
+
+  it("does not call a venue new when it could not read every candidate", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 100; i++)
+        await ctx.db.insert("places", {
+          name: "Cafe",
+          searchName: "cafe",
+          city: "Elsewhere",
+          lat: 38.72,
+          lng: 100 + i * 0.01,
+          status: "catalog",
+          addedAt: 0,
+        });
+    });
+    const dataset = await datasetOf([cafe("a")]);
+    const predicted = await previewDataset(t, dataset);
+    const run = await importDataset(t, dataset);
+    expect(run.counts).toEqual(predicted);
+    expect(run.counts).toMatchObject({
+      venues: { created: 0, needsReview: 1 },
+      matching: { incompleteCandidates: 1, ambiguousMatches: 0 },
+    });
+    expect(await openReasons(t)).toEqual(["incomplete_candidates"]);
+    expect(await venues(t)).toHaveLength(100);
+  });
+
+  it("settles a crowded search when the exact name is rare", async () => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      for (let i = 0; i < 120; i++)
+        await ctx.db.insert("places", {
+          name: `Cafe ${i}`,
+          searchName: `cafe ${i}`,
+          city: "Lisboa",
+          lat: 38.72,
+          lng: -9.14,
+          status: "catalog",
+          addedAt: 0,
+        });
+    });
+    const run = await importAll(t, [named("a", "Cafe Novo")]);
+    expect(run.counts.venues).toMatchObject({ created: 1, needsReview: 0 });
+  });
+});
+
+describe("ids that disagree", () => {
+  it("reviews two ids that name two venues and moves neither", async () => {
+    const t = newConvexTest();
+    const first = await known(t, "a");
+    const second = await catalogVenue(t, "Other");
+    await attach(t, second, "foursquare", FOURSQUARE_ID);
+    const run = await importChecked(t, [
+      cafe("a", { foursquareRef: FOURSQUARE_ID }),
+    ]);
+    expect(run.counts.venues).toMatchObject({ conflict: 1, existing: 0 });
+    expect(await activeRefs(t, first)).toEqual(["overture a"]);
+    expect(await activeRefs(t, second)).toEqual([
+      `foursquare ${FOURSQUARE_ID}`,
+    ]);
+    expect(await openReasons(t)).toEqual(["provider_conflict"]);
+  });
+
+  it("reviews an id that two legacy venues share", async () => {
+    const t = newConvexTest();
+    await insertPlace(t, "One", { overtureId: "a" });
+    await insertPlace(t, "Two", { overtureId: "a" });
+    const run = await importAll(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ conflict: 1, created: 0 });
+    expect(await openReasons(t)).toEqual(["possible_duplicate"]);
+  });
+
+  it("uses an id that only the legacy field holds, and gives it a reference", async () => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Cafe", { overtureId: "a" });
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ existing: 1 });
+    expect(await activeRefs(t, placeId)).toEqual(["overture a"]);
+  });
+
+  it("lets a retired id authorize nothing", async () => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Old name");
+    await attach(t, placeId, "overture", "a", "retired");
+    const before = await catalogOf(t);
+    const run = await importChecked(t, [cafe("a")]);
+    expect(run.counts.venues).toMatchObject({ retiredRef: 1, created: 0 });
+    expect(await catalogOf(t)).toEqual(before);
+  });
+
+  it("refuses a Foursquare link to a venue with another name", async () => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Another");
+    await attach(t, placeId, "foursquare", FOURSQUARE_ID);
+    const run = await importChecked(t, [
+      cafe("a", { foursquareRef: FOURSQUARE_ID }),
+    ]);
+    expect(run.counts.venues).toMatchObject({ needsReview: 1, matched: 0 });
+    expect(await activeRefs(t, placeId)).toEqual([
+      `foursquare ${FOURSQUARE_ID}`,
+    ]);
+  });
+
+  it("reviews an id that moved more than 300 metres instead of moving the venue", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a")], { release: RELEASES.middle });
+    const run = await importChecked(t, [cafe("a", north(5_000))]);
+    expect(run.counts.venues).toMatchObject({ existing: 0, needsReview: 1 });
+    expect(await venues(t)).toMatchObject([{ lat: 38.72 }]);
+  });
+
+  it("opens one review for a problem however often it is sent, and closes it when it is gone", async () => {
+    const t = newConvexTest();
+    const blocker = await catalogVenue(t, "Cafe", {
+      searchName: "cafe",
+      ...north(200),
+    });
+    for (const release of [RELEASES.older, RELEASES.middle, RELEASES.middle])
+      await importAll(t, [cafe("a")], { release });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+    expect(await reviews(t)).toHaveLength(1);
+    await t.run((ctx) =>
+      ctx.db.patch(blocker, { name: "Kiosk", searchName: "kiosk" }),
+    );
+    const run = await importAll(t, [cafe("a")]);
+    expect(run.counts.venues.created).toBe(1);
+    expect(await openReasons(t)).not.toContain("ambiguous_match");
+    expect(await reviews(t)).toMatchObject([
+      { reason: "ambiguous_match", status: "resolved" },
+      { reason: "unknown_city" },
+    ]);
+  });
+});
+
+describe("cities", () => {
+  it("reviews an unknown city once and fills it when the city is seeded", async () => {
+    const t = newConvexTest();
+    const first = await importChecked(t, [cafe("a")], {
+      release: RELEASES.middle,
+    });
+    expect(first.counts.matching.unknownCities).toBe(1);
+    expect(await openReasons(t)).toEqual(["unknown_city"]);
+    expect((await venues(t))[0].cityId).toBeUndefined();
+    const cityId = await seedLisbon(t);
+    const second = await importChecked(t, [cafe("a")]);
+    expect(second.counts.matching.unknownCities).toBe(0);
+    expect(await venues(t)).toMatchObject([{ cityId, city: "Lisboa" }]);
+    expect(await openReasons(t)).toEqual([]);
+  });
+
+  it("never picks a city of that name that is far away, and never adds one", async () => {
+    const t = newConvexTest();
+    await t.mutation(internal.cityIdentity.seedCity, {
+      ...LISBON_CITY,
+      lat: 10,
+      lng: 10,
+    });
+    await importChecked(t, [cafe("a")]);
+    expect((await venues(t))[0].cityId).toBeUndefined();
+    expect(await t.run((ctx) => ctx.db.query("cities").collect())).toHaveLength(
+      1,
+    );
+  });
+
+  it("puts venues in the right one of two cities that share a name", async () => {
+    const t = newConvexTest();
+    const near = await seedLisbon(t);
+    const { cityId: far } = await t.mutation(internal.cityIdentity.seedCity, {
+      ...LISBON_CITY,
+      countryCode: "US",
+      regionCode: "US-ME",
+      lat: 44.03,
+      lng: -70.1,
+      timezone: "America/New_York",
+      wikidataId: "Q900002",
+    });
+    await importChecked(t, [cafe("a"), cafe("b", { lat: 44.03, lng: -70.1 })], {
+      coverage: { ...AREA, west: -80, north: 50 },
+    });
+    expect((await venues(t)).map(({ cityId }) => cityId)).toEqual([near, far]);
+  });
+});
+
+describe("facts someone else owns", () => {
+  it("leaves an editor's facts alone and still stamps the release", async () => {
+    const t = newConvexTest();
+    await importAll(t, [cafe("a")], { release: RELEASES.middle });
+    const [{ _id: placeId }] = await venues(t);
+    await t.mutation(internal.placeProvenance.propose, {
+      placeId,
+      source: "editor",
+      observedAt: 1,
+      groups: [{ field: "identity", name: "Chosen" }],
+    });
+    const run = await importChecked(t, [cafe("a", { name: "Imported" })]);
+    expect(run.counts.fields).toMatchObject({ locked: 1 });
+    expect(await venues(t)).toMatchObject([{ name: "Chosen" }]);
+  });
+
+  it("opens a value conflict between two providers and keeps the stored value", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [
+      cafe("a", { address: "Rua 1", foursquareRef: FOURSQUARE_ID }),
+    ]);
+    const run = await importChecked(
+      t,
+      [cafe(FOURSQUARE_ID, { address: "Rua 9" })],
+      { provider: "foursquare" },
+    );
+    expect(run.counts.fields.conflict).toBe(1);
+    expect(await venues(t)).toMatchObject([{ address: "Rua 1" }]);
+    expect(await openReasons(t)).toEqual(["value_conflict"]);
+  });
+
+  it("does not erase a fact the new release leaves out", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a", { address: "Rua 1", postalCode: "1000" })], {
+      release: RELEASES.middle,
+    });
+    await importChecked(t, [cafe("a", { address: "Rua 2" })]);
+    expect(await venues(t)).toMatchObject([
+      { address: "Rua 2", postalCode: "1000" },
+    ]);
+  });
+
+  it("gives a live venue a reference and changes nothing else about it", async () => {
+    const t = newConvexTest();
+    const placeId = await insertPlace(t, "Hand picked", { overtureId: "a" });
+    await attach(t, placeId, "overture", "a");
+    const [before] = await venues(t);
+    await importChecked(t, [
+      cafe("a", { address: "Rua 1", operatingStatus: "closed" }),
+    ]);
+    expect(await venues(t)).toEqual([before]);
+    expect(await openReasons(t)).toEqual([]);
+  });
+});
+
+describe("older releases", () => {
+  it("change nothing once a newer one covered the area", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const other = await catalogVenue(t, "Third", { searchName: "third" });
+    await attach(t, other, "foursquare", FOURSQUARE_ID);
+    await importAll(t, [cafe("a", { name: "New name" })]);
+    const before = await catalogOf(t);
+    const run = await importChecked(
+      t,
+      [
+        cafe("a", { name: "Old name" }),
+        named("vanished", "Vanished"),
+        named("third", "Third", { foursquareRef: FOURSQUARE_ID }),
+      ],
+      { release: RELEASES.older },
+    );
+    expect(run.counts.venues).toMatchObject({ outdated: 3, created: 0 });
+    expect(await catalogOf(t)).toEqual(before);
+  });
+
+  it("change nothing a newer import wrote before it was cancelled", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await catalogVenue(t, "Bar", { searchName: "bar", ...north(200) });
+    const newer = await datasetOf([cafe("a"), named("c", "Bar")]);
+    const { runId } = await startImport(t, newer);
+    await sendBatch(t, runId, newer, 0);
+    await t.mutation(internal.placeImports.cancel, { runId });
+    const before = await catalogOf(t);
+    const run = await importChecked(
+      t,
+      [cafe("b", north(200)), named("c", "Bar", north(2_000))],
+      { release: RELEASES.older },
+    );
+    expect(run.counts.venues).toMatchObject({ outdated: 2, needsReview: 0 });
+    expect(await catalogOf(t)).toEqual(before);
+  });
+
+  it("still add venues outside the area a newer release covered", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a")]);
+    const elsewhere = { ...AREA, west: 0, east: 10 };
+    const run = await importAll(t, [cafe("b", { lng: 5 })], {
+      release: RELEASES.older,
+      coverage: elsewhere,
+    });
+    expect(run.counts.venues.created).toBe(1);
+  });
+
+  it("repeat for free", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const dataset = await datasetOf([
+      cafe("a", { address: "Rua 1" }),
+      named("b", "Bar", { locality: "Unlisted" }),
+      cafe("c", north(200)),
+    ]);
+    await importDataset(t, dataset);
+    const before = await catalogOf(t);
+    const again = await importDataset(t, dataset);
+    expect(again.counts.changes).toMatchObject({
+      updated: 0,
+      openedReviews: 0,
+      newReferences: 0,
+    });
+    expect(await catalogOf(t)).toEqual(before);
+  });
+});
+
+describe("reviews of records that left the source", () => {
+  const blocked = async (t: TestBackend, lng = -9.14) => {
+    await catalogVenue(t, "Cafe", { searchName: "cafe", lng, ...north(200) });
+    await importAll(t, [cafe("a", { lng })], {
+      release: RELEASES.middle,
+      coverage: { ...AREA, east: 10 },
+    });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+  };
+  const bar = named("b", "Bar", { locality: "Lisboa" });
+
+  it("are dismissed after a complete newer import of the same area", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await blocked(t);
+    const run = await importChecked(t, [bar]);
+    expect(run.dismissedReviews).toBe(1);
+    expect(await reviews(t)).toMatchObject([{ status: "dismissed" }]);
+  });
+
+  it("stay when the import covered another area", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await blocked(t, 5);
+    const run = await importChecked(t, [bar]);
+    expect(run.dismissedReviews).toBe(0);
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+  });
+
+  it("stay when another provider was imported, or a record could not be read", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await blocked(t);
+    await importAll(t, [{ ...bar, ref: FOURSQUARE_ID }], {
+      provider: "foursquare",
+    });
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+    const run = await importAll(t, [bar, named("bad", "", {})]);
+    expect(run).toMatchObject({
+      state: "completed",
+      dismissedReviews: 0,
+      counts: { records: { invalid: 1 } },
+    });
+    expect(await openReasons(t)).toContain("ambiguous_match");
+  });
+
+  it.each([
+    ["unchanged", {}],
+    ["closed", { operatingStatus: "closed" as const }],
+  ])("stay when the record is still sent, %s", async (_, fields) => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await blocked(t);
+    const run = await importChecked(t, [cafe("a", fields), bar]);
+    expect(run.dismissedReviews).toBe(0);
+    expect(await openReasons(t)).toEqual(["ambiguous_match"]);
+  });
+});
