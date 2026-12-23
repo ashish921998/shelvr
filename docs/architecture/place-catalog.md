@@ -2416,8 +2416,10 @@ nothing subscribes to the query, and its `now` argument already changes on every
   decide whether every candidate was seen. So a chain with 100 venues of one name inside that band, or
   100 with an Apple id, sends its next new branch to review. A venue
   with no `searchName` would be invisible here, so `start`, every batch and the preview refuse to run
-  while one exists. Every writer sets it, and `places:backfillSearchName` fills old rows. Whether the
-  searches are still worth their cost is for the pilot to measure.
+  while one exists. Every writer sets it, and `places:backfillSearchName` fills old rows. The
+  [Lisbon pilot](../reports/lisbon-catalog-pilot.md#13-performance-measurements) got the same catalog without
+  the searches, for 71% fewer documents read, so they should be removed before any import larger than its central
+  box.
 
 **What an import writes.**
 
@@ -2952,7 +2954,8 @@ of the area with `cityIdentity:seedCity`. A venue in a city we do not hold is st
    It prints the finished run. Its `counts` should equal the preview's.
 
 5. Audit. Both parts must be `ready`. It reads the whole catalog in one Convex action, which may run for
-   10 minutes, so whether it finishes on a very large catalog is for the pilot to measure.
+   10 minutes. In the Lisbon pilot 9,584 venues took 77 seconds, so expect it to stop finishing at about
+   75,000 venues.
 
    ```sh
    node tools/place-import.mjs audit

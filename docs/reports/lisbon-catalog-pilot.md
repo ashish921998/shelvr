@@ -23,7 +23,7 @@ no opening hours, price, photos, atmosphere or measure of quality.
 
 | Question                                     | Answer                                                                                                                                                                                                  |
 | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How many useful venues?                      | 3,116 from 10,616 source rows in central Lisbon. @@CITYIMPORTED@@ from 53,157 in the wider box                                                                                                          |
+| How many useful venues?                      | 3,116 from 10,616 source rows in central Lisbon. 9,584 from 53,157 in the wider box                                                                                                                     |
 | Are they classified correctly?               | In a sample of 180: 161 right (89%), 10 doubtful (6%), 9 wrong (5%). Worst: landmarks, parks, activities                                                                                                |
 | Are there duplicates or ambiguous matches?   | Yes, few that we can prove. 28 records went to a person instead of in; 17 of those are duplicates. Among the imported, the clearest cases are landmarks stored up to 5 times in different languages     |
 | What do we know about each venue?            | Name, point, category and country: 100%. City 99.5%, address 98%, postcode 97.5%. Cuisine 15.5%, open or closed 0.9%. Hours, price, features, photos: 0%                                                |
@@ -180,7 +180,29 @@ Verride, Conserveira de Lisboa, Embaixada and Coliseu dos Recreios. Causes: low 
 
 **Wider box, by category**
 
-@@CITYTABLE@@
+| Category            | Source rows |  Eligible |  Imported | Imported, of source rows |
+| ------------------- | ----------: | --------: | --------: | -----------------------: |
+| Restaurants         |       7,352 |     4,078 |     4,058 |                    55.2% |
+| Shopping            |       3,699 |     1,608 |     1,591 |                    43.0% |
+| Accommodation       |       1,807 |       961 |       953 |                    52.7% |
+| Cafes               |       1,641 |       752 |       745 |                    45.4% |
+| Bars, all kinds     |       1,235 |       606 |       601 |                    48.7% |
+| Landmarks           |       1,067 |       495 |       491 |                    46.0% |
+| Other activities    |         742 |       282 |       280 |                    37.7% |
+| Bakeries            |         545 |       324 |       323 |                    59.3% |
+| Dessert shops       |         341 |       120 |       120 |                    35.2% |
+| Galleries           |         320 |       156 |       156 |                    48.8% |
+| Parks               |         236 |       119 |       116 |                    49.2% |
+| Museums             |         193 |       107 |       107 |                    55.4% |
+| Beaches             |          53 |        12 |        12 |                    22.6% |
+| Markets             |          51 |        12 |        12 |                    23.5% |
+| General attractions |          47 |        19 |        19 |                    40.4% |
+| **All supported**   |  **19,329** | **9,651** | **9,584** |                **49.6%** |
+
+Not imported: 9,666 low confidence, 38 ambiguous, 29 provider conflicts, 9 with no locality and 3 closed. Another 32,191
+rows had an unsupported category and 1,637 had none. 8,310 of the imported venues were placed in Lisbon. The other 1,274
+have no city: about 1,200 are in Amadora, Odivelas, Loures, Oeiras and other towns we did not seed, and 73 say Lisboa but carry
+a wrong region. The 3,116 venues inside the central box are exactly the ones the central import created.
 
 ## 5. Field completeness
 
@@ -198,7 +220,7 @@ Two populations: 3,144 eligible source rows, and the 3,116 venues in the databas
 | Address                   |         98.0% | Yes                                 | `address`              | Yes               |          98.0% | No                  |
 | Postcode                  |         97.5% | Yes                                 | `postalCode`           | Yes               |          97.5% | No                  |
 | City identity             |          text | Yes                                 | `cityId`               | Yes, by matching  |          99.5% | No                  |
-| Region                    |          1.8% | Yes                                 | `regionCode`           | Yes               |           1.7% | Comes with the city |
+| Region                    |          1.8% | Yes                                 | `region`               | Yes               |           1.7% | Comes with the city |
 | Neighbourhood             |            0% | Boundaries are ODbL, not used       | `neighborhood`         | No                |             0% | **Yes**             |
 | Time zone                 |            0% | –                                   | On the city            | Through the city  |          99.5% | No                  |
 | **Classification**        |               |                                     |                        |                   |                |                     |
@@ -244,7 +266,7 @@ By kind: food 1,269, stay 452, shopping 422, activities 358, drinks 345, coffee 
 | Invalid, outdated, duplicate records |       0 |      0 | Yes   |
 
 The same comparison was equal in the repeat import, the older release, the December refresh and the run without
-text searches.@@CITYEQ@@ `cost.projectedWrites` said 21,884 and Convex counted 18,875
+text searches. So was the wider box: 9,584 created, 1,341 reviews. `cost.projectedWrites` said 21,884 and Convex counted 18,875
 documents written, so that estimate is about 16% high.
 
 ## 7. Database integrity
@@ -261,7 +283,7 @@ documents written, so that estimate is about 16% high.
 | Database file                                 | 3.06 MB before, 41.08 MB after                  |
 
 The audits were also ready after a killed import, during an interrupted cleanup, after the older release and after
-the refresh. @@CITYAUDIT@@
+the refresh. They were ready for the wider box too: 9,584 venues, 38,459 facts, nothing `live` or picked.
 
 ## 8. Duplicate analysis
 
@@ -374,7 +396,9 @@ A refreshed catalog is not the same as a fresh one, which has 3,116 venues:
 - A repeat preview after the refresh projected 16 writes and 2 new venues, not zero. Both records had been held
   back by a venue that was renamed later in the same file. The runbook describes this.
 
-@@LOCK@@
+**An editor's choice survives.** On a strip of the central box, two venues that December renames were first given
+another name by an editor. After the real December refresh both still had the editor's name and were counted as `locked`.
+A third venue without a lock took the new name.
 
 **What changed between the two real releases, central box**
 
@@ -412,7 +436,7 @@ network in between, so its times will differ. The counts of reads and writes sho
 | Most documents read in one call     |   3,468 |             – |       – |
 | Tool memory                         |  106 MB |             – |  106 MB |
 
-- **Starting `convex run` costs about 1.35 seconds a call,** more than half of the import and most of the preview.
+- **Starting `convex run` costs 1.4 to 2.0 seconds a call,** more than half of the import and most of the preview.
 - **A batch gets slower as the catalog fills, then levels off:** 0.52 s for the first 18 batches and 1.39 s for the last 17. Reads per batch rose from 568 to about 1,800, and stop there because each lookup is capped.
 - The largest call read 3,468 documents of the 32,000 allowed. No batch had to be split.
 - Closing reviews took 0.02 seconds in the central import, because there were none to close.
@@ -437,11 +461,62 @@ return those. One effect was not exercised: which venues a review lists when mor
 We recommend removing the searches in a small change of its own, with that case covered. They are not a fault, so this phase
 left them.
 
-@@CITYPERF@@
+**Wider box**, 532 batches. The import was stopped once by a time limit in our own setup, after 35 batches, and
+resumed. Its time is the sum of both parts.
+
+| Wider box                           |                           Import |
+| ----------------------------------- | -------------------------------: |
+| Total time                          |            about 1,855 s, 31 min |
+| Failed or retried calls             |                                0 |
+| Time inside Convex, total           |                            787 s |
+| Time inside Convex, median and 95th |                  1.34 s / 2.75 s |
+| Slowest call                        |                           4.11 s |
+| Time per call seen by the tool      |                           3.27 s |
+| Documents read / written            |                 734,607 / 59,500 |
+| Bytes read / written                |                 305 MB / 40.7 MB |
+| Index rows written                  |                          374,449 |
+| Most documents read in one call     |                            4,029 |
+| Database file                       |                           123 MB |
+| Tool memory                         |                           126 MB |
+| Both audits together                | 138 s: imports 58, references 77 |
+
+**The text searches get worse here.** Up to about 7,400 venues they read nothing from the stored text index, most likely because it
+was still held in memory. After that they read 2.1 GB of it in 156 batches, up to 38 MB in one call, on top of the
+documents counted above. The central import was too small to show this. So the searches should go before any import
+larger than the central box.
 
 ## 14. Scalability projections
 
-@@SCALE@@
+**Projected, not measured.** Each figure multiplies what the wider box cost for one imported venue: 5.5 source rows,
+77 documents read, 6.2 written, 39 index rows and 12.5 KB of database. Calls hold about 100 rows and take 3.3 to 3.5 seconds.
+
+| Projected                      | 10,000 venues | 100,000 venues | 1,000,000 venues |
+| ------------------------------ | ------------: | -------------: | ---------------: |
+| Source rows                    |        55,000 |        550,000 |        5,500,000 |
+| Calls, each a transaction      |           555 |          5,550 |           55,500 |
+| Import time                    |        32 min |      5.4 hours |         54 hours |
+| Repeat import time             |        25 min |      4.2 hours |         42 hours |
+| Documents read                 |         0.8 M |          7.7 M |             77 M |
+| Documents written              |        62,000 |          0.6 M |            6.2 M |
+| Index rows written             |         0.4 M |          3.9 M |             39 M |
+| Database file with indexes     |        125 MB |         1.3 GB |          12.5 GB |
+| – the documents alone, as JSON |         20 MB |         0.2 GB |             2 GB |
+| Identity reviews               |            70 |            700 |            7,000 |
+| Reference audit                |          80 s |         13 min |        2.2 hours |
+
+How far to trust it:
+
+- **10,000 is nearly measured.** The wider box was 9,584. The other two columns assume a flat cost per venue.
+- **They are probably too low while the text searches stay,** because the text index they read grows with the catalog.
+  Without the searches the central import read 15 documents a venue, not 53.
+- **The audits stop working first.** One Convex action may run for 10 minutes. The reference audit takes 8 ms a venue, so it
+  would run out at about 75,000 venues, and the import audit at about 100,000.
+- **The command line tool is fine for a city and wrong for a country.** Starting `convex run` was about 2.0 of the 3.5 seconds a
+  call took in the wider box. One long-lived client would cut the time by more than half.
+- **Preview memory is not the limit at this size.** The tool stayed under 130 MB.
+- **Transaction limits are far away.** The largest call read 4,029 of 32,000 documents.
+- **Reviews are the human limit.** 700 cannot be handled without a screen. Unknown cities come on top: 1,274 here, almost all
+  because the neighbouring towns were not seeded.
 
 ## 15. Recommendation readiness
 
@@ -497,7 +572,8 @@ faults and were checked against the code and the data:
 | A repeat after the refresh would create 2 venues               | Documented: a record can wait for a venue renamed later in the same file                 |
 | `projectedWrites` was 16% above the real count                 | It is documented as an estimate                                                          |
 
-Weaknesses that are not faults, left as they are: the redundant text searches, exact-name matching that does not see
+Weaknesses that are not faults, left as they are: the redundant text searches, audits that will outgrow
+one action, exact-name matching that does not see
 other languages, the fixed threshold that shuts out Foursquare, and no handling of venues that left the source.
 
 Documentation was corrected: the Phase 3B.2 status, and the open questions this pilot answered.
@@ -516,7 +592,7 @@ Documentation was corrected: the Phase 3B.2 status, and the open questions this 
 5. **A venue that closed or left the source.** Today it stays, and a `live` venue is never changed by an import. Overture
    dropped 5.6% of rows in one month, so this needs a policy before regular refreshes.
 6. **Apple points.** Unchanged. Nothing here matches or expires them.
-7. **Text searches in the matcher.** See section 13.
+7. **Text searches in the matcher.** Remove them before any import larger than the central box. See section 13.
 
 ## 19. Production rollout recommendation
 

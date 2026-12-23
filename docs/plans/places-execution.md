@@ -265,11 +265,11 @@ Three pull requests, each reviewed and merged before the next starts. All three 
 of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
 provider decision in the architecture is settled.
 
-| Step | Scope                                                                                                          | State                                          |
-| ---- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                            |
-| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                            |
-| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Measured on a local backend. Pull request open |
+| Step | Scope                                                                                                          | State                                                   |
+| ---- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                     |
+| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                     |
+| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Ran on local backends; in review. Nothing in production |
 
 ### Phase 3B.1
 
@@ -355,5 +355,33 @@ provider decision in the architecture is settled.
   2. Whether an import should refresh facts of a `live` venue, such as one that closed. Today it does not.
   3. Whether the two text searches are worth their cost beside the exact-name index. The
      pilot found the same catalog without them, for 71% fewer reads.
-- **What Phase 3B.3 needs.** The local check passed, the Lisbon cities seeded, decision 1 answered or
-  explicitly left as it is, and one provider chosen for the area.
+
+### Phase 3B.3
+
+The full results are in the [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). Nothing was imported into
+production, so **Lisbon is not populated there**.
+
+- **What ran.** The code of `e02c95a31`, unchanged, on isolated local Convex backends, with real Overture releases
+  `2026-12-16.0` and `2026-11-18.0`. Overture is the one provider. Contact fields stayed off.
+- **Results.**
+
+  | Area                                    | Source rows | Venues created | Reviews | Preview equal to import | Audits |
+  | --------------------------------------- | ----------: | -------------: | ------: | ----------------------- | ------ |
+  | Central Lisbon                          |      10,616 |          3,116 |      44 | Yes                     | Clean  |
+  | A wider box, not the exact municipality |      53,157 |          9,584 |   1,341 | Yes                     | Clean  |
+
+- **Verified.** A repeat import changes no catalog row. A killed, paused, cancelled or resumed import, changed data,
+  another release and an interrupted cleanup all behave as designed. An older real release changes nothing. A real monthly
+  refresh loses no venue and keeps an editor's locked name.
+- **Code changes.** None. No importer fault was confirmed.
+- **Limitations.** No hours, price, quality, photos or features. Landmarks repeat under names in other languages. Every
+  Foursquare row is kept out by its placeholder confidence. Venues that left the source stay. Times come from a local
+  backend, not a hosted one.
+- **Not measured.** The share of people's saved venues that the catalog holds, whose target is 95%. It needs production
+  saves.
+- **Readiness.** Ready for one controlled production import of central Lisbon as `catalog` rows, once the decisions
+  below are made. Not ready for Discover, date or trip suggestions.
+- **Decisions needed.** Foursquare rows inside Overture; website links; where attribution shows; new venue types; what to do with
+  a venue that closed or left the source. The report's section 18 has the detail.
+- **What the next phase needs.** The two text searches removed before a larger import, neighbouring cities seeded for any wider
+  area, a screen to settle reviews, and a source for hours. Audits must be split before about 75,000 venues.
