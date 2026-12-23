@@ -233,6 +233,7 @@ function runTests(udid, url, selectors) {
     join(WORK, `result-${Date.now()}.xcresult`),
     `SHELVR_CONVEX_URL=${url}`,
     "SHELVR_APP_ID=app.shelvr.save.e2e",
+    "INFOPLIST_KEY_CFBundleDisplayName=Shelvr E2E",
     "SHELVR_POSTHOG_TOKEN=",
     "SHELVR_SENTRY_DSN=",
     ...selectors,
