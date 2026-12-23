@@ -842,7 +842,7 @@ exec "${real}" $grace 1 "$@"
   );
 
   hookTest(
-    "the slowest possible run fits the hook's own timeout",
+    "the slowest possible run leaves the hook 30 seconds to spare",
     async (t) => {
       const { repo, stop, log, calls } = setup(t);
       writeFileSync(
@@ -872,7 +872,7 @@ exec "${real}" $grace 1 "$@"
         ),
       );
       const slowest = Object.values(limits).reduce((sum, limit) => sum + limit);
-      assert.ok(slowest < settings.hooks.Stop[0].hooks[0].timeout);
+      assert.ok(slowest + 30 <= settings.hooks.Stop[0].hooks[0].timeout);
     },
   );
 

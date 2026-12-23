@@ -9,7 +9,7 @@
           {
             "type": "command",
             "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-checks.sh\"",
-            "timeout": 400
+            "timeout": 430
           }
         ]
       }
