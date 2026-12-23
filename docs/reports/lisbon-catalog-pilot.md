@@ -1,0 +1,580 @@
+# Lisbon catalog pilot (Phase 3B.3)
+
+The first real dataset through Shelvr's place importer: Overture Maps places for central Lisbon, imported
+into an isolated local Convex backend on 23 December 2026. Nothing was written to production or to the
+shared development deployment. All code ran at `e02c95a31ea18cfa4b00a206a3d1f1a6c2a56d8c`, unchanged.
+
+How to read the numbers:
+
+- **Measured** means it happened on that local backend. **Projected** means it was calculated from measured
+  numbers, and is labelled so.
+- **Central** is the box `-9.155,38.706,-9.125,38.722`. **Wider box** is
+  `-9.2298,38.6913,-9.0863,38.7968`, a rectangle around the municipality. It also holds parts of Odivelas,
+  Amadora, Loures and Oeiras, and we did not test it against the municipal boundary. Neither is "all of Lisbon".
+- Judgements about whether a category or a duplicate is right were made by one AI reviewer from the
+  source's name, address, phone and website. Nobody visited or called a venue.
+
+## 1. Executive summary
+
+**Verdict: the importer is ready for a controlled production import of central Lisbon. The data is not ready
+to recommend places from.** The import did exactly what its preview said, twice, and survived every
+interruption. What it produces is a map of venues with a name, a point, an address and a category. It has
+no opening hours, price, photos, atmosphere or measure of quality.
+
+| Question                                     | Answer                                                                                                                                                                                              |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How many useful venues?                      | 3,116 from 10,616 source rows in central Lisbon. @@CITYIMPORTED@@ from 53,157 in the wider box                                                                                                      |
+| Are they classified correctly?               | In a sample of 180: 161 right (89%), 10 doubtful (6%), 9 wrong (5%). Worst: landmarks, parks, activities                                                                                            |
+| Are there duplicates or ambiguous matches?   | Yes, few that we can prove. 28 records went to a person instead of in; 17 of those are duplicates. Among the imported, the clearest cases are landmarks stored up to 5 times in different languages |
+| What do we know about each venue?            | Name, point, category and country: 100%. City 99.5%, address 98%, postcode 97.5%. Cuisine 15.5%, open or closed 0.9%. Hours, price, features, photos: 0%                                            |
+| How many support discovery, dates and trips? | As pins and category lists: all 3,116. As recommendations: none without more data                                                                                                                   |
+| What did it cost?                            | 266 seconds, 164,475 documents read, 18,875 written, 38 MB of local database                                                                                                                        |
+| Is it safe to repeat, stop and refresh?      | Yes. A repeat changed no catalog row. Kill, pause, cancel, changed data and an older real release all behaved                                                                                       |
+| What is missing?                             | Hours, price, quality, photos and features; well-known places the source types oddly or rates low; anything Foursquare alone knows                                                                  |
+| Ready for a controlled production rollout?   | Yes for central Lisbon as unpublished `catalog` rows, after the decisions in [section 18](#18-outstanding-provider-decisions). Not for Discover, date or trip suggestions                           |
+
+Not measured: the share of people's saved venues that the catalog holds. The design's target is 95%. Measuring
+it needs production saves, which this phase may not read.
+
+## 2. Dataset release, provider and coverage
+
+| Item                | Central, current        | Central, previous    | Wider box, current |
+| ------------------- | ----------------------- | -------------------- | ------------------ |
+| Provider and theme  | Overture Maps, `places` | same                 | same               |
+| Release             | `2026-12-16.0`          | `2026-11-18.0`       | `2026-12-16.0`     |
+| Downloaded          | 23 December 2026        | 23 December 2026     | 23 December 2026   |
+| Format              | GeoJSON text sequence   | same                 | same               |
+| Rows                | 10,616                  | 9,237                | 53,157             |
+| Size                | 12,511,178 bytes        | 11,608,000 bytes     | 63,554,590 bytes   |
+| SHA-256 of raw file | `6e272b27…d71207`       | `6b6eba0e…22485c`    | `05888ae5…cb0058e` |
+| Prepared checksum   | `cdb23e7e…e9ab35`       | `4efdc169…4f10e550b` | `0358ab91…504f26`  |
+
+Both releases are real. They were the only two that Overture still offered on that day.
+
+| Source of the row | Licence             | Central rows | Share | Wider box |
+| ----------------- | ------------------- | -----------: | ----: | --------: |
+| Meta              | CDLA-Permissive-2.0 |        8,378 | 78.9% |    43,520 |
+| Foursquare        | Apache-2.0          |        1,791 | 16.9% |     6,325 |
+| Microsoft         | CDLA-Permissive-2.0 |          287 |  2.7% |     2,123 |
+| Uberall           | CDLA-Permissive-2.0 |           71 |  0.7% |       422 |
+| AllThePlaces      | CC0-1.0             |           66 |  0.6% |       510 |
+| PinMeTo           | CDLA-Permissive-2.0 |           13 |  0.1% |       208 |
+| DAC, OpenTravel   | CDLA-Permissive-2.0 |           10 |  0.1% |        49 |
+
+No row was unlicensed. Copies of Overture's attribution, schema and release pages are kept beside the
+data, outside this repository.
+
+One city was seeded: Lisbon, Wikidata `Q597`, region `PT-11`, 38.708042, -9.139016, with 15 names in other
+languages, all read from Wikidata. No neighbouring city was seeded. Their names appear in the central box
+only on mislabelled rows, and seeding them would have attached those venues to the wrong city.
+
+## 3. Download and preparation methodology
+
+1. Download with Overture's official `overturemaps` client, from its public bucket.
+2. `place-import.mjs prepare` normalizes, drops what we may not or cannot use, and writes checksummed batches.
+3. `validate` checks the files offline.
+
+| `prepare` result           | Central, December | Central, November | Wider box |
+| -------------------------- | ----------------: | ----------------: | --------: |
+| Rows read                  |            10,616 |             9,237 |    53,157 |
+| Kept                       |             6,046 |             5,140 |    19,329 |
+| Unsupported category       |             4,225 |             3,820 |    32,191 |
+| No category                |               343 |               275 |     1,637 |
+| Outside the box            |                 2 |                 2 |         0 |
+| Duplicate ids              |                 0 |                 0 |         0 |
+| Unreadable or no usable id |                 0 |                 0 |         0 |
+| Batches                    |               107 |                93 |       532 |
+
+The December numbers match the earlier offline analysis. Its 6,048 is the 6,046 kept here plus the 2 rows just
+outside the box. Central `prepare` took 0.7 seconds and `validate` 0.3. A copy with one changed word was refused.
+
+Each deployment was a separate `anonymous:` local Convex backend in its own worktree, with a random secret,
+no account and no provider key. The importer printed `anonymous:anonymous-agent` as its target on every
+run. The official 16-step synthetic check ran first on an empty backend: 16 of 16, exit code 0, 184 seconds.
+
+This ran in a Linux cloud container, not on the Mac named in the brief, because that Mac's folder was not offered
+to the session. The local backend was Convex's own published build, version `precompiled-2026-12-21-26984c6`.
+
+## 4. Classification coverage
+
+Central box. "Eligible" passed every rule for creating a venue. "Imported" is counted in the database.
+
+| Category               | Source rows | Low confidence |  Eligible |  Imported | To review | Imported, of source rows |
+| ---------------------- | ----------: | -------------: | --------: | --------: | --------: | -----------------------: |
+| Restaurants            |       2,207 |            928 |     1,279 |     1,269 |        10 |                    57.5% |
+| Shopping               |         987 |            558 |       425 |       419 |         6 |                    42.5% |
+| Accommodation          |         863 |            407 |       456 |       452 |         4 |                    52.4% |
+| Bars, all kinds        |         664 |            316 |       348 |       345 |         3 |                    52.0% |
+| – pubs                 |          47 |             13 |        34 |        34 |         0 |                    72.3% |
+| – cocktail bars        |         101 |             39 |        62 |        61 |         1 |                    60.4% |
+| – wine bars            |          87 |             36 |        51 |        51 |         0 |                    58.6% |
+| Cafes                  |         356 |            177 |       179 |       176 |         3 |                    49.4% |
+| Landmarks and historic |         337 |            180 |       157 |       156 |         1 |                    46.3% |
+| Other activities       |         195 |            109 |        86 |        85 |         1 |                    43.6% |
+| Galleries              |         126 |             69 |        57 |        57 |         0 |                    45.2% |
+| Dessert shops          |         105 |             67 |        38 |        38 |         0 |                    36.2% |
+| Bakeries               |          85 |             29 |        56 |        56 |         0 |                    65.9% |
+| Museums                |          68 |             27 |        41 |        41 |         0 |                    60.3% |
+| Parks                  |          24 |              8 |        16 |        16 |         0 |                    66.7% |
+| Markets                |          16 |             13 |         3 |         3 |         0 |                    18.8% |
+| Beaches                |          11 |             10 |         1 |         1 |         0 |                     9.1% |
+| General attractions    |           4 |              2 |         2 |         2 |         0 |                    50.0% |
+| Viewpoints             |           0 |              0 |         0 |         0 |         0 |                        – |
+| **All supported**      |   **6,048** |      **2,900** | **3,144** | **3,116** |    **28** |                **51.5%** |
+
+Source rows include the 2 outside the box. The remaining 2 eligible-looking rows had no locality and 1 was permanently closed.
+
+Overture's vocabulary has no viewpoint type, so Lisbon's miradouros arrive as parks, plazas or monuments, if at
+all. About 10 imported venues have a viewpoint in their name. The one "beach" is
+wrong: it is Foz do Lizandro, which is not in Lisbon.
+
+**What was left out, of the 10,616 rows**
+
+| Reason                             |  Rows | At confidence 0.8 or more | Meaning                                                    |
+| ---------------------------------- | ----: | ------------------------: | ---------------------------------------------------------- |
+| Low confidence, supported category | 2,899 |                         0 | See below: 1,158 are Foursquare rows with a placeholder    |
+| Excluded on purpose                |   212 |                        48 | Never imported. 202 are holiday-rental homes               |
+| Services and businesses            | 1,489 |                       269 | Legitimate exclusion: offices, agencies, repairs           |
+| Other shopping                     |   357 |                       158 | Mostly legitimate. 134 are grocery shops                   |
+| Community and government           |   339 |                       118 | Legitimate exclusion                                       |
+| Lifestyle services                 |   332 |                       133 | Legitimate exclusion: salons, barbers, gyms                |
+| Travel services                    |   306 |                       152 | Legitimate exclusion: agencies, luggage storage, transport |
+| Education and health               |   379 |                       132 | Legitimate exclusion                                       |
+| Broad parent category only         |   219 |                        75 | **Relevant, unclear.** Typed only `shopping` and the like  |
+| Spa and wellness                   |   133 |                        58 | **Partly relevant.** Many are beauty salons                |
+| Other retail                       |   113 |                        42 | **Partly relevant**                                        |
+| Tours and boats                    |   100 |                        19 | **Relevant, no type in our vocabulary**                    |
+| Food and drink shops               |    70 |                        30 | **Relevant, no type:** wine, cheese and tinned-fish shops  |
+| Venues and culture                 |    68 |                        31 | **Relevant, no type:** auditorium, library, fountain, lift |
+| Sport, nature and other culture    |   110 |                        47 | **Partly relevant**                                        |
+| No category at all                 |   343 |                        39 | Cannot be classified                                       |
+| Permanently closed                 |     1 |                         – | Correct                                                    |
+| No locality                        |     2 |                         – | Correct                                                    |
+
+The unsupported groups add up to 4,227, because they include the 2 rows outside the box.
+
+The six largest unsupported types are `professional_service` 207, `holiday_rental_home` 202,
+`social_or_community_service` 174, `shopping` alone 141, `grocery_store` 134 and `spa` 127.
+
+**Foursquare rows never get in.** All 1,791 Foursquare rows in December, all 547 in November and all 6,325
+in the wider box have a confidence of exactly 0.77. That is a placeholder, not a score, and our threshold is 0.8. It
+blocks 1,158 supported venues in the central box, of which about 1,067 have no counterpart by name or phone nearby: 393
+restaurants, 193 shops, 143 places to stay, 120 bars and 81 cafes among them. Overture says confidence
+is not calibrated between providers. We did not lower the threshold: section 18 asks for that decision.
+
+**Accuracy.** 180 imported venues, an equal-sized sample per category, so the rates are not a catalog-wide estimate.
+
+| Result         | Venues | Where                                                       |
+| -------------- | -----: | ----------------------------------------------------------- |
+| Clearly right  |    161 |                                                             |
+| Doubtful       |     10 |                                                             |
+| Wrong category |      9 | Landmarks 3, activities 2, parks 2, desserts 1, galleries 1 |
+
+Some points are wrong too. Five venues sit on one city-centre point, 38.7167, -9.13333, and Torre
+de la Regaleira, which is in Sintra, has a point in Lisbon.
+
+**Known places.** Of 49 well-known places inside the box, picked by hand, 39 were imported correctly. Missing: Rossio
+square, Café Nicola, Cervejaria Trindade, Elevador de Santa Justa, Elevador da Glória, Miradouro de Santa Luzia,
+Verride, Conserveira de Lisboa, Embaixada and Coliseu dos Recreios. Causes: low confidence, a transport type, or only
+`shopping` or `auditorium`. Three of the four live venues in production were found. Verride was not.
+
+**Wider box, by category**
+
+@@CITYTABLE@@
+
+## 5. Field completeness
+
+Two populations: 3,144 eligible source rows, and the 3,116 venues in the database.
+
+| Field                     | In the source | May we keep it?                     | Schema supports it     | Importer fills it | In the catalog | Needs enrichment    |
+| ------------------------- | ------------: | ----------------------------------- | ---------------------- | ----------------- | -------------: | ------------------- |
+| **Identity**              |               |                                     |                        |                   |                |                     |
+| Name                      |          100% | Yes                                 | `name`                 | Yes               |           100% | No                  |
+| Other names               |         <0.1% | Yes                                 | `aliases`              | Yes               |          1 row | Yes, for languages  |
+| Provider id               |          100% | Yes                                 | `overtureId`, refs     | Yes               |           100% | No                  |
+| Brand                     |          9.1% | Yes                                 | `brandKey`             | Yes               |           9.0% | No                  |
+| **Location**              |               |                                     |                        |                   |                |                     |
+| Point                     |          100% | Yes                                 | `lat`, `lng`           | Yes               |           100% | Some are wrong      |
+| Address                   |         98.0% | Yes                                 | `address`              | Yes               |          98.0% | No                  |
+| Postcode                  |         97.5% | Yes                                 | `postalCode`           | Yes               |          97.5% | No                  |
+| City identity             |          text | Yes                                 | `cityId`               | Yes, by matching  |          99.5% | No                  |
+| Region                    |          1.8% | Yes                                 | `regionCode`           | Yes               |           1.7% | Comes with the city |
+| Neighbourhood             |            0% | Boundaries are ODbL, not used       | `neighborhood`         | No                |             0% | **Yes**             |
+| Time zone                 |            0% | –                                   | On the city            | Through the city  |          99.5% | No                  |
+| **Classification**        |               |                                     |                        |                   |                |                     |
+| Category and type         |          100% | Yes                                 | `kind`, `type`         | Yes               |           100% | Viewpoints          |
+| Cuisine                   |         15.5% | Yes                                 | `cuisine`              | Yes, from type    |          15.5% | **Yes**             |
+| **Practical**             |               |                                     |                        |                   |                |                     |
+| Open or closed            |          0.9% | Yes                                 | `operatingStatus`      | Yes               |           0.9% | **Yes**             |
+| Opening hours             |            0% | –                                   | `placeDetails.hours`   | No                |             0% | **Yes**             |
+| Website                   |         59.5% | **Undecided**                       | `placeDetails` contact | Dropped           |             0% | Decision            |
+| Phone                     |         92.4% | **Undecided**, some may be personal | `placeDetails` contact | Dropped           |             0% | Decision            |
+| Email                     |         57.6% | **Undecided**, often personal       | No                     | Dropped           |             0% | Decision            |
+| Social links              |         96.2% | **Undecided**                       | Instagram only         | Dropped           |             0% | Decision            |
+| Price level               |            0% | –                                   | `priceLevel`           | No                |             0% | **Yes**             |
+| Booking, reservations     |            0% | –                                   | `placeDetails`         | No                |             0% | **Yes**             |
+| Accessibility, diet       |            0% | –                                   | `placeDetails`         | No                |             0% | **Yes**             |
+| **Experience**            |               |                                     |                        |                   |                |                     |
+| Features, such as rooftop |            0% | –                                   | `features`             | No                |             0% | **Yes**             |
+| Photos                    |            0% | –                                   | Planned, not built     | No                |             0% | **Yes**             |
+| Description               |            0% | –                                   | Planned, not built     | No                |             0% | **Yes**             |
+| Vibe, occasion, noise     |            0% | –                                   | Planned, not built     | No                |             0% | **Yes**             |
+| Rating or popularity      |            0% | –                                   | Planned, not built     | No                |             0% | **Yes**             |
+
+Of the social links, 3,019 of 3,024 are Facebook pages. Only 7 eligible venues have an Instagram link, so Overture
+will not help much with matching reels.
+
+By kind: food 1,269, stay 452, shopping 422, activities 358, drinks 345, coffee 176, dessert 94.
+
+## 6. Preview versus execution results
+
+| Counter                              | Preview | Import | Equal |
+| ------------------------------------ | ------: | -----: | ----- |
+| Records                              |  10,616 | 10,616 | Yes   |
+| Skipped, sent by id only             |   4,570 |  4,570 | Yes   |
+| Venues created                       |   3,116 |  3,116 | Yes   |
+| Provider conflicts                   |      12 |     12 | Yes   |
+| Ambiguous                            |      16 |     16 | Yes   |
+| Low confidence                       |   2,899 |  2,899 | Yes   |
+| No locality                          |       2 |      2 | Yes   |
+| Closed                               |       1 |      1 | Yes   |
+| Cities we do not know                |      16 |     16 | Yes   |
+| References added                     |   3,116 |  3,116 | Yes   |
+| Reviews opened                       |      44 |     44 | Yes   |
+| Invalid, outdated, duplicate records |       0 |      0 | Yes   |
+
+Every counter was equal, for every import in this pilot that ran to the end. `cost.projectedWrites` said 21,884 and Convex counted 18,875
+documents written, so that estimate is about 16% high.
+
+## 7. Database integrity
+
+| Check after the central import                | Result                                          |
+| --------------------------------------------- | ----------------------------------------------- |
+| `placeImports:audit`                          | Ready. Nothing blocking, nothing to investigate |
+| `placeRefs:audit`                             | Ready. Nothing blocking, nothing to investigate |
+| Venues / active references                    | 3,116 / 3,116                                   |
+| Field facts                                   | 12,492: 4 a venue and 28 operating states       |
+| Venues without a reference, or two for one id | 0                                               |
+| Venues that are `live`, or picked             | 0                                               |
+| `placeDetails`, users, saves, save links      | 0                                               |
+| Database file                                 | 3.06 MB before, 41.08 MB after                  |
+
+The audits were also ready in the middle of a killed import, in the middle of finalization, after the older
+release and after the refresh. @@CITYAUDIT@@
+
+## 8. Duplicate analysis
+
+A separate read-only script compared all 3,116 imported venues with each other, using signals the importer does
+not use: similar names, phones and websites from the source file.
+
+**The importer's own rule held:** no two venues with the same folded name are within 300 m of each other.
+
+| Suspected                                      | Pairs | Judged | Duplicate | Different or branch | Cannot tell |
+| ---------------------------------------------- | ----: | -----: | --------: | ------------------: | ----------: |
+| Similar name within 50 m, shared phone or site |     9 |      9 |         5 |                   2 |           2 |
+| Similar name within 50 m, nothing shared       |    88 |     40 |         6 |                  30 |           4 |
+| Different name within 100 m, shared phone      |   124 |     30 |         1 |                  25 |           4 |
+
+- **Confirmed: 12 duplicate pairs** in the 79 pairs judged.
+- **Projected: about 22 pairs** among these 221 suspects, so under 1% of the catalog. This counts only what these signals can see.
+- **Not seen by those signals:** the same place in two languages. Castelo de São Jorge is stored 5 times, São Pedro de Alcântara 5
+  times (once in Japanese), the cathedral at least twice and the Arco da Rua Augusta twice. The most famous
+  places are the ones most often duplicated.
+- 508 more pairs have loosely similar names 50 to 300 m apart. Reading them showed mostly shared words, not shared venues.
+- 51 names are used by 121 venues further apart. These look like real branches. A Padaria Portuguesa has 7.
+
+The exact-name rule is safe but does not see spelling or language. We did not loosen it. The right fix is a
+person's review or alternative names, not a looser automatic match.
+
+## 9. Conflict review analysis
+
+44 reviews were opened: 28 about identity and 16 about the city.
+
+| Reason              | Reviews | Duplicate | Real branch | Cannot tell |
+| ------------------- | ------: | --------: | ----------: | ----------: |
+| `provider_conflict` |      12 |        12 |           0 |           0 |
+| `ambiguous_match`   |      16 |         5 |           9 |           2 |
+
+- The 12 conflicts look like one venue with two Overture ids. Leaving them out was right.
+- 9 real branches were held back, such as Starbucks, Bershka and Flying Tiger. A second branch within 300 m always
+  needs a person.
+- 11 of the 16 `unknown_city` reviews say Lisboa but carry region `PT-18`, which is Viseu. The
+  source is wrong and the importer was right to doubt it. The other 5 have a neighbouring town or a street
+  as the city. These venues are stored without a city.
+
+No screen exists to settle a review. At 1.4 reviews per 100 new venues, one person can handle central
+Lisbon by hand, and a country cannot be handled that way.
+
+## 10. Idempotency results
+
+The same December dataset was imported a second time into the same database.
+
+| Check                              | Result                                        |
+| ---------------------------------- | --------------------------------------------- |
+| Preview                            | 0 projected writes, 3,116 existing, 0 created |
+| Import                             | Exit code 0, counts equal to that preview     |
+| Venues, references, facts, reviews | Identical, including ids and timestamps       |
+| Documents written                  | 107: the run's own checkpoint, once per batch |
+| Reviews open                       | 44, the same ones                             |
+| Time                               | 208.6 seconds                                 |
+
+## 11. Interruption and recovery results
+
+Real December data on a separate database, unless noted. The process was killed with `SIGKILL`.
+
+| Test                                       | Result                                                               |
+| ------------------------------------------ | -------------------------------------------------------------------- |
+| Kill after 35 of 107 batches               | Run stays `running` at batch 35 with 1,085 venues. Both audits ready |
+| `resume` with one word changed in the data | Refused: the dataset does not match its checksum                     |
+| `resume` with the November release         | Refused: the import started from a different dataset                 |
+| `start` again with the same data           | Continued the same run to the end: 3,116 venues                      |
+| Compared with the uninterrupted import     | Identical: venues, references, facts, reviews                        |
+
+@@RECROWS@@
+| Kill during finalization, first page of reviews closed | Run stays `finalizing`. `cancel`, `pause` and a new import are refused. Audits ready |
+| `finish` afterwards | Completed. It closed exactly the 11 reviews whose record had left the source, of 515 open. None were lost |
+
+The finalization test used a real strip of the central box in both releases, on a backend with no city
+seeded. That opens a review for nearly every venue, which is what makes the cleanup longer than one page.
+
+## 12. Release freshness verification
+
+@@FRESH@@
+
+**What changed between the two real releases, central box**
+
+| Change                                    |                         Records |
+| ----------------------------------------- | ------------------------------: |
+| In both                                   |                           8,716 |
+| Gone in December                          |              521, 5.6% of 9,237 |
+| New in December                           | 1,900, 1,373 of them Foursquare |
+| Same source record under a new id         |                              15 |
+| Name changed                              |                             190 |
+| Category changed                          |                             259 |
+| Moved more than 50 m / 300 m              |                         108 / 9 |
+| Confidence rose above 0.8 / fell below it |                        470 / 96 |
+
+## 13. Performance measurements
+
+A 4-core Linux container, SQLite storage, one import at a time. A hosted deployment has different hardware and a
+network in between, so its times will differ. The counts of reads and writes should not.
+
+| Central box                         |  Import | Repeat import | Preview |
+| ----------------------------------- | ------: | ------------: | ------: |
+| Total time                          | 266.3 s |       208.6 s | 169.5 s |
+| Calls                               |     107 |           107 |     107 |
+| Failed or retried                   |       0 |             0 |       0 |
+| Time inside Convex, total           | 114.4 s |        54.4 s |       – |
+| Time inside Convex, median          |  1.05 s |        0.50 s |  0.24 s |
+| Time inside Convex, 95th percentile |  1.74 s |             – |       – |
+| Slowest call                        |  2.48 s |             – |       – |
+| Time per call seen by the tool      |  2.45 s |        1.91 s |  1.58 s |
+| Documents read                      | 164,475 |        97,916 |  12,028 |
+| Bytes read                          | 67.5 MB |       35.7 MB |  2.3 MB |
+| Documents written                   |  18,875 |           107 |       0 |
+| Bytes written                       | 12.9 MB |             – |       0 |
+| Index rows written                  | 119,133 |             – |       0 |
+| Most documents read in one call     |   3,468 |             – |       – |
+| Tool memory                         |  106 MB |             – |  106 MB |
+
+- **Starting `convex run` costs about 1.35 seconds a call,** more than half of the import and most of the preview.
+- **A batch gets slower as the catalog fills, then levels off:** 0.52 s for the first 18 batches and 1.39 s for the last 17. Reads per batch rose from 568 to about 1,800, and stop there because each lookup is capped.
+- The largest call read 3,468 documents of the 32,000 allowed. No batch had to be split.
+- Closing reviews took 0.02 seconds in the central import, because there were none to close.
+
+**The text searches cost more than they give.** For every new venue the matcher runs two text searches beside its
+exact-name index. @@AB@@
+
+@@CITYPERF@@
+
+## 14. Scalability projections
+
+@@SCALE@@
+
+## 15. Recommendation readiness
+
+| Use                         | Ready? | Why                                                                                        |
+| --------------------------- | ------ | ------------------------------------------------------------------------------------------ |
+| Global venue search         | Partly | Names work. There is no other-language name, so "Saint George Castle" and "Castelo" differ |
+| City map and category lists | Yes    | Point, category and city on 99.5%                                                          |
+| Discovery                   | No     | Nothing says which of 1,269 restaurants is worth going to, and there is no photo           |
+| Restaurant recommendations  | No     | No quality, price or hours. Cuisine on 15.5%, and 385 say only "restaurant"                |
+| Activity recommendations    | No     | 358 venues, no visit length, price or hours. This is also the least accurate group         |
+| Date planning               | No     | No hours, price, atmosphere or booking                                                     |
+| Day itineraries             | Partly | Distances and a mix of kinds work. A plan could send someone to a closed door              |
+| Multi-day trips             | Partly | The same, and 452 places to stay with no price or class                                    |
+
+**Four example requests, answered only from the imported data**
+
+| Request                                                    | What the catalog offers                                                  | What is missing                           |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
+| A quiet sushi date under €60                               | 21 sushi and 21 Japanese restaurants                                     | Quiet, price, hours, booking              |
+| A first-date itinerary near Rossio                         | 1,057 venues within 500 m of Rossio, in every kind                       | Which suit a first date, hours            |
+| A relaxed Sunday with coffee, museums and dinner           | 176 cafes, 41 museums, 1,269 restaurants, with distances                 | Sunday hours above all, quality           |
+| Three days for a couple who like local food and viewpoints | 342 Portuguese restaurants, about 10 viewpoints known only by their name | A viewpoint type, "local", quality, hours |
+
+Each could be answered with a list on a map. None could be answered with a recommendation we can stand
+behind. For 3,088 of the 3,116 venues we do not even know whether they still operate.
+
+## 16. Missing data and enrichment requirements
+
+In the order that would help most:
+
+1. **Hours and operating state.** Every plan needs them. They are not in open data. The likely sources are official
+   websites, once we may store website links, and editors.
+2. **A sign of quality.** People's own saves, counted privately, and editors' picks. Not a bought rating.
+3. **Price level.** Needed by any request with a budget.
+4. **Features and occasion:** quiet, rooftop, outdoor, good for a date. Drafted from official pages, and reviewed.
+5. **Photos with rights.**
+6. **Other-language names and landmarks.** Wikidata is CC0 and covers the landmarks that are duplicated or missing
+   here. It would also give us the viewpoints.
+7. **Neighbourhoods.** From a source that is not share-alike, or drawn by hand for a few cities.
+
+Editors do not need to enrich 3,116 venues. A few hundred, chosen by what people save, would cover most plans.
+
+## 17. Bugs discovered and fixed
+
+@@BUGS@@
+
+## 18. Outstanding provider decisions
+
+1. **Foursquare rows inside Overture.** Keep them out, or accept 0.77 as "unknown" with an extra rule, such as a
+   website or phone, or a match with a second source. Up to 1,158 more venues in the central box. We suggest sampling 100
+   by hand first.
+2. **Contact fields.** Website first: it is on 59.5% of venues, is seldom personal and leads to hours and booking.
+   Phone, email and social links can stay out.
+3. **Attribution.** Both apps already link to Overture on the map. Decide whether search and place pages need it, and
+   where the Apache notice goes if Foursquare rows come in.
+4. **Vocabulary.** Whether to add a viewpoint type, food and drink shops, concert halls, tours, and lifts and trams as
+   landmarks.
+5. **A venue that closed or left the source.** Today it stays, and a `live` venue is never changed by an import. Overture
+   dropped 5.6% of rows in one month, so a yearly policy is needed.
+6. **Apple points.** Unchanged. Nothing here matches or expires them.
+7. **Text searches in the matcher.** See section 13.
+
+## 19. Production rollout recommendation
+
+**Go, for the central box only, as `catalog` rows, when these are done.** Imported venues show in search at once,
+so this is visible to people even though nothing is published to Discover.
+
+Before:
+
+- Decide 1 and 3 above. If 1 is "keep them out", nothing changes in the code.
+- Take a snapshot export of production. There is no undo command.
+- Seed Lisbon, then preview on production. Production has four live venues, so its preview will differ
+  slightly from this one. Read those differences before starting.
+
+During: use the central box, the newest release and one operator. Stop if the preview is not `ready` or a count differs.
+
+After: both audits, one repeat preview that projects no writes, then search for ten known places in the app. Settle
+the 28 identity reviews and merge the duplicated landmarks first.
+
+**No-go for now:** more cities or a country; publishing imported venues to Discover; any date or trip suggestion built on
+this data. Those need a review screen, hours and a sign of quality.
+
+## 20. Exact reproduction commands
+
+Each block is one command. `<checkout>` is a separate worktree, so your own `.env.local` stays as it is. An
+`overture` release is kept for about 60 days, so keep the raw file.
+
+Get a clean checkout of the commit:
+
+```sh
+git fetch origin && git worktree add ../shelvr-pilot e02c95a31ea18cfa4b00a206a3d1f1a6c2a56d8c
+```
+
+```sh
+cd ../shelvr-pilot && pnpm install --frozen-lockfile
+```
+
+Create the local backend, with a placeholder where the code only checks that a key exists:
+
+```sh
+cd apps/backend && export CONVEX_AGENT_MODE=anonymous
+```
+
+```sh
+pnpm exec convex init && pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
+```
+
+Leave this running in its own terminal:
+
+```sh
+pnpm exec convex dev
+```
+
+In a second terminal, from the root of the checkout, check that the target is local before anything else. It must
+print `anonymous:` or `local:`:
+
+```sh
+export CONVEX_AGENT_MODE=anonymous && grep '^CONVEX_DEPLOYMENT=' apps/backend/.env.local
+```
+
+Run the synthetic check on the empty backend. Use another checkout for the pilot itself, because the check
+leaves venues behind:
+
+```sh
+node tools/verify-place-import.mjs
+```
+
+Download the central box and record its checksum:
+
+```sh
+mkdir -p ~/shelvr-data/lisbon && overturemaps download --bbox=-9.155,38.706,-9.125,38.722 -f geojsonseq --type=place -r 2026-12-16.0 -o ~/shelvr-data/lisbon/central-2026-12-16.0.geojsonl
+```
+
+```sh
+shasum -a 256 ~/shelvr-data/lisbon/central-2026-12-16.0.geojsonl
+```
+
+For the wider box use `--bbox=-9.2298,38.6913,-9.0863,38.7968`, and for the older release `-r 2026-11-18.0`. If
+the client's catalog lookup answers 429, add `--no-stac`: it reads the same public files.
+
+Prepare and validate:
+
+```sh
+node tools/place-import.mjs prepare overture 2026-12-16.0 ~/shelvr-data/lisbon/central-2026-12-16.0.geojsonl ~/shelvr-data/lisbon/prepared --coverage=-9.155,38.706,-9.125,38.722
+```
+
+```sh
+node tools/place-import.mjs validate ~/shelvr-data/lisbon/prepared
+```
+
+Seed Lisbon. The pilot also passed 14 more names, one for each language in Wikidata `Q597`:
+
+```sh
+pnpm --filter backend exec convex run cityIdentity:seedCity '{"name":"Lisbon","countryCode":"PT","regionCode":"PT-11","lat":38.708042,"lng":-9.139016,"timezone":"Europe/Lisbon","slug":"lisbon","wikidataId":"Q597","names":[{"name":"Lisboa","locale":"pt"}]}'
+```
+
+Preview, import and audit:
+
+```sh
+node tools/place-import.mjs preview ~/shelvr-data/lisbon/prepared
+```
+
+```sh
+node tools/place-import.mjs start ~/shelvr-data/lisbon/prepared
+```
+
+```sh
+node tools/place-import.mjs audit
+```
+
+Repeat `preview` and `start` for the idempotency check. For recovery, kill the tool during `start`, then:
+
+```sh
+node tools/place-import.mjs status
+```
+
+```sh
+node tools/place-import.mjs resume ~/shelvr-data/lisbon/prepared <run id>
+```
+
+Take a snapshot of every table before and after, and compare them:
+
+```sh
+pnpm --filter backend exec convex export --path ~/shelvr-data/lisbon/after.zip
+```
+
+Per-call times, reads and writes come from the backend's own function log, which is what `convex logs` reads. The
+raw files, prepared batches, exports and measuring scripts are kept outside the repository.
