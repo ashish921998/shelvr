@@ -232,6 +232,7 @@ function runTests(udid, url, selectors) {
     "-resultBundlePath",
     join(WORK, `result-${Date.now()}.xcresult`),
     `SHELVR_CONVEX_URL=${url}`,
+    "SHELVR_APP_ID=app.shelvr.save.e2e",
     "SHELVR_POSTHOG_TOKEN=",
     "SHELVR_SENTRY_DSN=",
     ...selectors,

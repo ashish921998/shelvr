@@ -5,12 +5,21 @@ enum DebugLaunch {
   private struct Seeded: Decodable { let items: Double }
 
   #if DEBUG
+  private static let e2eBundle = "app.shelvr.save.e2e"
+
   private static func has(_ argument: String) -> Bool {
     ProcessInfo.processInfo.arguments.contains(argument)
   }
 
   static func prepare() {
-    guard has("-ShelvrE2EReset"), let bundle = Bundle.main.bundleIdentifier else { return }
+    let requested = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-ShelvrE2E") }
+    guard requested else { return }
+    let bundle = Bundle.main.bundleIdentifier
+    let host = AppEnvironment.current.convexURL.host()
+    guard bundle == e2eBundle, host == "127.0.0.1" else {
+      fatalError("E2E launches run only as \(e2eBundle) against a local backend. Use pnpm e2e:ios.")
+    }
+    guard has("-ShelvrE2EReset"), let bundle else { return }
     KeychainTokenVault().write(nil)
     UserDefaults.standard.removePersistentDomain(forName: bundle)
   }
