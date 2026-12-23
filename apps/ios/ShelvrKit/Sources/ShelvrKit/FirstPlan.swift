@@ -116,9 +116,15 @@ public struct FirstPlan: Codable, Equatable, Sendable {
         itinerary.append([Stop("onboarding.sceneMorning", pair[0]), Stop("onboarding.sceneAfternoon", pair[1])])
       }
     }
-    return itinerary.prefix(length).map { stops in
+    var route = itinerary.prefix(length).map { stops in
       stops.filter { seen.insert($0.name.lowercased()).inserted }
     }
+    if route.count >= 3 {
+      for fallback in [lunch, brunch, dinner, Stop("trip.slotDrinks", places.drinks)] where route[2].count < 2 {
+        if seen.insert(fallback.name.lowercased()).inserted { route[2].insert(fallback, at: 0) }
+      }
+    }
+    return route
   }
 
   public func days(in places: City, reel: [String]) -> [[Stop]] {

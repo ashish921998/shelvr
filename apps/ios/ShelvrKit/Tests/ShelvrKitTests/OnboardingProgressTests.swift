@@ -402,6 +402,7 @@ func purchaseFollowsOnlyTheVerifiedWelcomeAccount(purpose: WelcomeHandoff.Purpos
   var progress = OnboardingProgress()
   progress.step = .summary
   progress.welcomeOffer = .purchased
+  progress.welcomeProduct = "annual"
   progress.awaitingAccountAccess = true
   defaults.set(try JSONEncoder().encode(progress), forKey: WelcomeHandoff.progressKey(nil))
   WelcomeHandoff.stage(purpose, subject: "a", defaults: defaults)
@@ -410,6 +411,12 @@ func purchaseFollowsOnlyTheVerifiedWelcomeAccount(purpose: WelcomeHandoff.Purpos
   WelcomeHandoff.stage(purpose, subject: "a", defaults: defaults)
   WelcomeHandoff.consume(subject: "a", account: "right", defaults: defaults)
   #expect(defaults.bool(forKey: WelcomeHandoff.purchaseKey("right")))
+  #expect(!WelcomeHandoff.hasPurchasedProduct(account: "right", active: ["promotional"], defaults: defaults))
+  #expect(!WelcomeHandoff.hasPurchasedProduct(account: "wrong", active: ["annual"], defaults: defaults))
+  #expect(WelcomeHandoff.hasPurchasedProduct(account: "right", active: ["annual"], defaults: defaults))
+  defaults.removeObject(forKey: WelcomeHandoff.productKey("right"))
+  #expect(!WelcomeHandoff.hasPurchasedProduct(account: "right", active: [], defaults: defaults))
+  #expect(WelcomeHandoff.hasPurchasedProduct(account: "right", active: ["weekly"], defaults: defaults))
   #expect(WelcomeHandoff.canSelectBillingAccount("right", defaults: defaults))
   #expect(!WelcomeHandoff.canSelectBillingAccount(nil, defaults: defaults))
   WelcomeHandoff.didLinkPurchase(to: "wrong", defaults: defaults)
