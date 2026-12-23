@@ -11,7 +11,7 @@ struct RootView: View {
   @State private var namePrompts = MemberNamePrompts()
   @State private var invites = InviteEntry()
   @State private var pendingLink: AppLink?
-  @State private var launching = true
+  @State private var launch = LaunchTimeline.Phase.covering
 
   var body: some View {
     VStack(spacing: 0) {
@@ -29,8 +29,7 @@ struct RootView: View {
     .environment(namePrompts)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(palette.background)
-    .accessibilityHidden(launching)
-    .overlay { if launching { AlpineLaunchView { withAnimation { launching = false } } } }
+    .modifier(LaunchPresentation(phase: $launch))
     .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
     .foregroundStyle(palette.foreground)
     .fontDesign(.rounded)
@@ -73,7 +72,7 @@ struct RootView: View {
     .animation(.default, value: backend.status)
   }
   private func route(_ link: AppLink) {
-    withAnimation { launching = false }
+    withAnimation { launch = .finished }
     if !invites.route(link) { pendingLink = SaveSpotReveal.merge(link, into: pendingLink) }
   }
 

@@ -274,9 +274,9 @@
     <string name="share_queued" formatted="false">Añadido. Abre Shelvr para terminar de guardarlo.</string>
     <string name="share_queuedSignIn" formatted="false">Añadido. Abre Shelvr e inicia sesión para terminar de guardarlo.</string>
     <string name="account_signingIn" formatted="false">Iniciando sesión</string>
-    <string name="account_signInTitle" formatted="false">Inicia sesión para tener tus guardados a salvo en todos tus dispositivos</string>
+    <string name="account_signInTitle" formatted="false">Inicia sesión para sincronizar tus lugares y viajes.</string>
     <string name="account_signInNotFinished" formatted="false">El inicio de sesión no ha terminado. Reintenta.</string>
-    <string name="account_appleUnavailable" formatted="false">Iniciar sesión con Apple no está disponible ahora en este iPhone. Comprueba en Ajustes que has iniciado sesión con tu cuenta de Apple, o continúa con Google.</string>
+    <string name="account_appleUnavailable" formatted="false">No puedes iniciar sesión con Apple. Comprueba tu cuenta de Apple en Ajustes.</string>
     <string name="account_appleFailed" formatted="false">Apple no ha podido completar el inicio de sesión. Reintenta o continúa con Google.</string>
     <string name="account_apple" formatted="false">Continuar con Apple</string>
     <string name="account_google" formatted="false">Continuar con Google</string>
@@ -1076,12 +1076,7 @@
     <string name="onboarding_sceneMessages" formatted="false">Mensajes</string>
     <string name="onboarding_sceneNotes" formatted="false">Notas</string>
     <string name="onboarding_sceneMore" formatted="false">Más</string>
-    <string name="onboarding_sceneLisbon" formatted="false">Lisboa</string>
-    <string name="onboarding_sceneSpaceMeta" formatted="false">12 guardados · 9 sitios</string>
     <string name="onboarding_scenePlaceTag" formatted="false">Sitio</string>
-    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
-    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
-    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
     <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
     <string name="onboarding_sceneFiled" formatted="false">Archivado en Lisboa</string>
     <string name="onboarding_sceneDayTitle" formatted="false">Día 1 · Alfama y el río</string>
@@ -1089,11 +1084,6 @@
     <string name="onboarding_sceneLunch" formatted="false">Comida</string>
     <string name="onboarding_sceneAfternoon" formatted="false">Tarde</string>
     <string name="onboarding_sceneEvening" formatted="false">Noche</string>
-    <string name="signInScene_fromReels" formatted="false">De 3 reels que guardaste</string>
-    <string name="signInScene_dateTitle" formatted="false">Cita · Alfama</string>
-    <string name="signInScene_sunset" formatted="false">Atardecer</string>
-    <string name="signInScene_dinner" formatted="false">Cena</string>
-    <string name="signInScene_dessert" formatted="false">Postre</string>
     <string name="opener_getStarted" formatted="false">Empezar</string>
     <string name="map_kindFood" formatted="false">Comida</string>
     <string name="map_kindCoffee" formatted="false">Café</string>

@@ -272,9 +272,9 @@
     <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
     <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>
     <string name="account_signingIn" formatted="false">サインイン中</string>
-    <string name="account_signInTitle" formatted="false">サインインすると、保存したものをどのデバイスでも安全に保てます</string>
+    <string name="account_signInTitle" formatted="false">サインインすると、保存した場所や旅行プランが同期されます。</string>
     <string name="account_signInNotFinished" formatted="false">サインインが完了しませんでした。もう一度お試しください。</string>
-    <string name="account_appleUnavailable" formatted="false">現在、このiPhoneでは「Appleでサインイン」を利用できません。設定でAppleアカウントにサインインしているか確認するか、Googleで続けてください。</string>
+    <string name="account_appleUnavailable" formatted="false">Appleでサインインできません。「設定」でApple Accountを確認してください。</string>
     <string name="account_appleFailed" formatted="false">Appleでのサインインを完了できませんでした。もう一度お試しいただくか、Googleで続けてください。</string>
     <string name="account_apple" formatted="false">Appleで続ける</string>
     <string name="account_google" formatted="false">Googleで続ける</string>
@@ -1022,12 +1022,7 @@
     <string name="onboarding_sceneMessages" formatted="false">メッセージ</string>
     <string name="onboarding_sceneNotes" formatted="false">メモ</string>
     <string name="onboarding_sceneMore" formatted="false">その他</string>
-    <string name="onboarding_sceneLisbon" formatted="false">リスボン</string>
-    <string name="onboarding_sceneSpaceMeta" formatted="false">12件の保存 · 9か所</string>
     <string name="onboarding_scenePlaceTag" formatted="false">場所</string>
-    <string name="onboarding_scenePasteis" formatted="false">Pastéis de Belém</string>
-    <string name="onboarding_sceneMiradouro" formatted="false">Miradouro da Graça</string>
-    <string name="onboarding_sceneTimeOut" formatted="false">Time Out Market</string>
     <string name="onboarding_sceneLxFactory" formatted="false">LX Factory</string>
     <string name="onboarding_sceneFiled" formatted="false">リスボンに整理しました</string>
     <string name="onboarding_sceneDayTitle" formatted="false">1日目 · アルファマと川</string>
@@ -1035,11 +1030,6 @@
     <string name="onboarding_sceneLunch" formatted="false">昼食</string>
     <string name="onboarding_sceneAfternoon" formatted="false">午後</string>
     <string name="onboarding_sceneEvening" formatted="false">夜</string>
-    <string name="signInScene_fromReels" formatted="false">保存したリール3本から</string>
-    <string name="signInScene_dateTitle" formatted="false">デート・アルファマ</string>
-    <string name="signInScene_sunset" formatted="false">夕日</string>
-    <string name="signInScene_dinner" formatted="false">ディナー</string>
-    <string name="signInScene_dessert" formatted="false">デザート</string>
     <string name="opener_getStarted" formatted="false">はじめる</string>
     <string name="map_kindFood" formatted="false">グルメ</string>
     <string name="map_kindCoffee" formatted="false">カフェ</string>
