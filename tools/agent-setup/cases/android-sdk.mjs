@@ -105,7 +105,10 @@ function gradle(args, { out, fail, env, cwd, fs }) {
       .filter((f) => f.endsWith("Test.kt"));
     const results = path.join(dir, module, "build/test-results", task);
     const wanted = filters.map(
-      (f) => new RegExp(`^${f.replace(/\./g, "\\.").replace(/\*/g, ".*")}$`),
+      (f) =>
+        new RegExp(
+          `^${f.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&").replace(/\\\*/g, ".*")}$`,
+        ),
     );
     let ran = 0;
     for (const file of files) {
