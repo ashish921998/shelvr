@@ -139,6 +139,8 @@ Point `searchCatalog` back at `search_folded_name` and deploy that reader. Leave
 enabled and do not delete them or the rows they cover. `search_folded_name` is unchanged, so the
 old reader works as soon as that deploy is live. Putting `staged: true` back is not the rollback:
 it would make the index unreadable again, and it is unnecessary if the reader has moved off it.
+Since Phase 3B.4A the reader uses both indexes, one per status, because Convex does not refresh a cached query that searches one
+index twice with different filters. Do not go back to one index for both statuses.
 
 ### Verified after the deploy
 
@@ -261,15 +263,19 @@ edit records no lock, so a later Overture update could overwrite it once decisio
 
 ## Phase 3B: ingestion, matching and the first pilot
 
-Three pull requests, each reviewed and merged before the next starts. All three call `propose` instead
+One pull request a step, each reviewed and merged before the next starts. Every step calls `propose` instead
 of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
 provider decision in the architecture is settled.
 
-| Step | Scope                                                                                                          | State                                                              |
-| ---- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                                |
-| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                |
-| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Ran on local backends; in review. Nothing imported into production |
+| Step  | Scope                                                                                                          | State                                                               |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 3B.1  | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                                 |
+| 3B.2  | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                 |
+| 3B.3  | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Merged in #1287. Nothing imported into production                   |
+| 3B.4A | Safe catalog rollback and venue visibility controls                                                            | In review. The check on a real local backend has not run            |
+| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | Proposed                                                            |
+| 3B.4C | Import matcher performance optimization and verification                                                       | Proposed                                                            |
+| 3B.5  | Controlled central Lisbon production pilot                                                                     | Proposed. Needs explicit approval and the readiness decisions below |
 
 ### Phase 3B.1
 
@@ -358,6 +364,8 @@ provider decision in the architecture is settled.
 
 ### Phase 3B.3
 
+- **PR:** #1287, merged as `8bd6f12`. Completed.
+
 The full results are in the [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). **The
 pilot added nothing to production**, which already had four live Lisbon venues.
 
@@ -386,3 +394,37 @@ pilot added nothing to production**, which already had four live Lisbon venues.
   a venue that closed or left the source. The report's section 18 has the detail.
 - **What the next phase needs.** The hide and settle functions above, the two text searches removed before a larger import, neighbouring cities seeded for any wider
   area, a screen to settle reviews, and a source for hours. Audits must be split before about 75,000 venues.
+
+### Phase 3B.4A
+
+Safe catalog rollback and venue visibility controls. Built and verified locally. Not deployed.
+
+- **Why.** The pilot found that an imported venue shows in search at once and that nothing could hide it.
+- **Built.** See "Phase 3B.4A as built" in the design. `places.importRunId`, `places.hiddenBy`, the index
+  `by_import_run_id`, and the tables `placeVisibilityOperations`, `placeVisibilityChanges` and `placeVisibilityChecks`. Internal functions in
+  `placeVisibility.ts` and the operator's tool `tools/place-visibility.mjs`. `places.updatedAt` is now set with every change
+  of a fact. No cron, public function or client change.
+- **Tested.** Every protection, both directions, stale previews, interruption, overlap, repeated cycles and later imports in
+  `placeVisibility.test.ts`; random imports, hides, restores and stops in `placeVisibility.property.test.ts`; the tool in
+  `tools/place-visibility.test.mjs`; and all 15 steps of the local check on `convex-test` in `placeVisibility.workflow.test.ts`.
+- **Verified on a real backend.** 24 December 2026, with the backend from Convex's official image, revision `26984c6`, the build the Lisbon
+  pilot used. All 15 steps of `tools/verify-place-visibility.mjs` passed on an empty anonymous local deployment, and all 16 of
+  `tools/verify-place-import.mjs` on another. The first run stopped at step 12: a restored venue stayed out of an identical earlier
+  search. `searchCatalog` searched one index twice with different filters, and Convex never refreshed the cached answer. See "Search and
+  Discover" in the design.
+- **Not verified.** Speed at the size of central Lisbon. Nothing ran on the shared development deployment or on production.
+- **Deploy.** Before any production import, because a venue imported by older code has no owner on record and cannot be rolled back.
+- **Rollback.** Finish, cancel or restore every operation, revert the code, and keep the fields, the index and the tables declared.
+
+### Phases 3B.4B, 3B.4C and 3B.5, proposed
+
+- **3B.4B: identity review resolution and controlled catalog-to-catalog merging.** An internal function that settles an identity
+  review, and one that merges two catalog venues. A venue hidden by an operation needs a rule there: today it is never merged, and a
+  merged venue is never restored.
+- **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and
+  show that the catalog stays the same. The matcher searches one index twice with different cities in one mutation, so Convex may miss a
+  conflict on that read. The read of `by_search_name_and_lat` still conflicts for a namesake nearby.
+- **3B.5: controlled central Lisbon production pilot.** Only with explicit approval, and after 3B.4A and 3B.4B, the decisions on
+  Foursquare rows and attribution in the [pilot report](../reports/lisbon-catalog-pilot.md#18-outstanding-provider-decisions), and
+  its [conditions](../reports/lisbon-catalog-pilot.md#19-production-rollout-recommendation). The number of the phases after Phase 3 in
+  the design does not change.

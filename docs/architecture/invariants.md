@@ -43,17 +43,17 @@ the open rows by harm with a suggested check.
 
 ## Coverage
 
-376 invariants: 38 covered, 338 open.
+380 invariants: 40 covered, 340 open.
 
 | Enforced by  | Rows |
 | ------------ | ---- |
 | `TLA+`       | 1    |
 | `exhaustive` | 2    |
-| `property`   | 30   |
+| `property`   | 32   |
 | `type`       | 2    |
 | `lint`       | 1    |
 | `CI`         | 2    |
-| `example`    | 251  |
+| `example`    | 253  |
 | `review`     | 15   |
 | `none`       | 72   |
 
@@ -62,7 +62,7 @@ the open rows by harm with a suggested check.
 | privacy   | 84   | 9       | 75   |
 | security  | 28   | 3       | 25   |
 | money     | 55   | 1       | 54   |
-| data loss | 32   | 8       | 24   |
+| data loss | 36   | 10      | 26   |
 | stuck     | 53   | 3       | 50   |
 | display   | 125  | 14      | 111  |
 
@@ -75,7 +75,7 @@ the open rows by harm with a suggested check.
 | PLAN   | Saved date plans                       | 4    | 1       |
 | TRIP   | Trips                                  | 6    | 0       |
 | VISIT  | Visits and passport                    | 7    | 0       |
-| PLACE  | Places                                 | 25   | 12      |
+| PLACE  | Places                                 | 29   | 14      |
 | ACCT   | Accounts and the API contract          | 21   | 3       |
 | BILL   | Billing and entitlement                | 20   | 1       |
 | INV    | Invites                                | 7    | 0       |
@@ -91,7 +91,7 @@ What already proves something, on `main`:
 - TLA+: `tools/formal/save-processing` (one run settles a save once) and `tools/formal/image-import` (a photo save keeps its image).
 - Exhaustive test: `accountDeletion.test.ts` runs the six writers in its `RECIPES` against every point of the deletion drain, and checks every other writer that inserts into an account table with a static owner-fence scan. It is a test, not a TLA+ model.
 - `finalizeItem.grid.test.ts` with `testdata/settlement/rows.json` pins `completionPatch` over the recorded grid.
-- Property tests: 41 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
+- Property tests: 42 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
 
 ## Likely counterexamples
 
@@ -364,6 +364,10 @@ action was in flight").
 | PLACE-23 | A provider has at most one open import, and it only goes on with the dataset it started with.                                                                                                                                                                                                   | `placeImports.ts:start`, `resume`, `importBatch` (hash chain in `model/openDataset.ts`)                                                                                       | `example` `placeImports.runs.test.ts`; `placeImports:audit` (`secondOpenRuns`, `invalidCheckpoints`)                                                                | stuck     |
 | PLACE-24 | A review is dismissed only by an import that read its whole dataset and was not cancelled, with a newer release, of the same provider, over the review's point, outside every newer import, with no invalid, outdated or unidentified row, that did not name its record, even as a skipped row. | `placeImports.ts:finish`, `model/importRun.ts:mayDismissReviews`, `hasLeftSource`, `model/catalogImport.ts:confirmReviews`, `skipPlace`                                       | `property` `placeImports.property.test.ts`; `example` `placeImports.test.ts`, `placeImports.runs.test.ts`, `placeImports.workflow.test.ts`                          | data loss |
 | PLACE-25 | A venue has at most one `placeDetails` row, the row holds at least one valid value, and it goes when the last value goes.                                                                                                                                                                       | `model/fieldProvenanceWrite.ts:writeDetails`, `model/placeDetailsFields.ts:validDetail`                                                                                       | `example` `placeDetails.test.ts`; `placeImports:audit`                                                                                                              | display   |
+| PLACE-26 | A venue names the import run that created it in the same write, and no later run, repeat or release changes that. A venue that no run is known to have created names none.                                                                                                                      | `model/catalogImport.ts:insertVenue`                                                                                                                                          | `property` `placeVisibility.property.test.ts`; `example` `placeVisibility.test.ts`                                                                                  | data loss |
+| PLACE-27 | An operation hides only an unmerged `catalog` venue of a known import that no editor, Apple id or other source has touched, and hides a whole import only once that import is final.                                                                                                            | `model/placeVisibility.ts:hideVerdict`, `requireRun`                                                                                                                          | `example` `placeVisibility.test.ts`                                                                                                                                 | data loss |
+| PLACE-28 | A restore changes a venue only while `hiddenBy` names the operation it restores, and only to `catalog`.                                                                                                                                                                                         | `model/placeVisibility.ts:restoreVerdict`, `placeVisibility.ts:advance`                                                                                                       | `property` `placeVisibility.property.test.ts`; `placeImports:audit` (`brokenHides`)                                                                                 | data loss |
+| PLACE-29 | A preview writes nothing, and an operation changes no venue until its whole target matched the preview it was confirmed with, and none whose `updatedAt` is not the one it checked.                                                                                                             | `placeVisibility.ts:previewPage`, `advance` (`checking`)                                                                                                                      | `example` `placeVisibility.test.ts`                                                                                                                                 | data loss |
 
 ## Accounts, sign-in and the API contract
 
@@ -872,6 +876,8 @@ between them). The suggested property tests for those rows run random sequences 
 | PLACE-15 | data loss | example           | property test: random ref states and random proposals through `proposeGroups` change a venue only through its current reference.                                                                                                                                                                                                                                    |
 | PLACE-17 | data loss | example           | property test: random dated proposals, expiries and merges, then each sent again undated, never restore a value.                                                                                                                                                                                                                                                    |
 | PLACE-19 | data loss | example           | property test: random venues and one record; it joins only when a separate model of the rules says so.                                                                                                                                                                                                                                                              |
+| PLACE-27 | data loss | example           | property test: random venue fields, references and facts through `hideVerdict` are eligible only when a separate model of the rules says so.                                                                                                                                                                                                                        |
+| PLACE-29 | data loss | example           | property test: a random write between a preview and its start leaves every venue as it was, or changes nothing the preview named.                                                                                                                                                                                                                                   |
 
 ### Stuck
 

@@ -51,6 +51,11 @@ import {
 import { importStateValidator } from "./model/importRun";
 import { coverageValidator, openProviderValidator } from "./model/openDataset";
 import { placeDetailValidators } from "./model/placeDetailsFields";
+import {
+  visibilityActionValidator,
+  visibilityOutcomeValidator,
+  visibilityStateValidator,
+} from "./model/placeVisibilityFields";
 import { visitSpotValidator } from "./model/placeVisits";
 
 export default defineSchema({
@@ -162,8 +167,11 @@ export default defineSchema({
     ),
     pickedAt: v.optional(v.number()),
     updatedAt: v.optional(v.number()),
+    importRunId: v.optional(v.id("placeImportRuns")),
+    hiddenBy: v.optional(v.id("placeVisibilityOperations")),
   })
     .index("by_status", ["status"])
+    .index("by_import_run_id", ["importRunId"])
     .index("by_apple_id", ["appleId"])
     .index("by_overture_id", ["overtureId"])
     .index("by_city_and_name_and_lat", ["city", "name", "lat"])
@@ -323,6 +331,44 @@ export default defineSchema({
     "state",
     "observedAt",
   ]),
+
+  placeVisibilityOperations: defineTable({
+    action: visibilityActionValidator,
+    placeIds: v.optional(v.array(v.id("places"))),
+    runId: v.optional(v.id("placeImportRuns")),
+    restores: v.optional(v.id("placeVisibilityOperations")),
+    reason: v.string(),
+    confirmation: v.string(),
+    state: visibilityStateValidator,
+    digest: v.string(),
+    cursor: v.optional(v.string()),
+    planned: v.record(v.string(), v.number()),
+    results: v.record(v.string(), v.number()),
+    restored: v.number(),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_state", ["state"])
+    .index("by_confirmation", ["confirmation"])
+    .index("by_run_id", ["runId"])
+    .index("by_restores", ["restores"]),
+
+  placeVisibilityChanges: defineTable({
+    operationId: v.id("placeVisibilityOperations"),
+    placeId: v.id("places"),
+    outcome: visibilityOutcomeValidator,
+  })
+    .index("by_operation_id_and_outcome", ["operationId", "outcome"])
+    .index("by_operation_id_and_place_id", ["operationId", "placeId"])
+    .index("by_place_id_and_outcome", ["placeId", "outcome"])
+    .index("by_place_id", ["placeId"]),
+
+  placeVisibilityChecks: defineTable({
+    operationId: v.id("placeVisibilityOperations"),
+    placeId: v.id("places"),
+    updatedAt: v.number(),
+  }).index("by_operation_id_and_place_id", ["operationId", "placeId"]),
 
   placeRemovals: defineTable({
     userId: v.string(),
