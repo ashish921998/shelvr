@@ -69,7 +69,6 @@ import {
   placePinsValidator,
   postMediaValidator,
   PROCESSING_STALE_MS,
-  recipeValidator,
 } from "./model/itemFields";
 import {
   imageSizeError,
@@ -155,7 +154,6 @@ const itemFields = {
   isSticker: v.optional(v.boolean()),
   tags: v.array(v.string()),
   content: v.optional(v.string()),
-  recipe: v.optional(recipeValidator),
   siteName: v.optional(v.string()),
   author: v.optional(v.string()),
   heroImageUrl: v.optional(v.string()),
@@ -212,19 +210,14 @@ const enrichedItemWithSpacesValidator = v.object({
   ),
 });
 
-export const itemCardValidator = enrichedItemValidator
-  .omit(
-    "userId",
-    "content",
-    "articleMedia",
-    "recipe",
-    "searchText",
-    "products",
-    "productsStatus",
-  )
-  .extend({
-    hasRecipe: v.optional(v.literal(true)),
-  });
+export const itemCardValidator = enrichedItemValidator.omit(
+  "userId",
+  "content",
+  "articleMedia",
+  "searchText",
+  "products",
+  "productsStatus",
+);
 
 export type ItemCard = Infer<typeof itemCardValidator>;
 
@@ -278,13 +271,12 @@ export async function toItemCard(
     userId: _userId,
     content: _content,
     articleMedia: _articleMedia,
-    recipe,
     searchText: _searchText,
     products: _products,
     productsStatus: _productsStatus,
     ...card
   } = await enrichItem(ctx, item, removals);
-  return recipe ? { ...card, hasRecipe: true } : card;
+  return card;
 }
 
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {

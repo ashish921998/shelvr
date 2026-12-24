@@ -512,7 +512,7 @@ function retryReadNothingNew(item: Doc<"items">, read: LinkRead): boolean {
   const { content, placeList, description, title, heroImageUrl, media } =
     read.page;
   if (content || placeList) return false;
-  if (item.content || item.recipe) return true;
+  if (item.content) return true;
   if (description || media?.length) return false;
   if (heroImageUrl && (title || !item.heroImageUrl)) return false;
   if (read.shortForm?.video && item.placesHeard !== true) return false;

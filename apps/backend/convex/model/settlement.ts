@@ -12,14 +12,12 @@ import {
   placeCuisinesValidator,
   placeLocationsValidator,
   postMediaValidator,
-  recipeValidator,
 } from "./itemFields";
 import { buildSearchText } from "./searchText";
 
 const readingValidator = v.object({
   title: v.optional(v.string()),
   description: v.optional(v.string()),
-  recipe: v.optional(recipeValidator),
   content: v.optional(v.string()),
   siteName: v.optional(v.string()),
   author: v.optional(v.string()),
@@ -42,7 +40,6 @@ const classificationValidator = v.object({
   placeLocations: v.optional(placeLocationsValidator),
   placeCuisines: v.optional(placeCuisinesValidator),
   placesHeard: v.optional(v.boolean()),
-  recipe: v.optional(recipeValidator),
 });
 
 export type Reading = Infer<typeof readingValidator>;
