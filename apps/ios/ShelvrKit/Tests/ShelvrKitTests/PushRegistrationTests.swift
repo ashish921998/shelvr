@@ -118,7 +118,7 @@ private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
   var delivery = PushDeliveryState()
   let pauseBeforeProbe = delivery.prepare(generation: generation, verified: [])
   let pauseAfterCallback = delivery.receive(apns)
-  #expect(pauseBeforeProbe && pauseAfterCallback)
+  #expect(pauseBeforeProbe && !pauseAfterCallback)
   #expect(!delivery.permitsPresentation)
   let config = URLSessionConfiguration.ephemeral
   config.protocolClasses = [UnavailableExpo.self]
@@ -234,7 +234,7 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   let newTokenPaused = delivery.receive(rotated)
   let oldAccountResumed = delivery.confirm(rotated, generation: a)
   let newAccountResumed = delivery.confirm(rotated, generation: b)
-  #expect(newAccountPaused && newTokenPaused && !oldAccountResumed && newAccountResumed)
+  #expect(newAccountPaused && !newTokenPaused && !oldAccountResumed && newAccountResumed)
   #expect(delivery.permitsPresentation)
 }
 
@@ -294,6 +294,8 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   _ = delivery.prepare(generation: session, verified: [PushDeliveryState.digest(first)])
   _ = delivery.receive(first)
   let replacementPaused = delivery.receive(replacement)
+  #expect(delivery.token == nil)
+  _ = delivery.receive(replacement)
   let replacementResumed = delivery.confirm(replacement, generation: session)
   let lateFirstPaused = delivery.receive(first)
   #expect(replacementPaused && replacementResumed && lateFirstPaused)
@@ -357,7 +359,7 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   _ = delivery.prepare(generation: session, verified: [])
   let quarantined = delivery.receive(native)
   let resume = delivery.confirm(native, generation: session)
-  #expect(quarantined && resume)
+  #expect(!quarantined && resume)
   let quarantineReplacement = delivery.receive(changed)
   #expect(quarantineReplacement && delivery.defersEnrollment(for: session))
   #expect(!delivery.permitsPresentation)
@@ -376,7 +378,7 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   _ = delivery.prepare(generation: session, verified: [])
   _ = delivery.receive(native)
   _ = delivery.confirm(native, generation: session)
-  delivery.enteredBackground()
+  _ = delivery.enteredBackground()
   _ = delivery.receive(Data([31]))
   #expect(delivery.defersEnrollment(for: session))
   let restarted = delivery.resumeAfterBackground()
@@ -462,6 +464,29 @@ private struct EnrollingPhone {
   let live = try #require(phone.apns.live)
   #expect((live != inherited) == rotates)
   #expect(phone.proven == [PushDeliveryState.digest(live)] && phone.delivery.permitsPresentation)
+}
+
+@Test(arguments: [true, false]) func leavingBeforeProofRetiresTheTokenAndTheNextVisitSettles(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  _ = phone.delivery.prepare(generation: phone.session, verified: [])
+  phone.apns.unregister()
+  let quarantined = phone.delivery.receive(phone.apns.register())
+  let retired = phone.delivery.enteredBackground()
+  #expect(!quarantined && retired && phone.delivery.token == nil)
+  phone.apns.unregister()
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect(phone.proven == [PushDeliveryState.digest(live)] && phone.delivery.permitsPresentation)
+}
+
+@Test func leavingWhileALiveProofIsCheckedKeepsTheToken() {
+  var delivery = PushDeliveryState()
+  let native = Data([10]), session = UUID()
+  _ = delivery.prepare(generation: session, verified: [PushDeliveryState.digest(native)], alreadyRegistered: true)
+  let retiredDuringCheck = delivery.enteredBackground()
+  _ = delivery.receive(native)
+  let retiredAfterCheck = delivery.enteredBackground()
+  #expect(!retiredDuringCheck && !retiredAfterCheck && delivery.permitsPresentation)
 }
 
 @Test func theNextAccountNeverKeepsThePreviousAccountsToken() throws {

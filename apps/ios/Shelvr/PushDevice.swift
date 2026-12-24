@@ -27,7 +27,7 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
   }
 
   func observePhase(_ phase: ScenePhase) {
-    if phase == .background { delivery.enteredBackground() }
+    if phase == .background, delivery.enteredBackground() { silence() }
     if phase == .active, delivery.resumeAfterBackground() { authorizationRevision += 1 }
   }
 
@@ -75,10 +75,6 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
     if !previouslyDeferred && delivery.rotationDeferred {
       Analytics.failure("notification_apns_token_rotated_on_resume")
     }
-  }
-
-  func applicationDidEnterBackground(_ application: UIApplication) {
-    if delivery.isProbing { silence() }
   }
 
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
