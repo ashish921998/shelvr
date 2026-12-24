@@ -31,7 +31,7 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
     rmSync(hooks, { recursive: true, force: true });
   });
 
-  // Husky starts the hook with `sh -e`; so does this stand-in.
+  // The starter in .husky/_ runs the hook with `sh -e`; so does this stand-in.
   writeFileSync(
     join(hooks, "pre-push"),
     `#!/bin/sh\nexec sh -e "${HOOK}" "$@"\n`,

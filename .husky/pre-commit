@@ -3,7 +3,17 @@ main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 for root in "$PWD" "$main"; do
   tools="$root/node_modules/.bin"
   if command -v node >/dev/null && [ -x "$tools/lint-staged" ] && [ -x "$tools/prettier" ]; then
-    export PATH="$tools:$PATH"
+    export PATH="$tools:$PATH" PRETTIER="$tools/prettier"
+    # lint-staged drops its backup from the stash by position, and every worktree
+    # shares one stash, so two at once can drop a stash somebody saved.
+    lock=$(git rev-parse --git-common-dir)/lint-staged.lock
+    waited=0
+    until mkdir "$lock" 2>/dev/null || [ "$waited" -ge 30 ]; do
+      sleep 1
+      waited=$((waited + 1))
+    done
+    trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+    trap 'exit 1' HUP INT TERM
     lint-staged
     exit
   fi

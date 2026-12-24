@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
+  existsSync,
+  mkdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -25,10 +27,11 @@ const installPackages = (dir) =>
 
 function createRepoWithWorktree(t) {
   const main = createRepo("git-hooks-");
-  const worktree = `${main.dir}-worktree`;
+  const worktrees = `${main.dir}-worktrees`;
+  const worktree = join(worktrees, "topic");
   t.after(() => {
     main.remove();
-    rmSync(worktree, { recursive: true, force: true });
+    rmSync(worktrees, { recursive: true, force: true });
   });
 
   const tracked = main
@@ -47,12 +50,20 @@ function createRepoWithWorktree(t) {
   });
   assert.equal(prepare.status, 0, prepare.stderr);
   main.git("worktree", "add", "--quiet", "-b", "topic", worktree);
+  const otherTools = join(worktrees, "node_modules", ".bin");
+  mkdirSync(otherTools, { recursive: true });
+  writeFileSync(
+    join(otherTools, "prettier"),
+    "#!/bin/sh\necho 'not the Prettier of this repository' >&2\nexit 1\n",
+    { mode: 0o755 },
+  );
 
   const inWorktree = (...args) => main.attempt("-C", worktree, ...args);
   return {
     main,
     worktree,
     tracked,
+    lock: join(main.dir, ".git", "lint-staged.lock"),
     inWorktree,
     commit: (file, source) => {
       writeFileSync(join(worktree, file), source);
@@ -63,7 +74,7 @@ function createRepoWithWorktree(t) {
   };
 }
 
-function expectFormatting({ commit, committed, inWorktree }) {
+function expectFormatting({ commit, committed, inWorktree, lock }) {
   const formatted = commit("a.json", UNFORMATTED);
   assert.equal(formatted.status, 0, formatted.stderr);
   assert.equal(committed("a.json"), FORMATTED);
@@ -71,6 +82,7 @@ function expectFormatting({ commit, committed, inWorktree }) {
   const broken = commit("broken.json", '{"a": \n');
   assert.notEqual(broken.status, 0, "A file Prettier rejects was committed.");
   assert.notEqual(inWorktree("cat-file", "-e", "HEAD:broken.json").status, 0);
+  assert.equal(existsSync(lock), false, "The hook left its lock behind.");
 }
 
 test("every hook has a tracked starter in the folder core.hooksPath names", (t) => {
@@ -98,6 +110,19 @@ test("a worktree with packages does not need the main checkout's", (t) => {
   const repo = createRepoWithWorktree(t);
   installPackages(repo.worktree);
   expectFormatting(repo);
+});
+
+test("a commit waits while another worktree formats, because they share a stash", (t) => {
+  const { main, worktree, lock, commit, committed } = createRepoWithWorktree(t);
+  installPackages(main.dir);
+  const released = `${worktree}-released`;
+  mkdirSync(lock);
+  spawn("sh", ["-c", 'sleep 2; touch "$1"; rmdir "$2"', "sh", released, lock]);
+
+  const result = commit("a.json", UNFORMATTED);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(existsSync(released), true, "The commit did not wait.");
+  assert.equal(committed("a.json"), FORMATTED);
 });
 
 test("with no packages anywhere a commit goes through and says so once", (t) => {
