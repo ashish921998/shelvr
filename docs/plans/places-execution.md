@@ -139,6 +139,8 @@ Point `searchCatalog` back at `search_folded_name` and deploy that reader. Leave
 enabled and do not delete them or the rows they cover. `search_folded_name` is unchanged, so the
 old reader works as soon as that deploy is live. Putting `staged: true` back is not the rollback:
 it would make the index unreadable again, and it is unnecessary if the reader has moved off it.
+Since Phase 3B.4A the reader uses both indexes, one per status, because Convex does not refresh a cached query that searches one
+index twice with different filters. Do not go back to one index for both statuses.
 
 ### Verified after the deploy
 
@@ -395,18 +397,22 @@ pilot added nothing to production**, which already had four live Lisbon venues.
 
 ### Phase 3B.4A
 
-Safe catalog rollback and venue visibility controls. **Not complete:** the check on a real local Convex backend has to pass first.
+Safe catalog rollback and venue visibility controls. Built and verified locally. Not deployed.
 
 - **Why.** The pilot found that an imported venue shows in search at once and that nothing could hide it.
 - **Built.** See "Phase 3B.4A as built" in the design. `places.importRunId`, `places.hiddenBy`, the index
-  `by_import_run_id`, and the tables `placeVisibilityOperations` and `placeVisibilityChanges`. Internal functions in
+  `by_import_run_id`, and the tables `placeVisibilityOperations`, `placeVisibilityChanges` and `placeVisibilityChecks`. Internal functions in
   `placeVisibility.ts` and the operator's tool `tools/place-visibility.mjs`. `places.updatedAt` is now set with every change
   of a fact. No cron, public function or client change.
 - **Tested.** Every protection, both directions, stale previews, interruption, overlap, repeated cycles and later imports in
   `placeVisibility.test.ts`; random imports, hides, restores and stops in `placeVisibility.property.test.ts`; the tool in
   `tools/place-visibility.test.mjs`; and all 15 steps of the local check on `convex-test` in `placeVisibility.workflow.test.ts`.
-- **Not verified.** `tools/verify-place-visibility.mjs` has not run on a real backend: the environment that built this could not
-  download one. No times were measured. Nothing ran on the shared development deployment or on production.
+- **Verified on a real backend.** 24 December 2026, with the backend from Convex's official image, revision `26984c6`, the build the Lisbon
+  pilot used. All 15 steps of `tools/verify-place-visibility.mjs` passed on an empty anonymous local deployment, and all 16 of
+  `tools/verify-place-import.mjs` on another. The first run stopped at step 12: a restored venue stayed out of an identical earlier
+  search. `searchCatalog` searched one index twice with different filters, and Convex never refreshed the cached answer. See "Search and
+  Discover" in the design.
+- **Not verified.** Speed at the size of central Lisbon. Nothing ran on the shared development deployment or on production.
 - **Deploy.** Before any production import, because a venue imported by older code has no owner on record and cannot be rolled back.
 - **Rollback.** Finish, cancel or restore every operation, revert the code, and keep the fields, the index and the tables declared.
 
@@ -416,7 +422,8 @@ Safe catalog rollback and venue visibility controls. **Not complete:** the check
   review, and one that merges two catalog venues. A venue hidden by an operation needs a rule there: today it is never merged, and a
   merged venue is never restored.
 - **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and
-  show that the catalog stays the same.
+  show that the catalog stays the same. The matcher searches one index twice with different cities in one mutation, so Convex may miss a
+  conflict on that read. The read of `by_search_name_and_lat` still conflicts for a namesake nearby.
 - **3B.5: controlled central Lisbon production pilot.** Only with explicit approval, and after 3B.4A and 3B.4B, the decisions on
   Foursquare rows and attribution in the [pilot report](../reports/lisbon-catalog-pilot.md#18-outstanding-provider-decisions), and
   its [conditions](../reports/lisbon-catalog-pilot.md#19-production-rollout-recommendation). The number of the phases after Phase 3 in

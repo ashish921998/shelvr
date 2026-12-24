@@ -344,70 +344,157 @@ describe("hiding one venue", () => {
   });
 });
 
-describe("a venue that changes after its operation was checked", () => {
-  const setup = async () => {
-    const t = newConvexTest();
-    await seedLisbon(t);
-    await importRun(t, several(2), { release: RELEASES.middle });
-    return { t, ids: (await venues(t)).map(({ _id }) => _id) };
-  };
-  const checkedStart = async (t: TestBackend, target: Target) => {
-    const { operationId } = await startOf(
-      t,
-      target,
-      await confirmed(t, target),
-    );
-    while ((await advance(t, operationId)).state === "checking");
-    vi.setSystemTime(Date.now() + 1000);
-    return operationId;
-  };
+describe.each([
+  { written: "later", offset: 1000 },
+  { written: "in the same millisecond", offset: 0 },
+  { written: "by a write that overlapped its start", offset: -1000 },
+])(
+  "a venue changed $written, after its operation was checked",
+  ({ offset }) => {
+    const setup = async () => {
+      const t = newConvexTest();
+      await seedLisbon(t);
+      await importRun(t, several(2), { release: RELEASES.middle });
+      return { t, ids: (await venues(t)).map(({ _id }) => _id) };
+    };
+    const checkedStart = async (
+      t: TestBackend,
+      target: Target,
+      pageSize?: number,
+    ) => {
+      const { operationId } = await startOf(
+        t,
+        target,
+        await confirmed(t, target),
+      );
+      while ((await advance(t, operationId, pageSize)).state === "checking");
+      vi.setSystemTime(Date.now() + offset);
+      return operationId;
+    };
 
-  it("is not hidden, although it was chosen", async () => {
-    const { t, ids } = await setup();
-    const operationId = await checkedStart(t, hideVenues(...ids));
-    await importRun(t, [named("venue-0", "Better Name")]);
-    expect(await finishOperation(t, operationId)).toMatchObject({
-      state: "completed",
-      eligible: 2,
-      changed: 1,
-      results: { hidden: 1, changed_since_preview: 1 },
+    it("is not hidden, although it was chosen", async () => {
+      const { t, ids } = await setup();
+      const operationId = await checkedStart(t, hideVenues(...ids));
+      await importRun(t, [named("venue-0", "Better Name")]);
+      expect(await finishOperation(t, operationId)).toMatchObject({
+        state: "completed",
+        eligible: 2,
+        changed: 1,
+        results: { hidden: 1, changed_since_preview: 1 },
+      });
+      expect(await changesOf(t)).toContainEqual(
+        expect.objectContaining({
+          operationId,
+          placeId: ids[0],
+          outcome: "changed_since_preview",
+        }),
+      );
+      expect(await statuses(t)).toEqual({
+        "Better Name": "catalog",
+        "Venue 1": "hidden",
+      });
+      await expectAuditsClean(t);
     });
-    expect(await changesOf(t)).toContainEqual(
-      expect.objectContaining({
-        operationId,
-        placeId: ids[0],
-        outcome: "changed_since_preview",
-      }),
-    );
-    expect(await statuses(t)).toEqual({
-      "Better Name": "catalog",
-      "Venue 1": "hidden",
-    });
-    await expectAuditsClean(t);
-  });
 
-  it("is not restored either, until it is previewed again", async () => {
-    const { t, ids } = await setup();
-    const { operationId: hide } = await run(t, hideVenues(...ids));
-    const operationId = await checkedStart(t, restoreOf(hide));
-    await editorNames(t, ids[0], "Better Name");
-    expect(await finishOperation(t, operationId)).toMatchObject({
-      results: { restored: 1, changed_since_preview: 1 },
+    it("is not restored either, until it is previewed again", async () => {
+      const { t, ids } = await setup();
+      const { operationId: hide } = await run(t, hideVenues(...ids));
+      const operationId = await checkedStart(t, restoreOf(hide));
+      await editorNames(t, ids[0], "Better Name");
+      expect(await finishOperation(t, operationId)).toMatchObject({
+        results: { restored: 1, changed_since_preview: 1 },
+      });
+      expect(await changesOf(t)).toContainEqual(
+        expect.objectContaining({
+          operationId,
+          placeId: ids[0],
+          outcome: "changed_since_preview",
+        }),
+      );
+      expect(await run(t, restoreOf(hide))).toMatchObject({ changed: 1 });
+      expect(new Set(Object.values(await statuses(t)))).toEqual(
+        new Set(["catalog"]),
+      );
+      await expectAuditsClean(t);
     });
-    expect(await changesOf(t)).toContainEqual(
-      expect.objectContaining({
-        operationId,
-        placeId: ids[0],
-        outcome: "changed_since_preview",
-      }),
-    );
-    expect(await run(t, restoreOf(hide))).toMatchObject({ changed: 1 });
-    expect(new Set(Object.values(await statuses(t)))).toEqual(
-      new Set(["catalog"]),
-    );
-    await expectAuditsClean(t);
-  });
-});
+
+    it("is not hidden when an earlier change was already checked", async () => {
+      const { t, ids } = await setup();
+      await importRun(t, [named("venue-0", "Better Name")]);
+      const operationId = await checkedStart(t, hideVenues(...ids));
+      await importRun(t, [named("venue-0", "Best Name")], {
+        release: RELEASES.newer,
+      });
+      expect(await finishOperation(t, operationId)).toMatchObject({
+        results: { hidden: 1, changed_since_preview: 1 },
+      });
+      expect(await statuses(t)).toEqual({
+        "Best Name": "catalog",
+        "Venue 1": "hidden",
+      });
+      await expectAuditsClean(t);
+    });
+
+    it("is not restored on a later page of a restore", async () => {
+      const { t, ids } = await setup();
+      const { operationId: hide } = await run(t, hideVenues(...ids));
+      await editorNames(t, ids[0], "Better Name");
+      const operationId = await checkedStart(t, restoreOf(hide), 1);
+      expect(await advance(t, operationId, 1)).toMatchObject({
+        state: "running",
+        results: { restored: 1 },
+      });
+      await editorNames(t, ids[1], "Other Name");
+      expect(await finishOperation(t, operationId)).toMatchObject({
+        results: { restored: 1, changed_since_preview: 1 },
+      });
+      expect(await statuses(t)).toEqual({
+        "Better Name": "catalog",
+        "Other Name": "hidden",
+      });
+      await expectAuditsClean(t);
+    });
+
+    it("is not restored when the check had more pages to read", async () => {
+      const { t, ids } = await setup();
+      const { operationId: hide } = await run(t, hideVenues(...ids));
+      const target = restoreOf(hide);
+      const { operationId } = await startOf(
+        t,
+        target,
+        await confirmed(t, target),
+      );
+      expect(await advance(t, operationId, 1)).toMatchObject({
+        state: "checking",
+      });
+      vi.setSystemTime(Date.now() + offset);
+      await editorNames(t, ids[0], "Better Name");
+      expect(await finishOperation(t, operationId)).toMatchObject({
+        results: { restored: 1, changed_since_preview: 1 },
+      });
+      await expectAuditsClean(t);
+    });
+
+    it("makes a preview stale when it was not started yet", async () => {
+      const { t, ids } = await setup();
+      await importRun(t, [named("venue-0", "Better Name")]);
+      const confirmation = await confirmed(t, hideVenues(...ids));
+      vi.setSystemTime(Date.now() + offset);
+      await importRun(t, [named("venue-0", "Best Name")], {
+        release: RELEASES.newer,
+      });
+      const { operationId } = await startOf(
+        t,
+        hideVenues(...ids),
+        confirmation,
+      );
+      expect(await finishOperation(t, operationId)).toMatchObject({
+        state: "stale",
+        changed: 0,
+      });
+    });
+  },
+);
 
 describe("a protected venue", () => {
   const setup = async () => {

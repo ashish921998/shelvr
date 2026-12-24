@@ -364,6 +364,12 @@ export default defineSchema({
     .index("by_place_id_and_outcome", ["placeId", "outcome"])
     .index("by_place_id", ["placeId"]),
 
+  placeVisibilityChecks: defineTable({
+    operationId: v.id("placeVisibilityOperations"),
+    placeId: v.id("places"),
+    updatedAt: v.number(),
+  }).index("by_operation_id_and_place_id", ["operationId", "placeId"]),
+
   placeRemovals: defineTable({
     userId: v.string(),
     name: v.string(),

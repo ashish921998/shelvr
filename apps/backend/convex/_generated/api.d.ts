@@ -55,6 +55,7 @@ import type * as model_captureTokens from "../model/captureTokens.js";
 import type * as model_carriedRows from "../model/carriedRows.js";
 import type * as model_catalogImport from "../model/catalogImport.js";
 import type * as model_catalogRelease from "../model/catalogRelease.js";
+import type * as model_catalogSearch from "../model/catalogSearch.js";
 import type * as model_cityCompletion from "../model/cityCompletion.js";
 import type * as model_cityPhoto from "../model/cityPhoto.js";
 import type * as model_cityResolution from "../model/cityResolution.js";
@@ -258,6 +259,7 @@ declare const fullApi: ApiFromModules<{
   "model/carriedRows": typeof model_carriedRows;
   "model/catalogImport": typeof model_catalogImport;
   "model/catalogRelease": typeof model_catalogRelease;
+  "model/catalogSearch": typeof model_catalogSearch;
   "model/cityCompletion": typeof model_cityCompletion;
   "model/cityPhoto": typeof model_cityPhoto;
   "model/cityResolution": typeof model_cityResolution;

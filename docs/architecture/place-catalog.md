@@ -94,7 +94,7 @@ What exists on `main` on 20 December 2026:
   and `overtureId` mirrors, and the ref backfill and audit in `placeRefs.ts`. Until that backfill
   has run on a deployment, most venues there have a mirror and no ref. Phase 2C drops `staged` from
   those indexes and from `search_folded_name_by_city`. `searchCatalog` reads that search index by
-  `status` only. `search_folded_name` remains for rollback. Production queries the new index only
+  `status` only. `search_folded_name` remains, and Phase 3B.4A reads `live` rows by it again. Production queries the new index only
   after the Phase 2C deploy.
 
 ## Rules
@@ -681,6 +681,7 @@ Notes on the schema:
   `by_merged_into` and `search_folded_name_by_city` after their production backfill completed.
   `searchCatalog` then reads `search_folded_name_by_city` the way it read `search_folded_name`:
   by `status`, with no `cityId` argument. `search_name` still covers rows with no `searchName`.
+  Since Phase 3B.4A it reads `live` rows by `search_folded_name` and `catalog` rows by the other, so both are in use.
   `search_folded_name`, the older geographic and provider indexes, and `cities.by_slug` stay.
   Exception, accepted for Phase 3B.2: `by_search_name_and_lat` and `by_search_name_and_apple_id` are
   not staged. The table held a handful of venues, so the deploy hardly waits, and the importer cannot
@@ -2605,8 +2606,12 @@ review.
    operation ends as `stale` and no venue changed. If it agrees, the operation is `running`.
 4. While `running`, `advance` tests each venue again, changes it, records the outcome in `placeVisibilityChanges` and
    moves the cursor, all in one mutation. A venue that became protected is skipped with its reason, and one whose facts
-   changed after the operation started is skipped as `changed_since_preview`. Preview again to take it.
+   changed after they were checked is skipped as `changed_since_preview`. Preview again to take it.
 
+- **What "changed" compares.** `places.updatedAt` works as the venue's revision: `writePlace` always sets it higher than it was, also for two
+  changes in one millisecond or a write whose clock is behind. `checking` stores the `updatedAt` of every eligible venue that has one in
+  `placeVisibilityChecks`, and `running` changes a venue only while the two are equal. A venue without a stored check had none. So no clock time is compared,
+  and a write that overlaps the start is seen.
 - **Paging cannot skip.** An import's venues are read by `by_import_run_id` and a restore's by the recorded changes. Neither
   key changes when a status does.
 - **One operation at a time** on a deployment, across all targets. A second `preview` or `start` is refused until the first
@@ -2621,7 +2626,10 @@ twice. It gains references and no facts, and no import shows it again. After a r
 the hide, and the next import of the same or a newer release refreshes them.
 
 **Search and Discover.** `searchCatalog` reads `live` and `catalog` rows, and `inArea` reads `live` ones. So a hidden venue is in neither,
-and a restored one is back in search in the same write. While hidden, a venue does not count as a twin when search folds one venue's Apple and Overture rows
+and a restored one is back in search in the same write. `searchCatalog` reads each search index once (`model/catalogSearch.ts`): `live` rows by
+`search_folded_name`, `catalog` rows by `search_folded_name_by_city`, and rows without a `searchName` by `search_name`. Convex 1.48.0
+joins the filters of two searches on one index in one query, here `live` and `catalog`, which no row matches. The cached answer is then never
+refreshed, and a restored venue stayed out of an identical earlier search. While hidden, a venue does not count as a twin when search folds one venue's Apple and Overture rows
 together. `reindexPage` removes hidden rows from the map index and never adds a
 catalog one.
 
@@ -2630,7 +2638,7 @@ recorded change. `placeVisibility:audit` blocks on a second open operation, a br
 changes. It reports `lostHides`, a hide undone outside an operation, to look at.
 
 **Cost.** Counted from the code and tested under Convex's transaction limits in `convex-test`, not measured on a real backend. A page is 25 venues, and
-at most 100. For each venue it makes four index reads, and two writes when it hides. An operation reads its target twice after the preview, so central Lisbon's 3,116
+at most 100. For each venue it makes four index reads, and two writes when it hides. One that changed since its import costs one more write and read. An operation reads its target twice after the preview, so central Lisbon's 3,116
 venues are 125 pages of checking and 125 of hiding. One call drives 50 pages, and the tool calls until the operation ends. The audits have the same ceiling as the
 import audit, one action of 10 minutes.
 
@@ -2639,13 +2647,12 @@ import audit, one action of 10 minutes.
 - It undoes visibility only. A fact that an import changed on an older venue stays changed.
 - It cannot select by release. Look up the runs with `place-import.mjs status` and hide each one by its id.
 - `changed_since_import` cannot tell who changed the fact, only that it changed.
-- `changed_since_preview` compares clock times. A write that began before the operation started and was stored only after its
-  check is missed. So do not hide chosen venues, or restore any, while an import runs or someone edits those venues.
+- `changed_since_preview` sees every write through `writePlace`. A fact edited in the dashboard does not move `updatedAt`, so it is not seen.
 - An operator who edits `status` in the dashboard goes around all of this. The audits find it.
 - The reason is stored as typed. Do not put a person's name or details in it.
 
-**Deploy and rollback.** Two tables, two optional fields and one index on `places`, which has four rows in production. Deploy
-before the first production import: a venue imported by older code has no owner. After a revert, keep both tables, both fields
+**Deploy and rollback.** Three tables, two optional fields and one index on `places`, which has four rows in production. Deploy
+before the first production import: a venue imported by older code has no owner. After a revert, keep the tables, both fields
 and the index declared once a row has them. Older code leaves hidden venues hidden, but does not set
 `updatedAt` and does not know `hiddenBy`. So restore or finish every operation first. If an import ran while the code was reverted,
 hide its venues by hand or not at all, because they have no owner either.

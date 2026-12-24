@@ -1,5 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { paging } from "./countScan";
 import { batchDigest, linkDigest } from "./openDataset";
 import type { Protection, Verdict } from "./placeVisibilityFields";
@@ -25,13 +25,36 @@ export type Fold = { digest: string; planned: Record<string, number> };
 export const isOpen = ({ state }: Pick<Operation, "state">) =>
   state === "checking" || state === "running";
 
-export const stillAsPreviewed = (
+export async function recordChecked(
+  ctx: MutationCtx,
+  operationId: Id<"placeVisibilityOperations">,
+  judged: readonly Judged[],
+): Promise<void> {
+  for (const { verdict, place } of judged)
+    if (verdict === "eligible" && place?.updatedAt !== undefined)
+      await ctx.db.insert("placeVisibilityChecks", {
+        operationId,
+        placeId: place._id,
+        updatedAt: place.updatedAt,
+      });
+}
+
+export async function stillAsChecked(
+  ctx: QueryCtx,
+  operationId: Id<"placeVisibilityOperations">,
   { verdict, place }: Judged,
-  { startedAt }: Pick<Operation, "startedAt">,
-): Verdict =>
-  verdict === "eligible" && (place?.updatedAt ?? 0) > startedAt
-    ? "changed_since_preview"
-    : verdict;
+): Promise<Verdict> {
+  if (verdict !== "eligible" || place?.updatedAt === undefined) return verdict;
+  const checked = await ctx.db
+    .query("placeVisibilityChecks")
+    .withIndex("by_operation_id_and_place_id", (q) =>
+      q.eq("operationId", operationId).eq("placeId", place._id),
+    )
+    .first();
+  return checked?.updatedAt === place.updatedAt
+    ? verdict
+    : "changed_since_preview";
+}
 
 export const addTo = (counts: Record<string, number>, key: string) => {
   counts[key] = (counts[key] ?? 0) + 1;

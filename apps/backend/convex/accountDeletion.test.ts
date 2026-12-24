@@ -51,6 +51,8 @@ const UNOWNED_TABLES: Record<string, string> = {
     "an operator's hiding or restoring of catalog venues, with counts and the operator's reason: no owner key, no save, nothing of a person",
   placeVisibilityChanges:
     "which catalog venue one of those operations changed or left alone: no owner key, nothing of a person",
+  placeVisibilityChecks:
+    "the last change of a catalog venue when one of those operations checked it: no owner key, nothing of a person",
   waitlistSignups:
     "the marketing waitlist, keyed by email and consented to apart from any account",
   authVerifiers:

@@ -28,10 +28,11 @@ import {
   foldPage,
   isOpen,
   judge,
+  recordChecked,
   requireRepeat,
   requireTarget,
   seedDigest,
-  stillAsPreviewed,
+  stillAsChecked,
   venuesPage,
 } from "./model/placeVisibility";
 import {
@@ -322,6 +323,7 @@ async function advanceOperation(
   if (operation.state === "checking") {
     const { digest, planned } = await foldPage(operation, judged);
     const agreed = digest === operation.confirmation;
+    await recordChecked(ctx, operation._id, judged);
     return await patchOperation(ctx, operation, {
       digest,
       planned,
@@ -334,7 +336,7 @@ async function advanceOperation(
   let restored = 0;
   for (const held of judged) {
     const { place } = held;
-    const verdict = stillAsPreviewed(held, operation);
+    const verdict = await stillAsChecked(ctx, operation._id, held);
     if (place === null) {
       addTo(results, "missing");
       continue;
