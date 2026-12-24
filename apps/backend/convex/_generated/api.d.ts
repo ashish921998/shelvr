@@ -189,6 +189,7 @@ import type * as placeVisits from "../placeVisits.js";
 import type * as places from "../places.js";
 import type * as placesImport from "../placesImport.js";
 import type * as planShares from "../planShares.js";
+import type * as recipeErasure from "../recipeErasure.js";
 import type * as reelPlaces from "../reelPlaces.js";
 import type * as savePlaces from "../savePlaces.js";
 import type * as saveVenuePreview from "../saveVenuePreview.js";
@@ -392,6 +393,7 @@ declare const fullApi: ApiFromModules<{
   places: typeof places;
   placesImport: typeof placesImport;
   planShares: typeof planShares;
+  recipeErasure: typeof recipeErasure;
   reelPlaces: typeof reelPlaces;
   savePlaces: typeof savePlaces;
   saveVenuePreview: typeof saveVenuePreview;
