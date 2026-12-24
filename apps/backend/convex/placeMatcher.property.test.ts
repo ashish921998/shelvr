@@ -62,6 +62,7 @@ const crowd = fc.option(
     apple: fc.boolean(),
     spreadKm: fc.constantFrom(0, 0.001, 0.05, 0.5),
     east: fc.constantFrom(0, 0.01, 90),
+    south: fc.constantFrom(0, 3, 20),
     beyond: fc.boolean(),
   }),
   { nil: undefined, freq: 2 },
@@ -114,7 +115,10 @@ async function seed(ctx: MutationCtx, sent: Scene): Promise<MatchRecord> {
             -90,
             Math.min(
               90,
-              northOf(sent.lat, (i - many.count / 2) * many.spreadKm),
+              northOf(
+                sent.lat,
+                (i - many.count / 2) * many.spreadKm - many.south,
+              ),
             ),
           ),
       lng: -9.14 + many.east,

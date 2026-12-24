@@ -38,15 +38,18 @@ index returns the 100 most southern venues of the band, so without the searches 
 missing. The matcher therefore reads the same index again in a narrower band when the latitude read is full: 5 km, and
 then 300 m if that is full too. Each read takes at most 100 rows.
 
-| Case                                                                         | Before                                    | Now                                     |
-| ---------------------------------------------------------------------------- | ----------------------------------------- | --------------------------------------- |
-| Same name within 300 m, crowded band                                         | Listed only if a read happened to hold it | Listed, nearest first                   |
-| Branches within 5 km, fewer than 100 of them                                 | A sample                                  | The nearest ones                        |
-| No Apple id and more than 50 km of latitude away                             | Could be listed, before Apple venues      | Never listed. It could not be the venue |
-| Apple venue in the record's city, with 100 or more Apple venues of that name | Listed if a search returned it            | Listed only if it is in the first 100   |
+| Case                                                                         | Before                                                | Now                                     |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------- |
+| Same name within 300 m, crowded band                                         | Listed only if a read happened to hold it             | Listed, nearest first                   |
+| Branches within 5 km, fewer than 100 of that name in the 10 km high strip    | A sample                                              | The nearest ones                        |
+| Branches 0.3 to 5 km away, 100 or more of that name in that strip            | Listed if a search of the record's city returned them | Can be missing                          |
+| No Apple id and more than 50 km of latitude away                             | Could be listed, before Apple venues                  | Never listed. It could not be the venue |
+| Apple venue in the record's city, with 100 or more Apple venues of that name | Listed if a search returned it                        | Listed only if it is in the first 100   |
 
 - The 300 m row does not hold when 100 or more venues of one name share a strip 600 m high that runs around the globe.
-- The last row is a small loss. No index holds name and city for Apple venues, and this phase may not add one. The
+- A strip runs around the globe, because the index holds latitude and not longitude, so venues of that name in other
+  countries count towards its 100.
+- The rows that say a venue can be missing, and the last one, are small losses for the reviewer. No index holds name and city for Apple venues, and this phase may not add one. The
   record still goes to review, as before.
 - An open review that a repeat import meets again gets the new list, as it would after any change in the catalog.
 
@@ -65,15 +68,15 @@ A run of 5,000 random catalogs (`FC_RUNS=2500`, seeds 77 and 78) gave no differe
 
 | Result                                | Catalogs |
 | ------------------------------------- | -------: |
-| `ambiguous_match`                     |    1,675 |
-| New                                   |    1,425 |
-| `incomplete_candidates`, same list    |      752 |
-| `incomplete_candidates`, another list |      752 |
-| Outdated                              |      188 |
-| Match                                 |      111 |
-| `provider_conflict`                   |       97 |
+| `ambiguous_match`                     |    1,689 |
+| New                                   |    1,400 |
+| `incomplete_candidates`, same list    |      691 |
+| `incomplete_candidates`, another list |      828 |
+| Outdated                              |      185 |
+| Match                                 |      109 |
+| `provider_conflict`                   |       98 |
 
-All 752 other lists come from a full read, the one difference above. The tests were also checked against six broken
+All 828 other lists come from a full read, the one difference above. The tests were also checked against six broken
 matchers: a band 2% narrower, no Apple read, an ignored Apple limit, a limit off by one, no narrower bands and
 only one narrower band. Each one failed.
 
