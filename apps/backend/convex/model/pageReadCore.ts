@@ -9,9 +9,8 @@ import {
   type SafeFetchError,
 } from "./safeFetch";
 import { isPinterestHost, normalizeExternalUrl } from "./externalUrl";
-import type { PostMedia, Recipe } from "./itemFields";
+import type { PostMedia } from "./itemFields";
 import type { ListedPlace } from "./placeList";
-import { extractRecipeMarkup, sanitizeRecipe } from "./recipeMarkup";
 import { readImageSize } from "./imageSize";
 
 export { z } from "zod";
@@ -261,8 +260,6 @@ export type PageData = {
   incomplete?: true;
   truncated?: true;
   media?: PostMedia[];
-  recipe?: Recipe;
-  caption?: true;
   board?: string;
   video?: true;
   speechOnly?: true;
@@ -305,28 +302,18 @@ function isLinkHub(hostname: string): boolean {
 }
 
 export function firstLinkedUrl(text: string | undefined): string | undefined {
-  return linkedUrls(text, 1)[0];
-}
-
-/** The caption's own links in order, link hubs left out. */
-function linkedUrls(text: string | undefined, limit: number): string[] {
-  const urls: string[] = [];
   if (!text) {
-    return urls;
+    return undefined;
   }
   for (const match of text.matchAll(/https?:\/\/[^\s<>"'()]+/gi)) {
     const candidate = match[0].replace(/[.,;:!?]+$/, "");
     try {
-      if (
-        !isLinkHub(new URL(candidate).hostname) &&
-        !urls.includes(candidate)
-      ) {
-        urls.push(candidate);
-        if (urls.length === limit) break;
+      if (!isLinkHub(new URL(candidate).hostname)) {
+        return candidate;
       }
     } catch {}
   }
-  return urls;
+  return undefined;
 }
 
 export function isTransientFetchFailure(code: SafeFetchError, status?: number) {
@@ -380,58 +367,6 @@ export const PAGE_FETCH_OPTIONS = {
     "Accept-Language": "en-US,en;q=0.9",
   },
 } as const;
-
-export function recipeFromMarkup(
-  html: string,
-  truncated: true | undefined,
-): Recipe | undefined {
-  if (!truncated) return sanitizeRecipe(extractRecipeMarkup(html));
-  // A cut page can end mid-recipe or drop a second recipe, but a head that arrived whole is complete.
-  const headEnd = html.search(/<\/head\s*>/i);
-  return headEnd === -1
-    ? undefined
-    : sanitizeRecipe(
-        extractRecipeMarkup(`${html.slice(0, headEnd)}</head></html>`),
-      );
-}
-
-// A sponsor or shop link often comes before the recipe's, so a few links are read, side by side.
-const MAX_LINKED_RECIPE_URLS = 3;
-
-async function linkedRecipe(url: string): Promise<Recipe | undefined> {
-  try {
-    const result = await safeFetch(url, PAGE_FETCH_OPTIONS);
-    if (!result.ok) {
-      return undefined;
-    }
-    return recipeFromMarkup(
-      decodeWithContentType(result.bytes, result.contentType),
-      result.truncated,
-    );
-  } catch {
-    return undefined;
-  }
-}
-
-export async function withLinkedRecipe(page: PageData): Promise<PageData> {
-  const caption = captionText(page);
-  if (caption === undefined) {
-    return page;
-  }
-  const urls = [
-    ...new Set([
-      ...(page.linkedUrl !== undefined ? [page.linkedUrl] : []),
-      ...linkedUrls(caption, MAX_LINKED_RECIPE_URLS),
-    ]),
-  ].slice(0, MAX_LINKED_RECIPE_URLS);
-  for (const read of urls.map(linkedRecipe)) {
-    const recipe = await read;
-    if (recipe !== undefined) {
-      return { ...page, recipe };
-    }
-  }
-  return page;
-}
 
 export async function fetchPage(
   url: string,
@@ -492,7 +427,6 @@ export async function fetchPage(
   }
 
   const content = extractBodyText(html, finalUrl);
-  const recipe = recipeFromMarkup(html, result.truncated);
 
   return {
     title,
@@ -502,13 +436,5 @@ export async function fetchPage(
     siteName,
     content,
     ...(result.truncated ? { truncated: true as const } : {}),
-    ...(recipe ? { recipe } : {}),
   };
-}
-
-export function captionText(page: PageData): string | undefined {
-  return page.content !== undefined &&
-    page.content.length <= PROMPT_CONTENT_CHARS
-    ? page.content
-    : undefined;
 }

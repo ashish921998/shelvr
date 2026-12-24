@@ -236,7 +236,6 @@
     <string name="notifications_weeklyHelp" formatted="false">Alguns conteúdos não abertos todo domingo</string>
     <string name="notifications_toggleLabel" formatted="false">Notificações da estante semanal</string>
     <string name="notifications_remindersLabel" formatted="false">Lembretes dos seus salvos</string>
-    <string name="notifications_remindersHelp" formatted="false">Um lugar salvo, um artigo não lido ou uma receita para testar, no máximo uma vez por dia</string>
     <string name="notifications_remindersToggle" formatted="false">Notificações de lembretes dos salvos</string>
     <string name="notifications_remindersChannel" formatted="false">Lembretes dos salvos</string>
     <string name="notifications_planVotesChannel" formatted="false">Votos em planos</string>
@@ -634,7 +633,6 @@
     <string name="spaces_waitingBody" formatted="false">Elas aparecem na grade assim que algo for salvo nelas.</string>
     <string name="loading_spaces" formatted="false">Abrindo suas coleções</string>
     <string name="spaces_listEmptyTitle" formatted="false">Criar uma coleção</string>
-    <string name="spaces_listEmptyBody" formatted="false">Coleções reúnem um tema — inspiração de design,\nreceitas ou ideias de presentes. O Shelvr sugere conteúdos adequados;\nvocê escolhe o que fica.</string>
     <string name="permissions_openSettings" formatted="false">Abrir configurações</string>
     <string name="errors_photoTooLargeTitle" formatted="false">Foto grande demais</string>
     <string name="errors_photoUnavailableTitle" formatted="false">Foto indisponível</string>
@@ -646,16 +644,7 @@
     <string name="item_stalled" formatted="false">Isso está demorando mais que o esperado.</string>
     <string name="item_partial" formatted="false">Salvo apenas a partir do link — a página não carregou, então estes detalhes são estimativas.</string>
     <string name="item_detailsMissing" formatted="false">Alguns detalhes não carregaram. Tente novamente para lê-lo outra vez.</string>
-    <string name="recipe_ingredients" formatted="false">Ingredientes</string>
-    <string name="recipe_steps" formatted="false">Modo de preparo</string>
-    <string name="recipe_stepNumber" formatted="false">Passo %{number}</string>
-    <plurals name="recipe_serves" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">Rende %{formattedCount} porção</item>
-        <item quantity="many">Rende %{formattedCount} porções</item>
-        <item quantity="other">Rende %{formattedCount} porções</item>
-    </plurals>
     <string name="presets_articles" formatted="false">Artigos</string>
-    <string name="presets_recipes" formatted="false">Receitas</string>
     <string name="presets_products" formatted="false">Produtos</string>
     <string name="presets_homeDecor" formatted="false">Casa e decoração</string>
     <string name="presets_travel" formatted="false">Viagens</string>
@@ -672,7 +661,6 @@
     <string name="presets_workouts" formatted="false">Treinos</string>
     <string name="presets_ideas" formatted="false">Ideias</string>
     <string name="presets_watchLater" formatted="false">Assistir depois</string>
-    <string name="interests_foodRecipes" formatted="false">Comida e receitas</string>
     <string name="interests_homeDesign" formatted="false">Casa e design</string>
     <string name="interests_styleShopping" formatted="false">Estilo e compras</string>
     <string name="interests_fitnessWellness" formatted="false">Fitness e bem-estar</string>
@@ -750,8 +738,6 @@
     <string name="digest_namedShelfSingle" formatted="false">“%{title}” está esperando na sua estante</string>
     <string name="reminder_readTitle" formatted="false">Salvo para depois</string>
     <string name="reminder_readBody" formatted="false">“%{title}” te espera quando você quiser.</string>
-    <string name="reminder_cookTitle" formatted="false">Das suas receitas salvas</string>
-    <string name="reminder_cookBody" formatted="false">Que tal fazer “%{title}” hoje?</string>
     <string name="reminder_visitTitle" formatted="false">Dos seus lugares salvos</string>
     <string name="reminder_visitBody" formatted="false">Ainda quer ir a “%{title}”?</string>
     <string name="reminder_tripEveTitle" formatted="false">Sua viagem para %{city} é amanhã</string>
@@ -795,7 +781,6 @@
     <string name="onboarding_noInviteTitle" formatted="false">Nenhum link de convite encontrado</string>
     <string name="onboarding_noInviteBody" formatted="false">Copie o link de convite que você recebeu e toque em Entrar de novo.</string>
     <string name="onboarding_sampleTee" formatted="false">Camiseta encorpada, verde-sálvia</string>
-    <string name="onboarding_sampleNote" formatted="false">Pedir ao pai a receita do ragu, aquela com leite</string>
     <string name="onboarding_sampleEspresso" formatted="false">La Marzocco, recondicionada</string>
     <string name="onboarding_sampleFinishBook" formatted="false">Como terminar um livro de verdade</string>
     <string name="onboarding_sampleOneThing" formatted="false">Por que ler uma coisa de cada vez</string>
@@ -826,7 +811,6 @@
     <string name="home_recallOldest" formatted="false">O mais antigo é de %{date}</string>
     <string name="home_nextUpTitle" formatted="false">Abra este agora</string>
     <string name="home_nextUpRead" formatted="false">Salvo para ler</string>
-    <string name="home_nextUpCook" formatted="false">Salvo para cozinhar</string>
     <string name="home_nextUpWatch" formatted="false">Salvo para assistir</string>
     <string name="home_nextUpOpen" formatted="false">Salvo para depois</string>
     <string name="splash_mapCredit" formatted="false">© colaboradores do OpenStreetMap · OpenFreeMap · OpenMapTiles</string>

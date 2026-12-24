@@ -152,13 +152,6 @@ const earlierSave = fc
     author: some(nonEmpty),
     heroImageUrl: some(fc.webUrl()),
     media: some(media),
-    recipe: some(
-      fc.record({
-        name: nonEmpty,
-        ingredients: fc.array(nonEmpty, { maxLength: 3 }),
-        steps: fc.array(nonEmpty, { maxLength: 3 }),
-      }),
-    ),
   })
   .map(
     (fields) =>
@@ -180,11 +173,6 @@ const newReading: fc.Arbitrary<Reading> = fc.record(
     author: nonEmpty,
     heroImageUrl: fc.webUrl(),
     media,
-    recipe: fc.record({
-      name: nonEmpty,
-      ingredients: fc.array(nonEmpty, { maxLength: 3 }),
-      steps: fc.array(nonEmpty, { maxLength: 3 }),
-    }),
   },
   { requiredKeys: [] },
 );
@@ -192,13 +180,7 @@ const newReading: fc.Arbitrary<Reading> = fc.record(
 const aClassification: Classification = { description: "d", tags: [] };
 
 describe("completionPatch on a retry", () => {
-  const fieldsOf = [
-    "content",
-    "author",
-    "heroImageUrl",
-    "media",
-    "recipe",
-  ] as const;
+  const fieldsOf = ["content", "author", "heroImageUrl", "media"] as const;
 
   it("keeps each field the new reading lacks only when the earlier save was partial, and takes each it has (#652, #103)", () => {
     let kept = 0;

@@ -77,7 +77,6 @@ function modelNames(title: string) {
       intents: [],
       cities: [],
       places: [],
-      recipe: null,
     },
   });
 }
@@ -286,7 +285,7 @@ it("keeps the words and the Retry when a blocked save reads an empty shell", asy
   });
 });
 
-it("keeps the recipe and hero when Retry reads a body without them", async () => {
+it("keeps an old recipe and the hero when Retry reads a body without them", async () => {
   servesArticle();
   modelNames("Fresh tacos guide");
 

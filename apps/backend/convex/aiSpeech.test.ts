@@ -24,11 +24,7 @@ vi.mock("./model/safeFetch", async (original) => ({
 }));
 
 const TIKTOK = "https://www.tiktok.com/@cook/video/7350000000000000000";
-const SPOKEN = {
-  name: "Creamy pasta",
-  ingredients: ["2 tbsp butter", "1/3 cup heavy cream"],
-  steps: ["Melt the butter.", "Stir in the cream."],
-};
+const SPOKEN = ["Casa Pasta"];
 
 const fetchMock = vi.fn();
 
@@ -62,19 +58,18 @@ function serveEmptyOEmbed() {
   });
 }
 
-function model(cookingVideo: boolean, spoken: typeof SPOKEN | null = SPOKEN) {
+function model(placesVideo: boolean, spoken: string[] = SPOKEN) {
   generateObject.mockImplementation(async (call: { prompt?: string }) =>
-    call.prompt?.startsWith("This is a short cooking video")
-      ? { object: { recipe: spoken } }
+    call.prompt?.startsWith("This is a short video saved")
+      ? { object: { places: spoken, cities: [] } }
       : {
           object: {
             title: "Creamy pasta",
-            description: "A quick creamy pasta.",
+            description: "Where to eat creamy pasta.",
             tags: ["pasta"],
             spaceNames: [],
             intents: [],
-            recipe: null,
-            cookingVideo,
+            placesVideo,
           },
         },
   );
@@ -90,8 +85,11 @@ function transcript(text: string) {
   );
 }
 
-async function tiktok(t: ReturnType<typeof newConvexTest>) {
-  const userId = await t.run((ctx) => insertConsentingUser(ctx));
+async function tiktok(
+  t: ReturnType<typeof newConvexTest>,
+  owner?: Id<"users">,
+) {
+  const userId = owner ?? (await t.run((ctx) => insertConsentingUser(ctx)));
   return await t.run((ctx) =>
     ctx.db.insert("items", {
       userId,
@@ -106,8 +104,11 @@ async function tiktok(t: ReturnType<typeof newConvexTest>) {
   );
 }
 
-async function process(t: ReturnType<typeof newConvexTest>) {
-  const itemId = await tiktok(t);
+async function process(
+  t: ReturnType<typeof newConvexTest>,
+  owner?: Id<"users">,
+) {
+  const itemId = await tiktok(t, owner);
   await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
   return await t.run((ctx) => ctx.db.get(itemId));
 }
@@ -128,36 +129,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("processItem recipe from a video's speech", () => {
-  it("reads the recipe a cooking TikTok says out loud", async () => {
-    model(true);
-    transcript("Two tablespoons of butter, a third of a cup of heavy cream.");
-    const item = await process(newConvexTest());
-
-    expect(item).toMatchObject({ status: "ready", recipe: SPOKEN });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const prompt = generateObject.mock.calls[1][0].prompt as string;
-    expect(prompt).toContain("Best creamy pasta ever");
-    expect(prompt).toContain("a third of a cup of heavy cream");
-  });
-
-  it("asks for the cooking flag only on a short video", async () => {
+describe("processItem reading a video's speech", () => {
+  it("asks whether a short video is about places", async () => {
     model(true);
     transcript("Butter and cream.");
     await process(newConvexTest());
     const schema = generateObject.mock.calls[0][0].schema as {
       shape: Record<string, unknown>;
     };
-    expect(Object.keys(schema.shape)).toContain("cookingVideo");
-  });
-
-  it("leaves a video that is not cooking alone", async () => {
-    model(false);
-    const item = await process(newConvexTest());
-
-    expect(item?.status).toBe("ready");
-    expect(item?.recipe).toBeUndefined();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(Object.keys(schema.shape)).toContain("placesVideo");
   });
 
   it.each([
@@ -168,19 +148,19 @@ describe("processItem recipe from a video's speech", () => {
     model(true);
     const item = await process(newConvexTest());
 
-    expect(item?.recipe).toBeUndefined();
+    expect(item?.places ?? []).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(item?.enrichment).toBeUndefined();
     expect(item?.stepFailed).toBeUndefined();
   });
 
-  it("keeps the save ready when the speech holds no recipe", async () => {
-    model(true, null);
+  it("keeps the save ready when the speech names no place", async () => {
+    model(true, []);
     transcript("La la la, summer song lyrics.");
     const item = await process(newConvexTest());
 
     expect(item?.status).toBe("ready");
-    expect(item?.recipe).toBeUndefined();
+    expect(item?.places ?? []).toEqual([]);
     expect(item?.enrichment).toBeUndefined();
     expect(item?.stepFailed).toBeUndefined();
   });
@@ -217,7 +197,7 @@ describe("processItem recipe from a video's speech", () => {
       new Response(
         JSON.stringify({
           status: "COMPLETED",
-          output: { text: "A third of a cup of heavy cream." },
+          output: { text: "Get the creamy pasta at Casa Pasta." },
         }),
       );
     const tregHit = () =>
@@ -231,24 +211,24 @@ describe("processItem recipe from a video's speech", () => {
       model(true);
     });
 
-    it("reads the recipe from Monid's transcript alone", async () => {
+    it("reads the places from Monid's transcript alone", async () => {
       fetchMock.mockImplementation(async () => monidHit());
       const item = await process(newConvexTest());
 
-      expect(item).toMatchObject({ status: "ready", recipe: SPOKEN });
+      expect(item).toMatchObject({ status: "ready", places: SPOKEN });
       expect(hosts()).toEqual(["api.monid.ai"]);
       expect(generateObject.mock.calls[1][0].prompt).toContain(
-        "A third of a cup of heavy cream.",
+        "Get the creamy pasta at Casa Pasta.",
       );
     });
 
-    it("reads the recipe from Treg when Monid finds nothing", async () => {
+    it("reads the places from Treg when Monid finds nothing", async () => {
       fetchMock.mockImplementation(async (url: string) =>
         url.startsWith("https://api.monid.ai/") ? monidMiss() : tregHit(),
       );
       const item = await process(newConvexTest());
 
-      expect(item).toMatchObject({ status: "ready", recipe: SPOKEN });
+      expect(item).toMatchObject({ status: "ready", places: SPOKEN });
       expect(hosts()).toEqual(["api.monid.ai", "treg.to"]);
       expect(item?.stepFailed).toBeUndefined();
     });
@@ -384,34 +364,33 @@ describe("processItem recipe from a video's speech", () => {
     const item = await process(newConvexTest());
 
     expect(item?.status).toBe("ready");
-    expect(item?.recipe).toBeUndefined();
+    expect(item?.places ?? []).toEqual([]);
     expect(generateObject).toHaveBeenCalledTimes(1);
     expect(item).toMatchObject({ enrichment: "partial", stepFailed: true });
   });
 
-  it("keeps the save ready when the recipe call fails", async () => {
+  it("keeps the save ready when the speech call fails", async () => {
     model(true);
     transcript("Butter and cream.");
     generateObject.mockImplementation(async (call: { prompt?: string }) => {
-      if (call.prompt?.startsWith("This is a short cooking video")) {
+      if (call.prompt?.startsWith("This is a short video saved")) {
         throw new Error("provider down");
       }
       return {
         object: {
           title: "Creamy pasta",
-          description: "A quick creamy pasta.",
+          description: "Where to eat creamy pasta.",
           tags: [],
           spaceNames: [],
           intents: [],
-          recipe: null,
-          cookingVideo: true,
+          placesVideo: true,
         },
       };
     });
     const item = await process(newConvexTest());
 
     expect(item?.status).toBe("ready");
-    expect(item?.recipe).toBeUndefined();
+    expect(item?.places ?? []).toEqual([]);
     expect(item).toMatchObject({ enrichment: "partial", stepFailed: true });
   });
 
@@ -463,7 +442,7 @@ describe("processItem recipe from a video's speech", () => {
 
     const item = await t.run((ctx) => ctx.db.get(itemId));
     expect(item?.status).toBe("ready");
-    expect(item?.recipe).toBeUndefined();
+    expect(item?.places ?? []).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(item).toMatchObject({ enrichment: "partial", stepFailed: true });
   });
@@ -502,7 +481,6 @@ function placesModel(
     cities?: string[];
     spokenCities?: string[];
     placesVideo?: boolean;
-    cookingVideo?: boolean;
     captionLocations?: { name: string; location: string }[];
     spokenLocations?: { name: string; location: string }[];
     captionCuisines?: { name: string; cuisine: string }[];
@@ -521,9 +499,6 @@ function placesModel(
         },
       };
     }
-    if (call.prompt?.startsWith("This is a short cooking video")) {
-      return { object: { recipe: SPOKEN } };
-    }
     return {
       object: {
         title: "Lisbon eats",
@@ -531,12 +506,10 @@ function placesModel(
         tags: ["lisbon"],
         spaceNames: [],
         intents: [],
-        recipe: null,
         cities: video.cities ?? [],
         places: video.caption ?? [],
         placeLocations: video.captionLocations,
         placeCuisines: video.captionCuisines,
-        cookingVideo: video.cookingVideo ?? false,
         placesVideo: video.placesVideo ?? true,
       },
     };
@@ -685,18 +658,6 @@ describe("processItem places from a video's speech", () => {
     expect((await process(newConvexTest()))?.cities).toEqual(["Lisbon"]);
   });
 
-  it("reads one transcript for a cooking video that also names places", async () => {
-    placesModel(["Time Out Market"], { cookingVideo: true });
-    transcript("Butter and cream, from the Time Out Market.");
-    const item = await process(newConvexTest());
-
-    expect(item).toMatchObject({
-      recipe: SPOKEN,
-      places: ["Time Out Market"],
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
   it("lets the caption's cuisine win over the speech's for the same place", async () => {
     placesModel(["Antiga", "Santelmo"], {
       caption: ["Antiga"],
@@ -734,6 +695,19 @@ describe("processItem places from a video's speech", () => {
 
     expect(item?.places).toEqual(["Antiga"]);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("hears a places video after the same person saves ten cooking videos", async () => {
+    const t = newConvexTest();
+    const owner = await t.run((ctx) => insertConsentingUser(ctx));
+    transcript("Try Santelmo.");
+    placesModel([], { placesVideo: false });
+    for (let i = 0; i < 10; i++) await process(t, owner);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    placesModel(["Santelmo"]);
+    expect((await process(t, owner))?.places).toContain("Santelmo");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("reads no speech while the switch is off", async () => {

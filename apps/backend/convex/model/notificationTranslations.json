@@ -20,10 +20,6 @@
         "title": "Für später gespeichert",
         "body": "„%{title}“ wartet auf dich, wenn du Zeit hast."
       },
-      "cook": {
-        "title": "Aus deinen gespeicherten Rezepten",
-        "body": "Lust, heute „%{title}“ zu kochen?"
-      },
       "visit": {
         "title": "Aus deinen gespeicherten Orten",
         "body": "Willst du noch zu „%{title}“?"
@@ -68,10 +64,6 @@
       "read": {
         "title": "Saved for later",
         "body": "“%{title}” is ready when you are."
-      },
-      "cook": {
-        "title": "From your saved recipes",
-        "body": "Want to make “%{title}” today?"
       },
       "visit": {
         "title": "From your saved places",
@@ -120,10 +112,6 @@
       "read": {
         "title": "Guardado para después",
         "body": "«%{title}» te espera cuando quieras."
-      },
-      "cook": {
-        "title": "De tus recetas guardadas",
-        "body": "¿Te apetece preparar «%{title}» hoy?"
       },
       "visit": {
         "title": "De tus lugares guardados",
@@ -174,10 +162,6 @@
         "title": "Guardado para después",
         "body": "«%{title}» te espera cuando quieras."
       },
-      "cook": {
-        "title": "De tus recetas guardadas",
-        "body": "¿Se te antoja preparar «%{title}» hoy?"
-      },
       "visit": {
         "title": "De tus lugares guardados",
         "body": "¿Todavía quieres ir a «%{title}»?"
@@ -226,10 +210,6 @@
       "read": {
         "title": "Enregistré pour plus tard",
         "body": "« %{title} » vous attend quand vous voulez."
-      },
-      "cook": {
-        "title": "Parmi vos recettes enregistrées",
-        "body": "Envie de préparer « %{title} » aujourd'hui ?"
       },
       "visit": {
         "title": "Parmi vos lieux enregistrés",
@@ -280,10 +260,6 @@
         "title": "Enregistré pour plus tard",
         "body": "« %{title} » vous attend quand vous voulez."
       },
-      "cook": {
-        "title": "Parmi vos recettes enregistrées",
-        "body": "Envie de préparer « %{title} » aujourd'hui ?"
-      },
       "visit": {
         "title": "Parmi vos lieux enregistrés",
         "body": "Toujours envie d'aller à « %{title} » ?"
@@ -327,10 +303,6 @@
         "title": "あとで読む",
         "body": "「%{title}」、時間のあるときにどうぞ。"
       },
-      "cook": {
-        "title": "保存したレシピから",
-        "body": "今日は「%{title}」を作ってみませんか？"
-      },
       "visit": {
         "title": "保存した場所から",
         "body": "「%{title}」、まだ行ってみたいですか？"
@@ -371,10 +343,6 @@
       "read": {
         "title": "나중에 볼 글",
         "body": "'%{title}', 여유 있을 때 읽어 보세요."
-      },
-      "cook": {
-        "title": "저장한 레시피에서",
-        "body": "오늘 '%{title}' 만들어 볼까요?"
       },
       "visit": {
         "title": "저장한 장소에서",
@@ -422,10 +390,6 @@
       "read": {
         "title": "Salvo para depois",
         "body": "“%{title}” te espera quando você quiser."
-      },
-      "cook": {
-        "title": "Das suas receitas salvas",
-        "body": "Que tal fazer “%{title}” hoje?"
       },
       "visit": {
         "title": "Dos seus lugares salvos",

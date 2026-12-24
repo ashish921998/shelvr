@@ -35,7 +35,6 @@ beforeEach(() => {
       intents: [],
       cities: [],
       places: [],
-      recipe: null,
     },
   });
 });

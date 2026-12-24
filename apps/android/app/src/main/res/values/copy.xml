@@ -235,7 +235,6 @@
     <string name="notifications_weeklyHelp" formatted="false">A few unopened saves every Sunday</string>
     <string name="notifications_toggleLabel" formatted="false">Weekly shelf notifications</string>
     <string name="notifications_remindersLabel" formatted="false">Save reminders</string>
-    <string name="notifications_remindersHelp" formatted="false">A place you saved, an article you haven’t read or a recipe to try, never more than once a day</string>
     <string name="notifications_remindersToggle" formatted="false">Save reminder notifications</string>
     <string name="notifications_remindersChannel" formatted="false">Save reminders</string>
     <string name="notifications_planVotesChannel" formatted="false">Plan votes</string>
@@ -624,7 +623,6 @@
     <string name="spaces_waitingBody" formatted="false">These join the grid once something lands in them.</string>
     <string name="loading_spaces" formatted="false">Opening your spaces</string>
     <string name="spaces_listEmptyTitle" formatted="false">Make a space</string>
-    <string name="spaces_listEmptyBody" formatted="false">Spaces are shelves for a theme — design inspiration,\nrecipes, gift ideas. Shelvr suggests saves that fit;\nyou choose what sticks.</string>
     <string name="permissions_openSettings" formatted="false">Open Settings</string>
     <string name="errors_photoTooLargeTitle" formatted="false">Photo too large</string>
     <string name="errors_photoUnavailableTitle" formatted="false">Photo unavailable</string>
@@ -636,15 +634,7 @@
     <string name="item_stalled" formatted="false">This is taking longer than it should.</string>
     <string name="item_partial" formatted="false">Saved from the link alone — the page wouldn\'t load, so these details are a guess.</string>
     <string name="item_detailsMissing" formatted="false">Some details didn\'t load. Retry to read it again.</string>
-    <string name="recipe_ingredients" formatted="false">Ingredients</string>
-    <string name="recipe_steps" formatted="false">Directions</string>
-    <string name="recipe_stepNumber" formatted="false">Step %{number}</string>
-    <plurals name="recipe_serves" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">Serves %{formattedCount}</item>
-        <item quantity="other">Serves %{formattedCount}</item>
-    </plurals>
     <string name="presets_articles" formatted="false">Articles</string>
-    <string name="presets_recipes" formatted="false">Recipes</string>
     <string name="presets_products" formatted="false">Products</string>
     <string name="presets_homeDecor" formatted="false">Home &amp; decor</string>
     <string name="presets_travel" formatted="false">Travel</string>
@@ -661,7 +651,6 @@
     <string name="presets_workouts" formatted="false">Workouts</string>
     <string name="presets_ideas" formatted="false">Ideas</string>
     <string name="presets_watchLater" formatted="false">Watch later</string>
-    <string name="interests_foodRecipes" formatted="false">Food &amp; recipes</string>
     <string name="interests_homeDesign" formatted="false">Home &amp; design</string>
     <string name="interests_styleShopping" formatted="false">Style &amp; shopping</string>
     <string name="interests_fitnessWellness" formatted="false">Fitness &amp; wellness</string>
@@ -732,8 +721,6 @@
     <string name="digest_namedShelfSingle" formatted="false">“%{title}” is waiting on your shelf</string>
     <string name="reminder_readTitle" formatted="false">Saved for later</string>
     <string name="reminder_readBody" formatted="false">“%{title}” is ready when you are.</string>
-    <string name="reminder_cookTitle" formatted="false">From your saved recipes</string>
-    <string name="reminder_cookBody" formatted="false">Want to make “%{title}” today?</string>
     <string name="reminder_visitTitle" formatted="false">From your saved places</string>
     <string name="reminder_visitBody" formatted="false">Still want to go to “%{title}”?</string>
     <string name="reminder_tripEveTitle" formatted="false">Your %{city} trip is tomorrow</string>
@@ -776,7 +763,6 @@
     <string name="onboarding_noInviteTitle" formatted="false">No invite link found</string>
     <string name="onboarding_noInviteBody" formatted="false">Copy the invite link you were sent, then tap Join it again.</string>
     <string name="onboarding_sampleTee" formatted="false">Heavyweight tee, sage</string>
-    <string name="onboarding_sampleNote" formatted="false">Ask Dad for the ragù recipe, the one with milk</string>
     <string name="onboarding_sampleEspresso" formatted="false">La Marzocco, refurbished</string>
     <string name="onboarding_sampleFinishBook" formatted="false">How to actually finish a book</string>
     <string name="onboarding_sampleOneThing" formatted="false">The case for reading one thing at a time</string>
@@ -805,7 +791,6 @@
     <string name="home_recallOldest" formatted="false">Oldest from %{date}</string>
     <string name="home_nextUpTitle" formatted="false">Open this next</string>
     <string name="home_nextUpRead" formatted="false">Saved to read</string>
-    <string name="home_nextUpCook" formatted="false">Saved to cook</string>
     <string name="home_nextUpWatch" formatted="false">Saved to watch</string>
     <string name="home_nextUpOpen" formatted="false">Saved for later</string>
     <string name="splash_mapCredit" formatted="false">© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles</string>

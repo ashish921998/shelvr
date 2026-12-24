@@ -11,7 +11,6 @@ import {
   fetchPage,
   fetchErrorCategory,
   isTransientFetchFailure,
-  withLinkedRecipe,
   logEvent,
   type PageData,
 } from "../pageReadCore";
@@ -185,7 +184,6 @@ export function pinterestPage(pin: PinterestPin): PageData | undefined {
     heroImageUrl: image?.url,
     heroAspectRatio: image?.aspectRatio,
     content: description || undefined,
-    caption: true,
     board: pin.board?.name?.trim() || undefined,
     video:
       Object.keys(pin.videos?.video_list ?? {}).length > 0 ? true : undefined,
@@ -204,7 +202,7 @@ export async function fetchPinterestPin(url: string): Promise<PageData> {
   if (widget.status === "ok") {
     const page = pinterestPage(widget.pin);
     if (page !== undefined) {
-      return withLinkedRecipe(page);
+      return page;
     }
   }
   if (widget.status === "transient") {
