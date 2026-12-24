@@ -3,7 +3,6 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -12,6 +11,7 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { createRepo } from "./temp-repo.mjs";
@@ -22,9 +22,6 @@ const { scripts } = JSON.parse(
 );
 const UNFORMATTED = '{"a":1,\n"b":   2}\n';
 const FORMATTED = '{ "a": 1, "b": 2 }\n';
-
-const isLocked = (lock) =>
-  lstatSync(lock, { throwIfNoEntry: false }) !== undefined;
 
 const installPackages = (dir) =>
   symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
@@ -41,7 +38,13 @@ function createRepoWithWorktree(t) {
   const tracked = main
     .git(
       ...["-C", ROOT, "ls-files", "-z", "--"],
-      ...[".husky", ".gitignore", ".lintstagedrc", ".prettierrc"],
+      ...[
+        ".husky",
+        ".gitignore",
+        ".lintstagedrc",
+        ".prettierrc",
+        "tools/with-format-lock.mjs",
+      ],
     )
     .split("\0")
     .filter(Boolean);
@@ -67,7 +70,7 @@ function createRepoWithWorktree(t) {
     main,
     worktree,
     tracked,
-    lock: join(main.dir, ".git", "lint-staged.lock"),
+    lock: join(main.dir, ".git", "format-lock.sqlite"),
     inWorktree,
     commit: (file, source) => {
       writeFileSync(join(worktree, file), source);
@@ -78,7 +81,7 @@ function createRepoWithWorktree(t) {
   };
 }
 
-function expectFormatting({ commit, committed, inWorktree, lock }) {
+function expectFormatting({ commit, committed, inWorktree }) {
   const formatted = commit("a.json", UNFORMATTED);
   assert.equal(formatted.status, 0, formatted.stderr);
   assert.equal(committed("a.json"), FORMATTED);
@@ -86,7 +89,6 @@ function expectFormatting({ commit, committed, inWorktree, lock }) {
   const broken = commit("broken.json", '{"a": \n');
   assert.notEqual(broken.status, 0, "A file Prettier rejects was committed.");
   assert.notEqual(inWorktree("cat-file", "-e", "HEAD:broken.json").status, 0);
-  assert.equal(isLocked(lock), false, "The hook left its lock behind.");
 }
 
 test("every hook has a tracked starter in the folder core.hooksPath names", (t) => {
@@ -116,37 +118,32 @@ test("a worktree with packages does not need the main checkout's", (t) => {
   expectFormatting(repo);
 });
 
-test("a commit waits while another worktree formats, because they share a stash", (t) => {
+const HOLD_LOCK = `
+  const { writeFileSync } = require("node:fs");
+  const { DatabaseSync } = require("node:sqlite");
+  const [lock, held, released] = process.argv.slice(1);
+  const database = new DatabaseSync(lock);
+  database.exec("BEGIN EXCLUSIVE");
+  writeFileSync(held, "");
+  setTimeout(() => {
+    writeFileSync(released, "");
+    process.kill(process.pid, "SIGKILL");
+  }, 2000);
+`;
+
+test("a commit waits while another worktree formats, even one that is then killed", async (t) => {
   const { main, worktree, lock, commit, committed } = createRepoWithWorktree(t);
   installPackages(main.dir);
+  const held = `${worktree}-held`;
   const released = `${worktree}-released`;
-  symlinkSync(String(process.pid), lock);
-  const release = `
-    const { rmSync, writeFileSync } = require("node:fs");
-    const [released, lock] = process.argv.slice(1);
-    setTimeout(() => {
-      writeFileSync(released, "");
-      rmSync(lock);
-    }, 2000);
-  `;
-  spawn(process.execPath, ["-e", release, released, lock]);
+  spawn(process.execPath, ["-e", HOLD_LOCK, lock, held, released]);
+  while (!existsSync(held)) await setTimeout(20);
 
   const result = commit("a.json", UNFORMATTED);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(existsSync(released), true, "The commit did not wait.");
   assert.equal(result.stderr.match(/waiting up to/g)?.length, 1);
   assert.equal(committed("a.json"), FORMATTED);
-});
-
-test("a commit clears the lock of a process that is gone", (t) => {
-  const repo = createRepoWithWorktree(t);
-  installPackages(repo.main.dir);
-  symlinkSync(String(spawnSync("true").pid), repo.lock);
-  const result = repo.commit("a.json", UNFORMATTED);
-  assert.equal(result.status, 0, result.stderr);
-  assert.doesNotMatch(result.stderr, /waiting/);
-  assert.equal(repo.committed("a.json"), FORMATTED);
-  assert.equal(isLocked(repo.lock), false);
 });
 
 test("with no packages anywhere a commit goes through and says so once", (t) => {

@@ -12,15 +12,16 @@
       "ignoreDependencies": ["tailwindcss"]
     },
     ".": {
-      "husky": true,
       "entry": [
         "tools/git-trailer.test.mjs",
         "tools/main-module.test.mjs",
         "tools/release-guards.test.mjs",
         "tools/verify-ci.cjs",
         "tools/verify-convex-api.test.mjs",
-        "tools/verify-convex-codegen.test.mjs"
+        "tools/verify-convex-codegen.test.mjs",
+        "tools/with-format-lock.mjs"
       ],
+      "ignoreDependencies": ["lint-staged"],
       "project": ["tools/**/*.{mjs,cjs}"]
     }
   }

@@ -6,25 +6,7 @@ for root in "$PWD" "$main"; do
     export PATH="$tools:$PATH" PRETTIER="$tools/prettier"
     # lint-staged drops its backup from the stash by position, and every worktree
     # shares one stash, so two at once can drop a stash somebody saved.
-    lock=$(git rev-parse --git-common-dir)/lint-staged.lock
-    waited=0
-    until ln -s "$$" "$lock" 2>/dev/null; do
-      owner=$(readlink "$lock") || owner=
-      if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
-        rm -f "$lock"
-        continue
-      fi
-      if [ "$waited" -ge 30 ]; then
-        echo "pre-commit: not committed, because another worktree is still formatting. Try again, or delete $lock if none is." >&2
-        exit 1
-      fi
-      [ "$waited" -gt 0 ] || echo "pre-commit: waiting up to 30 seconds for another worktree to finish formatting." >&2
-      sleep 1
-      waited=$((waited + 1))
-    done
-    trap 'rm -f "$lock"' EXIT
-    trap 'exit 1' HUP INT TERM
-    lint-staged
+    node --disable-warning=ExperimentalWarning tools/with-format-lock.mjs "$(git rev-parse --git-common-dir)" lint-staged
     exit
   fi
 done

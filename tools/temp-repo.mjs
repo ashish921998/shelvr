@@ -23,8 +23,13 @@ export function createRepo(prefix) {
   const remove = () => rmSync(dir, { recursive: true, force: true });
   const git = (...args) =>
     execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
-  const attempt = (...args) =>
-    spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const attempt = (...args) => {
+    const result = spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+    if (result.status === null) {
+      throw result.error ?? new Error(`git was stopped by ${result.signal}`);
+    }
+    return result;
+  };
   try {
     git("init", "--quiet", "--initial-branch=main");
     git("config", "user.email", "test@example.com");
