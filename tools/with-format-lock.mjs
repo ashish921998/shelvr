@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-const WAIT_SECONDS = 30;
+const WAIT_SECONDS = Number(process.env.FORMAT_LOCK_WAIT_SECONDS ?? 30);
 const SQLITE_BUSY = 5;
 
 const [commonDir, command] = process.argv.slice(2);

@@ -146,6 +146,32 @@ test("a commit waits while another worktree formats, even one that is then kille
   assert.equal(committed("a.json"), FORMATTED);
 });
 
+test("a commit is refused when another worktree keeps formatting", async (t) => {
+  const { main, worktree, lock, commit, inWorktree } =
+    createRepoWithWorktree(t);
+  installPackages(main.dir);
+  const held = `${worktree}-held`;
+  const released = `${worktree}-released`;
+  const holder = spawn(process.execPath, [
+    "-e",
+    HOLD_LOCK.replace("2000", "60000"),
+    lock,
+    held,
+    released,
+  ]);
+  process.env.FORMAT_LOCK_WAIT_SECONDS = "1";
+  t.after(() => {
+    holder.kill("SIGKILL");
+    delete process.env.FORMAT_LOCK_WAIT_SECONDS;
+  });
+  while (!existsSync(held)) await setTimeout(20);
+
+  const result = commit("a.json", UNFORMATTED);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /not committed, because another worktree/);
+  assert.notEqual(inWorktree("cat-file", "-e", "HEAD:a.json").status, 0);
+});
+
 test("with no packages anywhere a commit goes through and says so once", (t) => {
   const { commit, committed } = createRepoWithWorktree(t);
   const result = commit("a.json", UNFORMATTED);
