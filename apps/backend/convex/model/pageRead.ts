@@ -130,11 +130,14 @@ type ReadOptions = {
   /** Skip the linked-recipe fetches a caption may trigger, for callers that only want the caption. */
   captionOnly?: boolean;
   claimPaidRead?: () => Promise<boolean>;
+  allowTregAfterMonid?: () => Promise<boolean>;
 };
 
 const SOURCE_READERS = {
-  tiktok: async (url, { captionOnly, claimPaidRead }) => {
-    const page = await asCaption(fetchTikTok(url, claimPaidRead));
+  tiktok: async (url, { captionOnly, claimPaidRead, allowTregAfterMonid }) => {
+    const page = await asCaption(
+      fetchTikTok(url, claimPaidRead, allowTregAfterMonid),
+    );
     return captionOnly ? page : withLinkedRecipe(page);
   },
   x: async (url) => withLinkedRecipe(await asCaption(fetchXPost(url))),

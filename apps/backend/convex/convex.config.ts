@@ -42,6 +42,8 @@ const app = defineApp({
     FREE_SAVES_ENABLED: v.optional(v.string()),
     INVITES_ENABLED: v.optional(v.string()),
     YOUTUBE_API_KEY: v.optional(v.string()),
+    MONID_API_KEY: v.optional(v.string()),
+    MONID_ENABLED: v.optional(v.string()),
     TREG_API_KEY: v.optional(v.string()),
     VIDEO_TRANSCRIPTS_ENABLED: v.optional(v.string()),
     WAITLIST_SHARED_SECRET: v.optional(v.string()),

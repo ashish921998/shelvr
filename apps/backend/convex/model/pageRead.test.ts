@@ -909,6 +909,90 @@ describe("readPage for a TikTok whose oEmbed has no caption", () => {
     expect(called.searchParams.get("url")).toBe(url);
   });
 
+  describe("with Monid switched on", () => {
+    const claimPaidRead = () => Promise.resolve(true);
+    const monidPost = {
+      status: "COMPLETED",
+      output: {
+        id: "7621235470587989270",
+        author: { handle: "dens", displayName: "Den" },
+        text: caption,
+        thumbnailUrl: "https://p16.tiktokcdn-us.com/cover.jpeg",
+      },
+    };
+    const serveMonid = (body: unknown, status: number) =>
+      fetchMock.mockImplementation(async (called: string) =>
+        called.startsWith("https://api.monid.ai/")
+          ? new Response(JSON.stringify(body), { status })
+          : new Response(JSON.stringify(tregPost)),
+      );
+    const hosts = () =>
+      fetchMock.mock.calls.map(([called]) => new URL(String(called)).hostname);
+
+    beforeEach(() => {
+      vi.stubEnv("MONID_API_KEY", "unit-test-only");
+      vi.stubEnv("MONID_ENABLED", "true");
+    });
+
+    it("reads the whole post from Monid and leaves Treg alone", async () => {
+      serveMonid(monidPost, 200);
+      const read = await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(true),
+      });
+
+      expect(read.status === "ok" && read.page).toMatchObject({
+        title: "3 days in Mexico City",
+        content: caption,
+        author: "@dens",
+        postUrl: url,
+        heroImageUrl: "https://p16.tiktokcdn-us.com/cover.jpeg",
+        heroAspectRatio: 9 / 16,
+      });
+      expect(hosts()).toEqual(["api.monid.ai"]);
+    });
+
+    it("falls back to Treg when Monid finds nothing", async () => {
+      serveMonid({ status: "COMPLETED", output: null }, 404);
+      const read = await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(true),
+      });
+
+      expect(read.status === "ok" && read.page.content).toBe(caption);
+      expect(hosts()).toEqual(["api.monid.ai", "treg.to"]);
+    });
+
+    it("sends nothing to Treg once the fallback is refused", async () => {
+      serveMonid({ status: "COMPLETED", output: null }, 404);
+      const read = await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(false),
+      });
+
+      expect(read.status === "ok" && read.page.incomplete).toBe(true);
+      expect(hosts()).toEqual(["api.monid.ai"]);
+    });
+
+    it("goes straight to Treg while the switch is off", async () => {
+      vi.stubEnv("MONID_ENABLED", "false");
+      serveMonid(monidPost, 200);
+      await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(true),
+      });
+
+      expect(hosts()).toEqual(["treg.to"]);
+    });
+
+    it("goes straight to Treg for a caller with no time for both", async () => {
+      serveMonid(monidPost, 200);
+      await readPage(url, { claimPaidRead });
+
+      expect(hosts()).toEqual(["treg.to"]);
+    });
+  });
+
   it("stays free for a caller that allows no paid read", async () => {
     const read = await readPage(url);
 
