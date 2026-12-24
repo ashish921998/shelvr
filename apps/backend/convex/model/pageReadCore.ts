@@ -301,7 +301,6 @@ function isLinkHub(hostname: string): boolean {
   return false;
 }
 
-/** The text's first link that is not a link hub. */
 export function firstLinkedUrl(text: string | undefined): string | undefined {
   if (!text) {
     return undefined;

@@ -85,8 +85,11 @@ function transcript(text: string) {
   );
 }
 
-async function tiktok(t: ReturnType<typeof newConvexTest>) {
-  const userId = await t.run((ctx) => insertConsentingUser(ctx));
+async function tiktok(
+  t: ReturnType<typeof newConvexTest>,
+  owner?: Id<"users">,
+) {
+  const userId = owner ?? (await t.run((ctx) => insertConsentingUser(ctx)));
   return await t.run((ctx) =>
     ctx.db.insert("items", {
       userId,
@@ -101,8 +104,11 @@ async function tiktok(t: ReturnType<typeof newConvexTest>) {
   );
 }
 
-async function process(t: ReturnType<typeof newConvexTest>) {
-  const itemId = await tiktok(t);
+async function process(
+  t: ReturnType<typeof newConvexTest>,
+  owner?: Id<"users">,
+) {
+  const itemId = await tiktok(t, owner);
   await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
   return await t.run((ctx) => ctx.db.get(itemId));
 }
@@ -691,11 +697,17 @@ describe("processItem places from a video's speech", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("spends no transcript on ten cooking videos before a places video", async () => {
+  it("hears a places video after the same person saves ten cooking videos", async () => {
     const t = newConvexTest();
+    const owner = await t.run((ctx) => insertConsentingUser(ctx));
+    transcript("Try Santelmo.");
     placesModel([], { placesVideo: false });
-    for (let i = 0; i < 10; i++) await process(t);
+    for (let i = 0; i < 10; i++) await process(t, owner);
     expect(fetchMock).not.toHaveBeenCalled();
+
+    placesModel(["Santelmo"]);
+    expect((await process(t, owner))?.places).toContain("Santelmo");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("reads no speech while the switch is off", async () => {
