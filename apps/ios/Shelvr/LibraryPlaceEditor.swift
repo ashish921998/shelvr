@@ -73,7 +73,7 @@ struct LibraryPlaceEditor: View {
       } else { ProgressView() }
     }
     .navigationTitle(copy("placeCorrection.title"))
-    .socialOperation(gate, failure: copy("placeCorrection.retry"), close: copy("common.close"))
+    .socialOperation(gate, failure: copy("errors.retrySoon"), close: copy("common.close"))
     .onChange(of: city) { matches = [] }
     .onChange(of: query) { matches = [] }
     .task(id: attempt) {
@@ -128,7 +128,20 @@ struct LibraryPlaceEditor: View {
       dismiss()
     } catch {
       if SaveFailure(error) == .proRequired { gate.askToPurchase() }
-      else { message = copy("placeCorrection.retry") }
+      else { await recover(from: original) }
     }
+  }
+
+  private func recover(from original: SavePlaces) async {
+    guard let latest = try? await backend.readyPlaces(id, within: 8), latest.version != original.version else {
+      message = copy("errors.retrySoon")
+      return
+    }
+    let merged = latest.replaying(places, madeTo: original.places)
+    guard merged != latest.places else { return dismiss() }
+    clearSearch()
+    self.original = latest
+    places = merged
+    message = copy("placeCorrection.changed")
   }
 }
