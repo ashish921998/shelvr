@@ -234,7 +234,6 @@
     <string name="notifications_weeklyHelp" formatted="false">毎週日曜日に、まだ開いていない項目をお届け</string>
     <string name="notifications_toggleLabel" formatted="false">今週のシェルフの通知</string>
     <string name="notifications_remindersLabel" formatted="false">保存アイテムのリマインダー</string>
-    <string name="notifications_remindersHelp" formatted="false">保存した場所、未読の記事、試したいレシピを、1日1回まで</string>
     <string name="notifications_remindersToggle" formatted="false">保存アイテムのリマインダー通知</string>
     <string name="notifications_remindersChannel" formatted="false">保存アイテムのリマインダー</string>
     <string name="notifications_planVotesChannel" formatted="false">プランへの投票</string>
@@ -614,7 +613,6 @@
     <string name="spaces_waitingBody" formatted="false">何か保存されると、グリッドに表示されます。</string>
     <string name="loading_spaces" formatted="false">スペースを開いています</string>
     <string name="spaces_listEmptyTitle" formatted="false">スペースを作る</string>
-    <string name="spaces_listEmptyBody" formatted="false">スペースはテーマごとの棚です。デザインの参考、\nレシピ、贈り物のアイデアなど。Shelvrが合う項目を提案し、\n残すものはあなたが選びます。</string>
     <string name="permissions_openSettings" formatted="false">設定を開く</string>
     <string name="errors_photoTooLargeTitle" formatted="false">写真が大きすぎます</string>
     <string name="errors_photoUnavailableTitle" formatted="false">写真を利用できません</string>
@@ -626,14 +624,7 @@
     <string name="item_stalled" formatted="false">通常より時間がかかっています。</string>
     <string name="item_partial" formatted="false">ページを読み込めなかったため、リンクのみから保存しました。詳細は推定です。</string>
     <string name="item_detailsMissing" formatted="false">一部の詳細を読み込めませんでした。再試行すると、もう一度読み込みます。</string>
-    <string name="recipe_ingredients" formatted="false">材料</string>
-    <string name="recipe_steps" formatted="false">作り方</string>
-    <string name="recipe_stepNumber" formatted="false">手順 %{number}</string>
-    <plurals name="recipe_serves" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="other">%{formattedCount}人分</item>
-    </plurals>
     <string name="presets_articles" formatted="false">記事</string>
-    <string name="presets_recipes" formatted="false">レシピ</string>
     <string name="presets_products" formatted="false">商品</string>
     <string name="presets_homeDecor" formatted="false">住まい・インテリア</string>
     <string name="presets_travel" formatted="false">旅行</string>
@@ -650,7 +641,6 @@
     <string name="presets_workouts" formatted="false">ワークアウト</string>
     <string name="presets_ideas" formatted="false">アイデア</string>
     <string name="presets_watchLater" formatted="false">あとで見る</string>
-    <string name="interests_foodRecipes" formatted="false">料理・レシピ</string>
     <string name="interests_homeDesign" formatted="false">インテリア・デザイン</string>
     <string name="interests_styleShopping" formatted="false">ファッション・ショッピング</string>
     <string name="interests_fitnessWellness" formatted="false">フィットネス・ウェルネス</string>
@@ -714,8 +704,6 @@
     <string name="digest_namedShelfSingle" formatted="false">「%{title}」がシェルフで待っています</string>
     <string name="reminder_readTitle" formatted="false">あとで読む</string>
     <string name="reminder_readBody" formatted="false">「%{title}」、時間のあるときにどうぞ。</string>
-    <string name="reminder_cookTitle" formatted="false">保存したレシピから</string>
-    <string name="reminder_cookBody" formatted="false">今日は「%{title}」を作ってみませんか？</string>
     <string name="reminder_visitTitle" formatted="false">保存した場所から</string>
     <string name="reminder_visitBody" formatted="false">「%{title}」、まだ行ってみたいですか？</string>
     <string name="reminder_tripEveTitle" formatted="false">%{city}への旅行は明日です</string>
@@ -757,7 +745,6 @@
     <string name="onboarding_noInviteTitle" formatted="false">招待リンクが見つかりません</string>
     <string name="onboarding_noInviteBody" formatted="false">届いた招待リンクをコピーしてから、もう一度「参加する」をタップしてください。</string>
     <string name="onboarding_sampleTee" formatted="false">厚手Tシャツ、セージ</string>
-    <string name="onboarding_sampleNote" formatted="false">父にラグーのレシピを聞く（牛乳を入れるやつ）</string>
     <string name="onboarding_sampleEspresso" formatted="false">La Marzocco（整備済み）</string>
     <string name="onboarding_sampleFinishBook" formatted="false">本を最後まで読み切る方法</string>
     <string name="onboarding_sampleOneThing" formatted="false">一度にひとつだけ読むべき理由</string>
@@ -784,7 +771,6 @@
     <string name="home_recallOldest" formatted="false">最も古いものは%{date}</string>
     <string name="home_nextUpTitle" formatted="false">次はこれを開く</string>
     <string name="home_nextUpRead" formatted="false">読むために保存</string>
-    <string name="home_nextUpCook" formatted="false">作るために保存</string>
     <string name="home_nextUpWatch" formatted="false">見るために保存</string>
     <string name="home_nextUpOpen" formatted="false">あとで見るために保存</string>
     <string name="splash_mapCredit" formatted="false">© OpenStreetMap の貢献者 · OpenFreeMap · OpenMapTiles</string>

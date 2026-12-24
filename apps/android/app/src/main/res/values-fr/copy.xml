@@ -236,7 +236,6 @@
     <string name="notifications_weeklyHelp" formatted="false">Quelques contenus non ouverts chaque dimanche</string>
     <string name="notifications_toggleLabel" formatted="false">Notifications de l\'étagère hebdomadaire</string>
     <string name="notifications_remindersLabel" formatted="false">Rappels de vos contenus</string>
-    <string name="notifications_remindersHelp" formatted="false">Un lieu enregistré, un article non lu ou une recette à essayer, au plus une fois par jour</string>
     <string name="notifications_remindersToggle" formatted="false">Notifications des rappels de contenus</string>
     <string name="notifications_remindersChannel" formatted="false">Rappels de contenus</string>
     <string name="notifications_planVotesChannel" formatted="false">Votes sur les plans</string>
@@ -634,7 +633,6 @@
     <string name="spaces_waitingBody" formatted="false">Une collection rejoint la grille dès que vous y enregistrez quelque chose.</string>
     <string name="loading_spaces" formatted="false">Ouverture de vos collections</string>
     <string name="spaces_listEmptyTitle" formatted="false">Créer une collection</string>
-    <string name="spaces_listEmptyBody" formatted="false">Les collections regroupent un thème — inspiration déco,\nrecettes, idées cadeaux. Shelvr suggère des contenus adaptés ;\nvous choisissez ceux à garder.</string>
     <string name="permissions_openSettings" formatted="false">Ouvrir les réglages</string>
     <string name="errors_photoTooLargeTitle" formatted="false">Photo trop volumineuse</string>
     <string name="errors_photoUnavailableTitle" formatted="false">Photo indisponible</string>
@@ -646,16 +644,7 @@
     <string name="item_stalled" formatted="false">Cela prend plus de temps que prévu.</string>
     <string name="item_partial" formatted="false">Enregistré à partir du lien uniquement — la page n\'a pas chargé, ces détails sont donc estimés.</string>
     <string name="item_detailsMissing" formatted="false">Certains détails n\'ont pas pu être chargés. Réessayez pour relancer la lecture.</string>
-    <string name="recipe_ingredients" formatted="false">Ingrédients</string>
-    <string name="recipe_steps" formatted="false">Préparation</string>
-    <string name="recipe_stepNumber" formatted="false">Étape %{number}</string>
-    <plurals name="recipe_serves" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="one">Pour %{formattedCount} portion</item>
-        <item quantity="many">Pour %{formattedCount} portions</item>
-        <item quantity="other">Pour %{formattedCount} portions</item>
-    </plurals>
     <string name="presets_articles" formatted="false">Articles</string>
-    <string name="presets_recipes" formatted="false">Recettes</string>
     <string name="presets_products" formatted="false">Produits</string>
     <string name="presets_homeDecor" formatted="false">Maison et déco</string>
     <string name="presets_travel" formatted="false">Voyages</string>
@@ -672,7 +661,6 @@
     <string name="presets_workouts" formatted="false">Entraînements</string>
     <string name="presets_ideas" formatted="false">Idées</string>
     <string name="presets_watchLater" formatted="false">Regarder plus tard</string>
-    <string name="interests_foodRecipes" formatted="false">Cuisine et recettes</string>
     <string name="interests_homeDesign" formatted="false">Maison et design</string>
     <string name="interests_styleShopping" formatted="false">Mode et shopping</string>
     <string name="interests_fitnessWellness" formatted="false">Forme et bien-être</string>
@@ -750,8 +738,6 @@
     <string name="digest_namedShelfSingle" formatted="false">« %{title} » vous attend sur votre étagère</string>
     <string name="reminder_readTitle" formatted="false">Enregistré pour plus tard</string>
     <string name="reminder_readBody" formatted="false">« %{title} » vous attend quand vous voulez.</string>
-    <string name="reminder_cookTitle" formatted="false">Parmi vos recettes enregistrées</string>
-    <string name="reminder_cookBody" formatted="false">Envie de préparer « %{title} » aujourd\'hui ?</string>
     <string name="reminder_visitTitle" formatted="false">Parmi vos lieux enregistrés</string>
     <string name="reminder_visitBody" formatted="false">Toujours envie d\'aller à « %{title} » ?</string>
     <string name="reminder_tripEveTitle" formatted="false">Votre voyage à %{city} est demain</string>
@@ -795,7 +781,6 @@
     <string name="onboarding_noInviteTitle" formatted="false">Aucun lien d\'invitation trouvé</string>
     <string name="onboarding_noInviteBody" formatted="false">Copiez le lien d\'invitation que vous avez reçu, puis touchez à nouveau Rejoindre.</string>
     <string name="onboarding_sampleTee" formatted="false">T-shirt épais, vert sauge</string>
-    <string name="onboarding_sampleNote" formatted="false">Demander à papa la recette du ragù, celle avec du lait</string>
     <string name="onboarding_sampleEspresso" formatted="false">La Marzocco, reconditionnée</string>
     <string name="onboarding_sampleFinishBook" formatted="false">Comment vraiment finir un livre</string>
     <string name="onboarding_sampleOneThing" formatted="false">Plaidoyer pour lire une seule chose à la fois</string>
@@ -826,7 +811,6 @@
     <string name="home_recallOldest" formatted="false">Le plus ancien date du %{date}</string>
     <string name="home_nextUpTitle" formatted="false">À ouvrir ensuite</string>
     <string name="home_nextUpRead" formatted="false">Gardé pour lire</string>
-    <string name="home_nextUpCook" formatted="false">Gardé pour cuisiner</string>
     <string name="home_nextUpWatch" formatted="false">Gardé pour regarder</string>
     <string name="home_nextUpOpen" formatted="false">Gardé pour plus tard</string>
     <string name="splash_mapCredit" formatted="false">© les contributeurs d’OpenStreetMap · OpenFreeMap · OpenMapTiles</string>

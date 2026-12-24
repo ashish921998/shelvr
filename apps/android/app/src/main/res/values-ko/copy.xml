@@ -234,7 +234,6 @@
     <string name="notifications_weeklyHelp" formatted="false">매주 일요일 아직 열지 않은 항목 몇 개</string>
     <string name="notifications_toggleLabel" formatted="false">주간 책장 알림</string>
     <string name="notifications_remindersLabel" formatted="false">저장 항목 리마인더</string>
-    <string name="notifications_remindersHelp" formatted="false">저장한 장소, 읽지 않은 글, 해 볼 만한 레시피를 하루 최대 한 번</string>
     <string name="notifications_remindersToggle" formatted="false">저장 항목 리마인더 알림</string>
     <string name="notifications_remindersChannel" formatted="false">저장 항목 리마인더</string>
     <string name="notifications_planVotesChannel" formatted="false">플랜 투표</string>
@@ -614,7 +613,6 @@
     <string name="spaces_waitingBody" formatted="false">무언가 저장되면 그리드에 나타나요.</string>
     <string name="loading_spaces" formatted="false">내 공간 여는 중</string>
     <string name="spaces_listEmptyTitle" formatted="false">공간을 만들어 보세요</string>
-    <string name="spaces_listEmptyBody" formatted="false">공간은 디자인 영감, 레시피, 선물 아이디어 같은 주제별 책장이에요.\nShelvr가 어울리는 항목을 추천하고\n남길 항목은 직접 선택해요.</string>
     <string name="permissions_openSettings" formatted="false">설정 열기</string>
     <string name="errors_photoTooLargeTitle" formatted="false">사진이 너무 커요</string>
     <string name="errors_photoUnavailableTitle" formatted="false">사진을 사용할 수 없어요</string>
@@ -626,14 +624,7 @@
     <string name="item_stalled" formatted="false">예상보다 오래 걸리고 있어요.</string>
     <string name="item_partial" formatted="false">링크만으로 저장했어요. 페이지가 열리지 않아 이 정보는 추정한 내용이에요.</string>
     <string name="item_detailsMissing" formatted="false">일부 정보를 불러오지 못했어요. 다시 시도하면 처음부터 다시 읽어요.</string>
-    <string name="recipe_ingredients" formatted="false">재료</string>
-    <string name="recipe_steps" formatted="false">만드는 방법</string>
-    <string name="recipe_stepNumber" formatted="false">%{number}단계</string>
-    <plurals name="recipe_serves" tools:ignore="ImpliedQuantity,UnusedQuantity">
-        <item quantity="other">%{formattedCount}인분</item>
-    </plurals>
     <string name="presets_articles" formatted="false">글</string>
-    <string name="presets_recipes" formatted="false">레시피</string>
     <string name="presets_products" formatted="false">상품</string>
     <string name="presets_homeDecor" formatted="false">집과 인테리어</string>
     <string name="presets_travel" formatted="false">여행</string>
@@ -650,7 +641,6 @@
     <string name="presets_workouts" formatted="false">운동</string>
     <string name="presets_ideas" formatted="false">아이디어</string>
     <string name="presets_watchLater" formatted="false">나중에 보기</string>
-    <string name="interests_foodRecipes" formatted="false">음식·레시피</string>
     <string name="interests_homeDesign" formatted="false">홈·디자인</string>
     <string name="interests_styleShopping" formatted="false">스타일·쇼핑</string>
     <string name="interests_fitnessWellness" formatted="false">피트니스·웰니스</string>
@@ -714,8 +704,6 @@
     <string name="digest_namedShelfSingle" formatted="false">\'%{title}\', 책장에서 기다리고 있어요</string>
     <string name="reminder_readTitle" formatted="false">나중에 볼 글</string>
     <string name="reminder_readBody" formatted="false">\'%{title}\', 여유 있을 때 읽어 보세요.</string>
-    <string name="reminder_cookTitle" formatted="false">저장한 레시피에서</string>
-    <string name="reminder_cookBody" formatted="false">오늘 \'%{title}\' 만들어 볼까요?</string>
     <string name="reminder_visitTitle" formatted="false">저장한 장소에서</string>
     <string name="reminder_visitBody" formatted="false">\'%{title}\', 아직 가 보고 싶나요?</string>
     <string name="reminder_tripEveTitle" formatted="false">%{city} 여행이 내일이에요</string>
@@ -757,7 +745,6 @@
     <string name="onboarding_noInviteTitle" formatted="false">초대 링크가 없어요</string>
     <string name="onboarding_noInviteBody" formatted="false">받은 초대 링크를 복사한 다음 참여하기를 다시 탭하세요.</string>
     <string name="onboarding_sampleTee" formatted="false">두꺼운 티셔츠, 세이지</string>
-    <string name="onboarding_sampleNote" formatted="false">아빠한테 우유 넣은 라구 레시피 물어보기</string>
     <string name="onboarding_sampleEspresso" formatted="false">La Marzocco, 리퍼비시</string>
     <string name="onboarding_sampleFinishBook" formatted="false">책을 끝까지 읽는 방법</string>
     <string name="onboarding_sampleOneThing" formatted="false">한 번에 하나만 읽어야 하는 이유</string>
@@ -784,7 +771,6 @@
     <string name="home_recallOldest" formatted="false">가장 오래된 항목: %{date}</string>
     <string name="home_nextUpTitle" formatted="false">다음으로 열어 보기</string>
     <string name="home_nextUpRead" formatted="false">읽으려고 저장함</string>
-    <string name="home_nextUpCook" formatted="false">요리하려고 저장함</string>
     <string name="home_nextUpWatch" formatted="false">보려고 저장함</string>
     <string name="home_nextUpOpen" formatted="false">나중에 보려고 저장함</string>
     <string name="splash_mapCredit" formatted="false">© OpenStreetMap 기여자 · OpenFreeMap · OpenMapTiles</string>
