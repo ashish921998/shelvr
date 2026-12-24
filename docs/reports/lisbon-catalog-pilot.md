@@ -38,16 +38,26 @@ it needs production saves, which this phase may not read.
 
 ## 2. Dataset release, provider and coverage
 
-| Item                | Central, current        | Central, previous    | Wider box, current |
-| ------------------- | ----------------------- | -------------------- | ------------------ |
-| Provider and theme  | Overture Maps, `places` | same                 | same               |
-| Release             | `2026-12-16.0`          | `2026-11-18.0`       | `2026-12-16.0`     |
-| Downloaded          | 23 December 2026        | 23 December 2026     | 23 December 2026   |
-| Format              | GeoJSON text sequence   | same                 | same               |
-| Rows                | 10,616                  | 9,237                | 53,157             |
-| Size                | 12,511,178 bytes        | 11,608,000 bytes     | 63,554,590 bytes   |
-| SHA-256 of raw file | `6e272b27…d71207`       | `6b6eba0e…22485c`    | `05888ae5…cb0058e` |
-| Prepared checksum   | `cdb23e7e…e9ab35`       | `4efdc169…4f10e550b` | `0358ab91…504f26`  |
+| Item               | Central, current        | Central, previous | Wider box, current |
+| ------------------ | ----------------------- | ----------------- | ------------------ |
+| Provider and theme | Overture Maps, `places` | same              | same               |
+| Release            | `2026-12-16.0`          | `2026-11-18.0`    | `2026-12-16.0`     |
+| Downloaded         | 23 December 2026        | 23 December 2026  | 23 December 2026   |
+| Format             | GeoJSON text sequence   | same              | same               |
+| Rows               | 10,616                  | 9,237             | 53,157             |
+| Size               | 12,511,178 bytes        | 11,608,000 bytes  | 63,554,590 bytes   |
+
+SHA-256 of each raw file:
+
+- Central, current: `6e272b273a1fe735649e051453d69552fd83f69e351fa653d4f5138a97d71207`
+- Central, previous: `6b6eba0efe4f5784e93f299d662bce0e179284bb669bd2fd1c00dd5a8e22485c`
+- Wider box, current: `05888ae5e7792a8e28b253c8c452fe1862f794a8d487928865972583ccb0058e`
+
+Checksum of each prepared dataset, from its `manifest.json`:
+
+- Central, current: `cdb23e7e8ecfb6e29066120d74c6247f7202a12f9d136a7dc4c063b419e9ab35`
+- Central, previous: `4efdc1696d0f70ab83af5a1e7e21be9ebd7848406880713e042a0964f10e550b`
+- Wider box, current: `0358ab91a465fa8be873be518642d8d46c0587ceeb434b8195fd42156e504f26`
 
 Both releases are real. They were the only two that Overture still offered on that day.
 
@@ -238,7 +248,7 @@ Two populations: 3,144 eligible source rows, and the 3,116 venues in the databas
 | Website                   |         59.5% | **Undecided**                       | `placeDetails` contact | Dropped           |             0% | Decision            |
 | Phone                     |         92.4% | **Undecided**, some may be personal | `placeDetails` contact | Dropped           |             0% | Decision            |
 | Email                     |         57.6% | **Undecided**, often personal       | No                     | Dropped           |             0% | Decision            |
-| Social links              |         96.2% | **Undecided**                       | Instagram only         | Dropped           |             0% | Decision            |
+| Social links              |         96.2% | **Undecided**                       | Instagram and TikTok   | Dropped           |             0% | Decision            |
 | Price level               |            0% | –                                   | `priceLevel`           | No                |             0% | **Yes**             |
 | Booking, reservations     |            0% | –                                   | `placeDetails`         | No                |             0% | **Yes**             |
 | Accessibility, diet       |            0% | –                                   | `placeDetails`         | No                |             0% | **Yes**             |
