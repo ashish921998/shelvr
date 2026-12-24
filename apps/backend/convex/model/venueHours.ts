@@ -2,7 +2,13 @@ import { type Infer, v } from "convex/values";
 
 import { isValidTimezone } from "./notificationSchedule";
 import { placeDetailValidators, validDetail } from "./placeDetailsFields";
-import { isUnsafeText, join, read, refuse } from "./venueObservation";
+import {
+  isUnsafeText,
+  join,
+  read,
+  refuse,
+  tidySpaces,
+} from "./venueObservation";
 
 type Hours = Infer<typeof placeDetailValidators.hours>;
 type Ranges = Hours["weekly"][number]["ranges"];
@@ -121,7 +127,7 @@ function readExceptions(
       if (dates.has(date)) refuse("duplicate_date", at);
       dates.add(date);
       if (state === "unknown") refuse("unknown_exception", at);
-      const words = note?.trim();
+      const words = note === undefined ? undefined : tidySpaces(note);
       if (!fits(words) || isUnsafeText(words ?? "")) refuse("invalid_note", at);
       return {
         date,

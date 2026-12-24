@@ -216,13 +216,17 @@ describe("holiday hours", () => {
         weekly,
         exceptions: [
           { date: "2027-01-01", state: "open", ranges: [DINNER] },
-          { date: "2026-12-25", state: "closed", note: " Christmas " },
+          {
+            date: "2026-12-25",
+            state: "closed",
+            note: " Closed.\n👩\u200d🍳 ",
+          },
           { date: "2028-02-29", state: "closed" },
         ],
       }),
     ).toMatchObject({
       exceptions: [
-        { date: "2026-12-25", ranges: [], note: "Christmas" },
+        { date: "2026-12-25", ranges: [], note: "Closed. 👩\u200d🍳" },
         { date: "2027-01-01", ranges: [DINNER] },
         { date: "2028-02-29", ranges: [] },
       ],

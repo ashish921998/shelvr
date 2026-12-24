@@ -15,6 +15,7 @@ import {
   type Rejection,
   type SourceContext,
   strayReason,
+  tidySpaces,
 } from "./venueObservation";
 
 type WordList = keyof typeof RECOMMENDATION_WORDS;
@@ -62,22 +63,30 @@ const FACTUAL_CLAIMS = [
   starting("gratuit|grátis|freier eintritt"),
   whole("(?:entry|entrance|admission) (?:is )?free|eintritt (?:ist )?frei"),
   whole("entrada (?:es |é )?(?:libre|livre|franca)|entrée libre"),
-  whole("euros?|dollars?|dólar(?:es)?|pesos?|reais"),
-  /無料|ユーロ|ドル|[百千万]円|무료|유로|달러|[백천만]\s?원/u,
+  whole(
+    "euros?|dollars?|dólar(?:es)?|pesos?|(?:vinte|trinta|quarenta|cinquenta|cem|mil) reais",
+  ),
+  /無料|[一二三四五六七八九十百千万](?:ユーロ|ドル|円)|무료|[일이삼사오육칠팔구십백천만]\s?(?:유로|달러|원)(?!운)/u,
   starting("(?:always|now) open"),
   whole("open(?:s|ing)? (?:daily|late|until|till|every|all|at|on|from|hours)"),
   starting(`open(?:s)? (?:${DAYS_EN})day`),
   whole("closes|closed|close (?:at|on)|shut|shuts"),
   whole("(?:ge)?öffnet|öffnungszeiten|geschlossen|schließt"),
   whole("abren?|cierran?|cerrad[oa]s?|abrem|fecham?|fechad[oa]s?"),
-  whole("ouvre(?:nt)?|fermée?s?|ferment|ferme (?:à|le|les|tous|tard|tôt)"),
-  whole("abiert[oa]s? (?:todos|todas|cada|los|las|de|desde|hasta|toda)"),
-  whole("ouverte?s? (?:tous|toute|le|les|du|de|chaque|en|à|au)"),
-  whole("abert[oa]s? (?:todos|todas|de|das|até|aos|às|diariamente|toda)"),
-  /営業|定休|無休|開いて|閉ま|開店|閉店/u,
+  whole(
+    "ouvre(?:nt)?|fermetures?|fermée?s?|ferment|ferme (?:à|le|les|tous|tard|tôt)",
+  ),
+  whole(
+    "abiert[oa]s? (?:todos|todas|cada|los|las|de|desde|hasta|toda|por|ahora)",
+  ),
+  whole(
+    "ouverte?s? (?:tous|toute|le|les|du|de|chaque|en|à|au|jusqu(?:’|')à|tard)",
+  ),
+  whole("abert[oa]s? (?:todos|todas|de|das|até|aos|às|à|diariamente|toda)"),
+  /営業|定休|無休|(?<!窓が)開いて|閉ま|開店|閉店/u,
   /영업|휴무|무휴|쉽니다|엽니다|닫습니다/u,
   starting(
-    "reservations?(?!\\p{L})|reservas?(?!\\p{L})|reservier|réservations?(?!\\p{L})",
+    "reservations?(?!\\p{L})|reservas?(?!\\p{L})|reservier|reservar|réserver|reserve (?:a|your|sua)(?!\\p{L})|réservations?(?!\\p{L})",
   ),
   whole("bookings?|bookable|book (?:ahead|a table|online|early)"),
   starting("walk[\\s-]?ins?(?!\\p{L})"),
@@ -214,10 +223,7 @@ function readProse(
 ): string | undefined {
   if (fields[key] === undefined) return undefined;
   const path = join(parent, key);
-  const text = read(v.string(), fields[key], path)
-    .normalize("NFC")
-    .replace(/\s+/gu, " ")
-    .trim();
+  const text = tidySpaces(read(v.string(), fields[key], path).normalize("NFC"));
   if (text === "") refuse("empty", path);
   if (text.length > TEXT_LIMITS[key]) refuse("too_long", path);
   if (isUnsafeText(text) || /[<>]/.test(text)) refuse("unsafe_text", path);

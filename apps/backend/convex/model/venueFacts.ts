@@ -25,6 +25,7 @@ import {
   type RejectReason,
   type SourceContext,
   strayReason,
+  tidySpaces,
 } from "./venueObservation";
 
 type DetailValidators = typeof placeDetailValidators;
@@ -176,7 +177,8 @@ function readDietary(input: unknown): string[] {
 function readBooking(input: unknown) {
   const booking = read(placeDetailValidators.booking, input, "booking");
   const url = readUrl(booking.url, "booking.url");
-  const provider = booking.provider?.trim();
+  const provider =
+    booking.provider === undefined ? undefined : tidySpaces(booking.provider);
   const tidied = { url, ...(provider === undefined ? {} : { provider }) };
   return validDetail("booking", tidied) && !isUnsafeText(provider ?? "")
     ? tidied

@@ -189,6 +189,19 @@ describe("draft texts", () => {
 
   it.each([
     ["en", "Pours until 2am."],
+    ["en", "Step free throughout."],
+    ["en", "The kitchen shuts early."],
+    ["en", "Reserve a table."],
+    ["fr", "Ouvert jusqu'à minuit."],
+    ["fr", "Ouvert tard."],
+    ["fr", "Fermeture le lundi."],
+    ["fr", "Les cuisines ferment tard."],
+    ["fr", "Pensez à réserver."],
+    ["es", "Abierto por la noche."],
+    ["es", "Está abierto ahora."],
+    ["es", "Hay que reservar."],
+    ["pt-BR", "Aberto à noite."],
+    ["pt-BR", "Reserve sua mesa."],
     ["en", "Dinner for €40."],
     ["en", "See www.cafe.example."],
     ["en", "Write to hi@cafe.example."],
@@ -326,6 +339,11 @@ it.each([
   ["fr", "Produits de la ferme, un lieu qui préserve son charme."],
   ["pt-BR", "Cozinha aberta e madeira clara."],
   ["ja", "静かな木の空間。"],
+  ["ja", "キャンドルの灯りが静かな店。"],
+  ["ja", "窓が開いていて風が通る。"],
+  ["ko", "자유로운 분위기의 카페."],
+  ["ko", "여유로운 공간."],
+  ["pt-BR", "Histórias reais nas paredes."],
   ["ko", "정원이 보이는 조용한 공간."],
 ])("lets ordinary prose in %s through: %s", (locale, summary) => {
   const { proposal, rejections } = normalizeVenueDrafts(
