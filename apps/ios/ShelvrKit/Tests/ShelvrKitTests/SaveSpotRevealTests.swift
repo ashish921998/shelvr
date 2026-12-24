@@ -333,11 +333,20 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
 
 @Test func landingOnASaveByItselfIsNotAnOpenButAReminderTapIs() throws {
   func source(_ link: AppLink) -> String? { link.query.first { $0.name == "from" }?.value }
-  let landing = SaveSpotReveal.landing(on: "save-1")
+  let landing = SaveSpotReveal.landing(on: "save-1", after: SaveSpotReveal.afterPaste("save-1"))
   let reminder = try #require(AppLink("/item/save-1"))
   #expect(landing.path == reminder.path && landing != reminder)
   #expect(!SaveSpotReveal.openedByPerson(from: source(landing)))
   #expect(SaveSpotReveal.openedByPerson(from: source(reminder)))
   #expect(SaveSpotReveal.openedByPerson(from: "home"))
   #expect(ItemAnalytics.source(source(landing)) == ItemAnalytics.source(source(reminder)))
+}
+
+@Test func openingAWaitingShareFromItsBannerIsAnOpen() throws {
+  let shared = try #require(AppLink("/spots/save-1?source=share"))
+  let elsewhere = try #require(AppLink("/item/x"))
+  let banner = try #require(SaveSpotReveal.arrive(shared, over: [elsewhere], returnedTo: [], parked: []).parked.first)
+  let landing = SaveSpotReveal.landing(on: "save-1", after: banner)
+  #expect(landing.path == ["item", "save-1"])
+  #expect(SaveSpotReveal.openedByPerson(from: landing.query.first { $0.name == "from" }?.value))
 }

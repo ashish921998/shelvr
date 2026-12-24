@@ -199,8 +199,8 @@ struct SignedInView: View {
         case "passport-card": PassportView(cardCity: link.query.first { $0.name == "city" }?.value)
         case "add":
           PasteLinkView { id in
-            guard path.last == link, let spots = AppLink("/spots/" + id) else { return }
-            path = PlanRoutes.pathAfterSave(path, reveal: spots)
+            guard path.last == link else { return }
+            path = PlanRoutes.pathAfterSave(path, reveal: SaveSpotReveal.afterPaste(id))
           }
         case "library-search":
           LibrarySearchView(seed: access.pro ? $librarySearchSeed : .constant(nil), history: $recentSearches)
@@ -230,7 +230,7 @@ struct SignedInView: View {
             switch reason {
             case "timeout", "read_failed": path = []; savedLink = .item(link.path[1])
             case "missing": path = []
-            default: path = [SaveSpotReveal.landing(on: link.path[1])]
+            default: path = [SaveSpotReveal.landing(on: link.path[1], after: link)]
             }
           }.id(link)
         case "city" where link.path.count == 2: CityPageView(city: link.path[1]) { setPath(path + [$0]) }.id(link.path[1])
