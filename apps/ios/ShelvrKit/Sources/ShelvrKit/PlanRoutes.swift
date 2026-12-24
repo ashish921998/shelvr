@@ -25,9 +25,11 @@ public enum PlanRoutes {
     case empty
     case available([String])
 
-    public init(_ cities: [String]?) {
-      guard let cities else { self = .gone; return }
-      let choices = cities.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    public init(_ list: SharedListDetail?) {
+      guard let list else { self = .gone; return }
+      var populated = Set(list.places.map { PassportSection.cityKey($0.city) })
+      populated.remove("")
+      let choices = list.cities.filter { populated.contains(PassportSection.cityKey($0)) }
       self = choices.isEmpty ? .empty : .available(choices)
     }
   }
@@ -42,7 +44,7 @@ public enum PlanRoutes {
       return .trip(city: city, listID: list, start: day)
     case ["go-out"]:
       if !city.isEmpty { return .goOut(city: city, listID: list, day: day) }
-      if let list { return .listCities(id: list, start: .evening(day)) }
+      if let list { return .listCities(id: list, start: .goOut(day)) }
       return .goOutCities(day)
     case ["date-plan"]:
       if !city.isEmpty { return .date(city: city, listID: list, day: day) }

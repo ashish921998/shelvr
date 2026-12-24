@@ -356,7 +356,7 @@ struct SignedInView: View {
         firstSpot: PlanRoutes.firstSpot(link)) { setPath(path + [$0]) }.id(link)
     case let .listCities(id, start):
       SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": id], type: SharedListDetail?.self) { list in
-        SharedPlanCityPicker(cities: .init(list?.cities), listID: id, start: start)
+        SharedPlanCityPicker(cities: .init(list), listID: id, start: start)
       }
       .id(id)
       .navigationTitle(copy("sharedLists.title"))
