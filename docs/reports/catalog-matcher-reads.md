@@ -45,7 +45,7 @@ then 300 m if that is full too. Each read takes at most 100 rows.
 | Branches 0.3 to 5 km away, 100 or more of that name in that strip            | Listed if a search of the record's city returned them | Can be missing                                                                     |
 | Branches more than 5 km away, crowded band                                   | Listed if a search returned them                      | Can be missing, even the closest one, if 100 venues of that name are further south |
 | No Apple id and more than 50 km of latitude away                             | Could be listed, before Apple venues                  | Never listed. It could not be the venue                                            |
-| Apple venue in the record's city, with 100 or more Apple venues of that name | Listed if a search returned it                        | Listed only if it is in the first 100                                              |
+| Apple venue in the record's city, with 100 or more Apple venues of that name | Listed if a search returned it                        | Can be missing, if no index read returned it                                       |
 
 - The 300 m row does not hold when 100 or more venues of one name share a strip 600 m high that runs around the globe.
 - A strip runs around the globe, because the index holds latitude and not longitude, so venues of that name in other
@@ -90,23 +90,23 @@ matcher's list when a read is full. The argument above does not depend on the or
 
 Both matchers decided the same: 983 created, 15 conflicts, 2 ambiguous, 0 incomplete, 10 unknown cities.
 
-| Measured                                       |  Before |    Now | Change |
-| ---------------------------------------------- | ------: | -----: | -----: |
-| Import: records that reach the matcher         |   1,000 |  1,000 |     0% |
-| Import: text searches                          |   1,990 |      0 |  -100% |
-| Import: matcher queries                        |   5,449 |  3,459 |   -37% |
-| Import: documents the matcher read             |  94,996 |  2,184 |   -98% |
-| Import: documents the whole import read        | 107,819 | 15,007 |   -86% |
-| Repeat import: records that reach the matcher  |      17 |     17 |     0% |
-| Repeat import: text searches                   |      34 |      0 |  -100% |
-| Repeat import: matcher queries                 |     182 |    148 |   -19% |
-| Repeat import: documents the matcher read      |   1,998 |    196 |   -90% |
-| Repeat import: documents the whole import read |  31,613 | 29,811 |    -6% |
-| Preview: records that reach the matcher        |   1,000 |  1,000 |     0% |
-| Preview: text searches                         |   1,990 |      0 |  -100% |
-| Preview: matcher queries                       |   3,990 |  2,000 |   -50% |
-| Preview: documents the matcher read            |       0 |      0 |      – |
-| Preview: documents the whole preview read      |   1,980 |  1,980 |     0% |
+| Measured                                         |  Before |    Now | Change |
+| ------------------------------------------------ | ------: | -----: | -----: |
+| Import: records that reach the matcher           |   1,000 |  1,000 |     0% |
+| Import: text searches                            |   1,990 |      0 |  -100% |
+| Import: matcher queries                          |   5,449 |  3,459 |   -37% |
+| Import: documents the matcher read               |  94,996 |  2,184 |   -98% |
+| Import: documents the import batches read        | 107,819 | 15,007 |   -86% |
+| Repeat import: records that reach the matcher    |      17 |     17 |     0% |
+| Repeat import: text searches                     |      34 |      0 |  -100% |
+| Repeat import: matcher queries                   |     182 |    148 |   -19% |
+| Repeat import: documents the matcher read        |   1,998 |    196 |   -90% |
+| Repeat import: documents the import batches read |  31,613 | 29,811 |    -6% |
+| Preview: records that reach the matcher          |   1,000 |  1,000 |     0% |
+| Preview: text searches                           |   1,990 |      0 |  -100% |
+| Preview: matcher queries                         |   3,990 |  2,000 |   -50% |
+| Preview: documents the matcher read              |       0 |      0 |      – |
+| Preview: documents the preview batches read      |   1,980 |  1,980 |     0% |
 
 Simulator time: 17.5 s before and 15.6 s now for the import and 39.6 s before and 42.6 s now for the repeat.
 
@@ -114,26 +114,28 @@ Simulator time: 17.5 s before and 15.6 s now for the import and 39.6 s before an
 
 Both matchers decided the same: 1,083 created, 17 conflicts, 21 ambiguous, 9 incomplete, 11 unknown cities.
 
-| Measured                                       |  Before |    Now | Change |
-| ---------------------------------------------- | ------: | -----: | -----: |
-| Import: records that reach the matcher         |   1,130 |  1,130 |     0% |
-| Import: text searches                          |   2,249 |      0 |  -100% |
-| Import: matcher queries                        |  17,519 | 15,279 |   -13% |
-| Import: documents the matcher read             | 127,568 | 21,838 |   -83% |
-| Import: documents the whole import read        | 141,757 | 36,026 |   -75% |
-| Repeat import: records that reach the matcher  |      47 |     47 |     0% |
-| Repeat import: text searches                   |      94 |      0 |  -100% |
-| Repeat import: matcher queries                 |     302 |    238 |   -21% |
-| Repeat import: documents the matcher read      |   8,158 |  5,417 |   -34% |
-| Repeat import: documents the whole import read |  40,928 | 38,187 |    -7% |
-| Preview: records that reach the matcher        |   1,130 |  1,130 |     0% |
-| Preview: text searches                         |   2,249 |      0 |  -100% |
-| Preview: matcher queries                       |   4,509 |  2,269 |   -50% |
-| Preview: documents the matcher read            |       0 |      0 |      – |
-| Preview: documents the whole preview read      |   2,238 |  2,238 |     0% |
+| Measured                                         |  Before |    Now | Change |
+| ------------------------------------------------ | ------: | -----: | -----: |
+| Import: records that reach the matcher           |   1,130 |  1,130 |     0% |
+| Import: text searches                            |   2,249 |      0 |  -100% |
+| Import: matcher queries                          |  17,519 | 15,279 |   -13% |
+| Import: documents the matcher read               | 127,568 | 21,838 |   -83% |
+| Import: documents the import batches read        | 141,757 | 36,026 |   -75% |
+| Repeat import: records that reach the matcher    |      47 |     47 |     0% |
+| Repeat import: text searches                     |      94 |      0 |  -100% |
+| Repeat import: matcher queries                   |     302 |    238 |   -21% |
+| Repeat import: documents the matcher read        |   8,158 |  5,417 |   -34% |
+| Repeat import: documents the import batches read |  40,928 | 38,187 |    -7% |
+| Preview: records that reach the matcher          |   1,130 |  1,130 |     0% |
+| Preview: text searches                           |   2,249 |      0 |  -100% |
+| Preview: matcher queries                         |   4,509 |  2,269 |   -50% |
+| Preview: documents the matcher read              |       0 |      0 |      – |
+| Preview: documents the preview batches read      |   2,238 |  2,238 |     0% |
 
 Simulator time: 28.1 s before and 23.7 s now for the import and 55.0 s before and 53.5 s now for the repeat.
 
+- **Batch totals** cover `importBatch` and `previewBatch`. They leave out `start`, `status` and `finish`, which this change
+  does not touch.
 - **Counts are `convex-test` counts**: documents returned by a query. Real Convex charges documents much the same way, but
   also reads the text index itself, which nothing here measures.
 - **Do not read the times as a speedup.** The simulator scans whole tables for every query and ran each version once,
