@@ -194,15 +194,15 @@ export default function PrivacyPage() {
           models and does not share it for advertising.
         </p>
         <p className="mt-2">
-          To find places in a TikTok, Instagram reel, or YouTube Short you save,
-          including videos with no caption, Shelvr may send its link to outside
-          services that return a TikTok’s caption or what is said in the video.
-          A TikTok or YouTube Short link may go first to Monid (monid.ai). If
-          Monid returns nothing, or for an Instagram reel, the link may go to
-          Treg (treg.to), which uses ScrapeCreators. The link can be sent as you
-          shared it, including that platform’s share code, but without your
-          Shelvr name or account. The text we get back is then sent to Gemini to
-          extract the places.
+          To find places in a TikTok, Instagram video, or YouTube Short you
+          save, including videos with no caption, Shelvr may send its link to
+          outside services that return a TikTok’s caption or what is said in the
+          video. A TikTok or YouTube Short link may go first to Monid
+          (monid.ai). If Monid returns nothing, or for an Instagram video, the
+          link may go to Treg (treg.to), which uses ScrapeCreators. The link can
+          be sent as you shared it, including that platform’s share code, but
+          without your Shelvr name or account. The text we get back is then sent
+          to Gemini to extract the places.
         </p>
         <p className="mt-2">
           The reel place finder and the Oracle on this website work without an
@@ -306,8 +306,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Treg and ScrapeCreators:</strong> TikTok captions and video
-            transcripts for finding places in TikToks, reels, and YouTube
-            Shorts.
+            transcripts for finding places in TikToks, Instagram videos, and
+            YouTube Shorts.
           </li>
           <li>
             <strong>Convex:</strong> database, file storage, and backend
