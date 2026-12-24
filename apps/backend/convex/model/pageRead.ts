@@ -130,7 +130,6 @@ type ReadOptions = {
   /** Skip the linked-recipe fetches a caption may trigger, for callers that only want the caption. */
   captionOnly?: boolean;
   claimPaidRead?: () => Promise<boolean>;
-  /** Tries Monid before Treg, for callers with time for both. Asked again before Treg is called. */
   allowTregAfterMonid?: () => Promise<boolean>;
 };
 
