@@ -20,7 +20,7 @@
     "check": "pnpm run check:code && pnpm run audit",
     "clean": "turbo run clean && rm -rf node_modules",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\" --ignore-path .gitignore --ignore-path .prettierignore",
-    "prepare": "[ -e .git ] && git config core.hooksPath .husky/_ || true",
+    "prepare": "git --git-dir=.git config core.hooksPath .husky/_ || exit 0",
     "localization:generate": "node tools/generate-localizations.mjs"
   },
   "devDependencies": {
