@@ -372,6 +372,13 @@ describe("a venue that changes after its operation was checked", () => {
       changed: 1,
       results: { hidden: 1, changed_since_preview: 1 },
     });
+    expect(await changesOf(t)).toContainEqual(
+      expect.objectContaining({
+        operationId,
+        placeId: ids[0],
+        outcome: "changed_since_preview",
+      }),
+    );
     expect(await statuses(t)).toEqual({
       "Better Name": "catalog",
       "Venue 1": "hidden",
@@ -387,6 +394,13 @@ describe("a venue that changes after its operation was checked", () => {
     expect(await finishOperation(t, operationId)).toMatchObject({
       results: { restored: 1, changed_since_preview: 1 },
     });
+    expect(await changesOf(t)).toContainEqual(
+      expect.objectContaining({
+        operationId,
+        placeId: ids[0],
+        outcome: "changed_since_preview",
+      }),
+    );
     expect(await run(t, restoreOf(hide))).toMatchObject({ changed: 1 });
     expect(new Set(Object.values(await statuses(t)))).toEqual(
       new Set(["catalog"]),

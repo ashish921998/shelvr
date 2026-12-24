@@ -2640,7 +2640,7 @@ import audit, one action of 10 minutes.
 - It cannot select by release. Look up the runs with `place-import.mjs status` and hide each one by its id.
 - `changed_since_import` cannot tell who changed the fact, only that it changed.
 - `changed_since_preview` compares clock times. A write that began before the operation started and was stored only after its
-  check is missed, so do not hide chosen venues while an import runs.
+  check is missed. So do not hide chosen venues, or restore any, while an import runs or someone edits those venues.
 - An operator who edits `status` in the dashboard goes around all of this. The audits find it.
 - The reason is stored as typed. Do not put a person's name or details in it.
 
