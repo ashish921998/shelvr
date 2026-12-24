@@ -338,6 +338,7 @@ async function reconcileVerifiedPair(
 ): Promise<Stored> {
   if (
     curated.status === "catalog" ||
+    curated.hiddenBy !== undefined ||
     curated.overtureId ||
     catalog.status !== "catalog" ||
     catalog.source !== "overture" ||
@@ -666,7 +667,7 @@ export const curate = internalMutation({
   handler: async (ctx, { id, kind, cuisine, features }) => {
     const row = await ctx.db.get(id);
     if (!row) throw new Error("Place not found");
-    if (row.status === "catalog")
+    if (row.status === "catalog" || row.hiddenBy !== undefined)
       throw new Error("Only Discover places can be curated");
     const groups = [];
     if (kind !== undefined || cuisine !== undefined)

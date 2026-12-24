@@ -532,8 +532,9 @@ async function writePlace(
     await writeDetails(ctx, place._id, details);
   if (typeof patch.name === "string")
     patch.searchName = foldedSearchName(patch.name);
-  if (Object.keys(patch).length === 0) return null;
-  await ctx.db.patch(place._id, patch);
+  if (Object.keys(patch).length === 0 && Object.keys(details).length === 0)
+    return null;
+  await ctx.db.patch(place._id, { ...patch, updatedAt: Date.now() });
   const fresh = await ctx.db.get(place._id);
   if (fresh && fresh.status === "live" && ("lat" in patch || "lng" in patch))
     await indexPlace(ctx, fresh);

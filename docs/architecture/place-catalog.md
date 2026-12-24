@@ -12,7 +12,8 @@ under [Today](#today). Phases 1, 2A, 2B, 2C and 3A are merged and deployed: the 
 `placeFieldExpirations` are in `schema.ts`, and the six Phase 2A `places` indexes are enabled.
 Phase 3B.1, the ingestion foundation, and Phase 3B.2, the matcher and the importer, are merged and deployed.
 Phase 3B.3 imported real Lisbon data into an isolated local backend: see the
-[Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). No import has run against production. The rest of
+[Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). Phase 3B.4A adds the way back: hiding and restoring
+[what an import created](#hide-and-restore-imported-venues). No import has run against production. The rest of
 [Proposed schema](#proposed-schema) is still a proposal. Progress and the production steps still to
 run are tracked in [places execution](../plans/places-execution.md).
 
@@ -75,7 +76,8 @@ What exists on `main` on 20 December 2026:
     `placesImport:importGoogleMapsList` and `places:store`.
   - `catalog`: open-data venues imported from Overture for search only (`places:storeCatalog`),
     returned by `places:searchCatalog` and never shown as Discover pins.
-  - `hidden`: a Discover place taken off the Map. Hiding never removes a place from a person's own
+  - `hidden`: a Discover place taken off the Map, a row merged into another (`mergedInto`), or an imported
+    venue that an operator hid (`hiddenBy`). Hiding never removes a place from a person's own
     Map.
 - **The `places` fields** are `name`, `searchName` (folded for search), `city`, `lat`, `lng`,
   `appleId`, `overtureId`, `source` (`overture`), `category` (Apple's), `cuisine`, `kind`, `features`
@@ -269,8 +271,13 @@ places: defineTable({
     ),
   ),
   pickedAt: v.optional(v.number()), // a Shelvr Pick since this time
-  updatedAt: v.optional(v.number()),
+  updatedAt: v.optional(v.number()), // the last change of a stored fact
+
+  // import ownership and rollback (Phase 3B.4A)
+  importRunId: v.optional(v.id("placeImportRuns")), // the run that created it, never changed
+  hiddenBy: v.optional(v.id("placeVisibilityOperations")), // only while that operation hides it
 })
+  .index("by_import_run_id", ["importRunId"])
   // existing indexes stay
   .index("by_status", ["status"])
   .index("by_apple_id", ["appleId"])
@@ -715,7 +722,9 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 | `verifiedAt`            | When identity and point were last confirmed                              | derived              | the same                                     | yearly, sooner for busy places                  |
 | `operatingStatus`       | Open, temporarily closed or closed                                       | source, then editor  | open data's operating status, official sites | monthly for picked places, each release for all |
 | `appleId`, `overtureId` | Mirrors of the active provider refs; after a provider exit, the last one | derived              | `placeProviderRefs`                          | with the ref                                    |
-| `addedAt`, `updatedAt`  | Created, and last changed by any writer                                  | derived              | the writer                                   | each write                                      |
+| `addedAt`, `updatedAt`  | Created, and the last change of a stored fact                            | derived              | the writer; `writePlace`                     | each change of a fact, never a hide or restore  |
+| `importRunId`           | The import run that created the row. Absent means unknown                | derived              | `insertVenue`, in the same write             | never                                           |
+| `hiddenBy`              | The visibility operation that hides the row now                          | derived              | `placeVisibility:advance`                    | set by a hide, cleared by its restore           |
 
 ### Other tables
 
@@ -2519,6 +2528,7 @@ the times, reads and writes measured on a real local backend, and newer projecti
   that differs, and the group waits for an editor. Import one provider per area until Phase 4 has a
   review screen.
 - No screen resolves a review. A new reference attached to the right venue settles it at the next import.
+- An import hides nothing by itself. See [Phase 3B.4A](#phase-3b4a-as-built) for the way back.
 - A record that left the source keeps its venue and its active reference.
 - A run that was cancelled does not count as having covered its area.
 - A record that moved out of the downloaded area is not in the file, so its review inside the area is
@@ -2528,7 +2538,7 @@ the times, reads and writes measured on a real local backend, and newer projecti
   only venues with the same name or id, and only the matched fields of the far ones.
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
-**Rollback.** Revert the code and keep the schema: `placeDetails` and `placeImportRuns`
+**Rollback of the code.** Revert it and keep the schema: `placeDetails` and `placeImportRuns`
 must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
@@ -2536,6 +2546,104 @@ does not clear expired values from `placeDetails`, so if a `placeDetails` value 
 **After Phase 3B.3.** The pilot used this code unchanged. Its report has the
 [decisions still open](../reports/lisbon-catalog-pilot.md#18-outstanding-provider-decisions), which include the
 contact fields, and the [conditions for a first production import](../reports/lisbon-catalog-pilot.md#19-production-rollout-recommendation).
+
+### Phase 3B.4A as built
+
+Phase 3B.4A lets an operator hide imported venues and bring them back. Everything is internal, nothing schedules
+it, and it deletes nothing. The commands are in [the runbook](#hide-and-restore-imported-venues).
+
+**Who created a venue.** `insertVenue` writes `importRunId` in the same insert as the venue. No other code writes
+it, so a repeat, a resumed run and a later release leave it alone, and two runs of one release stay apart. A
+provider reference or a release time cannot answer this: both move to the newest import that saw the venue. A row
+without `importRunId` was created before this phase or by `places:storeCatalog`. Its origin is unknown, nothing is
+guessed, and it cannot be hidden here.
+
+**What may be hidden.** Only an unmerged `catalog` venue with a known import run. Everything else is left alone, with
+one of these reasons, checked in this order:
+
+| Reason                 | The venue                                                                                                                   |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `missing`              | Does not exist, or the id is not a venue's                                                                                  |
+| `merged`               | Was merged into another                                                                                                     |
+| `live`                 | Is on Discover                                                                                                              |
+| `hidden_elsewhere`     | Is hidden, and not by an operation: a curated place taken down                                                              |
+| `hidden_by_operation`  | Is hidden by another operation                                                                                              |
+| `unknown_origin`       | Has no import run on record                                                                                                 |
+| `apple_backed`         | Holds an Apple id or an Apple reference, even a retired one                                                                 |
+| `editorial`            | Was picked, verified, given a source or matched by an editor, or has a locked or editor's fact                              |
+| `redirect_target`      | Stands for a venue that was merged into it                                                                                  |
+| `other_source`         | Has a fact from any source but its import's provider, a Google reference, or was confirmed by an import of another provider |
+| `changed_since_import` | Had a fact changed after it was created. **Only when hiding a whole import**                                                |
+| `unverifiable`         | Has more references or facts than one check reads, or a mark that does not fit its status                                   |
+
+- `changed_since_import` reads `updatedAt`, which `writePlace` now sets with every change of a fact. A later import
+  that only confirms a venue does not set it, so a monthly refresh does not protect a bad import. One that
+  corrects the venue does. An operator can still hide such a venue by its id, because that is a choice about one venue.
+- `other_source` and `editorial` hold for both ways of hiding.
+
+**What a hide and a restore write.** A hide sets `status: "hidden"` and `hiddenBy`. A restore sets
+`status: "catalog"` and clears `hiddenBy`. Nothing else on the venue changes, and no reference, fact, review, detail or save
+is touched. A restore changes a venue only while `hiddenBy` names the operation being restored, so it
+never brings back a merged venue, one hidden for another reason, or one that a later operation hid. It never publishes.
+What an editor or an import changed in between stays.
+
+**Three kinds of hidden row.** `mergedInto` set: merged. `hiddenBy` set: hidden by an operation, and still a catalog
+venue. Neither: a curated place taken off Discover. The code that took every hidden row for a curated one now
+asks: `places:curate` refuses a row with `hiddenBy`, and `reconcileVerifiedPair` sends a pair that includes one to
+review.
+
+**One operation** (`placeVisibilityOperations`, `placeVisibility.ts`). The states are in
+[State machines](state-machines.md).
+
+1. `preview` reads the target in indexed pages and writes nothing. It answers with counts, up to 100 protected venues
+   and a `confirmation`: a hash of the target, of every venue with its verdict and last change, and of the newest
+   operation on the deployment.
+2. `start` needs that confirmation and a reason, and stores the operation as `checking`. The same confirmation always
+   gives the same operation, so a lost answer never starts a second one.
+3. `advance` reads one page in one mutation. While `checking` it only repeats the preview. If the hash differs, the
+   operation ends as `stale` and no venue changed. If it agrees, the operation is `running`.
+4. While `running`, `advance` tests each venue again, changes it, records the outcome in `placeVisibilityChanges` and
+   moves the cursor, all in one mutation. A venue that became protected is skipped with its reason.
+
+- **Paging cannot skip.** An import's venues are read by `by_import_run_id` and a restore's by the recorded changes. Neither
+  key changes when a status does.
+- **One operation at a time** on a deployment, across all targets. A second `preview` or `start` is refused until the first
+  is finished or cancelled. Two operators driving one operation are safe: each call takes the next page.
+- **A rollback needs an import that is over,** `completed` or `cancelled`, because both are final. A `running`, `paused`, `failed` or
+  `finalizing` import is refused: it could go on and add venues behind the rollback. Cancel it, or finish it.
+  A single venue can be hidden while its import is open: the import finds it by its id and leaves it hidden.
+- **Cancel keeps what is done.** The venues already hidden stay hidden and can be restored through that operation.
+
+**Later imports.** A hidden venue still answers to its ids and is still a candidate for the matcher, so nothing is created
+twice. It gains references and no facts, and no import shows it again. After a restore its facts are as old as
+the hide, and the next import of the same or a newer release refreshes them.
+
+**Search and Discover.** `searchCatalog` reads `live` and `catalog` rows, and `inArea` reads `live` ones. So a hidden venue is in neither,
+and a restored one is back in search in the same write. `reindexPage` removes hidden rows from the map index and never adds a
+catalog one.
+
+**Audits.** `placeImports:audit` blocks on a missing import run and on a venue whose `hiddenBy` does not agree with its status and its last
+recorded change. `placeVisibility:audit` blocks on a second open operation, a broken target, wrong counts, and orphan or repeated
+changes. It reports `lostHides`, a hide undone outside an operation, to look at.
+
+**Cost.** Counted from the code and tested under Convex's transaction limits in `convex-test`, not measured on a real backend. A page is 100 venues: about 400
+index reads and 201 writes when it hides. An operation reads its target twice after the preview, so central Lisbon's 3,116
+venues are 32 pages of checking and 32 of hiding. One command line call drives 50 pages. The audits have the same ceiling as the
+import audit, one action of 10 minutes.
+
+**Limits to know.**
+
+- It undoes visibility only. A fact that an import changed on an older venue stays changed.
+- It cannot select by release. Look up the runs with `place-import.mjs status` and hide each one by its id.
+- `changed_since_import` cannot tell who changed the fact, only that it changed.
+- An operator who edits `status` in the dashboard goes around all of this. The audits find it.
+- The reason is stored as typed. Do not put a person's name or details in it.
+
+**Deploy and rollback.** Two tables, two optional fields and one index on `places`, which has four rows in production. Deploy
+before the first production import: a venue imported by older code has no owner. After a revert, keep both tables, both fields
+and the index declared once a row has them. Older code leaves hidden venues hidden, but does not set
+`updatedAt` and does not know `hiddenBy`. So restore or finish every operation first. If an import ran while the code was reverted,
+hide its venues by hand or not at all, because they have no owner either.
 
 ### Phase 3: ingestion, provider matching and enrichment
 
@@ -2579,11 +2687,12 @@ contact fields, and the [conditions for a first production import](../reports/li
   with no Apple id are reported apart, since no id-only rule can link them. The audit compares Apple
   data with open data, so it runs only after the Apple §2.3 answer; until then the measure is the
   manual sample this design already used (20 Lisbon places, 17 found in Overture).
-- **Rollback:** pause the crons; imported rows are `catalog` and show only in search, so hiding a bad
-  batch is a status change.
+- **Rollback:** pause the crons; imported rows are `catalog` and show only in search, and
+  [Phase 3B.4A](#phase-3b4a-as-built) hides the ones an import created.
 - **PR boundaries:** 3A. provenance and refresh; 3B.1. normalization, vocabulary and preview; 3B.2. the
-  matcher, city resolution, the importer and `placeDetails`; 3B.3. the Lisbon pilot; then
-  AI drafts; 3D. the Apple-point pass.
+  matcher, city resolution, the importer and `placeDetails`; 3B.3. the Lisbon pilot; 3B.4A. hiding and restoring
+  imported venues; 3B.4B. settling identity reviews and merging catalog venues; 3B.4C. a faster matcher; 3B.5. central
+  Lisbon in production, if approved; then AI drafts; 3D. the Apple-point pass.
 - **User-visible impact:** search finds more places.
 
 ### Phase 4: internal dashboard and editorial curation
@@ -2998,8 +3107,96 @@ deployment is refused.
 - A second import of the same provider is refused while one is open.
 
 **Undo.** There is no command that removes an import, because later edits, saves and imports may rest on
-its venues. Stop with `cancel`, and hide what should not show in search. The rows of one import are
-those whose reference has that release as `newestRelease`.
+its venues. Stop with `cancel`, then [hide what it created](#hide-and-restore-imported-venues). The venues of one import are
+those whose `importRunId` is that run.
+
+### Hide and restore imported venues
+
+Everything here is internal and run by an operator. It uses the deployment that `apps/backend` is configured for, and
+prints it as `target`. Production needs `--prod`, and `hide`, `restore`, `resume` and `cancel` there also need
+`--confirm-production`. The tool never adds either flag. [Phase 3B.4A](#phase-3b4a-as-built) explains the rules.
+
+**Hide a whole import.** Find the run, and check that it is `completed` or `cancelled`:
+
+```sh
+node tools/place-import.mjs status
+```
+
+```sh
+node tools/place-visibility.mjs preview hide run <import run id>
+```
+
+Read `venues`, `eligible` and `planned`, which counts each reason. `protected` lists the first 100 venues that stay. Then pass the
+printed `confirmation`:
+
+```sh
+node tools/place-visibility.mjs hide run <import run id> --confirm=<confirmation> --reason="Wrong area imported"
+```
+
+**Hide chosen venues,** from 1 to 100 ids at a time:
+
+```sh
+node tools/place-visibility.mjs preview hide venues <venue id> <venue id>
+```
+
+```sh
+node tools/place-visibility.mjs hide venues <venue id> <venue id> --confirm=<confirmation> --reason="Duplicate"
+```
+
+An id that does not exist gives no confirmation. Remove it and preview again.
+
+**Restore** what one operation hid, or only some of it by adding venue ids:
+
+```sh
+node tools/place-visibility.mjs preview restore <operation id>
+```
+
+```sh
+node tools/place-visibility.mjs restore <operation id> --confirm=<confirmation> --reason="Import was right"
+```
+
+**Look and recover:**
+
+| Command                   | What it does                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------- |
+| `status [operation id]`   | The last ten operations, or one: state, reason, counts, and how many of its venues were restored    |
+| `run <import run id>`     | The last ten operations that hid that import                                                        |
+| `restores <operation id>` | The last ten operations that restored that one                                                      |
+| `results <operation id>`  | Each venue and its outcome, 100 at a time. `--outcome=live` for one reason, `--cursor` for the next |
+| `venue <venue id>`        | Status, the import that created it, what hides it now, and its last 20 changes with their reasons   |
+| `resume <operation id>`   | Goes on after the tool or the network stopped                                                       |
+| `cancel <operation id>`   | Ends an open operation. What it already changed stays                                               |
+| `audit`                   | The visibility, import and reference audits                                                         |
+
+Exit codes: 0 done, 1 failed or nothing to confirm, 2 wrong usage, 3 stale, cancelled or still open.
+
+**When something stops.**
+
+- `status` says `checking` or `running` and `updatedAt` is old: the operation was interrupted. `resume` it, or `cancel` it. Nothing else can start
+  until one of these is done. `cancel` during `checking` changed no venue.
+- The state is `stale`: something changed after the preview, and no venue was touched. Preview again and read what differs.
+- `eligible` is higher than `changed` after `completed`: venues became protected while it ran. `results` names them.
+- A wrong hide: restore that operation.
+
+After every hide or restore, run `audit`, and search the app for one venue that should be gone and one that should not.
+
+### Check hide and restore on a local backend
+
+`tools/verify-place-visibility.mjs` runs the workflow on synthetic venues against a real, empty, local Convex backend: 231 imported
+venues, four live ones and one save. It refuses any deployment that is not local before it writes anything. Set up a new checkout and backend as in
+[Check an import on a local backend](#check-an-import-on-a-local-backend), up to and including `export CONVEX_AGENT_MODE=anonymous` in the
+second terminal. A backend that already ran the import check is not empty, so do not reuse it. Clear any deploy key first:
+
+```sh
+unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY
+```
+
+```sh
+node ../../tools/verify-place-visibility.mjs
+```
+
+Expected: fifteen numbered lines, then `The place visibility workflow passed`, and exit code 0. It failed if it prints `FAILED:` or
+stops before line 15. CI runs the same steps on `convex-test`, which has no concurrent transactions and no real search index.
 
 ### Check an import on a local backend
 

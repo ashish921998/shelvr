@@ -5,12 +5,18 @@ import { DETAIL_FIELD_KEYS } from "./fieldProvenance";
 import { OPEN_STATES } from "./importRun";
 import { validCoverage } from "./openDataset";
 
+const MAX_CHANGES = 200;
+
 const VENUE_COUNTERS = {
   catalogVenues: "info",
   liveVenues: "info",
   hiddenVenues: "info",
   catalogVenuesWithoutRef: "investigate",
   catalogVenuesPicked: "investigate",
+  catalogVenuesWithoutRun: "info",
+  venuesHiddenByOperation: "info",
+  missingImportRuns: "blocks",
+  brokenHides: "blocks",
 } as const satisfies Record<string, Severity>;
 
 const FACT_COUNTERS = {
@@ -48,13 +54,37 @@ const STATUS_COUNTER = {
   hidden: "hiddenVenues",
 } as const;
 
+async function hideIsRecorded(
+  ctx: QueryCtx,
+  { _id: placeId, status, mergedInto, hiddenBy }: Doc<"places">,
+): Promise<boolean> {
+  if (hiddenBy === undefined || status !== "hidden" || mergedInto !== undefined)
+    return false;
+  const last = await ctx.db
+    .query("placeVisibilityChanges")
+    .withIndex("by_place_id", (q) => q.eq("placeId", placeId))
+    .order("desc")
+    .take(MAX_CHANGES);
+  const change = last.find(
+    ({ outcome }) => outcome === "hidden" || outcome === "restored",
+  );
+  return change?.outcome === "hidden" && change.operationId === hiddenBy;
+}
+
 export async function auditVenue(
   ctx: QueryCtx,
   row: Doc<"places">,
   counts: CountsOf<typeof VENUE_COUNTERS>,
 ): Promise<void> {
   counts[STATUS_COUNTER[row.status]]++;
-  if (row.status !== "catalog") return;
+  if (row.importRunId !== undefined) {
+    if ((await ctx.db.get(row.importRunId)) === null)
+      counts.missingImportRuns++;
+  } else if (row.status === "catalog") counts.catalogVenuesWithoutRun++;
+  if (row.hiddenBy !== undefined) {
+    counts.venuesHiddenByOperation++;
+    if (!(await hideIsRecorded(ctx, row))) counts.brokenHides++;
+  } else if (row.status !== "catalog") return;
   if (row.pickedAt !== undefined) counts.catalogVenuesPicked++;
   const ref = await ctx.db
     .query("placeProviderRefs")

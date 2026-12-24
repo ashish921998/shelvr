@@ -1,14 +1,17 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { makeFunctionReference } from "convex/server";
 import type { TableNames } from "./_generated/dataModel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { seedLisbon } from "./placeImportPreview.test.helpers";
-import { AREA, RELEASES, reviews } from "./placeImports.test.helpers";
+import {
+  AREA,
+  type Call,
+  callOn,
+  RELEASES,
+  reviews,
+} from "./placeImports.test.helpers";
 import { newConvexTest, type TestBackend } from "./test.setup";
-
-type Call = (name: string, args: unknown) => Promise<unknown>;
 
 type Verify = (options: {
   call: Call;
@@ -47,28 +50,6 @@ type Tool = {
 
 const toolAt = (name: string) =>
   new URL(`../../../tools/${name}`, import.meta.url).href;
-const KINDS: Record<string, "query" | "action"> = {
-  "placeImportPreview:previewBatch": "query",
-  "placeImports:audit": "action",
-  "placeRefs:audit": "action",
-};
-
-const callOn =
-  (t: TestBackend): Call =>
-  async (name, args) => {
-    const input = (
-      typeof args === "string" ? JSON.parse(args) : args
-    ) as Record<string, unknown>;
-    switch (KINDS[name]) {
-      case "query":
-        return await t.query(makeFunctionReference<"query">(name), input);
-      case "action":
-        return await t.action(makeFunctionReference<"action">(name), input);
-      default:
-        return await t.mutation(makeFunctionReference<"mutation">(name), input);
-    }
-  };
-
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
 });

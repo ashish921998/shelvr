@@ -49,7 +49,7 @@ const CATALOG_TABLES = [
 
 const round = (degrees) => Number(degrees.toFixed(6));
 
-const city = (name, shift, wikidataId, other = {}) => ({
+export const city = (name, shift, wikidataId, other = {}) => ({
   name,
   countryCode: "PT",
   lat: SOUTH + 0.05,
@@ -60,7 +60,7 @@ const city = (name, shift, wikidataId, other = {}) => ({
   ...other,
 });
 
-function feature(area, index, properties = {}) {
+export function feature(area, index, properties = {}) {
   const id = `${area.name}-${index}`;
   return {
     type: "Feature",
@@ -140,7 +140,7 @@ const foursquareCafe = {
   ],
 };
 
-async function dataset(
+export async function dataset(
   directory,
   name,
   release,
@@ -182,7 +182,10 @@ function settled(
           .filter(({ placeId }) => placeId === place._id)
           .map((row) => strip(row, "_id", "_creationTime", "placeId", ...keys));
       return {
-        ...strip(place, "_id", "_creationTime", "addedAt", "updatedAt"),
+        ...strip(
+          place,
+          ...["_id", "_creationTime", "addedAt", "updatedAt", "importRunId"],
+        ),
         overtureId: local(place.overtureId),
         cityId: place.cityId === undefined ? "none" : "resolved",
         lng: round(place.lng - area.shift),
@@ -448,7 +451,7 @@ export function localCall(name, args) {
   }
 }
 
-function requireLocal() {
+export function requireLocal() {
   const env = configuredEnv();
   const local = /^(local|anonymous):/.test(env.CONVEX_DEPLOYMENT ?? "");
   if (!local || deployKeyOf(env) || env.CONVEX_SELF_HOSTED_URL)
@@ -457,7 +460,7 @@ function requireLocal() {
     );
 }
 
-function convexRows(table) {
+export function convexRows(table) {
   const output = execFileSync(
     "pnpm",
     [
