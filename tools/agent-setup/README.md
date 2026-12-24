@@ -28,7 +28,7 @@ the whole agent setup. Use it before changing AGENTS.md, a skill, a hook or user
 `--live` runs on your own login and your real `~/.claude`, plus the setup's `user-changes/`. Edits under `user/` do not count
 there. To test those, leave `--live` out and sign each setup in once, with the command the runner prints. Nobody has run that
 path signed in yet. The runner refuses to start on any login that is not a Claude plan, because Claude Code can fall back to paid
-API credit without saying so. A live trial also reads and writes your real `~/.claude`; the runner removes what it left there.
+API credit without saying so. A live trial also reads and writes your real `~/.claude`; the runner removes the trial's session files, but a plugin may leave small files of its own behind.
 
 At most four trials run at once, across all runs. `AGENT_SETUP_SLOTS` raises that: six was fine on this 16 GB Mac, and
 nine was not. Transcripts and `rows.jsonl` land in `results/`. Each row names the version of the setup and of the case it

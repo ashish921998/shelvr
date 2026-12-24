@@ -81,8 +81,8 @@ for marketing: no accounts, only public share pages and free tools.
 ## Pull requests
 
 - Without asking: commit on your own branch, push, open a ready pull request, fix valid findings.
-  Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about
-  anything that costs money or touches production.
+  Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
+  choice that changes what people see, costs money or touches production.
 - Several bots review each commit, and every push restarts them all. When one comments, wait for the
   others first: `gh pr checks <number>`, in the background, 15 minutes at most, and not for Swift or
   Vercel. Then answer all of them with one push.
