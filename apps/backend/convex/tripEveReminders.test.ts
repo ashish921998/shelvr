@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { moveTripEves } from "./model/tripEve";
-import { newConvexTest, signedInUser } from "./test.setup";
+import {
+  newConvexTest,
+  rotateTokenDuringApnsRefusal,
+  signedInUser,
+} from "./test.setup";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -404,6 +408,16 @@ describe("delivering the trip eve push", () => {
         channelId: "save-reminders",
       },
     ]);
+  });
+
+  it("keeps a phone whose native token changed while the push was refused", async () => {
+    const { t, reminder } = await queued();
+    const enabled = await rotateTokenDuringApnsRefusal(t);
+    await send(t, reminder._id);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      "https://api.push.apple.com/3/device/old-native-token",
+    ]);
+    expect(await enabled()).toBe(true);
   });
 
   it("names the device's registration in the trip eve push", async () => {
