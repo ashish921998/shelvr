@@ -30,6 +30,7 @@ const article = {
 const recipe = {
   type: "link" as const,
   title: "The best lasagna recipe you will ever make",
+  content: "Layer the pasta, then bake.",
   recipe: { name: "Lasagna", ingredients: ["pasta"], steps: ["bake"] },
 };
 
@@ -178,7 +179,7 @@ describe("choosing a save reminder", () => {
     expect(await reminders()).toEqual([]);
   });
 
-  it("never offers an old recipe, whoever's turn it is", async () => {
+  it("offers a page with an old recipe as an article, never as something to cook", async () => {
     const { prepare, due, reminders } = await setup({
       saves: [
         [2, article],
@@ -189,7 +190,7 @@ describe("choosing a save reminder", () => {
     await due(NOW + DAY);
     await prepare(NOW + DAY);
     const sent = await reminders();
-    expect(sent.map((reminder) => reminder.kind)).toEqual(["read"]);
+    expect(sent.map((reminder) => reminder.kind)).toEqual(["read", "read"]);
   });
 
   it("asks about a saved place before an unread article", async () => {

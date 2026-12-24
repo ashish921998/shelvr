@@ -19,7 +19,6 @@ import { buildSearchText } from "./searchText";
 const readingValidator = v.object({
   title: v.optional(v.string()),
   description: v.optional(v.string()),
-  // A run started by the previous deploy still sends a recipe; it is accepted and ignored.
   recipe: v.optional(recipeValidator),
   content: v.optional(v.string()),
   siteName: v.optional(v.string()),
