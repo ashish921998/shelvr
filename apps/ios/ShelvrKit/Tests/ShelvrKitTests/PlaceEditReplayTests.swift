@@ -101,3 +101,8 @@ private func alreadyHeld(_ edited: [EditablePlace], in latest: [EditablePlace]) 
   let pinned = place("Taco Bar", lat: 33, appleId: "taco")
   #expect(replay([taco, park], onto: [pinned, bakery], from: [taco, bakery]) == [pinned, park])
 }
+
+@Test func anAdditionFollowsTheExactRowWhenOnePlaceIsListedUnderTwoCities() {
+  let dallas = place("Park", city: "Dallas", lat: 32, appleId: "park"), zoo = place("Zoo", lat: 34, appleId: "zoo")
+  #expect(replay([park, bakery, dallas, zoo], onto: [park, bakery, dallas, cafe], from: [park, bakery, dallas]) == [park, bakery, dallas, zoo, cafe])
+}

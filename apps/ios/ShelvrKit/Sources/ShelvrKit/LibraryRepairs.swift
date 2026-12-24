@@ -54,7 +54,9 @@ public struct PlaceEdits: Sendable {
     }
     for place in places {
       let isKept = kept.contains(place)
-      if let index = next.places.firstIndex(where: { $0 == place || isKept && $0.isLaterReading(of: place) }) {
+      let index = next.places.firstIndex(of: place)
+        ?? (isKept ? next.places.firstIndex { $0.isLaterReading(of: place) } : nil)
+      if let index {
         position = index + 1
       } else if !isKept {
         next.places.insert(place, at: position)
