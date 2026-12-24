@@ -95,6 +95,8 @@ On a physical iPhone and an Android device with Google Play services:
    which the Kotlin app's switch sets.
 2. Send a test notification to that test device through Expo, check its receipt,
    and verify receipt in foreground, background, and with the app closed.
+   For the iPhone, put `url` and the device row's `registrationId` in `data`:
+   without the id, the open app shows nothing.
 3. Tap a notification and confirm it opens the right screen: a weekly digest on
    Android, and on the iPhone, which gets no digests, a save reminder or
    plan-vote push (each needs `SAVE_REMINDERS_ENABLED` or
