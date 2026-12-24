@@ -102,7 +102,8 @@ truth for what each phase does; this page records only where each one stands.
   definition. The deploy reports that as `enabled_indexes`, which is the existing backfilled index
   becoming readable, not a new index. Functions in that deploy are registered only after the
   indexes in it are ready. Production's backfill is already `done`, so this deploy does not wait
-  on a rebuild. `search_folded_name` stays in the schema as the rollback reader.
+  on a rebuild. `search_folded_name` stays in the schema as the rollback reader, until
+  Phase 3B.4A uses it for `live` rows.
 
 ### Readiness checked before this change
 
@@ -140,8 +141,11 @@ That is no longer safe. Convex does not refresh a cached query that searches one
 different filters, so a restored or added venue can stay missing from an identical earlier search.
 Now `searchCatalog` reads `live` rows by `search_folded_name` and `catalog` rows by
 `search_folded_name_by_city`. A reader that replaces it must search each index once per query, which
-`placeIndexCutover.test.ts` checks. Leave the six indexes enabled and do not delete them or the rows
-they cover. Putting `staged: true` back is not a rollback: it would make the index unreadable.
+`placeIndexCutover.test.ts` checks. If `search_folded_name_by_city` fails, search `search_folded_name`
+once without the `status` filter, with twice the limit, and pick the `live` and `catalog` rows in code.
+That needs no index backfill, but it has not been tried, and hidden rows then share the limit.
+Leave the six indexes enabled and do not delete them or the rows they cover. Putting `staged: true`
+back is not a rollback: it would make the index unreadable.
 
 ### Verified after the deploy
 
@@ -399,6 +403,7 @@ pilot added nothing to production**, which already had four live Lisbon venues.
 ### Phase 3B.4A
 
 Safe catalog rollback and venue visibility controls. Merged in #1288 on 24 December 2026, after the check on a real local backend passed.
+Confirm its production deploy before any import.
 
 - **Why.** The pilot found that an imported venue shows in search at once and that nothing could hide it.
 - **Built.** See "Phase 3B.4A as built" in the design. `places.importRunId`, `places.hiddenBy`, the index
@@ -415,7 +420,8 @@ Safe catalog rollback and venue visibility controls. Merged in #1288 on 24 Decem
   Discover" in the design.
 - **Not verified.** Speed at the size of central Lisbon. Nothing ran on the shared development deployment or on production.
 - **Deploy.** Before any production import, because a venue imported by older code has no owner on record and cannot be rolled back.
-- **Rollback.** Finish, cancel or restore every operation, revert the code, and keep the fields, the index and the tables declared.
+- **Rollback.** Finish, cancel or restore every operation, revert the code, and keep the fields, the index and the tables declared. Keep
+  `model/catalogSearch.ts`, its call in `searchCatalog` and its test too, or the stale search results come back.
 
 ### Phases 3B.4B, 3B.4C and 3B.5, proposed
 

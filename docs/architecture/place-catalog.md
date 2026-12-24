@@ -2218,8 +2218,8 @@ XL more than a month or several PRs that each need a store build.
   is `done`, and moves `searchCatalog`'s folded read from `search_folded_name` to
   `search_folded_name_by_city`. The public search does not gain a `cityId` argument, does not
   require `cityId` on a row, and keeps `search_name` for rows with no `searchName`. Hidden and
-  merged-away rows stay excluded. `search_folded_name` stays in the schema so the reader can move
-  back without deleting data. No new public function, no client change, and no production write in
+  merged-away rows stay excluded. `search_folded_name` stays in the schema so the reader could move
+  back without deleting data; since Phase 3B.4A it serves the `live` rows. No new public function, no client change, and no production write in
   the pull request. The indexes are not active on production until that pull request deploys; the
   readiness evidence and the post-deploy checks are in the execution tracker.
 - **User-visible impact:** none.
@@ -2658,7 +2658,8 @@ import audit, one action of 10 minutes.
 before the first production import: a venue imported by older code has no owner. After a revert, keep the tables, both fields
 and the index declared once a row has them. Older code leaves hidden venues hidden, but does not set
 `updatedAt` and does not know `hiddenBy`. So restore or finish every operation first. If an import ran while the code was reverted,
-hide its venues by hand or not at all, because they have no owner either.
+hide its venues by hand or not at all, because they have no owner either. Keep `model/catalogSearch.ts` and its call in
+`searchCatalog` in a revert, or the stale search results come back.
 
 ### Phase 3: ingestion, provider matching and enrichment
 
