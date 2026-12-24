@@ -12,6 +12,7 @@
       "ignoreDependencies": ["tailwindcss"]
     },
     ".": {
+      "husky": true,
       "entry": [
         "tools/git-trailer.test.mjs",
         "tools/main-module.test.mjs",

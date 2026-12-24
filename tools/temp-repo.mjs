@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -23,6 +23,8 @@ export function createRepo(prefix) {
   const remove = () => rmSync(dir, { recursive: true, force: true });
   const git = (...args) =>
     execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" });
+  const attempt = (...args) =>
+    spawnSync("git", ["-C", dir, ...args], { encoding: "utf8" });
   try {
     git("init", "--quiet", "--initial-branch=main");
     git("config", "user.email", "test@example.com");
@@ -45,6 +47,7 @@ export function createRepo(prefix) {
   return {
     dir,
     git,
+    attempt,
     commit,
     remove,
   };
