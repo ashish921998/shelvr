@@ -201,38 +201,6 @@ describe("listItemsPage", () => {
     expect(full?.products).toHaveLength(1);
   });
 
-  it("flags a card whose save has a recipe, without shipping the recipe", async () => {
-    const { t, userId } = await as();
-    const [plainId] = await seedFeed(t, userId, 1);
-    const recipeId = await t.run(async (ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "ready",
-        title: "Mushroom rice reel",
-        url: "https://www.instagram.com/reel/abc/",
-        recipe: {
-          name: "Mushroom rice",
-          ingredients: ["rice"],
-          steps: ["cook"],
-        },
-        tags: [],
-        searchText: "mushroom rice",
-      }),
-    );
-
-    const { page } = await t.query(api.items.listItemsPage, {
-      paginationOpts: { numItems: 10, cursor: null },
-    });
-    const recipeRow = page.find((row) => row._id === recipeId);
-    const plainRow = page.find((row) => row._id === plainId);
-    expect(recipeRow?.hasRecipe).toBe(true);
-    expect(recipeRow).not.toHaveProperty("recipe");
-    expect(plainRow).not.toHaveProperty("hasRecipe");
-    const full = await t.query(api.items.getItem, { id: recipeId });
-    expect(full?.recipe?.ingredients).toEqual(["rice"]);
-  });
-
   it("only returns the caller's items", async () => {
     const backend = newConvexTest();
     const { t: ta, userId: aId } = await signedInUser(backend);
@@ -2585,61 +2553,6 @@ describe("stale processing runs", () => {
         classification: { title: "x", description: "y", tags: [] },
       }),
     ).resolves.toBe("missing");
-  });
-
-  it("finalizeItem settles a run from the previous deploy and ignores its recipe", async () => {
-    const { t, userId } = await as();
-    const itemId = await processingLink(t, userId, FRESH_AGE);
-    const runId = (await t.run((ctx) => ctx.db.get(itemId)))!.processingRunId;
-    const recipe = {
-      name: "Pancakes",
-      servings: "4 servings",
-      ingredients: ["2 cups flour", "2 eggs"],
-      steps: ["Whisk.", "Fry."],
-    };
-    await t.mutation(internal.items.finalizeItem, {
-      itemId,
-      runId,
-      reading: { recipe },
-      classification: {
-        title: "Pancakes",
-        description: "Fluffy breakfast pancakes",
-        tags: ["breakfast"],
-        recipe,
-      },
-    });
-    const item = await t.run((ctx) => ctx.db.get(itemId));
-    expect(item).toMatchObject({ status: "ready", title: "Pancakes" });
-    expect(item).not.toHaveProperty("recipe");
-  });
-
-  it("keeps the recipe off the feed card", async () => {
-    const { t, userId } = await as();
-    const itemId = await processingLink(t, userId, FRESH_AGE);
-    const runId = (await t.run((ctx) => ctx.db.get(itemId)))!.processingRunId;
-    await t.mutation(internal.items.finalizeItem, {
-      itemId,
-      runId,
-      reading: {
-        recipe: {
-          name: "Pancakes",
-          servings: "4 servings",
-          ingredients: ["2 cups flour", "2 eggs"],
-          steps: ["Whisk.", "Fry."],
-        },
-      },
-      classification: {
-        title: "Pancakes",
-        description: "Fluffy breakfast pancakes",
-        tags: ["breakfast"],
-      },
-    });
-
-    const feed = await t.query(api.items.listItemsPage, {
-      paginationOpts: { numItems: 10, cursor: null },
-    });
-    expect(feed.page.map((item) => item._id)).toContain(itemId);
-    expect(feed.page[0]).not.toHaveProperty("recipe");
   });
 
   it("reprocessItem accepts a stale processing item and refuses a fresh one", async () => {

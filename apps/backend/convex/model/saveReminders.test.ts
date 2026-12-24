@@ -185,12 +185,6 @@ describe("which saves get a reminder", () => {
     expect(articleTitle(article({ title: " Bread " }))).toBe("Bread");
     expect(articleTitle(article({ title: "  " }))).toBeUndefined();
   });
-
-  it("treats a save with an old recipe like any other article", () => {
-    const recipe = { ingredients: ["pasta"], steps: ["bake"] };
-    expect(isUnreadArticle(article({ recipe }))).toBe(true);
-    expect(isUnreadArticle(item({ type: "image", recipe }))).toBe(false);
-  });
 });
 
 describe("candidate order", () => {

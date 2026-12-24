@@ -29,7 +29,6 @@ const GOOD_SAVE = {
   author: "Sam",
   heroImageUrl: "https://www.example.com/hero.jpg",
   aspectRatio: 0.75,
-  recipe: { name: "Salsa", ingredients: ["tomato"], steps: ["Blend."] },
   cities: ["Austin"],
   places: ["Luna Tacos"],
 };
@@ -83,7 +82,10 @@ function modelNames(title: string) {
 
 async function retried(
   url = PAGE,
-  save: Partial<typeof GOOD_SAVE> & { stepFailed?: boolean } = GOOD_SAVE,
+  save: Partial<typeof GOOD_SAVE> & {
+    stepFailed?: boolean;
+    placesHeard?: boolean;
+  } = GOOD_SAVE,
 ) {
   const { t, userId } = await signedInUser(newConvexTest(), { pro: true });
   const itemId: Id<"items"> = await t.run((ctx) =>
@@ -156,7 +158,8 @@ it("keeps a good save when the model fails on Retry", async () => {
 
 it("keeps a caption-less save when a Retry finds no caption either", async () => {
   servesTikTokWithoutCaption();
-  const { content: _content, ...noCaption } = GOOD_SAVE;
+  const { content: _content, ...rest } = GOOD_SAVE;
+  const noCaption = { ...rest, placesHeard: true };
 
   const item = await retried(TIKTOK, noCaption);
 
@@ -285,14 +288,13 @@ it("keeps the words and the Retry when a blocked save reads an empty shell", asy
   });
 });
 
-it("keeps an old recipe and the hero when Retry reads a body without them", async () => {
+it("keeps the hero when Retry reads a body without one", async () => {
   servesArticle();
   modelNames("Fresh tacos guide");
 
   const item = await retried();
 
   expect(item?.content).toContain("breakfast tacos");
-  expect(item?.recipe).toEqual(GOOD_SAVE.recipe);
   expect(item?.heroImageUrl).toBe(GOOD_SAVE.heroImageUrl);
   expect(item?.aspectRatio).toBe(GOOD_SAVE.aspectRatio);
 });

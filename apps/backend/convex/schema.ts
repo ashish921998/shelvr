@@ -16,7 +16,6 @@ import {
   placeCuisinesValidator,
   placeLocationsValidator,
   postMediaValidator,
-  recipeValidator,
 } from "./model/itemFields";
 import {
   matchReviewReasonValidator,
@@ -402,7 +401,6 @@ export default defineSchema({
     isSticker: v.optional(v.boolean()),
     tags: v.array(v.string()),
     content: v.optional(v.string()),
-    recipe: v.optional(recipeValidator),
     siteName: v.optional(v.string()),
     author: v.optional(v.string()),
     heroImageUrl: v.optional(v.string()),
