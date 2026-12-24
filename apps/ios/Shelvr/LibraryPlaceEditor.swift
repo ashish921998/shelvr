@@ -137,11 +137,10 @@ struct LibraryPlaceEditor: View {
       message = copy("errors.retrySoon")
       return
     }
-    let merged = latest.replaying(places, madeTo: original.places)
-    guard merged != latest.places else { return dismiss() }
+    guard !latest.alreadyHolds(places, madeTo: original.places) else { return dismiss() }
     clearSearch()
+    places = latest.replaying(places, madeTo: original.places)
     self.original = latest
-    places = merged
     message = copy("placeCorrection.changed")
   }
 }

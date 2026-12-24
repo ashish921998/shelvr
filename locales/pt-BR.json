@@ -1333,7 +1333,7 @@
   "placeCorrection.search": "Buscar lugares",
   "placeCorrection.save": "Salvar lugares",
   "placeCorrection.retry": "Reabra este item para carregar os lugares atuais e tente novamente.",
-  "placeCorrection.changed": "Os lugares deste item mudaram enquanto você editava. Suas alterações continuam aqui. Confira a lista e salve novamente.",
+  "placeCorrection.changed": "Os lugares deste item mudaram enquanto você editava. Confira se suas alterações continuam na lista e salve novamente.",
   "placeCorrection.wait": "Aguarde o processamento deste item terminar.",
   "sharedLists.title": "Listas compartilhadas",
   "sharedLists.dateSurpriseHint": "Vamos escolher um que dê certo com esta lista",

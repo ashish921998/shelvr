@@ -1302,7 +1302,7 @@
     <string name="placeCorrection_search" formatted="false">Search places</string>
     <string name="placeCorrection_save" formatted="false">Save places</string>
     <string name="placeCorrection_retry" formatted="false">Reopen this save to load the latest places, then try again.</string>
-    <string name="placeCorrection_changed" formatted="false">The places in this save changed while you were editing. Your edits are still here. Check the list, then save again.</string>
+    <string name="placeCorrection_changed" formatted="false">The places in this save changed while you were editing. Check that the list still shows your edits, then save again.</string>
     <string name="placeCorrection_wait" formatted="false">Wait for this save to finish processing.</string>
     <string name="sharedLists_title" formatted="false">Shared lists</string>
     <string name="sharedLists_dateSurpriseHint" formatted="false">We\'ll pick one this list can make</string>

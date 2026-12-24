@@ -38,6 +38,10 @@ public struct SavePlaces: Decodable, Sendable {
     }
     return merged
   }
+
+  public func alreadyHolds(_ edited: [EditablePlace], madeTo original: [EditablePlace]) -> Bool {
+    replaying(edited, madeTo: original) == places && places.allSatisfy { original.contains($0) || edited.contains($0) }
+  }
 }
 
 public struct PlaceMatches: Decodable, Sendable {

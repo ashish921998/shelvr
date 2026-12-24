@@ -38,7 +38,23 @@ private func replay(_ edited: [EditablePlace], onto latest: [EditablePlace], fro
   #expect(replay([park, cafe, bakery], onto: [taco, cafe]) == [cafe, park])
 }
 
-@Test func editsTheServerAlreadyHoldsChangeNothing() {
-  let latest = [cafe, park, place("Bakery")]
-  #expect(replay([park, cafe, place("Bakery")], onto: latest, from: [taco, cafe, place("Bakery")]) == latest)
+private func alreadyHeld(_ edited: [EditablePlace], in latest: [EditablePlace]) -> Bool {
+  SavePlaces(version: "2", ready: true, places: latest).alreadyHolds(edited, madeTo: opened)
+}
+
+@Test func editsWhoseReplyWasLostAreAlreadyHeld() {
+  let edited = [taco, park, bakery]
+  let stored = [park, bakery, taco]
+  #expect(alreadyHeld(edited, in: stored))
+  #expect(replay(edited, onto: stored) == stored)
+}
+
+@Test(arguments: [
+  place("Cafe", lat: 40, appleId: "other branch"), place("Cafe Downtown", lat: 30), place("Cafe", city: "Dallas"),
+]) func aRemovalIsNotHeldWhileThePlaceStandsInAnotherForm(changed: EditablePlace) {
+  #expect(!alreadyHeld([taco, bakery], in: [taco, changed, bakery]))
+}
+
+@Test func anUnsavedEditIsNotAlreadyHeld() {
+  #expect(!alreadyHeld([taco, bakery], in: [taco, cafe, bakery, park]))
 }
