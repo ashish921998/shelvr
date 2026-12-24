@@ -330,3 +330,14 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   let processing = try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":1,"status":"processing","cities":["Miami"]}"#.utf8))
   #expect(SaveSpotReveal.reveal(save: processing, loaded: true, waited: 26, readyFor: 0, names: .failed([]), latched: nil) == .map)
 }
+
+@Test func landingOnASaveByItselfIsNotAnOpenButAReminderTapIs() throws {
+  func source(_ link: AppLink) -> String? { link.query.first { $0.name == "from" }?.value }
+  let landing = SaveSpotReveal.landing(on: "save-1")
+  let reminder = try #require(AppLink("/item/save-1"))
+  #expect(landing.path == reminder.path && landing != reminder)
+  #expect(!SaveSpotReveal.openedByPerson(from: source(landing)))
+  #expect(SaveSpotReveal.openedByPerson(from: source(reminder)))
+  #expect(SaveSpotReveal.openedByPerson(from: "home"))
+  #expect(ItemAnalytics.source(source(landing)) == ItemAnalytics.source(source(reminder)))
+}

@@ -113,6 +113,10 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return (open, (queue + earlier).filter { seen.insert($0.path).inserted })
   }
 
+  public static func landing(on id: String) -> AppLink { .item(id, from: "reveal") }
+
+  public static func openedByPerson(from source: String?) -> Bool { source != "reveal" }
+
   public static func fromShare(_ link: AppLink) -> Bool {
     link.path.count == 2 && link.path.first == "spots" && link.query.contains { $0.name == "source" && $0.value == "share" }
   }

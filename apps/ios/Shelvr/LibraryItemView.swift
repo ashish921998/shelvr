@@ -24,6 +24,7 @@ struct LibraryItemView: View {
   @State private var openPlace: MapPlace?
 
   private var openable: Bool { save?.status == "ready" && phase == .active }
+  private var opened: Bool { openable && SaveSpotReveal.openedByPerson(from: from) }
 
   private var back: some View {
     Button { dismiss() } label: { CoverButton(symbol: "chevron.left").frame(minWidth: 44, minHeight: 44) }
@@ -53,8 +54,8 @@ struct LibraryItemView: View {
     .onAppear(perform: recordOpen)
     .onDisappear { recorded = false }
     .onChange(of: openable) { recordOpen() }
-    .task(id: openable ? id : nil) {
-      guard openable else { return }
+    .task(id: opened ? id : nil) {
+      guard opened else { return }
       try? await backend.markSaveOpened(id)
     }
     .task(id: "\(id)-\(attempt)") {

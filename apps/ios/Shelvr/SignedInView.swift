@@ -230,7 +230,7 @@ struct SignedInView: View {
             switch reason {
             case "timeout", "read_failed": path = []; savedLink = .item(link.path[1])
             case "missing": path = []
-            default: path = [.item(link.path[1])]
+            default: path = [SaveSpotReveal.landing(on: link.path[1])]
             }
           }.id(link)
         case "city" where link.path.count == 2: CityPageView(city: link.path[1]) { setPath(path + [$0]) }.id(link.path[1])
