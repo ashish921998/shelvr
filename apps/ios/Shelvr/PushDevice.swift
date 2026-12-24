@@ -81,8 +81,7 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
     async -> UNNotificationPresentationOptions {
     if Self.isLocalTrial(notification.request) { return [.banner, .list] }
     let registration = PushNotificationOpen.registrationID(in: notification.request.content.userInfo)
-    guard await MainActor.run(body: { delivery.permitsPresentation }) else { return [] }
-    guard let registration else { return [.banner, .list] }
+    guard let registration, await MainActor.run(body: { delivery.permitsPresentation }) else { return [] }
     return await Self.isOurs(registration) ? [.banner, .list] : []
   }
 
