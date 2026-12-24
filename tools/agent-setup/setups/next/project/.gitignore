@@ -1,0 +1,108 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+node_modules
+.github/runtime/
+.secure-review-tooling/
+.pnp
+.pnp.js
+
+# pnpm content-addressable store — this repo was set up with a local store
+# (./.pnpm-store/v10) instead of the global one (~/Library/pnpm/store). It's
+# 2GB+ and required for node_modules symlinks to resolve, so leave it in place;
+# just keep it out of git.
+.pnpm-store
+
+# testing
+coverage
+
+# next.js
+.next/
+.swc/
+out/
+build
+
+# misc
+.DS_Store
+*.pem
+dist
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# local env files
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env
+
+# turbo
+.turbo
+
+# typescript
+*.tsbuildinfo
+.gstack/
+
+# Local AI-agent skills, configuration, and generated lockfiles
+.agents/*
+!.agents/setup
+!.agents/resume
+!.agents/skills
+.agents/skills/*
+!.agents/skills/verify-shelvr
+!.agents/skills/account-deletion
+!.agents/skills/image-import-storage
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
+/.claude/hooks/*
+!/.claude/hooks/stop-checks.sh
+!/.claude/hooks/session-files.mjs
+!/.claude/hooks/one-simulator.sh
+*/**/.claude/
+.codex/
+.cursor/
+.gemini/
+.kiro/
+.opencode/
+/NOTES.md
+.vscode/
+.zed/
+skills-lock.json
+opencode.json
+
+# Argent tool cache (screen recordings, etc.).
+.argent/
+.vercel
+
+# Amp orb portal metadata
+.amp/portals/
+
+# Local build artifacts and stray root-level prebuild output — do not commit
+tmp/
+*.ipa
+/ios/
+/app.json
+
+# App Store Connect CLI output; the analytics docs summarize what matters
+.asc/
+
+# Store media and marketing assets live in the shelvr-notes repo
+assets/marketing/
+assets/product-hunt/
+
+# Design handoffs and scraped research are reference material for shelvr-notes,
+# not product code. Keep local copies out of commits.
+design_handoff_*/
+.firecrawl/
+
+# App Store listing working copy for the asc CLI. App Store Connect is the
+# source of truth; listing history belongs in shelvr-notes.
+metadata/
+
+# A checkout from before the Expo app was retired may still hold its keys and
+# prebuild output here.
+/apps/native/

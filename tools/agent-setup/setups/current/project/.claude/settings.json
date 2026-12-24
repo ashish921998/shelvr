@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "ask": ["Edit(/apps/ios/ShelvrUITests/**)"]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop-checks.sh\"",
+            "timeout": 430
+          }
+        ]
+      }
+    ]
+  }
+}

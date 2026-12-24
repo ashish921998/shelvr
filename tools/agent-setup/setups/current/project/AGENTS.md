@@ -1,0 +1,84 @@
+# Working on Shelvr
+
+This file holds only what the code cannot tell you and what rarely changes: the stack, decisions,
+preferences and working rules. Do not add function names, file maps, app behavior, version numbers,
+counts or status. Read the code for those. If a change to the app would make a line here wrong, the
+line does not belong here.
+
+## Product
+
+Shelvr is a save-for-later app. People save links, images and notes, most often a reel or TikTok,
+and use the places in them to plan dates and trips. The phone apps are the product. The website is
+for marketing: no accounts, only public share pages and free tools.
+
+## Stack
+
+- iOS: SwiftUI, with logic in a Swift package that tests run without a simulator.
+- Android: Kotlin and Compose, with logic in a module that tests run without a device.
+- Backend: Convex and TypeScript. Web: Next.js on Vercel.
+- AI: Gemini. Subscriptions: RevenueCat. Analytics: PostHog.
+- One pnpm monorepo. Use `pnpm`, never npm or yarn.
+- Business notes, marketing assets, metrics and store media live in the separate `shelvr-notes`
+  repo. Do not add them here.
+
+## Decisions
+
+- **Installed apps outlive a deploy.** Merging to `main` deploys the backend to production at once,
+  while people update their apps weeks later. Never change or remove what a public Convex function
+  accepts or returns in the release that moves the client. Expand, deploy, move the client, then
+  contract once no supported build uses the old shape.
+- **No caller in this repo does not mean unused.** Before deleting a backend function, search the
+  Git history of the released apps for it, and consider jobs already queued in production.
+- **The Expo app is retired and unsupported.** Its builds do not hold back a backend change.
+- **A table field is a one-way door** once a row stores it: Convex rejects a deploy whose schema
+  leaves out a stored field. To back one out, stop writing it, keep it declared as optional, and
+  remove it only when no row has it. The same goes for a table with rows.
+- **What a person chose wins.** No AI pass or automatic write overwrites a person's own decision.
+- **The server decides.** Identity comes from the signed-in session, never from an argument the
+  client sends. Pro access and free limits are checked on the server.
+- **New behavior that messages people or costs money ships switched off**, so a deploy never turns
+  it on.
+- **Analytics names are permanent.** Never rename a paywall placement, because reports key on it.
+- **The old notes app stays gone.** Do not bring back its tables, routes or AI summaries.
+
+## Privacy rules
+
+- Check a person's AI permission before our server sends their content to an outside AI or lookup
+  service. A search the person starts on their own phone needs no check.
+- A default setting is not consent. Never describe it as something the person agreed to.
+- Never act for, or write data to, an account that is being deleted.
+- Shared and public pages never reveal a person's private saves, photos, notes or map pins beyond
+  what they chose to share.
+- Never return, log or queue a credential.
+- Keep secrets, links and people's content out of logs, analytics, tests and reports.
+- Treat any URL from a person or a web page as hostile. Fetch it only through the guarded fetcher.
+
+## How to work
+
+- Make the smallest complete change that matches nearby code. Keep other people's edits.
+- Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
+  to CI.
+- Fix a lint or complexity failure instead of disabling the rule.
+- Do not add code comments, unless they explain an outside constraint we cannot change.
+- New visible copy ships in every language the apps support.
+- Read growing tables through an index, never by filtering a full scan.
+- Never edit generated files by hand. Run their generator.
+- Read `apps/ios/DESIGN.md` before iOS UI work, and the docs under `docs/architecture` for the area
+  you are changing. Use the `write-swift` skill for Swift.
+- Read `apps/backend/convex/_generated/ai/guidelines.md` before Convex work.
+- Before changing code that deletes, imports or processes a person's data, look for a matching skill
+  in `.agents/skills` or model in `tools/formal`, and use it.
+- Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the
+  development simulator for everything else, both named in the local iOS env file. Keep the final QA
+  simulator stock, and never swap one for the other. If one is missing, say so.
+- Work that may outlive a compaction keeps a `NOTES.md` at the root of its checkout: the goal,
+  decisions, dead ends and next step. It is never committed.
+- When you are corrected on a rule, fix the mistake and make it hard to repeat: a type, a lint or CI
+  check, or a test. Write it here only if none of those can hold it.
+
+## Pull requests
+
+- Fill in the pull request template. Say what ran, show evidence, and name what was not checked.
+- Every change gets a review under `REVIEW.md` from someone who did not write it.
+- Show a screenshot or recording for any visible change. Do not leave them in the repository.
+- Report what changed, what was checked and what was skipped.

@@ -1,0 +1,7 @@
+# Private: a copy of the live user config, and transcripts of past runs.
+setups/*/user/
+setups/*/.agents/
+results/
+
+# The repository ignores nested .claude folders, but here they are part of a setup.
+!setups/*/project/.claude/

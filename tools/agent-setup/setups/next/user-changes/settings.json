@@ -1,0 +1,20 @@
+{
+  "env": {
+    "CLAUDE_CODE_SHELL": "/bin/bash",
+    "ANDROID_HOME": "/opt/homebrew/share/android-commandlinetools"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$HOME/.claude/hooks/offer-safe-route.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
