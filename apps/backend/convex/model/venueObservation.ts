@@ -181,8 +181,11 @@ export function readContext<Source extends string>(
   };
 }
 
+const EMOJI_JOINER =
+  /(?<=\p{Extended_Pictographic}[\u{FE0F}\p{Emoji_Modifier}]?)\u200d(?=\p{Extended_Pictographic})/gu;
+
 export const isUnsafeText = (text: string) =>
-  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}]/u.test(text.replaceAll("\u200d", ""));
+  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}]/u.test(text.replace(EMOJI_JOINER, ""));
 
 export const tidySpaces = (text: string) => text.replace(/\s+/gu, " ").trim();
 

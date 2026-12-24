@@ -66,7 +66,7 @@ const FACTUAL_CLAIMS = [
   whole(
     "euros?|dollars?|dólar(?:es)?|pesos?|(?:vinte|trinta|quarenta|cinquenta|cem|mil) reais",
   ),
-  /無料|[一二三四五六七八九十百千万](?:ユーロ|ドル|円)|무료|[일이삼사오육칠팔구십백천만]\s?(?:유로|달러|원)(?!운)/u,
+  /無料|[一二三四五六七八九十百千万](?:ユーロ|ドル|円)|무료|[일이삼사오육칠팔구십백천만]\s?(?:유로|달러)(?!운)|[백천만]\s?원/u,
   starting("(?:always|now) open"),
   whole("open(?:s|ing)? (?:daily|late|until|till|every|all|at|on|from|hours)"),
   starting(`open(?:s)? (?:${DAYS_EN})day`),

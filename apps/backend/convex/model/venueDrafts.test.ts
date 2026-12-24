@@ -175,6 +175,7 @@ describe("draft texts", () => {
     [{ locale: "en", summary: 1 }, "malformed"],
     [{ locale: "en", summary: "Calm\u0000" }, "unsafe_text"],
     [{ locale: "en", summary: "Calm\u202e" }, "unsafe_text"],
+    [{ locale: "en", summary: "Great ve\u200dgan plates." }, "unsafe_text"],
     [{ locale: "en", summary: "Calm\ud800" }, "unsafe_text"],
     [{ locale: "en", summary: "Calm\ue000" }, "unsafe_text"],
     [{ locale: "en", summary: "<b>Calm</b>" }, "unsafe_text"],
@@ -343,6 +344,8 @@ it.each([
   ["ja", "窓が開いていて風が通る。"],
   ["ko", "자유로운 분위기의 카페."],
   ["ko", "여유로운 공간."],
+  ["ko", "오래된 사원 옆의 카페."],
+  ["en", "A cook 👩🏽\u200d🍳 at the counter."],
   ["pt-BR", "Histórias reais nas paredes."],
   ["ko", "정원이 보이는 조용한 공간."],
 ])("lets ordinary prose in %s through: %s", (locale, summary) => {
