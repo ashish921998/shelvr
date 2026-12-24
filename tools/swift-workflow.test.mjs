@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { readFileSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { parse } from "yaml";
+import { createRepo } from "./temp-repo.mjs";
+
+const file = ".github/workflows/swift-ios.yml";
+const source = readFileSync(file, "utf8");
+const { on, jobs } = parse(source);
+const { scope, "swift-ios": swift, "swift-gate": gate } = jobs;
+const paths = on.push.paths;
+const RESULTS = ["success", "failure", "cancelled", "skipped"];
+
+const runStep = (step, options) =>
+  spawnSync("bash", ["-e", "-c", step.run], { encoding: "utf8", ...options });
+
+test("the Swift gate reports on every pull request and is never skipped", () => {
+  assert.ok(Object.hasOwn(on, "pull_request"));
+  assert.equal(on.pull_request, null);
+  assert.equal(gate.if, "always()");
+  assert.deepEqual(gate.needs, ["scope", "swift-ios"]);
+  assert.equal(gate.strategy, undefined);
+  assert.equal(gate.steps.length, 1);
+  assert.equal(gate.steps[0].if, undefined);
+});
+
+test("no other job reports under the Swift gate's name", () => {
+  const names = readdirSync(".github/workflows").flatMap((name) => {
+    const workflow = parse(readFileSync(`.github/workflows/${name}`, "utf8"));
+    return Object.entries(workflow.jobs).map(([id, job]) => job.name ?? id);
+  });
+  assert.equal(names.filter((name) => name === gate.name).length, 1);
+});
+
+test("the Swift gate passes only when the Swift job passed or had nothing to check", () => {
+  const passed = [];
+  for (const scopeResult of RESULTS) {
+    for (const changed of ["true", "false", ""]) {
+      for (const swiftResult of RESULTS) {
+        const values = {
+          "needs.scope.result": scopeResult,
+          "needs.scope.outputs.swift": changed,
+          "needs.swift-ios.result": swiftResult,
+        };
+        const env = Object.fromEntries(
+          Object.entries(gate.steps[0].env).map(([name, value]) => [
+            name,
+            value.replace(/\$\{\{ (.+?) \}\}/g, (_, expression) => {
+              assert.ok(Object.hasOwn(values, expression), expression);
+              return values[expression];
+            }),
+          ]),
+        );
+        const { status } = runStep(gate.steps[0], {
+          env: { ...process.env, ...env },
+        });
+        if (status === 0) passed.push([scopeResult, changed, swiftResult]);
+      }
+    }
+  }
+  assert.deepEqual(passed, [
+    ["success", "true", "success"],
+    ["success", "false", "skipped"],
+  ]);
+});
+
+test("a failing step fails its job, and the tests and the build always run", () => {
+  for (const [id, job] of Object.entries(jobs)) {
+    for (const part of [job, ...job.steps])
+      assert.equal(part["continue-on-error"], undefined, id);
+  }
+  for (const command of ["swift test", "xcodebuild"]) {
+    const step = swift.steps.find(({ run }) => run?.startsWith(command));
+    assert.ok(step, command);
+    assert.equal(step.if, undefined, command);
+  }
+});
+
+test("only the scope decides whether the macOS runner starts", () => {
+  assert.equal(scope.if, undefined);
+  assert.equal(scope.outputs.swift, "${{ steps.scope.outputs.swift }}");
+  assert.equal(swift.needs, "scope");
+  assert.equal(swift.if, "needs.scope.outputs.swift == 'true'");
+  assert.deepEqual(
+    Object.keys(jobs).filter((id) => jobs[id]["runs-on"] !== "ubuntu-latest"),
+    ["swift-ios"],
+  );
+});
+
+const scopeStep = scope.steps.find(({ id }) => id === "scope");
+
+const runScope = (repo, event = "pull_request") => {
+  const output = join(repo.dir, ".git/github-output");
+  rmSync(output, { force: true });
+  const { status } = runStep(scopeStep, {
+    cwd: repo.dir,
+    env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: output },
+  });
+  return status === 0 ? readFileSync(output, "utf8").trim() : "failed";
+};
+
+const mergePullRequest = (repo, change) => {
+  repo.git("switch", "--quiet", "-C", "change", "fork-point");
+  change();
+  repo.git("switch", "--quiet", "--detach", "main");
+  repo.git("merge", "--quiet", "--no-ff", "-m", "merge", "change");
+};
+
+test("a pull request starts the Swift job exactly when it changes a listed path", (t) => {
+  const repo = createRepo("swift-scope-");
+  t.after(repo.remove);
+  repo.commit("base", {
+    [file]: source,
+    "apps/ios/ShareExtension/Old.swift": "let old = 1\n",
+    "README.md": "base\n",
+  });
+  repo.git("tag", "fork-point");
+  repo.commit("Swift change already on main", {
+    "apps/ios/Shelvr/Main.swift": "let main = 1\n",
+  });
+
+  for (const path of paths) assert.match(path, /^[\w./*-]+$/);
+  const samples = paths.map((path) =>
+    path.replace("**", "deep/er/file.txt").replace("*", "sample"),
+  );
+  for (const [path, expected] of [
+    ...samples.map((path) => [path, true]),
+    ["apps/ios/Shelvr/New.swift", true],
+    [file, true],
+    ["README.md", false],
+    ["apps/web/src/app/page.tsx", false],
+    ["apps/android/app/Example.kt", false],
+    ["apps/backend/convex/model/other.json", false],
+    ["locales/nested/en.json", false],
+    [".github/workflows/ci.yml", false],
+  ]) {
+    mergePullRequest(repo, () =>
+      repo.commit(path, {
+        [path]: path === file ? `${source}\n` : "changed\n",
+      }),
+    );
+    assert.equal(runScope(repo), `swift=${expected}`, path);
+  }
+
+  mergePullRequest(repo, () => {
+    repo.git("mv", "apps/ios/ShareExtension/Old.swift", "Old.swift");
+    repo.commit("move a Swift file out");
+  });
+  assert.equal(runScope(repo), "swift=true");
+});
+
+test("a push or manual run always starts the Swift job, and an unreadable diff fails", (t) => {
+  const repo = createRepo("swift-scope-");
+  t.after(repo.remove);
+  repo.commit("only commit", { [file]: source });
+  assert.equal(runScope(repo, "push"), "swift=true");
+  assert.equal(runScope(repo, "workflow_dispatch"), "swift=true");
+  assert.equal(runScope(repo), "failed");
+  assert.deepEqual(scope.steps[0].with, {
+    "persist-credentials": false,
+    "fetch-depth": 2,
+  });
+});
