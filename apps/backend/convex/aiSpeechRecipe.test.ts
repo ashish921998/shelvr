@@ -195,6 +195,78 @@ describe("processItem recipe from a video's speech", () => {
     expect(item?.stepFailed).toBeUndefined();
   });
 
+  describe("with Monid switched on", () => {
+    const hosts = () =>
+      fetchMock.mock.calls.map(([url]) => new URL(String(url)).hostname);
+    const monidMiss = () =>
+      new Response(JSON.stringify({ status: "COMPLETED", output: null }), {
+        status: 404,
+      });
+    const tregHit = () =>
+      new Response(
+        JSON.stringify({ success: true, transcript: "Butter and cream." }),
+      );
+
+    beforeEach(() => {
+      vi.stubEnv("MONID_API_KEY", "unit-test-only");
+      vi.stubEnv("MONID_ENABLED", "true");
+      model(true);
+    });
+
+    it("reads the recipe from Monid's transcript alone", async () => {
+      fetchMock.mockImplementation(
+        async () =>
+          new Response(
+            JSON.stringify({
+              status: "COMPLETED",
+              output: { text: "A third of a cup of heavy cream." },
+            }),
+          ),
+      );
+      const item = await process(newConvexTest());
+
+      expect(item).toMatchObject({ status: "ready", recipe: SPOKEN });
+      expect(hosts()).toEqual(["api.monid.ai"]);
+      expect(generateObject.mock.calls[1][0].prompt).toContain(
+        "A third of a cup of heavy cream.",
+      );
+    });
+
+    it("reads the recipe from Treg when Monid finds nothing", async () => {
+      fetchMock.mockImplementation(async (url: string) =>
+        url.startsWith("https://api.monid.ai/") ? monidMiss() : tregHit(),
+      );
+      const item = await process(newConvexTest());
+
+      expect(item).toMatchObject({ status: "ready", recipe: SPOKEN });
+      expect(hosts()).toEqual(["api.monid.ai", "treg.to"]);
+      expect(item?.stepFailed).toBeUndefined();
+    });
+
+    it("sends nothing to Treg once AI is declined during Monid's read", async () => {
+      const t = newConvexTest();
+      const itemId = await tiktok(t);
+      fetchMock.mockImplementation(async () => {
+        await t.run(async (ctx) => {
+          const item = await ctx.db.get(itemId);
+          await setTestConsent(ctx, item!.userId, "declined");
+        });
+        return monidMiss();
+      });
+      await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+
+      expect(hosts()).toEqual(["api.monid.ai"]);
+      expect(generateObject).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends nothing to either service while transcripts are off", async () => {
+      vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "false");
+      await process(newConvexTest());
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
   it("settles the save whole for an account that declined AI", async () => {
     model(true);
     transcript("Butter and cream.");

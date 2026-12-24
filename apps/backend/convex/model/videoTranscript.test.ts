@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  fetchMonidTranscript,
   fetchVideoTranscript,
   MAX_TRANSCRIPT_CHARS,
   transcriptToken,
@@ -235,5 +236,70 @@ describe("fetchVideoTranscript", () => {
       status: "failed",
       errorCategory: "timeout",
     });
+  });
+});
+
+describe("fetchMonidTranscript", () => {
+  beforeEach(() => {
+    vi.stubEnv("MONID_API_KEY", "unit-test-only");
+    vi.stubEnv("MONID_ENABLED", "true");
+  });
+
+  it.each([
+    ["TikTok", TIKTOK, "/free/tiktok/transcript"],
+    ["YouTube", SHORT, "/free/youtube/transcript"],
+  ] as const)(
+    "reads a %s video through Monid's free endpoint",
+    async (site, url, endpoint) => {
+      answer({ status: "COMPLETED", output: { text: "First stop, Lucali." } });
+      await expect(fetchMonidTranscript(site, url)).resolves.toBe(
+        "First stop, Lucali.",
+      );
+      const [called, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(called).toBe("https://api.monid.ai/v1/run");
+      expect(init).toMatchObject({
+        method: "POST",
+        redirect: "error",
+        headers: { Authorization: "Bearer unit-test-only" },
+      });
+      expect(JSON.parse(init.body as string)).toEqual({
+        provider: "sft",
+        endpoint,
+        input: { body: { video: url } },
+      });
+    },
+  );
+
+  it("caps what the prompt receives", async () => {
+    answer({
+      status: "COMPLETED",
+      output: { text: "a".repeat(MAX_TRANSCRIPT_CHARS + 100) },
+    });
+    expect((await fetchMonidTranscript("TikTok", TIKTOK))?.length).toBe(
+      MAX_TRANSCRIPT_CHARS,
+    );
+  });
+
+  it.each([
+    ["the switch is off", "TikTok", "MONID_ENABLED", "false"],
+    ["no key is set", "TikTok", "MONID_API_KEY", ""],
+    ["the video is an Instagram reel", "Instagram", "MONID_ENABLED", "true"],
+  ] as const)("calls nothing when %s", async (_name, site, key, value) => {
+    vi.stubEnv(key, value);
+    await expect(fetchMonidTranscript(site, REEL)).resolves.toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a miss", { status: "COMPLETED", output: null }, 404],
+    ["an empty text", { status: "COMPLETED", output: { text: " " } }, 200],
+    ["a run still going", { status: "RUNNING" }, 202],
+    ["a spent free limit", { code: 429 }, 429],
+    ["a body that is not JSON", "<html>", 200],
+  ])("has no transcript after %s", async (_name, body, status) => {
+    answer(body, status);
+    await expect(
+      fetchMonidTranscript("TikTok", TIKTOK),
+    ).resolves.toBeUndefined();
   });
 });
