@@ -2,7 +2,8 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction, internalMutation } from "./_generated/server";
 
-const PAGE = 50;
+const PAGE = 25;
+const PAGE_BYTES = 2 * 1024 * 1024;
 
 export const page = internalMutation({
   args: { cursor: v.union(v.string(), v.null()), erase: v.boolean() },
@@ -13,9 +14,11 @@ export const page = internalMutation({
     next: v.union(v.string(), v.null()),
   }),
   handler: async (ctx, args) => {
-    const items = await ctx.db
-      .query("items")
-      .paginate({ numItems: PAGE, cursor: args.cursor });
+    const items = await ctx.db.query("items").paginate({
+      numItems: PAGE,
+      maximumBytesRead: PAGE_BYTES,
+      cursor: args.cursor,
+    });
     const saved = items.page.filter((item) => item.recipe !== undefined);
     if (args.erase) {
       for (const item of saved) {
