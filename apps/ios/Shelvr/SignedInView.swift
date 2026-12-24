@@ -240,7 +240,7 @@ struct SignedInView: View {
           if let id = link.query.first(where: { $0.name == "itemId" })?.value {
             LibraryPlaceEditor(id: id).id(id)
           } else { ShellDestination() }
-        case "date-plan", "go-out", "new-trip":
+        case "new-trip" where link.path.count == 1, "date-plan", "go-out":
           if link.path == ["new-trip"], let trip = PlanRoutes.tripSetup(link) {
             TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start, include: PlanRoutes.tripInclude(link)) { created in
               guard path.last == link else { return }
