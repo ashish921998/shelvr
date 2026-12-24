@@ -375,7 +375,10 @@ function seedRow(table, row) {
     writeFileSync(file, `${JSON.stringify(row)}\n`);
     execFileSync(
       "pnpm",
-      ["exec", "convex", "import", "--table", table, "--append", "-y", file],
+      [
+        ...["exec", "convex", "import"],
+        ...["--table", table, "--append", "-y", file],
+      ],
       { cwd: BACKEND, stdio: ["ignore", "ignore", "inherit"] },
     );
   } finally {

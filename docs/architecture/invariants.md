@@ -43,17 +43,17 @@ the open rows by harm with a suggested check.
 
 ## Coverage
 
-376 invariants: 38 covered, 338 open.
+380 invariants: 40 covered, 340 open.
 
 | Enforced by  | Rows |
 | ------------ | ---- |
 | `TLA+`       | 1    |
 | `exhaustive` | 2    |
-| `property`   | 30   |
+| `property`   | 32   |
 | `type`       | 2    |
 | `lint`       | 1    |
 | `CI`         | 2    |
-| `example`    | 251  |
+| `example`    | 253  |
 | `review`     | 15   |
 | `none`       | 72   |
 
@@ -62,7 +62,7 @@ the open rows by harm with a suggested check.
 | privacy   | 84   | 9       | 75   |
 | security  | 28   | 3       | 25   |
 | money     | 55   | 1       | 54   |
-| data loss | 32   | 8       | 24   |
+| data loss | 36   | 10      | 26   |
 | stuck     | 53   | 3       | 50   |
 | display   | 125  | 14      | 111  |
 
@@ -75,7 +75,7 @@ the open rows by harm with a suggested check.
 | PLAN   | Saved date plans                       | 4    | 1       |
 | TRIP   | Trips                                  | 6    | 0       |
 | VISIT  | Visits and passport                    | 7    | 0       |
-| PLACE  | Places                                 | 25   | 12      |
+| PLACE  | Places                                 | 29   | 14      |
 | ACCT   | Accounts and the API contract          | 21   | 3       |
 | BILL   | Billing and entitlement                | 20   | 1       |
 | INV    | Invites                                | 7    | 0       |
@@ -91,7 +91,7 @@ What already proves something, on `main`:
 - TLA+: `tools/formal/save-processing` (one run settles a save once) and `tools/formal/image-import` (a photo save keeps its image).
 - Exhaustive test: `accountDeletion.test.ts` runs the six writers in its `RECIPES` against every point of the deletion drain, and checks every other writer that inserts into an account table with a static owner-fence scan. It is a test, not a TLA+ model.
 - `finalizeItem.grid.test.ts` with `testdata/settlement/rows.json` pins `completionPatch` over the recorded grid.
-- Property tests: 41 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
+- Property tests: 42 `*.property.test.ts` files in the backend, `SearchAndStopProperties.swift` in ShelvrKit and `PlanCalendarPropertyTest.kt` in the Android kit. A row names the file that checks it.
 
 ## Likely counterexamples
 
