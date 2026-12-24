@@ -87,7 +87,6 @@ const tuImperative =
 const saysTu = (text) => tuPronoun.test(text) || tuImperative.test(text);
 const saysSaves = (text) => /(?<!\p{L})Saves?(?!\p{L})/u.test(text);
 const informalOnPurpose = {
-  "plan.askText": "the message a person sends a friend",
   "permissions.locationUsage": "a native Info.plist string",
 };
 
