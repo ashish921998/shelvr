@@ -587,7 +587,8 @@ async function analyzeLinkItem(
     (await readPage(item.url, {
       claimPaidRead: async () =>
         (await stillAllowed(ctx, aiAllowed, item)) &&
-        (await claimVideoRead(ctx, "tikTokCaption", item.userId)),
+        (await claimVideoRead(ctx, "tikTokCaption", item.userId)) &&
+        (await stillAllowed(ctx, aiAllowed, item)),
       allowTregAfterMonid: () => stillAllowed(ctx, aiAllowed, item),
     }));
   if (read.status === "gone") {
@@ -1063,6 +1064,9 @@ async function readTranscript(
   }
   if (!(await claimVideoRead(ctx, "videoTranscript", item.userId))) {
     video.log("rate_limited");
+    return undefined;
+  }
+  if (!(await stillAllowed(ctx, aiAllowed, item))) {
     return undefined;
   }
   const monidText = await fetchMonidTranscript(video.site, video.url);

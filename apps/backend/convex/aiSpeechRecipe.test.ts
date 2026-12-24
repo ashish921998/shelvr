@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import { rateLimiter } from "./model/rateLimiter";
 import {
   newConvexTest,
   insertConsentingUser,
@@ -286,6 +287,53 @@ describe("processItem recipe from a video's speech", () => {
       vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "false");
       await process(newConvexTest());
 
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([
+    ["Monid", "true"],
+    ["Treg", "false"],
+  ])("when AI is declined during the claim before %s", (_name, monid) => {
+    async function processDecliningDuringClaim() {
+      vi.stubEnv("MONID_API_KEY", "unit-test-only");
+      vi.stubEnv("MONID_ENABLED", monid);
+      model(true);
+      const t = newConvexTest();
+      const itemId = await tiktok(t);
+      const limit = rateLimiter.limit.bind(rateLimiter);
+      const claim = vi
+        .spyOn(rateLimiter, "limit")
+        .mockImplementation(async (ctx, name, ...options) => {
+          const claimed = await limit(ctx, name, ...options);
+          if (name === "videoTranscriptGlobal") {
+            await t.run(async (run) => {
+              const item = await run.db.get(itemId);
+              await setTestConsent(run, item!.userId, "declined");
+            });
+          }
+          return claimed;
+        });
+      await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+      const claims = claim.mock.calls.map(([, name]) => name);
+      claim.mockRestore();
+      return claims;
+    }
+
+    it("sends no transcript request", async () => {
+      expect(await processDecliningDuringClaim()).toContain("videoTranscript");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("sends no caption request", async () => {
+      safeFetch.mockResolvedValue({
+        ok: true,
+        finalUrl: TIKTOK,
+        status: 200,
+        contentType: "application/json",
+        bytes: new TextEncoder().encode("{}"),
+      });
+      expect(await processDecliningDuringClaim()).toContain("tikTokCaption");
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
