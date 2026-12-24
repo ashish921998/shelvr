@@ -90,3 +90,14 @@ private func alreadyHeld(_ edited: [EditablePlace], in latest: [EditablePlace]) 
   let dallas = place("Park", city: "Dallas", lat: 32, appleId: "park")
   #expect(replay(opened + [dallas], onto: opened + [park]) == opened + [dallas, park])
 }
+
+@Test func aReplacedPlaceStaysGoneAfterItWasPinnedToTheSameAppleId() {
+  let label = place("Franklin BBQ"), chosen = place("Franklin Barbecue", lat: 33, appleId: "franklin")
+  let pinned = place("Franklin BBQ", lat: 33, appleId: "franklin")
+  #expect(replay([cafe, chosen], onto: [cafe, pinned], from: [cafe, label]) == [cafe, chosen])
+}
+
+@Test func anEditKeepsItsPositionAfterAKeptPlaceWasPinned() {
+  let pinned = place("Taco Bar", lat: 33, appleId: "taco")
+  #expect(replay([taco, park], onto: [pinned, bakery], from: [taco, bakery]) == [pinned, park])
+}

@@ -41,20 +41,22 @@ public struct PlaceEdits: Sendable {
   }
 
   public func replayed(onto latest: SavePlaces) -> Self {
+    let kept = places.filter(original.places.contains)
     var next = Self(latest), removed = original.places, position = 0
-    for place in places {
+    for place in kept {
       if let index = removed.firstIndex(of: place) { removed.remove(at: index) }
     }
     for place in removed {
       let index = next.places.firstIndex(of: place) ?? next.places.firstIndex { found in
-        found.isLaterReading(of: place) && !places.contains(where: found.isLaterReading)
+        found.isLaterReading(of: place) && !kept.contains(where: found.isLaterReading)
       }
       if let index { next.places.remove(at: index) }
     }
     for place in places {
-      if let index = next.places.firstIndex(of: place) {
+      let isKept = kept.contains(place)
+      if let index = next.places.firstIndex(where: { $0 == place || isKept && $0.isLaterReading(of: place) }) {
         position = index + 1
-      } else if !original.places.contains(place) {
+      } else if !isKept {
         next.places.insert(place, at: position)
         position += 1
       }
