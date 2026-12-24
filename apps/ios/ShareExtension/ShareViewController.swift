@@ -119,7 +119,10 @@ final class ShareViewController: UIViewController {
       } catch {
         if Task.isCancelled { return }
         if inbox.activeOwner != owner { sheet.close(); return }
-        showQueued(signedIn: true)
+        switch ShareSheetState(saveFailure: error) {
+        case .queued(let signedIn): showQueued(signedIn: signedIn)
+        case let refused: sheet.state = refused
+        }
       }
     }
   }
@@ -265,7 +268,7 @@ private struct ShareSheet: View {
         .clipShape(.rect(topLeadingRadius: ShelvrStyle.Radius.sheet, topTrailingRadius: ShelvrStyle.Radius.sheet)).ignoresSafeArea(edges: .bottom))
       .onChange(of: announcement) { _, status in
         switch model.state {
-        case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .skipped, .found, .places, .noPlace, .searchFailed:
+        case .finding, .pending, .unknown, .progressUnavailable, .failed, .empty, .skipped, .found, .places, .noPlace, .searchFailed, .needsPro:
           UIAccessibility.post(notification: .announcement, argument: status)
         default: break
         }

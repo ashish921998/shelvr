@@ -145,6 +145,7 @@ public struct ShareResult: Decodable, Sendable {
 
 public struct ShareLinkClient: Sendable {
   struct ProgressUnavailable: Error {}
+  struct ProRequired: Error {}
 
   private let deployment: URL
   private let owner: String
@@ -214,6 +215,7 @@ public struct ShareLinkClient: Sendable {
     if path == "progress", let status, [400, 401, 403, 404, 410].contains(status) {
       throw ProgressUnavailable()
     }
+    if status == 402 { throw ProRequired() }
     guard status == 200 else { throw URLError(.badServerResponse) }
     return try JSONDecoder().decode(Value.self, from: data)
   }

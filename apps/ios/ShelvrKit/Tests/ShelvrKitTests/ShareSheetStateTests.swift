@@ -238,6 +238,46 @@ struct ShareSheetStateTests {
     #expect(ShareSheetState.found(twoCities).title(english) == "2 places on the map")
   }
 
+  @MainActor @Test func aFreeLimitRefusalNeverSaysTheLinkWasAddedAndKeepsItQueued() async throws {
+    try await withShareInbox { inbox in
+      let (failure, link) = try await failedSave(in: inbox) { (402, #"{"error":"pro_required"}"#) }
+      let state = ShareSheetState(saveFailure: failure)
+      #expect(state.title(keys) == "share.itemFailure")
+      #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody")
+      #expect(state.action == .done)
+      #expect(!state.autoCloses(voiceOver: false))
+      var waiting: [String] = []
+      _ = try await inbox.drain(owner: "first") { if !$0.confirmed { waiting.append($0.operationID) } }
+      #expect(waiting == [link.operationID])
+    }
+  }
+
+  @Test(arguments: [401, 429, 500, nil] as [Int?])
+  func everyOtherFailedSaveStaysQueued(code: Int?) async throws {
+    try await withShareInbox { inbox in
+      let (failure, _) = try await failedSave(in: inbox) {
+        guard let code else { throw URLError(.notConnectedToInternet) }
+        return (code, #"{"error":"failed"}"#)
+      }
+      #expect(ShareSheetState(saveFailure: failure).title(keys) == "share.queued")
+    }
+  }
+
+  private func failedSave(in inbox: ShareInbox,
+    reply: @escaping @Sendable () throws -> (Int, String)) async throws -> (failure: any Error, link: InboxPayload) {
+    let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/example/")
+    try inbox.publish([link], in: inbox.stage(owner: "first"))
+    let client = ShareLinkClient(deployment: try #require(URL(string: "https://example.org")), inbox: inbox, owner: "first",
+      token: { _ in "fixture" }, invalidate: { _, _ in }) { request in
+      let (code, json) = try reply()
+      let url = try #require(request.url)
+      let response = try #require(HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil))
+      return (Data(json.utf8), response)
+    }
+    let failure = await #expect(throws: (any Error).self) { try await client.save(link) }
+    return (try #require(failure), link)
+  }
+
   @Test func recoveryUsesLocalizedLibraryAndRetryLabels() throws {
     let bundle = try #require(Bundle(url: CopyTests.locales))
     for locale in Copy.supportedLocales {
