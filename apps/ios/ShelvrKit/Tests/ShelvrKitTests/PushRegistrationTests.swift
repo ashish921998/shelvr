@@ -479,6 +479,24 @@ private struct EnrollingPhone {
   #expect(phone.proven == [PushDeliveryState.digest(live)] && phone.delivery.permitsPresentation)
 }
 
+@Test func leavingWhileTheFirstTokenIsOnItsWayStillUnregisters() {
+  var delivery = PushDeliveryState()
+  _ = delivery.prepare(generation: UUID(), verified: [])
+  let retired = delivery.enteredBackground()
+  #expect(retired)
+}
+
+@Test func aRepeatedCallbackBeforeProofKeepsTheToken() {
+  var delivery = PushDeliveryState()
+  let session = UUID(), native = Data([1])
+  _ = delivery.prepare(generation: session, verified: [])
+  _ = delivery.receive(native)
+  let repeatRetired = delivery.receive(native)
+  #expect(!repeatRetired && delivery.token == native && !delivery.permitsPresentation)
+  _ = delivery.confirm(native, generation: session)
+  #expect(delivery.permitsPresentation)
+}
+
 @Test func leavingWhileALiveProofIsCheckedKeepsTheToken() {
   var delivery = PushDeliveryState()
   let native = Data([10]), session = UUID()
