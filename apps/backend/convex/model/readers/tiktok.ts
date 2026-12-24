@@ -10,12 +10,7 @@ import {
   postField,
   type PageData,
 } from "../pageReadCore";
-import {
-  callTreg,
-  monidEnabled,
-  readMonid,
-  transcriptToken,
-} from "../videoTranscript";
+import { callTreg, readMonid, transcriptToken } from "../videoTranscript";
 
 function tikTokPostUrl(
   handle: string | undefined,
@@ -169,7 +164,7 @@ export async function fetchTikTok(
     logEvent("info", "tiktok_caption_read", { outcome: "not_claimed" });
     return free;
   }
-  if (allowTregAfterMonid !== undefined && monidEnabled()) {
+  if (allowTregAfterMonid !== undefined) {
     const page = await fetchTikTokFromMonid(url);
     if (page !== undefined || !(await allowTregAfterMonid())) {
       return page ?? free;

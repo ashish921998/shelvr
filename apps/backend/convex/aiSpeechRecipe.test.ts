@@ -52,6 +52,16 @@ function serveTikTok() {
   );
 }
 
+function serveEmptyOEmbed() {
+  safeFetch.mockResolvedValue({
+    ok: true,
+    finalUrl: TIKTOK,
+    status: 200,
+    contentType: "application/json",
+    bytes: new TextEncoder().encode("{}"),
+  });
+}
+
 function model(cookingVideo: boolean, spoken: typeof SPOKEN | null = SPOKEN) {
   generateObject.mockImplementation(async (call: { prompt?: string }) =>
     call.prompt?.startsWith("This is a short cooking video")
@@ -270,17 +280,35 @@ describe("processItem recipe from a video's speech", () => {
     );
 
     it("sends nothing more once AI is declined during Monid's caption read", async () => {
-      safeFetch.mockResolvedValue({
-        ok: true,
-        finalUrl: TIKTOK,
-        status: 200,
-        contentType: "application/json",
-        bytes: new TextEncoder().encode("{}"),
-      });
+      serveEmptyOEmbed();
       await processDecliningDuringMonid(monidMiss);
 
       expect(hosts()).toEqual(["api.monid.ai"]);
       expect(generateObject).not.toHaveBeenCalled();
+    });
+
+    it("spends one claim on a caption that falls back to Treg", async () => {
+      serveEmptyOEmbed();
+      model(false);
+      fetchMock.mockImplementation(async (url: string) =>
+        url.startsWith("https://api.monid.ai/")
+          ? monidMiss()
+          : new Response(
+              JSON.stringify({
+                success: true,
+                aweme_detail: { desc: "Pasta" },
+              }),
+            ),
+      );
+      const t = newConvexTest();
+      const itemId = await tiktok(t);
+      await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+
+      expect(hosts()).toEqual(["api.monid.ai", "treg.to"]);
+      const left = await t.run((ctx) =>
+        rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: 199 }),
+      );
+      expect(left.ok).toBe(true);
     });
 
     it("sends nothing to either service while transcripts are off", async () => {
@@ -326,13 +354,7 @@ describe("processItem recipe from a video's speech", () => {
     });
 
     it("sends no caption request", async () => {
-      safeFetch.mockResolvedValue({
-        ok: true,
-        finalUrl: TIKTOK,
-        status: 200,
-        contentType: "application/json",
-        bytes: new TextEncoder().encode("{}"),
-      });
+      serveEmptyOEmbed();
       expect(await processDecliningDuringClaim()).toContain("tikTokCaption");
       expect(fetchMock).not.toHaveBeenCalled();
     });
@@ -565,13 +587,7 @@ describe("processItem places from a video's speech", () => {
     ).toEqual(item.placeLocations);
   });
   it("tries speech when TikTok has no caption to classify", async () => {
-    safeFetch.mockResolvedValue({
-      ok: true,
-      finalUrl: TIKTOK,
-      status: 200,
-      contentType: "application/json",
-      bytes: new TextEncoder().encode("{}"),
-    });
+    serveEmptyOEmbed();
     placesModel(["Santelmo"], { placesVideo: false, spokenCities: ["Lisbon"] });
     transcript("In Lisbon, try Santelmo.");
     const item = await process(newConvexTest());
@@ -583,16 +599,6 @@ describe("processItem places from a video's speech", () => {
   });
   describe("when oEmbed gives a TikTok no caption", () => {
     const LISBON = "5 restaurants in Lisbon: Antiga, Santelmo";
-
-    function serveEmptyOEmbed() {
-      safeFetch.mockResolvedValue({
-        ok: true,
-        finalUrl: TIKTOK,
-        status: 200,
-        contentType: "application/json",
-        bytes: new TextEncoder().encode("{}"),
-      });
-    }
 
     function serveTregPost() {
       fetchMock.mockImplementation(
@@ -642,6 +648,10 @@ describe("processItem places from a video's speech", () => {
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
 
       expect(fetchMock).not.toHaveBeenCalled();
+      const unspent = await t.run((ctx) =>
+        rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: 200 }),
+      );
+      expect(unspent.ok).toBe(true);
     });
   });
 

@@ -129,6 +129,14 @@ describe("reelPlaces.find", () => {
     );
   });
 
+  it("leaves Monid out, since its read has no time for two services", async () => {
+    pageRead.mockResolvedValue(ok("Time Out Market"));
+    generateObject.mockResolvedValue({ object: { places: [] } });
+    const t = newConvexTest();
+    await t.action(internal.reelPlaces.find, { url: REEL });
+    expect(pageRead.mock.calls[0][1]).not.toHaveProperty("allowTregAfterMonid");
+  });
+
   describe("a paid caption read", () => {
     function claimOnRead() {
       const claims: boolean[] = [];

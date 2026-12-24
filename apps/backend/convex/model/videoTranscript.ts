@@ -92,12 +92,14 @@ const SITES: Record<
   TranscriptSite,
   {
     path: string;
+    monid?: MonidEndpoint;
     params: (url: string) => URLSearchParams;
     text: (payload: unknown) => string;
   }
 > = {
   TikTok: {
     path: "scrapecreators.x.v1-tiktok-video-transcript",
+    monid: "/free/tiktok/transcript",
     params: (url) => new URLSearchParams({ url, language: "en" }),
     text: (payload) => {
       const parsed = tikTokSchema.safeParse(payload);
@@ -114,6 +116,7 @@ const SITES: Record<
   },
   YouTube: {
     path: "scrapecreators.x.v1-youtube-video-transcript",
+    monid: "/free/youtube/transcript",
     params: (url) => new URLSearchParams({ url, cache_max_age: "7d" }),
     text: (payload) => {
       const parsed = youTubeSchema.safeParse(payload);
@@ -209,11 +212,10 @@ const monidRunSchema = z.object({
   output: z.object({ text: z.string().trim().min(1) }).loose(),
 });
 
-export function monidEnabled(): boolean {
-  return env.MONID_ENABLED === "true" && Boolean(env.MONID_API_KEY);
-}
-
 export async function readMonid(endpoint: MonidEndpoint, video: string) {
+  if (env.MONID_ENABLED !== "true" || !env.MONID_API_KEY) {
+    return undefined;
+  }
   const reply = await requestJson(
     MONID_RUN_URL,
     {
@@ -244,17 +246,12 @@ export async function readMonid(endpoint: MonidEndpoint, video: string) {
   return run?.data?.output;
 }
 
-const MONID_TRANSCRIPTS: Partial<Record<TranscriptSite, MonidEndpoint>> = {
-  TikTok: "/free/tiktok/transcript",
-  YouTube: "/free/youtube/transcript",
-};
-
 export async function fetchMonidTranscript(
   site: TranscriptSite,
   url: string,
 ): Promise<string | undefined> {
-  const endpoint = MONID_TRANSCRIPTS[site];
-  if (endpoint === undefined || !monidEnabled()) {
+  const endpoint = SITES[site].monid;
+  if (endpoint === undefined) {
     return undefined;
   }
   const output = await readMonid(endpoint, url);
