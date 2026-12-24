@@ -14,8 +14,6 @@ import {
   PageFetchError,
   isPageFetchError,
   fetchPage,
-  captionText,
-  withLinkedRecipe,
   type PageData,
 } from "./pageReadCore";
 import { fetchTikTok } from "./readers/tiktok";
@@ -91,7 +89,6 @@ type PageRead =
 type PageReadOk = {
   status: "ok";
   page: PageData;
-  askForRecipe: boolean;
   shortForm?: ShortFormSource;
 };
 
@@ -108,40 +105,14 @@ function readerShortForm(url: string): ShortFormSource | undefined {
 
 export type LinkRead = PageReadOk | { status: "unreadable" };
 
-function mayAskForRecipe(page: PageData): boolean {
-  return (
-    page.recipe === undefined &&
-    page.truncated !== true &&
-    page.caption === true &&
-    captionText(page) !== undefined
-  );
-}
-
-async function asCaption(read: Promise<PageData>): Promise<PageData> {
-  return { ...(await read), caption: true };
-}
-
-async function asInstagramCaption(read: Promise<PageData>): Promise<PageData> {
-  const page = await read;
-  return page.content === undefined ? page : { ...page, caption: true };
-}
-
 type ReadOptions = {
-  /** Skip the linked-recipe fetches a caption may trigger, for callers that only want the caption. */
-  captionOnly?: boolean;
   claimPaidRead?: () => Promise<boolean>;
 };
 
 const SOURCE_READERS = {
-  tiktok: async (url, { captionOnly, claimPaidRead }) => {
-    const page = await asCaption(fetchTikTok(url, claimPaidRead));
-    return captionOnly ? page : withLinkedRecipe(page);
-  },
-  x: async (url) => withLinkedRecipe(await asCaption(fetchXPost(url))),
-  instagram: async (url, { captionOnly }) => {
-    const page = await asInstagramCaption(fetchInstagram(url));
-    return captionOnly ? page : withLinkedRecipe(page);
-  },
+  tiktok: (url, { claimPaidRead }) => fetchTikTok(url, claimPaidRead),
+  x: fetchXPost,
+  instagram: fetchInstagram,
   pinterest: fetchPinterestPin,
   youtube: fetchYouTube,
 } satisfies Record<
@@ -196,7 +167,6 @@ export async function readPage(
     return {
       status: "ok",
       page,
-      askForRecipe: mayAskForRecipe(page),
       ...(shortForm ? { shortForm } : {}),
     };
   } catch (error) {

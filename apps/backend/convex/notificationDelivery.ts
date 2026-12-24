@@ -37,9 +37,8 @@ import {
   openedTooRecently,
   placeToVisit,
   remindersOn,
-  reminderSubject,
+  articleTitle,
   saveRemindersLive,
-  type ReminderKind,
 } from "./model/saveReminders";
 import {
   HELD_OFF_DATE,
@@ -54,7 +53,8 @@ import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
 import { liveSharePlaces, newestCityShare, shareVotes } from "./planShares";
 
 const NOTIFICATION_KIND = "weekly_shelf";
-const reminderNotificationKind = (kind: ReminderKind) => `${kind}_reminder`;
+const reminderNotificationKind = (kind: Doc<"saveReminders">["kind"]) =>
+  `${kind}_reminder`;
 const TRIP_EVE_KIND = "trip_eve";
 
 const RECEIPT_DELAY_MS = 15 * 60 * 1000;
@@ -733,7 +733,7 @@ export const claimReminder = internalMutation({
       attempt: v.number(),
       recipients: v.array(recipientValidator),
       registrations: v.array(registrationValidator),
-      kind: v.union(v.literal("read"), v.literal("cook"), v.literal("visit")),
+      kind: v.union(v.literal("read"), v.literal("visit")),
       itemId: v.id("items"),
       subject: v.string(),
     }),
@@ -788,12 +788,17 @@ export const claimReminder = internalMutation({
       );
       return null;
     }
+    const { kind } = reminder;
+    if (kind === "cook") {
+      await fail("kind_retired");
+      return null;
+    }
     const item = await ctx.db.get(reminder.itemId);
     const subject =
       item !== null &&
       item.userId === reminder.userId &&
       item.status === "ready"
-        ? reminder.kind === "visit"
+        ? kind === "visit"
           ? placeToVisit(
               await visibleSave(ctx, item),
               visitedKeysOnItem(
@@ -801,7 +806,7 @@ export const claimReminder = internalMutation({
                 item,
               ),
             )
-          : reminderSubject(item, reminder.kind)
+          : articleTitle(item)
         : undefined;
     const read = await ctx.db
       .query("itemReads")
@@ -809,7 +814,7 @@ export const claimReminder = internalMutation({
         q.eq("userId", reminder.userId).eq("itemId", reminder.itemId),
       )
       .unique();
-    const opened = openedTooRecently(reminder.kind, read?.lastOpenedAt, now);
+    const opened = openedTooRecently(kind, read?.lastOpenedAt, now);
     const live = await liveRecipients(
       ctx,
       reminder.userId,
@@ -841,7 +846,7 @@ export const claimReminder = internalMutation({
       attempt,
       recipients,
       registrations,
-      kind: reminder.kind,
+      kind,
       itemId: reminder.itemId,
       subject,
     };

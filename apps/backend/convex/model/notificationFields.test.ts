@@ -114,16 +114,10 @@ describe("reminder copy", () => {
     });
   });
 
-  it("offers the dish for today", () => {
-    expect(reminderCopy("en", "cook", "Lasagna").body).toBe(
-      "Want to make “Lasagna” today?",
-    );
-  });
-
   it("localizes, and falls back to English for a device with no locale", () => {
-    expect(reminderCopy("ja", "cook", "Lasagna")).toEqual({
-      title: translations.ja.reminder.cook.title,
-      body: "今日は「Lasagna」を作ってみませんか？",
+    expect(reminderCopy("ja", "visit", "Luna")).toEqual({
+      title: translations.ja.reminder.visit.title,
+      body: translations.ja.reminder.visit.body.replace("%{title}", "Luna"),
     });
     expect(reminderCopy(undefined, "read", "A").title).toBe(
       translations.en.reminder.read.title,

@@ -118,17 +118,6 @@ describe("reelPlaces.find", () => {
     page: { title: "Lisbon food crawl", content },
   });
 
-  it("reads the caption only, without following its links", async () => {
-    pageRead.mockResolvedValue(ok("Time Out Market"));
-    generateObject.mockResolvedValue({ object: { places: [] } });
-    const t = newConvexTest();
-    await t.action(internal.reelPlaces.find, { url: REEL });
-    expect(pageRead).toHaveBeenCalledWith(
-      REEL,
-      expect.objectContaining({ captionOnly: true }),
-    );
-  });
-
   describe("a paid caption read", () => {
     function claimOnRead() {
       const claims: boolean[] = [];

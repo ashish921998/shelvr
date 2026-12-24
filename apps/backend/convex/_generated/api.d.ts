@@ -129,7 +129,6 @@ import type * as model_readers_pinterest from "../model/readers/pinterest.js";
 import type * as model_readers_tiktok from "../model/readers/tiktok.js";
 import type * as model_readers_x from "../model/readers/x.js";
 import type * as model_readers_youtube from "../model/readers/youtube.js";
-import type * as model_recipeMarkup from "../model/recipeMarkup.js";
 import type * as model_recommend from "../model/recommend.js";
 import type * as model_reelPlaces from "../model/reelPlaces.js";
 import type * as model_resend from "../model/resend.js";
@@ -328,7 +327,6 @@ declare const fullApi: ApiFromModules<{
   "model/readers/tiktok": typeof model_readers_tiktok;
   "model/readers/x": typeof model_readers_x;
   "model/readers/youtube": typeof model_readers_youtube;
-  "model/recipeMarkup": typeof model_recipeMarkup;
   "model/recommend": typeof model_recommend;
   "model/reelPlaces": typeof model_reelPlaces;
   "model/resend": typeof model_resend;

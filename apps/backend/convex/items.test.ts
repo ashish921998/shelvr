@@ -229,6 +229,8 @@ describe("listItemsPage", () => {
     expect(recipeRow?.hasRecipe).toBe(true);
     expect(recipeRow).not.toHaveProperty("recipe");
     expect(plainRow).not.toHaveProperty("hasRecipe");
+    const full = await t.query(api.items.getItem, { id: recipeId });
+    expect(full?.recipe?.ingredients).toEqual(["rice"]);
   });
 
   it("only returns the caller's items", async () => {
@@ -2585,7 +2587,7 @@ describe("stale processing runs", () => {
     ).resolves.toBe("missing");
   });
 
-  it("finalizeItem persists a recipe extracted from a recipe page", async () => {
+  it("finalizeItem settles a run from the previous deploy and ignores its recipe", async () => {
     const { t, userId } = await as();
     const itemId = await processingLink(t, userId, FRESH_AGE);
     const runId = (await t.run((ctx) => ctx.db.get(itemId)))!.processingRunId;
@@ -2603,9 +2605,12 @@ describe("stale processing runs", () => {
         title: "Pancakes",
         description: "Fluffy breakfast pancakes",
         tags: ["breakfast"],
+        recipe,
       },
     });
-    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({ recipe });
+    const item = await t.run((ctx) => ctx.db.get(itemId));
+    expect(item).toMatchObject({ status: "ready", title: "Pancakes" });
+    expect(item).not.toHaveProperty("recipe");
   });
 
   it("keeps the recipe off the feed card", async () => {
