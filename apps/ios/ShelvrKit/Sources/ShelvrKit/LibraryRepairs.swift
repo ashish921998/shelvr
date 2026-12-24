@@ -9,12 +9,35 @@ public struct EditablePlace: Codable, Equatable, Sendable, ConvexEncodable {
   public let lng: Double?
   public let appleId: String?
   public let category: String?
+
+  func isLaterReading(of place: EditablePlace) -> Bool {
+    if let appleId, let other = place.appleId { return appleId == other }
+    guard name.caseInsensitiveCompare(place.name) == .orderedSame else { return false }
+    guard let city, let other = place.city else { return true }
+    return city.caseInsensitiveCompare(other) == .orderedSame
+  }
 }
 
 public struct SavePlaces: Decodable, Sendable {
   public let version: String
   public let ready: Bool
   public let places: [EditablePlace]
+
+  public func replaying(_ edited: [EditablePlace], madeTo original: [EditablePlace]) -> [EditablePlace] {
+    var removed = original, added = [EditablePlace](), merged = places
+    for place in edited {
+      if let index = removed.firstIndex(of: place) { removed.remove(at: index) } else { added.append(place) }
+    }
+    for place in removed {
+      let index = merged.firstIndex(of: place)
+        ?? merged.firstIndex { !original.contains($0) && $0.isLaterReading(of: place) }
+      if let index { merged.remove(at: index) }
+    }
+    for place in added where !merged.contains(where: { $0 == place || $0.appleId != nil && $0.appleId == place.appleId }) {
+      merged.append(place)
+    }
+    return merged
+  }
 }
 
 public struct PlaceMatches: Decodable, Sendable {
