@@ -25,6 +25,7 @@ const protectionValidator = v.union(
   v.literal("editorial"),
   v.literal("other_source"),
   v.literal("changed_since_import"),
+  v.literal("changed_since_preview"),
   v.literal("not_hidden"),
   v.literal("unverifiable"),
 );

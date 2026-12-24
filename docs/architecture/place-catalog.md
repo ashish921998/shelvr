@@ -2561,20 +2561,20 @@ guessed, and it cannot be hidden here.
 **What may be hidden.** Only an unmerged `catalog` venue with a known import run. Everything else is left alone, with
 one of these reasons, checked in this order:
 
-| Reason                 | The venue                                                                                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `missing`              | Does not exist, or the id is not a venue's                                                                                  |
-| `merged`               | Was merged into another                                                                                                     |
-| `live`                 | Is on Discover                                                                                                              |
-| `hidden_elsewhere`     | Is hidden, and not by an operation: a curated place taken down                                                              |
-| `hidden_by_operation`  | Is hidden by another operation                                                                                              |
-| `unknown_origin`       | Has no import run on record                                                                                                 |
-| `apple_backed`         | Holds an Apple id or an Apple reference, even a retired one                                                                 |
-| `editorial`            | Was picked, verified, given a source or matched by an editor, or has a locked or editor's fact                              |
-| `redirect_target`      | Stands for a venue that was merged into it                                                                                  |
-| `other_source`         | Has a fact from any source but its import's provider, a Google reference, or was confirmed by an import of another provider |
-| `changed_since_import` | Had a fact changed after it was created. **Only when hiding a whole import**                                                |
-| `unverifiable`         | Has more references or facts than one check reads, or a mark that does not fit its status                                   |
+| Reason                 | The venue                                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `missing`              | Does not exist, or the id is not a venue's                                                                                             |
+| `merged`               | Was merged into another                                                                                                                |
+| `live`                 | Is on Discover                                                                                                                         |
+| `hidden_elsewhere`     | Is hidden, and not by an operation: a curated place taken down                                                                         |
+| `hidden_by_operation`  | Is hidden by another operation                                                                                                         |
+| `unknown_origin`       | Has no import run on record                                                                                                            |
+| `apple_backed`         | Holds an Apple id or an Apple reference, even a retired one                                                                            |
+| `editorial`            | Was picked, verified, given a source or matched by an editor, or has a locked or editor's fact                                         |
+| `redirect_target`      | Stands for a venue that was merged into it                                                                                             |
+| `other_source`         | Has a fact from any source but its import's provider, a Google reference, or was confirmed by an import of another provider            |
+| `changed_since_import` | Had a fact changed after it was created. **Only when hiding a whole import**                                                           |
+| `unverifiable`         | Has more references or facts than one check reads. A `hiddenBy` that does not fit its status gives this reason before `unknown_origin` |
 
 - `changed_since_import` reads `updatedAt`, which `writePlace` now sets with every change of a fact. A later import
   that only confirms a venue does not set it, so a monthly refresh does not protect a bad import. One that
@@ -2604,7 +2604,8 @@ review.
 3. `advance` reads one page in one mutation. While `checking` it only repeats the preview. If the hash differs, the
    operation ends as `stale` and no venue changed. If it agrees, the operation is `running`.
 4. While `running`, `advance` tests each venue again, changes it, records the outcome in `placeVisibilityChanges` and
-   moves the cursor, all in one mutation. A venue that became protected is skipped with its reason.
+   moves the cursor, all in one mutation. A venue that became protected is skipped with its reason, and one whose facts
+   changed after the operation started is skipped as `changed_since_preview`. Preview again to take it.
 
 - **Paging cannot skip.** An import's venues are read by `by_import_run_id` and a restore's by the recorded changes. Neither
   key changes when a status does.
@@ -3109,7 +3110,7 @@ deployment is refused.
 - A second import of the same provider is refused while one is open.
 
 **Undo.** There is no command that removes an import, because later edits, saves and imports may rest on
-its venues. Stop with `cancel`, then [hide what it created](#hide-and-restore-imported-venues). The venues of one import are
+its venues. An open run has to end first: `cancel` it, or `finish` one that is `finalizing`. Then [hide what it created](#hide-and-restore-imported-venues). The venues of one import are
 those whose `importRunId` is that run.
 
 ### Hide and restore imported venues

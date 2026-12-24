@@ -25,6 +25,14 @@ export type Fold = { digest: string; planned: Record<string, number> };
 export const isOpen = ({ state }: Pick<Operation, "state">) =>
   state === "checking" || state === "running";
 
+export const stillAsPreviewed = (
+  { verdict, place }: Judged,
+  { startedAt }: Pick<Operation, "startedAt">,
+): Verdict =>
+  verdict === "eligible" && (place?.updatedAt ?? 0) > startedAt
+    ? "changed_since_preview"
+    : verdict;
+
 export const addTo = (counts: Record<string, number>, key: string) => {
   counts[key] = (counts[key] ?? 0) + 1;
 };

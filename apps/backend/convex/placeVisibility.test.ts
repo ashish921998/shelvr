@@ -33,6 +33,7 @@ import {
   searcher,
   startOf,
   statuses,
+  type Target,
   venueNamed,
   wholeDatabase,
   withoutVisibility,
@@ -340,6 +341,57 @@ describe("hiding one venue", () => {
       protected: [{ placeId: _id, reason: "changed_since_import" }],
     });
     expect(await run(t, hideVenues(_id))).toMatchObject({ changed: 1 });
+  });
+});
+
+describe("a venue that changes after its operation was checked", () => {
+  const setup = async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importRun(t, several(2), { release: RELEASES.middle });
+    return { t, ids: (await venues(t)).map(({ _id }) => _id) };
+  };
+  const checkedStart = async (t: TestBackend, target: Target) => {
+    const { operationId } = await startOf(
+      t,
+      target,
+      await confirmed(t, target),
+    );
+    while ((await advance(t, operationId)).state === "checking");
+    vi.setSystemTime(Date.now() + 1000);
+    return operationId;
+  };
+
+  it("is not hidden, although it was chosen", async () => {
+    const { t, ids } = await setup();
+    const operationId = await checkedStart(t, hideVenues(...ids));
+    await importRun(t, [named("venue-0", "Better Name")]);
+    expect(await finishOperation(t, operationId)).toMatchObject({
+      state: "completed",
+      eligible: 2,
+      changed: 1,
+      results: { hidden: 1, changed_since_preview: 1 },
+    });
+    expect(await statuses(t)).toEqual({
+      "Better Name": "catalog",
+      "Venue 1": "hidden",
+    });
+    await expectAuditsClean(t);
+  });
+
+  it("is not restored either, until it is previewed again", async () => {
+    const { t, ids } = await setup();
+    const { operationId: hide } = await run(t, hideVenues(...ids));
+    const operationId = await checkedStart(t, restoreOf(hide));
+    await editorNames(t, ids[0], "Better Name");
+    expect(await finishOperation(t, operationId)).toMatchObject({
+      results: { restored: 1, changed_since_preview: 1 },
+    });
+    expect(await run(t, restoreOf(hide))).toMatchObject({ changed: 1 });
+    expect(new Set(Object.values(await statuses(t)))).toEqual(
+      new Set(["catalog"]),
+    );
+    await expectAuditsClean(t);
   });
 });
 

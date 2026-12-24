@@ -31,6 +31,7 @@ import {
   requireRepeat,
   requireTarget,
   seedDigest,
+  stillAsPreviewed,
   venuesPage,
 } from "./model/placeVisibility";
 import {
@@ -331,7 +332,9 @@ async function advanceOperation(
   const { action, restores } = operation;
   const results = { ...operation.results };
   let restored = 0;
-  for (const { place, verdict } of judged) {
+  for (const held of judged) {
+    const { place } = held;
+    const verdict = stillAsPreviewed(held, operation);
     if (place === null) {
       addTo(results, "missing");
       continue;
