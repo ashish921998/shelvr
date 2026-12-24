@@ -92,12 +92,17 @@ test("only the scope decides whether the macOS runner starts", () => {
 
 const scopeStep = scope.steps.find(({ id }) => id === "scope");
 
-const runScope = (repo, event = "pull_request") => {
+const runScope = (repo, event = "pull_request", base = "main") => {
   const output = join(repo.dir, ".git/github-output");
   rmSync(output, { force: true });
   const { status } = runStep(scopeStep, {
     cwd: repo.dir,
-    env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: output },
+    env: {
+      ...process.env,
+      GITHUB_BASE_REF: base,
+      GITHUB_EVENT_NAME: event,
+      GITHUB_OUTPUT: output,
+    },
   });
   return status === 0 ? readFileSync(output, "utf8").trim() : "failed";
 };
@@ -164,20 +169,34 @@ test("a pull request starts the Swift job exactly when it changes a listed path"
 test("a stacked pull request counts the Swift changes it would carry into main", (t) => {
   const repo = createRepo("swift-scope-");
   t.after(repo.remove);
-  repo.commit("base", { [file]: source });
-  for (const [branch, path, expected] of [
-    ["swift-parent", "apps/ios/Shelvr/Parent.swift", true],
-    ["docs-parent", "docs/parent.md", false],
+  repo.commit("base", {
+    [file]: source,
+    "apps/ios/Shelvr/Parent.swift": "main\n",
+  });
+  for (const [branch, path, change, expected] of [
+    ["swift-parent", "apps/ios/Shelvr/Parent.swift", "README.md", true],
+    ["docs-parent", "docs/parent.md", "README.md", false],
+    [
+      "undone-parent",
+      "apps/ios/Shelvr/Parent.swift",
+      "apps/ios/Shelvr/Parent.swift",
+      true,
+    ],
   ]) {
     repo.git("switch", "--quiet", "-c", branch, "main");
     repo.commit(branch, { [path]: "parent\n" });
     mergePullRequest(
       repo,
-      () => repo.commit("docs", { "README.md": `${branch}\n` }),
+      () => repo.commit("child", { [change]: "main\n" }),
       branch,
       branch,
     );
-    assert.equal(runScope(repo), `swift=${expected}`, branch);
+    repo.git("update-ref", `refs/remotes/origin/${branch}`, branch);
+    assert.equal(
+      runScope(repo, "pull_request", branch),
+      `swift=${expected}`,
+      branch,
+    );
   }
 });
 
@@ -187,7 +206,10 @@ test("a push or manual run always starts the Swift job, and an unreadable diff f
   repo.commit("only commit", { [file]: source });
   assert.equal(runScope(repo, "push"), "swift=true");
   assert.equal(runScope(repo, "workflow_dispatch"), "swift=true");
-  assert.equal(runScope(repo), "failed");
+  repo.git("update-ref", "refs/remotes/origin/parent", "main");
+  assert.equal(runScope(repo, "pull_request", "parent"), "failed");
+  repo.git("update-ref", "refs/remotes/origin/main", "main");
+  assert.equal(runScope(repo, "pull_request", "missing"), "failed");
   assert.deepEqual(scope.steps[0].with, {
     "persist-credentials": false,
     "fetch-depth": 0,
