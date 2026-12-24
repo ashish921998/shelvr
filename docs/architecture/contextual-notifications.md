@@ -19,7 +19,6 @@ voted on.
 | ---------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
 | `weekly_shelf`   | _"The 12-hour short rib" and 2 more you saved this week_              | Sunday 09:00 local, with 3 unopened saves, this week's and older | Weekly shelf                                 |
 | `read_reminder`  | _"Why bread rises" is ready when you are._                            | An article unopened for a day or more (up to 90 days)            | Save reminders                               |
-| `cook_reminder`  | _Want to make "Lasagna" today?_                                       | A recipe saved 3+ days ago, not opened in the past week          | Save reminders                               |
 | `visit_reminder` | _Still want to go to "As Bifanas do Afonso"?_                         | A save naming a place not marked "We went", saved 3+ days ago    | Save reminders                               |
 | `trip_eve`       | _Your Lisbon trip is tomorrow / You saved 6 places to go._            | 18:00 local the evening before a dated trip with saved stops     | Save reminders                               |
 | `plan_vote`      | _First vote on your Austin shortlist / Maya would go to Jo's Coffee._ | Two minutes after the first vote on a vote link, once per link   | Save reminders (Android: Plan votes channel) |
@@ -46,17 +45,16 @@ The server pushes are `convex/notifications.ts` (`prepareSaveReminder`) and
 functions in `convex/model/saveReminders.ts`, with tests next to them.
 
 - **Which save.** A place is the first of a save's `places` the user has not
-  marked "We went" (`placeVisits`), unless the save is a recipe; a place on a
+  marked "We went" (`placeVisits`); a place on a
   day of a planned or stored trip is left to the trip. A save whose place was
   asked about from another save in the past 90 days waits, and a label that is
   only a number or a generic word ("Restaurant") is never named. An article is a link with a readable body
-  and no social `media`. A recipe is a save with a `recipe`. Anything else
+  and no social `media`. Anything else
   never gets a reminder, because a vague "remember this?" is the notification people
-  turn off. The notification names a recipe by `recipe.name` (the dish), and
-  anything else by its title. Each save is reminded about at most once; a
+  turn off. The notification names an article by its title. Each save is reminded about at most once; a
   reminder that never reached the user (paused, expired, no device) does not
   count, up to two tries. Places go first, and the kind sent last waits its
-  turn behind the other two, newest save first within each kind. A place
+  turn behind the other, newest save first within each kind. A place
   reminder names its place again at send time, so a "We went" in between
   moves it to the save's next place, or drops it.
 - **When.** At the local hour the user saved the most over the past 30 days,
@@ -622,7 +620,6 @@ Scoring inputs, all already in the schema:
 | Signal             | Source                        | Confidence                          |
 | ------------------ | ----------------------------- | ----------------------------------- |
 | Type and tags      | `items.tags`, `items.type`    | Observable                          |
-| Structured recipe  | `items.recipe`                | Observable                          |
 | Age, unopened      | `_creationTime`, `itemReads`  | Observable                          |
 | Filed into a space | `spaceItems.status = "saved"` | Observable, an explicit user choice |
 | Actionable intents | `items.intents`               | Observable                          |
@@ -666,8 +663,8 @@ The rung-one answer to [Interrupting a scroll](#interrupting-a-scroll).
   article body. Prefers shorter reads.
 - **Payload** the item's title and an estimated reading time.
 - **Lands on** `/item/{id}`.
-- **Silent when** nothing unopened qualifies. It never substitutes a photo or
-  a recipe for a nudge the user asked to be about reading.
+- **Silent when** nothing unopened qualifies. It never substitutes a photo
+  for a nudge the user asked to be about reading.
 - **Bucket** user-requested. Off by default; counts against the combined
   one-per-day requested cap.
 
@@ -734,7 +731,7 @@ cost little and keep the promise that Shelvr shows a user their own things:
   the first minute.
 - **Rank their own saves.** `resurfacing` and `reading_time` prefer the topics
   the user picked.
-- **Write a specific empty state.** "You said you're into recipes. Here's how to
+- **Write a specific empty state.** "You said you're into cafés. Here's how to
   grab one from Instagram" lands where activation actually happens.
 
 ### Open: does Shelvr ever send content the user did not save?
@@ -814,8 +811,7 @@ followed by a two-month wait, and a refusal tells us early at no cost.
 
 ### What the feedback says about the copy
 
-The user said _"read the article you saved"_, which means an article, not a photo or a
-recipe. Two consequences that carry into every rung:
+The user said _"read the article you saved"_, which means an article, not a photo. Two consequences that carry into every rung:
 
 - **Prefer readable items.** Links with an extracted article body, not images.
 - **Lead with the bound.** "About 4 minutes" is what makes the alternative to

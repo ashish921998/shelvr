@@ -87,7 +87,7 @@ export default function AppleConceptPage() {
             <span className={styles.check}>✓</span>
             <div>
               <strong>Saved to Shelvr</strong>
-              <small>Filed in Recipes</small>
+              <small>Filed in Trips</small>
             </div>
           </div>
         </div>
