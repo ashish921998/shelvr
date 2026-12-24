@@ -242,3 +242,18 @@ func libraryBadgesIdentifyOnlyTheOriginalSocialSite(url: String, expected: Libra
   #expect(pages.cursors == [nil, "b"])
   #expect(pages.matches == nil)
 }
+
+private actor OpenedSaveFFI: FakeFFI {
+  private(set) var calls: [String: [String: String]] = [:]
+
+  func mutation(name: String, args: [String: String]) async throws -> String {
+    calls[name] = args
+    return "null"
+  }
+}
+
+@Test @MainActor func openingASaveTellsTheServerWhichOne() async throws {
+  let ffi = OpenedSaveFFI()
+  try await offlineBackend(ffi: ffi).markSaveOpened("save-1")
+  #expect(await ffi.calls == ["notifications:markItemOpened": ["itemId": #""save-1""#]])
+}

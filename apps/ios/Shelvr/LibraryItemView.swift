@@ -53,6 +53,10 @@ struct LibraryItemView: View {
     .onAppear(perform: recordOpen)
     .onDisappear { recorded = false }
     .onChange(of: openable) { recordOpen() }
+    .task(id: openable ? id : nil) {
+      guard openable else { return }
+      try? await backend.markSaveOpened(id)
+    }
     .task(id: "\(id)-\(attempt)") {
       save = nil; loaded = false; failed = false
       do {
