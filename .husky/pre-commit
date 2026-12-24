@@ -9,6 +9,7 @@ for root in "$PWD" "$main"; do
     lock=$(git rev-parse --git-common-dir)/lint-staged.lock
     waited=0
     until mkdir "$lock" 2>/dev/null || [ "$waited" -ge 30 ]; do
+      [ "$waited" -gt 0 ] || echo "pre-commit: waiting up to 30 seconds for another worktree to finish formatting." >&2
       sleep 1
       waited=$((waited + 1))
     done

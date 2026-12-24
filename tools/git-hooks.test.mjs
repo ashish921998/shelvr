@@ -122,6 +122,7 @@ test("a commit waits while another worktree formats, because they share a stash"
   const result = commit("a.json", UNFORMATTED);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(existsSync(released), true, "The commit did not wait.");
+  assert.equal(result.stderr.match(/waiting up to/g)?.length, 1);
   assert.equal(committed("a.json"), FORMATTED);
 });
 
