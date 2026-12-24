@@ -1302,7 +1302,7 @@
     <string name="placeCorrection_search" formatted="false">Orte suchen</string>
     <string name="placeCorrection_save" formatted="false">Orte speichern</string>
     <string name="placeCorrection_retry" formatted="false">Öffne diesen Eintrag erneut, um die aktuellen Orte zu laden, und versuche es noch einmal.</string>
-    <string name="placeCorrection_changed" formatted="false">Die Orte dieses Eintrags haben sich während der Bearbeitung geändert. Prüfe, ob deine Änderungen noch in der Liste stehen, und speichere erneut.</string>
+    <string name="placeCorrection_changed" formatted="false">Die Orte dieses Eintrags haben sich während der Bearbeitung geändert. Prüfe die Liste und speichere alle Änderungen, die du noch möchtest.</string>
     <string name="placeCorrection_wait" formatted="false">Warte, bis dieser Eintrag verarbeitet wurde.</string>
     <string name="sharedLists_title" formatted="false">Geteilte Listen</string>
     <string name="sharedLists_dateSurpriseHint" formatted="false">Wir wählen eines, das mit dieser Liste klappt</string>

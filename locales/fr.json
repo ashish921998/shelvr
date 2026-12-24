@@ -1333,7 +1333,7 @@
   "placeCorrection.search": "Rechercher des lieux",
   "placeCorrection.save": "Enregistrer les lieux",
   "placeCorrection.retry": "Rouvrez cet élément pour charger les lieux actuels, puis réessayez.",
-  "placeCorrection.changed": "Les lieux de cet élément ont changé pendant la modification. Vérifiez que la liste contient toujours vos modifications, puis enregistrez à nouveau.",
+  "placeCorrection.changed": "Les lieux de cet élément ont changé pendant la modification. Vérifiez la liste et enregistrez les modifications que vous souhaitez encore apporter.",
   "placeCorrection.wait": "Attendez la fin du traitement de cet élément.",
   "sharedLists.title": "Listes partagées",
   "sharedLists.dateSurpriseHint": "On en choisit un possible avec cette liste",

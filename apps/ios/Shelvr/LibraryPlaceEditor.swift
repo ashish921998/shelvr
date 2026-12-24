@@ -7,8 +7,7 @@ struct LibraryPlaceEditor: View {
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
-  @State private var original: SavePlaces?
-  @State private var places: [EditablePlace] = []
+  @State private var edits: PlaceEdits?
   @State private var city = ""
   @State private var query = ""
   @State private var replacing: Int?
@@ -20,11 +19,11 @@ struct LibraryPlaceEditor: View {
 
   var body: some View {
     Group {
-      if let original {
+      if let edits {
         PaletteForm {
           Section {
-            let unmapped = SaveSpotReveal.unmappedRows(places)
-            ForEach(Array(places.enumerated()), id: \.offset) { index, place in
+            let unmapped = SaveSpotReveal.unmappedRows(edits.places)
+            ForEach(Array(edits.places.enumerated()), id: \.offset) { index, place in
               VStack(alignment: .leading) {
                 Text(place.name)
                 if let city = place.city { Text(city).font(.caption) }
@@ -37,7 +36,7 @@ struct LibraryPlaceEditor: View {
                     matches = []
                   }
                   Button(copy("placeCorrection.remove"), role: .destructive) {
-                    places.remove(at: index)
+                    self.edits?.places.remove(at: index)
                     clearSearch()
                   }
                 }.buttonStyle(.borderless)
@@ -53,7 +52,7 @@ struct LibraryPlaceEditor: View {
               Button {
                 var place = match.place
                 place.city = city.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let index = replacing { places[index] = place } else { places.append(place) }
+                if let index = replacing { self.edits?.places[index] = place } else { self.edits?.places.append(place) }
                 clearSearch()
               } label: {
                 VStack(alignment: .leading) {
@@ -64,8 +63,8 @@ struct LibraryPlaceEditor: View {
             }
             if replacing != nil { Button(copy("common.cancel")) { clearSearch() } }
           }
-          Button(copy("placeCorrection.save")) { Task { await commit(original) } }
-            .disabled(places == original.places)
+          Button(copy("placeCorrection.save")) { Task { await commit(edits) } }
+            .disabled(!edits.changed)
           if !message.isEmpty { Text(message).foregroundStyle(.secondary) }
         }.disabled(busy)
       } else if !message.isEmpty {
@@ -85,9 +84,8 @@ struct LibraryPlaceEditor: View {
             message = copy(value == nil ? "common.unavailable" : "placeCorrection.wait")
             return
           }
-          original = value
-          places = value.places
-          city = places.first?.city ?? ""
+          edits = PlaceEdits(value)
+          city = value.places.first?.city ?? ""
           return
         }
       } catch { if !Task.isCancelled { message = copy("errors.retrySoon") } }
@@ -119,28 +117,27 @@ struct LibraryPlaceEditor: View {
     }
   }
 
-  private func commit(_ original: SavePlaces) async {
+  private func commit(_ edits: PlaceEdits) async {
     guard !busy else { return }
     busy = true
     defer { busy = false }
     do {
-      try await backend.savePlaces(places, version: original.version, id: id)
+      try await backend.savePlaces(edits.places, version: edits.original.version, id: id)
       dismiss()
     } catch {
       if SaveFailure(error) == .proRequired { gate.askToPurchase() }
-      else { await recover(from: original) }
+      else { await recover(edits) }
     }
   }
 
-  private func recover(from original: SavePlaces) async {
-    guard let latest = try? await backend.readyPlaces(id, within: 8), latest.version != original.version else {
+  private func recover(_ edits: PlaceEdits) async {
+    guard let latest = try? await backend.readyPlaces(id, within: 8), latest.version != edits.original.version else {
       message = copy("errors.retrySoon")
       return
     }
-    guard !latest.alreadyHolds(places, madeTo: original.places) else { return dismiss() }
+    guard !edits.isStored(in: latest) else { return dismiss() }
     clearSearch()
-    places = latest.replaying(places, madeTo: original.places)
-    self.original = latest
+    self.edits = edits.replayed(onto: latest)
     message = copy("placeCorrection.changed")
   }
 }

@@ -2,7 +2,7 @@ import Combine
 import ConvexMobile
 import Foundation
 
-public struct EditablePlace: Codable, Equatable, Sendable, ConvexEncodable {
+public struct EditablePlace: Codable, Hashable, Sendable, ConvexEncodable {
   public let name: String
   public var city: String?
   public let lat: Double?
@@ -12,9 +12,10 @@ public struct EditablePlace: Codable, Equatable, Sendable, ConvexEncodable {
 
   func isLaterReading(of place: EditablePlace) -> Bool {
     if let appleId, let other = place.appleId { return appleId == other }
-    guard name.caseInsensitiveCompare(place.name) == .orderedSame else { return false }
+    guard PlaceIdentity.key(name) == PlaceIdentity.key(place.name) else { return false }
+    if place.lat != nil, lat != place.lat || lng != place.lng { return false }
     guard let city, let other = place.city else { return true }
-    return city.caseInsensitiveCompare(other) == .orderedSame
+    return PlaceIdentity.key(city) == PlaceIdentity.key(other)
   }
 }
 
@@ -22,25 +23,43 @@ public struct SavePlaces: Decodable, Sendable {
   public let version: String
   public let ready: Bool
   public let places: [EditablePlace]
+}
 
-  public func replaying(_ edited: [EditablePlace], madeTo original: [EditablePlace]) -> [EditablePlace] {
-    var removed = original, added = [EditablePlace](), merged = places
-    for place in edited {
-      if let index = removed.firstIndex(of: place) { removed.remove(at: index) } else { added.append(place) }
-    }
-    for place in removed {
-      let index = merged.firstIndex(of: place)
-        ?? merged.firstIndex { !original.contains($0) && $0.isLaterReading(of: place) }
-      if let index { merged.remove(at: index) }
-    }
-    for place in added where !merged.contains(where: { $0 == place || $0.appleId != nil && $0.appleId == place.appleId }) {
-      merged.append(place)
-    }
-    return merged
+public struct PlaceEdits: Sendable {
+  public let original: SavePlaces
+  public var places: [EditablePlace]
+
+  public init(_ original: SavePlaces) {
+    self.original = original
+    places = original.places
   }
 
-  public func alreadyHolds(_ edited: [EditablePlace], madeTo original: [EditablePlace]) -> Bool {
-    replaying(edited, madeTo: original) == places && places.allSatisfy { original.contains($0) || edited.contains($0) }
+  public var changed: Bool { places != original.places }
+
+  public func isStored(in latest: SavePlaces) -> Bool {
+    places.count == latest.places.count && Set(places) == Set(latest.places)
+  }
+
+  public func replayed(onto latest: SavePlaces) -> Self {
+    var next = Self(latest), removed = original.places, position = 0
+    for place in places {
+      if let index = removed.firstIndex(of: place) { removed.remove(at: index) }
+    }
+    for place in removed {
+      let index = next.places.firstIndex(of: place) ?? next.places.firstIndex { found in
+        found.isLaterReading(of: place) && !places.contains(where: found.isLaterReading)
+      }
+      if let index { next.places.remove(at: index) }
+    }
+    for place in places {
+      if let index = next.places.firstIndex(of: place) {
+        position = index + 1
+      } else if !original.places.contains(place) {
+        next.places.insert(place, at: position)
+        position += 1
+      }
+    }
+    return next
   }
 }
 

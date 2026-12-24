@@ -12,7 +12,13 @@ private let park = place("Park", lat: 32, appleId: "park")
 private let opened = [taco, cafe, bakery]
 
 private func replay(_ edited: [EditablePlace], onto latest: [EditablePlace], from original: [EditablePlace] = opened) -> [EditablePlace] {
-  SavePlaces(version: "2", ready: true, places: latest).replaying(edited, madeTo: original)
+  edits(edited, to: original).replayed(onto: SavePlaces(version: "2", ready: true, places: latest)).places
+}
+
+private func edits(_ edited: [EditablePlace], to original: [EditablePlace] = opened) -> PlaceEdits {
+  var edits = PlaceEdits(SavePlaces(version: "1", ready: true, places: original))
+  edits.places = edited
+  return edits
 }
 
 @Test func aRemovalKeepsWhatChangedElsewhereInItsOrder() {
@@ -34,12 +40,12 @@ private func replay(_ edited: [EditablePlace], onto latest: [EditablePlace], fro
   #expect(replay([cafe], onto: [cafe, place("Taco Bar", city: "Dallas")], from: [taco, cafe]) == [cafe, place("Taco Bar", city: "Dallas")])
 }
 
-@Test func aReplacementSurvivesAChangeToAnotherPlace() {
-  #expect(replay([park, cafe, bakery], onto: [taco, cafe]) == [cafe, park])
+@Test func aReplacementKeepsItsPositionAfterAChangeToAnotherPlace() {
+  #expect(replay([park, cafe, bakery], onto: [taco, cafe]) == [park, cafe])
 }
 
 private func alreadyHeld(_ edited: [EditablePlace], in latest: [EditablePlace]) -> Bool {
-  SavePlaces(version: "2", ready: true, places: latest).alreadyHolds(edited, madeTo: opened)
+  edits(edited).isStored(in: SavePlaces(version: "2", ready: true, places: latest))
 }
 
 @Test func editsWhoseReplyWasLostAreAlreadyHeld() {
@@ -57,4 +63,30 @@ private func alreadyHeld(_ edited: [EditablePlace], in latest: [EditablePlace]) 
 
 @Test func anUnsavedEditIsNotAlreadyHeld() {
   #expect(!alreadyHeld([taco, bakery], in: [taco, cafe, bakery, park]))
+}
+
+@Test func anAdditionTheSaveListsUnderAnotherCityIsNotAlreadyHeld() {
+  let dallas = place("Cafe", city: "Dallas", lat: 30, appleId: "cafe")
+  #expect(!alreadyHeld(opened + [dallas], in: [taco, cafe]))
+}
+
+@Test func aRemovalLeavesAnotherBranchChosenElsewhere() {
+  let pinned = place("Cafe", lat: 1), otherBranch = place("Cafe", lat: 2, appleId: "two")
+  #expect(replay([taco], onto: [otherBranch, taco], from: [pinned, taco]) == [otherBranch, taco])
+}
+
+@Test func aRemovalFollowsAPinThatGainedItsAppleId() {
+  let pinned = place("Cafe", lat: 1)
+  #expect(replay([taco], onto: [place("Café", lat: 1, appleId: "one"), taco], from: [pinned, taco]) == [taco])
+}
+
+@Test func aRemovalLeavesAChangedCopyOfANamesakeThePersonKept() {
+  let label = place("Cafe"), kept = place("Cafe", lat: 2, appleId: "two")
+  let changed = EditablePlace(name: "Cafe", city: "Austin", lat: 2, lng: 2, appleId: "two", category: "Bakery")
+  #expect(replay([kept], onto: [changed, park], from: [label, kept]) == [changed, park])
+}
+
+@Test func theCityThePersonChoseSurvivesTheSamePlaceAddedElsewhere() {
+  let dallas = place("Park", city: "Dallas", lat: 32, appleId: "park")
+  #expect(replay(opened + [dallas], onto: opened + [park]) == opened + [dallas, park])
 }

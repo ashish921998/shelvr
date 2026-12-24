@@ -1299,7 +1299,7 @@
   "placeCorrection.search": "Search places",
   "placeCorrection.save": "Save places",
   "placeCorrection.retry": "Reopen this save to load the latest places, then try again.",
-  "placeCorrection.changed": "The places in this save changed while you were editing. Check that the list still shows your edits, then save again.",
+  "placeCorrection.changed": "The places in this save changed while you were editing. Check the list and save any changes you still want.",
   "placeCorrection.wait": "Wait for this save to finish processing.",
   "sharedLists.title": "Shared lists",
   "sharedLists.dateSurpriseHint": "We'll pick one this list can make",

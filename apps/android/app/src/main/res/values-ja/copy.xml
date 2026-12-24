@@ -1268,7 +1268,7 @@
     <string name="placeCorrection_search" formatted="false">場所を検索</string>
     <string name="placeCorrection_save" formatted="false">場所を保存</string>
     <string name="placeCorrection_retry" formatted="false">この保存を開き直して最新の場所を読み込み、もう一度お試しください。</string>
-    <string name="placeCorrection_changed" formatted="false">編集中にこの保存の場所が変更されました。編集内容がリストに残っているか確認して、もう一度保存してください。</string>
+    <string name="placeCorrection_changed" formatted="false">編集中にこの保存の場所が変更されました。リストを確認し、必要な変更があれば保存してください。</string>
     <string name="placeCorrection_wait" formatted="false">この保存の処理が完了するまでお待ちください。</string>
     <string name="sharedLists_title" formatted="false">共有リスト</string>
     <string name="sharedLists_dateSurpriseHint" formatted="false">このリストでできるものを選びます</string>

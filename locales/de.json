@@ -1299,7 +1299,7 @@
   "placeCorrection.search": "Orte suchen",
   "placeCorrection.save": "Orte speichern",
   "placeCorrection.retry": "Öffne diesen Eintrag erneut, um die aktuellen Orte zu laden, und versuche es noch einmal.",
-  "placeCorrection.changed": "Die Orte dieses Eintrags haben sich während der Bearbeitung geändert. Prüfe, ob deine Änderungen noch in der Liste stehen, und speichere erneut.",
+  "placeCorrection.changed": "Die Orte dieses Eintrags haben sich während der Bearbeitung geändert. Prüfe die Liste und speichere alle Änderungen, die du noch möchtest.",
   "placeCorrection.wait": "Warte, bis dieser Eintrag verarbeitet wurde.",
   "sharedLists.title": "Geteilte Listen",
   "sharedLists.dateSurpriseHint": "Wir wählen eines, das mit dieser Liste klappt",
