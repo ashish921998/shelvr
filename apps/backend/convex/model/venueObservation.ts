@@ -38,6 +38,7 @@ export type RejectReason =
   | "invalid_locale"
   | "duplicate_locale"
   | "too_many_words"
+  | "too_many_texts"
   | "too_long"
   | "unsafe_text";
 
@@ -179,6 +180,9 @@ export function readContext<Source extends string>(
     },
   };
 }
+
+export const isUnsafeText = (text: string) =>
+  /[\p{Cc}\p{Cf}\p{Cs}\p{Co}]/u.test(text);
 
 export const join = (path: string, key: string | number) =>
   path === "" ? String(key) : `${path}.${key}`;

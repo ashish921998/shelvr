@@ -285,6 +285,11 @@ describe("holiday hours", () => {
       "invalid_note",
     ],
     [
+      "a note with a hidden character",
+      [{ date: "2026-12-25", state: "closed", note: "a\u0000b" }],
+      "invalid_note",
+    ],
+    [
       "a very long note",
       [{ date: "2026-12-25", state: "closed", note: "a".repeat(201) }],
       "invalid_note",
@@ -334,6 +339,18 @@ describe("holiday hours", () => {
         ],
       }),
     ).toBeDefined();
+  });
+
+  it("checks a Monday holiday against Sunday night", () => {
+    const early = { opens: 60, closes: 90 };
+    expect(
+      reasons({
+        hours: {
+          weekly: week(open(7, { opens: 1320, closes: 1560 })),
+          exceptions: [{ date: "2026-12-28", state: "open", ranges: [early] }],
+        },
+      }),
+    ).toEqual(["overlapping_ranges"]);
   });
 
   it("does not take holidays alone for a week", () => {
@@ -440,6 +457,17 @@ describe("other official facts", () => {
     expect(attributes?.accessibility).not.toHaveProperty("accessibleRestroom");
   });
 
+  it("reads minus zero as zero", () => {
+    const { proposal } = normalize({
+      costPerPerson: { min: -0, max: 5, currency: "EUR" },
+    });
+    expect(proposal?.groups[0]?.values.costPerPerson).toEqual({
+      min: 0,
+      max: 5,
+      currency: "EUR",
+    });
+  });
+
   it("lists what is unknown and proposes nothing for it", () => {
     expect(
       normalize({ walkIns: "unknown", hours: "unknown", dietary: undefined }),
@@ -509,6 +537,11 @@ describe("other official facts", () => {
       "booking",
       { url: "https://book.example", phone: "1" },
       "unsupported_field",
+    ],
+    [
+      "booking",
+      { url: "https://book.example", provider: "a\u202eb" },
+      "invalid_value",
     ],
     ["menuUrl", "cafe.example/menu", "invalid_url"],
     ["menuUrl", "https://cafe.example/\nmenu", "invalid_url"],

@@ -57,8 +57,9 @@ capital letters as storage does, not against the ISO list. A price of zero is fr
 
 **Drafts.** The words are the ones the design names, in `RECOMMENDATION_WORDS`. Noise, dress code, seasons, features and cuisine
 are not drafted yet. A summary holds 160 characters and a description 1,200, one text for each app language.
-A text with a digit, a currency sign, a link, or words about hours, price, diet, access, booking or
-availability is refused.
+A text with a digit, a currency sign, a link, or a phrase from the list `FACTUAL_CLAIMS` is refused. The list
+holds common phrases about hours, price, diet, access, booking and availability in the apps' languages. It is
+not complete, and no native speaker has checked it.
 
 ## What these checks cannot know
 
@@ -66,6 +67,7 @@ availability is refused.
   A link is checked for its form only. `safeFetch` refuses private addresses when a page is read.
 - That a draft is true, written in the language it names, or free of every factual claim. The claim check is a list of
   patterns: it refuses some harmless prose and can miss a claim in other words. The editor is the real check.
+- That two names of one zone are the same, on a runtime that does not treat them so. The hours are then refused.
 - That a reading time is honest. The collector must use its own clock, because a time in the future would
   block later readings.
 - That `reservations`, `walkIns`, `priceLevel` and `costPerPerson` agree with each other.
@@ -104,7 +106,7 @@ availability is refused.
 From the root of the repository:
 
 ```sh
-pnpm --filter backend exec vitest run convex/model/venue convex/venueProposals.test.ts
+pnpm --filter backend exec vitest run convex/model/venue
 ```
 
 They use invented venues. The property tests feed the functions valid and arbitrary input and check that they never throw,

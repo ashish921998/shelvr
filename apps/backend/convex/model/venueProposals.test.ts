@@ -1,10 +1,10 @@
 import type { FunctionArgs } from "convex/server";
 import { expect, it } from "vitest";
 
-import { internal } from "./_generated/api";
-import { normalizeVenueFacts } from "./model/venueFacts";
-import { insertPlace } from "./placeRefs.test.helpers";
-import { newConvexTest } from "./test.setup";
+import { internal } from "../_generated/api";
+import { normalizeVenueFacts } from "./venueFacts";
+import { insertPlace } from "../placeRefs.test.helpers";
+import { newConvexTest } from "../test.setup";
 
 type Group = FunctionArgs<
   typeof internal.placeProvenance.propose

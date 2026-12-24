@@ -15,6 +15,7 @@ import { readHours, readTimezone } from "./venueHours";
 import {
   asFields,
   attempt,
+  isUnsafeText,
   join,
   read,
   readContext,
@@ -177,7 +178,7 @@ function readBooking(input: unknown) {
   const url = readUrl(booking.url, "booking.url");
   const provider = booking.provider?.trim();
   const tidied = { url, ...(provider === undefined ? {} : { provider }) };
-  return validDetail("booking", tidied)
+  return validDetail("booking", tidied) && !isUnsafeText(provider ?? "")
     ? tidied
     : refuse("invalid_value", "booking.provider");
 }

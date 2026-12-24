@@ -6,6 +6,7 @@ import { RECOMMENDATION_WORDS } from "./placeVocab";
 import {
   asFields,
   attempt,
+  isUnsafeText,
   join,
   read,
   readContext,
@@ -40,20 +41,48 @@ export type VenueDraftsResult = {
 const MAX_WORDS = 20;
 const TEXT_LIMITS = { summary: 160, description: 1200 } as const;
 
+const starting = (stems: string) => new RegExp(`(?<!\\p{L})(?:${stems})`, "iu");
+const whole = (words: string) =>
+  new RegExp(`(?<!\\p{L})(?:${words})(?!\\p{L})`, "iu");
+
+const DAYS_EN = "mon|tues|wednes|thurs|fri|satur|sun";
+
 const FACTUAL_CLAIMS = [
   /[\p{N}\p{Sc}]/u,
   /https?:|www\.|@/iu,
-  /v[eé]gan|v[eé]g[eé]ta[rl]|hall?al|kosc?her|ca[cs]her\b|gluten/iu,
-  /[ビヴ]ィ?ーガン|ベジタリアン|ハラー?ル|コーシャ|グルテン|비건|채식|할랄|코셔|글루텐/u,
-  /wheelchair|step[\s-]?free|accessib|accesib|acess[ií]v|barrierefrei|rollstuhl/iu,
-  /silla de ruedas|fauteuil roulant|cadeira de rodas|車椅子|車いす|バリアフリー|휠체어/iu,
-  /free (?:entry|entrance|admission|of charge)|kostenlos|gratis|gratuit|grátis/iu,
-  /無料|무료/u,
-  /\bopen(?:s|ing)? (?:daily|late|until|till|every|all|at|on|from|hours)\b/iu,
-  /\bclose(?:s|d| at| on)\b|ge(?:öffnet|schlossen)|abiert|cerrad|\bouvert|ferm[eé]|\babert|fechad/iu,
-  /営業|定休|영업|휴무/u,
-  /reserv|r[eé]serv|\bbook(?:ing|ings|able)?\b|walk[\s-]?ins?\b|予約|예약/iu,
-  /availab|verfügbar|disponib|disponív/iu,
+  starting("v[eé]gan|v[eé]g[eé]ta[rl]|hall?al|kosc?her|gl[uú]ten"),
+  whole("ca[cs]her"),
+  /ヴィーガン|ビーガン|ベジタリアン|ハラー?ル|コーシャ|グルテン/u,
+  /비건|채식|할랄|코셔|글루텐/u,
+  starting(
+    "wheelchair|step[\\s-]?free|accessib|accesib|acess[ií]v|barrierefrei|rollstuhl|silla de ruedas|fauteuil roulant|cadeira de rodas",
+  ),
+  /車椅子|車いす|バリアフリー|휠체어/u,
+  starting("free (?:entry|entrance|admission|of charge)|kostenlos|gratis"),
+  starting("gratuit|grátis|freier eintritt"),
+  whole("(?:entry|entrance|admission) (?:is )?free|eintritt (?:ist )?frei"),
+  whole("entrada (?:es |é )?(?:libre|livre|franca)|entrée libre"),
+  whole("euros?|dollars?|dólar(?:es)?|pesos?|reais"),
+  /無料|ユーロ|ドル|[百千万]円|무료|유로|달러|[백천만]\s?원/u,
+  starting("(?:always|now) open"),
+  whole("open(?:s|ing)? (?:daily|late|until|till|every|all|at|on|from|hours)"),
+  starting(`open(?:s)? (?:${DAYS_EN})day`),
+  whole("closes|closed|close (?:at|on)|shut|shuts"),
+  whole("(?:ge)?öffnet|öffnungszeiten|geschlossen|schließt"),
+  whole("abren?|cierran?|cerrad[oa]s?|abrem|fecham?|fechad[oa]s?"),
+  whole("ouvre(?:nt)?|fermée?s?|ferment|ferme (?:à|le|les|tous|tard|tôt)"),
+  whole("abiert[oa]s? (?:todos|todas|cada|los|las|de|desde|hasta|toda)"),
+  whole("ouverte?s? (?:tous|toute|le|les|du|de|chaque|en|à|au)"),
+  whole("abert[oa]s? (?:todos|todas|de|das|até|aos|às|diariamente|toda)"),
+  /営業|定休|無休|開いて|閉ま|開店|閉店/u,
+  /영업|휴무|무휴|쉽니다|엽니다|닫습니다/u,
+  starting(
+    "reservations?(?!\\p{L})|reservas?(?!\\p{L})|reservier|réservations?(?!\\p{L})",
+  ),
+  whole("bookings?|bookable|book (?:ahead|a table|online|early)"),
+  starting("walk[\\s-]?ins?(?!\\p{L})"),
+  /予約|예약/u,
+  starting("availab|verfügbar|disponib|disponív"),
 ];
 
 export function normalizeVenueDrafts(input: unknown): VenueDraftsResult {
@@ -136,6 +165,10 @@ function readWordList(key: WordList, input: unknown): string[] {
 }
 
 function readTexts(input: unknown[], rejections: Rejection[]): DraftText[] {
+  if (input.length > Object.keys(pluralRules).length) {
+    attempt(rejections, () => refuse("too_many_texts", "texts"));
+    return [];
+  }
   const texts = input.flatMap(
     (entry, i) =>
       attempt(rejections, () => readText(entry, join("texts", i))) ?? [],
@@ -187,7 +220,7 @@ function readProse(
     .trim();
   if (text === "") refuse("empty", path);
   if (text.length > TEXT_LIMITS[key]) refuse("too_long", path);
-  if (/[\p{Cc}\p{Cf}\p{Cs}\p{Co}<>]/u.test(text)) refuse("unsafe_text", path);
+  if (isUnsafeText(text) || /[<>]/.test(text)) refuse("unsafe_text", path);
   if (FACTUAL_CLAIMS.some((claim) => claim.test(text)))
     refuse("factual_claim", path);
   return text;
