@@ -227,6 +227,27 @@ describe("previewing", () => {
 });
 
 describe("hiding one venue", () => {
+  it("lets search fold the older pair again that the hidden copy had split", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const search = await searcher(t);
+    const runId = await importRun(t, several(1));
+    const [{ name, city, lat, lng }] = await venues(t);
+    const twin = { city, lat, lng };
+    await insertPlace(t, name, { ...twin, appleId: "apple" });
+    await insertPlace(t, name, {
+      ...twin,
+      overtureId: "older",
+      source: "overture",
+      status: "catalog",
+    });
+    expect(await search(name)).toEqual([name, name, name]);
+    const { operationId } = await run(t, hideRun(runId));
+    expect(await search(name)).toEqual([name]);
+    await run(t, restoreOf(operationId));
+    expect(await search(name)).toEqual([name, name, name]);
+  });
+
   it("removes it from search and restores it, and touches nothing else", async () => {
     const t = newConvexTest();
     await seedLisbon(t);
@@ -731,6 +752,37 @@ describe("an operation", () => {
     expect(await finishOperation(t, operationId)).toMatchObject({
       state: "stale",
     });
+  });
+
+  it("refuses a used confirmation for another target, open or finished", async () => {
+    const { t, target, confirmation } = await setup();
+    const [{ _id }] = await venues(t);
+    const { operationId } = await startOf(t, target, confirmation);
+    const others = [hideVenues(_id), restoreOf(operationId)];
+    for (const other of others)
+      await expect(startOf(t, other, confirmation)).rejects.toThrow(
+        "another target",
+      );
+    await finishOperation(t, operationId);
+    const hidden = await venues(t);
+    for (const other of others)
+      await expect(startOf(t, other, confirmation)).rejects.toThrow(
+        "another target",
+      );
+    expect(await venues(t)).toEqual(hidden);
+  });
+
+  it("refuses a used confirmation once another operation ran", async () => {
+    const { t, target, confirmation } = await setup();
+    const { operationId } = await startOf(t, target, confirmation);
+    await finishOperation(t, operationId);
+    await run(t, restoreOf(operationId));
+    await expect(startOf(t, target, confirmation)).rejects.toThrow(
+      "Preview again",
+    );
+    expect(new Set(Object.values(await statuses(t)))).toEqual(
+      new Set(["catalog"]),
+    );
   });
 
   it("checks each venue again when it changes it", async () => {

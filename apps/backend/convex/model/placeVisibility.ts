@@ -89,21 +89,37 @@ export async function requireTarget(
   if (restores !== undefined) await requireHideOperation(ctx, restores);
 }
 
+const targetParts = ({ action, placeIds, runId, restores }: Target) => [
+  action,
+  placeIds === undefined ? null : chosen(placeIds),
+  runId ?? null,
+  restores ?? null,
+];
+
+const newestOperation = async (ctx: QueryCtx): Promise<Operation | null> =>
+  await ctx.db.query("placeVisibilityOperations").order("desc").first();
+
 export async function seedDigest(
   ctx: QueryCtx,
-  { action, placeIds, runId, restores }: Target,
+  target: Target,
 ): Promise<string> {
-  const previous = await ctx.db
-    .query("placeVisibilityOperations")
-    .order("desc")
-    .first();
-  return await batchDigest([
-    action,
-    placeIds === undefined ? null : chosen(placeIds),
-    runId ?? null,
-    restores ?? null,
-    previous?._id ?? null,
-  ]);
+  const previous = await newestOperation(ctx);
+  return await batchDigest([...targetParts(target), previous?._id ?? null]);
+}
+
+export async function requireRepeat(
+  ctx: QueryCtx,
+  known: Operation,
+  target: Target,
+): Promise<void> {
+  if (stableJson(targetParts(known)) !== stableJson(targetParts(target)))
+    throw new Error(
+      `This confirmation started operation ${known._id}, which has another target. Preview this one`,
+    );
+  if ((await newestOperation(ctx))?._id !== known._id)
+    throw new Error(
+      `This confirmation was used by operation ${known._id}, and another operation ran since. Preview again`,
+    );
 }
 
 export async function venuesPage(

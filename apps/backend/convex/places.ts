@@ -168,7 +168,9 @@ async function deduplicateCatalogResults(ctx: QueryCtx, rows: Doc<"places">[]) {
             .lte("lat", open.lat + RECIPROCAL_LATITUDE_RANGE),
         )
         .take(MAX_PEER_ROWS);
-      const peers = rows.filter((row) => row.mergedInto === undefined);
+      const peers = rows.filter(
+        (row) => row.mergedInto === undefined && row.hiddenBy === undefined,
+      );
       if (
         rows.length === MAX_PEER_ROWS ||
         peers.length > MAX_IDENTITY_CANDIDATES

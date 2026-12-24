@@ -28,6 +28,7 @@ import {
   foldPage,
   isOpen,
   judge,
+  requireRepeat,
   requireTarget,
   seedDigest,
   venuesPage,
@@ -269,7 +270,10 @@ export const start = internalMutation({
       .query("placeVisibilityOperations")
       .withIndex("by_confirmation", (q) => q.eq("confirmation", confirmation))
       .first();
-    if (known) return progressOf(known);
+    if (known) {
+      await requireRepeat(ctx, known, target);
+      return progressOf(known);
+    }
     if (!/^[0-9a-f]{64}$/.test(confirmation))
       throw new Error("Pass the confirmation that the preview returned");
     const why = reason.trim();

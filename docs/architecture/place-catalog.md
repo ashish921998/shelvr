@@ -2598,8 +2598,9 @@ review.
 1. `preview` reads the target in indexed pages and writes nothing. It answers with counts, up to 100 protected venues
    and a `confirmation`: a hash of the target, of every venue with its verdict and last change, and of the newest
    operation on the deployment.
-2. `start` needs that confirmation and a reason, and stores the operation as `checking`. The same confirmation always
-   gives the same operation, so a lost answer never starts a second one.
+2. `start` needs that confirmation and a reason, and stores the operation as `checking`. The same command
+   with the same confirmation gives the same operation, so a lost answer never starts a second one. A used confirmation is refused for
+   another target, and once another operation ran.
 3. `advance` reads one page in one mutation. While `checking` it only repeats the preview. If the hash differs, the
    operation ends as `stale` and no venue changed. If it agrees, the operation is `running`.
 4. While `running`, `advance` tests each venue again, changes it, records the outcome in `placeVisibilityChanges` and
@@ -2619,16 +2620,17 @@ twice. It gains references and no facts, and no import shows it again. After a r
 the hide, and the next import of the same or a newer release refreshes them.
 
 **Search and Discover.** `searchCatalog` reads `live` and `catalog` rows, and `inArea` reads `live` ones. So a hidden venue is in neither,
-and a restored one is back in search in the same write. `reindexPage` removes hidden rows from the map index and never adds a
+and a restored one is back in search in the same write. While hidden, a venue does not count as a twin when search folds one venue's Apple and Overture rows
+together. `reindexPage` removes hidden rows from the map index and never adds a
 catalog one.
 
 **Audits.** `placeImports:audit` blocks on a missing import run and on a venue whose `hiddenBy` does not agree with its status and its last
 recorded change. `placeVisibility:audit` blocks on a second open operation, a broken target, wrong counts, and orphan or repeated
 changes. It reports `lostHides`, a hide undone outside an operation, to look at.
 
-**Cost.** Counted from the code and tested under Convex's transaction limits in `convex-test`, not measured on a real backend. A page is 100 venues: about 400
-index reads and 201 writes when it hides. An operation reads its target twice after the preview, so central Lisbon's 3,116
-venues are 32 pages of checking and 32 of hiding. One command line call drives 50 pages. The audits have the same ceiling as the
+**Cost.** Counted from the code and tested under Convex's transaction limits in `convex-test`, not measured on a real backend. A page is 25 venues, and
+at most 100. For each venue it makes four index reads, and two writes when it hides. An operation reads its target twice after the preview, so central Lisbon's 3,116
+venues are 125 pages of checking and 125 of hiding. One call drives 50 pages, and the tool calls until the operation ends. The audits have the same ceiling as the
 import audit, one action of 10 minutes.
 
 **Limits to know.**
