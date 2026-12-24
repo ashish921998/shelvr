@@ -384,3 +384,95 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   let duplicate = delivery.resumeAfterBackground()
   #expect(!duplicate)
 }
+
+private struct FakeAPNs {
+  let rotatesOnUnregister: Bool
+  private var current = Data([1])
+  private var registered = false
+
+  init(rotatesOnUnregister: Bool) { self.rotatesOnUnregister = rotatesOnUnregister }
+
+  var live: Data? { registered ? current : nil }
+
+  mutating func unregister() {
+    registered = false
+    if rotatesOnUnregister { current = Data([current[0] + 1]) }
+  }
+
+  mutating func register() -> Data {
+    registered = true
+    return current
+  }
+}
+
+private struct EnrollingPhone {
+  var session = UUID()
+  var apns: FakeAPNs
+  var delivery = PushDeliveryState()
+  var proven: Set<String> = []
+
+  init(rotatesOnUnregister: Bool) { apns = FakeAPNs(rotatesOnUnregister: rotatesOnUnregister) }
+
+  mutating func enroll() {
+    for _ in 0..<5 where !delivery.defersEnrollment(for: session) {
+      if delivery.prepare(generation: session, verified: proven, alreadyRegistered: apns.live != nil) { apns.unregister() }
+      guard let token = delivery.token else {
+        register()
+        continue
+      }
+      proven = [PushDeliveryState.digest(token)]
+      if delivery.confirm(token, generation: session) { register() }
+      return
+    }
+  }
+
+  mutating func relaunch() { delivery = PushDeliveryState() }
+
+  private mutating func register() {
+    if delivery.receive(apns.register()) { apns.unregister() }
+  }
+}
+
+@Test(arguments: [true, false]) func aNewPhoneEndsEnrollmentWithTheTokenItProved(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect(phone.proven == [PushDeliveryState.digest(live)])
+  #expect(phone.delivery.permitsPresentation && !phone.delivery.rotationDeferred)
+}
+
+@Test(arguments: [true, false]) func aPhoneStuckOnADeadProofRecoversAndKeepsItsTokenAcrossLaunches(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  phone.proven = [PushDeliveryState.digest(Data([200]))]
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect(phone.delivery.permitsPresentation)
+  for _ in 0..<3 {
+    phone.relaunch()
+    phone.enroll()
+    #expect(phone.apns.live == live && phone.delivery.permitsPresentation)
+  }
+}
+
+@Test(arguments: [true, false]) func aTokenReplacedBehindTheAppsBackIsRetiredOnceThenSettles(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  let inherited = phone.apns.register()
+  phone.proven = [PushDeliveryState.digest(Data([200]))]
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect((live != inherited) == rotates)
+  #expect(phone.proven == [PushDeliveryState.digest(live)] && phone.delivery.permitsPresentation)
+}
+
+@Test func theNextAccountNeverKeepsThePreviousAccountsToken() throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: true)
+  let previous = phone.apns.register()
+  phone.proven = [PushDeliveryState.digest(previous)]
+  phone.enroll()
+  #expect(phone.apns.live == previous)
+  phone.session = UUID()
+  phone.proven = []
+  #expect(!phone.delivery.defersEnrollment(for: phone.session))
+  phone.enroll()
+  #expect(phone.apns.live != previous)
+}
