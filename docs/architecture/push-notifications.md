@@ -63,7 +63,8 @@ provider token cannot be minted, also goes through Expo in the same pass.
   `android`, and the `apns` kinds only with `ios`. A call without them clears them.
 - The APNs collapse id and the Android tag are the `notificationId`. The FCM message is
   data-only, in Expo's envelope. `apps/backend/convex/testdata/push/` pins both payloads.
-- A direct success has no receipt. FCM `UNREGISTERED` and APNs `410` disable the device.
+- A direct success has no receipt. FCM `UNREGISTERED` and APNs `410` disable the device,
+  unless it registered a different raw token, or none, after the send began.
 - A timeout keeps the recipient pending for the next attempt, with no Expo send, because the push
   may have been accepted. A retry can therefore deliver twice; the second replaces the first while
   it is still shown.

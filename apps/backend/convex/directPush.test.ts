@@ -8,7 +8,7 @@ import {
   it,
   vi,
 } from "vitest";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { apnsRequest, fcmRequest, type PushMessage } from "./model/directPush";
 import type { NativeKind } from "./model/notificationFields";
@@ -87,7 +87,9 @@ const expoTickets = (body: string) =>
 
 type Answer = (call: Call) => Response | Promise<Response>;
 
-function stubFetch(answers: { apns?: Answer; fcm?: Answer } = {}) {
+function stubFetch(
+  answers: { apns?: Answer; fcm?: Answer; expo?: Answer } = {},
+) {
   let accessTokens = 0;
   vi.stubGlobal(
     "fetch",
@@ -99,7 +101,8 @@ function stubFetch(answers: { apns?: Answer; fcm?: Answer } = {}) {
       };
       calls.push(call);
       const host = new URL(url).host;
-      if (host === "exp.host") return expoTickets(call.body);
+      if (host === "exp.host")
+        return answers.expo?.(call) ?? expoTickets(call.body);
       if (host === "oauth2.googleapis.com")
         return new Response(
           JSON.stringify({
@@ -166,13 +169,40 @@ async function seed(devices: Device[]) {
     });
     return notificationId;
   };
+  const sendShelf = async () => {
+    const digestId = await t.run(async (ctx) => {
+      await ctx.db.insert("notificationPreferences", {
+        userId,
+        weeklyShelfEnabled: true,
+        nextDigestAt: Date.now() + 7 * 86400000,
+        updatedAt: Date.now(),
+      });
+      return ctx.db.insert("weeklyDigests", {
+        userId,
+        weekStart: Date.now(),
+        createdAt: Date.now(),
+        itemIds: [itemId],
+        deliveryStatus: "pending",
+        deliveryNextAttemptAt: Date.now(),
+      });
+    });
+    await t.action(internal.notificationDelivery.send, { digestId });
+    return digestId;
+  };
   const row = (notificationId: Id<"saveReminders">) =>
     t.run((ctx) => ctx.db.get(notificationId));
   const enabled = async () =>
     (await t.run((ctx) => ctx.db.query("notificationDevices").collect()))
       .filter((device) => device.enabled)
       .map((device) => device.token);
-  return { t, itemId, send, row, enabled };
+  const register = (device: Device) =>
+    t
+      .withIdentity({ subject: `${userId}|session` })
+      .mutation(api.notifications.registerDevice, {
+        ...device,
+        platform: device.nativeKind === "fcm" ? "android" : "ios",
+      });
+  return { t, itemId, send, sendShelf, row, enabled, register };
 }
 
 const fcmDevice = {
@@ -186,6 +216,37 @@ const apnsDevice = {
   nativeKind: "apns",
 } as const;
 const expoDevice = { token: "ExponentPushToken[old]" };
+
+const unregistered = [
+  [
+    "APNs 410 Unregistered",
+    apnsDevice,
+    () =>
+      new Response(JSON.stringify({ reason: "Unregistered" }), {
+        status: 410,
+      }),
+  ],
+  [
+    "FCM UNREGISTERED",
+    fcmDevice,
+    () =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 404,
+            status: "NOT_FOUND",
+            details: [
+              {
+                "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError",
+                errorCode: "UNREGISTERED",
+              },
+            ],
+          },
+        }),
+        { status: 404 },
+      ),
+  ],
+] as const;
 
 describe("direct push", () => {
   it("sends through Expo only while no credentials are set", async () => {
@@ -229,26 +290,8 @@ describe("direct push", () => {
   it("still sends the weekly shelf straight to an FCM row", async () => {
     configureFcm();
     stubFetch();
-    const { t } = await seed([fcmDevice]);
-    const digestId = await t.run(async (ctx) => {
-      const userId = (await ctx.db.query("users").first())!._id;
-      await ctx.db.insert("notificationPreferences", {
-        userId,
-        weeklyShelfEnabled: true,
-        nextDigestAt: Date.now() + 7 * 86400000,
-        updatedAt: Date.now(),
-      });
-      const item = await ctx.db.query("items").first();
-      return ctx.db.insert("weeklyDigests", {
-        userId,
-        weekStart: Date.now(),
-        createdAt: Date.now(),
-        itemIds: [item!._id],
-        deliveryStatus: "pending",
-        deliveryNextAttemptAt: Date.now(),
-      });
-    });
-    await t.action(internal.notificationDelivery.send, { digestId });
+    const { t, sendShelf } = await seed([fcmDevice]);
+    const digestId = await sendShelf();
     expect(hosts()).toEqual(["oauth2.googleapis.com", "fcm.googleapis.com"]);
     expect(JSON.parse(calls[1].body)).toMatchObject({
       message: {
@@ -336,48 +379,112 @@ describe("direct push", () => {
     ]);
   });
 
-  it.each([
-    [
-      "APNs 410 Unregistered",
-      apnsDevice,
-      () =>
-        new Response(JSON.stringify({ reason: "Unregistered" }), {
-          status: 410,
-        }),
-    ],
-    [
-      "FCM UNREGISTERED",
-      fcmDevice,
-      () =>
-        new Response(
-          JSON.stringify({
-            error: {
-              code: 404,
-              status: "NOT_FOUND",
-              details: [
-                {
-                  "@type":
-                    "type.googleapis.com/google.firebase.fcm.v1.FcmError",
-                  errorCode: "UNREGISTERED",
-                },
-              ],
-            },
-          }),
-          { status: 404 },
-        ),
-    ],
-  ] as const)("disables the device on %s", async (_, device, answer) => {
-    configureApns();
+  it.each(unregistered)(
+    "disables the device on %s",
+    async (_, device, answer) => {
+      configureApns();
+      configureFcm();
+      stubFetch({ apns: answer, fcm: answer });
+      const { send, row, enabled } = await seed([device, expoDevice]);
+      const notificationId = await send();
+      expect(expoTargets()).toEqual([expoDevice.token]);
+      expect(
+        (await row(notificationId))?.deliveryRecipients?.[0],
+      ).toMatchObject({
+        state: "failed",
+        error: "DeviceNotRegistered",
+      });
+      expect(await enabled()).toEqual([expoDevice.token]);
+    },
+  );
+
+  it.each(unregistered)(
+    "keeps a phone that registered a new native token before %s for the old one",
+    async (_, device, answer) => {
+      configureApns();
+      configureFcm();
+      const answerLate = async () => {
+        await register({ ...device, nativeToken: "new-native-token" });
+        return answer();
+      };
+      stubFetch({ apns: answerLate, fcm: answerLate });
+      const { send, row, enabled, register } = await seed([device]);
+      const notificationId = await send();
+      expect(await row(notificationId)).toMatchObject({
+        deliveryStatus: "failed",
+        deliveryRecipients: [{ error: "DeviceNotRegistered" }],
+      });
+      expect(await enabled()).toEqual([device.token]);
+    },
+  );
+
+  it("keeps a phone whose native token changed while a shelf was refused", async () => {
     configureFcm();
-    stubFetch({ apns: answer, fcm: answer });
-    const { send, row, enabled } = await seed([device, expoDevice]);
-    const notificationId = await send();
-    expect(expoTargets()).toEqual([expoDevice.token]);
-    expect((await row(notificationId))?.deliveryRecipients?.[0]).toMatchObject({
-      state: "failed",
-      error: "DeviceNotRegistered",
+    stubFetch({
+      fcm: async () => {
+        await register({ ...fcmDevice, nativeToken: "new-native-token" });
+        return unregistered[1][2]();
+      },
     });
-    expect(await enabled()).toEqual([expoDevice.token]);
+    const { sendShelf, enabled, register } = await seed([fcmDevice]);
+    await sendShelf();
+    expect(await enabled()).toEqual([fcmDevice.token]);
+  });
+
+  it("keeps a phone that registered without a native token before the refusal", async () => {
+    configureApns();
+    stubFetch({
+      apns: async () => {
+        await register(expoOnly);
+        return unregistered[0][2]();
+      },
+    });
+    const expoOnly = { token: apnsDevice.token };
+    const { send, enabled, register } = await seed([apnsDevice]);
+    await send();
+    expect(await enabled()).toEqual([apnsDevice.token]);
+  });
+
+  it("disables a device Expo refuses even when its native token changed", async () => {
+    stubFetch({
+      expo: async () => {
+        await register({ ...apnsDevice, nativeToken: "new-native-token" });
+        return Response.json({
+          data: [
+            { status: "error", details: { error: "DeviceNotRegistered" } },
+          ],
+        });
+      },
+    });
+    const { send, enabled, register } = await seed([apnsDevice]);
+    await send();
+    expect(await enabled()).toEqual([]);
+  });
+
+  it("disables a refused device for a send that started before direct rejections were reported", async () => {
+    const { t, itemId, enabled } = await seed([apnsDevice]);
+    const reminderId = await t.run(async (ctx) =>
+      ctx.db.insert("saveReminders", {
+        userId: (await ctx.db.get(itemId))!.userId,
+        itemId,
+        kind: "read",
+        createdAt: Date.now(),
+        deliveryStatus: "pending",
+        deliveryAttempts: 1,
+      }),
+    );
+    await t.mutation(internal.notificationDelivery.finishReminder, {
+      reminderId,
+      attempt: 1,
+      recipients: [
+        {
+          token: apnsDevice.token,
+          state: "failed",
+          error: "DeviceNotRegistered",
+        },
+      ],
+    });
+    expect(await enabled()).toEqual([]);
   });
 
   it.each([
