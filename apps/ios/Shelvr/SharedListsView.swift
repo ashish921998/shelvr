@@ -31,6 +31,30 @@ struct SharedListsView: View {
   }
 }
 
+struct SharedPlanCityPicker: View {
+  let cities: PlanRoutes.ListCities
+  let listID: String
+  let start: AppLink.PlanStart
+  @Environment(\.copy) private var copy
+
+  var body: some View {
+    switch cities {
+    case .gone:
+      ContentUnavailableView(copy("sharedLists.goneTitle"), systemImage: "person.2",
+        description: Text(copy("sharedLists.goneBody")))
+    case .empty:
+      ContentUnavailableView(copy("sharedLists.emptyTitle"), systemImage: "mappin",
+        description: Text(copy("sharedLists.emptyBody")))
+    case let .available(choices):
+      PaletteList {
+        ForEach(choices, id: \.self) { city in
+          NavigationLink(city, value: AppLink.plan(start, city: city, listID: listID))
+        }
+      }
+    }
+  }
+}
+
 struct JoinListView: View {
   let token: String
   var requestJoin: (() -> Void)?

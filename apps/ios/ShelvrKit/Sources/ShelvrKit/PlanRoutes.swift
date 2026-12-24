@@ -20,6 +20,18 @@ public enum PlanRoutes {
     case goOutCities(PlanDay?)
   }
 
+  public enum ListCities: Equatable, Sendable {
+    case gone
+    case empty
+    case available([String])
+
+    public init(_ cities: [String]?) {
+      guard let cities else { self = .gone; return }
+      let choices = cities.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+      self = choices.isEmpty ? .empty : .available(choices)
+    }
+  }
+
   public static func destination(_ link: AppLink) -> Destination? {
     let city = link.query.first { $0.name == "city" }?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let day = link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init)

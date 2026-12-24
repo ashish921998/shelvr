@@ -43,6 +43,13 @@ import Testing
   #expect(try destination("/new-trip/extra?city=Porto") == nil)
 }
 
+@Test func sharedCityPickerDistinguishesMissingAndEmptyLists() {
+  #expect(PlanRoutes.ListCities(nil) == .gone)
+  #expect(PlanRoutes.ListCities([]) == .empty)
+  #expect(PlanRoutes.ListCities([" ", "\t\n"]) == .empty)
+  #expect(PlanRoutes.ListCities(["São Paulo", "", "Kyoto"]) == .available(["São Paulo", "Kyoto"]))
+}
+
 @Test(arguments: ["", "%20", "%09%20%0A"])
 func aSharedTripWithABlankCityKeepsTheListAndDayThroughSelection(blank: String) throws {
   let day = try #require(PlanDay("2026-12-18"))

@@ -356,12 +356,10 @@ struct SignedInView: View {
         firstSpot: PlanRoutes.firstSpot(link)) { setPath(path + [$0]) }.id(link)
     case let .listCities(id, start):
       SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": id], type: SharedListDetail?.self) { list in
-        PaletteList {
-          ForEach(list?.cities ?? [], id: \.self) { city in
-            NavigationLink(city, value: AppLink.plan(start, city: city, listID: id))
-          }
-        }
+        SharedPlanCityPicker(cities: .init(list?.cities), listID: id, start: start)
       }
+      .id(id)
+      .navigationTitle(copy("sharedLists.title"))
     case let .dateCities(day):
       PlanCityView(target: { .datePlan(city: $0, date: day) })
     case let .goOutCities(day):
