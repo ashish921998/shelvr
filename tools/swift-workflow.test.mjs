@@ -123,7 +123,7 @@ test("a pull request starts the Swift job exactly when it changes a listed path"
 
   for (const path of paths) assert.match(path, /^[\w./*-]+$/);
   const samples = paths.map((path) =>
-    path.replace("**", "deep/er/file.txt").replace("*", "sample"),
+    path.replaceAll("**", "deep/er/file.txt").replaceAll("*", "sample"),
   );
   for (const [path, expected] of [
     ...samples.map((path) => [path, true]),
