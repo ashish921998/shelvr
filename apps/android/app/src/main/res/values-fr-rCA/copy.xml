@@ -1336,6 +1336,7 @@
     <string name="placeCorrection_search" formatted="false">Rechercher des lieux</string>
     <string name="placeCorrection_save" formatted="false">Enregistrer les lieux</string>
     <string name="placeCorrection_retry" formatted="false">Rouvrez cet élément pour charger les lieux actuels, puis réessayez.</string>
+    <string name="placeCorrection_changed" formatted="false">Les lieux de cet élément ont changé pendant la modification. Vérifiez la liste et enregistrez les modifications que vous voulez encore apporter.</string>
     <string name="placeCorrection_wait" formatted="false">Attendez la fin du traitement de cet élément.</string>
     <string name="sharedLists_title" formatted="false">Listes partagées</string>
     <string name="sharedLists_dateSurpriseHint" formatted="false">On en choisit un possible avec cette liste</string>

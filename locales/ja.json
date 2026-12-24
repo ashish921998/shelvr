@@ -1265,6 +1265,7 @@
   "placeCorrection.search": "場所を検索",
   "placeCorrection.save": "場所を保存",
   "placeCorrection.retry": "この保存を開き直して最新の場所を読み込み、もう一度お試しください。",
+  "placeCorrection.changed": "編集中にこの保存の場所が変更されました。リストを確認し、必要な変更があれば保存してください。",
   "placeCorrection.wait": "この保存の処理が完了するまでお待ちください。",
   "sharedLists.title": "共有リスト",
   "sharedLists.dateSurpriseHint": "このリストでできるものを選びます",

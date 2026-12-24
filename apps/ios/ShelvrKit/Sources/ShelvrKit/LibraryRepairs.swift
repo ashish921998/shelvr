@@ -2,19 +2,69 @@ import Combine
 import ConvexMobile
 import Foundation
 
-public struct EditablePlace: Codable, Equatable, Sendable, ConvexEncodable {
+public struct EditablePlace: Codable, Hashable, Sendable, ConvexEncodable {
   public let name: String
   public var city: String?
   public let lat: Double?
   public let lng: Double?
   public let appleId: String?
   public let category: String?
+
+  func isLaterReading(of place: EditablePlace) -> Bool {
+    if let appleId, let other = place.appleId { return appleId == other }
+    guard PlaceIdentity.key(name) == PlaceIdentity.key(place.name) else { return false }
+    if place.lat != nil, lat != place.lat || lng != place.lng { return false }
+    guard let city, let other = place.city else { return true }
+    return PlaceIdentity.key(city) == PlaceIdentity.key(other)
+  }
 }
 
 public struct SavePlaces: Decodable, Sendable {
   public let version: String
   public let ready: Bool
   public let places: [EditablePlace]
+}
+
+public struct PlaceEdits: Sendable {
+  public let original: SavePlaces
+  public var places: [EditablePlace]
+
+  public init(_ original: SavePlaces) {
+    self.original = original
+    places = original.places
+  }
+
+  public var changed: Bool { places != original.places }
+
+  public func isStored(in latest: SavePlaces) -> Bool {
+    places.count == latest.places.count && Set(places) == Set(latest.places)
+  }
+
+  public func replayed(onto latest: SavePlaces) -> Self {
+    let kept = places.filter(original.places.contains)
+    var next = Self(latest), removed = original.places, position = 0
+    for place in kept {
+      if let index = removed.firstIndex(of: place) { removed.remove(at: index) }
+    }
+    for place in removed {
+      let index = next.places.firstIndex(of: place) ?? next.places.firstIndex { found in
+        found.isLaterReading(of: place) && !kept.contains(where: found.isLaterReading)
+      }
+      if let index { next.places.remove(at: index) }
+    }
+    for place in places {
+      let isKept = kept.contains(place)
+      let index = next.places.firstIndex(of: place)
+        ?? (isKept ? next.places.firstIndex { $0.isLaterReading(of: place) } : nil)
+      if let index {
+        position = index + 1
+      } else if !isKept {
+        next.places.insert(place, at: position)
+        position += 1
+      }
+    }
+    return next
+  }
 }
 
 public struct PlaceMatches: Decodable, Sendable {
