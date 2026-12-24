@@ -28,6 +28,7 @@ baseline=$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD ma
 }
 app_path='^apps/(backend|web|ios/ShelvrKit|android/kit)/'
 code_file='\.(ts|tsx|js|mjs)$'
+passing_test='(Test|Suite) .* (started\.|passed after [0-9.]+ seconds\.)$'
 changed=()
 while IFS= read -r -d '' f; do
   [[ "$f" =~ $app_path && "$f" != */_generated/* && "$f" != *.md ]] && changed+=("$f")
@@ -107,7 +108,7 @@ collect() {
       timed_out=true
     elif [ "$status" -ne 0 ]; then
       failed_checks+="${checks[n]%%:*};"
-      failures+=$'\n'"### ${checks[n]}"$'\n'"$(tail -n 60 "$work/$n.log")"$'\n'
+      failures+=$'\n'"### ${checks[n]}"$'\n'"$(grep -avE "$passing_test" "$work/$n.log" | tail -n 60)"$'\n'
     fi
   done
   checks=()

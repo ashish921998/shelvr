@@ -66,7 +66,13 @@ exit 0
   chmodSync(join(scratch, "pnpm"), 0o755);
   writeFileSync(
     join(scratch, "swift"),
-    `#!/bin/sh\necho "swift $*" >>"${log}"\n[ "$FAKE_FAIL" != swift ]\n`,
+    `#!/bin/sh
+echo "swift $*" >>"${log}"
+[ "$FAKE_FAIL" = swift ] || exit 0
+echo "Test planFitsOneDay() recorded an issue"
+seq -f "Test fits%g() passed after 0.001 seconds." 100
+exit 1
+`,
   );
   chmodSync(join(scratch, "swift"), 0o755);
   repo.commit("root", {
@@ -431,7 +437,10 @@ describe("the stop hook", { concurrency: 4 }, () => {
       repo.commit("kit", {
         "apps/ios/ShelvrKit/Sources/A.swift": "let a = 1\n",
       });
-      assert.equal((await stop({ fail: "swift" })).status, 2);
+      const { status, stderr } = await stop({ fail: "swift" });
+      assert.equal(status, 2);
+      assert.match(stderr, /planFitsOneDay/);
+      assert.doesNotMatch(stderr, /passed after/);
       assert.deepEqual(calls(), [
         "swift test --package-path apps/ios/ShelvrKit --skip Live",
       ]);
