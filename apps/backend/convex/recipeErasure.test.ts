@@ -29,7 +29,12 @@ async function seed() {
   return { t, items };
 }
 
-const counted = { scanned: 120, recipes: 60, withoutOtherText: 30 };
+const counted = {
+  scanned: 120,
+  recipes: 60,
+  withoutOtherText: 30,
+  ownerGone: 0,
+};
 
 it("counts stored recipes without changing a save", async () => {
   const { t, items } = await seed();
@@ -55,5 +60,23 @@ it("erases every stored recipe, leaves the rest of each save, and is safe to rep
     scanned: 120,
     recipes: 0,
     withoutOtherText: 0,
+    ownerGone: 0,
   });
+});
+
+it("leaves the saves of an account that is being deleted to its deletion", async () => {
+  const { t, items } = await seed();
+  await t.run(async (ctx) => {
+    const user = await ctx.db.query("users").first();
+    await ctx.db.patch(user!._id, { deleting: true });
+  });
+  const before = await items();
+
+  expect(await t.action(internal.recipeErasure.run, { erase: true })).toEqual({
+    scanned: 120,
+    recipes: 0,
+    withoutOtherText: 0,
+    ownerGone: 60,
+  });
+  expect(await items()).toEqual(before);
 });
