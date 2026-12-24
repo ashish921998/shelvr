@@ -11,12 +11,47 @@ public enum PlanRoutes {
     return value
   }
 
-  public static func tripSetup(_ link: AppLink) -> (city: String, listID: String?, start: PlanDay?)? {
-    guard link.path == ["new-trip"] else { return nil }
-    let city = link.query.first(where: { $0.name == "city" })?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+  public enum Destination: Equatable, Sendable {
+    case trip(city: String, listID: String?, start: PlanDay?)
+    case date(city: String, listID: String?, day: PlanDay?)
+    case goOut(city: String, listID: String?, day: PlanDay?)
+    case listCities(id: String, start: AppLink.PlanStart)
+    case dateCities(PlanDay?)
+    case goOutCities(PlanDay?)
+  }
+
+  public enum ListCities: Equatable, Sendable {
+    case gone
+    case empty
+    case available([String])
+
+    public init(_ list: SharedListDetail?) {
+      guard let list else { self = .gone; return }
+      var populated = Set(list.places.map { PassportSection.cityKey($0.city) })
+      populated.remove("")
+      let choices = list.cities.filter { populated.contains(PassportSection.cityKey($0)) }
+      self = choices.isEmpty ? .empty : .available(choices)
+    }
+  }
+
+  public static func destination(_ link: AppLink) -> Destination? {
+    let city = link.query.first { $0.name == "city" }?.value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let day = link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init)
     let list = listID(link)
-    if list != nil, city.isEmpty { return nil }
-    return (city, list, link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
+    switch link.path {
+    case ["new-trip"]:
+      if city.isEmpty, let list { return .listCities(id: list, start: .trip(day)) }
+      return .trip(city: city, listID: list, start: day)
+    case ["go-out"]:
+      if !city.isEmpty { return .goOut(city: city, listID: list, day: day) }
+      if let list { return .listCities(id: list, start: .goOut(day)) }
+      return .goOutCities(day)
+    case ["date-plan"]:
+      if !city.isEmpty { return .date(city: city, listID: list, day: day) }
+      if let list { return .listCities(id: list, start: .evening(day)) }
+      return .dateCities(day)
+    default: return nil
+    }
   }
 
   public static func tripInclude(_ link: AppLink) -> TripInclude? {

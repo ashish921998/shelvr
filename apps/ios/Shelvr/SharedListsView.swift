@@ -31,6 +31,30 @@ struct SharedListsView: View {
   }
 }
 
+struct SharedPlanCityPicker: View {
+  let cities: PlanRoutes.ListCities
+  let listID: String
+  let start: AppLink.PlanStart
+  @Environment(\.copy) private var copy
+
+  var body: some View {
+    switch cities {
+    case .gone:
+      ContentUnavailableView(copy("sharedLists.goneTitle"), systemImage: "person.2",
+        description: Text(copy("sharedLists.goneBody")))
+    case .empty:
+      ContentUnavailableView(copy("sharedLists.emptyTitle"), systemImage: "mappin",
+        description: Text(copy("sharedLists.emptyBody")))
+    case let .available(choices):
+      PaletteList {
+        ForEach(choices, id: \.self) { city in
+          NavigationLink(city, value: AppLink.plan(start, city: city, listID: listID))
+        }
+      }
+    }
+  }
+}
+
 struct JoinListView: View {
   let token: String
   var requestJoin: (() -> Void)?
@@ -135,9 +159,9 @@ struct SharedListView: View {
           }
           if !places.isEmpty {
             Section {
-              plan(trip: false, city: city, title: "homePlaces.planDate")
+              NavigationLink(copy("homePlaces.planDate"), value: AppLink.goOut(city: city, listID: id))
               if places.contains(where: { !($0.wentBy?.contains { $0.isYou } ?? ($0.visitedAt != nil)) }) {
-                plan(trip: true, city: city, title: "homePlaces.planTrip")
+                NavigationLink(copy("homePlaces.planTrip"), value: AppLink.plan(.trip(nil), city: city, listID: id))
               }
             }
           }
@@ -237,10 +261,5 @@ struct SharedListView: View {
     } message: { Text($0.message) }
     .socialOperation(operation, failure: copy("sharedLists.failed"), close: copy("common.close"))
     .alert(copy("sharedLists.failed"), isPresented: $failed) { Button(copy("common.close")) {} }
-  }
-  @ViewBuilder private func plan(trip: Bool, city: String, title: String) -> some View {
-    if let link = SharedListDetail.planLink(trip: trip, city: city, list: id) {
-      NavigationLink(copy(title), value: link)
-    }
   }
 }

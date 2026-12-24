@@ -150,7 +150,6 @@ Use continuous corners. Tiles have a 14 pt radius, compact choices 16, action ca
 | Mark a category      | `ClayArtwork`                                | Clay icon for a category, shortcut or empty photo. Line SF Symbols stay on commands. Hidden from VoiceOver beside a visible label.                 |
 | Choose an answer     | `ShelvrChoice`                               | Standard for one answer, prominent for the date/trip fork. A check, an outline and the selected VoiceOver trait agree. The caller owns navigation. |
 | Choose a destination | `CityPhotoChoice`                            | Caption at the lower leading corner. The selected photo gains a check and honey rim.                                                               |
-| Open a task          | `HomeActionCard`                             | A symbol, title, explanation and chevron. Use a button and a meaningful accessibility hint.                                                        |
 | Find a destination   | Native `TextField`                           | Match the city label and city identifier. Keep the alternative for an undecided user.                                                              |
 | Identify a place     | `TileRow`, `PlaceArtwork`, `HomeMapBadge`    | Use a matched photo, then a known category, then the map badge. Keep a visible place name and hide duplicate artwork from VoiceOver.               |
 | Show an itinerary    | `FirstPlanCard`, `PlanStopBadge`             | City and activity cover, day picker, numbered stops and explicit source labels. Actual map actions appear only where the row is interactive.       |
@@ -167,7 +166,7 @@ ShelvrChoice(title: title, detail: detail, emoji: artwork, prominent: true,
   selected: isSelected, action: choose)
 ```
 
-**Plan covers.** Reuse `PlanPostcard` for the city confirmation and its compact version in the itinerary. Lead with the chosen activity for dates and the destination for trips. Keep the decorative heart or plane separate from earned passport stamps. For the three-screen offer, match photos to `goal_activity` and `goal_city`. Hide the city photo and label if the person skipped the destination. Keep the timeline and prices clear of artwork.
+**Plan covers.** Use `PlanPostcard` in the itinerary. Lead with the chosen activity for dates and the destination for trips. Keep the decorative heart or plane separate from earned passport stamps. For the three-screen offer, match photos to `goal_activity` and `goal_city`. Hide the city photo and label if the person skipped the destination. Keep the timeline and prices clear of artwork.
 
 **The Place Rule.** Show a specific venue only when the source matches it. A photo of the city belongs on the destination cover. Use the category artwork or map badge for an unknown venue. Use SF Symbols for commands and the shared MapPlace vocabulary for food and activity artwork.
 

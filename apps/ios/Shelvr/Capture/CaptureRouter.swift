@@ -49,11 +49,6 @@ nonisolated enum CaptureRouter {
     return .note
   }
 
-  /// Every link attribute in Siri's attributed text (`name` and `content`).
-  static func linkAttributes(in strings: [AttributedString]) -> [URL] {
-    return strings.flatMap { string in string.runs.compactMap { $0.link } }
-  }
-
   static func isImage(_ attachment: Attachment) -> Bool {
     if let type = attachment.type {
       return type.conforms(to: .image)

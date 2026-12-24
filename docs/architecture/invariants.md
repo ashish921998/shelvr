@@ -1076,7 +1076,7 @@ skimmed, so a later pass should start here.
     and `model/retentionMessaging.ts`.
 - **iOS files read and judged to hold no invariant.** `Map/MapCameraCommand`, `MapClusterTap`,
   `MapSuggestions`, `MapFocus`, `MapScene`, `MapVisits`, `TripMap`, `DatePlanDraft`,
-  `ReservedClearance`, `PlaceGlyph`, `FirstPlanImagery`, `OnboardingBurst`, `OnboardingOffer`,
+  `ReservedClearance`, `PlaceGlyph`, `FirstPlanImagery`, `OnboardingOffer`,
   `SaveSpotReveal`, `ShareRevealLookup`, `SpotlightThumbnail`, `StarterCity`, `SupportConversation`,
   `Passport/{ContourLoops, PassportBooklet, PassportStory, PassportMilestones, PassportInvite,
 UnstampedPlace}`, `Social/{SharedList, SocialActions}`, `Auth/SignInFailure` (local backoff) and

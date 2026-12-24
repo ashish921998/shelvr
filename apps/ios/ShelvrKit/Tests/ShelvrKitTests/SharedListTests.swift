@@ -26,13 +26,29 @@ import Testing
   #expect(!place.matches(name: "Santa Joana", lat: 38.8, lng: -9.14, apple: "A-1", item: nil))
 }
 
-@Test func listPlansCarryTheListAndChosenCityIntoBothPlanners() {
-  for trip in [false, true] {
-    let link = SharedListDetail.planLink(trip: trip, city: "Rio + São Paulo", list: "list")
-    #expect(link?.path == [trip ? "new-trip" : "go-out"])
-    #expect(link?.query.first { $0.name == "city" }?.value == "Rio + São Paulo")
-    #expect(link?.query.first { $0.name == "listId" }?.value == "list")
+@Test func thePlannerOnlyOffersCitiesWithPlacesOnThisList() {
+  func picker(cities: [String], places: [String]) -> PlanRoutes.ListCities {
+    let rows = places.enumerated().map { index, city in
+      SharedListDetail.Place(_id: String(index), name: "Place", city: city, itemId: nil, addedByName: nil,
+        appleId: nil, lat: nil, lng: nil, isNew: false, visitedAt: nil, addedByYou: false, wentBy: nil)
+    }
+    return PlanRoutes.ListCities(SharedListDetail(_id: "list", name: "Weekend", inviteToken: "abc",
+      isOwner: false, covered: true, trips: nil, members: [], places: rows, cities: cities))
   }
+  let cities = ["São Paulo", "Lisbon", "Kyoto", " "]
+  #expect(PlanRoutes.ListCities(nil) == .gone)
+  #expect(picker(cities: [], places: []) == .empty)
+  #expect(picker(cities: cities, places: []) == .empty)
+  #expect(picker(cities: cities, places: [" ", "\t"]) == .empty)
+  #expect(picker(cities: cities, places: ["KYOTO", " são   paulo ", "Kyoto"]) == .available(["São Paulo", "Kyoto"]))
+}
+
+@Test func listPlansCarryTheListAndChosenCityIntoBothPlanners() {
+  let city = "Rio + São Paulo"
+  let trip = AppLink.plan(.trip(nil), city: city, listID: "list")
+  let evening = AppLink.goOut(city: city, listID: "list")
+  #expect(PlanRoutes.destination(trip) == .trip(city: city, listID: "list", start: nil))
+  #expect(PlanRoutes.destination(evening) == .goOut(city: city, listID: "list", day: nil))
 }
 
 @Test func sharedListPickerUsesServerPlaceIdentity() throws {

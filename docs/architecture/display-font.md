@@ -9,9 +9,7 @@ system serif for its wordmark (`FontFamily.Serif` in `Screens.kt`). In the Swift
 Bricolage Grotesque Display Bold, for the `shelvr` wordmark and screen titles
 (`Typography.swift`: `wordmarkFont`, `displayFont`), and its text face is SF Pro
 Rounded. The wordmark moved from Crimson Pro to Bricolage on 12 December 2026 so
-it matches the titles beside it. The app still bundles
-`CrimsonProRoman-Regular.ttf` (`apps/ios/Shelvr/Fonts`, listed under
-`UIAppFonts`) with its license in `crimson-pro-license.json`.
+it matches the titles beside it.
 
 Crimson Pro was chosen as the closest free match to the retired Exposure [0]
 face. Measured over the 52 Latin letters at a shared x-height, its letter shapes
