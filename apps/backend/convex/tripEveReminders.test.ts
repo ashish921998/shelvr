@@ -420,6 +420,22 @@ describe("delivering the trip eve push", () => {
     expect(await enabled()).toBe(true);
   });
 
+  it("keeps that phone when the trip date also moved during the refusal", async () => {
+    const { t, tripId, reminder } = await queued();
+    const enabled = await rotateTokenDuringApnsRefusal(t);
+    const refuse = fetch;
+    const moveThenRefuse = vi.fn<typeof fetch>(async (...request) => {
+      await t.run((ctx) => ctx.db.patch(tripId, { startDate: "2026-10-30" }));
+      return refuse(...request);
+    });
+    vi.stubGlobal("fetch", moveThenRefuse);
+    await send(t, reminder._id);
+    expect(moveThenRefuse.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.push.apple.com/3/device/old-native-token",
+    ]);
+    expect(await enabled()).toBe(true);
+  });
+
   it("names the device's registration in the trip eve push", async () => {
     const { t, reminder, tripId } = await queued({
       stops: [
