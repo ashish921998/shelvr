@@ -27,12 +27,11 @@ import Testing
 }
 
 @Test func listPlansCarryTheListAndChosenCityIntoBothPlanners() {
-  for trip in [false, true] {
-    let link = SharedListDetail.planLink(trip: trip, city: "Rio + São Paulo", list: "list")
-    #expect(link?.path == [trip ? "new-trip" : "go-out"])
-    #expect(link?.query.first { $0.name == "city" }?.value == "Rio + São Paulo")
-    #expect(link?.query.first { $0.name == "listId" }?.value == "list")
-  }
+  let city = "Rio + São Paulo"
+  let trip = AppLink.plan(.trip(nil), city: city, listID: "list")
+  let evening = AppLink.goOut(city: city, listID: "list")
+  #expect(PlanRoutes.destination(trip) == .trip(city: city, listID: "list", start: nil))
+  #expect(PlanRoutes.destination(evening) == .goOut(city: city, listID: "list", day: nil))
 }
 
 @Test func sharedListPickerUsesServerPlaceIdentity() throws {

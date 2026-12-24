@@ -80,11 +80,13 @@ extension AppLink {
   }
 
   public static func datePlan(city: String, date: PlanDay? = nil) -> AppLink {
-    AppLink(path: ["date-plan"], query: [URLQueryItem(name: "city", value: city)] + dateItem(date))
+    plan(.evening(date), city: city)
   }
 
-  public static func goOut(city: String? = nil, date: PlanDay? = nil) -> AppLink {
-    AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date))
+  public static func goOut(city: String? = nil, date: PlanDay? = nil, listID: String? = nil) -> AppLink {
+    let location = city.map { [URLQueryItem(name: "city", value: $0)] } ?? []
+    let list = listID.map { [URLQueryItem(name: "listId", value: $0)] } ?? []
+    return AppLink(path: ["go-out"], query: location + dateItem(date) + list)
   }
 
   public static func goOutRoute(from place: MapPlace) -> String? {

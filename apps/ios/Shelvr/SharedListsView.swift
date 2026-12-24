@@ -135,9 +135,9 @@ struct SharedListView: View {
           }
           if !places.isEmpty {
             Section {
-              plan(trip: false, city: city, title: "homePlaces.planDate")
+              NavigationLink(copy("homePlaces.planDate"), value: AppLink.goOut(city: city, listID: id))
               if places.contains(where: { !($0.wentBy?.contains { $0.isYou } ?? ($0.visitedAt != nil)) }) {
-                plan(trip: true, city: city, title: "homePlaces.planTrip")
+                NavigationLink(copy("homePlaces.planTrip"), value: AppLink.plan(.trip(nil), city: city, listID: id))
               }
             }
           }
@@ -237,10 +237,5 @@ struct SharedListView: View {
     } message: { Text($0.message) }
     .socialOperation(operation, failure: copy("sharedLists.failed"), close: copy("common.close"))
     .alert(copy("sharedLists.failed"), isPresented: $failed) { Button(copy("common.close")) {} }
-  }
-  @ViewBuilder private func plan(trip: Bool, city: String, title: String) -> some View {
-    if let link = SharedListDetail.planLink(trip: trip, city: city, list: id) {
-      NavigationLink(copy(title), value: link)
-    }
   }
 }

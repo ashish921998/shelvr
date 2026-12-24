@@ -240,42 +240,7 @@ struct SignedInView: View {
           if let id = link.query.first(where: { $0.name == "itemId" })?.value {
             LibraryPlaceEditor(id: id).id(id)
           } else { ShellDestination() }
-        case "new-trip" where link.path.count == 1, "date-plan", "go-out":
-          if link.path == ["new-trip"], let trip = PlanRoutes.tripSetup(link) {
-            TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start, include: PlanRoutes.tripInclude(link)) { created in
-              guard path.last == link else { return }
-              path[path.count - 1] = created
-            }.id(link)
-          } else if let city = link.query.first(where: { $0.name == "city" })?.value, !city.isEmpty {
-            let listID = PlanRoutes.listID(link)
-            let date = link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init)
-            if link.path == ["go-out"] {
-              GoOutView(city: city, listID: listID, date: date, first: PlanRoutes.firstSpot(link), include: PlanRoutes.tripInclude(link),
-                from: "go_out") { next in
-                if path.last == link { path[path.count - 1] = next }
-              }.id(link)
-            } else {
-              CityDateView(city: city, listID: listID, selectedDate: date, savedID: PlanRoutes.savedDateID(link),
-                firstSpot: PlanRoutes.firstSpot(link)) { setPath(path + [$0]) }
-                .id(link)
-            }
-          } else if let listID = PlanRoutes.listID(link) {
-            SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": listID], type: SharedListDetail?.self) { list in
-              PaletteList { ForEach(list?.cities ?? [], id: \.self) { city in
-                var route: URLComponents {
-                  var parts = URLComponents()
-                  parts.path = link.path.first == "new-trip" ? "/new-trip" : "/date-plan"
-                  parts.queryItems = [URLQueryItem(name: "city", value: city), URLQueryItem(name: "listId", value: listID)]
-                  return parts
-                }
-                if let target = route.string.flatMap({ AppLink($0) }) { NavigationLink(city, value: target) }
-              } }
-            }
-          } else {
-            PlanCityView(goOut: link.path == ["go-out"], date: link.query.first { $0.name == "date" }?.value) { target in
-              if link.path == ["go-out"], path.last == link { path[path.count - 1] = target }
-            }
-          }
+        case "new-trip", "date-plan", "go-out": planning(link)
         case "trip-plan" where link.path.count == 2: CityTripView(id: link.path[1], sharedOnly: access.restrictsPersonalAccess, open: open).id(link.path[1])
         case "add-trip-stop":
           if let id = link.query.first(where: { $0.name == "tripId" })?.value {
@@ -376,6 +341,35 @@ struct SignedInView: View {
     }
   }
 
+  @ViewBuilder private func planning(_ link: AppLink) -> some View {
+    let replace: (AppLink) -> Void = { next in
+      if path.last == link { path[path.count - 1] = next }
+    }
+    switch PlanRoutes.destination(link) {
+    case let .trip(city, listID, start):
+      TripPlannerFlow(city: city, listID: listID, start: start, include: PlanRoutes.tripInclude(link), open: replace).id(link)
+    case let .goOut(city, listID, day):
+      GoOutView(city: city, listID: listID, date: day, first: PlanRoutes.firstSpot(link), include: PlanRoutes.tripInclude(link),
+        from: "go_out", open: replace).id(link)
+    case let .date(city, listID, day):
+      CityDateView(city: city, listID: listID, selectedDate: day, savedID: PlanRoutes.savedDateID(link),
+        firstSpot: PlanRoutes.firstSpot(link)) { setPath(path + [$0]) }.id(link)
+    case let .listCities(id, start):
+      SocialQuery(query: "sharedLists:getSharedList", arguments: ["listId": id], type: SharedListDetail?.self) { list in
+        PaletteList {
+          ForEach(list?.cities ?? [], id: \.self) { city in
+            NavigationLink(city, value: AppLink.plan(start, city: city, listID: id))
+          }
+        }
+      }
+    case let .dateCities(day):
+      PlanCityView(target: { .datePlan(city: $0, date: day) })
+    case let .goOutCities(day):
+      PlanCityView(target: { .goOut(city: $0, date: day) }, singleCity: replace)
+    case nil: ShellDestination()
+    }
+  }
+
   private func navigate(to link: AppLink, fromPersonalIntent: Bool = false) {
     librarySearchSeed = nil
     if sheet == .addSpots, !SaveSpotReveal.fromShare(link) { sheet = nil }
@@ -448,9 +442,8 @@ private struct ShellDestination: View {
 }
 
 private struct PlanCityView: View {
-  let goOut: Bool
-  let date: String?
-  let singleCity: (AppLink) -> Void
+  let target: (String) -> AppLink
+  var singleCity: ((AppLink) -> Void)?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @State private var cities: [LibraryCity]?
@@ -466,21 +459,15 @@ private struct PlanCityView: View {
           ContentUnavailableView(copy("plan.emptyTitle"), systemImage: "mappin",
             description: Text(copy("homePlaces.planNeedsPlaces")))
         } else {
-          PaletteList { ForEach(cities, id: \.city) { city in
-            var url: URLComponents {
-              var parts = URLComponents()
-              parts.path = goOut ? "/go-out" : "/date-plan"
-              parts.queryItems = [URLQueryItem(name: "city", value: city.city)]
-              if let date { parts.queryItems?.append(URLQueryItem(name: "date", value: date)) }
-              return parts
+          let onlyTarget = cities.count == 1 ? cities.first.map { target($0.city) } : nil
+          PaletteList {
+            ForEach(cities, id: \.city) { city in
+              NavigationLink(city.city, value: target(city.city))
             }
-            if let link = url.string.flatMap({ AppLink($0) }) {
-              NavigationLink(city.city, value: link)
-                .task(id: cities.count == 1 ? link : nil) {
-                  if cities.count == 1 { singleCity(link) }
-                }
-            }
-          } }
+          }
+          .task(id: onlyTarget) {
+            if let onlyTarget { singleCity?(onlyTarget) }
+          }
         }
       } else {
         ProgressView()
