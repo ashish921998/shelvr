@@ -433,6 +433,48 @@ export default defineSchema({
     .index("by_user_and_savedAt", ["userId", "savedAt"])
     .index("by_item", ["itemId"]),
 
+  savePlaceLinks: defineTable({
+    userId: v.id("users"),
+    itemId: v.id("items"),
+    savedAt: v.number(),
+    key: v.string(),
+    order: v.number(),
+    name: v.string(),
+    aliases: v.optional(v.array(v.string())),
+    pinName: v.optional(v.string()),
+    city: v.optional(v.string()),
+    point: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+    appleId: v.optional(v.string()),
+    category: v.optional(v.string()),
+    cuisine: v.optional(cuisineValidator),
+    corrected: v.boolean(),
+    sources: v.array(
+      v.object({
+        kind: v.union(v.literal("name"), v.literal("pin"), v.literal("intent")),
+        index: v.number(),
+      }),
+    ),
+    placeId: v.optional(v.id("places")),
+    matchedRef: v.optional(
+      v.object({ provider: providerValidator, ref: v.string() }),
+    ),
+    resolution: v.union(
+      v.literal("matched"),
+      v.literal("candidate"),
+      v.literal("ambiguous"),
+      v.literal("missing_id"),
+      v.literal("name_only"),
+      v.literal("excluded"),
+    ),
+    reason: v.optional(v.string()),
+    mappingVersion: v.number(),
+    resolvedAt: v.number(),
+  })
+    .index("by_item_and_key", ["itemId", "key"])
+    .index("by_user_and_saved_at", ["userId", "savedAt"])
+    .index("by_place_and_user", ["placeId", "userId"])
+    .index("by_apple_id_and_resolution", ["appleId", "resolution"]),
+
   spaces: defineTable({
     userId: v.string(),
     fixtureKey: v.optional(v.string()),
