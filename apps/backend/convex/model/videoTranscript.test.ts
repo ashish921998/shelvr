@@ -251,16 +251,12 @@ describe("fetchMonidTranscript", () => {
   ] as const)(
     "reads a %s video through Monid's free endpoint",
     async (site, url, endpoint) => {
-      const timeout = vi.spyOn(AbortSignal, "timeout");
       answer({ status: "COMPLETED", output: { text: "First stop, Lucali." } });
       await expect(fetchMonidTranscript(site, url)).resolves.toBe(
         "First stop, Lucali.",
       );
       const [called, init] = fetchMock.mock.calls[0] as [string, RequestInit];
       expect(called).toBe("https://api.monid.ai/v1/run");
-      expect(timeout).toHaveBeenCalledWith(10_000);
-      expect(init.signal).toBe(timeout.mock.results[0].value);
-      timeout.mockRestore();
       expect(init).toMatchObject({
         method: "POST",
         redirect: "error",
@@ -273,6 +269,34 @@ describe("fetchMonidTranscript", () => {
       });
     },
   );
+
+  it("gives up on a slow reply after 10 seconds", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+      const controller = new AbortController();
+      setTimeout(
+        () => controller.abort(new DOMException("slow", "TimeoutError")),
+        ms,
+      );
+      return controller.signal;
+    });
+    fetchMock.mockImplementation(
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason)),
+        ),
+    );
+    const settled = vi.fn();
+    const read = fetchMonidTranscript("TikTok", TIKTOK).then(settled);
+
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await read;
+    expect(settled).toHaveBeenCalledWith(undefined);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("caps what the prompt receives", async () => {
     answer({
