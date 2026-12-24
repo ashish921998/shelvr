@@ -265,11 +265,11 @@ Three pull requests, each reviewed and merged before the next starts. All three 
 of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
 provider decision in the architecture is settled.
 
-| Step | Scope                                                                                                          | State                                                    |
-| ---- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                      |
-| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Implemented and tested in its pull request. Not deployed |
-| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Not started                                              |
+| Step | Scope                                                                                                          | State                                                              |
+| ---- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 3B.1 | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                                |
+| 3B.2 | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                |
+| 3B.3 | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Ran on local backends; in review. Nothing imported into production |
 
 ### Phase 3B.1
 
@@ -313,6 +313,14 @@ provider decision in the architecture is settled.
 
 ### Phase 3B.2
 
+- **PR:** #1286, merged 23 December 2026 at 16:31 UTC as `e02c95a31ea18cfa4b00a206a3d1f1a6c2a56d8c`.
+- **CI:** the push to `main` passed,
+  [CI run 51382573518](https://github.com/ashish921998/shelvr/actions/runs/51382573518).
+- **Deployed:** yes. [Deploy run 51383578178](https://github.com/ashish921998/shelvr/actions/runs/51383578178)
+  succeeded on that commit.
+- **Production after the deploy,** as Codex reported it in the Phase 3B.3 brief: both new indexes and the
+  new internal functions are there, the provider and import audits pass, production still holds four live
+  venues, and no dataset has been imported. This tracker did not query production again.
 - **Built.** See "Phase 3B.2 as built" in the design. Two tables, `placeDetails` and `placeImportRuns`, and two
   indexes on `places`, `by_search_name_and_lat` and `by_search_name_and_apple_id`, and one optional field, `placeMatchReviews.lastSeenAt`. New internal functions in `placeImports.ts`. No cron, public
   function or client change.
@@ -333,13 +341,11 @@ provider decision in the architecture is settled.
   | An import could be cancelled after it had dismissed reviews  | A `finalizing` state that only completes                                 |
   | A preview was ready for a dataset that `validate` refused    | One dataset check for `validate`, `preview`, `start` and `resume`        |
 
-- **Not verified.** The local check has 16 steps now and has to run again on a real local backend:
-  [Check an import on a local backend](../architecture/place-catalog.md#check-an-import-on-a-local-backend).
-  The Foursquare adapter still has only synthetic rows. Transaction times, search ranking and concurrent
-  transactions on a real catalog were not observed.
-- **Deploy.** A normal merge. The deploy waits while the new indexes are built. Production held four places
-  when it was last read, so that is short. Not staging them is an accepted
-  exception in the design. The two tables start empty, and nothing calls the new functions.
+- **Local check, all 16 steps.** Codex ran it on a real local backend at `5249ea7f2`: 348 synthetic venues,
+  348 references and both audits clean. Phase 3B.3 ran it again at `e02c95a31` on a new local backend: 16
+  of 16, exit code 0, 184 seconds.
+- **Not verified.** The Foursquare adapter still has only synthetic rows. Phase 3B.3 measured transaction
+  times on a real catalog.
 - **Rollback.** Revert the code. If any import ran, first `cancel` open runs, or `finish` one that is `finalizing`, and keep the two tables, the
   indexes, `placeProviderRefs.newestRelease` and `placeMatchReviews.lastSeenAt` declared. The design says what to do with a
   `placeDetails` value that expires.
@@ -347,6 +353,36 @@ provider decision in the architecture is settled.
   1. Which contact fields of Overture and Foursquare we may keep, and how to leave out personal ones. The
      importer drops all of them until this is answered.
   2. Whether an import should refresh facts of a `live` venue, such as one that closed. Today it does not.
-  3. Whether the two text searches are worth their cost beside the exact-name index. The pilot measures it.
-- **What Phase 3B.3 needs.** The local check passed, the Lisbon cities seeded, decision 1 answered or
-  explicitly left as it is, and one provider chosen for the area.
+  3. Whether the two text searches are worth their cost beside the exact-name index. The
+     pilot found the same catalog without them, for 71% fewer reads.
+
+### Phase 3B.3
+
+The full results are in the [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). **The
+pilot added nothing to production**, which already had four live Lisbon venues.
+
+- **What ran.** The code of `e02c95a31`, unchanged, on isolated local Convex backends, with real Overture releases
+  `2026-12-16.0` and `2026-11-18.0`. Overture is the one provider. Contact fields stayed off.
+- **Results.**
+
+  | Area                                    | Source rows | Venues created | Reviews | Preview equal to import | Audits |
+  | --------------------------------------- | ----------: | -------------: | ------: | ----------------------- | ------ |
+  | Central Lisbon                          |      10,616 |          3,116 |      44 | Yes                     | Clean  |
+  | A wider box, not the exact municipality |      53,157 |          9,584 |   1,341 | Yes                     | Clean  |
+
+- **Verified.** A repeat import changes no catalog row. A killed, paused, cancelled or resumed import, changed data,
+  another release and an interrupted cleanup all behave as designed. An older real release changes nothing. A real monthly
+  refresh loses no venue and keeps an editor's locked name.
+- **Code changes.** None. No importer fault was confirmed.
+- **Limitations.** No hours, price, quality, photos or features. Landmarks repeat under names in other languages. Every
+  Foursquare row is kept out by its placeholder confidence. Venues that left the source stay. Times come from a local
+  backend, not a hosted one.
+- **Not measured.** The share of people's saved venues that the catalog holds, whose target is 95%. It needs production
+  saves.
+- **Readiness.** The importer is ready. A production import is not, until a tested internal function can hide imported venues
+  and another can settle identity reviews and merge catalog venues. After that, central Lisbon only, as `catalog` rows.
+  Not ready for Discover, date or trip suggestions.
+- **Decisions needed.** Foursquare rows inside Overture; website links; where attribution shows; new venue types; what to do with
+  a venue that closed or left the source. The report's section 18 has the detail.
+- **What the next phase needs.** The hide and settle functions above, the two text searches removed before a larger import, neighbouring cities seeded for any wider
+  area, a screen to settle reviews, and a source for hours. Audits must be split before about 75,000 venues.

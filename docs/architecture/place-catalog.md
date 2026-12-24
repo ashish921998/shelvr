@@ -10,8 +10,9 @@ rollback). What is built is listed
 under [Today](#today). Phases 1, 2A, 2B, 2C and 3A are merged and deployed: the `places` fields,
 `cities`, `cityNames`, `placeProviderRefs`, `placeMatchReviews`, `placeFieldSources` and
 `placeFieldExpirations` are in `schema.ts`, and the six Phase 2A `places` indexes are enabled.
-Phase 3B.1, the ingestion foundation, is merged and deployed. Phase 3B.2, the matcher and the importer, is
-in the code and has not been deployed. No import has run against production. The rest of
+Phase 3B.1, the ingestion foundation, and Phase 3B.2, the matcher and the importer, are merged and deployed.
+Phase 3B.3 imported real Lisbon data into an isolated local backend: see the
+[Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). No import has run against production. The rest of
 [Proposed schema](#proposed-schema) is still a proposal. Progress and the production steps still to
 run are tracked in [places execution](../plans/places-execution.md).
 
@@ -1895,7 +1896,9 @@ The sources, all read on 2026-12-20:
   Overture asks for the credit "Overture Maps Foundation, overturemaps.org" and, for CDLA sources,
   "Data from [provider]". A release is kept for about 60 days, so keep the downloaded file as long as
   its import may need to be explained. Its `confidence` is how likely the place is to exist. It says
-  nothing about the other fields.
+  nothing about the other fields, and Overture does not calibrate it between providers. Every
+  Foursquare row in both releases of the Lisbon pilot had exactly 0.77, so the importer's threshold of 0.8
+  keeps all of them out.
 - **Foursquare open places** (Apache 2.0): name, point, address, phone, website, social handles,
   categories, and flags such as `privatevenue`, `duplicate` and `doesnt_exist`. Hours, photos and
   tips are not in the open data. Its docs promise no stability for `fsq_place_id`. A download needs a
@@ -2413,8 +2416,10 @@ nothing subscribes to the query, and its `now` argument already changes on every
   decide whether every candidate was seen. So a chain with 100 venues of one name inside that band, or
   100 with an Apple id, sends its next new branch to review. A venue
   with no `searchName` would be invisible here, so `start`, every batch and the preview refuse to run
-  while one exists. Every writer sets it, and `places:backfillSearchName` fills old rows. Whether the
-  searches are still worth their cost is for the pilot to measure.
+  while one exists. Every writer sets it, and `places:backfillSearchName` fills old rows. The
+  [Lisbon pilot](../reports/lisbon-catalog-pilot.md#13-performance-measurements) got the same catalog without
+  the searches, for 71% fewer documents read, so they should be removed before any import larger than its central
+  box.
 
 **What an import writes.**
 
@@ -2504,9 +2509,9 @@ read is capped. A call stops at 70% of any limit. `prepare` took 3 seconds and `
 
 Projected from those numbers, not measured: 10,000 new venues need about 150 calls, 100,000 about 1,500
 and 1,000,000 about 15,000. Each new venue is about 9 documents and 2 KB before indexes. Each call starts
-one `convex run`, which will probably cost more than the mutation. The preview keeps what it predicted in
-memory on the operator's machine, so split a country into cities. The time a real mutation takes is
-unknown until the local check and the pilot.
+one `convex run`. The preview keeps what it predicted in memory on the operator's machine, so split a
+country into cities. The [Lisbon pilot](../reports/lisbon-catalog-pilot.md#13-performance-measurements) has
+the times, reads and writes measured on a real local backend, and newer projections.
 
 **Limits to know.**
 
@@ -2528,8 +2533,9 @@ must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, 
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 
-**Before Phase 3B.3:** the local check above on a real backend; the answer on contact fields; the pilot's
-cities seeded; and the release time backfill where it applies.
+**After Phase 3B.3.** The pilot used this code unchanged. Its report has the
+[decisions still open](../reports/lisbon-catalog-pilot.md#18-outstanding-provider-decisions), which include the
+contact fields, and the [conditions for a first production import](../reports/lisbon-catalog-pilot.md#19-production-rollout-recommendation).
 
 ### Phase 3: ingestion, provider matching and enrichment
 
@@ -2910,7 +2916,8 @@ and one JSON row a line with the [documented columns](https://docs.foursquare.co
 
 Everything here is internal and run by an operator. Nothing schedules it, and it publishes nothing:
 every new venue is `catalog`, which shows in search and not on Discover. **No import has run on
-production, and Phase 3B.3 decides when one does.**
+production.** The Lisbon pilot says what has to be true first, in its
+[rollout recommendation](../reports/lisbon-catalog-pilot.md#19-production-rollout-recommendation).
 
 Before the first import on a deployment: run `places:backfillSearchName` with `{"cursor":null}` if a venue
 has no search name, which the preview and `start` refuse, finish the
@@ -2947,7 +2954,8 @@ of the area with `cityIdentity:seedCity`. A venue in a city we do not hold is st
    It prints the finished run. Its `counts` should equal the preview's.
 
 5. Audit. Both parts must be `ready`. It reads the whole catalog in one Convex action, which may run for
-   10 minutes, so whether it finishes on a very large catalog is for the pilot to measure.
+   10 minutes. In the Lisbon pilot 9,584 venues took 77 seconds, so expect it to stop finishing at about
+   75,000 venues.
 
    ```sh
    node tools/place-import.mjs audit
