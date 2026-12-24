@@ -1,13 +1,7 @@
 import Foundation
-import Security
 
-/// Saves notes, links, and images straight to the Convex backend, so Siri can capture without
-/// launching the JavaScript app. The signed-in app hands over a per-device capture token (see
-/// `convex/appIntents.ts`); it lives in the keychain, readable after first unlock so a locked
-/// phone can still capture. The server applies the same Pro gate, rate limit, and photo quota as
-/// a save made in the app, and every call carries an operation id so a retry never saves twice.
 nonisolated enum ShelvrCapture {
-  struct Credentials: Codable {
+  struct Credentials {
     let siteUrl: String
     let token: String
   }
@@ -44,9 +38,6 @@ nonisolated enum ShelvrCapture {
     }
   }
 
-  private static let service = "shelvr.app-intents.capture"
-  private static let account = "credentials"
-
   private static func isAllowedOrigin(_ value: String, bundleIdentifier: String? = Bundle.main.bundleIdentifier) -> Bool {
     guard let url = URLComponents(string: value),
       url.scheme == "https", url.user == nil, url.password == nil,
@@ -60,41 +51,11 @@ nonisolated enum ShelvrCapture {
     return url.host == "amicable-antelope-639.convex.site"
   }
 
-  static func store(_ credentials: Credentials) throws {
-    guard isAllowedOrigin(credentials.siteUrl) else { throw Failure.signedOut }
-    let data = try JSONEncoder().encode(credentials)
-    var query = baseQuery()
-    SecItemDelete(query as CFDictionary)
-    query[kSecValueData as String] = data
-    query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-    let status = SecItemAdd(query as CFDictionary, nil)
-    guard status == errSecSuccess else {
-      throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
-    }
-  }
-
-  static func clear() {
-    SecItemDelete(baseQuery() as CFDictionary)
-  }
-
-  static func load() -> Credentials? {
-    var query = baseQuery()
-    query[kSecReturnData as String] = true
-    query[kSecMatchLimit as String] = kSecMatchLimitOne
-    var result: CFTypeRef?
-    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-      let data = result as? Data
-    else {
-      return nil
-    }
-    return try? JSONDecoder().decode(Credentials.self, from: data)
-  }
-
   /// Saves a link or a note and returns the new item id.
   /// Pass the same `operationId` to the app when queuing a failed save, so a save the server
   /// committed before its reply was lost is recognized instead of saved again.
   static func save(
-    kind: String, text: String? = nil, url: String? = nil, spaceId: String? = nil, operationId: String, credentials: Credentials? = nil
+    kind: String, text: String? = nil, url: String? = nil, spaceId: String? = nil, operationId: String, credentials: Credentials
   ) async throws -> String {
     var body: [String: Any] = ["kind": kind, "operationId": operationId]
     body["text"] = text
@@ -111,7 +72,7 @@ nonisolated enum ShelvrCapture {
   /// pixels (the user's words, text read on the device); it steers the classifier only.
   static func saveImage(
     _ data: Data, contentType: String, aspectRatio: Double?, isSticker: Bool = false,
-    spaceId: String? = nil, context: String? = nil, operationId: String, credentials: Credentials? = nil
+    spaceId: String? = nil, context: String? = nil, operationId: String, credentials: Credentials
   ) async throws -> String {
     let begin = try await post(path: "/app-intents/image/begin", body: ["operationId": operationId], credentials: credentials)
     if let itemId = begin["itemId"] as? String {
@@ -147,8 +108,8 @@ nonisolated enum ShelvrCapture {
   }
 
   /// POSTs JSON to a capture endpoint with the device's token and returns the JSON reply.
-  private static func post(path: String, body: [String: Any], credentials explicit: Credentials?) async throws -> [String: Any] {
-    guard let credentials = explicit ?? load(), isAllowedOrigin(credentials.siteUrl),
+  private static func post(path: String, body: [String: Any], credentials: Credentials) async throws -> [String: Any] {
+    guard isAllowedOrigin(credentials.siteUrl),
       let endpoint = URL(string: credentials.siteUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path) else {
       throw Failure.signedOut
     }
@@ -168,8 +129,6 @@ nonisolated enum ShelvrCapture {
       guard let json else { throw Failure.badResponse }
       return json
     case 401:
-      // The token was revoked (sign-out, account deletion) or never existed server-side.
-      if explicit == nil, load()?.token == credentials.token { clear() }
       throw Failure.signedOut
     case 402:
       throw Failure.proRequired
@@ -182,13 +141,5 @@ nonisolated enum ShelvrCapture {
 
   static func newOperationId() -> String {
     return "siri:\(UUID().uuidString.lowercased())"
-  }
-
-  private static func baseQuery() -> [String: Any] {
-    return [
-      kSecClass as String: kSecClassGenericPassword,
-      kSecAttrService as String: service,
-      kSecAttrAccount as String: account,
-    ]
   }
 }

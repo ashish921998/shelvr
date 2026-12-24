@@ -381,16 +381,25 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   #expect(progress.payoffKey == nil)
 }
 
-@Test func oldDraftsSkipRetiredScreensInBothDirections() {
-  for (old, next) in [(OnboardingProgress.Step.firstSave, OnboardingProgress.Step.ahaSpots),
-    (.notifications, .summary), (.cityEcho, .ahaShare)] {
-    var progress = OnboardingProgress()
-    progress.choose(goal: "date")
-    progress.step = old
+@Test(arguments: ["date", "travel"])
+func oldDraftsSkipRetiredScreensInBothDirections(goal: String) throws {
+  let destinations: [(String, OnboardingProgress.Step)] = [
+    ("chart", .ahaShare), ("cityEcho", .ahaShare), ("firstSave", .ahaSpots), ("notifications", .summary),
+  ]
+  for (old, next) in destinations {
+    let draft = #"""
+      {"step":"\#(old)","goals":["\#(goal)"],"city":"lisbon","visitedCities":[],"skippedShare":false,
+       "demoOperationID":"link:example","viewed":["chart","cityEcho"],"completed":["city"]}
+      """#
+    var progress = try JSONDecoder().decode(OnboardingProgress.self, from: Data(draft.utf8))
     progress.resume()
     #expect(progress.step == next)
+    #expect(progress.city == "lisbon")
+    #expect(progress.goals == [goal])
+    #expect(progress.demoOperationID == "link:example")
     progress.back()
-    #expect(progress.step != old)
+    #expect(progress.steps.contains(progress.step))
+    #expect(progress.step != next)
   }
 }
 

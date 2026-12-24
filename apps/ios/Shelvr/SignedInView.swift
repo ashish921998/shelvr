@@ -239,7 +239,7 @@ struct SignedInView: View {
         case "edit-save-places":
           if let id = link.query.first(where: { $0.name == "itemId" })?.value {
             LibraryPlaceEditor(id: id).id(id)
-          } else { ShellDestination(link: link) }
+          } else { ShellDestination() }
         case "date-plan", "go-out", "new-trip":
           if link.path == ["new-trip"], let trip = PlanRoutes.tripSetup(link) {
             TripPlannerFlow(city: trip.city, listID: trip.listID, start: trip.start, include: PlanRoutes.tripInclude(link)) { created in
@@ -272,7 +272,7 @@ struct SignedInView: View {
               } }
             }
           } else {
-            PlanCityView(trip: link.path.first == "new-trip", goOut: link.path == ["go-out"], date: link.query.first { $0.name == "date" }?.value) { target in
+            PlanCityView(goOut: link.path == ["go-out"], date: link.query.first { $0.name == "date" }?.value) { target in
               if link.path == ["go-out"], path.last == link { path[path.count - 1] = target }
             }
           }
@@ -287,14 +287,14 @@ struct SignedInView: View {
                 else { PlanGateView() }
               }
             } else { AddTripStopView(id: id, initialDay: day).id(link) }
-          } else { ShellDestination(link: link) }
+          } else { ShellDestination() }
         case "calendar":
           CalendarView(palette: palette, city: link.query.first { $0.name == "city" }?.value,
             initialDay: link.query.first { $0.name == "date" }?.value.flatMap(PlanDay.init))
         case "photo": PhotoSaveView()
         case "how-to-share": HowToShareView(open: open)
         case "plan-gate", "paywall": PlanGateView()
-        default: ShellDestination(link: link)
+        default: ShellDestination()
         } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -439,20 +439,15 @@ struct SignedInView: View {
 }
 
 private struct ShellDestination: View {
-  let link: AppLink
   @Environment(\.copy) private var copy
 
   var body: some View {
-    let titles = ["saves": "homePlaces.allSaves", "cities": "homePlaces.cities",
-      "add": "addSheet.pasteLink", "add-place": "placeSearch.title", "how-to-share": "addSheet.howToShare",
-      "passport": "passport.title", "trips": "navigation.trips", "date-plan": "homePlaces.planDate"]
     ContentUnavailableView(copy("common.unavailable"), systemImage: "rectangle.dashed")
-      .navigationTitle(titles[link.path.first ?? ""].map { copy($0) } ?? "")
+      .navigationTitle("")
   }
 }
 
 private struct PlanCityView: View {
-  let trip: Bool
   let goOut: Bool
   let date: String?
   let singleCity: (AppLink) -> Void
@@ -474,10 +469,9 @@ private struct PlanCityView: View {
           PaletteList { ForEach(cities, id: \.city) { city in
             var url: URLComponents {
               var parts = URLComponents()
-              parts.path = trip ? "/new-trip" : goOut ? "/go-out" : "/date-plan"
+              parts.path = goOut ? "/go-out" : "/date-plan"
               parts.queryItems = [URLQueryItem(name: "city", value: city.city)]
-              if trip { parts.queryItems?.append(URLQueryItem(name: "mode", value: "generate")) }
-              else if let date { parts.queryItems?.append(URLQueryItem(name: "date", value: date)) }
+              if let date { parts.queryItems?.append(URLQueryItem(name: "date", value: date)) }
               return parts
             }
             if let link = url.string.flatMap({ AppLink($0) }) {
@@ -492,7 +486,7 @@ private struct PlanCityView: View {
         ProgressView()
       }
     }
-    .navigationTitle(copy(trip ? "homePlaces.planTrip" : "plan.make"))
+    .navigationTitle(copy("plan.make"))
     .task(id: attempt) {
       failed = false
       do {

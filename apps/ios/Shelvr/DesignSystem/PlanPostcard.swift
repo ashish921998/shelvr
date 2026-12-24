@@ -3,7 +3,6 @@ import SwiftUI
 
 struct PlanPostcard: View {
   let plan: FirstPlan
-  var compact = false
   @Environment(\.palette) private var palette
 
   var body: some View {
@@ -17,12 +16,12 @@ struct PlanPostcard: View {
         }
       }
     }
-    .frame(height: compact ? 126 : 224)
-    .clipShape(.rect(cornerRadius: compact ? 0 : ShelvrStyle.Radius.option))
+    .frame(height: 126)
+    .clipped()
     .overlay(alignment: .topTrailing) {
       Image(systemName: plan.trip ? "airplane" : "heart.fill")
-        .font(compact ? .body : .title2).foregroundStyle(palette.primaryText)
-        .frame(width: compact ? 36 : 52, height: compact ? 36 : 52)
+        .font(.body).foregroundStyle(palette.primaryText)
+        .frame(width: 36, height: 36)
         .overlay { Circle().strokeBorder(palette.primaryText, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])) }
         .padding(3).background(palette.surface, in: Circle())
         .rotationEffect(.degrees(-14)).padding(ShelvrStyle.Space.row)
