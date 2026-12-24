@@ -31,8 +31,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
 
+      # GitHub does not run this again when a pull request's base changes, so a
+      # stacked one is compared with main, where it may be moved later.
       - name: Match the pull request against the push paths
         id: scope
         run: |
@@ -43,7 +45,7 @@ jobs:
           paths=$(sed -n 's/^ *- "\(.*\)"$/:(glob)\1/p' .github/workflows/swift-ios.yml)
           IFS=$'\n'
           set -f
-          changed=$(git diff --name-only HEAD^1 HEAD -- $paths)
+          changed=$(git diff --name-only origin/main...HEAD -- $paths)
           if [ -n "$changed" ]; then
             echo "swift=true" >> "$GITHUB_OUTPUT"
           else

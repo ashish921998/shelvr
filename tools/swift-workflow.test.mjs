@@ -75,6 +75,7 @@ test("a failing step fails its job, and the tests and the build always run", () 
     const step = swift.steps.find(({ run }) => run?.startsWith(command));
     assert.ok(step, command);
     assert.equal(step.if, undefined, command);
+    assert.doesNotMatch(step.run, /[|;&]/, command);
   }
 });
 
@@ -101,10 +102,16 @@ const runScope = (repo, event = "pull_request") => {
   return status === 0 ? readFileSync(output, "utf8").trim() : "failed";
 };
 
-const mergePullRequest = (repo, change) => {
-  repo.git("switch", "--quiet", "-C", "change", "fork-point");
+const mergePullRequest = (
+  repo,
+  change,
+  base = "main",
+  start = "fork-point",
+) => {
+  repo.git("update-ref", "refs/remotes/origin/main", "main");
+  repo.git("switch", "--quiet", "-C", "change", start);
   change();
-  repo.git("switch", "--quiet", "--detach", "main");
+  repo.git("switch", "--quiet", "--detach", base);
   repo.git("merge", "--quiet", "--no-ff", "-m", "merge", "change");
 };
 
@@ -129,6 +136,9 @@ test("a pull request starts the Swift job exactly when it changes a listed path"
     ...samples.map((path) => [path, true]),
     ["apps/ios/Shelvr/New.swift", true],
     [file, true],
+    ["locales/en.json", true],
+    ["apps/backend/convex/testdata/push/example.json", true],
+    ["apps/backend/convex/model/tripCountries.json", true],
     ["README.md", false],
     ["apps/web/src/app/page.tsx", false],
     ["apps/android/app/Example.kt", false],
@@ -151,6 +161,26 @@ test("a pull request starts the Swift job exactly when it changes a listed path"
   assert.equal(runScope(repo), "swift=true");
 });
 
+test("a stacked pull request counts the Swift changes it would carry into main", (t) => {
+  const repo = createRepo("swift-scope-");
+  t.after(repo.remove);
+  repo.commit("base", { [file]: source });
+  for (const [branch, path, expected] of [
+    ["swift-parent", "apps/ios/Shelvr/Parent.swift", true],
+    ["docs-parent", "docs/parent.md", false],
+  ]) {
+    repo.git("switch", "--quiet", "-c", branch, "main");
+    repo.commit(branch, { [path]: "parent\n" });
+    mergePullRequest(
+      repo,
+      () => repo.commit("docs", { "README.md": `${branch}\n` }),
+      branch,
+      branch,
+    );
+    assert.equal(runScope(repo), `swift=${expected}`, branch);
+  }
+});
+
 test("a push or manual run always starts the Swift job, and an unreadable diff fails", (t) => {
   const repo = createRepo("swift-scope-");
   t.after(repo.remove);
@@ -160,6 +190,6 @@ test("a push or manual run always starts the Swift job, and an unreadable diff f
   assert.equal(runScope(repo), "failed");
   assert.deepEqual(scope.steps[0].with, {
     "persist-credentials": false,
-    "fetch-depth": 2,
+    "fetch-depth": 0,
   });
 });
