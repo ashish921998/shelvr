@@ -1,9 +1,7 @@
-import type { Doc } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import type { CountsOf, Severity } from "./countScan";
 import { isOpen } from "./placeVisibility";
-
-const MAX_CHANGES = 200;
 
 const OPERATION_COUNTERS = {
   operations: "info",
@@ -30,6 +28,25 @@ export const VISIBILITY_AUDIT_COUNTERS = {
 } as const;
 
 type Operation = Doc<"placeVisibilityOperations">;
+type Change = Doc<"placeVisibilityChanges">;
+
+export async function lastChangeOf(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+): Promise<Change | null> {
+  const newest = async (outcome: "hidden" | "restored") =>
+    await ctx.db
+      .query("placeVisibilityChanges")
+      .withIndex("by_place_id_and_outcome", (q) =>
+        q.eq("placeId", placeId).eq("outcome", outcome),
+      )
+      .order("desc")
+      .first();
+  const hidden = await newest("hidden");
+  const restored = await newest("restored");
+  if (hidden === null || restored === null) return hidden ?? restored;
+  return hidden._creationTime > restored._creationTime ? hidden : restored;
+}
 
 const sum = (counts: Record<string, number>) =>
   Object.values(counts).reduce((total, count) => total + count, 0);
@@ -81,7 +98,7 @@ export async function auditOperation(
 
 export async function auditChange(
   ctx: QueryCtx,
-  { _id, placeId, operationId, outcome }: Doc<"placeVisibilityChanges">,
+  { _id, placeId, operationId, outcome }: Change,
   counts: CountsOf<typeof CHANGE_COUNTERS>,
 ): Promise<void> {
   counts.changes++;
@@ -90,20 +107,17 @@ export async function auditChange(
   const place = await ctx.db.get(placeId);
   if (place === null || (await ctx.db.get(operationId)) === null)
     return void counts.orphanChanges++;
-  const history = await ctx.db
+  const own = await ctx.db
     .query("placeVisibilityChanges")
-    .withIndex("by_place_id", (q) => q.eq("placeId", placeId))
-    .order("desc")
-    .take(MAX_CHANGES);
-  const own = history.filter((row) => row.operationId === operationId);
+    .withIndex("by_operation_id_and_place_id", (q) =>
+      q.eq("operationId", operationId).eq("placeId", placeId),
+    )
+    .take(2);
   if (own.length > 1 && own[0]._id === _id) counts.duplicateChanges++;
-  const last = history.find(
-    (row) => row.outcome === "hidden" || row.outcome === "restored",
-  );
   if (
-    last?._id === _id &&
     outcome === "hidden" &&
-    place.hiddenBy !== operationId
+    place.hiddenBy !== operationId &&
+    (await lastChangeOf(ctx, placeId))?._id === _id
   )
     counts.lostHides++;
 }

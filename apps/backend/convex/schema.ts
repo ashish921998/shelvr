@@ -360,6 +360,8 @@ export default defineSchema({
     outcome: visibilityOutcomeValidator,
   })
     .index("by_operation_id_and_outcome", ["operationId", "outcome"])
+    .index("by_operation_id_and_place_id", ["operationId", "placeId"])
+    .index("by_place_id_and_outcome", ["placeId", "outcome"])
     .index("by_place_id", ["placeId"]),
 
   placeRemovals: defineTable({

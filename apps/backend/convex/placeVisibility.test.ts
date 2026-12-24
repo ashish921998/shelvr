@@ -1098,6 +1098,33 @@ describe("the audits", () => {
     return { t, operationId, id: _id };
   };
 
+  it("find a venue's hide behind any number of skipped attempts", async () => {
+    const { t, operationId, id } = await setup();
+    await t.run(async (ctx) => {
+      const operation = await ctx.db.get(operationId);
+      if (operation === null) throw new Error("No operation");
+      const { _id, _creationTime, ...fields } = operation;
+      for (let i = 0; i < 201; i++) {
+        const results = { hidden_by_operation: 1 };
+        const later = await ctx.db.insert("placeVisibilityOperations", {
+          ...fields,
+          confirmation: `later ${i}`,
+          planned: results,
+          results,
+        });
+        await ctx.db.insert("placeVisibilityChanges", {
+          operationId: later,
+          placeId: id,
+          outcome: "hidden_by_operation",
+        });
+      }
+    });
+    await expectAuditsClean(t);
+    await patchPlace(t, id, { status: "catalog", hiddenBy: undefined });
+    const { changes } = await t.action(placeVisibility.audit, {});
+    expect(changes.lostHides).toBe(1);
+  });
+
   it("find a venue whose mark and status disagree", async () => {
     for (const fields of [
       { status: "catalog" as const },

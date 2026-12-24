@@ -4,8 +4,7 @@ import type { CountsOf, Severity } from "./countScan";
 import { DETAIL_FIELD_KEYS } from "./fieldProvenance";
 import { OPEN_STATES } from "./importRun";
 import { validCoverage } from "./openDataset";
-
-const MAX_CHANGES = 200;
+import { lastChangeOf } from "./placeVisibilityAudit";
 
 const VENUE_COUNTERS = {
   catalogVenues: "info",
@@ -60,14 +59,7 @@ async function hideIsRecorded(
 ): Promise<boolean> {
   if (hiddenBy === undefined || status !== "hidden" || mergedInto !== undefined)
     return false;
-  const last = await ctx.db
-    .query("placeVisibilityChanges")
-    .withIndex("by_place_id", (q) => q.eq("placeId", placeId))
-    .order("desc")
-    .take(MAX_CHANGES);
-  const change = last.find(
-    ({ outcome }) => outcome === "hidden" || outcome === "restored",
-  );
+  const change = await lastChangeOf(ctx, placeId);
   return change?.outcome === "hidden" && change.operationId === hiddenBy;
 }
 
