@@ -63,7 +63,8 @@ provider token cannot be minted, also goes through Expo in the same pass.
   `android`, and the `apns` kinds only with `ios`. A call without them clears them.
 - The APNs collapse id and the Android tag are the `notificationId`. The FCM message is
   data-only, in Expo's envelope. `apps/backend/convex/testdata/push/` pins both payloads.
-- A direct success has no receipt. FCM `UNREGISTERED` and APNs `410` disable the device.
+- A direct success has no receipt. FCM `UNREGISTERED` and APNs `410` disable the device,
+  unless it registered a different raw token, or none, after the send began.
 - A timeout keeps the recipient pending for the next attempt, with no Expo send, because the push
   may have been accepted. A retry can therefore deliver twice; the second replaces the first while
   it is still shown.
@@ -95,6 +96,8 @@ On a physical iPhone and an Android device with Google Play services:
    which the Kotlin app's switch sets.
 2. Send a test notification to that test device through Expo, check its receipt,
    and verify receipt in foreground, background, and with the app closed.
+   For the iPhone, put `url` and the device row's `registrationId` in `data`:
+   without the id, the open app shows nothing.
 3. Tap a notification and confirm it opens the right screen: a weekly digest on
    Android, and on the iPhone, which gets no digests, a save reminder or
    plan-vote push (each needs `SAVE_REMINDERS_ENABLED` or

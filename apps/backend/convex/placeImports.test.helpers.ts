@@ -1,3 +1,4 @@
+import { makeFunctionReference } from "convex/server";
 import { expect } from "vitest";
 import { internal } from "./_generated/api";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
@@ -269,3 +270,32 @@ export async function expectCatalogSound(
   }
   await expectProviderRefsConsistent(t);
 }
+
+export type Call = (name: string, args: unknown) => Promise<unknown>;
+
+const KINDS: Record<string, "query" | "action"> = {
+  "placeImportPreview:previewBatch": "query",
+  "placeImports:audit": "action",
+  "placeRefs:audit": "action",
+  "placeVisibility:audit": "action",
+  "placeVisibility:preview": "action",
+  "placeVisibility:drive": "action",
+  "placeVisibility:status": "query",
+  "placeVisibility:venue": "query",
+};
+
+export const callOn =
+  (t: TestBackend): Call =>
+  async (name, args) => {
+    const input = (
+      typeof args === "string" ? JSON.parse(args) : args
+    ) as Record<string, unknown>;
+    switch (KINDS[name]) {
+      case "query":
+        return await t.query(makeFunctionReference<"query">(name), input);
+      case "action":
+        return await t.action(makeFunctionReference<"action">(name), input);
+      default:
+        return await t.mutation(makeFunctionReference<"mutation">(name), input);
+    }
+  };

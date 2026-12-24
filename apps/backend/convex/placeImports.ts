@@ -146,7 +146,7 @@ export const importBatch = internalMutation({
     const counts = zeroDecisions();
     const next = await importPlaces(
       ctx,
-      await importContext(ctx, run),
+      { ...(await importContext(ctx, run)), runId },
       places,
       run.nextRecord,
       (result) => tallyRecord(counts, result),

@@ -66,7 +66,7 @@ export function convexCall(name, args, prod = false, stderr = "inherit") {
   return JSON.parse(output);
 }
 
-async function attempt(action, wait) {
+export async function attempt(action, wait = sleep) {
   for (let tries = 1; ; tries++) {
     try {
       return await action();

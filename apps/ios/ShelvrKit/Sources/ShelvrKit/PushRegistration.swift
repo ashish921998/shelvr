@@ -100,6 +100,7 @@ public struct PushDeliveryState {
   private var generation: UUID?
   private var verified = Set<String>()
   private var suspended = false
+  private var awaitsNewToken = false
   private var requestedResume: Data?
   private var wasBackgrounded = false
   public private(set) var rotationDeferred = false
@@ -111,7 +112,19 @@ public struct PushDeliveryState {
 
   static func digest(_ data: Data) -> String { Data(SHA256.hash(data: data)).base64EncodedString() }
 
-  public mutating func enteredBackground() { wasBackgrounded = true }
+  private mutating func retireToken() {
+    token = nil
+    requestedResume = nil
+    suspended = true
+    awaitsNewToken = true
+  }
+
+  public mutating func enteredBackground() -> Bool {
+    wasBackgrounded = true
+    guard isProbing, token != nil || awaitsNewToken else { return false }
+    retireToken()
+    return true
+  }
 
   public mutating func resumeAfterBackground() -> Bool {
     defer { wasBackgrounded = false }
@@ -140,24 +153,29 @@ public struct PushDeliveryState {
       suspended = false
       return false
     }
-    let needsSilence = changed || !suspended
+    let needsSilence = (changed || !suspended) && !restoreLiveRegistration
+    if needsSilence { retireToken() }
     suspended = true
-    return needsSilence && !restoreLiveRegistration
+    return needsSilence
   }
 
   public mutating func receive(_ native: Data) -> Bool {
     guard generation != nil, !rotationDeferred else { return true }
     if let requestedResume, requestedResume != native {
-      self.requestedResume = nil
-      token = nil
-      suspended = true
+      retireToken()
       rotationDeferred = true
       return true
     }
+    let proven = verified.contains(Self.digest(native))
+    guard proven || awaitsNewToken || token == native else {
+      retireToken()
+      return true
+    }
     requestedResume = nil
+    awaitsNewToken = false
     token = native
-    suspended = !verified.contains(Self.digest(native))
-    return suspended
+    suspended = !proven
+    return false
   }
 
   public mutating func confirm(_ native: Data, generation: UUID) -> Bool {

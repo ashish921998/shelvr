@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import { rateLimiter } from "./model/rateLimiter";
 import {
   newConvexTest,
   insertConsentingUser,
@@ -45,6 +46,16 @@ function serveTikTok() {
         }
       : { ok: false, code: "http_error", status: 599 },
   );
+}
+
+function serveEmptyOEmbed() {
+  safeFetch.mockResolvedValue({
+    ok: true,
+    finalUrl: TIKTOK,
+    status: 200,
+    contentType: "application/json",
+    bytes: new TextEncoder().encode("{}"),
+  });
 }
 
 function model(placesVideo: boolean, spoken: string[] = SPOKEN) {
@@ -167,6 +178,160 @@ describe("processItem reading a video's speech", () => {
     expect(item?.status).toBe("ready");
     expect(item?.enrichment).toBeUndefined();
     expect(item?.stepFailed).toBeUndefined();
+  });
+
+  describe("with Monid switched on", () => {
+    const hosts = () =>
+      fetchMock.mock.calls.map(([url]) => new URL(String(url)).hostname);
+    const monidMiss = () =>
+      new Response(JSON.stringify({ status: "COMPLETED", output: null }), {
+        status: 404,
+      });
+    const monidHit = () =>
+      new Response(
+        JSON.stringify({
+          status: "COMPLETED",
+          output: { text: "Get the creamy pasta at Casa Pasta." },
+        }),
+      );
+    const tregHit = () =>
+      new Response(
+        JSON.stringify({ success: true, transcript: "Butter and cream." }),
+      );
+
+    beforeEach(() => {
+      vi.stubEnv("MONID_API_KEY", "unit-test-only");
+      vi.stubEnv("MONID_ENABLED", "true");
+      model(true);
+    });
+
+    it("reads the places from Monid's transcript alone", async () => {
+      fetchMock.mockImplementation(async () => monidHit());
+      const item = await process(newConvexTest());
+
+      expect(item).toMatchObject({ status: "ready", places: SPOKEN });
+      expect(hosts()).toEqual(["api.monid.ai"]);
+      expect(generateObject.mock.calls[1][0].prompt).toContain(
+        "Get the creamy pasta at Casa Pasta.",
+      );
+    });
+
+    it("reads the places from Treg when Monid finds nothing", async () => {
+      fetchMock.mockImplementation(async (url: string) =>
+        url.startsWith("https://api.monid.ai/") ? monidMiss() : tregHit(),
+      );
+      const item = await process(newConvexTest());
+
+      expect(item).toMatchObject({ status: "ready", places: SPOKEN });
+      expect(hosts()).toEqual(["api.monid.ai", "treg.to"]);
+      expect(item?.stepFailed).toBeUndefined();
+    });
+
+    async function processDecliningDuringMonid(reply: () => Response) {
+      const t = newConvexTest();
+      const itemId = await tiktok(t);
+      fetchMock.mockImplementation(async () => {
+        await t.run(async (ctx) => {
+          const item = await ctx.db.get(itemId);
+          await setTestConsent(ctx, item!.userId, "declined");
+        });
+        return reply();
+      });
+      await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+    }
+
+    it.each([
+      ["finds nothing", monidMiss],
+      ["has the transcript", monidHit],
+    ])(
+      "sends nothing more once AI is declined while Monid %s",
+      async (_name, reply) => {
+        await processDecliningDuringMonid(reply);
+
+        expect(hosts()).toEqual(["api.monid.ai"]);
+        expect(generateObject).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("sends nothing more once AI is declined during Monid's caption read", async () => {
+      serveEmptyOEmbed();
+      await processDecliningDuringMonid(monidMiss);
+
+      expect(hosts()).toEqual(["api.monid.ai"]);
+      expect(generateObject).not.toHaveBeenCalled();
+    });
+
+    it("spends one claim on a caption that falls back to Treg", async () => {
+      serveEmptyOEmbed();
+      model(false);
+      fetchMock.mockImplementation(async (url: string) =>
+        url.startsWith("https://api.monid.ai/")
+          ? monidMiss()
+          : new Response(
+              JSON.stringify({
+                success: true,
+                aweme_detail: { desc: "Pasta" },
+              }),
+            ),
+      );
+      const t = newConvexTest();
+      const itemId = await tiktok(t);
+      await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+
+      expect(hosts()).toEqual(["api.monid.ai", "treg.to"]);
+      const left = await t.run((ctx) =>
+        rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: 199 }),
+      );
+      expect(left.ok).toBe(true);
+    });
+
+    it("sends nothing to either service while transcripts are off", async () => {
+      vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "false");
+      await process(newConvexTest());
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([
+    ["Monid", "true"],
+    ["Treg", "false"],
+  ])("when AI is declined during the claim before %s", (_name, monid) => {
+    async function processDecliningDuringClaim() {
+      vi.stubEnv("MONID_API_KEY", "unit-test-only");
+      vi.stubEnv("MONID_ENABLED", monid);
+      model(true);
+      const t = newConvexTest();
+      const itemId = await tiktok(t);
+      const limit = rateLimiter.limit.bind(rateLimiter);
+      const claim = vi
+        .spyOn(rateLimiter, "limit")
+        .mockImplementation(async (ctx, name, ...options) => {
+          const claimed = await limit(ctx, name, ...options);
+          if (name === "videoTranscriptGlobal") {
+            await t.run(async (run) => {
+              const item = await run.db.get(itemId);
+              await setTestConsent(run, item!.userId, "declined");
+            });
+          }
+          return claimed;
+        });
+      await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+      const claims = claim.mock.calls.map(([, name]) => name);
+      claim.mockRestore();
+      return claims;
+    }
+
+    it("sends no transcript request", async () => {
+      expect(await processDecliningDuringClaim()).toContain("videoTranscript");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("sends no caption request", async () => {
+      serveEmptyOEmbed();
+      expect(await processDecliningDuringClaim()).toContain("tikTokCaption");
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 
   it("settles the save whole for an account that declined AI", async () => {
@@ -389,13 +554,7 @@ describe("processItem places from a video's speech", () => {
     ).toEqual(item.placeLocations);
   });
   it("tries speech when TikTok has no caption to classify", async () => {
-    safeFetch.mockResolvedValue({
-      ok: true,
-      finalUrl: TIKTOK,
-      status: 200,
-      contentType: "application/json",
-      bytes: new TextEncoder().encode("{}"),
-    });
+    serveEmptyOEmbed();
     placesModel(["Santelmo"], { placesVideo: false, spokenCities: ["Lisbon"] });
     transcript("In Lisbon, try Santelmo.");
     const item = await process(newConvexTest());
@@ -407,16 +566,6 @@ describe("processItem places from a video's speech", () => {
   });
   describe("when oEmbed gives a TikTok no caption", () => {
     const LISBON = "5 restaurants in Lisbon: Antiga, Santelmo";
-
-    function serveEmptyOEmbed() {
-      safeFetch.mockResolvedValue({
-        ok: true,
-        finalUrl: TIKTOK,
-        status: 200,
-        contentType: "application/json",
-        bytes: new TextEncoder().encode("{}"),
-      });
-    }
 
     function serveTregPost() {
       fetchMock.mockImplementation(
@@ -466,6 +615,10 @@ describe("processItem places from a video's speech", () => {
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
 
       expect(fetchMock).not.toHaveBeenCalled();
+      const unspent = await t.run((ctx) =>
+        rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: 200 }),
+      );
+      expect(unspent.ok).toBe(true);
     });
   });
 

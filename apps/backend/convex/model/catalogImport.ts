@@ -43,7 +43,10 @@ const MAX_ALIASES = 10;
 const MAX_NEWER_RUNS = 500;
 const BUDGET_SHARE = 0.7;
 
-export type ImportContext = Release & { newer: Coverage[] };
+export type ImportContext = Release & {
+  newer: Coverage[];
+  runId?: Id<"placeImportRuns">;
+};
 
 export type VenueOutcome =
   | "existing"
@@ -379,7 +382,7 @@ async function sameVenue(
 
 async function insertVenue(
   ctx: MutationCtx,
-  { provider }: Release,
+  { provider, runId }: ImportContext,
   { place, match }: Incoming,
 ): Promise<Id<"places">> {
   const { name, lat, lng, locality } = place;
@@ -395,6 +398,7 @@ async function insertVenue(
     city: locality,
     ...(match.cityId === undefined ? {} : { cityId: match.cityId }),
     ...(provider === "overture" ? { source: provider } : {}),
+    ...(runId === undefined ? {} : { importRunId: runId }),
     status: "catalog",
     addedAt: Date.now(),
   });

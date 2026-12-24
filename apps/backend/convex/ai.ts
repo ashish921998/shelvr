@@ -56,6 +56,7 @@ import { fixturePage } from "./model/fakeAi";
 import { rateLimiter } from "./model/rateLimiter";
 import {
   fetchVideoTranscript,
+  fetchMonidTranscript,
   transcriptToken,
   type TranscriptSite,
 } from "./model/videoTranscript";
@@ -534,7 +535,9 @@ async function analyzeLinkItem(
     (await readPage(item.url, {
       claimPaidRead: async () =>
         (await stillAllowed(ctx, aiAllowed, item)) &&
-        (await claimVideoRead(ctx, "tikTokCaption", item.userId)),
+        (await claimVideoRead(ctx, "tikTokCaption", item.userId)) &&
+        (await stillAllowed(ctx, aiAllowed, item)),
+      allowTregAfterMonid: () => stillAllowed(ctx, aiAllowed, item),
     }));
   if (read.status === "gone") {
     logEvent("error", "process_item_gone", {
@@ -948,6 +951,16 @@ async function readTranscript(
   if (!(await claimVideoRead(ctx, "videoTranscript", item.userId))) {
     video.log("rate_limited");
     return undefined;
+  }
+  if (!(await stillAllowed(ctx, aiAllowed, item))) {
+    return undefined;
+  }
+  const monidText = await fetchMonidTranscript(video.site, video.url);
+  if (!(await stillAllowed(ctx, aiAllowed, item))) {
+    return undefined;
+  }
+  if (monidText !== undefined) {
+    return monidText;
   }
   const transcript = await fetchVideoTranscript(
     video.site,

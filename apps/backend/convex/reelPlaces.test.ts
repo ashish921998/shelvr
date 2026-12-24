@@ -118,6 +118,18 @@ describe("reelPlaces.find", () => {
     page: { title: "Lisbon food crawl", content },
   });
 
+  it("leaves Monid out for a TikTok, since its read has no time for two services", async () => {
+    const url = "https://www.tiktok.com/@dens/video/7621235470587989270";
+    pageRead.mockResolvedValue(ok("Time Out Market"));
+    generateObject.mockResolvedValue({ object: { places: [] } });
+    const t = newConvexTest();
+    await t.action(internal.reelPlaces.find, { url });
+    expect(pageRead).toHaveBeenLastCalledWith(
+      url,
+      expect.not.objectContaining({ allowTregAfterMonid: expect.anything() }),
+    );
+  });
+
   describe("a paid caption read", () => {
     function claimOnRead() {
       const claims: boolean[] = [];

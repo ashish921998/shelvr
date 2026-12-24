@@ -592,7 +592,12 @@ describe("places:storeCatalog", () => {
       }),
     ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await rows(base)).toEqual([
-      { ...before, ...refreshed, searchName: "cedar bakery" },
+      {
+        ...before,
+        ...refreshed,
+        searchName: "cedar bakery",
+        updatedAt: expect.any(Number),
+      },
     ]);
     await expect(
       user.query(api.places.searchCatalog, { text: "Juniper" }),

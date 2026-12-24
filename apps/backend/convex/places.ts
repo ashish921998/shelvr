@@ -9,6 +9,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { authedQuery } from "./model/auth";
+import { catalogCandidates } from "./model/catalogSearch";
 import {
   cuisineValidator,
   placeFeatureValidator,
@@ -54,7 +55,6 @@ const MAX_NAMES = 100;
 const REINDEX_PAGE = 50;
 const MAX_CATALOG_IMPORT = 100;
 const MAX_CATALOG_RESULTS = 20;
-const MAX_CATALOG_CANDIDATES = 80;
 const MAX_IDENTITY_CANDIDATES = 16;
 const MAX_PEER_ROWS = 4 * MAX_IDENTITY_CANDIDATES;
 const IDENTITY_DISTANCE_KM = 0.02;
@@ -168,7 +168,9 @@ async function deduplicateCatalogResults(ctx: QueryCtx, rows: Doc<"places">[]) {
             .lte("lat", open.lat + RECIPROCAL_LATITUDE_RANGE),
         )
         .take(MAX_PEER_ROWS);
-      const peers = rows.filter((row) => row.mergedInto === undefined);
+      const peers = rows.filter(
+        (row) => row.mergedInto === undefined && row.hiddenBy === undefined,
+      );
       if (
         rows.length === MAX_PEER_ROWS ||
         peers.length > MAX_IDENTITY_CANDIDATES
@@ -199,26 +201,8 @@ export const searchCatalog = authedQuery({
     const foldedSearch = terms.slice(0, MAX_SEARCH_TERMS).join(" ");
     const phrase = terms.join(" ");
 
-    const groups = await Promise.all(
-      (["live", "catalog"] as const).flatMap((status) => [
-        ctx.db
-          .query("places")
-          .withSearchIndex("search_folded_name_by_city", (q) =>
-            q.search("searchName", foldedSearch).eq("status", status),
-          )
-          .take(MAX_CATALOG_CANDIDATES),
-        ctx.db
-          .query("places")
-          .withSearchIndex("search_name", (q) =>
-            q
-              .search("name", rawSearch)
-              .eq("status", status)
-              .eq("searchName", undefined),
-          )
-          .take(MAX_CATALOG_CANDIDATES),
-      ]),
-    );
-    const candidates = new Map(groups.flat().map((row) => [row._id, row]));
+    const found = await catalogCandidates(ctx, rawSearch, foldedSearch);
+    const candidates = new Map(found.map((row) => [row._id, row]));
     const ranked = [...candidates.values()]
       .filter((row) => row.mergedInto === undefined)
       .flatMap((row) => {
@@ -338,6 +322,7 @@ async function reconcileVerifiedPair(
 ): Promise<Stored> {
   if (
     curated.status === "catalog" ||
+    curated.hiddenBy !== undefined ||
     curated.overtureId ||
     catalog.status !== "catalog" ||
     catalog.source !== "overture" ||
@@ -666,7 +651,7 @@ export const curate = internalMutation({
   handler: async (ctx, { id, kind, cuisine, features }) => {
     const row = await ctx.db.get(id);
     if (!row) throw new Error("Place not found");
-    if (row.status === "catalog")
+    if (row.status === "catalog" || row.hiddenBy !== undefined)
       throw new Error("Only Discover places can be curated");
     const groups = [];
     if (kind !== undefined || cuisine !== undefined)

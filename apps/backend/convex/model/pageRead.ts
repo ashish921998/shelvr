@@ -107,10 +107,12 @@ export type LinkRead = PageReadOk | { status: "unreadable" };
 
 type ReadOptions = {
   claimPaidRead?: () => Promise<boolean>;
+  allowTregAfterMonid?: () => Promise<boolean>;
 };
 
 const SOURCE_READERS = {
-  tiktok: (url, { claimPaidRead }) => fetchTikTok(url, claimPaidRead),
+  tiktok: (url, { claimPaidRead, allowTregAfterMonid }) =>
+    fetchTikTok(url, claimPaidRead, allowTregAfterMonid),
   x: fetchXPost,
   instagram: fetchInstagram,
   pinterest: fetchPinterestPin,
