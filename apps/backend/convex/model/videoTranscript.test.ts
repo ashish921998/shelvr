@@ -251,12 +251,16 @@ describe("fetchMonidTranscript", () => {
   ] as const)(
     "reads a %s video through Monid's free endpoint",
     async (site, url, endpoint) => {
+      const timeout = vi.spyOn(AbortSignal, "timeout");
       answer({ status: "COMPLETED", output: { text: "First stop, Lucali." } });
       await expect(fetchMonidTranscript(site, url)).resolves.toBe(
         "First stop, Lucali.",
       );
       const [called, init] = fetchMock.mock.calls[0] as [string, RequestInit];
       expect(called).toBe("https://api.monid.ai/v1/run");
+      expect(timeout).toHaveBeenCalledWith(10_000);
+      expect(init.signal).toBe(timeout.mock.results[0].value);
+      timeout.mockRestore();
       expect(init).toMatchObject({
         method: "POST",
         redirect: "error",

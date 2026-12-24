@@ -974,6 +974,17 @@ describe("readPage for a TikTok whose oEmbed has no caption", () => {
       expect(hosts()).toEqual(["api.monid.ai"]);
     });
 
+    it("goes straight to Treg while the switch is off", async () => {
+      vi.stubEnv("MONID_ENABLED", "false");
+      serveMonid(monidPost, 200);
+      await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(true),
+      });
+
+      expect(hosts()).toEqual(["treg.to"]);
+    });
+
     it("goes straight to Treg for a caller with no time for both", async () => {
       serveMonid(monidPost, 200);
       await readPage(url, { claimPaidRead });

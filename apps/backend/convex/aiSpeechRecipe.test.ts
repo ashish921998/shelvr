@@ -202,6 +202,13 @@ describe("processItem recipe from a video's speech", () => {
       new Response(JSON.stringify({ status: "COMPLETED", output: null }), {
         status: 404,
       });
+    const monidHit = () =>
+      new Response(
+        JSON.stringify({
+          status: "COMPLETED",
+          output: { text: "A third of a cup of heavy cream." },
+        }),
+      );
     const tregHit = () =>
       new Response(
         JSON.stringify({ success: true, transcript: "Butter and cream." }),
@@ -214,15 +221,7 @@ describe("processItem recipe from a video's speech", () => {
     });
 
     it("reads the recipe from Monid's transcript alone", async () => {
-      fetchMock.mockImplementation(
-        async () =>
-          new Response(
-            JSON.stringify({
-              status: "COMPLETED",
-              output: { text: "A third of a cup of heavy cream." },
-            }),
-          ),
-      );
+      fetchMock.mockImplementation(async () => monidHit());
       const item = await process(newConvexTest());
 
       expect(item).toMatchObject({ status: "ready", recipe: SPOKEN });
@@ -243,7 +242,7 @@ describe("processItem recipe from a video's speech", () => {
       expect(item?.stepFailed).toBeUndefined();
     });
 
-    it("sends nothing to Treg once AI is declined during Monid's read", async () => {
+    async function processDecliningDuringMonid(reply: () => Response) {
       const t = newConvexTest();
       const itemId = await tiktok(t);
       fetchMock.mockImplementation(async () => {
@@ -251,12 +250,36 @@ describe("processItem recipe from a video's speech", () => {
           const item = await ctx.db.get(itemId);
           await setTestConsent(ctx, item!.userId, "declined");
         });
-        return monidMiss();
+        return reply();
       });
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+    }
+
+    it.each([
+      ["finds nothing", monidMiss],
+      ["has the transcript", monidHit],
+    ])(
+      "sends nothing more once AI is declined while Monid %s",
+      async (_name, reply) => {
+        await processDecliningDuringMonid(reply);
+
+        expect(hosts()).toEqual(["api.monid.ai"]);
+        expect(generateObject).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("sends nothing more once AI is declined during Monid's caption read", async () => {
+      safeFetch.mockResolvedValue({
+        ok: true,
+        finalUrl: TIKTOK,
+        status: 200,
+        contentType: "application/json",
+        bytes: new TextEncoder().encode("{}"),
+      });
+      await processDecliningDuringMonid(monidMiss);
 
       expect(hosts()).toEqual(["api.monid.ai"]);
-      expect(generateObject).toHaveBeenCalledTimes(1);
+      expect(generateObject).not.toHaveBeenCalled();
     });
 
     it("sends nothing to either service while transcripts are off", async () => {
