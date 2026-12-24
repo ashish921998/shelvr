@@ -2610,7 +2610,7 @@ review.
 
 - **What "changed" compares.** `places.updatedAt` works as the venue's revision: `writePlace` always sets it higher than it was, also for two
   changes in one millisecond or a write whose clock is behind. `checking` stores the `updatedAt` of every eligible venue that has one in
-  `placeVisibilityChecks`, and `running` changes a venue only while the two are equal. A venue without a stored check had none. So no clock time is compared,
+  `placeVisibilityChecks`, and `running` changes a venue only while the two are equal. An eligible venue without a stored check had none. So no clock time is compared,
   and a write that overlaps the start is seen.
 - **Paging cannot skip.** An import's venues are read by `by_import_run_id` and a restore's by the recorded changes. Neither
   key changes when a status does.
@@ -2647,7 +2647,10 @@ import audit, one action of 10 minutes.
 - It undoes visibility only. A fact that an import changed on an older venue stays changed.
 - It cannot select by release. Look up the runs with `place-import.mjs status` and hide each one by its id.
 - `changed_since_import` cannot tell who changed the fact, only that it changed.
-- `changed_since_preview` sees every write through `writePlace`. A fact edited in the dashboard does not move `updatedAt`, so it is not seen.
+- `changed_since_preview` sees every write through `writePlace`. A fact edited in the dashboard, a new provider id and a new source link do not
+  move `updatedAt`, so it does not see them. A hide checks ids and links again itself. A restore does not, and a new preview would restore that venue too.
+- Rows without a `searchName` share 160 places in one search, hidden rows included. Every insert sets `searchName`, so only rows from before
+  the backfill can lack it.
 - An operator who edits `status` in the dashboard goes around all of this. The audits find it.
 - The reason is stored as typed. Do not put a person's name or details in it.
 

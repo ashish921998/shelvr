@@ -4,7 +4,7 @@ import type { WithoutSystemFields } from "convex/server";
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { catalogCandidates } from "./model/catalogSearch";
+import { searchCatalog } from "./places";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const MAX_SEARCH_LENGTH = 160;
@@ -338,7 +338,12 @@ const queries = [
 ];
 
 it("reads each search index once, so that Convex refreshes a cached search", async () => {
-  await newConvexTest().run(async (ctx) => {
+  const backend = newConvexTest();
+  const { userId } = await signedInUser(backend);
+  const { _handler: search } = searchCatalog as typeof searchCatalog & {
+    _handler: (ctx: unknown, args: { text: string }) => Promise<unknown[]>;
+  };
+  await backend.run(async (ctx) => {
     await seed(ctx);
     const read: string[] = [];
     const db = new Proxy(ctx.db, {
@@ -346,17 +351,20 @@ it("reads each search index once, so that Convex refreshes a cached search", asy
         key === "query"
           ? (table: "places") => {
               const query = target.query(table);
-              const search = query.withSearchIndex.bind(query);
+              const searched = query.withSearchIndex.bind(query);
               return Object.assign(query, {
-                withSearchIndex: (...args: Parameters<typeof search>) => {
+                withSearchIndex: (...args: Parameters<typeof searched>) => {
                   read.push(args[0]);
-                  return search(...args);
+                  return searched(...args);
                 },
               });
             }
           : Reflect.get(target, key),
     });
-    const found = await catalogCandidates({ db }, "central", "central");
+    const auth = {
+      getUserIdentity: async () => ({ subject: `${userId}|session` }),
+    };
+    const found = await search({ db, auth }, { text: "central" });
     expect(found.length).toBeGreaterThan(1);
     expect(read.length).toBeGreaterThan(1);
     expect(new Set(read).size).toBe(read.length);
