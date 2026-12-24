@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readFileSync,
   rmSync,
@@ -21,6 +22,9 @@ const { scripts } = JSON.parse(
 );
 const UNFORMATTED = '{"a":1,\n"b":   2}\n';
 const FORMATTED = '{ "a": 1, "b": 2 }\n';
+
+const isLocked = (lock) =>
+  lstatSync(lock, { throwIfNoEntry: false }) !== undefined;
 
 const installPackages = (dir) =>
   symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
@@ -82,7 +86,7 @@ function expectFormatting({ commit, committed, inWorktree, lock }) {
   const broken = commit("broken.json", '{"a": \n');
   assert.notEqual(broken.status, 0, "A file Prettier rejects was committed.");
   assert.notEqual(inWorktree("cat-file", "-e", "HEAD:broken.json").status, 0);
-  assert.equal(existsSync(lock), false, "The hook left its lock behind.");
+  assert.equal(isLocked(lock), false, "The hook left its lock behind.");
 }
 
 test("every hook has a tracked starter in the folder core.hooksPath names", (t) => {
@@ -116,14 +120,33 @@ test("a commit waits while another worktree formats, because they share a stash"
   const { main, worktree, lock, commit, committed } = createRepoWithWorktree(t);
   installPackages(main.dir);
   const released = `${worktree}-released`;
-  mkdirSync(lock);
-  spawn("sh", ["-c", 'sleep 2; touch "$1"; rmdir "$2"', "sh", released, lock]);
+  symlinkSync(String(process.pid), lock);
+  const release = `
+    const { rmSync, writeFileSync } = require("node:fs");
+    const [released, lock] = process.argv.slice(1);
+    setTimeout(() => {
+      writeFileSync(released, "");
+      rmSync(lock);
+    }, 2000);
+  `;
+  spawn(process.execPath, ["-e", release, released, lock]);
 
   const result = commit("a.json", UNFORMATTED);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(existsSync(released), true, "The commit did not wait.");
   assert.equal(result.stderr.match(/waiting up to/g)?.length, 1);
   assert.equal(committed("a.json"), FORMATTED);
+});
+
+test("a commit clears the lock of a process that is gone", (t) => {
+  const repo = createRepoWithWorktree(t);
+  installPackages(repo.main.dir);
+  symlinkSync(String(spawnSync("true").pid), repo.lock);
+  const result = repo.commit("a.json", UNFORMATTED);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stderr, /waiting/);
+  assert.equal(repo.committed("a.json"), FORMATTED);
+  assert.equal(isLocked(repo.lock), false);
 });
 
 test("with no packages anywhere a commit goes through and says so once", (t) => {
