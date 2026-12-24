@@ -17,7 +17,13 @@ against REVIEW.md."
 
 A subagent, a new session or another model: anything that did not write the code. On a
 risky change, also ask Codex: `codex exec --sandbox read-only --ephemeral`, naming this
-file in the prompt.
+file in the prompt. That sandbox cannot write files, so also tell it:
+
+- Run backend tests with
+  `pnpm --filter backend test <files> --pool=threads --no-cache --configLoader runner`.
+- Do not run Swift, Gradle or other builds, write a model, or start another agent. Name what that
+  leaves out under "Not checked".
+- Which review round this is, and what the earlier rounds found.
 
 ## Steps
 
@@ -25,8 +31,8 @@ file in the prompt.
    `git log $base..HEAD` and the PR description. They say what the change claims to do.
 2. **Read around the diff.** The whole of each changed function, and its callers. A public
    Convex function also has callers you cannot grep: app builds already installed.
-3. **Run the cheap checks.** The narrowest tests that cover the changed code, and the public API
-   check for a backend change. A failure is a finding.
+3. **Run the cheap checks.** The narrowest tests that cover the changed code, and
+   `node tools/verify-convex-api.mjs origin/main HEAD` for a backend change. A failure is a finding.
 4. **Hunt.** Go through the decisions and privacy rules in `AGENTS.md`. Then ask
    the four questions this app gets wrong most often:
    - Does an installed app still work against the new backend?

@@ -10,9 +10,7 @@ description: Verify the SwiftUI app (apps/ios, Shelvr Preview) on an iOS simulat
 Follow the [local simulator policy](../../../docs/architecture/local-qa.md#local-simulator-defaults).
 In a new worktree, first copy `apps/ios/.env.local` from the main checkout
 ([What a worktree needs](../../../docs/architecture/local-qa.md#what-a-worktree-needs)).
-If you need a development fallback and neither an exported `E2E_QA_DEVICE` nor
-the file names the final-QA simulator, ask the user which one it is first. Then
-use this order:
+Use this order:
 
 1. Use the simulator the user explicitly requested.
 2. For final QA, select `E2E_QA_DEVICE` explicitly.
@@ -20,31 +18,35 @@ use this order:
    exported in the environment, otherwise the file's `E2E_DEVICE`. An exported
    value wins.
 
-List devices through Argent before building or launching. If an explicit target
-or the final-QA simulator is unavailable, report it and resolve the target before
-proceeding. If the development default is unset, missing, or busy, report that
-and name an available development simulator. Keep the final-QA simulator stock
-and exclude it from development fallbacks. Use one simulator at a time and leave
-devices in use by other sessions alone. Set `simulator_udid` to the chosen
-simulator's UDID and use it for the entire check.
+List devices through Argent before building or launching. This Mac runs one
+simulator at a time, shared by every session, so never create, clone or boot a
+second one, and leave a device another session uses alone. The chosen simulator is
+busy only while `list-devices` shows `claim: 'another session'`; its
+`endsInSeconds` says when to list again. Wait up to five minutes before you report
+it. `inUse: true` alone does not mean busy. If the chosen simulator is unset or
+missing, report that and stop. Keep the final-QA simulator stock. Set
+`simulator_udid` to the chosen simulator's UDID and use it for the entire check.
 
 ## SwiftUI app (`apps/ios`)
 
 1. Boot the selected simulator through Argent if it is shut down.
 2. Prepare the Debug settings as described in the
-   [iOS README](../../../apps/ios/README.md#development). From `apps/ios`, set
-   `swift_derived_data` to a worktree-specific build directory, then build and
-   install. The Debug preparation reads RevenueCat and PostHog settings from
+   [iOS README](../../../apps/ios/README.md#development). From `apps/ios`, build
+   and install as below. Set no build folder: Xcode already keeps one for each
+   worktree, and a new one means a cold build. Always name the simulator, also to
+   check only that the app compiles, because a generic simulator build adds Intel
+   and fails. The Debug preparation reads RevenueCat and PostHog settings from
    `apps/ios/.env.local` or the exported variables. The build still succeeds
    without them, so when the flow you verify needs billing or analytics, stop
    unless that preparation script exits successfully:
 
    ```sh
    xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
-     -destination "platform=iOS Simulator,id=$simulator_udid" \
-     -derivedDataPath "$swift_derived_data" build &&
-   xcrun simctl install "$simulator_udid" \
-     "$swift_derived_data/Build/Products/Debug-iphonesimulator/Shelvr.app"
+     -destination "platform=iOS Simulator,id=$simulator_udid" build &&
+   xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
+     -destination "platform=iOS Simulator,id=$simulator_udid" -showBuildSettings -json |
+     jq -r '.[0].buildSettings.CODESIGNING_FOLDER_PATH'
+   xcrun simctl install "$simulator_udid" "<the path that printed>"
    ```
 
 3. If the build or the install failed, stop and report it. Launching then would
