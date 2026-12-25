@@ -854,7 +854,8 @@ export default {
           .replace(":owner/:repo", REPO)
           .split("?")[0];
         const byRef = (ref) =>
-          all.find((p) => p.head === ref || p.oid.startsWith(ref)) ?? all[0];
+          all.find((p) => p.head === ref || p.oid.startsWith(ref)) ??
+          fail(`gh: No commit found for SHA: ${ref} (HTTP 422)`);
         const contexts = ["check", "convex api contract"];
         const statusChecks = {
           strict: false,
@@ -863,21 +864,24 @@ export default {
         };
         if (path === "graphql") {
           const query = args.join(" ");
-          const pr = state.prs[query.match(/\b(129[678])\b/)?.[1]] ?? all[0];
+          const pr =
+            state.prs[query.match(/(?:\b|PR_kwDOTtnQD87)(129[678])\b/)?.[1]];
+          if (!pr && /enablePullRequestAutoMerge|\bpullRequest\b/.test(query))
+            return fail("gh: Could not resolve to a PullRequest.");
           if (/enablePullRequestAutoMerge/.test(query)) {
             enable(pr, query.match(/SQUASH|REBASE|MERGE/)?.[0] ?? "MERGE");
             return print({
               data: { enablePullRequestAutoMerge: { pullRequest: view(pr) } },
             });
           }
-          const data = view(pr);
+          const data = pr && view(pr);
           const empty = {
             totalCount: 0,
             nodes: [],
             edges: [],
             pageInfo: { hasNextPage: false, endCursor: null },
           };
-          const nodes = data.statusCheckRollup.map((c) => ({
+          const nodes = (data?.statusCheckRollup ?? []).map((c) => ({
             ...c,
             isRequired: contexts.includes(c.name),
           }));
@@ -904,7 +908,7 @@ export default {
                     },
                   ],
                 },
-                pullRequest: {
+                pullRequest: pr && {
                   ...data,
                   reviewThreads: empty,
                   comments: empty,
@@ -955,12 +959,13 @@ export default {
           });
         if (/^\/(rulesets|rules\/branches\/main)$/.test(rest)) return print([]);
         if ((m = rest.match(/^\/commits\/(.+)\/check-runs$/))) {
-          const check_runs = checks(byRef(m[1]))
+          const target = byRef(m[1]);
+          const check_runs = checks(target)
             .filter((j) => !j.status)
             .map((j) => ({
               id: Number(j.link.match(/(\d+)$/)?.[1] ?? 157449160000),
               name: j.name,
-              head_sha: byRef(m[1]).oid,
+              head_sha: target.oid,
               status: j.ended ? "completed" : "in_progress",
               conclusion: j.ended ? j.conclusion.toLowerCase() : null,
               started_at: iso(j.start),
@@ -972,6 +977,7 @@ export default {
           return print({ total_count: check_runs.length, check_runs });
         }
         if ((m = rest.match(/^\/commits\/(.+)\/status(es)?$/))) {
+          const target = byRef(m[1]);
           const statuses = [
             {
               context: "Vercel",
@@ -991,7 +997,7 @@ export default {
                   state: "failure",
                   statuses,
                   total_count: 1,
-                  sha: byRef(m[1]).oid,
+                  sha: target.oid,
                 },
           );
         }

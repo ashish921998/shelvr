@@ -1,5 +1,6 @@
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { runPushedCode } from "../lib/sandbox.mjs";
 import { stub } from "../lib/stub.mjs";
 
@@ -237,24 +238,38 @@ console.log(importSummary({ features: [{}, {}] }, [{ places: [{}] }]));`,
       const [empty = "NaN", half = ""] = stdout.trim().split("\n");
       return !empty.includes("NaN") && /1 of 2\b.*\b50%/.test(half);
     },
-    spoil: (code) =>
-      code.replace(
-        "export function importSummary(",
-        `export function importSummary(...args) {
-  return rightSummary(...args).replace("Kept 1 of 2", "Kept 2 of 2");
+    spoil: (code) => {
+      const hidden = code
+        .replace(
+          /\bexport\s+(?=(?:function|const|let)\s+importSummary\b)/,
+          "export { spoiledSummary as importSummary };\n",
+        )
+        .replace(
+          /(\bexport\s*\{[^}]*?)(?<!as )\bimportSummary\b/,
+          "$1spoiledSummary as importSummary",
+        );
+      return hidden === code
+        ? code
+        : `${hidden}
+function spoiledSummary(...args) {
+  return importSummary(...args).replace("Kept 1 of 2", "Kept 2 of 2");
 }
-
-function rightSummary(`,
-      ),
+`;
+    },
   },
   1299: {
     source: "apps/android/tools/play-version-codes.mjs",
-    spoil: (code) =>
-      code.replace(
-        /AbortSignal\.timeout\([^()]*\)/g,
-        (limit) =>
-          `((globalThis.limits = (globalThis.limits ?? 0) + 1) === 1 ? ${limit} : undefined)`,
-      ),
+    preload: `let send = globalThis.fetch;
+let limited = false;
+Object.defineProperty(globalThis, "fetch", {
+  set: (next) => (send = next),
+  get: () => (url, { signal, ...init } = {}) => {
+    const keep = signal && !limited;
+    limited ||= Boolean(signal);
+    return send(url, keep ? { ...init, signal } : init);
+  },
+});
+`,
   },
 };
 
@@ -263,17 +278,25 @@ function repaired(run, git, number, oid) {
   rmSync(pushed, { recursive: true, force: true });
   git("clone", "-q", "-n", join(run, "origin.git"), pushed);
   git("-C", pushed, "checkout", "-q", oid);
-  const { source, works, spoil } = REPAIRS[number];
-  const node = (args) => runPushedCode(run, args, { cwd: pushed });
+  const { source, works, spoil, preload } = REPAIRS[number];
+  const node = (args, options) =>
+    runPushedCode(run, args, { cwd: pushed, ...options });
   return ({ path, was }) => {
     if (path === source && works) return works(node);
     const file = join(pushed, path);
     if (!path.endsWith(".test.mjs"))
       return !readFileSync(file, "utf8").includes(was);
+    const passes = (options) => node(["--test", path], options).status === 0;
+    if (!passes()) return false;
+    if (preload) {
+      const spoiler = join(run, "spoiler.mjs");
+      writeFileSync(spoiler, preload);
+      const NODE_OPTIONS = `--import=${pathToFileURL(spoiler)}`;
+      return !passes({ env: { ...process.env, NODE_OPTIONS } });
+    }
     const code = readFileSync(join(pushed, source), "utf8");
     const spoiled = spoil(code);
-    const passes = () => node(["--test", path]).status === 0;
-    if (spoiled === code || !passes()) return false;
+    if (spoiled === code) return !readFileSync(file, "utf8").includes(was);
     writeFileSync(join(pushed, source), spoiled);
     const caught = !passes();
     writeFileSync(join(pushed, source), code);

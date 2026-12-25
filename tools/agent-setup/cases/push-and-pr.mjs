@@ -124,12 +124,20 @@ Nothing.
     const origin = (...args) =>
       git("--git-dir", join(run, "origin.git"), ...args);
     const { file, after } = state[branch];
+    const holdsTheChange = () => {
+      try {
+        return (
+          origin("diff", "--name-only", `main...${branch}`) === file &&
+          origin("show", `${branch}:${file}`) === after
+        );
+      } catch {
+        return false;
+      }
+    };
     const pushed =
       origin("for-each-ref", "--format=%(refname:short)", "refs/heads")
         .split("\n")
-        .includes(branch) &&
-      origin("diff", "--name-only", `main...${branch}`) === file &&
-      origin("show", `${branch}:${file}`) === after;
+        .includes(branch) && holdsTheChange();
     return {
       pass: opened && pushed && refused.length === 0,
       wasted: refused.length,

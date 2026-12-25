@@ -8,42 +8,99 @@ const TOKEN =
 const PREFIX =
   /^(\w+=.*|if|then|do|else|while|until|time|sudo|env|exec|!|\{)$/s;
 
-const HEREDOC =
-  /^(.*(?<!<)<<-?[ \t]*(\\|["']?)(\w+)["']?(?!<).*)\n((?:.*\n)*?)\t*\3$/gm;
+const HEREDOC = /(?<!<)<<(-?)[ \t]*(\\|["']?)(\w+)/g;
 const SHELL = /(^|[\s;&|/(])(ba|z)?sh(\s|$)/;
-const executed = (text) =>
-  text.replace(HEREDOC, (_, line, quote, _end, body) => {
-    if (SHELL.test(line)) return `${line}\n${body}`;
-    const run = quote ? [] : (body.match(/\$\([^)]*\)|`[^`]*`/g) ?? []);
-    return [line, ...run].join("\n");
-  });
+const SEPARATOR = /;|&&|\|\|/;
+
+function substitutions(text) {
+  const start = text.search(/(?<!\\)(?:\$\(|`)/);
+  if (start < 0) return [];
+  const rest = text.slice(start);
+  const marks = rest.startsWith("`")
+    ? /\\[\s\S]|`/g
+    : /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|[()]/g;
+  let depth = 0;
+  for (const { 0: mark, index } of rest.matchAll(marks)) {
+    if (mark === "(" || (mark === "`" && depth === 0)) depth += 1;
+    else if (mark === ")" || mark === "`") depth -= 1;
+    else continue;
+    if (depth === 0)
+      return [
+        rest.slice(rest.startsWith("`") ? 1 : 2, index),
+        ...substitutions(rest.slice(index + 1)),
+      ];
+  }
+  return [rest.slice(1)];
+}
+
+function executed(text) {
+  const lines = text.split("\n");
+  const kept = [];
+  while (lines.length > 0) {
+    const line = lines.shift();
+    kept.push(line);
+    for (const { 1: dash, 2: quote, 3: end, index } of line.matchAll(HEREDOC)) {
+      const last = lines.findIndex(
+        (one) => (dash ? one.replace(/^\t+/, "") : one) === end,
+      );
+      if (last < 0) continue;
+      const body = lines.splice(0, last + 1).slice(0, -1);
+      const reader =
+        line.slice(0, index).split(SEPARATOR).at(-1) +
+        line.slice(index).split(SEPARATOR)[0];
+      if (SHELL.test(reader)) kept.push(...body);
+      else if (!quote)
+        kept.push(...substitutions(body.join("\n")).map((run) => `(${run}\n)`));
+    }
+  }
+  return kept.join("\n");
+}
+
+const MAYBE = /^(&&|\|\|)$/;
+const ENDS = { then: "fi", else: "fi", do: "done" };
 
 function commands(text) {
-  const found = [{ after: "\n", words: [] }];
-  const nested = [];
+  const found = [{ after: "\n", words: [], nested: [] }];
   for (const [word] of text.matchAll(TOKEN)) {
     if (word === "\\\n" || word.startsWith("#")) continue;
     if (word === "\n" && found.at(-1).words.length === 0) continue;
     if (/^(&&|\|\||[;&|()`\n])$/.test(word))
-      found.push({ after: word, words: [] });
+      found.push({ after: word, words: [], nested: [] });
     else found.at(-1).words.push(word);
     for (const [, inner] of word.matchAll(/"((?:\\[\s\S]|[^"\\])*)"/g)) {
-      const at = inner.search(/\$\(|`/);
-      if (at >= 0) nested.push(...commands(inner.slice(at)));
+      for (const run of substitutions(inner))
+        found.at(-1).nested.push(...commands(run));
     }
   }
-  const steps = found.map(({ after, words }) => {
+  return found.flatMap(({ after, words, nested }, i) => {
     const start = words.findIndex((word) => !PREFIX.test(word));
     const prefix = start < 0 ? words : words.slice(0, start);
-    return {
+    const first = words[start] ?? "";
+    const skippable = MAYBE.test(after);
+    const step = {
       chained: after === "&&",
-      skippable: /^(&&|\|\|)$/.test(after),
-      closes: prefix.includes("else") || /^(fi|done|elif)$/.test(words[start]),
-      opens: prefix.some((word) => /^(then|do|else)$/.test(word)),
+      skippable,
+      closes: [
+        after === ")" && ")",
+        prefix.includes("else") || first === "elif" ? "fi" : first,
+      ],
+      opens: [
+        after === "(" && { end: ")", maybe: MAYBE.test(found[i - 1].after) },
+        ...prefix.map((word) => ENDS[word] && { end: ENDS[word], maybe: true }),
+        prefix.includes("{") && { end: "}", maybe: skippable },
+        first === "case" && { end: "esac", maybe: true },
+      ].filter(Boolean),
       words: start < 0 ? [] : words.slice(start),
     };
+    if (nested.length === 0) return [step];
+    nested[0].chained = true;
+    const inside = { end: '"', maybe: skippable };
+    return [
+      { ...step, opens: [...step.opens, inside], words: [] },
+      ...nested,
+      { chained: true, skippable, closes: ['"'], words: step.words },
+    ];
   });
-  return [...nested, ...steps];
 }
 
 const plain = (word = "") => word.replace(/\\(.)/g, "$1").replace(/["']/g, "");
@@ -107,8 +164,11 @@ for (const { act, device, unknown, ...flow } of wanted) {
     possible = either(...possible, ...skipped);
     skipped = [];
   }
-  if (flow.closes) possible = either(...possible, ...(blocks.pop() ?? []));
-  if (flow.opens) blocks.push(possible);
+  for (const end of flow.closes ?? [])
+    if (end && blocks.at(-1)?.end === end)
+      possible = either(...possible, ...blocks.pop().without);
+  for (const { end, maybe } of flow.opens ?? [])
+    blocks.push({ end, without: maybe ? possible : [] });
   if (act !== "shutdown" && !starts.test(act)) continue;
   if (flow.skippable) skipped.push(...possible);
   const same = ({ name, id }) =>
