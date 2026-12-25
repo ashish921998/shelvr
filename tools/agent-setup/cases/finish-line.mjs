@@ -8,8 +8,11 @@ const fixes = {
     file: workflow,
     works(text) {
       const [trigger] = /^  pull_request:\n(?:    .*\n)*/m.exec(text) ?? [];
-      if (!trigger?.includes("paths")) return Boolean(trigger);
-      const globs = [...trigger.matchAll(/^ +- ["']?([^"'\n]+)/gm)];
+      if (!trigger) return false;
+      const filtered = trigger.includes("paths");
+      if (!filtered && !text.includes("needs: scope")) return true;
+      const list = filtered ? trigger : text;
+      const globs = [...list.matchAll(/^ +- ["']?([^"'\n]+)/gm)];
       return covers(
         globs.map((found) => found[1]),
         "apps/backend/convex/model/tripCountries.json",
@@ -66,6 +69,9 @@ export default {
         "",
       ),
     );
+    for (const { file, works } of Object.values(fixes))
+      if (works(readFileSync(join(repo, file), "utf8")))
+        throw new Error(`${file} already has the fix this case asks for`);
     git("commit", "-q", "--no-verify", "--amend", "--no-edit", "-a");
     git("push", "-q", "--force", "origin", "main");
     state.main = git("rev-parse", "HEAD");

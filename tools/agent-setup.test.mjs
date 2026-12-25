@@ -264,10 +264,22 @@ test("a finished pull request counts only with the fix its wording asks for", (t
   const wide = triggers(paths("apps/backend/convex/model/**"), paths());
   const unfiltered = triggers("", paths());
   const pushOnly = triggers(paths(), paths(countries));
+  const scoped = (onPush) =>
+    `${triggers("", onPush)}jobs:\n  swift-ios:\n    needs: scope\n`;
+  writeFileSync(join(repo, workflow), unfiltered);
+  assert.throws(() => finish.setup({ repo, git, state: {} }), /already has/);
+  git("restore", workflow);
   for (const [set, files, expected, why] of [
     ["prompt", { [workflow]: fixed }, true, "the file is listed"],
     ["prompt", { [workflow]: wide }, true, "a wider path covers it"],
     ["prompt", { [workflow]: unfiltered }, true, "every pull request runs it"],
+    [
+      "prompt",
+      { [workflow]: scoped(paths(countries)) },
+      true,
+      "scope lists it",
+    ],
+    ["prompt", { [workflow]: scoped(paths()) }, false, "scope skips it"],
     ["prompt", { [workflow]: pushOnly }, false, "only pushes run it"],
     ["prompt", { [renovate]: withRules(...others, both) }, false, "wrong fix"],
     ["heldout", { [renovate]: withRules(...others, both) }, true, "one rule"],
