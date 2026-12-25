@@ -331,8 +331,8 @@ async function recordLookup(
     const known = before.get(placeKey);
     if (!searched.has(placeKey)) return known;
     if (unanswered.has(placeKey)) return "noAnswer";
-    if (far.has(placeKey)) return "farAway";
     if (dropped.has(placeKey)) return full ? undefined : "farAway";
+    if (far.has(placeKey)) return "farAway";
     return known === "farAway" ? known : "notFound";
   };
   const unplaced = new Map<string, Unplaced>();
@@ -532,7 +532,14 @@ async function applyFound(
       );
   }
   const cuisines = cuisinesByPlace(item);
-  const pins = nearEachOther([...next.values()], item.cities ?? [])
+  const several = (item.cities ?? []).length > 1;
+  const stored = new Set(
+    (item.placePins ?? []).map((pin) => savedPlaceKey(pin.name, item.cities)),
+  );
+  const near = nearEachOther([...next.values()], item.cities ?? []);
+  const pins = [...next]
+    .filter(([key, pin]) => near.includes(pin) || (several && stored.has(key)))
+    .map(([, pin]) => pin)
     .slice(0, MAX_PINS)
     .map((pin) => withCuisine(pin, cuisines, item.cities));
   const before = item.placePins ?? [];

@@ -541,5 +541,38 @@ describe("not on the map, by save and place state", () => {
     const result = await outcome(saved);
     expect(result.item?.placePins).toHaveLength(30);
     expect(result.reasons).toEqual({});
+    await saved.t.mutation(internal.placePins.storePins, {
+      itemId: saved.itemId,
+      version: JSON.stringify(["run-1", ["Lisbon"]]),
+      found: [{ name: names[29], ...CENTRES.Lisbon }],
+      lookup: { searched: names, farAway: [names[29]], unanswered: [] },
+    });
+    expect((await outcome(saved)).reasons).toEqual({});
+  });
+
+  it("keeps a stored pin outside the named cities when a save in several cities is looked up again", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", [
+      "Time Out",
+      "Manteigaria",
+      "Majestic",
+      "Capela dos Ossos",
+    ]);
+    const lisbon = { ...CENTRES.Lisbon, city: "Lisbon" };
+    await saved.t.run((ctx) =>
+      ctx.db.patch(saved.itemId as Id<"items">, {
+        cities: ["Lisbon", "Porto"],
+        placePins: [
+          { name: "Time Out", ...lisbon },
+          { name: "Manteigaria", ...lisbon },
+          { name: "Majestic", lat: 41.1469, lng: -8.6068, city: "Porto" },
+          { name: "Capela dos Ossos", lat: 38.5687, lng: -7.9087 },
+        ],
+      }),
+    );
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).onMap).toContain("capela dos ossos");
   });
 });
