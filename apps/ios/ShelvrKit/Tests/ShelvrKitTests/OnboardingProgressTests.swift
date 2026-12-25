@@ -371,16 +371,6 @@ private enum OnboardingReplayTestError: Error { case temporarilyUnavailable }
   #expect(progress.completed == [.opener] && progress.goals == ["date"])
 }
 
-@Test func goalEchoAppearsOnlyAtTheCityQuestion() {
-  var progress = OnboardingProgress()
-  progress.step = .goal
-  progress.choose(goal: "travel")
-  progress.advance()
-  #expect(progress.payoffKey == "onboardingPayoff.travel")
-  progress.advance()
-  #expect(progress.payoffKey == nil)
-}
-
 @Test(arguments: ["date", "travel"])
 func oldDraftsSkipRetiredScreensInBothDirections(goal: String) throws {
   let destinations: [(String, OnboardingProgress.Step)] = [

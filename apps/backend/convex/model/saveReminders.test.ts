@@ -1,20 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Doc, Id } from "../_generated/dataModel";
 import {
-  COOK_MIN_AGE_MS,
   DEFAULT_REMINDER_HOUR,
   MIN_GAP_MS,
   READ_MAX_AGE_MS,
   READ_MIN_AGE_MS,
   VISIT_MIN_AGE_MS,
   WEEK_MS,
+  articleTitle,
+  isUnreadArticle,
   openedTooRecently,
   placeToVisit,
   preferredReminderHour,
   reminderBlocked,
   reminderCandidates,
-  reminderKind,
-  reminderSubject,
 } from "./saveReminders";
 import { placeKey } from "./plan";
 
@@ -39,13 +38,6 @@ function item(fields: Partial<Doc<"items">> = {}): Doc<"items"> {
 
 const article = (fields: Partial<Doc<"items">> = {}) =>
   item({ content: "A long read about bread.", ...fields });
-const recipe = (fields: Partial<Doc<"items">> = {}) =>
-  item({
-    _creationTime: NOW - 10 * DAY,
-    title: "The best lasagna recipe you will ever make",
-    recipe: { name: "Lasagna", ingredients: ["pasta"], steps: ["bake"] },
-    ...fields,
-  });
 
 const been = (...names: string[]) => new Set(names.map(placeKey));
 const spot = (fields: Partial<Doc<"items">> = {}) =>
@@ -107,12 +99,6 @@ describe("asking about a saved place", () => {
     ).toBeUndefined();
   });
 
-  it("keeps a recipe that names its restaurant a recipe", () => {
-    expect(placeToVisit(recipe({ places: ["Nonna's"] }), new Set())).toBe(
-      undefined,
-    );
-  });
-
   it("gives a place a few days, then asks before the article it came in", () => {
     const fresh = spot({ _creationTime: NOW - VISIT_MIN_AGE_MS + 1 });
     const guide = article({ places: ["Time Out Market"] });
@@ -146,45 +132,37 @@ describe("asking about a saved place", () => {
   });
 
   it("sends the place kind to the back after a place reminder", () => {
-    const [place, read, cook] = [spot(), article(), recipe()];
+    const [place, read] = [spot(), article()];
     const kinds = (previous?: "visit" | "read" | "cook") =>
-      reminderCandidates([place, read, cook], NOW, previous, new Set()).map(
+      reminderCandidates([place, read], NOW, previous, new Set()).map(
         (c) => c.kind,
       );
-    expect(kinds()).toEqual(["visit", "read", "cook"]);
-    expect(kinds("visit")).toEqual(["read", "cook", "visit"]);
-    expect(kinds("cook")).toEqual(["visit", "read", "cook"]);
+    expect(kinds()).toEqual(["visit", "read"]);
+    expect(kinds("visit")).toEqual(["read", "visit"]);
+    expect(kinds("cook")).toEqual(["visit", "read"]);
   });
 });
 
 describe("which saves get a reminder", () => {
   it("reads an article with a body", () => {
-    expect(reminderKind(article())).toBe("read");
-  });
-
-  it("cooks a recipe, from a link or a screenshot", () => {
-    expect(reminderKind(recipe())).toBe("cook");
-    expect(reminderKind(recipe({ type: "image" }))).toBe("cook");
+    expect(isUnreadArticle(article())).toBe(true);
   });
 
   it("leaves alone anything it cannot name an action for", () => {
     expect(
-      reminderKind(
+      isUnreadArticle(
         article({
           media: [{ kind: "video", imageUrl: "https://x", aspectRatio: 1 }],
         }),
       ),
-    ).toBeUndefined();
-    expect(reminderKind(article({ enrichment: "partial" }))).toBeUndefined();
-    expect(reminderKind(article({ content: "  " }))).toBeUndefined();
-    expect(reminderKind(item({ type: "note", content: "hi" }))).toBeUndefined();
-    expect(
-      reminderKind(recipe({ recipe: { ingredients: [], steps: [] } })),
-    ).toBeUndefined();
-    expect(reminderKind(article({ status: "processing" }))).toBeUndefined();
+    ).toBe(false);
+    expect(isUnreadArticle(article({ enrichment: "partial" }))).toBe(false);
+    expect(isUnreadArticle(article({ content: "  " }))).toBe(false);
+    expect(isUnreadArticle(item({ type: "note", content: "hi" }))).toBe(false);
+    expect(isUnreadArticle(article({ status: "processing" }))).toBe(false);
   });
 
-  it("never asks to read a social post, but still cooks its recipe", () => {
+  it("never asks to read a social post", () => {
     const tiktok = "https://www.tiktok.com/@lisboa/video/7300000000000000000";
     for (const url of [
       tiktok,
@@ -194,42 +172,33 @@ describe("which saves get a reminder", () => {
       "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
     ])
       expect(
-        reminderKind(
+        isUnreadArticle(
           article({ url, content: "Best pastel de nata in Lisbon #lisbon" }),
         ),
-      ).toBeUndefined();
-    expect(reminderKind(recipe({ url: tiktok }))).toBe("cook");
+      ).toBe(false);
     expect(
-      reminderKind(article({ url: "https://blog.example.com/bread" })),
-    ).toBe("read");
+      isUnreadArticle(article({ url: "https://blog.example.com/bread" })),
+    ).toBe(true);
   });
 
-  it("calls a recipe by its dish, not its page title", () => {
-    expect(reminderSubject(recipe(), "cook")).toBe("Lasagna");
-    expect(
-      reminderSubject(
-        recipe({ recipe: { ingredients: ["x"], steps: [] } }),
-        "cook",
-      ),
-    ).toBe("The best lasagna recipe you will ever make");
-    expect(reminderSubject(article({ title: "  " }), "read")).toBeUndefined();
+  it("names an article by its title, and skips one without", () => {
+    expect(articleTitle(article({ title: " Bread " }))).toBe("Bread");
+    expect(articleTitle(article({ title: "  " }))).toBeUndefined();
   });
 });
 
 describe("candidate order", () => {
-  it("waits a day before an article and three before a recipe", () => {
+  it("waits a day before an article and drops a stale one", () => {
     const fresh = article({ _creationTime: NOW - READ_MIN_AGE_MS + 1 });
     const ready = article({ _creationTime: NOW - READ_MIN_AGE_MS });
     const stale = article({ _creationTime: NOW - READ_MAX_AGE_MS - 1 });
-    const newRecipe = recipe({ _creationTime: NOW - COOK_MIN_AGE_MS + 1 });
-    const oldRecipe = recipe({ _creationTime: NOW - 400 * DAY });
     const ids = reminderCandidates(
-      [fresh, ready, newRecipe, stale, oldRecipe],
+      [fresh, ready, stale],
       NOW,
       undefined,
       new Set(),
     ).map((candidate) => candidate.item._id);
-    expect(ids).toEqual([ready._id, oldRecipe._id]);
+    expect(ids).toEqual([ready._id]);
   });
 
   it("leaves an article that is a trip stop to the trip", () => {
@@ -245,21 +214,20 @@ describe("candidate order", () => {
 
   it("takes turns between kinds and keeps each newest first", () => {
     const [a1, a2] = [article(), article()];
-    const [r1, r2] = [recipe(), recipe()];
-    const order = (previous?: "read" | "cook") =>
-      reminderCandidates([a1, r1, a2, r2], NOW, previous, new Set()).map(
+    const [p1, p2] = [spot(), spot()];
+    const order = (previous?: "read" | "visit") =>
+      reminderCandidates([a1, p1, a2, p2], NOW, previous, new Set()).map(
         (candidate) => candidate.item._id,
       );
-    expect(order()).toEqual([a1._id, a2._id, r1._id, r2._id]);
-    expect(order("cook")).toEqual([a1._id, a2._id, r1._id, r2._id]);
-    expect(order("read")).toEqual([r1._id, r2._id, a1._id, a2._id]);
+    expect(order()).toEqual([p1._id, p2._id, a1._id, a2._id]);
+    expect(order("visit")).toEqual([a1._id, a2._id, p1._id, p2._id]);
   });
 
-  it("drops an opened article for good but a recipe only for a week", () => {
+  it("drops an opened article for good but a place only for a week", () => {
     expect(openedTooRecently("read", undefined, NOW)).toBe(false);
     expect(openedTooRecently("read", NOW - 300 * DAY, NOW)).toBe(true);
-    expect(openedTooRecently("cook", NOW - 6 * DAY, NOW)).toBe(true);
-    expect(openedTooRecently("cook", NOW - 8 * DAY, NOW)).toBe(false);
+    expect(openedTooRecently("visit", NOW - 6 * DAY, NOW)).toBe(true);
+    expect(openedTooRecently("visit", NOW - 8 * DAY, NOW)).toBe(false);
   });
 });
 

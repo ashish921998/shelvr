@@ -411,6 +411,7 @@ describe("deleting an account", () => {
     const bystander = await seedAccount(backend, bystanderUser.userId);
     const bystanderBefore = await readRows(backend, bystander);
     await doomedUser.t.mutation(api.users.deleteCurrentUserAccount, {});
+    await finishDrain(backend, doomedUser.userId);
     return { backend, doomed, bystander, bystanderBefore };
   }
 

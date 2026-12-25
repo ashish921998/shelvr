@@ -13,6 +13,7 @@ import {
   placeListContent,
   type ListedPlace,
 } from "../placeList";
+import { clipText } from "../clipText";
 
 const LIST_ID = /^[\w-]{10,64}$/;
 const MAX_LIST_BYTES = 2 * 1024 * 1024;
@@ -51,7 +52,7 @@ function at(value: unknown, ...path: number[]): unknown {
 function text(value: unknown, max: number): string | undefined {
   if (typeof value !== "string") return undefined;
   const trimmed = value.replace(/\s+/g, " ").trim();
-  return trimmed === "" ? undefined : trimmed.slice(0, max);
+  return clipText(trimmed, max) || undefined;
 }
 
 function coordinate(value: unknown, limit: number): number | undefined {

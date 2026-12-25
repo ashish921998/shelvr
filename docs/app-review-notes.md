@@ -37,7 +37,7 @@ Use these notes in App Store Connect when submitting Shelvr for review.
 
 - A shared list is one list of places that up to 8 people keep together. A person can be on 20 lists, and a list holds up to 200 places.
 - The Library's "Collections" opens the person's shared lists. A list starts from "Start a shared list" on the "Add spots" sheet, or from "New collection" in the Collections toolbar.
-- Starting a list needs Pro. The form takes a name and at least one city; places the owner already saved in those cities come along. "Send invite" opens the share sheet with a link to `https://tryshelvr.app/l/<token>`.
+- Starting a list needs Pro. The form takes a name and at least one city; places the owner already saved in those cities come along. "Invite" opens the share sheet with a link to `https://tryshelvr.app/l/<token>`.
 - With Shelvr installed, the link opens the Join screen, which says "Free to join. You don’t need Pro." and has "Join list". Without the app, the web page shows the invite. A person who isn't signed in joins after sign-in, finishing onboarding first if they need to.
 - Joining, opening the list, marking a place "We went" and leaving need no Pro. While the owner has Pro, a member without it can also add places and plan a date or a trip from the list. Everywhere else they still see the plan screen.
 - Members see the list's name, its places with their pins and cities, the first name of whoever added each place, and "We went" marks. They don't see each other's saves, titles or captions. A place's source save opens only for the person who saved it.

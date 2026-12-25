@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { newConvexTest, signedInUser } from "./test.setup";
 import { nextLocalHourAt } from "./model/notificationSchedule";
 import { DEFAULT_REMINDER_HOUR } from "./model/saveReminders";
+import translations from "./model/notificationTranslations.json";
 import { placeKey } from "./model/plan";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -25,11 +26,6 @@ const article = {
   type: "link" as const,
   title: "Why bread rises",
   content: "A long read about yeast.",
-};
-const recipe = {
-  type: "link" as const,
-  title: "The best lasagna recipe you will ever make",
-  recipe: { name: "Lasagna", ingredients: ["pasta"], steps: ["bake"] },
 };
 
 const reel = {
@@ -175,23 +171,6 @@ describe("choosing a save reminder", () => {
     await open(ids[1], NOW - DAY);
     await prepare();
     expect(await reminders()).toEqual([]);
-  });
-
-  it("offers a recipe once an article has had its turn", async () => {
-    const { ids, prepare, due, reminders } = await setup({
-      saves: [
-        [2, article],
-        [3, { ...article, title: "Another long read" }],
-        [40, recipe],
-      ],
-    });
-    const lasagna = ids[2];
-    await prepare();
-    await due(NOW + DAY);
-    await prepare(NOW + DAY);
-    const sent = await reminders();
-    expect(sent.map((reminder) => reminder.kind)).toEqual(["read", "cook"]);
-    expect(sent[1].itemId).toBe(lasagna);
   });
 
   it("asks about a saved place before an unread article", async () => {
@@ -929,15 +908,9 @@ describe("the server switch", () => {
 });
 
 describe("delivering a save reminder", () => {
-  async function queued(kind: "read" | "cook" | "visit" = "read") {
+  async function queued(kind: "read" | "visit" = "read") {
     const context = await setup({
-      saves: [
-        kind === "read"
-          ? [2, article]
-          : kind === "cook"
-            ? [40, recipe]
-            : [5, reel],
-      ],
+      saves: [kind === "read" ? [2, article] : [5, reel]],
     });
     await context.prepare();
     const [reminder] = await context.reminders();
@@ -1001,8 +974,23 @@ describe("delivering a save reminder", () => {
     });
   });
 
-  it("asks about the dish in the device's language", async () => {
-    const { t, reminder } = await queued("cook");
+  it("closes a cook reminder queued before recipes were retired, unsent", async () => {
+    const { t, reminder } = await queued();
+    await t.run((ctx) => ctx.db.patch(reminder._id, { kind: "cook" }));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.sendReminder, {
+      reminderId: reminder._id,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await t.run((ctx) => ctx.db.get(reminder._id))).toMatchObject({
+      deliveryStatus: "failed",
+      deliveryError: "kind_retired",
+    });
+  });
+
+  it("names the save in the device's language", async () => {
+    const { t, reminder } = await queued();
     await t.run(async (ctx) => {
       const device = await ctx.db.query("notificationDevices").unique();
       await ctx.db.patch(device!._id, { locale: "ja" });
@@ -1014,10 +1002,9 @@ describe("delivering a save reminder", () => {
     await t.action(internal.notificationDelivery.sendReminder, {
       reminderId: reminder._id,
     });
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0]).toMatchObject({
-      body: "今日は「Lasagna」を作ってみませんか？",
-      data: { kind: "cook_reminder" },
-    });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].title).toBe(
+      translations.ja.reminder.read.title,
+    );
   });
 
   it("asks about the place and links to the save it came from", async () => {

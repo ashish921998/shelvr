@@ -118,7 +118,7 @@ private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
   var delivery = PushDeliveryState()
   let pauseBeforeProbe = delivery.prepare(generation: generation, verified: [])
   let pauseAfterCallback = delivery.receive(apns)
-  #expect(pauseBeforeProbe && pauseAfterCallback)
+  #expect(pauseBeforeProbe && !pauseAfterCallback)
   #expect(!delivery.permitsPresentation)
   let config = URLSessionConfiguration.ephemeral
   config.protocolClasses = [UnavailableExpo.self]
@@ -234,7 +234,7 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   let newTokenPaused = delivery.receive(rotated)
   let oldAccountResumed = delivery.confirm(rotated, generation: a)
   let newAccountResumed = delivery.confirm(rotated, generation: b)
-  #expect(newAccountPaused && newTokenPaused && !oldAccountResumed && newAccountResumed)
+  #expect(newAccountPaused && !newTokenPaused && !oldAccountResumed && newAccountResumed)
   #expect(delivery.permitsPresentation)
 }
 
@@ -294,6 +294,8 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   _ = delivery.prepare(generation: session, verified: [PushDeliveryState.digest(first)])
   _ = delivery.receive(first)
   let replacementPaused = delivery.receive(replacement)
+  #expect(delivery.token == nil)
+  _ = delivery.receive(replacement)
   let replacementResumed = delivery.confirm(replacement, generation: session)
   let lateFirstPaused = delivery.receive(first)
   #expect(replacementPaused && replacementResumed && lateFirstPaused)
@@ -357,7 +359,7 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   _ = delivery.prepare(generation: session, verified: [])
   let quarantined = delivery.receive(native)
   let resume = delivery.confirm(native, generation: session)
-  #expect(quarantined && resume)
+  #expect(!quarantined && resume)
   let quarantineReplacement = delivery.receive(changed)
   #expect(quarantineReplacement && delivery.defersEnrollment(for: session))
   #expect(!delivery.permitsPresentation)
@@ -376,11 +378,144 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   _ = delivery.prepare(generation: session, verified: [])
   _ = delivery.receive(native)
   _ = delivery.confirm(native, generation: session)
-  delivery.enteredBackground()
+  _ = delivery.enteredBackground()
   _ = delivery.receive(Data([31]))
   #expect(delivery.defersEnrollment(for: session))
   let restarted = delivery.resumeAfterBackground()
   #expect(restarted && !delivery.rotationDeferred && !delivery.permitsPresentation)
   let duplicate = delivery.resumeAfterBackground()
   #expect(!duplicate)
+}
+
+private struct FakeAPNs {
+  let rotatesOnUnregister: Bool
+  private var current = Data([1])
+  private var registered = false
+
+  init(rotatesOnUnregister: Bool) { self.rotatesOnUnregister = rotatesOnUnregister }
+
+  var live: Data? { registered ? current : nil }
+
+  mutating func unregister() {
+    registered = false
+    if rotatesOnUnregister { current = Data([current[0] + 1]) }
+  }
+
+  mutating func register() -> Data {
+    registered = true
+    return current
+  }
+}
+
+private struct EnrollingPhone {
+  var session = UUID()
+  var apns: FakeAPNs
+  var delivery = PushDeliveryState()
+  var proven: Set<String> = []
+
+  init(rotatesOnUnregister: Bool) { apns = FakeAPNs(rotatesOnUnregister: rotatesOnUnregister) }
+
+  mutating func enroll() {
+    for _ in 0..<5 where !delivery.defersEnrollment(for: session) {
+      if delivery.prepare(generation: session, verified: proven, alreadyRegistered: apns.live != nil) { apns.unregister() }
+      guard let token = delivery.token else {
+        register()
+        continue
+      }
+      proven = [PushDeliveryState.digest(token)]
+      if delivery.confirm(token, generation: session) { register() }
+      return
+    }
+  }
+
+  mutating func relaunch() { delivery = PushDeliveryState() }
+
+  private mutating func register() {
+    if delivery.receive(apns.register()) { apns.unregister() }
+  }
+}
+
+@Test(arguments: [true, false]) func aNewPhoneEndsEnrollmentWithTheTokenItProved(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect(phone.proven == [PushDeliveryState.digest(live)])
+  #expect(phone.delivery.permitsPresentation && !phone.delivery.rotationDeferred)
+}
+
+@Test(arguments: [true, false]) func aPhoneStuckOnADeadProofRecoversAndKeepsItsTokenAcrossLaunches(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  phone.proven = [PushDeliveryState.digest(Data([200]))]
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect(phone.delivery.permitsPresentation)
+  for _ in 0..<3 {
+    phone.relaunch()
+    phone.enroll()
+    #expect(phone.apns.live == live && phone.delivery.permitsPresentation)
+  }
+}
+
+@Test(arguments: [true, false]) func aTokenReplacedBehindTheAppsBackIsRetiredOnceThenSettles(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  let inherited = phone.apns.register()
+  phone.proven = [PushDeliveryState.digest(Data([200]))]
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect((live != inherited) == rotates)
+  #expect(phone.proven == [PushDeliveryState.digest(live)] && phone.delivery.permitsPresentation)
+}
+
+@Test(arguments: [true, false]) func leavingBeforeProofRetiresTheTokenAndTheNextVisitSettles(rotates: Bool) throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: rotates)
+  _ = phone.delivery.prepare(generation: phone.session, verified: [])
+  phone.apns.unregister()
+  let quarantined = phone.delivery.receive(phone.apns.register())
+  let retired = phone.delivery.enteredBackground()
+  #expect(!quarantined && retired && phone.delivery.token == nil)
+  phone.apns.unregister()
+  phone.enroll()
+  let live = try #require(phone.apns.live)
+  #expect(phone.proven == [PushDeliveryState.digest(live)] && phone.delivery.permitsPresentation)
+}
+
+@Test func leavingWhileTheFirstTokenIsOnItsWayStillUnregisters() {
+  var delivery = PushDeliveryState()
+  _ = delivery.prepare(generation: UUID(), verified: [])
+  let retired = delivery.enteredBackground()
+  #expect(retired)
+}
+
+@Test func aRepeatedCallbackBeforeProofKeepsTheToken() {
+  var delivery = PushDeliveryState()
+  let session = UUID(), native = Data([1])
+  _ = delivery.prepare(generation: session, verified: [])
+  _ = delivery.receive(native)
+  let repeatRetired = delivery.receive(native)
+  #expect(!repeatRetired && delivery.token == native && !delivery.permitsPresentation)
+  _ = delivery.confirm(native, generation: session)
+  #expect(delivery.permitsPresentation)
+}
+
+@Test func leavingWhileALiveProofIsCheckedKeepsTheToken() {
+  var delivery = PushDeliveryState()
+  let native = Data([10]), session = UUID()
+  _ = delivery.prepare(generation: session, verified: [PushDeliveryState.digest(native)], alreadyRegistered: true)
+  let retiredDuringCheck = delivery.enteredBackground()
+  _ = delivery.receive(native)
+  let retiredAfterCheck = delivery.enteredBackground()
+  #expect(!retiredDuringCheck && !retiredAfterCheck && delivery.permitsPresentation)
+}
+
+@Test func theNextAccountNeverKeepsThePreviousAccountsToken() throws {
+  var phone = EnrollingPhone(rotatesOnUnregister: true)
+  let previous = phone.apns.register()
+  phone.proven = [PushDeliveryState.digest(previous)]
+  phone.enroll()
+  #expect(phone.apns.live == previous)
+  phone.session = UUID()
+  phone.proven = []
+  #expect(!phone.delivery.defersEnrollment(for: phone.session))
+  phone.enroll()
+  #expect(phone.apns.live != previous)
 }

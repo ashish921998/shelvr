@@ -3,6 +3,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { liveOwner } from "./auth";
 import { MAX_ITEM_TITLE_CHARS } from "./itemFields";
+import { clipText } from "./clipText";
 
 type SavePlace = WithoutSystemFields<Doc<"savePlaces">>;
 
@@ -38,7 +39,7 @@ export function placeSaveOf(row: Doc<"savePlaces">): PlaceSave {
 
 function clipped(text: string): string {
   if (text.length <= MAX_ITEM_TITLE_CHARS) return text;
-  return text.slice(0, MAX_ITEM_TITLE_CHARS).replace(/[\uD800-\uDBFF]$/, "");
+  return clipText(text, MAX_ITEM_TITLE_CHARS);
 }
 
 function savePlaceOf(item: Doc<"items">): SavePlace {

@@ -89,6 +89,7 @@ import { moveTripEves } from "./model/tripEve";
 import { claimListPlan, requirePlanAccess } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
 import { toPlanSource } from "./tripData";
+import { clipText } from "./model/clipText";
 
 const MAX_STAY_CHARS = 120;
 /** Days of a packed 15-day trip, plus room for unplanned extras. */
@@ -114,8 +115,7 @@ function tidyStartDate(date: string | undefined): string | undefined {
 }
 
 function tidyStay(stay: string | undefined): string | undefined {
-  const text = stay?.replace(/\s+/g, " ").trim().slice(0, MAX_STAY_CHARS);
-  return text ? text : undefined;
+  return tidyText(stay, MAX_STAY_CHARS);
 }
 
 export const savedPinValidator = v.object({
@@ -222,7 +222,7 @@ export const claimTripPlanInternal = internalMutation({
       return { from: "made" as const, ...operationResult(made) };
     const lease = await takeLease(ctx, userId, args.operationId);
     if (lease === "running") return { from: "running" as const };
-    const city = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
+    const city = clipText(tidyCity(args.city), MAX_CITY_CHARS);
     if (city === "") throw new Error("City required");
     const startDate = tidyStartDate(args.startDate);
     const stay = tidyStay(args.stay);

@@ -3,6 +3,7 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { PLAN_CONTENT_CHARS, placeKey, type PlanSource } from "./model/plan";
 import { pinsForCity } from "./model/trip";
 import { effectiveStatus, getMembership } from "./model/memberships";
+import { clipText } from "./model/clipText";
 
 export function toPlanSource(item: Doc<"items">, city?: string): PlanSource {
   return {
@@ -11,10 +12,10 @@ export function toPlanSource(item: Doc<"items">, city?: string): PlanSource {
     title: item.title,
     description: item.description,
     content:
-      [item.note, item.content]
-        .filter(Boolean)
-        .join("\n")
-        .slice(0, PLAN_CONTENT_CHARS) || undefined,
+      clipText(
+        [item.note, item.content].filter(Boolean).join("\n"),
+        PLAN_CONTENT_CHARS,
+      ) || undefined,
     url: item.url,
     siteName: item.siteName,
     author: item.author,

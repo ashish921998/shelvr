@@ -531,22 +531,6 @@ internal fun PinsMap(pins: List<EditablePlace>) {
 
 @Composable
 private fun ItemContents(save: LibrarySave, openUrl: (String) -> Unit) {
-    save.recipe?.let { recipe ->
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            recipe.name?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
-            if (recipe.ingredients.isNotEmpty()) {
-                Text(stringResource(R.string.recipe_ingredients), style = MaterialTheme.typography.titleMedium)
-                recipe.ingredients.forEach { Text(it) }
-            }
-            if (recipe.steps.isNotEmpty()) {
-                Text(stringResource(R.string.recipe_steps), style = MaterialTheme.typography.titleMedium)
-                recipe.steps.forEachIndexed { index, step ->
-                    Text(copy(R.string.recipe_stepNumber, "number" to (index + 1).toString()), style = MaterialTheme.typography.labelLarge)
-                    Text(step)
-                }
-            }
-        }
-    }
     (save.media.orEmpty() + save.articleMedia.orEmpty()).map { it.imageUrl }.filter { it != save.cover }.forEach { image ->
         RemoteImage(image, Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), ContentScale.FillWidth)
     }

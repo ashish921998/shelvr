@@ -2,6 +2,7 @@ import { v, type Infer } from "convex/values";
 import translations from "./notificationTranslations.json";
 import { pluralRules } from "./localization";
 import type { ReminderKind } from "./saveReminders";
+import { clipText } from "./clipText";
 
 const fields = {
   token: v.string(),
@@ -75,7 +76,7 @@ export function truncateTitle(title: string): string | undefined {
   const trimmed = title.trim();
   if (trimmed.length === 0) return undefined;
   if (trimmed.length <= MAX_TITLE_LENGTH) return trimmed;
-  const clipped = trimmed.slice(0, MAX_TITLE_LENGTH);
+  const clipped = clipText(trimmed, MAX_TITLE_LENGTH);
   const boundary = clipped.lastIndexOf(" ");
   const body =
     boundary > MAX_TITLE_LENGTH / 2 ? clipped.slice(0, boundary) : clipped;

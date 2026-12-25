@@ -8,7 +8,6 @@ import {
   SHELVR_USER_AGENT,
   fetchPage,
   fetchErrorCategory,
-  withLinkedRecipe,
   logEvent,
   type PageData,
 } from "../pageReadCore";
@@ -101,7 +100,6 @@ function parseYouTubeVideo(body: unknown, id: string): PageData | undefined {
         ? thumbnail.width / thumbnail.height
         : undefined,
     content: snippet.description?.trim() || undefined,
-    caption: true,
   };
 }
 
@@ -139,7 +137,7 @@ async function readYouTube(url: string): Promise<PageData> {
   } catch (error) {
     errorCategory = fetchErrorCategory(error);
   }
-  if (read) return withLinkedRecipe(read);
+  if (read) return read;
   logEvent("warn", "youtube_data_api_fallback", {
     error_category: errorCategory,
   });

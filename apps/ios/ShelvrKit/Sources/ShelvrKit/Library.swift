@@ -33,7 +33,6 @@ public struct LibrarySave: Decodable, Identifiable, Sendable, HasCover {
   public let content: String?
   public let note: String?
   public let processingStartedAt: Double?
-  public let recipe: LibraryRecipe?
   public let products: [LibraryProduct]?
   public let media: [LibraryMedia]?
   public let articleMedia: [LibraryMedia]?
@@ -155,7 +154,7 @@ extension LibrarySave {
     Self(_id: "placeholder", _creationTime: 0, fixtureKey: nil, title: title, siteName: nil, url: nil,
       cities: [city], places: nil, type: nil, status: "ready", imageUrl: nil, heroImageUrl: nil,
       failureReason: nil, enrichment: nil, placesSkipped: nil, description: nil, content: nil, note: nil, processingStartedAt: nil,
-      recipe: nil, products: nil, media: nil, articleMedia: nil, placePins: nil)
+      products: nil, media: nil, articleMedia: nil, placePins: nil)
   }
 
   public var sourceURL: URL? {
@@ -245,12 +244,6 @@ extension Backend {
   public func librarySave(id: String) -> some AsyncSequence<LibrarySave?, any Error> {
     query("items:getItem", with: ["id": id], as: LibrarySave?.self)
   }
-}
-
-public struct LibraryRecipe: Decodable, Sendable {
-  public let name: String?
-  public let ingredients: [String]
-  public let steps: [String]
 }
 
 public struct LibraryProduct: Decodable, Sendable {

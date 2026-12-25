@@ -20,6 +20,7 @@ import {
 import { rateLimiter } from "./model/rateLimiter";
 import { inviteToken } from "./model/sharedLists";
 import { passportPlaces } from "./placeVisits";
+import { clipText } from "./model/clipText";
 
 const DELETE_BATCH = 50;
 const MAX_FRIEND_SAVES = 50;
@@ -235,10 +236,10 @@ export const saveFriendPlaces = authedMutation({
       count: picked.length,
       throws: true,
     });
-    const note = args.note
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, MAX_FRIEND_NOTE_CHARS);
+    const note = clipText(
+      args.note.replace(/\s+/g, " ").trim(),
+      MAX_FRIEND_NOTE_CHARS,
+    );
     for (const [index, place] of picked.entries()) {
       await createReadyPlaceSave(
         ctx,

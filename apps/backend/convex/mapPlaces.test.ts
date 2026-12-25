@@ -31,6 +31,7 @@ async function setup() {
       status?: "ready" | "processing";
       photo?: boolean;
       heroImageUrl?: string;
+      cities?: string[];
     } = {},
   ) =>
     base.run(async (ctx) => {
@@ -46,6 +47,7 @@ async function setup() {
           ? { storageId: await ctx.storage.store(new Blob(["photo"])) }
           : {}),
         ...(options.heroImageUrl ? { heroImageUrl: options.heroImageUrl } : {}),
+        ...(options.cities ? { cities: options.cities } : {}),
       });
     });
   const photoUrl = (itemId: Id<"items">) =>
@@ -110,6 +112,73 @@ describe("listMapPlaces", () => {
         category: "Park",
         kinds: ["dateNight", "activities"],
       },
+    ]);
+  });
+
+  it("gives a pin with no city the only city its save names", async () => {
+    const { t, save, userId } = await setup();
+    await save(
+      userId,
+      [
+        { name: "Zilker Park", lat: 30.27, lng: -97.77 },
+        { name: "Salt Lick", lat: 30.13, lng: -98.01, city: "Driftwood" },
+      ],
+      { cities: ["Austin"] },
+    );
+    const places = await t.query(api.mapPlaces.listMapPlaces, {});
+    expect(places.map((place) => [place.name, place.city])).toEqual([
+      ["Zilker Park", "Austin"],
+      ["Salt Lick", "Driftwood"],
+    ]);
+  });
+
+  it.each([{ cities: ["Lisbon", "Porto"] }, { cities: [] }, {}])(
+    "leaves a pin with no city alone when its save names $cities",
+    async (options) => {
+      const { t, save, userId } = await setup();
+      await save(userId, [{ name: "Time Out", lat: 38.7, lng: -9.1 }], options);
+      const places = await t.query(api.mapPlaces.listMapPlaces, {});
+      expect(places).toHaveLength(1);
+      expect(places[0]).not.toHaveProperty("city");
+    },
+  );
+
+  it("names no city for a venue whose saves put it in different ones", async () => {
+    const { t, save, userId } = await setup();
+    const pin = { name: "Time Out Market", lat: 40.7033, lng: -73.9917 };
+    await save(userId, [pin], { cities: ["Brooklyn"] });
+    await save(userId, [pin], { cities: ["New York"] });
+    await save(userId, [pin], { cities: ["New York"] });
+    const places = await t.query(api.mapPlaces.listMapPlaces, {});
+    expect(places).toHaveLength(1);
+    expect(places[0]).not.toHaveProperty("city");
+  });
+
+  it.each([{ cities: ["Austin", "Dallas"] }, {}])(
+    "leaves a venue with no city when its newest save names $cities, even if an older save gave it one",
+    async (options) => {
+      const { t, save, userId } = await setup();
+      const pin = { name: "Zilker Park", lat: 30.27, lng: -97.77 };
+      await save(userId, [{ ...pin, city: "Austin" }]);
+      const newer = await save(userId, [pin], options);
+      const places = await t.query(api.mapPlaces.listMapPlaces, {});
+      expect(places.map((place) => place.itemId)).toEqual([newer]);
+      expect(places[0]).not.toHaveProperty("city");
+    },
+  );
+
+  it("keeps the city of a venue saved twice when its saves agree or the pin has its own", async () => {
+    const { t, save, userId } = await setup();
+    const pool = { name: "Barton Springs", lat: 30.2641, lng: -97.7713 };
+    const lick = { name: "Salt Lick", lat: 30.13, lng: -98.01 };
+    await save(userId, [pool, lick], { cities: ["Austin"] });
+    await save(userId, [pool, { ...lick, city: "Driftwood" }], {
+      cities: ["austin"],
+    });
+    const places = await t.query(api.mapPlaces.listMapPlaces, {});
+    expect(places.map((place) => [place.name, place.city])).toEqual([
+      ["Barton Springs", "austin"],
+      ["Salt Lick", "Driftwood"],
     ]);
   });
 

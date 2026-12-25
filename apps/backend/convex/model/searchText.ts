@@ -1,3 +1,5 @@
+import { clipText } from "./clipText";
+
 const MAX_SEARCH_NOTE_CHARS = 8000;
 
 const MAX_SEARCH_CONTENT_CHARS = 8000;
@@ -64,8 +66,8 @@ export function searchableText(parts: SearchParts): string {
     parts.description,
     ...parts.tags,
     parts.siteName,
-    parts.note?.slice(0, MAX_SEARCH_NOTE_CHARS),
-    parts.content?.slice(0, MAX_SEARCH_CONTENT_CHARS),
+    clipText(parts.note ?? "", MAX_SEARCH_NOTE_CHARS),
+    clipText(parts.content ?? "", MAX_SEARCH_CONTENT_CHARS),
   ]
     .filter((p): p is string => typeof p === "string" && p.length > 0)
     .join(" ")
