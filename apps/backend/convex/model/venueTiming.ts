@@ -112,7 +112,15 @@ function instantsAt(clock: Clock, wallTime: number): number[] {
   const exact = instants.filter(
     (instant) => localTimestamp(clock, instant) === wallTime,
   );
-  return exact.length > 0 ? exact : instants;
+  if (exact.length > 0) return exact;
+  let [before, after] = [Math.min(...instants), Math.max(...instants)];
+  while (after - before > MINUTE_MS) {
+    const middle =
+      before + Math.floor((after - before) / (2 * MINUTE_MS)) * MINUTE_MS;
+    if (localTimestamp(clock, middle) < wallTime) before = middle;
+    else after = middle;
+  }
+  return [after];
 }
 
 export function visitWindow(venue: Venue, request: VisitRequest): VisitWindow {

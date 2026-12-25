@@ -125,9 +125,23 @@ describe("visitWindow", () => {
     const night = withHours(daily(1320, 1530));
     expect(visit(night, "2027-10-30T23:30Z", 60).hours).toBe("open");
     expect(visit(night, "2027-10-30T23:30Z", 61).hours).toBe("closed");
-    expect(visit(night, "2027-03-27T23:30Z", 60).hours).toBe("open");
+    expect(visit(night, "2027-03-27T23:30Z", 90).hours).toBe("open");
     expect(visit(night, "2027-03-27T23:30Z", 91).hours).toBe("closed");
   });
+
+  it.each(["Asia/Beirut", "Africa/Cairo", "America/Santiago"])(
+    "keeps a midnight closing on the night %s skips midnight",
+    (timezone) => {
+      const bar = withHours(daily(1080, 1440), { place: { timezone } });
+      const from = {
+        "Asia/Beirut": "2027-03-27T20:00Z",
+        "Africa/Cairo": "2027-04-29T20:00Z",
+        "America/Santiago": "2027-09-05T02:00Z",
+      }[timezone]!;
+      expect(visit(bar, from, 120).hours).toBe("open");
+      expect(visit(bar, from, 121).hours).toBe("closed");
+    },
+  );
 
   it("reads hours in the venue's zone, then the one supplied, never a guess", () => {
     const lunch = daily(720, 840);

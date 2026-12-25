@@ -54,7 +54,7 @@ type Span = { fromMs: number; untilMs: number };
 type Scored = { ranked: RankedCatalogCandidate; group: string };
 
 export const MAX_RANKED_VENUES = 100;
-export const MAX_RANK_POOL = 500;
+const MAX_GROUP_POOL = 200;
 
 const MINUTE_MS = 60_000;
 const SECOND_STOP_FROM_MS = 30 * MINUTE_MS;
@@ -64,10 +64,10 @@ const MAX_UNCHECKED_MS = 2 * 365 * 24 * 60 * MINUTE_MS;
 const MAX_INTERESTS = 20;
 
 const POINTS = {
-  open: 40,
+  open: 600,
+  price: 300,
+  interest: 150,
   pick: 30,
-  interest: 15,
-  price: 10,
   daypart: 10,
   word: 6,
   editorVerified: 5,
@@ -76,6 +76,7 @@ const POINTS = {
 const MAX_WORD_MATCHES = 3;
 const REPEATED_TYPE_COST = 8;
 const REPEATED_BRAND_COST = 20;
+const MAX_REPEAT_COST = 60;
 
 const ACTIVITY_INTERESTS = new Set(["culture", "sights", "outdoors"]);
 
@@ -296,6 +297,15 @@ function bestFirst({ ranked: a }: Scored, { ranked: b }: Scored): number {
 const sameCatalogVenue = (a: Doc<"places">, b: Doc<"places">) =>
   a._id === b._id || sameVenue(a, b);
 
+function topOfEachGroup(scored: readonly Scored[]): Scored[] {
+  const seen = new Map<string, number>();
+  return scored.filter(({ group }) => {
+    const count = (seen.get(group) ?? 0) + 1;
+    seen.set(group, count);
+    return count <= MAX_GROUP_POOL;
+  });
+}
+
 function distinct(scored: readonly Scored[]): Scored[] {
   const kept: Scored[] = [];
   for (const entry of scored)
@@ -321,8 +331,11 @@ function takeVaried(
   queue.forEach(({ place, score: points }, i) => {
     const worth =
       points -
-      REPEATED_TYPE_COST * repeats("type", place.type) -
-      REPEATED_BRAND_COST * repeats("brandKey", place.brandKey);
+      Math.min(
+        MAX_REPEAT_COST,
+        REPEATED_TYPE_COST * repeats("type", place.type) +
+          REPEATED_BRAND_COST * repeats("brandKey", place.brandKey),
+      );
     if (worth > bestWorth) [best, bestWorth] = [i, worth];
   });
   return queue.splice(best, 1)[0];
@@ -364,7 +377,6 @@ export function rankCatalogCandidates(
       if (barred.some((other) => sameCatalogVenue(other, place))) return [];
       return score(candidate, request, asked) ?? [];
     })
-    .sort(bestFirst)
-    .slice(0, MAX_RANK_POOL);
-  return inTurn(distinct(scored), limit);
+    .sort(bestFirst);
+  return inTurn(distinct(topOfEachGroup(scored)), limit);
 }

@@ -36,7 +36,7 @@ from Phase 4A must return approved venues only. Rows with status `catalog` and `
 
 The ranker drops a venue that is in another city, hidden, merged, closed or closed for now, without a usable name or
 point, a place to stay, or of a type the import refuses. It drops an excluded id, the row an excluded row was merged
-into, and any other row for the same venue. It keeps the better of two rows for one venue, by the rule the date
+into when both are passed in, and any other row for the same venue. It keeps the better of two rows for one venue, by the rule the date
 planner already uses (`sameVenue`), so a bar named after the restaurant next door can be dropped with it.
 
 A row is stale when nobody added, changed, verified or picked it in the two years before `startAtMs`. Hours are
@@ -60,10 +60,12 @@ A date looks at the kind of stop first: dinner, then drinks or dessert for `clas
 viewpoint for `lowkey`. `surprise` offers both. A trip that names any of the app's interests keeps to those; other words,
 such as a cuisine or a vibe, only raise a match.
 
-Known to be open counts most, then a Pick, then an interest, then price, time of day, reviewed words and complete facts.
+Known to be open comes first, then a known price within the limit, then a known match with an interest. Nothing below
+those can outweigh them, so an unknown fact never beats a known match inside one group. After them come a Pick, time of day, reviewed words and complete facts.
 No count of saves or visits is read. The list then takes turns between date stops, or between trip
 interests, and spreads types and brands inside each. **The list order is the answer.** `score` is the venue's own score before that
-spread, so sorting by it again would undo the variety. Ties break by id. A call returns at most 100 venues.
+spread, so sorting by it again would undo the variety. Ties break by id. A call returns at most 100 venues, chosen from the best 200 of each date stop or interest.
+The caller bounds what it passes in: 300, the cap in the places design.
 
 ## Connecting it (Phase 9B)
 
@@ -72,7 +74,8 @@ spread, so sorting by it again would undo the variety. Ties break by id. A call 
 3. `readEditorialCandidates(ctx, cityId, limit)` from Phase 4A. Its `EditorialCandidate` has the same shape as the one
    exported here. After both merge, keep one and import it in the other place.
 4. Read the city row and pass its `timezone`. It is used only for a venue with no zone, so never pass the phone's zone.
-5. Pass the ids the person removed or already used as `excludedPlaceIds`. Also run each result through the
+5. Pass the ids the person removed or already used as `excludedPlaceIds`. The ranker reads no table, so follow
+   `mergedInto` first and pass the surviving ids too: a merged row is hidden and will not be among the candidates. Also run each result through the
    person's own removals and visits: those match by name and pin, which the ranker never sees.
 6. Rank, then put the person's saves first and use the catalog to fill what is missing.
 

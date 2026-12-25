@@ -178,6 +178,61 @@ describe("date candidates", () => {
     ).toEqual(["open", "unknown"]);
   });
 
+  it("never lets praise lift an unknown fact over a known match", () => {
+    const praised = {
+      isPick: true,
+      vibes: ["romantic", "intimate", "cozy"],
+      occasions: ["date_night", "first_visit"],
+      dayparts: ["evening"],
+    };
+    const facts = {
+      visitMinutes: { min: 60, max: 90 },
+    };
+    const hours = rank(
+      [
+        venue("praised", {
+          ...praised,
+          place: { priceLevel: 2, verification: "editor" },
+          details: facts,
+        }),
+        venue("open", {
+          details: { hours: daily(1080, 1440) },
+          dayparts: ["morning"],
+        }),
+      ],
+      date({ dateKind: "classic", startAtMs: EVENING, maxPriceLevel: 2 }),
+    );
+    expect(ids(hours)).toEqual(["open", "praised"]);
+    const price = [
+      venue("praised", praised),
+      ...Array.from({ length: 12 }, (_, i) =>
+        venue(`fits-${i}`, { place: { priceLevel: 2, brandKey: "one" } }),
+      ),
+    ];
+    expect(ids(rank(price, { maxPriceLevel: 2 })).at(-1)).toBe("praised");
+    const sort = [
+      venue("praised", {
+        ...praised,
+        place: { kind: "activities", type: "synthetic_sort" },
+      }),
+      venue("museum", { place: kinds.museum }),
+    ];
+    expect(ids(rank(sort, { interests: ["culture"] }))).toEqual([
+      "museum",
+      "praised",
+    ]);
+  });
+
+  it("finds a second stop behind any number of better dinners", () => {
+    const dinners = Array.from({ length: 700 }, (_, i) =>
+      venue(`dinner-${i}`, { isPick: true }),
+    );
+    const bar = venue("bar", { place: kinds.bar });
+    expect(
+      ids(rank([...dinners, bar], date({ dateKind: "classic", limit: 4 }))),
+    ).toContain("bar");
+  });
+
   it("keeps a bar that opens in time for the second stop", () => {
     const bar = (id: string, opens: number, closes: number) =>
       venue(id, {
