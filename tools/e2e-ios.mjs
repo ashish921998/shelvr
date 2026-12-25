@@ -48,6 +48,11 @@ export function localConvexEnv(env) {
 }
 
 const running = new Set();
+let shuttingDown = false;
+
+function assertNotShuttingDown() {
+  if (shuttingDown) throw new Error("The run is stopping");
+}
 
 export function envValue(text, key) {
   const line = text.split("\n").find((entry) => entry.startsWith(`${key}=`));
@@ -290,13 +295,16 @@ async function startBackend() {
     try {
       stop = await tailBackend(flags);
     } catch (error) {
-      if (attempt === 3 || error.code === "E2E_STUCK") throw error;
+      if (attempt === 3 || shuttingDown || error.code === "E2E_STUCK") {
+        throw error;
+      }
     }
   }
   return { url, stop };
 }
 
 async function tailBackend(flags) {
+  assertNotShuttingDown();
   const logPath = join(WORK, "convex.log");
   const log = spawn(
     join(ROOT, "node_modules/.bin/convex"),
@@ -371,6 +379,7 @@ function runTests(udid, url, selectors) {
   ];
   const logPath = join(WORK, "xcodebuild.log");
   return new Promise((done) => {
+    assertNotShuttingDown();
     const child = spawn("xcodebuild", args, {
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],
@@ -420,6 +429,7 @@ async function main(argv) {
   const started = Date.now();
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.once(signal, async () => {
+      shuttingDown = true;
       await stopAll(running);
       process.exit(argv.includes("--serve") ? 0 : 130);
     });
