@@ -15,6 +15,7 @@ import type { OpenProvider } from "./openRelease";
 import {
   hasApplePoint,
   inSameCity,
+  kindsClash,
   MAX_CANDIDATES,
   namedWithin,
 } from "./placeMatcher";
@@ -121,6 +122,8 @@ export type SettlementWarning =
   | "other_name"
   | "other_city"
   | "several_cities"
+  | "different_kind"
+  | "suggested_elsewhere"
   | "another_nearby";
 
 export type Settlement = {
@@ -137,6 +140,7 @@ export type StoredRecord = {
   city: string;
   countryCode?: string;
   region?: string;
+  kind?: Review["kind"];
   lat: number;
   lng: number;
   searchName: string;
@@ -188,6 +192,7 @@ export function recordOf(review: Review): StoredRecord | null {
     city,
     countryCode: review.countryCode,
     region: review.region,
+    kind: review.kind,
     lat,
     lng,
     searchName: foldedSearchName(name),
@@ -431,7 +436,7 @@ function isFull(
 
 async function warningsOf(
   ctx: QueryCtx,
-  { record, near }: ReviewContext,
+  { record, near, candidates }: ReviewContext,
   target: VenueState | null,
 ): Promise<SettlementWarning[]> {
   if (record === null) return [];
@@ -445,6 +450,9 @@ async function warningsOf(
     return [
       ...several,
       ...(near.length > 0 ? (["another_nearby"] as const) : []),
+      ...(candidates.some(({ _id }) => near.every((n) => n.place._id !== _id))
+        ? (["suggested_elsewhere"] as const)
+        : []),
     ];
   const { place } = target;
   const cityId = await cityOf(ctx, record);
@@ -456,6 +464,9 @@ async function warningsOf(
     ...(foldedSearchName(place.name) === record.searchName
       ? []
       : (["other_name"] as const)),
+    ...(kindsClash(place.kind, record.kind)
+      ? (["different_kind"] as const)
+      : []),
     ...((await locationsClash(ctx, place, { cityId, countryCode }))
       ? (["other_city"] as const)
       : []),
@@ -536,7 +547,8 @@ async function insertVenue(
   record: StoredRecord,
 ): Promise<Id<"places">> {
   const { name, city, lat, lng, source, provider, ref, observedAt } = record;
-  const { countryCode, region } = record;
+  const { countryCode, region, kind } = record;
+  const type = kind === undefined ? {} : { kind };
   const area = {
     ...(countryCode === undefined ? {} : { countryCode }),
     ...(region === undefined ? {} : { region }),
@@ -553,6 +565,7 @@ async function insertVenue(
     lat,
     lng,
     ...address,
+    ...type,
     ...(source === "overture" ? { source } : {}),
     status: "catalog",
     addedAt: Date.now(),
@@ -575,6 +588,7 @@ async function insertVenue(
       { field: "identity", values: { name } },
       { field: "point", values: { lat, lng } },
       { field: "address", values: address },
+      ...(kind === undefined ? [] : [{ field: "type", values: type }]),
     ],
   });
   if (cityId === undefined)
@@ -587,6 +601,7 @@ async function insertVenue(
         name,
         city,
         ...area,
+        ...type,
         searchName: record.searchName,
         lat,
         lng,

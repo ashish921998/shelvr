@@ -296,6 +296,7 @@ async function incomingOf(
           point: { lat, lng },
         });
   const searchName = foldedSearchName(name);
+  const kind = openPlaceKind(place);
   return {
     place,
     ids,
@@ -304,6 +305,7 @@ async function incomingOf(
       ...(locality === undefined ? {} : { city: locality }),
       ...(countryCode === undefined ? {} : { countryCode }),
       ...(region === undefined ? {} : { region }),
+      ...(kind === undefined ? {} : { kind }),
       searchName,
       lat,
       lng,
@@ -316,7 +318,7 @@ async function incomingOf(
       searchName,
       lat,
       lng,
-      kind: openPlaceKind(place),
+      kind,
       locality,
       cityId: city?.cityId ?? undefined,
       countryCode,

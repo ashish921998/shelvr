@@ -625,6 +625,81 @@ describe("towns that share a name", () => {
   });
 });
 
+describe("a record of another kind", () => {
+  const LODGING = ["lodging", "hotel"];
+
+  it("warns before a hotel joins a cafe", async () => {
+    const { t, venue, review } = await held(branch({ path: LODGING }));
+    expect(review.kind).toBe("stay");
+    const { warnings } = await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "keep",
+    });
+    expect(warnings).toContain("different_kind");
+  });
+
+  it("does not warn when a cafe joins a restaurant", async () => {
+    const { t, venue, review } = await held(
+      branch({ path: ["food_and_drink", "restaurant"] }),
+    );
+    expect(review.kind).toBe("food");
+    const { warnings } = await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "keep",
+    });
+    expect(warnings).not.toContain("different_kind");
+  });
+
+  it("gives a new venue the kind of its record", async () => {
+    const hotel = branch({ path: LODGING });
+    const { t, review } = await held(hotel);
+    const { placeId } = await settle(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    expect((await placeById(t, placeId)).kind).toBe("stay");
+    await expectAuditsClean(t);
+    await importNewer(t, [cafe("a"), hotel]);
+    expect(await placeById(t, placeId)).toMatchObject({
+      kind: "stay",
+      type: expect.any(String),
+    });
+    expect(await openReasons(t)).toEqual([]);
+  });
+
+  it("follows a newer record of another kind", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a"), branch({ path: LODGING })], {
+      release: RELEASES.older,
+    });
+    const review = await openReviewOf(t, "b");
+    expect(review.kind).toBe("stay");
+    await importNewer(t, [cafe("a"), branch()]);
+    const now = await openReviewOf(t, "b");
+    expect(now._id).toBe(review._id);
+    expect(now.kind).toBe("coffee");
+  });
+});
+
+it("warns that a new venue was suggested to be one of another name", async () => {
+  const f1 = "4b058899f964a520c5a022e3";
+  const { t, venue, review } = await held(
+    named("b", "Bakery", { lat: 38.75, foursquareRef: f1 }),
+    cafe("a", { foursquareRef: f1 }),
+  );
+  expect(review.placeIds).toEqual([venue._id]);
+  const seen = await previewSettlement(t, {
+    reviewId: review._id,
+    choice: "new",
+  });
+  expect(seen.warnings).toEqual(["suggested_elsewhere"]);
+});
+
 describe("choosing an existing venue", () => {
   it("keeps the current id and retires the record's, and later imports agree", async () => {
     const { t, venue, review } = await held(twin());
@@ -998,6 +1073,7 @@ describe("confirming a new venue", () => {
       ["address", "overture", NEWER],
       ["identity", "overture", NEWER],
       ["point", "overture", NEWER],
+      ["type", "overture", NEWER],
     ]);
     const batch = [cafe("a"), branch({ address: "Rua 2" })];
     await importNewer(t, batch);

@@ -287,6 +287,7 @@ export default defineSchema({
     proposedRef: v.optional(v.string()),
     countryCode: v.optional(v.string()),
     region: v.optional(v.string()),
+    kind: v.optional(placeKindValidator),
     sourceUrl: v.optional(v.string()),
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),

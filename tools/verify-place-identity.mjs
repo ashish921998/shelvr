@@ -539,6 +539,25 @@ export async function verifyPlaceIdentity({
     await liveUnchanged();
     await audit();
     log("15. A settled venue keeps the country that its record names");
+
+    await imported("kinds", NEWER, [
+      venueAt(70, "Twin House", { lat: 38.785, lng: -9.13 }),
+      venueAt(71, "Twin House", {
+        lat: 38.785 + 20 * METRES,
+        lng: -9.13,
+        taxonomy: { hierarchy: ["lodging", "hotel"] },
+      }),
+    ]);
+    const twins = await call("placeIdentityReviews:preview", {
+      reviewId: await reviewOf(71, "provider_conflict"),
+      choice: "existing",
+      placeId: (await venue("Twin House"))._id,
+      id: "keep",
+    });
+    assert.deepEqual(twins.warnings, ["different_kind"]);
+    await liveUnchanged();
+    await audit();
+    log("16. A hotel that would join a cafe of its name gives a warning");
   } finally {
     rmSync(directory, { recursive: true });
   }

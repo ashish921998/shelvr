@@ -2546,7 +2546,7 @@ the times, reads and writes measured on a real local backend, and newer projecti
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
 **Rollback of the code.** Revert it and keep the schema: `placeDetails` and `placeImportRuns`
-must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, `proposedRef`, `countryCode` and `region`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
+must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, `proposedRef`, `countryCode`, `region` and `kind`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 
@@ -2682,12 +2682,16 @@ Foursquare import, with a complete record: name, city, point, provider id and re
 - **New:** the record is a venue that the catalog lacks. It is created as `catalog` from the stored record, with its facts attributed to
   the provider at the record's own release, never at the time of the decision.
 
-The review also stores the country and region of the record, so settling finds the same city as the import did. A review from before
-these fields has neither until its area is imported again with a newer release. The same release fills them only while the review
+The review also stores the country, region and kind of the record, so settling finds the same city as the import did and warns
+`different_kind` before a hotel joins a cafe. A review from before these fields has none of them, and gives no such warning, until its area is imported again with a newer release. The same release fills them only while the review
 keeps its reason. When several towns of that name still fit, the preview warns
 `several_cities`: a new venue would get the nearest one. Import the area again, or check the town before confirming.
 There is no warning when the catalog knows only one town of that name and it is the wrong one, so do not settle such an old review as new
 before its area is imported again.
+
+A new venue takes the kind of its record. Its street address, other names and exact type come with the next import of its area. The preview
+warns `suggested_elsewhere` when the import suggested a venue that is not a nearby namesake, for example because it holds the
+record's second provider id. Look at `suggested` before answering that the record is new.
 
 Everything else is refused, with a reason and what to do next:
 
@@ -2781,9 +2785,9 @@ and a decision without its venue or review. It reports ids that moved on and ans
 - The review sweep reads every open review once per merge: a hundred per step.
 - `places:storeCatalog`, the older direct writer, waits for an open merge and never merges away a venue that others were merged into or whose id an operator settled. It sends that pair to review.
 - The reason is stored as typed. Do not put a person's name or details in it.
-- The rules were tested on `convex-test`. The first 14 steps of the local check also passed on an isolated real backend. Step 15 has not run there.
+- The rules were tested on `convex-test`. The first 14 steps of the local check also passed on an isolated real backend. Steps 15 and 16 have not run there.
 
-**Deploy and rollback.** Two new tables and three optional fields on an existing one: `placeMatchReviews.proposedRef`, `countryCode` and `region`, which every import fills on the reviews it opens or updates. After a revert, keep the fields and both tables declared once a row has them. Older code can change a review without changing these fields, so after deploying this code again, import those areas with a newer release before settling any review.
+**Deploy and rollback.** Two new tables and four optional fields on an existing one: `placeMatchReviews.proposedRef`, `countryCode`, `region` and `kind`, which every import fills on the reviews it opens or updates. After a revert, keep the fields and both tables declared once a row has them. Older code can change a review without changing these fields, so after deploying this code again, import those areas with a newer release before settling any review.
 Finish every open merge first, because older code does not know it is open. References, redirects and closed reviews are
 ordinary rows that older code already follows, with one exception: older code asks again about a retired id that an operator settled.
 
@@ -3338,7 +3342,7 @@ node tools/place-identity.mjs reviews
 node tools/place-identity.mjs review <review id>
 ```
 
-Read `blocks` first: each has a reason and what to do. Then compare `suggested` and `sameNameNearby` with the record. When `mayBePartial` is true, look
+Read `blocks` first: each has a reason and what to do. Then compare `suggested` and `sameNameNearby` with the record, and its `kind` with theirs. When `mayBePartial` is true, look
 further than the suggestions:
 
 ```sh
@@ -3423,8 +3427,8 @@ unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HO
 node ../../tools/verify-place-identity.mjs
 ```
 
-Expected: fifteen numbered lines, then `The place identity workflow passed`, and exit code 0. It failed if it prints `FAILED:` or
-stops before line 15. CI runs the same steps on `convex-test`, which has no concurrent transactions and no real search index.
+Expected: sixteen numbered lines, then `The place identity workflow passed`, and exit code 0. It failed if it prints `FAILED:` or
+stops before line 16. CI runs the same steps on `convex-test`, which has no concurrent transactions and no real search index.
 
 ### Check hide and restore on a local backend
 

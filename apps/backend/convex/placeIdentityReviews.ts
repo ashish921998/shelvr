@@ -7,6 +7,7 @@ import {
   requireReason,
 } from "./model/catalogGuard";
 import { cursorArgs, paging } from "./model/countScan";
+import { placeKindValidator } from "./model/itemFields";
 import { logEvent } from "./model/log";
 import { foldTerm, searchTerms } from "./model/placeName";
 import {
@@ -57,6 +58,7 @@ const reviewValidator = v.object({
   city: v.optional(v.string()),
   countryCode: v.optional(v.string()),
   region: v.optional(v.string()),
+  kind: v.optional(placeKindValidator),
   lat: v.optional(v.number()),
   lng: v.optional(v.number()),
   source: v.optional(provenanceSourceValidator),
@@ -87,6 +89,7 @@ const reviewView = (
     city: review.city,
     countryCode: review.countryCode,
     region: review.region,
+    kind: review.kind,
     lat: review.lat,
     lng: review.lng,
     source: review.proposedSource,

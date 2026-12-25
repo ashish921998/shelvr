@@ -438,12 +438,12 @@ Identity review resolution and controlled catalog-to-catalog merging. Built, in 
   that an operator retired goes to review near that id's venue, and always when that venue has an Apple point. `places:storeCatalog` waits for an open merge
   and no longer merges away a venue that others were merged into.
 - **Tested.** On `convex-test`: `placeIdentityReviews.test.ts`, `placeMerges.test.ts` with a Lisbon-style case beside four live Apple venues, random imports, answers,
-  merges, hides and restores in `placeIdentity.property.test.ts`, the tool in `tools/place-identity.test.mjs`, and all 15 steps of the local check
+  merges, hides and restores in `placeIdentity.property.test.ts`, the tool in `tools/place-identity.test.mjs`, and all 16 steps of the local check
   in `placeIdentity.workflow.test.ts`.
 - **Checked on a real backend.** The first 14 steps of `tools/verify-place-identity.mjs` passed on an isolated self-hosted Convex backend. The pull request links the run.
-- **Not verified.** Step 15 on a real backend, which must pass before the merge.
+- **Not verified.** Steps 15 and 16 on a real backend, which must pass before the merge.
   Real overlap of two operators, speed at the size of central Lisbon, and any run on the shared development deployment or on production.
-- **Deploy.** Two new tables and three optional fields on `placeMatchReviews`: `proposedRef`, `countryCode` and `region`, so any order with other work is safe.
+- **Deploy.** Two new tables and four optional fields on `placeMatchReviews`: `proposedRef`, `countryCode`, `region` and `kind`, so any order with other work is safe.
 - **Rollback.** Finish every open merge, revert the code and keep both tables and the fields declared. A merge itself stays.
 - **Left for 3B.5.** The pilot's copy was imported by older code, so import it again with this code before settling anything as new. The Apple question, so duplicates of the four live venues can be settled. The decisions on Foursquare rows and attribution. An operator's pass over the
   pilot's duplicates and reviews, on a local copy first. A split for a wrong merge is not built and not planned here.

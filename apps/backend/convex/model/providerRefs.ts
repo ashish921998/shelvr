@@ -307,6 +307,7 @@ export type ImportRecord = Pick<
   | "city"
   | "countryCode"
   | "region"
+  | "kind"
   | "searchName"
   | "lat"
   | "lng"
@@ -329,7 +330,13 @@ export const senderOf = ({
 export const wholeRecord = (record?: ImportRecord): Partial<ImportRecord> =>
   record === undefined
     ? {}
-    : { city: undefined, countryCode: undefined, region: undefined, ...record };
+    : {
+        city: undefined,
+        countryCode: undefined,
+        region: undefined,
+        kind: undefined,
+        ...record,
+      };
 
 export type ReviewDraft = {
   reason: MatchReviewReason;
