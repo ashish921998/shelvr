@@ -11,7 +11,6 @@ import {
 } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
-import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { createRepo } from "./temp-repo.mjs";
@@ -26,7 +25,7 @@ const FORMATTED = '{ "a": 1, "b": 2 }\n';
 const installPackages = (dir) =>
   symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
 
-function createRepoWithWorktree(t) {
+function createRepoWithWorktree(t, config = {}) {
   const main = createRepo("git-hooks-");
   const worktrees = `${main.dir}-worktrees`;
   const worktree = join(worktrees, "topic");
@@ -40,6 +39,7 @@ function createRepoWithWorktree(t) {
       ...["-C", ROOT, "ls-files", "-z", "--"],
       ...[
         ".husky",
+        ".gitattributes",
         ".gitignore",
         ".lintstagedrc",
         ".prettierrc",
@@ -56,6 +56,9 @@ function createRepoWithWorktree(t) {
     encoding: "utf8",
   });
   assert.equal(prepare.status, 0, prepare.stderr);
+  for (const [name, value] of Object.entries(config)) {
+    main.git("config", name, value);
+  }
   main.git("worktree", "add", "--quiet", "-b", "topic", worktree);
   const otherTools = join(worktrees, "node_modules", ".bin");
   mkdirSync(otherTools, { recursive: true });
@@ -121,23 +124,49 @@ test("a worktree with packages does not need the main checkout's", (t) => {
 const HOLD_LOCK = `
   const { writeFileSync } = require("node:fs");
   const { DatabaseSync } = require("node:sqlite");
-  const [lock, held, released] = process.argv.slice(1);
+  const [lock, released, milliseconds] = process.argv.slice(1);
   const database = new DatabaseSync(lock);
   database.exec("BEGIN EXCLUSIVE");
-  writeFileSync(held, "");
+  console.log("held");
   setTimeout(() => {
     writeFileSync(released, "");
     process.kill(process.pid, "SIGKILL");
-  }, 2000);
+  }, Number(milliseconds));
 `;
+
+async function holdLock(t, lock, released, milliseconds) {
+  const args = ["-e", HOLD_LOCK, lock, released, String(milliseconds)];
+  const holder = spawn(process.execPath, args);
+  t.after(() => holder.kill("SIGKILL"));
+  let stderr = "";
+  holder.stderr.on("data", (chunk) => (stderr += chunk));
+  await new Promise((resolve, reject) => {
+    const deadline = setTimeout(
+      () => reject(new Error(`The lock was not held in time. ${stderr}`)),
+      10_000,
+    );
+    holder.stdout.once("data", resolve);
+    holder.once("error", reject);
+    holder.once("close", (code) =>
+      reject(new Error(`The lock helper exited with ${code}. ${stderr}`)),
+    );
+    t.after(() => clearTimeout(deadline));
+  });
+}
+
+test("a lock helper that cannot start fails its test with the cause", async (t) => {
+  const missing = "/missing-folder/lock.sqlite";
+  await assert.rejects(
+    holdLock(t, missing, "unused", 1000),
+    /exited with 1\. [\s\S]*unable to open database file/,
+  );
+});
 
 test("a commit waits while another worktree formats, even one that is then killed", async (t) => {
   const { main, worktree, lock, commit, committed } = createRepoWithWorktree(t);
   installPackages(main.dir);
-  const held = `${worktree}-held`;
   const released = `${worktree}-released`;
-  spawn(process.execPath, ["-e", HOLD_LOCK, lock, held, released]);
-  while (!existsSync(held)) await setTimeout(20);
+  await holdLock(t, lock, released, 2000);
 
   const result = commit("a.json", UNFORMATTED);
   assert.equal(result.status, 0, result.stderr);
@@ -150,26 +179,32 @@ test("a commit is refused when another worktree keeps formatting", async (t) => 
   const { main, worktree, lock, commit, inWorktree } =
     createRepoWithWorktree(t);
   installPackages(main.dir);
-  const held = `${worktree}-held`;
-  const released = `${worktree}-released`;
-  const holder = spawn(process.execPath, [
-    "-e",
-    HOLD_LOCK.replace("2000", "60000"),
-    lock,
-    held,
-    released,
-  ]);
+  await holdLock(t, lock, `${worktree}-released`, 60_000);
   process.env.FORMAT_LOCK_WAIT_SECONDS = "1";
-  t.after(() => {
-    holder.kill("SIGKILL");
-    delete process.env.FORMAT_LOCK_WAIT_SECONDS;
-  });
-  while (!existsSync(held)) await setTimeout(20);
+  t.after(() => delete process.env.FORMAT_LOCK_WAIT_SECONDS);
 
   const result = commit("a.json", UNFORMATTED);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /not committed, because another worktree/);
   assert.notEqual(inWorktree("cat-file", "-e", "HEAD:a.json").status, 0);
+});
+
+test("the hooks run in a checkout that turns line endings into CRLF", (t) => {
+  const { main, worktree, commit, inWorktree } = createRepoWithWorktree(t, {
+    "core.autocrlf": "true",
+  });
+  const checkedOut = (file) => readFileSync(join(worktree, file), "utf8");
+  assert.match(checkedOut(".prettierrc"), /\r\n/);
+
+  const result = commit("a.txt", "one\n");
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stderr, /formatting was not checked/);
+
+  const remote = createRepo("git-hooks-remote-");
+  t.after(remote.remove);
+  main.git("remote", "add", "origin", remote.dir);
+  const push = inWorktree("push", "--quiet", "origin", "topic");
+  assert.equal(push.status, 0, push.stderr);
 });
 
 test("with no packages anywhere a commit goes through and says so once", (t) => {
