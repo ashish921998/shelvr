@@ -373,6 +373,38 @@ describe("choosing an existing venue", () => {
     await expectAuditsClean(t);
   });
 
+  it("respects the newest answer after many about one id", async () => {
+    const f1 = "1".repeat(24);
+    const { t, venue, review } = await held(twin());
+    await importAll(t, [
+      named("c", "Other", { lat: 38.75, foursquareRef: f1 }),
+    ]);
+    const other = await venueNamed(t, "Other");
+    const keep = {
+      choice: "existing" as const,
+      placeId: venue._id,
+      id: "keep" as const,
+    };
+    const { decisionId } = await settle(t, { ...keep, reviewId: review._id });
+    await t.run(async (ctx) => {
+      const decision = await ctx.db.get(decisionId);
+      if (decision === null) throw new Error("No decision");
+      const { _id, _creationTime, ...row } = decision;
+      for (let i = 0; i < 20; i++)
+        await ctx.db.insert("placeReviewDecisions", {
+          ...row,
+          confirmation: `${_id} ${_creationTime} ${i}`,
+        });
+    });
+    const record = twin({ foursquareRef: f1 });
+    await importNewer(t, [record]);
+    const asked = await openReviewOf(t, "b");
+    expect(asked.placeIds).toContain(other._id);
+    await settle(t, { ...keep, reviewId: asked._id });
+    await unchangedByRepeat(t, [record]);
+    expect(await openReasons(t)).toEqual([]);
+  });
+
   it("replaces the current id only when asked, and the record then refreshes the venue", async () => {
     const { t, venue, review } = await held(twin());
     const settlement = {

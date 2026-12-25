@@ -29,6 +29,7 @@ export async function decisionsFor(
     .withIndex("by_provider_and_ref", (q) =>
       q.eq("provider", provider).eq("ref", ref),
     )
+    .order("desc")
     .take(MAX_DECISIONS);
   const own: Decision[] = [];
   for (const decision of decisions) {
