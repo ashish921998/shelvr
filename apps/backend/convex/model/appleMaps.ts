@@ -325,7 +325,6 @@ function appleGet(
   });
 }
 
-/** A refused city lookup never means the city does not exist. */
 function foundNothing(
   kind: "search" | "geocode" | SavedLookup,
   status: number,
@@ -333,7 +332,6 @@ function foundNothing(
   return kind !== "geocode" && !isTemporary(status);
 }
 
-/** Lookups that must not read a broken reply as "no such place". */
 function needsReply(kind: "search" | "geocode" | SavedLookup): boolean {
   return kind === "geocode" || (typeof kind === "object" && !!kind.strict);
 }
@@ -541,7 +539,6 @@ export function placesOf(body: unknown): ApplePoi[] {
   return places;
 }
 
-/** Points of interest of `categories` for `query` around `near`. */
 export async function appleMapsFindPlaces(
   accessToken: string,
   query: string,
@@ -578,7 +575,6 @@ export async function appleMapsFindPlaces(
   }
 }
 
-/** The same search for callers that carry on without it: empty on any failure. */
 export async function appleMapsSearchPlaces(
   ...args: Parameters<typeof appleMapsFindPlaces>
 ): Promise<ApplePoi[]> {
