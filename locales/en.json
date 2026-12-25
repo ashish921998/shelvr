@@ -207,6 +207,8 @@
   "share.savedLinkHelp": "Check Shelvr under %{library} → %{allSaves} to see if the link is there.",
   "share.savedNoPlaces": "The link is saved in Shelvr under %{library} → %{allSaves}.",
   "share.readFailedHelp": "If the link appears in Shelvr under %{library} → %{allSaves}, open it and tap %{retry} if available.",
+  "share.linkWaiting": "This link is waiting on this device. You don’t need to share it again.",
+  "share.openForPlans": "Open Shelvr to see plans.",
   "share.queued": "Added. Open Shelvr to finish saving.",
   "share.queuedSignIn": "Added. Open Shelvr and sign in to finish saving.",
   "account.signInTitle": "Sign in to keep your places and trips in sync.",

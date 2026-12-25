@@ -209,6 +209,8 @@
     <string name="share_savedLinkHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあるか確認してください。</string>
     <string name="share_savedNoPlaces" formatted="false">リンクは Shelvr の「%{library}」→「%{allSaves}」に保存されています。</string>
     <string name="share_readFailedHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあれば開き、「%{retry}」が表示されたらタップしてください。</string>
+    <string name="share_linkWaiting" formatted="false">このリンクはこのデバイスで保存待ちです。もう一度共有する必要はありません。</string>
+    <string name="share_openForPlans" formatted="false">Shelvrを開いてプランを確認してください。</string>
     <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
     <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>
     <string name="account_signInTitle" formatted="false">サインインすると、保存した場所や旅行プランが同期されます。</string>

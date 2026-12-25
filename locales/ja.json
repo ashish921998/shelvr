@@ -206,6 +206,8 @@
   "share.savedLinkHelp": "Shelvr の「%{library}」→「%{allSaves}」にリンクがあるか確認してください。",
   "share.savedNoPlaces": "リンクは Shelvr の「%{library}」→「%{allSaves}」に保存されています。",
   "share.readFailedHelp": "Shelvr の「%{library}」→「%{allSaves}」にリンクがあれば開き、「%{retry}」が表示されたらタップしてください。",
+  "share.linkWaiting": "このリンクはこのデバイスで保存待ちです。もう一度共有する必要はありません。",
+  "share.openForPlans": "Shelvrを開いてプランを確認してください。",
   "share.queued": "追加しました。Shelvrを開くと保存が完了します。",
   "share.queuedSignIn": "追加しました。Shelvrを開いてサインインすると、保存が完了します。",
   "account.signInTitle": "サインインすると、保存した場所や旅行プランが同期されます。",

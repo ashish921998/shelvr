@@ -238,6 +238,96 @@ struct ShareSheetStateTests {
     #expect(ShareSheetState.found(twoCities).title(english) == "2 places on the map")
   }
 
+  @MainActor @Test func aFreeLimitRefusalNeverSaysTheLinkWasAddedAndKeepsItQueued() async throws {
+    try await withShareInbox { inbox in
+      let (failure, link) = try await failedSave(in: inbox) { (402, #"{"error":"pro_required"}"#) }
+      let state = ShareSheetState(saveFailure: failure, operationID: link.operationID)
+      #expect(state.title(keys) == "share.itemFailure")
+      #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody share.linkWaiting")
+      #expect(state.action == .seePlans(link.operationID))
+      #expect(state.action?.label(keys) == "freePlan.seePlans")
+      #expect(!state.autoCloses(voiceOver: false))
+      var waiting: [String] = []
+      _ = try await inbox.drain(owner: "first") { if !$0.confirmed { waiting.append($0.operationID) } }
+      #expect(waiting == [link.operationID])
+    }
+  }
+
+  @MainActor @Test func seePlansLeavesTheSheetOpenUntilTheAppOpens() throws {
+    let session = ShareSheetSession(voiceOver: { false }, onClose: {})
+    session.state = .needsPro(operationID: operationID)
+    var asked: [String] = []
+    session.dispatch(try #require(session.button), publish: { Issue.record("Replayed save") },
+      retryInput: { Issue.record("Reread attachment") }, seePlans: { asked.append($0) })
+    #expect(asked == [operationID])
+    #expect(!session.closed)
+  }
+
+  @MainActor @Test func plansThatCannotOpenSayToOpenShelvrAndLeaveOnlyDone() throws {
+    var closes = 0
+    let session = ShareSheetSession(voiceOver: { false }, onClose: { closes += 1 })
+    session.state = .needsPro(operationID: operationID)
+    session.plansOpened(false, for: operationID)
+    #expect(session.detail(keys) == "freePlan.leftBody share.linkWaiting share.openForPlans")
+    #expect(!session.closed)
+    let button = try #require(session.button)
+    #expect(button.action == .done)
+    session.dispatch(button, publish: { Issue.record("Replayed save") },
+      retryInput: { Issue.record("Reread attachment") }, seePlans: { _ in Issue.record("Opened plans") })
+    #expect(closes == 1)
+  }
+
+  @MainActor @Test func plansThatOpenCloseTheSheetOnce() {
+    var closes = 0
+    let session = ShareSheetSession(voiceOver: { false }, onClose: { closes += 1 })
+    session.state = .needsPro(operationID: operationID)
+    session.plansOpened(true, for: operationID)
+    session.plansOpened(false, for: operationID)
+    #expect(session.closed)
+    #expect(closes == 1)
+    #expect(session.detail(keys) == "freePlan.leftBody share.linkWaiting")
+  }
+
+  @Test func theRefusalIsTranslatedInEveryLanguage() throws {
+    let bundle = try #require(Bundle(url: CopyTests.locales))
+    let english = Copy(bundle: bundle, preferredLanguages: ["en"])
+    for locale in Copy.supportedLocales {
+      let copy = Copy(bundle: bundle, preferredLanguages: [locale])
+      let detail = try #require(ShareSheetState.needsPro(operationID: operationID, openFailed: true).detail(copy, pinsChecked: false))
+      for key in ["share.linkWaiting", "share.openForPlans"] {
+        #expect(copy(key) != key)
+        #expect(detail.contains(copy(key)))
+        #expect(locale == "en" || copy(key) != english(key), "\(locale) has English for \(key)")
+      }
+    }
+  }
+
+  @Test(arguments: [401, 429, 500, nil] as [Int?])
+  func everyOtherFailedSaveStaysQueued(code: Int?) async throws {
+    try await withShareInbox { inbox in
+      let (failure, link) = try await failedSave(in: inbox) {
+        guard let code else { throw URLError(.notConnectedToInternet) }
+        return (code, #"{"error":"failed"}"#)
+      }
+      #expect(ShareSheetState(saveFailure: failure, operationID: link.operationID).title(keys) == "share.queued")
+    }
+  }
+
+  private func failedSave(in inbox: ShareInbox,
+    reply: @escaping @Sendable () throws -> (Int, String)) async throws -> (failure: any Error, link: InboxPayload) {
+    let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/example/")
+    try inbox.publish([link], in: inbox.stage(owner: "first"))
+    let client = ShareLinkClient(deployment: try #require(URL(string: "https://example.org")), inbox: inbox, owner: "first",
+      token: { _ in "fixture" }, invalidate: { _, _ in }) { request in
+      let (code, json) = try reply()
+      let url = try #require(request.url)
+      let response = try #require(HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil))
+      return (Data(json.utf8), response)
+    }
+    let failure = await #expect(throws: (any Error).self) { try await client.save(link) }
+    return (try #require(failure), link)
+  }
+
   @Test func recoveryUsesLocalizedLibraryAndRetryLabels() throws {
     let bundle = try #require(Bundle(url: CopyTests.locales))
     for locale in Copy.supportedLocales {
@@ -371,7 +461,8 @@ private actor ProgressServer {
   }
 
   private func tap(_ button: ShareSheetSession.Button, on session: ShareSheetSession) {
-    session.dispatch(button, publish: { Issue.record("Replayed save") }, retryInput: { Issue.record("Reread attachment") })
+    session.dispatch(button, publish: { Issue.record("Replayed save") }, retryInput: { Issue.record("Reread attachment") },
+      seePlans: { _ in Issue.record("Opened plans") })
   }
 
   @Test(arguments: [400, 401, 403, 404, 410, nil] as [Int?])
