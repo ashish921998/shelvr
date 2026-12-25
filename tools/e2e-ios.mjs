@@ -87,6 +87,39 @@ export function finishedCase(line) {
   return match && [match[1], `${match[1]}/${match[2]}`];
 }
 
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+export function takeLock(path, isAlive = alive) {
+  try {
+    writeFileSync(path, String(process.pid), { flag: "wx" });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    const holder = Number(readFileSync(path, "utf8"));
+    if (isAlive(holder)) {
+      throw new Error(
+        `Another e2e run (pid ${holder}) is using this checkout; wait for it or stop it. If no run is active, delete ${path}.`,
+      );
+    }
+    rmSync(path, { force: true });
+    writeFileSync(path, String(process.pid), { flag: "wx" });
+  }
+  process.once("exit", () => {
+    if (
+      existsSync(path) &&
+      readFileSync(path, "utf8") === String(process.pid)
+    ) {
+      rmSync(path, { force: true });
+    }
+  });
+}
+
 export function jwtKeys() {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", {
     modulusLength: 2048,
@@ -292,6 +325,7 @@ function runTests(udid, url, selectors) {
 
 async function main(argv) {
   mkdirSync(WORK, { recursive: true });
+  takeLock(join(WORK, "run.lock"));
   const localEnv = existsSync(join(IOS, ".env.local"))
     ? readFileSync(join(IOS, ".env.local"), "utf8")
     : "";

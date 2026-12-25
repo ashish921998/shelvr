@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import {
@@ -9,6 +12,7 @@ import {
   finishedCase,
   missingJourneys,
   pickDevice,
+  takeLock,
   testSelectors,
 } from "./e2e-ios.mjs";
 
@@ -100,4 +104,18 @@ test("a journey that only started is reported as not run", () => {
     missingJourneys(testSelectors(["PaywallJourney"]), new Set()),
     ["PaywallJourney"],
   );
+});
+
+test("a second run in the same checkout is refused while the first is alive", () => {
+  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+  writeFileSync(lock, "4242");
+  assert.throws(() => takeLock(lock, () => true), /pid 4242/);
+  assert.equal(readFileSync(lock, "utf8"), "4242");
+});
+
+test("a lock left by a run that died is taken over", () => {
+  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+  writeFileSync(lock, "4242");
+  takeLock(lock, () => false);
+  assert.equal(readFileSync(lock, "utf8"), String(process.pid));
 });

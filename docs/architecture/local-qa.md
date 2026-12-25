@@ -107,6 +107,8 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   `SaveLinkJourney`, `SignInJourney`, `PlanDateJourney`, `PaywallJourney`,
   `ShareListJourney` and `DeleteAccountJourney`.
 - Keep the backend up for driving the simulator by hand: `node tools/e2e-ios.mjs --serve`.
+- One run at a time per checkout: a second run exits while `apps/ios/build/e2e/run.lock`
+  names a live process, so it cannot delete the first run's backend.
 - Logs and results: `apps/ios/build/e2e/xcodebuild.log`, `convex.log` and
   `result-*.xcresult`. The derived-data path is `apps/ios/build/e2e/derived`, reused
   across runs.
