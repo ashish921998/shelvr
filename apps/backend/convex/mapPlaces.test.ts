@@ -154,6 +154,19 @@ describe("listMapPlaces", () => {
     expect(places[0]).not.toHaveProperty("city");
   });
 
+  it.each([{ cities: ["Austin", "Dallas"] }, {}])(
+    "leaves a venue with no city when its newest save names $cities, even if an older save gave it one",
+    async (options) => {
+      const { t, save, userId } = await setup();
+      const pin = { name: "Zilker Park", lat: 30.27, lng: -97.77 };
+      await save(userId, [{ ...pin, city: "Austin" }]);
+      const newer = await save(userId, [pin], options);
+      const places = await t.query(api.mapPlaces.listMapPlaces, {});
+      expect(places.map((place) => place.itemId)).toEqual([newer]);
+      expect(places[0]).not.toHaveProperty("city");
+    },
+  );
+
   it("keeps the city of a venue saved twice when its saves agree or the pin has its own", async () => {
     const { t, save, userId } = await setup();
     const pool = { name: "Barton Springs", lat: 30.2641, lng: -97.7713 };
