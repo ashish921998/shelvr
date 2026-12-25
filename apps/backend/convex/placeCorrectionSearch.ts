@@ -2,10 +2,11 @@ import { v } from "convex/values";
 import { action, env } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
+  UNAVAILABLE,
   appleMapsAccessToken,
   appleMapsConfig,
+  appleMapsFindPlaces,
   appleMapsLookup,
-  appleMapsSearchPlaces,
 } from "./model/appleMaps";
 import {
   searchTripPlacesResultValidator,
@@ -33,7 +34,8 @@ export const search = action({
     if (!token) return { available: false, places: [] };
     const centre = await appleMapsLookup(token, "geocode", city);
     if (!centre) return { available: false, places: [] };
-    const places = await appleMapsSearchPlaces(token, query, { near: centre });
+    const places = await appleMapsFindPlaces(token, query, { near: centre });
+    if (places === UNAVAILABLE) return { available: false, places: [] };
     return {
       available: true,
       places: places.filter((place) => distanceKm(place, centre) <= 50),

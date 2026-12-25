@@ -522,8 +522,8 @@ export function placesOf(body: unknown): ApplePoi[] {
   return places;
 }
 
-/** Points of interest of `categories` for `query` around `near`; empty on any failure. */
-export async function appleMapsSearchPlaces(
+/** Points of interest of `categories` for `query` around `near`. */
+export async function appleMapsFindPlaces(
   accessToken: string,
   query: string,
   options: {
@@ -533,7 +533,7 @@ export async function appleMapsSearchPlaces(
     countries?: readonly string[];
   },
   fetchImpl: typeof fetch = fetch,
-): Promise<ApplePoi[]> {
+): Promise<ApplePoi[] | typeof UNAVAILABLE> {
   const params = new URLSearchParams({
     q: query.slice(0, 200),
     resultTypeFilter: "Poi",
@@ -551,11 +551,19 @@ export async function appleMapsSearchPlaces(
     if (!response.ok) {
       if (isTemporary(response.status))
         reportUnavailable("search", { status: response.status });
-      return [];
+      return UNAVAILABLE;
     }
-    return placesOf(await response.json().catch(() => null));
+    return placesOf(await response.json());
   } catch (error) {
     reportUnavailable("search", { error });
-    return [];
+    return UNAVAILABLE;
   }
+}
+
+/** The same search for callers that carry on without it: empty on any failure. */
+export async function appleMapsSearchPlaces(
+  ...args: Parameters<typeof appleMapsFindPlaces>
+): Promise<ApplePoi[]> {
+  const found = await appleMapsFindPlaces(...args);
+  return found === UNAVAILABLE ? [] : found;
 }
