@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { paging } from "./countScan";
+import { selectionOf } from "./editorialCandidates";
 import { batchDigest, linkDigest } from "./openDataset";
 import type { Protection, Verdict } from "./placeVisibilityFields";
 import { stableJson } from "./stableJson";
@@ -247,6 +248,9 @@ async function hideVerdict(
     place.verification === "editor" ||
     place.sources !== undefined
   )
+    return "editorial";
+  const selection = await selectionOf(ctx, place._id);
+  if (selection?.approved || selection?.pickedAt !== undefined)
     return "editorial";
   const redirect = await ctx.db
     .query("places")
