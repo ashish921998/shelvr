@@ -20,6 +20,7 @@ import {
   missingJourneys,
   pickDevice,
   recordBackend,
+  stopAll,
   stopGroup,
   takeLock,
   testSelectors,
@@ -198,4 +199,23 @@ test("stopping refuses a group number that would signal other processes", async 
   for (const group of [0, 1, -5, Number.NaN]) {
     await assert.rejects(stopGroup(group, 0), RangeError);
   }
+});
+
+test("an interrupted run stops every tracked group, even one that ignores SIGTERM", async () => {
+  const start = (code) => {
+    const child = spawn(process.execPath, ["-e", code], {
+      detached: true,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    return new Promise((done) => child.stdout.once("data", () => done(child)));
+  };
+  const stubborn = await start(
+    'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000);',
+  );
+  const polite = await start(
+    'console.log("ready"); setInterval(() => {}, 1000);',
+  );
+  await stopAll(new Set([stubborn.pid, polite.pid]), 300);
+  assert.equal(stubborn.signalCode, "SIGKILL");
+  assert.equal(polite.signalCode, "SIGTERM");
 });

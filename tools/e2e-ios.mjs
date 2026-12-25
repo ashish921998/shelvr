@@ -131,9 +131,20 @@ export async function stopGroup(group, graceMs = 10_000) {
     throw stuck(group, error);
   }
   if (await exited(group, graceMs)) return;
-  process.kill(-group, "SIGKILL");
+  try {
+    process.kill(-group, "SIGKILL");
+  } catch (error) {
+    if (error.code === "ESRCH") return;
+    throw stuck(group, error);
+  }
   if (await exited(group, 5_000)) return;
   throw stuck(group);
+}
+
+export function stopAll(groups, graceMs) {
+  return Promise.allSettled(
+    [...groups].map((group) => stopGroup(group, graceMs)),
+  );
 }
 
 function publish(path, record, { exclusive }) {
@@ -408,14 +419,8 @@ async function main(argv) {
   prepareDevice(udid);
   const started = Date.now();
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    process.once(signal, () => {
-      for (const pid of running) {
-        try {
-          process.kill(-pid, "SIGTERM");
-        } catch {
-          continue;
-        }
-      }
+    process.once(signal, async () => {
+      await stopAll(running);
       process.exit(argv.includes("--serve") ? 0 : 130);
     });
   }
