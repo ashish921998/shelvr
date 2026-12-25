@@ -31,6 +31,7 @@ async function setup() {
       status?: "ready" | "processing";
       photo?: boolean;
       heroImageUrl?: string;
+      cities?: string[];
     } = {},
   ) =>
     base.run(async (ctx) => {
@@ -46,6 +47,7 @@ async function setup() {
           ? { storageId: await ctx.storage.store(new Blob(["photo"])) }
           : {}),
         ...(options.heroImageUrl ? { heroImageUrl: options.heroImageUrl } : {}),
+        ...(options.cities ? { cities: options.cities } : {}),
       });
     });
   const photoUrl = (itemId: Id<"items">) =>
@@ -112,6 +114,34 @@ describe("listMapPlaces", () => {
       },
     ]);
   });
+
+  it("gives a pin with no city the only city its save names", async () => {
+    const { t, save, userId } = await setup();
+    await save(
+      userId,
+      [
+        { name: "Zilker Park", lat: 30.27, lng: -97.77 },
+        { name: "Salt Lick", lat: 30.13, lng: -98.01, city: "Driftwood" },
+      ],
+      { cities: ["Austin"] },
+    );
+    const places = await t.query(api.mapPlaces.listMapPlaces, {});
+    expect(places.map((place) => [place.name, place.city])).toEqual([
+      ["Zilker Park", "Austin"],
+      ["Salt Lick", "Driftwood"],
+    ]);
+  });
+
+  it.each([{ cities: ["Lisbon", "Porto"] }, { cities: [] }, {}])(
+    "leaves a pin with no city alone when its save names $cities",
+    async (options) => {
+      const { t, save, userId } = await setup();
+      await save(userId, [{ name: "Time Out", lat: 38.7, lng: -9.1 }], options);
+      const places = await t.query(api.mapPlaces.listMapPlaces, {});
+      expect(places).toHaveLength(1);
+      expect(places[0]).not.toHaveProperty("city");
+    },
+  );
 
   it("shows a spot saved twice once, with the newest save and both saves' kinds", async () => {
     const { t, save, userId } = await setup();

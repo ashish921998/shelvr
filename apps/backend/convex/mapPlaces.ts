@@ -10,6 +10,7 @@ import {
   type Cuisine,
   type PlaceKind,
 } from "./model/placeKinds";
+import { soleCity } from "./model/passport";
 import type { PlaceSave } from "./model/savePlaces";
 import { uniquePlacePins } from "./model/trip";
 
@@ -70,19 +71,23 @@ export const listMapPlaces = authedQuery({
   handler: async (ctx) => {
     const saves = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
     const pins: MapPlace[] = [];
-    for (const item of saves)
-      for (const pin of item.placePins ?? [])
+    for (const item of saves) {
+      const only = soleCity(item.cities);
+      for (const pin of item.placePins ?? []) {
+        const city = pin.city || only;
         pins.push({
           itemId: item._id,
           name: pin.name,
           lat: pin.lat,
           lng: pin.lng,
-          ...(pin.city ? { city: pin.city } : {}),
+          ...(city ? { city } : {}),
           ...(pin.appleId ? { appleId: pin.appleId } : {}),
           ...(pin.category ? { category: pin.category } : {}),
           ...(pin.cuisine ? { cuisine: pin.cuisine } : {}),
           kinds: placeKinds(pin.category, item.tags, pin.cuisine),
         });
+      }
+    }
     // One venue across saves, by the city page's identity rules: it keeps the newest save and every
     // kind any of its saves gave it, and the first category any of them found.
     const shown = uniquePlacePins(pins, mergeVenueKinds).slice(
