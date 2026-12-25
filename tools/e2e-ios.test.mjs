@@ -166,10 +166,13 @@ test("recording the backend replaces the lock record whole", () => {
 test("stopping a backend waits for it and kills one that ignores SIGTERM", async () => {
   const backend = spawn(
     process.execPath,
-    ["-e", 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000);'],
-    { detached: true, stdio: "ignore" },
+    [
+      "-e",
+      'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000);',
+    ],
+    { detached: true, stdio: ["ignore", "pipe", "ignore"] },
   );
-  await new Promise((done) => setTimeout(done, 300));
+  await new Promise((done) => backend.stdout.once("data", done));
   await stopGroup(backend.pid, 300);
   assert.equal(backend.signalCode, "SIGKILL");
   assert.throws(() => process.kill(-backend.pid, 0), { code: "ESRCH" });

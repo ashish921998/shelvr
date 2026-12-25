@@ -293,9 +293,9 @@ async function tailBackend(flags) {
     stream.on("data", (chunk) => chunks.push(chunk));
   }
   const stop = async () => {
-    running.delete(log.pid);
     try {
       await stopGroup(log.pid);
+      running.delete(log.pid);
     } finally {
       writeFileSync(logPath, Buffer.concat(chunks));
     }
