@@ -440,8 +440,8 @@ Identity review resolution and controlled catalog-to-catalog merging. Built, in 
 - **Tested.** On `convex-test`: `placeIdentityReviews.test.ts`, `placeMerges.test.ts` with a Lisbon-style case beside four live Apple venues, random imports, answers,
   merges, hides and restores in `placeIdentity.property.test.ts`, the tool in `tools/place-identity.test.mjs`, and all 15 steps of the local check
   in `placeIdentity.workflow.test.ts`.
-- **Checked on a real backend.** `tools/verify-place-identity.mjs` ran on an isolated self-hosted Convex backend before the merge. The pull request links the run.
-- **Not verified.**
+- **Checked on a real backend.** The first 14 steps of `tools/verify-place-identity.mjs` passed on an isolated self-hosted Convex backend. The pull request links the run.
+- **Not verified.** Step 15 on a real backend, which must pass before the merge.
   Real overlap of two operators, speed at the size of central Lisbon, and any run on the shared development deployment or on production.
 - **Deploy.** Two new tables and three optional fields on `placeMatchReviews`: `proposedRef`, `countryCode` and `region`, so any order with other work is safe.
 - **Rollback.** Finish every open merge, revert the code and keep both tables and the fields declared. A merge itself stays.
