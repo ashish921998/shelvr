@@ -9,11 +9,13 @@ import { generateObject, streamObject } from "ai";
 import { z } from "zod";
 import {
   fetchErrorCategory,
+  fetchImageAspectRatio,
   linkEnrichment,
   PROMPT_CONTENT_CHARS,
   readPage,
   storePoster,
   type LinkRead,
+  type StoredPoster,
   type PageData,
   type ShortFormSource,
 } from "./model/pageRead";
@@ -56,6 +58,7 @@ import { fixturePage } from "./model/fakeAi";
 import { rateLimiter } from "./model/rateLimiter";
 import {
   fetchVideoTranscript,
+  asksMonidForSpeech,
   fetchMonidTranscript,
   transcriptToken,
   type TranscriptSite,
@@ -527,6 +530,7 @@ async function analyzeLinkItem(
   spacesBlock: string,
   startedAt: number,
   aiAllowed: boolean,
+  startPoster: (page: PageData | undefined) => void,
 ): Promise<AnalysisOutcome> {
   if (!item.url) {
     throw new Error("Link item has no url");
@@ -534,6 +538,7 @@ async function analyzeLinkItem(
   const read =
     fixtureRead(item.url) ??
     (await readPage(item.url, {
+      measureHero: false,
       claimPaidRead: async () =>
         (await stillAllowed(ctx, aiAllowed, item)) &&
         (await claimVideoRead(ctx, "tikTokCaption", item.userId)) &&
@@ -569,6 +574,7 @@ async function analyzeLinkItem(
     return { terminal: true };
   }
   const page = read.status === "unreadable" ? undefined : read.page;
+  startPoster(page);
   if (!(await stillAllowed(ctx, aiAllowed, item))) {
     return { page, linkRead: read };
   }
@@ -576,16 +582,27 @@ async function analyzeLinkItem(
     args.previewShare && args.runId && !FAKE_AI_ENABLED && !page?.placeList
       ? shareReporter(ctx, args.itemId, args.runId)
       : undefined;
-  const result = await classifyLink(
-    {
-      model: MODEL,
-      ...modelCallOptions(CLASSIFY_TIMEOUT_MS),
-      system: SYSTEM_PROMPT,
-      prompt: linkAnalysisPrompt(item, page, read, spacesBlock),
-    },
-    read.status === "ok" && read.shortForm?.video === true,
-    preview,
-  );
+  const transcriptCancel = new AbortController();
+  const heard = speechCertain(item, read)
+    ? startTranscript(ctx, item, read, aiAllowed, transcriptCancel.signal)
+    : undefined;
+  let result: LinkAnalysis;
+  try {
+    result = await classifyLink(
+      {
+        model: MODEL,
+        ...modelCallOptions(CLASSIFY_TIMEOUT_MS),
+        system: SYSTEM_PROMPT,
+        prompt: linkAnalysisPrompt(item, page, read, spacesBlock),
+      },
+      read.status === "ok" && read.shortForm?.video === true,
+      preview,
+    );
+  } catch (error) {
+    transcriptCancel.abort();
+    await heard;
+    throw error;
+  }
   const { spoken, failed } = await fromSpeech(
     ctx,
     item,
@@ -593,6 +610,7 @@ async function analyzeLinkItem(
     result,
     aiAllowed,
     preview,
+    heard,
   );
   const parts = page?.placeList
     ? await placeListParts(ctx, item, page, aiAllowed)
@@ -787,6 +805,95 @@ function wantsSpeech(
   );
 }
 
+async function discardPoster(
+  ctx: ActionCtx,
+  storageId: Id<"_storage"> | undefined,
+): Promise<void> {
+  if (storageId !== undefined) {
+    await ctx.runMutation(internal.items.deleteStorageIfUnreferenced, {
+      storageId,
+    });
+  }
+}
+
+function posterLoader(ctx: ActionCtx) {
+  let pending: Promise<StoredPoster> | undefined;
+  const start = (page: PageData | undefined) => {
+    if (pending === undefined && page?.heroImageUrl) {
+      pending = storePoster(ctx, page.heroImageUrl).catch(() => ({}));
+    }
+  };
+  const settle = async (page?: PageData) => {
+    start(page);
+    const stored = (await pending) ?? {};
+    return {
+      storageId: stored.storageId,
+      page: await measuredHero(page, stored.aspectRatio),
+    };
+  };
+  return { start, settle };
+}
+
+async function measuredHero(
+  page: PageData | undefined,
+  posterAspectRatio: number | undefined,
+): Promise<PageData | undefined> {
+  if (page?.heroSizeGuessed !== true || page.heroImageUrl === undefined) {
+    return page;
+  }
+  const { heroSizeGuessed: _guessed, ...measured } = page;
+  return {
+    ...measured,
+    heroAspectRatio:
+      posterAspectRatio ??
+      (await fetchImageAspectRatio(page.heroImageUrl)) ??
+      page.heroAspectRatio,
+  };
+}
+
+function speechCertain(item: Doc<"items">, read: LinkRead): boolean {
+  return (
+    read.status === "ok" &&
+    read.shortForm?.video === true &&
+    ((read.page.incomplete === true && !read.page.content) ||
+      read.page.speechOnly === true) &&
+    item.placesHeard !== true
+  );
+}
+
+type TranscriptRead = {
+  transcript?: string;
+  threw: boolean;
+  outcomes: string[];
+};
+
+function startTranscript(
+  ctx: ActionCtx,
+  item: Doc<"items">,
+  read: LinkRead,
+  aiAllowed: boolean,
+  cancel?: AbortSignal,
+): Promise<TranscriptRead | undefined> {
+  const token = transcriptToken();
+  const site = read.status === "ok" ? read.shortForm?.site : undefined;
+  const url =
+    read.status === "ok" ? (read.page.postUrl ?? item.url) : undefined;
+  if (token === undefined || site === undefined || !url) {
+    return Promise.resolve(undefined);
+  }
+  const outcomes: string[] = [];
+  return readTranscript(ctx, item, aiAllowed, {
+    site,
+    url,
+    token,
+    log: (outcome) => outcomes.push(outcome),
+    cancel,
+  }).then(
+    (transcript) => ({ transcript, threw: false, outcomes }),
+    () => ({ threw: true, outcomes }),
+  );
+}
+
 async function claimVideoRead(
   ctx: ActionCtx,
   limit: "videoTranscript" | "tikTokCaption",
@@ -796,6 +903,14 @@ async function claimVideoRead(
   return (
     perUser.ok && (await rateLimiter.limit(ctx, "videoTranscriptGlobal")).ok
   );
+}
+
+async function refundTranscriptRead(
+  ctx: ActionCtx,
+  userId: Doc<"items">["userId"],
+): Promise<void> {
+  await rateLimiter.limit(ctx, "videoTranscript", { key: userId, count: -1 });
+  await rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: -1 });
 }
 
 function speechPlacesPrompt(page: PageData, transcript: string): string {
@@ -826,6 +941,7 @@ async function fromSpeech(
   result: LinkAnalysis,
   aiAllowed: boolean,
   preview?: ShareReporter,
+  heard?: Promise<TranscriptRead | undefined>,
 ): Promise<{ spoken: Spoken; failed: boolean }> {
   const { spoken, failed } = await readSpeech(
     ctx,
@@ -834,6 +950,7 @@ async function fromSpeech(
     result,
     aiAllowed,
     preview,
+    heard,
   );
   const named = spoken.cities ?? result.cities;
   const cities =
@@ -889,6 +1006,7 @@ async function readSpeech(
   result: LinkAnalysis,
   aiAllowed: boolean,
   preview?: ShareReporter,
+  heard?: Promise<TranscriptRead | undefined>,
 ): Promise<{ spoken: Spoken; failed: boolean }> {
   const token = transcriptToken();
   const site = read.status === "ok" ? read.shortForm?.site : undefined;
@@ -910,19 +1028,20 @@ async function readSpeech(
     failed ||= speechStepFailed(outcome);
     logEvent("info", "speech_places", { item_id: item._id, site, outcome });
   };
-  let transcript: string | undefined;
-  try {
-    transcript = await readTranscript(ctx, item, aiAllowed, {
-      site,
-      url,
-      token,
-      log,
-    });
-  } catch {
+  const fetched = await (heard ?? startTranscript(ctx, item, read, aiAllowed));
+  for (const outcome of fetched?.outcomes ?? []) log(outcome);
+  if (fetched === undefined) {
+    return { spoken: {}, failed };
+  }
+  if (fetched.threw) {
     log("failed");
     return { spoken: {}, failed: true };
   }
-  if (transcript === undefined) {
+  const { transcript } = fetched;
+  if (
+    transcript === undefined ||
+    (heard !== undefined && !(await stillAllowed(ctx, aiAllowed, item)))
+  ) {
     return { spoken: {}, failed };
   }
   const places = await speechPlaces(
@@ -944,20 +1063,32 @@ async function readTranscript(
     url: string;
     token: string;
     log: (outcome: string) => void;
+    cancel?: AbortSignal;
   },
 ): Promise<string | undefined> {
-  if (!(await stillAllowed(ctx, aiAllowed, item))) {
+  if (
+    !(await stillAllowed(ctx, aiAllowed, item)) ||
+    video.cancel?.aborted === true
+  ) {
     return undefined;
   }
   if (!(await claimVideoRead(ctx, "videoTranscript", item.userId))) {
     video.log("rate_limited");
     return undefined;
   }
-  if (!(await stillAllowed(ctx, aiAllowed, item))) {
+  if (!(await stillAllowed(ctx, aiAllowed, item)) || video.cancel?.aborted) {
+    await refundTranscriptRead(ctx, item.userId);
     return undefined;
   }
-  const monidText = await fetchMonidTranscript(video.site, video.url);
-  if (!(await stillAllowed(ctx, aiAllowed, item))) {
+  const monidText = await fetchMonidTranscript(
+    video.site,
+    video.url,
+    video.cancel,
+  );
+  if (!(await stillAllowed(ctx, aiAllowed, item)) || video.cancel?.aborted) {
+    if (!asksMonidForSpeech(video.site)) {
+      await refundTranscriptRead(ctx, item.userId);
+    }
     return undefined;
   }
   if (monidText !== undefined) {
@@ -967,6 +1098,7 @@ async function readTranscript(
     video.site,
     video.url,
     video.token,
+    video.cancel,
   );
   if (transcript.status !== "ok") {
     video.log(
@@ -1184,7 +1316,6 @@ async function handleProcessingFailure(
   error: unknown,
   run: {
     itemType?: "image" | "link" | "note";
-    posterStorageId?: Id<"_storage">;
     startedAt: number;
   },
 ): Promise<string | null> {
@@ -1204,11 +1335,6 @@ async function handleProcessingFailure(
     timedOut ? "process_item_timed_out" : "process_item_failed",
     { item_id: args.itemId, error_category: errorCategory },
   );
-  if (run.posterStorageId !== undefined) {
-    await ctx.runMutation(internal.items.deleteStorageIfUnreferenced, {
-      storageId: run.posterStorageId,
-    });
-  }
   await failItemAndRecordOutcome(ctx, args, run, {
     reason: "error",
     telemetry: "failed",
@@ -1228,7 +1354,7 @@ export const processItem = internalAction({
   handler: async (ctx, args) => {
     const startedAt = Date.now();
     let itemType: "image" | "link" | "note" | undefined;
-    let posterStorageId: Id<"_storage"> | undefined;
+    const poster = posterLoader(ctx);
     try {
       const item = await ctx.runQuery(internal.items.getItemInternal, {
         itemId: args.itemId,
@@ -1253,6 +1379,7 @@ export const processItem = internalAction({
           spacesBlock,
           startedAt,
           allowedAtStart,
+          poster.start,
         );
       } else if (item.type === "image") {
         outcome = await analyzeImageItem(
@@ -1273,18 +1400,15 @@ export const processItem = internalAction({
       if ("terminal" in outcome) {
         return null;
       }
-      const { page } = outcome;
-
-      posterStorageId = page?.heroImageUrl
-        ? await storePoster(ctx, page.heroImageUrl)
-        : undefined;
+      const settled = await poster.settle(outcome.page);
+      const posterStorageId = settled.storageId;
 
       const model = (await stillAllowed(ctx, allowedAtStart, item))
         ? outcome.result
         : undefined;
       const reading = readingOf(
         item,
-        outcome,
+        { ...outcome, page: settled.page },
         posterStorageId,
         model !== undefined && outcome.stepFailed === true,
       );
@@ -1298,11 +1422,7 @@ export const processItem = internalAction({
         classification,
       });
       if (finalized !== "applied") {
-        if (posterStorageId !== undefined) {
-          await ctx.runMutation(internal.items.deleteStorageIfUnreferenced, {
-            storageId: posterStorageId,
-          });
-        }
+        await discardPoster(ctx, posterStorageId);
         return null;
       }
       if (model && outcome.listPart) {
@@ -1340,8 +1460,9 @@ export const processItem = internalAction({
     } catch (error) {
       const rethrowCategory = await handleProcessingFailure(ctx, args, error, {
         itemType,
-        posterStorageId,
         startedAt,
+      }).finally(async () => {
+        await discardPoster(ctx, (await poster.settle()).storageId);
       });
       if (rethrowCategory !== null) {
         throw new Error(`ai_categorization_failed:${rethrowCategory}`);

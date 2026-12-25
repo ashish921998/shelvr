@@ -77,7 +77,7 @@ describe("storePoster", () => {
       "https://example.com/poster.jpg",
     );
 
-    expect(stored).toBeUndefined();
+    expect(stored.storageId).toBeUndefined();
   });
 
   it("keeps a full-size PNG hero of a few megabytes as the cover", async () => {
@@ -96,7 +96,7 @@ describe("storePoster", () => {
       "https://media.example.com/images/1/image.jpg",
     );
 
-    expect(stored).toBe("kg2storedposter");
+    expect(stored.storageId).toBe("kg2storedposter");
     expect(store).toHaveBeenCalledOnce();
     expect(safeFetch.mock.calls[0][1].maxBytes).toBeGreaterThanOrEqual(
       heroBytes,

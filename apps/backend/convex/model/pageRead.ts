@@ -14,6 +14,7 @@ import {
   PageFetchError,
   isPageFetchError,
   fetchPage,
+  imageAspectRatio,
   type PageData,
 } from "./pageReadCore";
 import { fetchTikTok } from "./readers/tiktok";
@@ -26,6 +27,7 @@ import { clipText } from "./clipText";
 
 export {
   extractBodyText,
+  fetchImageAspectRatio,
   firstLinkedUrl,
   fetchErrorCategory,
   PROMPT_CONTENT_CHARS,
@@ -37,10 +39,15 @@ export { pinterestPage } from "./readers/pinterest";
 
 const MAX_POSTER_BYTES = 8 * 1024 * 1024;
 
+export type StoredPoster = {
+  storageId?: Id<"_storage">;
+  aspectRatio?: number;
+};
+
 export async function storePoster(
   ctx: { storage: { store: (blob: Blob) => Promise<Id<"_storage">> } },
   imageUrl: string,
-): Promise<Id<"_storage"> | undefined> {
+): Promise<StoredPoster> {
   const result = await safeFetch(imageUrl, {
     timeoutMs: 10000,
     maxBytes: MAX_POSTER_BYTES,
@@ -51,16 +58,18 @@ export async function storePoster(
     headers: { "User-Agent": BROWSER_USER_AGENT },
   });
   if (!result.ok) {
-    return undefined;
+    return {};
   }
+  const aspectRatio = imageAspectRatio(result.bytes);
   try {
-    return await ctx.storage.store(
+    const storageId = await ctx.storage.store(
       new Blob([new Uint8Array(result.bytes)], {
         type: result.contentType.split(";")[0],
       }),
     );
+    return { storageId, aspectRatio };
   } catch {
-    return undefined;
+    return { aspectRatio };
   }
 }
 
@@ -108,6 +117,7 @@ export type LinkRead = PageReadOk | { status: "unreadable" };
 
 type ReadOptions = {
   claimPaidRead?: () => Promise<boolean>;
+  measureHero?: boolean;
   allowTregAfterMonid?: () => Promise<boolean>;
 };
 
@@ -115,7 +125,7 @@ const SOURCE_READERS = {
   tiktok: (url, { claimPaidRead, allowTregAfterMonid }) =>
     fetchTikTok(url, claimPaidRead, allowTregAfterMonid),
   x: fetchXPost,
-  instagram: fetchInstagram,
+  instagram: (url, { measureHero }) => fetchInstagram(url, { measureHero }),
   pinterest: fetchPinterestPin,
   youtube: fetchYouTube,
 } satisfies Record<
