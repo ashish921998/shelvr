@@ -227,15 +227,14 @@ const stopAgent = (pid, signal = "SIGTERM") => {
     if (!["ESRCH", "EPERM"].includes(error.code)) throw error;
   }
 };
-for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.on(signal, () => {
-    agents.forEach((pid) => stopAgent(pid));
-    if (agents.size > 0) spawnSync("/bin/sleep", ["2"]);
-    agents.forEach((pid) => stopAgent(pid, "SIGKILL"));
-    if (!opt.keep) [...folders].flat().forEach(remove);
-    process.exit(1);
-  });
-}
+const quit = () => {
+  agents.forEach((pid) => stopAgent(pid));
+  if (agents.size > 0) spawnSync("/bin/sleep", ["2"]);
+  agents.forEach((pid) => stopAgent(pid, "SIGKILL"));
+  if (!opt.keep) [...folders].flat().forEach(remove);
+  process.exit(1);
+};
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, quit);
 
 async function trial(env, c, n, origin) {
   const id = randomBytes(4).toString("hex");
@@ -525,10 +524,10 @@ for (let n = 1; n <= Number(opt.k); n++)
   for (const c of picked) for (const e of envs) queue.push([e, c, n]);
 const rows = [];
 const save = (row) => {
-  rows.push(row);
   writeFileSync(join(out, "rows.jsonl"), `${JSON.stringify(row)}\n`, {
     flag: "a",
   });
+  rows.push(row);
 };
 await Promise.all(
   Array.from({ length: Number(opt.j) }, async () => {
@@ -553,7 +552,10 @@ await Promise.all(
       });
     }
   }),
-);
+).catch((error) => {
+  console.error(`stopped, could not save a result: ${error.message}`);
+  quit();
+});
 for (const e of envs)
   rmSync(dirname(origins[e]), { recursive: true, force: true });
 
