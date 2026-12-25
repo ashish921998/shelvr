@@ -5,6 +5,7 @@ import {
 } from "./itemFields";
 import { placeKey } from "./plan";
 import { cityKey, distanceKm } from "./trip";
+import { clipText } from "./clipText";
 
 /** One place on a list someone shared, such as a Google Maps list. */
 export type ListedPlace = {
@@ -69,7 +70,7 @@ export function placeListContent(places: readonly ListedPlace[]): string {
   return places
     .map((place) =>
       place.note
-        ? `${place.name} — ${place.note.slice(0, MAX_NOTE_CHARS)}`
+        ? `${place.name} — ${clipText(place.note, MAX_NOTE_CHARS)}`
         : place.name,
     )
     .join("\n");

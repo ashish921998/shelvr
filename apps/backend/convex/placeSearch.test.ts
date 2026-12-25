@@ -113,6 +113,13 @@ it("finds an accented title with or without its accents and keeps the accent on 
   }
 });
 
+it("indexes a long note and caption without splitting an emoji", () => {
+  const long = `${"x".repeat(7999)}🌉 Bay`;
+  expect(
+    buildSearchText({ tags: [], note: long, content: long }).isWellFormed(),
+  ).toBe(true);
+});
+
 it("bounds punctuation-separated and URL-like queries to 16 Unicode terms", () => {
   const terms = Array.from({ length: 20 }, (_, i) => `place${i}`);
   for (const separator of ["-", "/", ".", ",", " "]) {

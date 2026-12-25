@@ -18,6 +18,7 @@ import {
   type PageData,
 } from "../pageReadCore";
 import { instagramMedia } from "../externalUrl";
+import { clipText } from "../clipText";
 
 type InstagramEmbedFields = {
   caption?: string;
@@ -211,7 +212,8 @@ export async function fetchInstagram(url: string): Promise<PageData> {
   const handle =
     embedded.username ?? cardTitle?.match(/\(@([A-Za-z0-9._]+)\)/)?.[1];
   const heroImageUrl = embedded.posterUrl ?? card?.image;
-  const caption = embedded.caption?.slice(0, MAX_STORED_CONTENT_CHARS);
+  const caption =
+    embedded.caption && clipText(embedded.caption, MAX_STORED_CONTENT_CHARS);
   const heroAspectRatio = heroImageUrl
     ? ((await fetchImageAspectRatio(heroImageUrl)) ??
       (kind === "p" ? 1 : 9 / 16))

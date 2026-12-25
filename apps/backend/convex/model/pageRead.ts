@@ -22,6 +22,7 @@ import { fetchXPost } from "./readers/x";
 import { fetchInstagram } from "./readers/instagram";
 import { fetchPinterestPin } from "./readers/pinterest";
 import { fetchGoogleMapsList } from "./readers/googleMaps";
+import { clipText } from "./clipText";
 
 export {
   extractBodyText,
@@ -144,7 +145,7 @@ function boundedPage(page: PageData): PageData {
     const value = page[field];
     const max = MAX_PAGE_FIELD_CHARS[field];
     if (value !== undefined && value.length > max) {
-      bounded[field] = value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+      bounded[field] = clipText(value, max);
     }
   }
   return bounded;

@@ -1,3 +1,5 @@
+import { clipText } from "./clipText";
+
 export class BodyTooLargeError extends Error {}
 
 export async function readBoundedText(
@@ -128,7 +130,7 @@ export function parseImageFinish(
     spaceId,
     context:
       typeof context === "string"
-        ? context.slice(0, MAX_CAPTURE_CONTEXT_INPUT)
+        ? clipText(context, MAX_CAPTURE_CONTEXT_INPUT)
         : undefined,
   };
 }

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { env } from "../_generated/server";
 import { logEvent } from "./log";
+import { clipText } from "./clipText";
 
 const TREG_ORIGIN = "https://treg.to";
 
@@ -198,7 +199,7 @@ export async function fetchVideoTranscript(
   if (reply.status !== "ok") {
     return reply;
   }
-  const text = decode(reply.payload).slice(0, MAX_TRANSCRIPT_CHARS);
+  const text = clipText(decode(reply.payload), MAX_TRANSCRIPT_CHARS);
   return text === "" ? { status: "none" } : { status: "ok", text };
 }
 
@@ -255,5 +256,5 @@ export async function fetchMonidTranscript(
     return undefined;
   }
   const output = await readMonid(endpoint, url);
-  return output?.text.slice(0, MAX_TRANSCRIPT_CHARS);
+  return output && clipText(output.text, MAX_TRANSCRIPT_CHARS);
 }

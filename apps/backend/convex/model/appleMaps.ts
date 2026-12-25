@@ -3,6 +3,7 @@ import { signEs256Jwt } from "./appleSigning";
 import { logEvent } from "./log";
 import { placeKey } from "./plan";
 import { keepNearby, MAX_CITY_CHARS, tidyCity, type LatLng } from "./trip";
+import { clipText } from "./clipText";
 
 const API = "https://maps-api.apple.com/v1";
 const TOKEN_TIMEOUT_MS = 8_000;
@@ -510,12 +511,12 @@ export function placesOf(body: unknown): ApplePoi[] {
       address?.locality
     )?.trim();
     places.push({
-      name: name.slice(0, MAX_POI_NAME_CHARS),
+      name: clipText(name, MAX_POI_NAME_CHARS),
       lat: place.data.coordinate.latitude,
       lng: place.data.coordinate.longitude,
       ...(id ? { appleId: id } : {}),
       ...(poiCategory ? { category: poiCategory } : {}),
-      ...(area ? { area: area.slice(0, MAX_POI_AREA_CHARS) } : {}),
+      ...(area ? { area: clipText(area, MAX_POI_AREA_CHARS) } : {}),
     });
   }
   return places;

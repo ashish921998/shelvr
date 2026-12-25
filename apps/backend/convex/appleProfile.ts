@@ -1,4 +1,5 @@
 import type { AppleProfile } from "@auth/core/providers/apple";
+import { clipText } from "./model/clipText";
 
 /** Drops the `image: null` Apple emits; Convex Auth's users schema accepts only a string or absent. */
 export function normalizeAppleProfile(
@@ -21,7 +22,7 @@ export function normalizeAppleProfile(
 }
 
 export function nativeAppleProfile(token: { email?: string }, name: unknown) {
-  const given = typeof name === "string" ? name.trim().slice(0, 200) : "";
+  const given = typeof name === "string" ? clipText(name.trim(), 200) : "";
   const shown = given || token.email;
   return {
     ...(shown ? { name: shown } : {}),

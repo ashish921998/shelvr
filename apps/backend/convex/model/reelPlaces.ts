@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { linkSource, normalizeExternalUrl } from "./externalUrl";
 import { MAX_ITEM_PLACES } from "./itemFields";
+import { clipText } from "./clipText";
 
 const MAX_NAME_CHARS = 80;
 const MAX_CITY_CHARS = 60;
@@ -116,7 +117,7 @@ function cityInText(city: string, foldedText: string): boolean {
 }
 
 function clean(value: string, max: number): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, max);
+  return clipText(value.replace(/\s+/g, " ").trim(), max);
 }
 
 /** The city every place shares, so a heading never names one city over another. */

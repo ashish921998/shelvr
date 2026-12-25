@@ -60,6 +60,7 @@ import {
   transcriptToken,
   type TranscriptSite,
 } from "./model/videoTranscript";
+import { clipText } from "./model/clipText";
 
 const CLASSIFY_TIMEOUT_MS = 60_000;
 const LINK_PROMPT_CONTENT_CHARS = 30_000;
@@ -318,7 +319,7 @@ function sanitizeIntents(raw: Intent[] | undefined): Intent[] {
     .filter((i) => ALLOWED_INTENT_KINDS.has(i.kind))
     .map((i) => ({
       kind: i.kind,
-      label: i.label.trim().slice(0, 40),
+      label: clipText(i.label.trim(), 40),
       value: i.value.trim(),
     }))
     .filter((i) => i.label !== "" && i.value !== "")
@@ -408,7 +409,7 @@ const MAX_NOTE_LINE_TITLE_CHARS = 80;
 
 function firstLine(note: string): string | undefined {
   const line = note.split("\n").find((l) => l.trim() !== "");
-  return line?.trim().slice(0, MAX_NOTE_LINE_TITLE_CHARS);
+  return line && clipText(line.trim(), MAX_NOTE_LINE_TITLE_CHARS);
 }
 
 function readingOf(

@@ -206,6 +206,17 @@ describe("a user who declined", () => {
     await expectNoModelCall();
   });
 
+  it("titles a note with its first line without splitting an emoji", async () => {
+    const t = await declined();
+    const itemId = await processing(t, {
+      type: "note",
+      note: `${"x".repeat(79)}🌉 Bay\nSecond line`,
+    });
+    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+    const item = await t.run((ctx) => ctx.db.get(itemId));
+    expect(item).toMatchObject({ status: "ready", title: "x".repeat(79) });
+  });
+
   it("still saves a link whose page could not be read", async () => {
     const t = await declined();
     const itemId = await processing(t, {

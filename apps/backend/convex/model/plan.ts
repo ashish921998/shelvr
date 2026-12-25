@@ -1,4 +1,5 @@
 import { type Infer, v } from "convex/values";
+import { clipText } from "./clipText";
 
 export const MAX_PLAN_ITEMS = 60;
 export const MAX_PLAN_PLACES = 5;
@@ -54,7 +55,7 @@ export function shuffled<T>(items: readonly T[]): T[] {
 
 export function clip(text: string, max: number): string {
   const trimmed = text.replace(/\s+/g, " ").trim();
-  return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1)}…`;
+  return trimmed.length <= max ? trimmed : `${clipText(trimmed, max - 1)}…`;
 }
 
 function squash(text: string): string {
