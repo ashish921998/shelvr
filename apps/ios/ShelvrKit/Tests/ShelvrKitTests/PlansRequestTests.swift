@@ -8,7 +8,7 @@ import Testing
   #expect(PlansRequest(requested: nil, atStart: nil, refused: ["photo"]) == .showFailure)
 }
 
-@Test func aPlansRequestThatArrivesMidRetryWaitsForItsOwnRetry() {
+@Test func aRequestNewerThanTheRetryMapsToRetryFirst() {
   #expect(PlansRequest(requested: "new", atStart: nil, refused: []) == .retryFirst)
   #expect(PlansRequest(requested: "new", atStart: "old", refused: ["old"]) == .retryFirst)
 }
