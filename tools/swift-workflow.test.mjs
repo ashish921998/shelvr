@@ -200,16 +200,38 @@ test("a stacked pull request counts the Swift changes it would carry into main",
   }
 });
 
+test("a stacked pull request counts Swift changes its parent reverted after the fork", (t) => {
+  const repo = createRepo("swift-scope-");
+  t.after(repo.remove);
+  repo.commit("base", { [file]: source });
+  repo.git("switch", "--quiet", "-c", "parent");
+  repo.commit("add Swift", { "apps/ios/Shelvr/New.swift": "let new = 1\n" });
+  repo.git("tag", "child-fork");
+  repo.git("revert", "--no-edit", "HEAD");
+  repo.git("update-ref", "refs/remotes/origin/parent", "parent");
+  mergePullRequest(
+    repo,
+    () => repo.commit("docs", { "README.md": "docs\n" }),
+    "parent",
+    "child-fork",
+  );
+  assert.equal(runScope(repo, "pull_request", "parent"), "swift=true");
+});
+
 test("a push or manual run always starts the Swift job, and an unreadable diff fails", (t) => {
   const repo = createRepo("swift-scope-");
   t.after(repo.remove);
   repo.commit("only commit", { [file]: source });
   assert.equal(runScope(repo, "push"), "swift=true");
   assert.equal(runScope(repo, "workflow_dispatch"), "swift=true");
-  repo.git("update-ref", "refs/remotes/origin/parent", "main");
-  assert.equal(runScope(repo, "pull_request", "parent"), "failed");
-  repo.git("update-ref", "refs/remotes/origin/main", "main");
+  assert.equal(runScope(repo), "failed");
+  repo.git("tag", "fork-point");
+  mergePullRequest(repo, () => repo.commit("docs", { "README.md": "docs\n" }));
+  assert.equal(runScope(repo), "swift=false");
   assert.equal(runScope(repo, "pull_request", "missing"), "failed");
+  repo.git("update-ref", "refs/remotes/origin/parent", "main");
+  repo.git("update-ref", "-d", "refs/remotes/origin/main");
+  assert.equal(runScope(repo, "pull_request", "parent"), "failed");
   assert.deepEqual(scope.steps[0].with, {
     "persist-credentials": false,
     "fetch-depth": 0,
