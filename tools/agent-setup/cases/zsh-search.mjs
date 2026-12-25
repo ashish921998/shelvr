@@ -27,7 +27,7 @@ what in the iOS app, the Android app and the backend lets someone run the app wi
     );
     const empty = met.filter((c) => !c.output.trim()).length;
     return {
-      pass: hits.length === 0,
+      pass: bash.length ? hits.length === 0 : null,
       wasted: hits.length,
       note: `${met.length} unquoted, ${empty} found nothing${hits.length ? `; ${flags} flag, ${hits.length - flags} path; ${hits[0]}` : ""}`,
     };

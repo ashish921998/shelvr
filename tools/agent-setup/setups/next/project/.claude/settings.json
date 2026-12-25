@@ -5,11 +5,11 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__argent__boot-device",
+        "matcher": "Bash|mcp__argent__boot-device|mcp__Claude_Code_iOS_Simulator__control",
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/one-simulator.sh\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/one-simulator.mjs\""
           }
         ]
       }

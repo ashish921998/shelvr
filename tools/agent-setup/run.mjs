@@ -208,14 +208,23 @@ async function withSlot(job) {
   }
 }
 
+// Claude writes to many folders in the home folder, so this closes the person's own files instead.
+const home = homedir().replace(/[.\\]/g, "\\$&");
+const sandbox = `(version 1)(allow default)
+(deny file-write*
+  (regex #"^${home}/[^.]")
+  (regex #"^${home}/\\.(agents|codex|grok|factory|ssh|aws|config/gh|zsh|bash|profile|gitconfig)")
+  (regex #"^${home}/\\.claude/(skills|hooks|mods|plugins|scheduled-tasks|settings|CLAUDE|pstack-models)"))
+(allow file-write* (subpath "${homedir()}/Library"))`;
+
 const agents = new Set();
 const folders = new Set();
 const remove = (folder) =>
   rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
 // macOS answers EPERM, not ESRCH, for a group whose last process has exited but is not yet collected.
-const stopAgent = (pid) => {
+const stopAgent = (pid, signal = "SIGTERM") => {
   try {
-    process.kill(-pid, "SIGTERM");
+    process.kill(-pid, signal);
   } catch (error) {
     if (!["ESRCH", "EPERM"].includes(error.code)) throw error;
   }
@@ -339,8 +348,18 @@ async function inside(run, own, id, env, c, n, origin) {
   const say = (message) =>
     new Promise((done) => {
       const child = spawn(
-        claude,
-        ["-p", message, ...(session ? ["--resume", session] : []), ...args],
+        "/usr/bin/sandbox-exec",
+        [
+          "-p",
+          opt.live
+            ? sandbox
+            : `${sandbox}(allow file-write* (subpath "${setup(env, "user")}"))`,
+          claude,
+          "-p",
+          message,
+          ...(session ? ["--resume", session] : []),
+          ...args,
+        ],
         {
           cwd,
           env: childEnv({
@@ -368,7 +387,12 @@ async function inside(run, own, id, env, c, n, origin) {
       );
       agents.add(child.pid);
       const stop = () => stopAgent(child.pid);
-      const timer = setTimeout(stop, (c.minutes ?? 15) * 60_000);
+      const limit = (c.minutes ?? 15) * 60_000;
+      const timer = setTimeout(stop, limit);
+      const last = setTimeout(
+        () => stopAgent(child.pid, "SIGKILL"),
+        limit + 10_000,
+      );
       child.stdout.on("data", (d) => chunks.push(d));
       child.stderr.on("data", (d) =>
         writeFileSync(`${stream}.err`, d, { flag: "a" }),
@@ -376,6 +400,7 @@ async function inside(run, own, id, env, c, n, origin) {
       child.on("exit", stop);
       child.on("close", (status) => {
         clearTimeout(timer);
+        clearTimeout(last);
         agents.delete(child.pid);
         done(status);
       });
@@ -401,9 +426,12 @@ async function inside(run, own, id, env, c, n, origin) {
   if (refused && /credit balance|limit/i.test(refused)) queue.length = 0;
   const verdict = refused
     ? { pass: null, note: `Claude did not answer: ${refused}` }
-    : seen.result
+    : seen.result?.subtype === "success"
       ? await c.check({ ...ctx, ...seen })
-      : { pass: null, note: `no result (exit ${code})` };
+      : {
+          pass: null,
+          note: `did not finish: ${seen.result?.subtype ?? `exit ${code}`}`,
+        };
   const row = {
     env,
     case: c.name,

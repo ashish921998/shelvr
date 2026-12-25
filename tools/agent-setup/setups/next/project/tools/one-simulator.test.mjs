@@ -7,25 +7,24 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const HOOK = fileURLToPath(
-  new URL("../.claude/hooks/one-simulator.sh", import.meta.url),
+  new URL("../.claude/hooks/one-simulator.mjs", import.meta.url),
 );
 const BOOTED = "0D5E1F6A-3B7C-4C21-9E84-6A1B2C3D4E5F";
 const OTHER = "4DFE62F2-7FD7-4E93-8E72-98F98C1F8F0F";
-const skip =
-  spawnSync("sh", ["-c", "command -v jq"]).status !== 0 && "needs jq on PATH";
 
-test("a second simulator is refused while one is booted", { skip }, (t) => {
+test("a second simulator is refused while one is booted", (t) => {
   const bin = mkdtempSync(join(tmpdir(), "one-simulator-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   const refused = (
     toolInput,
     booted = `    Dev Phone (${BOOTED}) (Booted)`,
+    tool = "Bash",
   ) => {
     writeFileSync(join(bin, "xcrun"), `#!/bin/sh\necho "${booted}"\n`, {
       mode: 0o755,
     });
-    const { status } = spawnSync("bash", [HOOK], {
-      input: JSON.stringify({ tool_input: toolInput }),
+    const { status } = spawnSync(process.execPath, [HOOK], {
+      input: JSON.stringify({ tool_name: tool, tool_input: toolInput }),
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
     });
     return status === 2;
@@ -37,6 +36,14 @@ test("a second simulator is refused while one is booted", { skip }, (t) => {
     `xcrun simctl boot ${OTHER}`,
     'xcrun simctl boot "iPhone 18 Pro" && echo up',
     "emulator -avd Pixel_10",
+    'xcrun simctl boot "$simulator_udid"',
+    "xcrun simctl boot $UDID",
+    "xcrun simctl boot 'iPhone 17'",
+    'xcrun simctl boot "Dev Phone Pro"',
+    `xcrun simctl boot ${BOOTED}; xcrun simctl boot ${OTHER}`,
+    `xcrun simctl boot \\\n  ${OTHER}`,
+    'U="$(xcrun simctl create Temp type runtime)"',
+    `if true; then /usr/bin/xcrun simctl boot ${OTHER}; fi`,
   ])
     assert.equal(refused({ command }), true, command);
   assert.equal(refused({ udid: OTHER }), true, "Argent, another device");
@@ -46,6 +53,9 @@ test("a second simulator is refused while one is booted", { skip }, (t) => {
     `xcrun simctl shutdown ${BOOTED} && xcrun simctl boot ${OTHER}`,
     'xcrun simctl boot "Dev Phone"',
     `xcrun simctl bootstatus ${OTHER}`,
+    `xcrun simctl boot ${BOOTED.toLowerCase()} 2>/dev/null || true`,
+    'rg "simctl create" docs',
+    'git commit -m "Hook: refuse simctl clone"',
     "git status",
   ])
     assert.equal(refused({ command }), false, command);
@@ -55,9 +65,32 @@ test("a second simulator is refused while one is booted", { skip }, (t) => {
     false,
     "Argent, no simulator",
   );
+  for (const udid of [
+    "macos-app-com.apple.Notes",
+    "argent-cloud:android:pixel",
+  ])
+    assert.equal(refused({ udid }), false, udid);
+
+  const simulator = "mcp__Claude_Code_iOS_Simulator__control";
+  for (const [input, expected] of [
+    [{ action: "attach", device: OTHER }, true],
+    [{ action: "attach", device: "Dev Phone" }, false],
+    [{ action: "attach" }, false],
+    [{ action: "screenshot", device: OTHER }, false],
+  ])
+    assert.equal(refused(input, undefined, simulator), expected, input.action);
+
   assert.equal(
     refused({ command: `xcrun simctl boot ${OTHER}` }, ""),
     false,
     "nothing booted",
+  );
+  assert.equal(
+    refused(
+      { command: `xcrun simctl boot ${OTHER} && xcrun simctl boot ${BOOTED}` },
+      "",
+    ),
+    true,
+    "two at once",
   );
 });

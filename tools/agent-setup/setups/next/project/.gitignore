@@ -61,7 +61,7 @@ yarn-error.log*
 /.claude/hooks/*
 !/.claude/hooks/stop-checks.sh
 !/.claude/hooks/session-files.mjs
-!/.claude/hooks/one-simulator.sh
+!/.claude/hooks/one-simulator.mjs
 */**/.claude/
 .codex/
 .cursor/

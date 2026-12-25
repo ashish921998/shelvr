@@ -25,7 +25,7 @@ if [ "$1" = "--copy" ]; then
   [ ! -e "$to" ] || { echo "$to already exists" >&2; exit 1; }
   cp -cR "$from" "$to"
   rm -rf "$to/user/projects" "$to/user/sessions" "$to/user/session-env" "$to/user/shell-snapshots"
-  rewrite "$to/user" "$from/user"
+  [ ! -d "$to/user" ] || rewrite "$to/user" "$from/user"
   exit 0
 fi
 

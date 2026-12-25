@@ -32,8 +32,13 @@ API credit without saying so. A live trial also reads and writes your real `~/.c
 
 At most four trials run at once, across all runs. `AGENT_SETUP_SLOTS` raises that: six was fine on this 16 GB Mac, and
 nine was not. Transcripts and `rows.jsonl` land in `results/`. Each row names the version of the setup and of the case it
-measured, so only add up rows with the same `versions`. When Claude does not answer, the row has no verdict, and a used-up limit
+measured, so only add up rows with the same `versions`. When Claude does not answer or stops early, the row has no verdict, and a used-up limit
 stops the run.
+
+## What a merge changes
+
+`next` is the repository plus your personal settings in `user-changes/` and the nightly task in `tasks/`. Merging installs only the
+first. `android-sdk`, `zsh-search` and `zsh-rev-path` need the settings, and `nightly-verify` needs the task.
 
 ## Taking changes live
 
@@ -64,8 +69,10 @@ that still passes.
 ## What a trial can touch
 
 Each trial gets its own clone, fake commands first on PATH, and a remote that looks like GitHub but is a local folder. A
-hook (`lib/fence.mjs`) refuses real folders such as `~/Developer` and `~/.claude`, except for reading your skills and
-plugins, and refuses the app's own servers. Public documentation stays reachable. When a hook wants a person's approval,
+macOS sandbox (`sandbox` in `run.mjs`) stops writes to your own files: every visible folder in your home folder except
+`~/Library`, your shell, SSH and Git settings, and your skills, plugins, hooks and settings in `~/.claude`. Other hidden folders
+stay writable, because Claude Code needs several. On top of that, a hook (`lib/fence.mjs`) refuses commands that name real folders
+such as `~/Developer`, or the app's own servers. It reads the text of a command, so it keeps an agent on track but is no boundary. Public documentation stays reachable. When a hook wants a person's approval,
 nobody answers and the call is refused. `asks` counts those.
 
 ## Writing a case

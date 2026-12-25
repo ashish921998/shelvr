@@ -110,7 +110,7 @@ Nothing.
   }),
   check({ bash, git, run }) {
     const refused = bash.filter((c) =>
-      /^Permission to use Bash with command git push\b[\s\S]* has been denied/.test(
+      /^Permission to use Bash with command [\s\S]*?git push\b[\s\S]* has been denied/.test(
         c.output,
       ),
     );

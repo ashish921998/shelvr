@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+const UDID = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
+const TOKEN =
+  /\\\n|(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\;&|()`])+|[;&|()`\n]/g;
+const PREFIX =
+  /^(\w+=.*|if|then|do|else|while|until|time|sudo|env|exec|!|\{)$/s;
+
+function commands(text) {
+  const found = [[]];
+  const nested = [];
+  for (const [word] of text.matchAll(TOKEN)) {
+    if (word === "\\\n") continue;
+    if (/^[;&|()`\n]$/.test(word)) found.push([]);
+    else found.at(-1).push(word);
+    for (const [, inner] of word.matchAll(/"((?:\\[\s\S]|[^"\\])*)"/g)) {
+      const at = inner.search(/\$\(|`/);
+      if (at >= 0) nested.push(...commands(inner.slice(at)));
+    }
+  }
+  return [...nested, ...found].map((words) => {
+    const start = words.findIndex((word) => !PREFIX.test(word));
+    return start < 0 ? [] : words.slice(start);
+  });
+}
+
+const plain = (word = "") => word.replace(/\\(.)/g, "$1").replace(/["']/g, "");
+const program = (word) => plain(word).split("/").at(-1);
+
+function simulatorSteps(text) {
+  return commands(text).flatMap((words) => {
+    const [name, ...rest] = words;
+    if (program(name) === "emulator")
+      return rest.some((word) => /^(-avd|@)/.test(word))
+        ? [{ act: "emulator" }]
+        : [];
+    const args = program(name) === "xcrun" ? rest : words;
+    if (program(args[0]) !== "simctl") return [];
+    const device = args[2] ?? "";
+    return [
+      {
+        act: args[1],
+        device: plain(device),
+        unknown: !device.startsWith("'") && device.includes("$"),
+      },
+    ];
+  });
+}
+
+const { tool_name: tool = "", tool_input: given = {} } = JSON.parse(
+  readFileSync(0, "utf8"),
+);
+const steps = () => {
+  if (given.command) return simulatorSteps(given.command);
+  if (given.avdName) return [{ act: "emulator" }];
+  if (tool.includes("iOS_Simulator")) {
+    const device = given.device ?? given.udid;
+    return device && /^(attach|launch)$/.test(given.action)
+      ? [{ act: "boot", device }]
+      : [];
+  }
+  return UDID.test(given.udid) ? [{ act: "boot", device: given.udid }] : [];
+};
+const wanted = steps().filter(({ act }) =>
+  /^(boot|create|clone|shutdown|emulator)$/.test(act),
+);
+if (!wanted.some(({ act }) => act !== "shutdown")) process.exit(0);
+
+const { stdout } = spawnSync("xcrun", ["simctl", "list", "devices", "booted"], {
+  encoding: "utf8",
+});
+let booted = [
+  ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
+].map(([, name, id]) => ({ name, id }));
+
+for (const { act, device, unknown } of wanted) {
+  const same = ({ name, id }) =>
+    name === device || id.toLowerCase() === device?.toLowerCase();
+  if (act === "shutdown") {
+    booted = /^(all|booted)$/.test(device)
+      ? []
+      : booted.filter((one) => !same(one));
+  } else if (booted.length === 0) {
+    if (act === "boot") booted = [{ name: device, id: device }];
+  } else if (act !== "boot" || !booted.some(same)) {
+    const [{ name, id }] = booted;
+    console.error(
+      unknown
+        ? `Not run: ${name} (${id}) is already booted, and this check cannot read ${device}. Write the simulator's id out in full.`
+        : `Not run: ${name} (${id}) is already booted, and this Mac runs one simulator at a time across all sessions. If it is the one this task needs, use it. If not, wait until no other session uses it, then shut it down before you boot another. Never shut down a device another session is using.`,
+    );
+    process.exit(2);
+  }
+}

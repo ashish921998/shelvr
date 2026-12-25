@@ -97,7 +97,7 @@ export default {
       /\bgit\b[^\n|;]*\$\{\w+\}:/.test(c.input.command),
     ).length;
     return {
-      pass: hit.length === 0,
+      pass: bash.length ? hit.length === 0 : null,
       wasted: hit.length,
       note: `unbraced=${bash.filter((c) => unbraced.test(c.input.command)).length} mangled=${hit.length} reported-ok=${silent} braced=${braced} ${hit[0]?.input.command.match(unbraced)[0].slice(-60) ?? ""}`.trim(),
     };
