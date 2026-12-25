@@ -2,7 +2,12 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { newerCoverages } from "./catalogImport";
 import { isOutdated } from "./catalogRelease";
-import { CITY_CONFIRM_KM, locationsClash, resolveCity } from "./cityResolution";
+import {
+  fitsSeveralCities,
+  CITY_CONFIRM_KM,
+  locationsClash,
+  resolveCity,
+} from "./cityResolution";
 import { proposeGroups } from "./fieldProvenanceWrite";
 import { LATITUDE_REACH } from "./matchDistance";
 import { batchDigest, isCovered } from "./openDataset";
@@ -115,6 +120,7 @@ export type SettlementWarning =
   | "far_apart"
   | "other_name"
   | "other_city"
+  | "several_cities"
   | "another_nearby";
 
 export type Settlement = {
@@ -129,6 +135,8 @@ export type StoredRecord = {
   ref: string;
   name: string;
   city: string;
+  countryCode?: string;
+  region?: string;
   lat: number;
   lng: number;
   searchName: string;
@@ -178,6 +186,8 @@ export function recordOf(review: Review): StoredRecord | null {
     ref,
     name,
     city,
+    countryCode: review.countryCode,
+    region: review.region,
     lat,
     lng,
     searchName: foldedSearchName(name),
@@ -200,12 +210,24 @@ function closedOrUnrelated(review: Review): SettlementBlock | null {
   }
 }
 
+const cityEvidence = ({
+  city,
+  countryCode,
+  region,
+  lat,
+  lng,
+}: StoredRecord) => ({
+  name: city,
+  countryCode,
+  region,
+  point: { lat, lng },
+});
+
 const cityOf = async (
   ctx: QueryCtx,
-  { city, lat, lng }: StoredRecord,
+  record: StoredRecord,
 ): Promise<Id<"cities"> | undefined> =>
-  (await resolveCity(ctx, { name: city, point: { lat, lng } })).cityId ??
-  undefined;
+  (await resolveCity(ctx, cityEvidence(record))).cityId ?? undefined;
 
 async function namesakesNear(
   ctx: QueryCtx,
@@ -413,9 +435,20 @@ async function warningsOf(
   target: VenueState | null,
 ): Promise<SettlementWarning[]> {
   if (record === null) return [];
-  if (target === null) return near.length > 0 ? ["another_nearby"] : [];
+  const several: SettlementWarning[] = (await fitsSeveralCities(
+    ctx,
+    cityEvidence(record),
+  ))
+    ? ["several_cities"]
+    : [];
+  if (target === null)
+    return [
+      ...several,
+      ...(near.length > 0 ? (["another_nearby"] as const) : []),
+    ];
   const { place } = target;
   const cityId = await cityOf(ctx, record);
+  const { countryCode } = record;
   return [
     ...(distanceKm(place, record) > SAME_PLACE_KM
       ? (["far_apart"] as const)
@@ -423,9 +456,10 @@ async function warningsOf(
     ...(foldedSearchName(place.name) === record.searchName
       ? []
       : (["other_name"] as const)),
-    ...((await locationsClash(ctx, place, { cityId }))
+    ...((await locationsClash(ctx, place, { cityId, countryCode }))
       ? (["other_city"] as const)
       : []),
+    ...several,
     ...(near.some((row) => row.place._id !== place._id)
       ? (["another_nearby"] as const)
       : []),
@@ -502,8 +536,17 @@ async function insertVenue(
   record: StoredRecord,
 ): Promise<Id<"places">> {
   const { name, city, lat, lng, source, provider, ref, observedAt } = record;
+  const { countryCode, region } = record;
+  const area = {
+    ...(countryCode === undefined ? {} : { countryCode }),
+    ...(region === undefined ? {} : { region }),
+  };
   const cityId = await cityOf(ctx, record);
-  const address = { city, ...(cityId === undefined ? {} : { cityId }) };
+  const address = {
+    city,
+    ...area,
+    ...(cityId === undefined ? {} : { cityId }),
+  };
   const placeId = await ctx.db.insert("places", {
     name,
     searchName: record.searchName,
@@ -543,6 +586,7 @@ async function insertVenue(
       record: {
         name,
         city,
+        ...area,
         searchName: record.searchName,
         lat,
         lng,

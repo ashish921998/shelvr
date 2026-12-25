@@ -285,6 +285,8 @@ export default defineSchema({
     existingSource: v.optional(provenanceSourceValidator),
     proposedSource: v.optional(provenanceSourceValidator),
     proposedRef: v.optional(v.string()),
+    countryCode: v.optional(v.string()),
+    region: v.optional(v.string()),
     sourceUrl: v.optional(v.string()),
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),

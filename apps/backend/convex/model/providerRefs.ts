@@ -305,6 +305,8 @@ export type ImportRecord = Pick<
   Doc<"placeMatchReviews">,
   | "name"
   | "city"
+  | "countryCode"
+  | "region"
   | "searchName"
   | "lat"
   | "lng"
@@ -325,7 +327,9 @@ export const senderOf = ({
   proposedRef ?? (provider === proposedSource ? ref : undefined);
 
 export const wholeRecord = (record?: ImportRecord): Partial<ImportRecord> =>
-  record === undefined ? {} : { city: undefined, ...record };
+  record === undefined
+    ? {}
+    : { city: undefined, countryCode: undefined, region: undefined, ...record };
 
 export type ReviewDraft = {
   reason: MatchReviewReason;
@@ -395,10 +399,13 @@ export async function recordReview(
     const sent = draft.record?.proposedObservedAt ?? -Infinity;
     const held = open.proposedObservedAt ?? -Infinity;
     const names = draft.record?.proposedRef !== undefined;
-    const isUnnamed = names && senderOf(open) === undefined;
-    const newer = sent > held || (isUnnamed && sent === held);
+    const isCurrent = names && sent >= held;
+    const record = isCurrent && isOwn ? wholeRecord(draft.record) : {};
+    const changed = Object.entries(record).filter(
+      ([field, value]) => open[field as keyof ImportRecord] !== value,
+    );
     const fields = {
-      ...(newer && isOwn ? wholeRecord(draft.record) : {}),
+      ...Object.fromEntries(changed),
       ...(placeIds.some((id, i) => id !== open.placeIds[i])
         ? { placeIds }
         : {}),

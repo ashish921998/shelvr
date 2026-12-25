@@ -2546,7 +2546,7 @@ the times, reads and writes measured on a real local backend, and newer projecti
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
 **Rollback of the code.** Revert it and keep the schema: `placeDetails` and `placeImportRuns`
-must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt` and `placeMatchReviews.proposedRef`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
+must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, `proposedRef`, `countryCode` and `region`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 
@@ -2682,6 +2682,10 @@ Foursquare import, with a complete record: name, city, point, provider id and re
 - **New:** the record is a venue that the catalog lacks. It is created as `catalog` from the stored record, with its facts attributed to
   the provider at the record's own release, never at the time of the decision.
 
+The review also stores the country and region of the record, so settling finds the same city as the import did. A review from before
+these fields has neither until its area is imported again, with the same or a newer release. When several towns of that name still fit, the preview warns
+`several_cities`: a new venue would get the nearest one. Import the area again, or check the town before confirming.
+
 Everything else is refused, with a reason and what to do next:
 
 | Reason                                                    | Why                                                                                                     |
@@ -2776,7 +2780,7 @@ and a decision without its venue or review. It reports ids that moved on and ans
 - The reason is stored as typed. Do not put a person's name or details in it.
 - The rules were tested on `convex-test`. The local check has not run on a real backend.
 
-**Deploy and rollback.** Two new tables and one optional field on an existing one, `placeMatchReviews.proposedRef`, which every import fills on the reviews it opens or updates. After a revert, keep the field and both tables declared once a row has them. Older code can change a second-id review without changing its `proposedRef`, so after deploying this code again, import those areas with a newer release before settling such reviews.
+**Deploy and rollback.** Two new tables and three optional fields on an existing one: `placeMatchReviews.proposedRef`, `countryCode` and `region`, which every import fills on the reviews it opens or updates. After a revert, keep the fields and both tables declared once a row has them. Older code can change a review without changing these fields, so after deploying this code again, import those areas with a newer release before settling any review.
 Finish every open merge first, because older code does not know it is open. References, redirects and closed reviews are
 ordinary rows that older code already follows, with one exception: older code asks again about a retired id that an operator settled.
 
@@ -3416,8 +3420,8 @@ unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HO
 node ../../tools/verify-place-identity.mjs
 ```
 
-Expected: fourteen numbered lines, then `The place identity workflow passed`, and exit code 0. It failed if it prints `FAILED:` or
-stops before line 14. CI runs the same steps on `convex-test`, which has no concurrent transactions and no real search index.
+Expected: fifteen numbered lines, then `The place identity workflow passed`, and exit code 0. It failed if it prints `FAILED:` or
+stops before line 15. CI runs the same steps on `convex-test`, which has no concurrent transactions and no real search index.
 
 ### Check hide and restore on a local backend
 

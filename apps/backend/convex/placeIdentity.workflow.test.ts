@@ -51,7 +51,7 @@ it("passes the local verification workflow", async () => {
     log: (line) => steps.push(line),
     wait: async () => {},
   });
-  expect(steps).toHaveLength(14);
+  expect(steps).toHaveLength(15);
 }, 120_000);
 
 it("merges the largest venues inside Convex's transaction limits", async () => {

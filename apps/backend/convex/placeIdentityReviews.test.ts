@@ -16,7 +16,12 @@ import {
   settlementConfirmed,
   settleWith,
 } from "./placeIdentity.test.helpers";
-import { attach, cafe, seedLisbon } from "./placeImportPreview.test.helpers";
+import {
+  attach,
+  cafe,
+  LISBON_CITY,
+  seedLisbon,
+} from "./placeImportPreview.test.helpers";
 import {
   catalogOf,
   datasetOf,
@@ -487,6 +492,136 @@ describe("a second id that several records carry", () => {
     const { reviewId, opened } = await ask();
     expect(opened).toBe(true);
     expect(await ask()).toEqual({ reviewId, opened: false });
+  });
+});
+
+describe("towns that share a name", () => {
+  const TOWN = "Border Village";
+  const NORTH = 38.72;
+  const SOUTH = 38.72 + 150 * METRES;
+  const at = (ref: string, name: string, lat: number, fields = {}) =>
+    named(ref, name, { locality: TOWN, lat, ...fields });
+
+  async function towns(...sent: SentPlace[]) {
+    const t = newConvexTest();
+    for (const [wikidataId, lat, area] of [
+      ["Q910001", 38.74, { countryCode: "PT", regionCode: "PT-11" }],
+      ["Q910002", SOUTH, { countryCode: "ES", regionCode: "ES-EX" }],
+      ["Q910003", SOUTH, { countryCode: "PT", regionCode: "PT-15" }],
+    ] as const)
+      await t.mutation(internal.cityIdentity.seedCity, {
+        ...LISBON_CITY,
+        ...area,
+        name: TOWN,
+        names: [],
+        lat,
+        lng: -9.14,
+        wikidataId,
+      });
+    const cities = await t.run((ctx) => ctx.db.query("cities").collect());
+    const cityId = (id: string) =>
+      cities.find(({ wikidataId }) => wikidataId === id)?._id;
+    await importAll(t, sent, { release: RELEASES.older });
+    return { t, cityId, review: await openReviewOf(t, "b") };
+  }
+  const NORTHERN = { countryCode: "PT", region: "PT-11" };
+
+  it("puts a new venue in the country and region of its record", async () => {
+    const { t, cityId, review } = await towns(
+      at("a", "Cafe", NORTH, NORTHERN),
+      at("b", "Cafe", SOUTH, NORTHERN),
+    );
+    expect(review).toMatchObject(NORTHERN);
+    const settlement = { reviewId: review._id, choice: "new" as const };
+    expect((await previewSettlement(t, settlement)).warnings).toEqual([
+      "another_nearby",
+    ]);
+    const { placeId } = await settle(t, settlement);
+    expect(await placeById(t, placeId)).toMatchObject({
+      ...NORTHERN,
+      city: TOWN,
+      cityId: cityId("Q910001"),
+    });
+    await expectAuditsClean(t);
+  });
+
+  it.each([
+    ["country", { countryCode: "ES", region: "ES-EX" }],
+    ["region", { countryCode: "PT", region: "PT-15" }],
+  ])("warns about a venue of another %s", async (_name, area) => {
+    const { t, review } = await towns(
+      at("a", "Cafe", NORTH, area),
+      at("b", "Cafe", SOUTH, NORTHERN),
+    );
+    const venue = await venueNamed(t, "Cafe");
+    const { warnings } = await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "keep",
+    });
+    expect(warnings).toContain("other_city");
+  });
+
+  it("warns about another country when the town is unknown", async () => {
+    const elsewhere = { locality: "Nowhere", countryCode: "FR" };
+    const { t, review } = await towns(
+      at("a", "Cafe", NORTH, NORTHERN),
+      at("b", "Cafe", SOUTH, elsewhere),
+    );
+    const { warnings } = await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: (await venueNamed(t, "Cafe"))._id,
+      id: "keep",
+    });
+    expect(warnings).toContain("other_city");
+  });
+
+  it("learns the country of an older review from the same release", async () => {
+    const sent = [
+      at("a", "Cafe", NORTH, NORTHERN),
+      at("b", "Cafe", SOUTH, NORTHERN),
+    ];
+    const { t, review } = await towns(...sent);
+    await t.run((ctx) =>
+      ctx.db.patch(review._id, { countryCode: undefined, region: undefined }),
+    );
+    const settlement = { reviewId: review._id, choice: "new" as const };
+    expect((await previewSettlement(t, settlement)).warnings).toContain(
+      "several_cities",
+    );
+    await importAsPreviewed(t, sent, { release: RELEASES.older });
+    expect(await openReviewOf(t, "b")).toMatchObject({
+      _id: review._id,
+      ...NORTHERN,
+    });
+    expect((await previewSettlement(t, settlement)).warnings).not.toContain(
+      "several_cities",
+    );
+  });
+
+  it("follows a newer record that no longer names its country", async () => {
+    const { t, review } = await towns(
+      at("a", "Cafe", NORTH, NORTHERN),
+      at("b", "Cafe", SOUTH, NORTHERN),
+    );
+    const settlement = { reviewId: review._id, choice: "new" as const };
+    const stale = await settlementConfirmed(t, settlement);
+    await importNewer(t, [
+      at("a", "Cafe", NORTH, NORTHERN),
+      at("b", "Cafe", SOUTH),
+    ]);
+    const now = await openReviewOf(t, "b");
+    expect(now._id).toBe(review._id);
+    expect(now.countryCode).toBeUndefined();
+    expect(now.region).toBeUndefined();
+    await expect(settleWith(t, settlement, stale)).rejects.toThrow(
+      "Preview again",
+    );
+    expect((await previewSettlement(t, settlement)).warnings).toContain(
+      "several_cities",
+    );
   });
 });
 

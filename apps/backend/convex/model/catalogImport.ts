@@ -302,6 +302,8 @@ async function incomingOf(
     record: {
       name,
       ...(locality === undefined ? {} : { city: locality }),
+      ...(countryCode === undefined ? {} : { countryCode }),
+      ...(region === undefined ? {} : { region }),
       searchName,
       lat,
       lng,

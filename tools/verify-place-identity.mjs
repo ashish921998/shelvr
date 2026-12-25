@@ -101,6 +101,13 @@ const venueRows = (street = "Rua do Castelo") => [
   }),
 ];
 
+const inTown = (index, name, metres, country) =>
+  venueAt(index, name, {
+    lat: 38.775 + metres * METRES,
+    lng: -9.13,
+    addresses: [{ freeform: "Rua 60", locality: "Border Village", country }],
+  });
+
 const crowdRows = () =>
   Array.from({ length: CROWD + 1 }, (_, index) =>
     venueAt(1_000 + index, "Common Name", {
@@ -489,6 +496,49 @@ export async function verifyPlaceIdentity({
     await liveUnchanged();
     await audit();
     log("14. The four live venues never changed and all four audits pass");
+
+    for (const [country, metres, id] of [
+      ["PT", 2_000, "Q990000002"],
+      ["ES", 150, "Q990000003"],
+    ])
+      await call(
+        "cityIdentity:seedCity",
+        city("Border Village", 0, id, {
+          countryCode: country,
+          lat: 38.775 + metres * METRES,
+          lng: -9.13,
+          names: [],
+        }),
+      );
+    await imported("border", NEWER, [
+      inTown(60, "Border Cafe", 0, "PT"),
+      inTown(61, "Border Cafe", 150, "PT"),
+      inTown(62, "Border Bar", 0, "ES"),
+      inTown(63, "Border Bar", 150, "PT"),
+    ]);
+    const towns = await rows("cities");
+    const portuguese = towns.find(
+      ({ wikidataId }) => wikidataId === "Q990000002",
+    );
+    const placed = await decide({
+      reviewId: await reviewOf(61, "ambiguous_match"),
+      choice: "new",
+    });
+    const stored = (await rows("places")).find(
+      ({ _id }) => _id === placed.placeId,
+    );
+    assert.equal(stored.cityId, portuguese._id);
+    assert.equal(stored.countryCode, "PT");
+    const abroad = await call("placeIdentityReviews:preview", {
+      reviewId: await reviewOf(63, "ambiguous_match"),
+      choice: "existing",
+      placeId: (await venue("Border Bar"))._id,
+      id: "keep",
+    });
+    assert.ok(abroad.warnings.includes("other_city"));
+    await liveUnchanged();
+    await audit();
+    log("15. A settled venue keeps the country that its record names");
   } finally {
     rmSync(directory, { recursive: true });
   }
