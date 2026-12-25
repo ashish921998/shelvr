@@ -94,30 +94,10 @@ function lookupCity(cities: string[]): string | undefined {
   return cities.length === 1 ? cities[0] : undefined;
 }
 
-/** A pin far from the others in its source city, or one with no source city far from every placed pin, is a wrong match for a same-named place elsewhere. */
-function nearEachOther(pins: Pin[], cities: readonly string[]): Pin[] {
-  if (cities.length === 0) return pins;
-  if (cities.length === 1)
-    return dropStrays(pins).filter((pin) => pin !== null);
-  const groups = new Map<string, Pin[]>();
-  for (const pin of pins)
-    if (pin.city !== undefined)
-      groups.set(cityKey(pin.city), [
-        ...(groups.get(cityKey(pin.city)) ?? []),
-        pin,
-      ]);
-  const placed = [...groups.values()].flatMap((group) =>
-    dropStrays(group).filter((pin) => pin !== null),
-  );
-  const anchored = new Set(placed.map((pin) => cityKey(pin.city ?? "")));
-  const missingCity = cities.some((city) => !anchored.has(cityKey(city)));
-  return pins.filter((pin) =>
-    pin.city === undefined
-      ? missingCity ||
-        placed.length < 3 ||
-        placed.some((other) => keepNearby([pin], other)[0] !== null)
-      : placed.includes(pin),
-  );
+/** In a single-city save, a pin far from most of the others is a wrong match for a same-named place elsewhere. */
+function nearEachOther(pins: Pin[], city: string | undefined): Pin[] {
+  if (city === undefined) return pins;
+  return dropStrays(pins).filter((pin) => pin !== null);
 }
 
 /** Keep the source's city scope: a suburb cannot create a new city or disable later outlier checks. */
@@ -242,7 +222,7 @@ export const toLocate = internalQuery({
     const names = await namesToLocate(ctx, item, args.refresh);
     const city = lookupCity(item.cities ?? []);
     const singleCity = city !== undefined;
-    const pins = nearEachOther(item.placePins ?? [], item.cities ?? []);
+    const pins = nearEachOther(item.placePins ?? [], city);
     return {
       version: lookupVersion(item),
       names,
@@ -451,7 +431,7 @@ async function addPinsBesideOwnerPins(
     enrich && city ? (lookupCentre(stored) ?? stored[0]) : undefined;
   const near = anchor
     ? keepNearby(fresh, anchor)
-    : nearEachOther([...stored, ...fresh], cities);
+    : nearEachOther([...stored, ...fresh], city);
   const added = fresh
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));
@@ -532,14 +512,8 @@ async function applyFound(
       );
   }
   const cuisines = cuisinesByPlace(item);
-  const several = (item.cities ?? []).length > 1;
-  const stored = new Set(
-    (item.placePins ?? []).map((pin) => savedPlaceKey(pin.name, item.cities)),
-  );
-  const near = nearEachOther([...next.values()], item.cities ?? []);
-  const pins = [...next]
-    .filter(([key, pin]) => near.includes(pin) || (several && stored.has(key)))
-    .map(([, pin]) => pin)
+  const city = lookupCity(item.cities ?? []);
+  const pins = nearEachOther([...next.values()], city)
     .slice(0, MAX_PINS)
     .map((pin) => withCuisine(pin, cuisines, item.cities));
   const before = item.placePins ?? [];

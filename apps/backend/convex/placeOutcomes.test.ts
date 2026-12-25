@@ -319,36 +319,6 @@ describe("not on the map, by save and place state", () => {
     expect((await outcome(saved)).unplaced).toEqual([]);
   });
 
-  it("keeps rejecting a far-from-city place after an edit gives the save a second city", async () => {
-    await withMaps("Mexico City");
-    const saved = await save("Mexico City", [
-      "Contramar",
-      "Maizajo",
-      "Balter Bar",
-      "Grutas Tolantongo",
-    ]);
-    await saved.t.action(internal.placePins.locateItem, {
-      itemId: saved.itemId,
-    });
-    expect((await outcome(saved)).unplaced).toEqual(["Grutas Tolantongo"]);
-    const current = await saved.owner.query(api.placeCorrections.getPlaces, {
-      itemId: saved.itemId,
-    });
-    vi.useFakeTimers();
-    await saved.owner.mutation(api.placeCorrections.savePlaces, {
-      itemId: saved.itemId,
-      version: current!.version,
-      places: current!.places.map((place) =>
-        place.name === "Contramar" ? { ...place, city: "Coyoacan" } : place,
-      ),
-    });
-    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    const after = await outcome(saved);
-    expect(after.item?.cities).toEqual(["Coyoacan", "Mexico City"]);
-    expect(after.onMap.has("grutas tolantongo")).toBe(false);
-    expect(after.reasons).toEqual({ "Grutas Tolantongo": "farAway" });
-  });
-
   it("says whether Apple found nothing or found the place too far from the save's city", async () => {
     await withMaps("Paris");
     const saved = await save("Paris", [
@@ -575,4 +545,62 @@ describe("not on the map, by save and place state", () => {
     });
     expect((await outcome(saved)).onMap).toContain("capela dos ossos");
   });
+
+  it.each([
+    ["two distant cities", "Porto", { lat: 41.1469, lng: -8.6068 }],
+    ["two nearby cities", "Cascais", { lat: 38.6979, lng: -9.4215 }],
+  ])(
+    "pins every stop of a trip that leaves %s, however far",
+    async (_case, second, at) => {
+      const places = ["Time Out", "Manteigaria", "Majestic"];
+      const found: Record<string, LatLng & { locality: string }> = {
+        "Time Out": { ...CENTRES.Lisbon, locality: "Lisbon" },
+        Manteigaria: { ...CENTRES.Lisbon, locality: "Lisbon" },
+        Majestic: { ...at, locality: second },
+        "Capela dos Ossos": { lat: 38.5687, lng: -7.9087, locality: "Évora" },
+        "Jemaa el-Fnaa": { lat: 31.6258, lng: -7.9891, locality: "Marrakesh" },
+      };
+      await withMaps("Lisbon");
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string) => {
+          const url = new URL(input);
+          if (url.pathname === "/v1/token")
+            return Response.json({
+              accessToken: "maps",
+              expiresInSeconds: 1800,
+            });
+          const name = (url.searchParams.get("q") ?? "").split(",")[0].trim();
+          const { lat, lng, locality } = found[name];
+          return Response.json({
+            results: [
+              {
+                name,
+                id: `ID-${name}`,
+                poiCategory: "Restaurant",
+                coordinate: { latitude: lat, longitude: lng },
+                structuredAddress: { locality, thoroughfare: "Rua" },
+              },
+            ],
+          });
+        }),
+      );
+      const saved = await save("Lisbon", [
+        ...places,
+        "Capela dos Ossos",
+        "Jemaa el-Fnaa",
+      ]);
+      await saved.t.run((ctx) =>
+        ctx.db.patch(saved.itemId as Id<"items">, {
+          cities: ["Lisbon", second],
+        }),
+      );
+      await saved.t.action(internal.placePins.locateItem, {
+        itemId: saved.itemId,
+      });
+      const result = await outcome(saved);
+      expect(result.item?.placePins).toHaveLength(5);
+      expect(result.reasons).toEqual({});
+    },
+  );
 });
