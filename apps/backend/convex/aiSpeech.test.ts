@@ -697,12 +697,12 @@ describe("processItem places from a video's speech", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("hears a places video after the same person saves ten cooking videos", async () => {
+  it("hears a places video after the same person saves fifty cooking videos", async () => {
     const t = newConvexTest();
     const owner = await t.run((ctx) => insertConsentingUser(ctx));
     transcript("Try Santelmo.");
     placesModel([], { placesVideo: false });
-    for (let i = 0; i < 10; i++) await process(t, owner);
+    for (let i = 0; i < 50; i++) await process(t, owner);
     expect(fetchMock).not.toHaveBeenCalled();
 
     placesModel(["Santelmo"]);
