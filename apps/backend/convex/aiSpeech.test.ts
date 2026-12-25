@@ -118,6 +118,7 @@ beforeEach(() => {
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
   vi.stubEnv("TREG_API_KEY", "unit-test-only");
   vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "true");
+  vi.stubEnv("MONID_ENABLED", "false");
   safeFetch.mockReset();
   generateObject.mockReset();
   fetchMock.mockReset();
@@ -328,12 +329,15 @@ describe("processItem reading a video's speech", () => {
       model(true);
       const t = newConvexTest();
       const itemId = await tiktok(t);
+      const { userId } = (await t.run((ctx) => ctx.db.get(itemId)))!;
       const limit = rateLimiter.limit.bind(rateLimiter);
+      let withdrawn = false;
       const claim = vi
         .spyOn(rateLimiter, "limit")
         .mockImplementation(async (ctx, name, ...options) => {
           const claimed = await limit(ctx, name, ...options);
-          if (name === "videoTranscriptGlobal") {
+          if (name === "videoTranscriptGlobal" && !withdrawn) {
+            withdrawn = true;
             await t.run(async (run) => {
               const item = await run.db.get(itemId);
               await withdraw(run, item!);
@@ -344,20 +348,38 @@ describe("processItem reading a video's speech", () => {
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
       const claims = claim.mock.calls.map(([, name]) => name);
       claim.mockRestore();
-      return claims;
+      return { claims, userId, t };
+    }
+
+    async function expectNothingSpent(
+      t: ReturnType<typeof newConvexTest>,
+      userId: string,
+      name: "videoTranscript" | "tikTokCaption",
+    ) {
+      await t.run(async (ctx) => {
+        const person = await rateLimiter.getValue(ctx, name, { key: userId });
+        const everyone = await rateLimiter.getValue(
+          ctx,
+          "videoTranscriptGlobal",
+        );
+        expect(person.value).toBeCloseTo(person.config.capacity!, 0);
+        expect(everyone.value).toBeCloseTo(everyone.config.capacity!, 0);
+      });
     }
 
     it("sends no transcript request", async () => {
-      expect(await processWithdrawingDuringClaim()).toContain(
-        "videoTranscript",
-      );
+      const { claims, userId, t } = await processWithdrawingDuringClaim();
+      expect(claims).toContain("videoTranscript");
       expect(fetchMock).not.toHaveBeenCalled();
+      await expectNothingSpent(t, userId, "videoTranscript");
     });
 
     it("sends no caption request", async () => {
       serveEmptyOEmbed();
-      expect(await processWithdrawingDuringClaim()).toContain("tikTokCaption");
+      const { claims, userId, t } = await processWithdrawingDuringClaim();
+      expect(claims).toContain("tikTokCaption");
       expect(fetchMock).not.toHaveBeenCalled();
+      await expectNothingSpent(t, userId, "tikTokCaption");
     });
   });
 
@@ -492,6 +514,86 @@ describe("processItem reading a video's speech", () => {
     expect(fetchMock).toHaveBeenCalledTimes(50);
     const limited = await t.run((ctx) => ctx.db.get(itemId!));
     expect(limited).toMatchObject({ enrichment: "partial", stepFailed: true });
+  });
+
+  describe.each([
+    ["transcript", "videoTranscript", () => model(true)],
+    [
+      "caption",
+      "tikTokCaption",
+      () => {
+        serveEmptyOEmbed();
+        model(false);
+      },
+    ],
+  ] as const)("when a limit refuses a %s read", (_name, limit, serve) => {
+    async function tokensLeft(
+      t: ReturnType<typeof newConvexTest>,
+      userId: Id<"users">,
+    ) {
+      return await t.run(
+        async (ctx) =>
+          (await rateLimiter.getValue(ctx, limit, { key: userId })).value,
+      );
+    }
+
+    async function processAfterSpending(personal: number, global: number) {
+      serve();
+      const t = newConvexTest();
+      const userId = await t.run((ctx) => insertConsentingUser(ctx));
+      await t.run(async (ctx) => {
+        await rateLimiter.limit(ctx, limit, { key: userId, count: personal });
+        await rateLimiter.limit(ctx, "videoTranscriptGlobal", {
+          count: global,
+        });
+      });
+      const before = await tokensLeft(t, userId);
+      await process(t, userId);
+      return { before, after: await tokensLeft(t, userId) };
+    }
+
+    it("gives the person's token back when everyone's limit is used up", async () => {
+      const { before, after } = await processAfterSpending(3, 200);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(after).toBeCloseTo(before, 1);
+    });
+
+    it("keeps the save when giving the token back fails", async () => {
+      serve();
+      const t = newConvexTest();
+      const userId = await t.run((ctx) => insertConsentingUser(ctx));
+      await t.run((ctx) =>
+        rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: 200 }),
+      );
+      const real = rateLimiter.limit.bind(rateLimiter);
+      let failures = 0;
+      const spy = vi
+        .spyOn(rateLimiter, "limit")
+        .mockImplementation(async (ctx, name, ...options) => {
+          if ((options[0]?.count ?? 1) < 0) {
+            failures += 1;
+            throw new Error("write failed");
+          }
+          return await real(ctx, name, ...options);
+        });
+      try {
+        const item = await process(t, userId);
+        expect(failures).toBeGreaterThan(0);
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(item).toMatchObject({ status: "ready", enrichment: "partial" });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it("gives nothing back when the person's own limit is used up", async () => {
+      const burst = { videoTranscript: 50, tikTokCaption: 25 }[limit];
+      const { before, after } = await processAfterSpending(burst, 1);
+
+      expect(before).toBeCloseTo(0, 1);
+      expect(after).toBeCloseTo(0, 1);
+    });
   });
 });
 
