@@ -931,7 +931,9 @@ async function expectTranscriptQuotaFull(
     });
     const everyone = await rateLimiter.getValue(ctx, "videoTranscriptGlobal");
     expect(person.value).toBeGreaterThanOrEqual(person.config.capacity!);
+    expect(person.value).toBeLessThan(person.config.capacity! + 0.5);
     expect(everyone.value).toBeGreaterThanOrEqual(everyone.config.capacity!);
+    expect(everyone.value).toBeLessThan(everyone.config.capacity! + 0.5);
   });
 }
 
