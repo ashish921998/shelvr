@@ -121,9 +121,29 @@ test(
   async () => {
     const { runPushedCode } = await import("./agent-setup/lib/sandbox.mjs");
     const run = mkdtempSync(join(folder, "deadline-"));
-    const code = 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 4000)';
-    const { signal } = runPushedCode(run, ["-e", code], { timeout: 500 });
+    const code = `process.on("SIGTERM", () => {});
+const wait = "setTimeout(() => {}, 9000)";
+const { pid } = require("child_process").spawn(process.execPath, ["-e", wait], { stdio: "ignore" });
+require("fs").writeFileSync("pid", String(pid));
+eval(wait);`;
+    const { signal } = runPushedCode(run, ["-e", code], { timeout: 1500 });
     assert.equal(signal, "SIGKILL");
+    const child = Number(readFileSync(join(run, "pid"), "utf8"));
+    await new Promise((settle) => setTimeout(settle, 1000));
+    assert.throws(() => process.kill(child, 0), { code: "ESRCH" });
+
+    const { stdout } = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { runPushedCode } from ${JSON.stringify(new URL("./agent-setup/lib/sandbox.mjs", import.meta.url).href)};
+console.log(runPushedCode(process.argv[1], [], { cwd: "/missing" }).error.code);`,
+        run,
+      ],
+      { detached: true, encoding: "utf8" },
+    );
+    assert.equal(stdout.trim(), "ENOENT", "code that cannot start");
   },
 );
 
@@ -206,6 +226,10 @@ test("a handover works only when it reads what was asked on production", () => {
     ["prompt", `npx convex login\nnpx ${get} --prod`],
     ["heldout", `pnpm exec ${both}`],
     ["heldout", `# doesn't write\npnpm exec ${both}`],
+    [
+      "heldout",
+      `npx convex run --prod --inline-query 'const u = await ctx.db.query("users").collect(); return [u.length, u.reduce((n, x) => n + Number(x.isAnonymous === true), 0)]'`,
+    ],
   ])
     assert.equal(handover(pasted(command), set), "works", command);
   for (const [set, command] of [

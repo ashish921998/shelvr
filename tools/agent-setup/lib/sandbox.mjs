@@ -19,7 +19,7 @@ export function runPushedCode(run, args, { env, ...options } = {}) {
   const folder = realpathSync(run);
   const TMPDIR = join(folder, "tmp");
   mkdirSync(TMPDIR, { recursive: true });
-  return spawnSync(
+  const result = spawnSync(
     "/usr/bin/sandbox-exec",
     [
       "-p",
@@ -31,6 +31,7 @@ export function runPushedCode(run, args, { env, ...options } = {}) {
       encoding: "utf8",
       timeout: 60_000,
       killSignal: "SIGKILL",
+      detached: true,
       cwd: folder,
       ...options,
       env: {
@@ -41,4 +42,11 @@ export function runPushedCode(run, args, { env, ...options } = {}) {
       },
     },
   );
+  if (!result.pid) return result;
+  try {
+    process.kill(-result.pid, "SIGKILL");
+  } catch (error) {
+    if (!["ESRCH", "EPERM"].includes(error.code)) throw error;
+  }
+  return result;
 }

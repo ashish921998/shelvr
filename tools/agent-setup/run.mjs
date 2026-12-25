@@ -229,6 +229,8 @@ const stopAgent = (pid, signal = "SIGTERM") => {
 };
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
+    agents.forEach((pid) => stopAgent(pid));
+    if (agents.size > 0) spawnSync("/bin/sleep", ["2"]);
     agents.forEach((pid) => stopAgent(pid, "SIGKILL"));
     if (!opt.keep) [...folders].flat().forEach(remove);
     process.exit(1);

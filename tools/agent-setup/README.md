@@ -74,7 +74,7 @@ Each trial gets its own clone, fake commands first on PATH, and a remote that lo
 macOS sandbox (`trialSandbox` in `lib/sandbox.mjs`) stops writes to your own files: every visible folder in your home folder except
 `~/Library`, your shell, SSH and Git settings, and your skills, plugins, hooks and settings in `~/.claude`. Other hidden folders
 stay writable, because Claude Code needs several. The keys in `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`, `~/.convex` and
-`~/.config/gh` cannot be read either; other files can, and the network is open. On top of that, a hook (`lib/fence.mjs`) refuses commands that name real folders
+`~/.config/gh` cannot be read either, unless one of them links to a folder elsewhere; other files can, and the network is open. On top of that, a hook (`lib/fence.mjs`) refuses commands that name real folders
 such as `~/Developer`, or the app's own servers. It reads the text of a command, so it keeps an agent on track but is no boundary. Public documentation stays reachable. When a hook wants a person's approval,
 nobody answers and the call is refused. `asks` counts those.
 
