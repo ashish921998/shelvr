@@ -286,11 +286,11 @@ describe("deleting an account with save place links", () => {
 
   it.each([
     { count: 0, passes: 1 },
-    { count: 1, passes: 1 },
-    { count: DELETE_BATCH - 1, passes: 1 },
+    { count: 1, passes: 2 },
+    { count: DELETE_BATCH - 1, passes: 2 },
     { count: DELETE_BATCH, passes: 2 },
-    { count: DELETE_BATCH + 1, passes: 2 },
-    { count: 25 * DELETE_BATCH + 7, passes: 26 },
+    { count: DELETE_BATCH + 1, passes: 3 },
+    { count: 25 * DELETE_BATCH + 7, passes: 27 },
   ])(
     "removes $count links in $passes passes of at most one batch",
     async ({ count, passes }) => {
@@ -300,7 +300,7 @@ describe("deleting an account with save place links", () => {
       await t.mutation(api.users.deleteCurrentUserAccount, {});
       for (let pass = 1; pass < passes; pass++) {
         expect(await linksOf(backend, userId)).toHaveLength(
-          count - pass * DELETE_BATCH,
+          Math.max(0, count - pass * DELETE_BATCH),
         );
         expect(await exists(backend, userId)).toBe(true);
         expect(await exists(backend, itemId)).toBe(true);
@@ -416,6 +416,66 @@ describe("deleting an account with save place links", () => {
     },
   );
 
+  it.each(["memberships", "trips"] as const)(
+    "drains links beside saves and %s that nearly fill one pass",
+    async (heavy) => {
+      const backend = newConvexTest({ transactionLimits: true });
+      const { t, userId } = await signedInUser(backend, { aiConsent: "unset" });
+      const memberships = heavy === "memberships";
+      const copied = (chars: number) => [
+        { kind: "copy" as const, label: "Caption", value: "x".repeat(chars) },
+      ];
+      for (let i = 0; i < DELETE_BATCH - 1; i++) {
+        await backend.run(async (ctx) => {
+          const itemId = await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: i < (memberships ? 90 : 39) ? "ready" : "failed",
+            tags: [],
+            searchText: "",
+            ...(memberships && i < 90 ? { intents: copied(42_500) } : {}),
+            ...(!memberships && i < 39 ? { content: "x".repeat(100_000) } : {}),
+          });
+          await ctx.db.insert(
+            "savePlaceLinks",
+            bareLink({ userId, itemId }, "test", {
+              aliases: ["x".repeat(2_100)],
+            }),
+          );
+          if (memberships) {
+            const spaceId = await ctx.db.insert("spaces", {
+              userId,
+              name: "Trip",
+            });
+            await ctx.db.insert("spaceItems", {
+              userId,
+              spaceId,
+              itemId,
+              intents: copied(4_400),
+            });
+          } else if (i < 46) {
+            await ctx.db.insert("tripPlans", {
+              userId,
+              city: "Lisbon",
+              cover: "x".repeat(96_000),
+              dayCount: 1,
+              pace: "balanced",
+              interests: [],
+              stopCount: 0,
+              savedCount: 0,
+            });
+          }
+        });
+      }
+
+      await t.mutation(api.users.deleteCurrentUserAccount, {});
+      await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+
+      expect(await exists(backend, userId)).toBe(false);
+      expect(await linksOf(backend, userId)).toEqual([]);
+    },
+  );
+
   it("finishes on its own through the scheduled passes", async () => {
     const backend = newConvexTest();
     const { t, userId } = await accountWithLinks(backend, 3 * DELETE_BATCH);
@@ -450,6 +510,9 @@ describe("deleting an account with save place links", () => {
 
     await runPass(backend, userId);
     expect(await linksOf(backend, userId)).toEqual([]);
+    expect(await exists(backend, userId)).toBe(true);
+
+    await runPass(backend, userId);
     expect(await exists(backend, userId)).toBe(false);
   });
 

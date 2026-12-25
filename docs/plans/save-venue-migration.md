@@ -67,7 +67,7 @@ One row per place occurrence on a ready save of a live owner. A save with no pla
 
 Indexes are `by_item_and_key` (`itemId`, `key`), `by_user_and_saved_at` (`userId`, `savedAt`), `by_place_and_user` (`placeId`, `userId`) and `by_apple_id_and_resolution` (`appleId`, `resolution`), which lets the sweep link a `candidate` once its venue arrives. The schema change goes in Phase 5's first pull request, with the account-deletion drain and its tests. There is no separate `hidden` flag: a removed place is stored as `excluded` with reason `removed`, and readers still apply removals when they read. The validators are in the design's [proposed schema](../architecture/place-catalog.md#proposed-schema).
 
-**Phase 5A.** `schema.ts` declares this table and its four indexes, and the account-deletion drain in `users.ts` removes a person's links before their saves, in passes of at most 100 rows. Nothing writes or reads a link yet. The drain queues no recount, because `placeStatsQueue` does not exist: the phase that adds it must add that step.
+**Phase 5A.** `schema.ts` declares this table and its four indexes, and the account-deletion drain in `users.ts` removes a person's links before their saves, at most 100 rows a pass. A pass that removes links stops there, so links never use the read limit that a person's saves, trips and spaces need. Nothing writes or reads a link yet. The drain queues no recount, because `placeStatsQueue` does not exist: the phase that adds it must add that step.
 
 The schema checks field types and that `resolution` is one of the six values. It does not check these rules, which the Phase 5B writer must keep:
 
@@ -76,8 +76,6 @@ The schema checks field types and that `resolution` is one of the six values. It
 - `placeId` and `matchedRef` are set together, and only on a `matched` link. Every other resolution has neither.
 - `reason` is set only on an `ambiguous` or `excluded` link.
 - Deleting one save removes its links in the same transaction. Today only account deletion removes links.
-
-Before that writer is on, the account-deletion steps that run ahead of the links must also stop on bytes. They read up to 100 space memberships in a pass, and a membership's `intents` have no length limit.
 
 The 20 December revision changed three things here. It added `category` and `cuisine`, which today's map filters and emoji read from a pin. It split the reason out of `resolution`, so a reader can filter by `resolution` with one closed set. It added `resolvedAt`. Nothing else in the mapping changed. A second revision the same day added `matchedRef` and `mappingVersion`, so a link keeps its place across a provider change and a mapping change never needs a delete by range (design: [A link outlives its provider id](../architecture/place-catalog.md#a-link-outlives-its-provider-id)).
 

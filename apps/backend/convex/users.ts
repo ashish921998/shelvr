@@ -195,8 +195,6 @@ export const DELETE_BATCH = 100;
 
 const DELETE_ITEM_READ_BYTES = 4 * 1024 * 1024;
 
-const DELETE_LINK_READ_BYTES = 256 * 1024;
-
 async function deleteAccountBatch(
   ctx: MutationCtx,
   userId: Id<"users">,
@@ -217,6 +215,8 @@ async function deleteUserOwnedDataBatch(
 ): Promise<boolean> {
   if (!(await deleteCaptureTokensBatch(ctx, userId))) return false;
 
+  if (await deletedSavePlaceLinks(ctx, userId)) return false;
+
   const memberships = await ctx.db
     .query("spaceItems")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -235,8 +235,6 @@ async function deleteUserOwnedDataBatch(
   }
   if (spaces.length === DELETE_BATCH) return false;
 
-  if (!(await deleteSavePlaceLinksBatch(ctx, userId))) return false;
-
   // Link saves can be ~100k chars each; stop on bytes to stay under Convex's 16 MiB transaction limit.
   const { rows: items, bytes: itemBytes } = await takeWithinBytes(
     ctx.db.query("items").withIndex("by_user", (q) => q.eq("userId", userId)),
@@ -248,10 +246,7 @@ async function deleteUserOwnedDataBatch(
     }
     await ctx.db.delete(item._id);
   }
-  if (
-    items.length === DELETE_BATCH ||
-    itemBytes >= DELETE_ITEM_READ_BYTES - DELETE_LINK_READ_BYTES
-  )
+  if (items.length === DELETE_BATCH || itemBytes >= DELETE_ITEM_READ_BYTES)
     return false;
 
   if (!(await deleteSavePlacesBatch(ctx, userId))) return false;
@@ -390,18 +385,18 @@ async function deleteSavePlacesBatch(
   return rows.length < DELETE_BATCH && bytes < DELETE_ITEM_READ_BYTES;
 }
 
-async function deleteSavePlaceLinksBatch(
+async function deletedSavePlaceLinks(
   ctx: MutationCtx,
   userId: Id<"users">,
 ): Promise<boolean> {
-  const { rows, bytes } = await takeWithinBytes(
+  const { rows } = await takeWithinBytes(
     ctx.db
       .query("savePlaceLinks")
       .withIndex("by_user_and_saved_at", (q) => q.eq("userId", userId)),
-    { maxRows: DELETE_BATCH, maxBytes: DELETE_LINK_READ_BYTES },
+    { maxRows: DELETE_BATCH, maxBytes: DELETE_ITEM_READ_BYTES },
   );
   for (const row of rows) await ctx.db.delete(row._id);
-  return rows.length < DELETE_BATCH && bytes < DELETE_LINK_READ_BYTES;
+  return rows.length > 0;
 }
 
 async function deleteAiConsent(
