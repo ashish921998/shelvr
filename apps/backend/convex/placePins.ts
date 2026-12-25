@@ -269,12 +269,18 @@ export async function unplacedPlaces(ctx: QueryCtx, item: Doc<"items">) {
 
 type Unplaced = NonNullable<Doc<"items">["pinsLookedUp"]>["unplaced"][number];
 
-type Lookup = { searched: string[]; farAway: string[]; unanswered: string[] };
+type Lookup = {
+  searched: string[];
+  farAway: string[];
+  unanswered: string[];
+  otherVenue?: string[];
+};
 
 const lookupValidator = v.object({
   searched: v.array(v.string()),
   farAway: v.array(v.string()),
   unanswered: v.array(v.string()),
+  otherVenue: v.optional(v.array(v.string())),
 });
 
 function underCurrentClues(
@@ -332,6 +338,7 @@ async function recordLookup(
   const dropped = keys([...current(names(args.found)), ...names(args.stored)]);
   const far = keys(lookup.farAway);
   const unanswered = keys(lookup.unanswered);
+  const otherVenue = keys(lookup.otherVenue ?? []);
   const prior = item.pinsLookedUp;
   const before = new Map(
     (prior?.version === version ? prior.unplaced : []).map((entry) => [
@@ -340,7 +347,10 @@ async function recordLookup(
     ]),
   );
   const reasonFor = (placeKey: string): Unplaced["reason"] | undefined => {
-    if (dropped.has(placeKey)) return full ? undefined : "farAway";
+    if (dropped.has(placeKey)) {
+      if (full) return undefined;
+      if (!otherVenue.has(placeKey)) return "farAway";
+    }
     if (!searched.has(placeKey)) return before.get(placeKey);
     if (unanswered.has(placeKey)) return "noAnswer";
     return far.has(placeKey) ? "farAway" : "notFound";
@@ -616,8 +626,14 @@ async function lookUp(
     cities.map((source) => placeKey(splitSavedPlace(source).name)),
   );
   const unavailable = new Set<string>();
-  const farAway = new Set<string>();
+  const evidence = {
+    named: new Set<string>(),
+    farAway: new Set<string>(),
+    noAnswer: new Set<string>(),
+  };
+  const { named, farAway, noAnswer } = evidence;
   const find = async (name: string, near: LatLng | undefined) => {
+    noAnswer.delete(name);
     const query = lookupQuery(queries.get(name) ?? name, city);
     const at = await appleMapsFind(
       token,
@@ -626,7 +642,7 @@ async function lookUp(
       near,
       undefined,
       true,
-      () => farAway.add(name),
+      (kind) => evidence[kind].add(name),
     );
     if (at !== UNAVAILABLE) return at;
     unavailable.add(name);
@@ -649,7 +665,8 @@ async function lookUp(
         if (place.at && keepNearby([place.at], anchor)[0] !== null) return;
         const first = place.at;
         place.at = await find(place.name, anchor);
-        if (first && place.at === null) farAway.add(place.name);
+        if (first && place.at === null && named.has(place.name))
+          farAway.add(place.name);
       }),
     );
   }
@@ -671,7 +688,10 @@ async function lookUp(
     pins,
     unavailable: unavailable.size > 0,
     farAway: [...farAway],
-    unanswered: [...unavailable],
+    unanswered: [...unavailable, ...noAnswer],
+    otherVenue: looked.flatMap(({ name, at }) =>
+      at && !named.has(name) ? [name] : [],
+    ),
   };
 }
 
@@ -721,7 +741,7 @@ export const locateItem = internalAction({
             todo.centre,
             todo.locations,
           );
-    const { unavailable, farAway, unanswered } = result;
+    const { unavailable, ...lookup } = result;
     const attempt = args.attempt ?? 1;
     const willRetry = unavailable && attempt < MAX_LOOKUP_ATTEMPTS;
     await ctx.runMutation(internal.placePins.storePins, {
@@ -733,7 +753,7 @@ export const locateItem = internalAction({
       preserveCoordinates: args.preserveCoordinates,
       ...(willRetry
         ? { retrying: todo.names }
-        : { lookup: { searched: todo.names, farAway, unanswered } }),
+        : { lookup: { searched: todo.names, ...lookup } }),
     });
     if (!unavailable) return null;
     logEvent(willRetry ? "warn" : "error", "place_pins_lookup_unavailable", {

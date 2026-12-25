@@ -811,4 +811,116 @@ describe("not on the map, by save and place state", () => {
     expect(after.onMap).toContain("grutas tolantongo");
     expect(after.reasons).toEqual({});
   });
+
+  const lisbonPins = ["Rocco", "Picapau", "Alba"].map((name) => ({
+    name,
+    lat: CENTRES.Lisbon.lat + spread(name),
+    lng: CENTRES.Lisbon.lng + spread(`${name}.`),
+    city: "Lisbon",
+  }));
+
+  async function withReply(
+    name: string,
+    reply: (url: URL) => Response,
+    others: string[],
+    pinned: number,
+  ) {
+    await withMaps("Lisbon");
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      return url.searchParams.get("q")?.startsWith(name)
+        ? reply(url)
+        : answer(input);
+    });
+    const saved = await save("Lisbon", [...others, name]);
+    await saved.t.run((ctx) =>
+      ctx.db.patch(saved.itemId, { placePins: lisbonPins.slice(0, pinned) }),
+    );
+    const look = async () => {
+      await saved.t.action(internal.placePins.locateItem, {
+        itemId: saved.itemId,
+      });
+      const jobs = await saved.t.run((ctx) =>
+        ctx.db.system.query("_scheduled_functions").collect(),
+      );
+      return { ...(await outcome(saved)), jobs };
+    };
+    return { look, answer };
+  }
+
+  const far = (name: string) => () =>
+    Response.json({
+      results: [
+        {
+          name,
+          id: "far",
+          poiCategory: "Restaurant",
+          coordinate: { latitude: 48.85, longitude: 2.35 },
+        },
+      ],
+    });
+  const nothing = () => Response.json({ results: [] });
+  const second = (url: URL) =>
+    url.searchParams.get("resultTypeFilter") === "Poi";
+  const SETS: [string, string[], number][] = [
+    ["three pins already stored", ["Rocco", "Picapau", "Alba"], 3],
+    ["one of three pins stored", ["Rocco", "Picapau", "Alba"], 1],
+    ["a first import", ["Rocco", "Picapau", "Alba"], 0],
+  ];
+
+  describe.each(SETS)("with %s", (_set, others, pinned) => {
+    it.each<[string, (url: URL) => Response]>([
+      ["refuses with 400", () => new Response("", { status: 400 })],
+      ["refuses with 401", () => new Response("", { status: 401 })],
+      ["refuses with 403", () => new Response("", { status: 403 })],
+      ["sends broken JSON", () => new Response("<html>")],
+      ["sends JSON without results", () => Response.json({ error: {} })],
+      [
+        "answers one search and refuses the other",
+        (url) => (second(url) ? new Response("", { status: 403 }) : nothing()),
+      ],
+      [
+        "breaks one search and answers the other",
+        (url) => (second(url) ? nothing() : new Response("<html>")),
+      ],
+    ])(
+      "does not claim there is no match when Apple %s",
+      async (_case, reply) => {
+        const { look, answer } = await withReply(
+          "Micho",
+          reply,
+          others,
+          pinned,
+        );
+        const failed = await look();
+        expect(failed.reasons).toEqual({ Micho: "noAnswer" });
+        expect(failed.jobs).toEqual([]);
+        vi.stubGlobal("fetch", async (input: string) =>
+          new URL(input).pathname === "/v1/token" ? answer(input) : nothing(),
+        );
+        expect((await look()).reasons).toEqual({ Micho: "notFound" });
+      },
+    );
+
+    it("does not call another venue's distance the reason a place is missing", async () => {
+      const { look } = await withReply(
+        "Micho",
+        far("Angelina"),
+        others,
+        pinned,
+      );
+      const result = await look();
+      expect(result.onMap).not.toContain("micho");
+      expect(result.reasons).toEqual({ Micho: "notFound" });
+    });
+
+    it.each(["Micho", "Micho Opera"])(
+      "still says a distant %s is too far",
+      async (name) => {
+        const { look } = await withReply("Micho", far(name), others, pinned);
+        expect((await look()).reasons).toEqual({ Micho: "farAway" });
+      },
+    );
+  });
 });

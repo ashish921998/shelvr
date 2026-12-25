@@ -419,7 +419,7 @@ describe("appleMapsFind", () => {
     async (_case, target, name, venue, hasBranchClue, matches) => {
       const paris = { lat: 48.8566, lng: 2.3522 };
       const find = async (latitude: number) => {
-        const onFarMatch = vi.fn();
+        const onEvidence = vi.fn();
         const found = await appleMapsFind(
           "t",
           { target, name, hasBranchClue },
@@ -440,13 +440,19 @@ describe("appleMapsFind", () => {
             }),
           ),
           false,
-          onFarMatch,
+          onEvidence,
         );
-        return { found, far: onFarMatch.mock.calls.length > 0 };
+        return { found, evidence: [...new Set(onEvidence.mock.calls.flat())] };
       };
-      expect(await find(45)).toEqual({ found: null, far: matches });
+      expect(await find(45)).toEqual({
+        found: null,
+        evidence: matches ? ["farAway"] : [],
+      });
       const near = await find(48.86);
-      expect(near).toMatchObject({ found: { appleId: "venue" }, far: false });
+      expect(near).toMatchObject({
+        found: { appleId: "venue" },
+        evidence: matches ? ["named"] : [],
+      });
     },
   );
 

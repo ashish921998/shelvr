@@ -278,19 +278,22 @@ export function firstPlace(
   return null;
 }
 
-function noteFarMatch(
+type Evidence = "named" | "farAway" | "noAnswer";
+
+function noteEvidence(
   body: unknown,
   near: LatLng | undefined,
   saved: SavedLookup | null,
   filter: string,
-  onFarMatch: (() => void) | undefined,
+  onEvidence: ((evidence: Evidence) => void) | undefined,
 ): void {
-  if (!near || !saved || !onFarMatch) return;
+  if (!saved || !onEvidence) return;
+  if (!replySchema.safeParse(body).success) return onEvidence("noAnswer");
   const match = (centre?: LatLng) =>
     firstPlace(body, centre, false, false, (place) =>
       namesSavedPlace(place, saved, filter),
     );
-  if (match(near) === null && match() !== null) onFarMatch();
+  if (match() !== null) onEvidence(match(near) ? "named" : "farAway");
 }
 
 function firstSavedPlace(
@@ -371,7 +374,7 @@ export async function appleMapsFind(
   near?: LatLng,
   fetchImpl: typeof fetch = fetch,
   includeCity = false,
-  onFarMatch?: () => void,
+  onEvidence?: (evidence: Evidence) => void,
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const params = new URLSearchParams({ q: query.slice(0, 200) });
   if (near !== undefined) {
@@ -398,6 +401,7 @@ export async function appleMapsFind(
       const response = await appleGet(accessToken, path, params, fetchImpl);
       if (!response.ok) {
         reportRefusal(path, response.status);
+        noteEvidence(null, near, saved, filter, onEvidence);
         return (
           geographic ??
           (foundNothing(kind, response.status) ? ranked : UNAVAILABLE)
@@ -419,8 +423,8 @@ export async function appleMapsFind(
     const [found, longerName] = saved
       ? firstSavedPlace(body, near, includeCity, saved, filter)
       : [firstPlace(body, near, path === "search", includeCity), null];
+    noteEvidence(body, near, saved, filter, onEvidence);
     if (found) return found;
-    noteFarMatch(body, near, saved, filter, onFarMatch);
     branch ??= longerName;
     if (saved && mixed && !saved.strict) {
       geographic = firstPlace(body, near, false, includeCity, matches);
