@@ -9,10 +9,6 @@ behind each city's plans; the app no longer shows them.
 The product is **mobile-first**: the native app is the full experience. The web
 site is marketing only.
 
-This monorepo was bootstrapped from the
-[Convex monorepo template](https://www.convex.dev/templates/monorepo) and reshaped
-for Shelvr.
-
 ## Stack
 
 - [Turborepo](https://turbo.build/repo) + [pnpm](https://pnpm.io/)
@@ -165,24 +161,6 @@ and opt into the edge runtime per file with a
 `// @vitest-environment edge-runtime` pragma. Web tests use Vitest's Node
 environment by default and opt into jsdom per file when browser APIs are needed.
 
-## Domain model (Convex)
-
-- **`items`**: saved links, images, and notes (`processing`, then `ready` or `failed`)
-- **`spaces`**: themed collections owned by a user
-- **`spaceItems`**: join table, with a `suggested` / `saved` / `dismissed` status
-- **`itemOperations`**: per-import idempotency ledger
-- **`subscriptions`**: one Pro entitlement row per user
-- **`notificationDevices`** / **`notificationPreferences`** / **`weeklyDigests`** /
-  **`itemReads`**: push tokens, weekly shelf settings, shelves, and read state
-- **`waitlistSignups`**: platform availability waitlists and prior launch records
-
-Public product APIs live in `items.ts`, `spaces.ts`, `subscriptions.ts`,
-`notifications.ts`, and `users.ts`. The Node action pipeline is in `ai.ts`
-(`processItem`, `recommendForSpace`, `steerItemForSpace`).
-Auth always derives `userId` from Convex Auth via
-`model/auth.ts` (the stable users-table id extracted from the session-bearing
-JWT `sub`), never from a client argument.
-
 ## Deploying
 
 **Web** deploys itself: Vercel's Git integration checks every commit on `main`
@@ -223,8 +201,3 @@ Install in the package that uses them:
 ```sh
 pnpm --filter web-app add mypackage@latest
 ```
-
-## Notes
-
-- Web is marketing only at `/`, with no authenticated `/app` product pages
-- See root `AGENTS.md` for the lasting decisions and rules when working with agents

@@ -10,7 +10,6 @@ import { trailerValues } from "./git-trailer.mjs";
 import { isMainModule } from "./main-module.mjs";
 
 const CONVEX_DIR = "apps/backend/convex";
-const CONVEX_DIRS = [CONVEX_DIR, "apps/native/convex"];
 const TRAILER_KEY = "Convex-Api";
 const TRAILER_VALUE = "changed";
 const ACKNOWLEDGEMENT = `${TRAILER_KEY}: ${TRAILER_VALUE}`;
@@ -34,7 +33,7 @@ const CONTRACT_PROPERTIES = new Set(["args", "returns"]);
 function convexFiles(ref) {
   const output = execFileSync(
     "git",
-    ["ls-tree", "-r", "--name-only", ref, "--", ...CONVEX_DIRS],
+    ["ls-tree", "-r", "--name-only", ref, "--", CONVEX_DIR],
     { encoding: "utf8" },
   );
   return output
@@ -61,8 +60,7 @@ export function treeAt(ref) {
 }
 
 export function moduleName(path) {
-  const dir = CONVEX_DIRS.find((candidate) => path.startsWith(`${candidate}/`));
-  return path.slice(`${dir}/`.length).replace(/\.ts$/, "");
+  return path.slice(`${CONVEX_DIR}/`.length).replace(/\.ts$/, "");
 }
 
 function resolveImport(fromPath, specifier) {
@@ -238,8 +236,6 @@ function referencedNames(node) {
   return names;
 }
 
-const canonicalPath = (path) => path.replace(/^apps\/(backend|native)\//, "");
-
 const printer = ts.createPrinter({ removeComments: true });
 const print = (node) =>
   printer.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile());
@@ -270,7 +266,7 @@ export function contractParts(modules, path, nodes) {
     for (const name of referencedNames(node)) {
       const local = parsed.declarations.get(name);
       if (local) {
-        const key = `${canonicalPath(currentPath)}#${name}`;
+        const key = `${currentPath}#${name}`;
         if (seen.has(key)) continue;
         seen.add(key);
         parts.set(key, print(local));

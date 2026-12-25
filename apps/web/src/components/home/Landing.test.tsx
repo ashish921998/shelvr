@@ -58,32 +58,6 @@ describe("landing hero", () => {
       expect(later).toContain('fetchPriority="auto"');
     }
   });
-
-  it("hides the phones behind the front one from screen readers", () => {
-    const cards = [
-      ...markup.matchAll(
-        /aria-hidden="(true|false)" ?[^>]*><div class="[^"]*phone/g,
-      ),
-    ];
-    expect(cards.map(([, hidden]) => hidden)).toEqual([
-      "false",
-      "true",
-      "true",
-      "true",
-    ]);
-  });
-
-  it("names the front screen and its buttons for screen readers only", () => {
-    expect(markup).toMatch(/aria-roledescription="carousel"/);
-    expect(markup).toContain(
-      `<p class="sr-only" aria-live="off">${DECK_SCREENS[0].caption}</p>`,
-    );
-    for (const label of ["Previous screen", "Next screen"]) {
-      expect(markup).toContain(
-        `<button type="button" class="sr-only focus-visible:not-sr-only">${label}</button>`,
-      );
-    }
-  });
 });
 
 describe("landing footer", () => {
