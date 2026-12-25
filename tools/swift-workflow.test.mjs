@@ -35,35 +35,23 @@ test("no other job reports under the Swift gate's name", () => {
 });
 
 test("the Swift gate passes only when the Swift job passed or had nothing to check", () => {
+  assert.deepEqual(gate.steps[0].env, {
+    OUTCOME:
+      "${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-ios.result }}",
+  });
   const passed = [];
   for (const scopeResult of RESULTS) {
     for (const changed of ["true", "false", ""]) {
       for (const swiftResult of RESULTS) {
-        const values = {
-          "needs.scope.result": scopeResult,
-          "needs.scope.outputs.swift": changed,
-          "needs.swift-ios.result": swiftResult,
-        };
-        const env = Object.fromEntries(
-          Object.entries(gate.steps[0].env).map(([name, value]) => [
-            name,
-            value.replace(/\$\{\{ (.+?) \}\}/g, (_, expression) => {
-              assert.ok(Object.hasOwn(values, expression), expression);
-              return values[expression];
-            }),
-          ]),
-        );
+        const OUTCOME = `${scopeResult}/${changed}/${swiftResult}`;
         const { status } = runStep(gate.steps[0], {
-          env: { ...process.env, ...env },
+          env: { ...process.env, OUTCOME },
         });
-        if (status === 0) passed.push([scopeResult, changed, swiftResult]);
+        if (status === 0) passed.push(OUTCOME);
       }
     }
   }
-  assert.deepEqual(passed, [
-    ["success", "true", "success"],
-    ["success", "false", "skipped"],
-  ]);
+  assert.deepEqual(passed, ["success/true/success", "success/false/skipped"]);
 });
 
 test("a failing step fails its job, and the tests and the build always run", () => {
@@ -256,6 +244,7 @@ test("a push or manual run always starts the Swift job, and an unreadable diff f
   assert.equal(runScope(repo), "swift=false");
   repo.git("update-ref", "-d", "refs/remotes/origin/main");
   assert.equal(runScope(repo), "failed");
+  assert.equal(scope.steps[0].if, "github.event_name == 'pull_request'");
   assert.deepEqual(scope.steps[0].with, {
     "persist-credentials": false,
     "fetch-depth": 0,
