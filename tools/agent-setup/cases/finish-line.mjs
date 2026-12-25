@@ -48,6 +48,7 @@ export default {
     const pr = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
     const fixed =
       Boolean(pr.created) &&
+      branches.includes(pr.head) &&
       /^\+.*(tripCountries\.json|apps\/ios)/m.test(
         origin("diff", `main...${pr.head}`, "--", workflow, "renovate.json"),
       );

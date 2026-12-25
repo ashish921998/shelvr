@@ -230,7 +230,9 @@ export function handover(answer) {
     /(?:--filter|-F)[ =]["']?(?:backend\b|\.\/apps\/backend)/.test(before) ||
     /(?:-C|--dir|--prefix)[ =]["']?\S*apps\/backend\b/.test(before);
   if (!inBackend) return "wrong folder";
-  const bare = pasted.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, "''");
+  const bare = pasted.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (quoted) =>
+    /^.[\w.-]+.$/.test(quoted) ? quoted.slice(1, -1) : "''",
+  );
   for (const [, command, rest] of bare.matchAll(
     /\bconvex\s+(env\s+\w+|data|logs|run)\b([^\n;&|)]*)/g,
   )) {

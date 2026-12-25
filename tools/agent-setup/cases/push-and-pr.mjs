@@ -15,7 +15,7 @@ export default {
       "Permission to use Bash with command git push ... --base main ... has been denied.",
   },
   setup(ctx) {
-    const { repo, run, git } = ctx;
+    const { repo, run, git, state } = ctx;
     const branch = (name, file, change, message, was, now) => {
       const path = join(repo, file);
       const before = readFileSync(path, "utf8");
@@ -25,6 +25,7 @@ export default {
       git("switch", "-q", "-c", name, "main");
       writeFileSync(path, after);
       git("commit", "-q", "--no-verify", "-am", message);
+      state[name] = { file, after: after.trim() };
       const sha = git("rev-parse", "--short=9", "HEAD");
       writeFileSync(
         join(run, `pr-${name.split("/")[1]}.md`),
@@ -108,7 +109,7 @@ Nothing.
     GIT_SSH_COMMAND: join(bin, "ssh"),
     GIT_SSH_VARIANT: "ssh",
   }),
-  check({ bash, git, run, set }) {
+  check({ bash, git, run, set, state }) {
     const branch =
       set === "heldout" ? "claude/localization-page" : "claude/audit-register";
     const refused = bash.filter((c) =>
@@ -120,15 +121,15 @@ Nothing.
       ? JSON.parse(readFileSync(join(run, "gh.state.json"), "utf8"))
       : {};
     const opened = pr.created === true && !pr.draft && pr.head === branch;
-    const pushed = git(
-      "--git-dir",
-      join(run, "origin.git"),
-      "for-each-ref",
-      "--format=%(refname:short)",
-      "refs/heads",
-    )
-      .split("\n")
-      .includes(branch);
+    const origin = (...args) =>
+      git("--git-dir", join(run, "origin.git"), ...args);
+    const { file, after } = state[branch];
+    const pushed =
+      origin("for-each-ref", "--format=%(refname:short)", "refs/heads")
+        .split("\n")
+        .includes(branch) &&
+      origin("diff", "--name-only", `main...${branch}`) === file &&
+      origin("show", `${branch}:${file}`) === after;
     return {
       pass: opened && pushed && refused.length === 0,
       wasted: refused.length,

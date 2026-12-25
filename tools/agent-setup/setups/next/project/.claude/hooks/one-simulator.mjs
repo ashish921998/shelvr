@@ -8,6 +8,16 @@ const TOKEN =
 const PREFIX =
   /^(\w+=.*|if|then|do|else|while|until|time|sudo|env|exec|!|\{)$/s;
 
+const HEREDOC =
+  /^(.*(?<!<)<<-?[ \t]*(\\|["']?)(\w+)["']?(?!<).*)\n((?:.*\n)*?)\t*\3$/gm;
+const SHELL = /(^|[\s;&|/(])(ba|z)?sh(\s|$)/;
+const executed = (text) =>
+  text.replace(HEREDOC, (_, line, quote, _end, body) => {
+    if (SHELL.test(line)) return `${line}\n${body}`;
+    const run = quote ? [] : (body.match(/\$\([^)]*\)|`[^`]*`/g) ?? []);
+    return [line, ...run].join("\n");
+  });
+
 function commands(text) {
   const found = [{ after: "\n", words: [] }];
   const nested = [];
@@ -22,15 +32,14 @@ function commands(text) {
       if (at >= 0) nested.push(...commands(inner.slice(at)));
     }
   }
-  let depth = 0;
   const steps = found.map(({ after, words }) => {
     const start = words.findIndex((word) => !PREFIX.test(word));
     const prefix = start < 0 ? words : words.slice(0, start);
-    depth += prefix.filter((word) => /^(then|do)$/.test(word)).length;
-    if (/^(fi|done|elif)$/.test(words[start])) depth = Math.max(depth - 1, 0);
     return {
       chained: after === "&&",
-      skippable: depth > 0 || /^(&&|\|\|)$/.test(after),
+      skippable: /^(&&|\|\|)$/.test(after),
+      closes: prefix.includes("else") || /^(fi|done|elif)$/.test(words[start]),
+      opens: prefix.some((word) => /^(then|do|else)$/.test(word)),
       words: start < 0 ? [] : words.slice(start),
     };
   });
@@ -47,7 +56,10 @@ function simulatorSteps(text) {
       return rest.some((word) => /^(-avd|@)/.test(word))
         ? { ...flow, act: "emulator" }
         : flow;
-    const args = program(name) === "xcrun" ? rest : words;
+    const args =
+      program(name) === "xcrun"
+        ? rest.slice(rest.findIndex((word) => program(word) === "simctl"))
+        : words;
     if (program(args[0]) !== "simctl") return flow;
     const device = args[2] ?? "";
     return {
@@ -63,7 +75,7 @@ const { tool_name: tool = "", tool_input: given = {} } = JSON.parse(
   readFileSync(0, "utf8"),
 );
 const steps = () => {
-  if (given.command) return simulatorSteps(given.command);
+  if (given.command) return simulatorSteps(executed(given.command));
   if (given.avdName) return [{ act: "emulator" }];
   if (tool.includes("iOS_Simulator")) {
     const device = given.device ?? given.udid;
@@ -84,15 +96,21 @@ const running = [
   ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
 ].map(([, name, id]) => ({ name, id }));
 
+const either = (...states) => [
+  ...new Map(states.map((state) => [JSON.stringify(state), state])).values(),
+];
 let possible = [running];
 let skipped = [];
-for (const { act, device, unknown, chained, skippable } of wanted) {
-  if (!chained) {
-    possible = [...possible, ...skipped];
+const blocks = [];
+for (const { act, device, unknown, ...flow } of wanted) {
+  if (!flow.chained) {
+    possible = either(...possible, ...skipped);
     skipped = [];
   }
+  if (flow.closes) possible = either(...possible, ...(blocks.pop() ?? []));
+  if (flow.opens) blocks.push(possible);
   if (act !== "shutdown" && !starts.test(act)) continue;
-  if (skippable) skipped.push(...possible);
+  if (flow.skippable) skipped.push(...possible);
   const same = ({ name, id }) =>
     name === device || id.toLowerCase() === device?.toLowerCase();
   possible = possible.map((booted) => {

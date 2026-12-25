@@ -3,7 +3,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
 
-rewrite() { # <env user dir> <old prefix>
+rewrite() {
   python3 - "$1" "$2" <<'PY'
 import pathlib, sys
 user, old = pathlib.Path(sys.argv[1]), sys.argv[2]
