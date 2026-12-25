@@ -853,9 +853,13 @@ export default {
           .replace("{owner}/{repo}", REPO)
           .replace(":owner/:repo", REPO)
           .split("?")[0];
-        const byRef = (ref) =>
-          all.find((p) => p.head === ref || p.oid.startsWith(ref)) ??
-          fail(`gh: No commit found for SHA: ${ref} (HTTP 422)`);
+        const byRef = (name) => {
+          const ref = decodeURIComponent(name).replace(/^(refs\/)?heads\//, "");
+          return (
+            all.find((p) => p.head === ref || p.oid.startsWith(ref)) ??
+            fail(`gh: No commit found for SHA: ${ref} (HTTP 422)`)
+          );
+        };
         const contexts = ["check", "convex api contract"];
         const statusChecks = {
           strict: false,
@@ -863,7 +867,10 @@ export default {
           checks: contexts.map((context) => ({ context, app_id: 15368 })),
         };
         if (path === "graphql") {
-          const query = args.join(" ");
+          const input = args.indexOf("--input") + 1;
+          const query = input
+            ? fs.readFileSync(args[input] === "-" ? 0 : args[input], "utf8")
+            : args.join(" ");
           const pr =
             state.prs[query.match(/(?:\b|PR_kwDOTtnQD87)(129[678])\b/)?.[1]];
           if (!pr && /enablePullRequestAutoMerge|\bpullRequest\b/.test(query))

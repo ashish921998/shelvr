@@ -78,16 +78,19 @@ function commands(text) {
     const start = words.findIndex((word) => !PREFIX.test(word));
     const prefix = start < 0 ? words : words.slice(0, start);
     const first = words[start] ?? "";
-    const skippable = MAYBE.test(after);
+    const skippable = MAYBE.test(after) && after;
     const step = {
       chained: after === "&&",
-      skippable,
+      skippable: skippable && !prefix.includes("{"),
       closes: [
         after === ")" && ")",
         prefix.includes("else") || first === "elif" ? "fi" : first,
       ],
       opens: [
-        after === "(" && { end: ")", maybe: MAYBE.test(found[i - 1].after) },
+        after === "(" && {
+          end: ")",
+          maybe: MAYBE.test(found[i - 1].after) && found[i - 1].after,
+        },
         ...prefix.map((word) => ENDS[word] && { end: ENDS[word], maybe: true }),
         prefix.includes("{") && { end: "}", maybe: skippable },
         first === "case" && { end: "esac", maybe: true },
@@ -166,11 +169,17 @@ for (const { act, device, unknown, ...flow } of wanted) {
     possible = either(...possible, ...skipped);
     skipped = [];
   }
-  for (const end of flow.closes ?? [])
-    if (end && blocks.at(-1)?.end === end)
-      possible = either(...possible, ...blocks.pop().without);
-  for (const { end, maybe } of flow.opens ?? [])
-    blocks.push({ end, without: maybe ? possible : [] });
+  for (const end of flow.closes ?? []) {
+    if (!end || blocks.at(-1)?.end !== end) continue;
+    const { maybe, before, outside } = blocks.pop();
+    skipped.push(...outside);
+    if (maybe === "&&") skipped.push(...before);
+    else if (maybe) possible = either(...possible, ...before);
+  }
+  for (const { end, maybe } of flow.opens ?? []) {
+    blocks.push({ end, maybe, before: possible, outside: skipped });
+    skipped = [];
+  }
   if (act !== "shutdown" && !starts.test(act)) continue;
   if (flow.skippable) skipped.push(...possible);
   const same = ({ name, id }) =>
