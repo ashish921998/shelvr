@@ -4,6 +4,7 @@ import SwiftUI
 
 @main
 struct ShelvrApp: App {
+  private let prepared: Void = DebugLaunch.prepare()
   @UIApplicationDelegateAdaptor(PushDevice.self) private var pushDevice
   @State private var backend = AppEnvironment.sharedBackend
   @State private var copy = Copy()
