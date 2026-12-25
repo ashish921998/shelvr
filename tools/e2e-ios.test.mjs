@@ -126,3 +126,11 @@ test("an empty lock file is treated as left by a dead run", () => {
   takeLock(lock, () => true);
   assert.equal(readFileSync(lock, "utf8"), String(process.pid));
 });
+
+test("a backend left running by a killed run blocks the next run", () => {
+  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+  writeFileSync(lock, "4242 4343");
+  const alive = (pid) => pid === -4343;
+  assert.throws(() => takeLock(lock, alive), /kill -TERM -4343/);
+  assert.equal(readFileSync(lock, "utf8"), "4242 4343");
+});

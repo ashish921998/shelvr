@@ -18,6 +18,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const IOS = join(ROOT, "apps/ios");
 const WORK = join(IOS, "build/e2e");
 const PROJECT = join(WORK, "backend");
+const LOCK = join(WORK, "run.lock");
 const SCHEME = "ShelvrE2E";
 const TEST_TARGET = "ShelvrUITests";
 const READY = "Convex functions ready";
@@ -101,10 +102,15 @@ export function takeLock(path, isAlive = alive) {
     writeFileSync(path, String(process.pid), { flag: "wx" });
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
-    const holder = Number(readFileSync(path, "utf8"));
+    const [holder, backend] = readFileSync(path, "utf8").split(" ").map(Number);
     if (holder > 0 && isAlive(holder)) {
       throw new Error(
         `Another e2e run (pid ${holder}) is using this checkout; wait for it or stop it. If no run is active, delete ${path}.`,
+      );
+    }
+    if (backend > 0 && isAlive(-backend)) {
+      throw new Error(
+        `A local backend left by an earlier run is still running; stop it with \`kill -TERM -${backend}\`, then run again.`,
       );
     }
     rmSync(path, { force: true });
@@ -113,7 +119,7 @@ export function takeLock(path, isAlive = alive) {
   process.once("exit", () => {
     if (
       existsSync(path) &&
-      readFileSync(path, "utf8") === String(process.pid)
+      readFileSync(path, "utf8").split(" ")[0] === String(process.pid)
     ) {
       rmSync(path, { force: true });
     }
@@ -232,6 +238,7 @@ async function tailBackend(flags) {
   );
   const chunks = [];
   running.add(log.pid);
+  writeFileSync(LOCK, `${process.pid} ${log.pid}`);
   for (const stream of [log.stdout, log.stderr]) {
     stream.on("data", (chunk) => chunks.push(chunk));
   }
@@ -325,14 +332,14 @@ function runTests(udid, url, selectors) {
 
 async function main(argv) {
   mkdirSync(WORK, { recursive: true });
-  takeLock(join(WORK, "run.lock"));
+  takeLock(LOCK);
   const localEnv = existsSync(join(IOS, ".env.local"))
     ? readFileSync(join(IOS, ".env.local"), "utf8")
     : "";
   const udid = pickDevice(process.env, localEnv);
   prepareDevice(udid);
   const started = Date.now();
-  for (const signal of ["SIGINT", "SIGTERM"]) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.once(signal, () => {
       for (const pid of running) {
         try {
