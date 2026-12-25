@@ -85,6 +85,16 @@ async function seedOwnedData(t: TestCtx, userId: string) {
   });
 }
 
+async function deleteAndDrain(backend: Backend, t: TestCtx) {
+  vi.useFakeTimers();
+  try {
+    await t.mutation(api.users.deleteCurrentUserAccount, {});
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe("deleteCurrentUserAccount", () => {
   it("rejects unauthenticated callers", async () => {
     const t = newConvexTest();
@@ -146,13 +156,7 @@ describe("deleteCurrentUserAccount", () => {
       });
     });
 
-    vi.useFakeTimers();
-    try {
-      await t.mutation(api.users.deleteCurrentUserAccount, {});
-      await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
+    await deleteAndDrain(backend, t);
 
     await t.run(async (ctx) => {
       expect(
@@ -295,7 +299,7 @@ describe("deleteCurrentUserAccount", () => {
     await seedOwnedData(ta, userA);
     const bSeeded = await seedOwnedData(tb, userB);
 
-    await ta.mutation(api.users.deleteCurrentUserAccount, {});
+    await deleteAndDrain(backend, ta);
 
     await tb.run(async (ctx) => {
       const items = await ctx.db
