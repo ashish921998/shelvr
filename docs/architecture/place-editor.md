@@ -52,7 +52,7 @@ needs no import of open data.
   merged, hidden or closed. An unknown status is allowed. A venue from Apple needs its name and point entered again from another source. A second venue with the
   same name at the same spot as an approved one is refused. A city holds at most 300 approvals.
 - **The reader checks again** each time. A venue that is hidden, merged or closed, or that moved to another city, leaves plans at once. One that is shown again
-  or reopened returns. One that moved city needs a new approval.
+  or reopened returns. One that moved city needs a new approval there. Moved back, it is approved again, because the approval was given for that city.
 - An approval or a Pick protects an imported venue when its import is rolled back, as other editorial choices do.
 - An official website is `placeDetails.website` with a locked `contact` source from `editor`. The page asks the editor to confirm that the
   venue runs the site.

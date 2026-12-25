@@ -213,14 +213,18 @@ export async function summaryOf(
   };
 }
 
+const MAX_SHOWN_TWINS = 20;
+
 export const twinsOf = (ctx: QueryCtx, twins: readonly Twin[]) =>
   Promise.all(
-    twins.map(async ({ place, km, sameName, sameSpot }) => ({
-      ...(await summaryOf(ctx, place)),
-      meters: Math.round(km * 1000),
-      sameName,
-      sameSpot,
-    })),
+    twins
+      .slice(0, MAX_SHOWN_TWINS)
+      .map(async ({ place, km, sameName, sameSpot }) => ({
+        ...(await summaryOf(ctx, place)),
+        meters: Math.round(km * 1000),
+        sameName,
+        sameSpot,
+      })),
   );
 
 const sourcesOf = async (ctx: QueryCtx, placeId: Id<"places">) =>

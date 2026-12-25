@@ -207,7 +207,13 @@ test("the page loads without the token and holds no secret", async () => {
 const runTool = (script, args, env) =>
   spawnSync(process.execPath, [script, ...args], {
     encoding: "utf8",
-    env: { PATH: "", ...env },
+    env: {
+      PATH: "",
+      CONVEX_DEPLOY_KEY: "",
+      CONVEX_DEPLOYMENT_TOKEN: "",
+      CONVEX_SELF_HOSTED_URL: "",
+      ...env,
+    },
   });
 
 test("editing is off by default, and production needs every flag", () => {
@@ -252,8 +258,24 @@ test("hours are read as they are written", () => {
     { opens: 1080, closes: 1440 },
   ]);
   assert.deepEqual(parseDay("Closed", "Monday"), []);
-  for (const line of ["", "9-5", "25:00-26:00", "09:00", "09:00-09:00", "x"])
+  for (const line of [
+    "",
+    "9-5",
+    "25:00-26:00",
+    "09:00",
+    "09:00-09:00",
+    "09:00-33:01",
+    "x",
+  ])
     assert.throws(() => parseDay(line, "Monday"), InputError, line);
+});
+
+test("a full day that starts after midnight survives being saved", () => {
+  const hours = {
+    weekly: [{ day: 1, ranges: [{ opens: 60, closes: 1500 }] }],
+  };
+  assert.equal(formatHours(hours)[0], "01:00-25:00");
+  assert.deepEqual(parseHours(formatHours(hours)), hours);
 });
 
 test("hours survive being shown and saved again", () => {

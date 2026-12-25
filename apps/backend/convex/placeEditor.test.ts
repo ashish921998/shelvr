@@ -309,6 +309,28 @@ describe("a venue added by hand", () => {
     expect(twins).toMatchObject([{ placeId: kept, sameSpot: true }]);
   });
 
+  it("gives the survivor's own distance after a merge", async () => {
+    const t = newConvexTest();
+    const cityId = await seedLisbon(t);
+    const draft = draftIn(cityId);
+    const kept = await catalogVenue(t, "Kept", cityId, {
+      lat: draft.lat + 0.02,
+      lng: draft.lng,
+      kind: "activities",
+    });
+    await catalogVenue(t, draft.name, cityId, {
+      lat: draft.lat,
+      lng: draft.lng,
+      kind: "activities",
+      status: "hidden",
+      mergedInto: kept,
+    });
+    const { twins } = await t.query(editor.previewVenue, { draft });
+    expect(twins).toHaveLength(1);
+    expect(twins[0].meters).toBeGreaterThan(2000);
+    expect(twins[0].sameSpot).toBe(true);
+  });
+
   it("lists a branch and a similar name nearby without refusing", async () => {
     const t = newConvexTest();
     const cityId = await seedLisbon(t);
@@ -418,7 +440,9 @@ describe("facts", () => {
 
   it("moves a venue to a distant city only together with its point", async () => {
     const t = newConvexTest();
-    const placeId = await catalogVenue(t, "Cafe", await seedLisbon(t));
+    const placeId = await catalogVenue(t, "Cafe", await seedLisbon(t), {
+      region: "Lisboa",
+    });
     const porto = await t.mutation(internal.cityIdentity.seedCity, {
       name: "Porto",
       countryCode: "PT",
@@ -444,6 +468,7 @@ describe("facts", () => {
       kind: "saved",
       venue: { ...point, cityId: porto.cityId, cityName: "Porto" },
     });
+    expect((await venues(t))[0].region).toBeUndefined();
   });
 
   it("records an official website only after it was checked", async () => {
@@ -692,6 +717,21 @@ describe("approval", () => {
     expect(
       await plan(t, placeId, { words: { ...WORDS, groups: [] }, pick: true }),
     ).toEqual(refusal("no_groups"));
+  });
+
+  it("sees an approved twin behind many closer ones", async () => {
+    const t = newConvexTest();
+    const cityId = await seedLisbon(t);
+    const placeId = await catalogVenue(t, "Cafe", cityId, LISBON);
+    const far = await catalogVenue(t, "Cafe", cityId, {
+      ...LISBON,
+      lat: LISBON.lat + 0.0003,
+    });
+    await approve(t, far);
+    for (let i = 0; i < 25; i++) await catalogVenue(t, "Cafe", cityId, LISBON);
+    expect(await plan(t, placeId, { words: WORDS, approved: true })).toEqual(
+      refusal("approved_twin"),
+    );
   });
 
   it("is refused when too many venues share the name to compare", async () => {

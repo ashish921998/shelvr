@@ -203,7 +203,11 @@ async function readAddress(
     cityId: city._id,
     countryCode: city.countryCode,
     timezone: city.timezone,
-    ...(city.region === undefined ? {} : { region: city.region }),
+    ...(city.region !== undefined
+      ? { region: city.region }
+      : place !== null && place.cityId !== city._id
+        ? { region: null }
+        : {}),
   };
   if (place === null || !(await namesCity(ctx, place.city, city)))
     values.city = city.name;

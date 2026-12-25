@@ -999,39 +999,47 @@ function showRows(rows, text) {
 }
 
 const VIEWS = {
-  async list() {
-    const { venues, complete } = await call("listed", {
-      cityId: state.city.cityId,
-    });
+  async list(city) {
+    const { venues, complete } = await call("listed", { cityId: city.cityId });
     const ready = venues.filter(
       ({ approved, problems }) => approved && problems.length === 0,
     ).length;
-    showRows(
+    return [
       venues,
-      `${venues.length}${complete ? "" : "+"} in ${state.city.name}, ${ready} approved.`,
-    );
+      `${venues.length}${complete ? "" : "+"} in ${city.name}, ${ready} approved.`,
+    ];
   },
-  async pool() {
-    const rows = await call("candidates", { cityId: state.city.cityId });
-    showRows(
+  async pool(city) {
+    const rows = await call("candidates", { cityId: city.cityId });
+    return [
       rows,
-      `Plans in ${state.city.name} can use ${rows.length} of at most 300.`,
-    );
+      `Plans in ${city.name} can use ${rows.length} of at most 300.`,
+    ];
   },
 };
 
+let latestList = 0;
+
+async function loadList(shown, waiting, load) {
+  const request = ++latestList;
+  say($("list-status"), waiting);
+  try {
+    const [rows, text] = await load();
+    if (request !== latestList) return;
+    state.shown = shown;
+    showRows(rows, text);
+  } catch (error) {
+    if (request === latestList) say($("list-status"), error.message, "bad");
+  }
+}
+
 async function showView(view) {
-  if (state.city === null) {
+  const { city } = state;
+  if (city === null) {
     say($("list-status"), "Set the city first.", "bad");
     return;
   }
-  say($("list-status"), "Loading…");
-  try {
-    await VIEWS[view]();
-    state.shown = view;
-  } catch (error) {
-    say($("list-status"), error.message, "bad");
-  }
+  await loadList(view, "Loading…", () => VIEWS[view](city));
 }
 
 const refreshList = async () => {
@@ -1041,20 +1049,17 @@ const refreshList = async () => {
 async function search(event) {
   event.preventDefault();
   const text = $("search-text").value;
-  say($("list-status"), "Searching…");
-  try {
+  const { city } = state;
+  await loadList(null, "Searching…", async () => {
     const rows = await call("search", {
       text,
-      ...(state.city === null ? {} : { cityId: state.city.cityId }),
+      ...(city === null ? {} : { cityId: city.cityId }),
     });
-    state.shown = null;
-    showRows(
+    return [
       rows,
       rows.length === 0 ? "No venue has this name." : `${rows.length} found.`,
-    );
-  } catch (error) {
-    say($("list-status"), error.message, "bad");
-  }
+    ];
+  });
 }
 
 function chooseCity(city) {

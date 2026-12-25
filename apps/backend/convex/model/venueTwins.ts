@@ -12,7 +12,6 @@ type Place = Doc<"places">;
 
 const MAX_NAMESAKES = 100;
 const MAX_SIMILAR = 50;
-const MAX_TWINS = 20;
 
 export type Spot = Pick<Place, "name" | "lat" | "lng" | "kind" | "cityId">;
 
@@ -89,23 +88,20 @@ export async function venueTwins(
     const known = found.get(place._id);
     const twin = {
       place,
-      km: Math.min(km, known?.km ?? Infinity),
+      km: distanceKm(place, spot),
       sameName: sameName || known?.sameName === true,
+      sameSpot:
+        (sameName && sameSpot(spot, place, km)) || known?.sameSpot === true,
     };
-    found.set(place._id, {
-      ...twin,
-      sameSpot: twin.sameName && sameSpot(spot, place, twin.km),
-    });
+    found.set(place._id, twin);
   }
   return {
-    twins: [...found.values()]
-      .sort(
-        (a, b) =>
-          Number(b.sameSpot) - Number(a.sameSpot) ||
-          a.km - b.km ||
-          (a.place._id < b.place._id ? -1 : 1),
-      )
-      .slice(0, MAX_TWINS),
+    twins: [...found.values()].sort(
+      (a, b) =>
+        Number(b.sameSpot) - Number(a.sameSpot) ||
+        a.km - b.km ||
+        (a.place._id < b.place._id ? -1 : 1),
+    ),
     complete: near.length < MAX_NAMESAKES,
   };
 }

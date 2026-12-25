@@ -63,15 +63,19 @@ const fail = (message) => {
 };
 
 const clock = (minutes) => {
-  const inDay = minutes === DAY_MINUTES ? minutes : minutes % DAY_MINUTES;
   const pad = (part) => String(part).padStart(2, "0");
-  return `${pad(Math.floor(inDay / 60))}:${pad(inDay % 60)}`;
+  return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`;
 };
 
-function minutesOf(text, day) {
+const closing = ({ opens, closes }) =>
+  closes > DAY_MINUTES && closes - opens < DAY_MINUTES
+    ? closes - DAY_MINUTES
+    : closes;
+
+function minutesOf(text, day, latest = DAY_MINUTES) {
   const [, hours, minutes] = /^(\d{1,2}):([0-5]\d)$/.exec(text) ?? [];
   const total = Number(hours) * 60 + Number(minutes);
-  return total <= DAY_MINUTES
+  return total <= latest
     ? total
     : fail(`${day}: write times such as 09:00-17:30.`);
 }
@@ -84,7 +88,7 @@ export function parseDay(line, day) {
     const parts = range.trim().split(/\s*[-–]\s*/);
     if (parts.length !== 2) fail(`${day}: write times such as 09:00-17:30.`);
     const opens = minutesOf(parts[0], day);
-    const closes = minutesOf(parts[1], day);
+    const closes = minutesOf(parts[1], day, opens + DAY_MINUTES);
     if (opens === closes) fail(`${day}: a time opens and closes at once.`);
     return { opens, closes: closes > opens ? closes : closes + DAY_MINUTES };
   });
@@ -94,7 +98,10 @@ const formatDay = (ranges) =>
   ranges === undefined || ranges.length === 0
     ? "closed"
     : ranges
-        .map(({ opens, closes }) => `${clock(opens)}-${clock(closes)}`)
+        .map(
+          ({ opens, closes }) =>
+            `${clock(opens)}-${clock(closing({ opens, closes }))}`,
+        )
         .join(", ");
 
 export const parseHours = (lines, exceptions) => ({

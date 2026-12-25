@@ -35,6 +35,7 @@ export async function verifyPlaceEditor({ call, rows, log }) {
     names: [{ name: "Lisboa", locale: "pt" }],
   };
   const { cityId } = await call("cityIdentity:seedCity", lisbon);
+  const servers = [];
   const start = async (edit) => {
     const server = createEditor({
       call,
@@ -43,7 +44,9 @@ export async function verifyPlaceEditor({ call, rows, log }) {
       token: TOKEN,
       edit,
     });
-    return { server, origin: await listen(server, 0) };
+    const origin = await listen(server, 0);
+    servers.push(server);
+    return { origin };
   };
   const post = (origin, name, body, headers = {}) =>
     fetch(`${origin}/api/${name}`, {
@@ -56,8 +59,7 @@ export async function verifyPlaceEditor({ call, rows, log }) {
       },
       body: JSON.stringify(body),
     });
-  const reader = await start(false);
-  const editor = await start(true);
+  let editor;
   const ask = async (name, body) => {
     const response = await post(editor.origin, name, body);
     assert.equal(response.status, 200, `${name} failed`);
@@ -96,6 +98,8 @@ export async function verifyPlaceEditor({ call, rows, log }) {
       facts: change,
     });
   try {
+    const reader = await start(false);
+    editor = await start(true);
     const { origin } = editor;
     for (const [status, response] of [
       [403, post(origin, "listed", { cityId }, { "X-Place-Editor": "wrong" })],
@@ -194,7 +198,7 @@ export async function verifyPlaceEditor({ call, rows, log }) {
     }
     log("11. The catalog audits are clean");
   } finally {
-    for (const { server } of [reader, editor]) {
+    for (const server of servers) {
       server.closeAllConnections();
       server.close();
     }
