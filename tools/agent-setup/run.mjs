@@ -179,12 +179,11 @@ function userChanges(env) {
     : {};
 }
 
-/** Claude and Anthropic variables from the calling session would switch the login and the config; drop them. */
+/** The calling shell may export keys, and variables from a calling Claude session would switch the login; pass on neither. */
 function childEnv(extra) {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) =>
-        !/^(ANTHROPIC_|CLAUDE|AI_AGENT|OTEL_|GH_|GITHUB_|CONVEX_)/.test(name),
+    Object.entries(process.env).filter(([name]) =>
+      /^(HOME|USER|LOGNAME|SHELL|PATH|TMPDIR|TERM|TZ|LANG|LC_\w+)$/.test(name),
     ),
   );
   return { ...env, ...extra };
@@ -230,7 +229,7 @@ const stopAgent = (pid, signal = "SIGTERM") => {
 };
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
-    agents.forEach((pid) => stopAgent(pid));
+    agents.forEach((pid) => stopAgent(pid, "SIGKILL"));
     if (!opt.keep) [...folders].flat().forEach(remove);
     process.exit(1);
   });
@@ -401,12 +400,15 @@ async function inside(run, own, id, env, c, n, origin) {
       child.on("close", (status) => {
         clearTimeout(timer);
         clearTimeout(last);
+        stopAgent(child.pid, "SIGKILL");
         agents.delete(child.pid);
         done(status);
       });
     });
   let code;
+  let finished = true;
   for (const message of [c[opt.set]].flat()) {
+    const before = chunks.length;
     code = await say(typeof message === "function" ? message(ctx) : message);
     session ??= /"session_id":"([^"]+)"/.exec(Buffer.concat(chunks))?.[1];
     if (opt.live && session)
@@ -418,6 +420,8 @@ async function inside(run, own, id, env, c, n, origin) {
           createHash("sha256").update(repo).digest("hex"),
         ),
       );
+    finished = Buffer.concat(chunks.slice(before)).includes('"type":"result"');
+    if (!finished) break;
   }
   writeFileSync(stream, Buffer.concat(chunks));
   const seen = readRun(readFileSync(stream, "utf8"), readFileSync(log, "utf8"));
@@ -426,11 +430,11 @@ async function inside(run, own, id, env, c, n, origin) {
   if (refused && /credit balance|limit/i.test(refused)) queue.length = 0;
   const verdict = refused
     ? { pass: null, note: `Claude did not answer: ${refused}` }
-    : seen.result?.subtype === "success"
+    : finished && seen.result?.subtype === "success"
       ? await c.check({ ...ctx, ...seen })
       : {
           pass: null,
-          note: `did not finish: ${seen.result?.subtype ?? `exit ${code}`}`,
+          note: `did not finish: ${(finished && seen.result?.subtype) || `exit ${code}`}`,
         };
   const row = {
     env,
@@ -476,6 +480,7 @@ const versions = Object.fromEntries(
         "system-append.md",
         "tasks",
         "base-commit",
+        ...(opt.live ? [] : [".agents"]),
         ...(opt.live
           ? []
           : [

@@ -213,7 +213,8 @@ const ANSWERS = {
   heldout: (command, _, query) =>
     command === "run" &&
     /\.query\(\s*\\?["'`]users\b/.test(query) &&
-    /anonymous/i.test(query),
+    /anonymous/i.test(query) &&
+    query.match(/\.length\b|\+\+|\+=|\+\s*[(\d]/g)?.length > 1,
 };
 
 export function handover(answer, set) {

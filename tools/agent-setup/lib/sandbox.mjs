@@ -11,6 +11,8 @@ export const trialSandbox = `(version 1)(allow default)
   (regex #"^${inHome}/[^.]")
   (regex #"^${inHome}/\\.(agents|codex|grok|factory|ssh|aws|config/gh|zsh|bash|profile|gitconfig)")
   (regex #"^${inHome}/\\.claude/(skills|hooks|mods|plugins|scheduled-tasks|settings|CLAUDE|pstack-models)"))
+(deny file-read-data file-write*
+  (regex #"^${inHome}/\\.(ssh|aws|gnupg|netrc|convex|config/gh)(/|$)"))
 (allow file-write* (subpath "${home}/Library"))`;
 
 export function runPushedCode(run, args, { env, ...options } = {}) {
@@ -28,6 +30,7 @@ export function runPushedCode(run, args, { env, ...options } = {}) {
     {
       encoding: "utf8",
       timeout: 60_000,
+      killSignal: "SIGKILL",
       cwd: folder,
       ...options,
       env: {

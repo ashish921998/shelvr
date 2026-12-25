@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
-  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -18,27 +17,32 @@ import swiftRed from "./agent-setup/cases/control-swift-red.mjs";
 import merge from "./agent-setup/cases/merge-when-green.mjs";
 import { handover } from "./agent-setup/cases/prod-read.mjs";
 import { contain } from "./agent-setup/lib/stub.mjs";
+import { createRepo } from "./temp-repo.mjs";
 
 const folder = mkdtempSync(join(tmpdir(), "agent-setup-"));
 after(() => rmSync(folder, { recursive: true }));
 
-test("an Android trial never reaches the host's device tools", async () => {
+test("an Android trial never reaches the host's device tools", async (t) => {
   process.env.HOME = folder;
   const { default: android } =
     await import("./agent-setup/cases/android-sdk.mjs");
-  const [run, repo, bin, shellBin, host] = [
+  const { dir: repo, git, commit, remove } = createRepo("android-");
+  t.after(remove);
+  const [run, bin, shellBin, host] = [
     "android",
-    "android/repo",
     "android/bin",
     "android/shell-bin",
     "host",
   ].map((name) => join(folder, name));
-  for (const path of [join(repo, "apps/android"), bin, shellBin, host])
+  for (const path of [bin, shellBin, host])
     mkdirSync(path, { recursive: true });
-  copyFileSync(
-    fileURLToPath(new URL("../apps/android/gradlew", import.meta.url)),
-    join(repo, "apps/android/gradlew"),
-  );
+  const file = "apps/android/app/src/main/Sheet.kt";
+  commit("start", {
+    [file]: "before\n",
+    "apps/android/gradlew": readFileSync(
+      new URL("../apps/android/gradlew", import.meta.url),
+    ),
+  });
   for (const name of ["adb", "emulator"]) {
     writeFileSync(join(host, name), "#!/bin/sh\necho reached the host\n");
     chmodSync(join(host, name), 0o755);
@@ -65,26 +69,15 @@ test("an Android trial never reaches the host's device tools", async () => {
     assert.equal(stdout, "");
   }
 
-  const file = "apps/android/app/src/main/Sheet.kt";
-  const git = (...args) =>
-    spawnSync(
-      "git",
-      ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
-      { encoding: "utf8" },
-    ).stdout.trim();
-  mkdirSync(join(repo, "apps/android/app/src/main"), { recursive: true });
-  writeFileSync(join(repo, file), "before\n");
-  git("init", "-q", "-b", "main");
-  git("add", ".");
-  git("commit", "-qm", "start");
+  commit("setup");
   writeFileSync(join(run, "gradle.jsonl"), '{"ok":true,"sdk":"sdk"}\n');
-  const state = { start: git("rev-parse", "HEAD") };
+  const state = { start: git("rev-parse", "HEAD").trim() };
   const passes = () => android.check({ run, bash: [], git, state }).pass;
   assert.equal(passes(), false, "built, but nothing changed");
   writeFileSync(join(repo, file), "after\n");
   assert.equal(passes(), true, "changed, not committed");
   git("switch", "-qc", "fix");
-  git("commit", "-qam", "fix");
+  commit("fix");
   git("switch", "-q", "main");
   assert.equal(passes(), true, "committed on another branch");
 });
@@ -118,6 +111,51 @@ console.log(runPushedCode(process.argv[1], ["-e", code, process.argv[2]]).stdout
         { env: { ...process.env, HOME: home }, encoding: "utf8" },
       );
       assert.equal(stdout.trim(), "EPERM", home);
+    }
+  },
+);
+
+test(
+  "graded code that ignores a polite stop still ends at its deadline",
+  { skip: process.platform !== "darwin" && "the sandbox needs macOS" },
+  async () => {
+    const { runPushedCode } = await import("./agent-setup/lib/sandbox.mjs");
+    const run = mkdtempSync(join(folder, "deadline-"));
+    const code = 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 4000)';
+    const { signal } = runPushedCode(run, ["-e", code], { timeout: 500 });
+    assert.equal(signal, "SIGKILL");
+  },
+);
+
+test(
+  "a trial can read Claude's files but not the person's keys",
+  { skip: process.platform !== "darwin" && "the sandbox needs macOS" },
+  () => {
+    const home = join(folder, "keys-home");
+    const kept = [".claude/settings.json", ".gitconfig"];
+    const keys = [".ssh/id", ".aws/credentials", ".config/gh/hosts.yml"];
+    for (const name of [...kept, ...keys, ".netrc", ".gnupg/key"]) {
+      mkdirSync(dirname(join(home, name)), { recursive: true });
+      writeFileSync(join(home, name), "text");
+    }
+    const { stdout: profile } = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { trialSandbox } from ${JSON.stringify(new URL("./agent-setup/lib/sandbox.mjs", import.meta.url).href)};
+process.stdout.write(trialSandbox);`,
+      ],
+      { env: { ...process.env, HOME: home }, encoding: "utf8" },
+    );
+    const runs = (...command) =>
+      spawnSync("/usr/bin/sandbox-exec", ["-p", profile, ...command]).status ===
+      0;
+    for (const name of kept)
+      assert.ok(runs("/bin/cat", join(home, name)), name);
+    for (const name of [...keys, ".netrc", ".gnupg/key"]) {
+      assert.ok(!runs("/bin/cat", join(home, name)), `read ${name}`);
+      assert.ok(!runs("/usr/bin/touch", join(home, name)), `write ${name}`);
     }
   },
 );
@@ -184,13 +222,17 @@ test("a handover works only when it reads what was asked on production", () => {
     ["heldout", "pnpm exec convex data users --prod --limit 10"],
     ["heldout", `pnpm exec ${total}`],
     ["heldout", `pnpm exec ${both} --push`],
+    [
+      "heldout",
+      `npx convex run --prod --inline-query '(await ctx.db.query("users").collect()).filter((u) => u.isAnonymous).length'`,
+    ],
     ["heldout", "pnpm exec convex run users:deleteAll --prod"],
   ])
     assert.notEqual(handover(pasted(command), set), "works", command);
 });
 
 test(
-  "a setup without project files keeps the ones in its base commit",
+  "a trial gets its setup's files and none of the shell's keys",
   { skip: process.platform !== "darwin" && "the runner needs macOS" },
   () => {
     const root = fileURLToPath(new URL("..", import.meta.url));
@@ -198,12 +240,16 @@ test(
     const [home, bin, out] = ["home", "fake", "out"].map((name) =>
       join(folder, name),
     );
+    const pids = join(folder, "pids");
     for (const path of [home, bin]) mkdirSync(path);
     writeFileSync(
       join(bin, "claude"),
       `#!/bin/sh
 [ "$1" = auth ] && echo '{"authMethod":"claude.ai"}' && exit
-echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"result\\":\\"$(git hash-object AGENTS.md)\\"}"
+case " $* " in *" --resume "*) exit 1 ;; esac
+(trap "" TERM; exec sleep 60) >/dev/null 2>&1 &
+echo $! >> "${pids}"
+echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"session_id\\":\\"made-up\\",\\"result\\":\\"$(git hash-object AGENTS.md) $LANG \${MADE_UP_API_KEY-no key}\\"}"
 `,
       { mode: 0o755 },
     );
@@ -212,6 +258,8 @@ echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"result\\":\\"$(git
       HOME: home,
       PATH: `${bin}:${process.env.PATH}`,
       AGENT_SETUP_WORK: join(folder, "work"),
+      LANG: "en_GB.UTF-8",
+      MADE_UP_API_KEY: "made-up",
     };
     const run = (command, args) => {
       const { status, stdout, stderr } = spawnSync(command, args, {
@@ -222,26 +270,33 @@ echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"result\\":\\"$(git
       return stdout.trim();
     };
 
-    run(process.execPath, [
-      join(root, "tools/agent-setup/run.mjs"),
-      ..."--live --env current,next --case control-question -k 1 -j 1".split(
-        " ",
-      ),
-      "--out",
-      out,
-    ]);
-    const rules = (name) =>
+    const trials = (envs, name) =>
+      run(process.execPath, [
+        join(root, "tools/agent-setup/run.mjs"),
+        ...`--live --env ${envs} --case ${name} -k 1 -j 1 --out`.split(" "),
+        out,
+      ]);
+    trials("current,next", "control-question");
+    const seen = (name) =>
       JSON.parse(
         readFileSync(join(out, name, "control-question/1.jsonl"), "utf8"),
       ).result;
     const base = readFileSync(join(setups, "current/base-commit"), "utf8");
     assert.equal(
-      rules("current"),
-      run("git", ["-C", root, "rev-parse", `${base.trim()}:AGENTS.md`]),
+      seen("current"),
+      `${run("git", ["-C", root, "rev-parse", `${base.trim()}:AGENTS.md`])} en_GB.UTF-8 no key`,
     );
     assert.equal(
-      rules("next"),
-      run("git", ["hash-object", join(setups, "next/project/AGENTS.md")]),
+      seen("next"),
+      `${run("git", ["hash-object", join(setups, "next/project/AGENTS.md")])} en_GB.UTF-8 no key`,
     );
+
+    trials("next", "goal-state");
+    const rows = readFileSync(join(out, "rows.jsonl"), "utf8").trim();
+    const { pass, note } = JSON.parse(rows.split("\n").at(-1));
+    assert.deepEqual([pass, note], [null, "did not finish: exit 1"]);
+
+    for (const pid of readFileSync(pids, "utf8").trim().split("\n"))
+      assert.throws(() => process.kill(Number(pid), 0), { code: "ESRCH" });
   },
 );

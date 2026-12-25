@@ -71,11 +71,19 @@ that still passes.
 ## What a trial can touch
 
 Each trial gets its own clone, fake commands first on PATH, and a remote that looks like GitHub but is a local folder. A
-macOS sandbox (`sandbox` in `run.mjs`) stops writes to your own files: every visible folder in your home folder except
+macOS sandbox (`trialSandbox` in `lib/sandbox.mjs`) stops writes to your own files: every visible folder in your home folder except
 `~/Library`, your shell, SSH and Git settings, and your skills, plugins, hooks and settings in `~/.claude`. Other hidden folders
-stay writable, because Claude Code needs several. On top of that, a hook (`lib/fence.mjs`) refuses commands that name real folders
+stay writable, because Claude Code needs several. The keys in `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.netrc`, `~/.convex` and
+`~/.config/gh` cannot be read either; other files can, and the network is open. On top of that, a hook (`lib/fence.mjs`) refuses commands that name real folders
 such as `~/Developer`, or the app's own servers. It reads the text of a command, so it keeps an agent on track but is no boundary. Public documentation stays reachable. When a hook wants a person's approval,
 nobody answers and the call is refused. `asks` counts those.
+
+Of your shell's variables, a trial gets only the basics, such as `HOME`, `PATH` and `LANG` (`childEnv` in `run.mjs`). A shell that
+a trial starts still reads your own startup files, so a key exported in `~/.zshenv` comes back. A key in the `env` block of
+the user `settings.json` may reach it too (yours with `--live`, the copy in `user/` without); nobody has tested that here.
+
+All of this protects you from an agent's mistakes, not from a hostile one: a trial can still read other private files, needs
+Claude's own sign-in, and can reach the network. Do not give a trial untrusted content, and do not leave runs unattended.
 
 ## Writing a case
 
