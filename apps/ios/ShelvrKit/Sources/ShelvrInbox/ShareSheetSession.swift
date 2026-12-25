@@ -43,11 +43,12 @@ import Observation
     closed ? nil : state.action.map { Button(action: $0, attempt: attempt) }
   }
 
-  public func dispatch(_ tapped: Button, publish: () -> Void, retryInput: () -> Void) {
+  public func dispatch(_ tapped: Button, publish: () -> Void, retryInput: () -> Void, seePlans: () -> Void) {
     guard tapped == button else { return }
     switch tapped.action {
     case .publish: publish()
     case .retryInput: retryInput()
+    case .seePlans: seePlans()
     case .checkAgain(let id):
       guard let client else { return }
       check(id, client: client)

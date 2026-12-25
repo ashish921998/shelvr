@@ -6,6 +6,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct SharedInboxReceiver: ViewModifier {
+  @Binding var plansRequested: Bool
   let reveal: (AppLink) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.scenePhase) private var phase
@@ -33,6 +34,12 @@ struct SharedInboxReceiver: ViewModifier {
         billing = nil
         syncOwner()
       }
+      .onChange(of: plansRequested) {
+        guard plansRequested else { return }
+        if billing != nil { plansRequested = false }
+        else if failure?.requiresPro == true { failure = nil; showPlans() }
+        else { InboxSignal.shared.wake() }
+      }
       .task(id: phase == .active ? backend.userID : nil) {
         guard phase == .active, let owner = backend.userID else { return }
         do { try await backend.prepareShare(owner: owner) }
@@ -49,7 +56,7 @@ struct SharedInboxReceiver: ViewModifier {
       }
       .alert(copy("share.singleFailure"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
         if failure?.requiresPro == true {
-          Button(copy("freePlan.seePlans")) { PaywallFunnel.shared.block("share"); billing = .paywall }
+          Button(copy("freePlan.seePlans")) { showPlans() }
         } else if let failure, failure.canRecoverNote, let share = failure.share {
           Button(copy("share.copyNote")) { copyRecoveredNote(share) }
         } else if failure?.canRetry != false {
@@ -65,6 +72,12 @@ struct SharedInboxReceiver: ViewModifier {
       } message: {
         if let failure { Text(copy(failure.copyKey)) }
       }
+  }
+
+  private func showPlans() {
+    plansRequested = false
+    PaywallFunnel.shared.block("share")
+    billing = .paywall
   }
 
   private func copyRecoveredNote(_ share: PendingShare) {
@@ -154,7 +167,10 @@ struct SharedInboxReceiver: ViewModifier {
             capture(event)
             if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
           })
-        if !Task.isCancelled, backend.userID == owner { failure = result }
+        if !Task.isCancelled, backend.userID == owner {
+          if plansRequested, result?.requiresPro == true { showPlans() } else { failure = result }
+          plansRequested = false
+        }
       }
       catch ShareInboxError.ownerChanged {}
       catch where !Task.isCancelled && backend.userID == owner { failure = .init() }

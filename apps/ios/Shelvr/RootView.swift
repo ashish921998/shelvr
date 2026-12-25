@@ -11,6 +11,7 @@ struct RootView: View {
   @State private var namePrompts = MemberNamePrompts()
   @State private var invites = InviteEntry()
   @State private var pendingLink: AppLink?
+  @State private var plansRequested = false
   @State private var launch = LaunchTimeline.Phase.covering
 
   var body: some View {
@@ -60,11 +61,15 @@ struct RootView: View {
         }
       } catch { if !Task.isCancelled { Analytics.failure("analytics_identity_failed") } }
     }
-    .modifier(SharedInboxReceiver(reveal: route))
+    .modifier(SharedInboxReceiver(plansRequested: $plansRequested, reveal: route))
     .modifier(SiriSetup())
     .onOpenURL { url in
       if GIDSignIn.sharedInstance.handle(url) { return }
-      if let link = AppLink(url.absoluteString), link.path != ["sign-in"] { route(link) }
+      guard let link = AppLink(url.absoluteString), link.path != ["sign-in"] else { return }
+      if link == .plans {
+        withAnimation { launch = .finished }
+        plansRequested = true
+      } else { route(link) }
     }
     .onChange(of: backend.status, initial: true) { _, status in
       if status == .signedOut { LocalTrialNotifications.shared.replace([], copy: copy) }

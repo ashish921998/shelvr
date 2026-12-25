@@ -15,13 +15,14 @@ public enum ShareSheetState: Sendable {
   }
 
   public enum Action: Equatable, Sendable {
-    case publish, retryInput, checkAgain(String), done
+    case publish, retryInput, checkAgain(String), seePlans, done
 
     public func label(_ copy: Copy) -> String {
       switch self {
       case .publish: copy("common.save")
       case .retryInput: copy("common.tryAgain")
       case .checkAgain: copy("share.checkAgain")
+      case .seePlans: copy("freePlan.seePlans")
       case .done: copy("common.done")
       }
     }
@@ -33,7 +34,8 @@ public enum ShareSheetState: Sendable {
     case .confirm, .places: .publish
     case .inputFailed, .searchFailed: .retryInput
     case .pending(let id), .unknown(let id): .checkAgain(id)
-    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found, .noPlace, .needsPro: .done
+    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found, .noPlace: .done
+    case .needsPro: .seePlans
     }
   }
 

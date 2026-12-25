@@ -244,12 +244,22 @@ struct ShareSheetStateTests {
       let state = ShareSheetState(saveFailure: failure)
       #expect(state.title(keys) == "share.itemFailure")
       #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody")
-      #expect(state.action == .done)
+      #expect(state.action?.label(keys) == "freePlan.seePlans")
       #expect(!state.autoCloses(voiceOver: false))
       var waiting: [String] = []
       _ = try await inbox.drain(owner: "first") { if !$0.confirmed { waiting.append($0.operationID) } }
       #expect(waiting == [link.operationID])
     }
+  }
+
+  @MainActor @Test func seePlansLeavesTheSheetOpenUntilTheAppOpens() throws {
+    let session = ShareSheetSession(voiceOver: { false }, onClose: {})
+    session.state = .needsPro
+    var asked = 0
+    session.dispatch(try #require(session.button), publish: { Issue.record("Replayed save") },
+      retryInput: { Issue.record("Reread attachment") }, seePlans: { asked += 1 })
+    #expect(asked == 1)
+    #expect(!session.closed)
   }
 
   @Test(arguments: [401, 429, 500, nil] as [Int?])
@@ -411,7 +421,8 @@ private actor ProgressServer {
   }
 
   private func tap(_ button: ShareSheetSession.Button, on session: ShareSheetSession) {
-    session.dispatch(button, publish: { Issue.record("Replayed save") }, retryInput: { Issue.record("Reread attachment") })
+    session.dispatch(button, publish: { Issue.record("Replayed save") }, retryInput: { Issue.record("Reread attachment") },
+      seePlans: { Issue.record("Opened plans") })
   }
 
   @Test(arguments: [400, 401, 403, 404, 410, nil] as [Int?])

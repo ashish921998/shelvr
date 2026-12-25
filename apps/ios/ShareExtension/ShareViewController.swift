@@ -21,7 +21,8 @@ final class ShareViewController: UIViewController {
     view.isOpaque = false
     view.backgroundColor = .clear
     let host = UIHostingController(rootView: ShareSheet(model: sheet, preview: preview, picks: picks, copy: copy,
-      publish: { [weak self] in self?.publish() }, retryInput: { [weak self] in self?.read() }))
+      publish: { [weak self] in self?.publish() }, retryInput: { [weak self] in self?.read() },
+      seePlans: { [weak self] in self?.seePlans() }))
     addChild(host)
     host.view.isOpaque = false
     host.view.backgroundColor = .clear
@@ -37,6 +38,16 @@ final class ShareViewController: UIViewController {
     work?.cancel()
     clearStage()
     extensionContext?.completeRequest(returningItems: nil)
+  }
+
+  private func seePlans() {
+    guard let scheme = Bundle.main.object(forInfoDictionaryKey: "ShelvrURLScheme") as? String,
+      let url = URL(string: "\(scheme)://plans"),
+      let app = sequence(first: self as UIResponder, next: \.next).lazy.compactMap({ $0 as? UIApplication }).first
+    else { return }
+    app.open(url, options: [:]) { [weak self] opened in
+      if opened { self?.sheet.close() }
+    }
   }
 
   private func clearStage() {
@@ -158,6 +169,12 @@ final class ShareViewController: UIViewController {
 
 private extension ShareSheetState {
   var isPlaces: Bool { if case .places = self { true } else { false } }
+  var offersDone: Bool {
+    switch action {
+    case .checkAgain, .seePlans: true
+    default: false
+    }
+  }
 }
 
 @Observable @MainActor private final class PlacePicks {
@@ -197,6 +214,7 @@ private struct ShareSheet: View {
   let copy: Copy
   let publish: () -> Void
   let retryInput: () -> Void
+  let seePlans: () -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var expanded = false
 
@@ -249,7 +267,7 @@ private struct ShareSheet: View {
         }
         if let button = model.button {
           let disabled = model.state.isPlaces && picks.chosen.isEmpty
-          Button { model.dispatch(button, publish: publish, retryInput: retryInput) } label: {
+          Button { model.dispatch(button, publish: publish, retryInput: retryInput, seePlans: seePlans) } label: {
             Text(button.action.label(copy)).font(.headline).foregroundStyle(SharePalette.onInk)
               .frame(maxWidth: .infinity, minHeight: ShelvrStyle.compactPrimaryHeight)
               .background(SharePalette.ink, in: Capsule())
@@ -257,7 +275,7 @@ private struct ShareSheet: View {
           }
           .disabled(disabled)
         }
-        if case .checkAgain = model.state.action {
+        if model.state.offersDone {
           Button(copy("common.done"), action: model.close).font(.headline).foregroundStyle(SharePalette.text)
             .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
         }
