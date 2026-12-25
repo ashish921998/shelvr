@@ -284,6 +284,8 @@ describe("the approved website", () => {
     "https://wa.me/351210000000",
     "https://resy.com/casa",
     "https://www.quandoo.pt/casa",
+    "https://resy.com./casa",
+    "https://x.com./casa",
     "https://casa-exemplo.example:8443/",
   ])("does not read %s even when it is approved", async (website) => {
     const t = newConvexTest();

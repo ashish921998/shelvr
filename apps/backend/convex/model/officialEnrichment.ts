@@ -174,9 +174,10 @@ function approves(row: Doc<"placeFieldSources">, website: string): boolean {
 
 function isOwnSite(website: string): boolean {
   try {
-    const { protocol, hostname } = new URL(normalizeExternalUrl(website));
+    const url = new URL(normalizeExternalUrl(website));
+    const hostname = url.hostname.replace(/\.+$/, "");
     return (
-      protocol === "https:" &&
+      url.protocol === "https:" &&
       !isPinterestHost(hostname) &&
       !SHARED_BRANDS.test(hostname) &&
       !SHARED_HOSTS.some(

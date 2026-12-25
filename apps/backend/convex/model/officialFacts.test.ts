@@ -472,6 +472,11 @@ describe("other facts", () => {
     ).toEqual({ dietary: ["vegan"], menuUrl: `${SITE}menu` });
   });
 
+  it("reads a diet repeated without end in good time", () => {
+    const suitableForDiet = Array(60_000).fill("https://schema.org/VeganDiet");
+    expect(facts({ suitableForDiet }).facts).toEqual({ dietary: ["vegan"] });
+  });
+
   it.each<[unknown, object]>([
     [true, { reservations: "accepted" }],
     ["No", { reservations: "not_taken" }],

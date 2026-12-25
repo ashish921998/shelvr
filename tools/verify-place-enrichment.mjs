@@ -26,7 +26,26 @@ const FACTS = {
   reservations: "accepted",
 };
 
-export async function verifyPlaceEnrichment({ call, rows, setMode, log }) {
+export async function verifyPlaceEnrichment(deployment) {
+  assert.deepEqual(
+    await deployment.rows("places"),
+    [],
+    "This deployment holds places",
+  );
+  const failures = [];
+  for (const step of [
+    () => runSteps(deployment),
+    () => deployment.setMode(undefined),
+  ])
+    try {
+      await step();
+    } catch (error) {
+      failures.push(error.message);
+    }
+  if (failures.length > 0) throw new Error(failures.join("\n"));
+}
+
+async function runSteps({ call, rows, setMode, log }) {
   let steps = 0;
   const passed = (line) => log(`${++steps}. ${line}`);
   const snapshot = async () =>
@@ -41,7 +60,6 @@ export async function verifyPlaceEnrichment({ call, rows, setMode, log }) {
     assert.deepEqual(await snapshot(), before);
   };
 
-  assert.deepEqual(await rows("places"), [], "This deployment holds places");
   await call("places:storeCatalog", {
     release: "2026-12-16.0",
     places: [
@@ -146,16 +164,12 @@ function setLocalMode(mode) {
 if (isMainModule(import.meta.url)) {
   try {
     requireLocal();
-    try {
-      await verifyPlaceEnrichment({
-        call: localCall,
-        rows: convexRows,
-        setMode: setLocalMode,
-        log: (line) => process.stdout.write(`${line}\n`),
-      });
-    } finally {
-      setLocalMode(undefined);
-    }
+    await verifyPlaceEnrichment({
+      call: localCall,
+      rows: convexRows,
+      setMode: setLocalMode,
+      log: (line) => process.stdout.write(`${line}\n`),
+    });
     process.stdout.write("The place enrichment workflow passed\n");
   } catch (error) {
     process.stderr.write(`FAILED: ${error.message}\n`);

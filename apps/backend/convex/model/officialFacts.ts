@@ -171,8 +171,11 @@ function readBooking(node: SchemaNode, pageUrl: string) {
 
 function readFeatures(node: SchemaNode) {
   const said = new Map<string, Read<boolean>[]>();
-  const say = (key: string, value: Read<boolean>) =>
-    said.set(key, [...(said.get(key) ?? []), value]);
+  const say = (key: string, value: Read<boolean>) => {
+    const answers = said.get(key) ?? [];
+    answers.push(value);
+    said.set(key, answers);
+  };
   for (const feature of list(node.amenityFeature)) {
     if (!isNode(feature) || typeof feature.name !== "string") continue;
     const key = FEATURES.get(foldedSearchName(feature.name));
