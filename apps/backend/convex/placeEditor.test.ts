@@ -438,6 +438,22 @@ describe("facts", () => {
     expect((await facts(t, _id)).identity).toEqual(editorFact);
   });
 
+  it("refuses a new kind that makes the venue a duplicate", async () => {
+    const t = newConvexTest();
+    const cityId = await seedLisbon(t);
+    await catalogVenue(t, "Cafe", cityId, LISBON);
+    const other = await catalogVenue(t, "Cafe", cityId, {
+      ...LISBON,
+      kind: "activities",
+    });
+    const type = { kind: "food" as const, type: null, cuisine: null };
+    expect(await saveFacts(t, other, { type })).toEqual(refusal("duplicate"));
+    await patch(t, other, { lat: LISBON.lat + 0.01 });
+    expect(await saveFacts(t, other, { type, point: LISBON })).toEqual(
+      refusal("duplicate"),
+    );
+  });
+
   it("moves a venue to a distant city only together with its point", async () => {
     const t = newConvexTest();
     const placeId = await catalogVenue(t, "Cafe", await seedLisbon(t), {

@@ -1022,11 +1022,11 @@ let latestList = 0;
 
 async function loadList(shown, waiting, load) {
   const request = ++latestList;
+  state.shown = shown;
   say($("list-status"), waiting);
   try {
     const [rows, text] = await load();
     if (request !== latestList) return;
-    state.shown = shown;
     showRows(rows, text);
   } catch (error) {
     if (request === latestList) say($("list-status"), error.message, "bad");

@@ -324,13 +324,14 @@ async function applyFacts(
 async function duplicateProblem(
   ctx: QueryCtx,
   place: Place,
-  { identity, point }: VenueFacts,
+  { identity, point, type }: VenueFacts,
 ): Promise<EditorProblem | null> {
-  if (identity === undefined && point === undefined) return null;
+  if (identity === undefined && point === undefined && type === undefined)
+    return null;
   const before = await venueTwins(ctx, place, place._id);
   const after = await venueTwins(
     ctx,
-    { ...place, ...identity, ...point },
+    { ...place, ...identity, ...point, kind: type?.kind ?? place.kind },
     place._id,
   );
   if (!after.complete) return "too_many_namesakes";
