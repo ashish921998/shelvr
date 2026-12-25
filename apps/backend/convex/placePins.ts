@@ -282,7 +282,11 @@ async function recordLookup(
   itemId: Id<"items">,
   version: string,
   lookup: Lookup,
-  args: { found: Pin[]; cluesSearched?: { name: string; location: string }[] },
+  args: {
+    found: Pin[];
+    stored: Pin[];
+    cluesSearched?: { name: string; location: string }[];
+  },
 ): Promise<void> {
   const item = await ctx.db.get(itemId);
   if (item === null) return;
@@ -295,9 +299,10 @@ async function recordLookup(
   const key = (name: string) => savedPlaceKey(name, item.cities);
   const keys = (names: string[]) => new Set(names.map(key));
   const pinned = keys((item.placePins ?? []).map((pin) => pin.name));
+  const names = (pins: Pin[]) => pins.map((pin) => pin.name);
   const searched = keys(current(lookup.searched));
   const full = (item.placePins?.length ?? 0) >= MAX_PINS;
-  const dropped = keys(args.found.map((pin) => pin.name));
+  const dropped = keys([...current(names(args.found)), ...names(args.stored)]);
   const far = keys(lookup.farAway);
   const unanswered = keys(lookup.unanswered);
   const prior = item.pinsLookedUp;
@@ -309,9 +314,9 @@ async function recordLookup(
   );
   const reasonFor = (placeKey: string): Unplaced["reason"] | undefined => {
     const known = before.get(placeKey);
+    if (dropped.has(placeKey)) return full ? undefined : "farAway";
     if (!searched.has(placeKey)) return known;
     if (unanswered.has(placeKey)) return "noAnswer";
-    if (dropped.has(placeKey)) return full ? undefined : "farAway";
     if (far.has(placeKey)) return "farAway";
     return known === "farAway" ? known : "notFound";
   };
@@ -471,7 +476,11 @@ export const storePins = internalMutation({
       return null;
     await applyFound(ctx, item, args);
     if (args.lookup)
-      await recordLookup(ctx, item._id, args.version, args.lookup, args);
+      await recordLookup(ctx, item._id, args.version, args.lookup, {
+        found: args.found,
+        stored: item.placePins ?? [],
+        cluesSearched: args.cluesSearched,
+      });
     return null;
   },
 });

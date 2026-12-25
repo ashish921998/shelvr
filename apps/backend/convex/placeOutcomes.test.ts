@@ -603,4 +603,57 @@ describe("not on the map, by save and place state", () => {
       expect(result.reasons).toEqual({});
     },
   );
+
+  it("says why a pin left the map when a later lookup finds it far from the rest", async () => {
+    await withMaps("Lisbon", {
+      Evora: { kind: "far", at: [38.5687, -7.9087] },
+    });
+    const saved = await save("Lisbon", ["Aa", "Bb", "Cc", "Evora"]);
+    await saved.t.run((ctx) =>
+      ctx.db.patch(saved.itemId as Id<"items">, {
+        placeLocations: [{ name: "Evora", location: "Rua da República" }],
+        placePins: [
+          { name: "Aa", ...CENTRES.Lisbon, city: "Lisbon" },
+          { name: "Evora", lat: 38.5687, lng: -7.9087, city: "Lisbon" },
+        ],
+      }),
+    );
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    const result = await outcome(saved);
+    expect(result.onMap).not.toContain("evora");
+    expect(result.reasons).toEqual({ Evora: "farAway" });
+  });
+
+  it("pins a distant match and clears its reason once an edit gives the save a second city", async () => {
+    await withMaps("Mexico City");
+    const saved = await save("Mexico City", [
+      "Contramar",
+      "Maizajo",
+      "Balter Bar",
+      "Grutas Tolantongo",
+    ]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).reasons).toEqual({
+      "Grutas Tolantongo": "farAway",
+    });
+    const current = await saved.owner.query(api.placeCorrections.getPlaces, {
+      itemId: saved.itemId,
+    });
+    vi.useFakeTimers();
+    await saved.owner.mutation(api.placeCorrections.savePlaces, {
+      itemId: saved.itemId,
+      version: current!.version,
+      places: current!.places.map((place) =>
+        place.name === "Contramar" ? { ...place, city: "Coyoacan" } : place,
+      ),
+    });
+    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    const after = await outcome(saved);
+    expect(after.onMap).toContain("grutas tolantongo");
+    expect(after.reasons).toEqual({});
+  });
 });
