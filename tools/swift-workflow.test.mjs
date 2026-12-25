@@ -92,14 +92,13 @@ test("only the scope decides whether the macOS runner starts", () => {
 
 const scopeStep = scope.steps.find(({ id }) => id === "scope");
 
-const runScope = (repo, event = "pull_request", base = "main") => {
+const runScope = (repo, event = "pull_request") => {
   const output = join(repo.dir, ".git/github-output");
   rmSync(output, { force: true });
   const { status } = runStep(scopeStep, {
     cwd: repo.dir,
     env: {
       ...process.env,
-      GITHUB_BASE_REF: base,
       GITHUB_EVENT_NAME: event,
       GITHUB_OUTPUT: output,
     },
@@ -191,12 +190,7 @@ test("a stacked pull request counts the Swift changes it would carry into main",
       branch,
       branch,
     );
-    repo.git("update-ref", `refs/remotes/origin/${branch}`, branch);
-    assert.equal(
-      runScope(repo, "pull_request", branch),
-      `swift=${expected}`,
-      branch,
-    );
+    assert.equal(runScope(repo), `swift=${expected}`, branch);
   }
 });
 
@@ -208,14 +202,46 @@ test("a stacked pull request counts Swift changes its parent reverted after the 
   repo.commit("add Swift", { "apps/ios/Shelvr/New.swift": "let new = 1\n" });
   repo.git("tag", "child-fork");
   repo.git("revert", "--no-edit", "HEAD");
-  repo.git("update-ref", "refs/remotes/origin/parent", "parent");
   mergePullRequest(
     repo,
     () => repo.commit("docs", { "README.md": "docs\n" }),
     "parent",
     "child-fork",
   );
-  assert.equal(runScope(repo, "pull_request", "parent"), "swift=true");
+  assert.equal(runScope(repo), "swift=true");
+});
+
+test("a pull request that undoes a merged Swift change counts it despite two merge bases", (t) => {
+  const swiftFile = "apps/ios/Shelvr/New.swift";
+  for (const mainFirst of [true, false]) {
+    const repo = createRepo("swift-scope-");
+    t.after(repo.remove);
+    const at = (date) => {
+      process.env.GIT_COMMITTER_DATE = `2026-01-0${date}T00:00:00Z`;
+    };
+    t.after(() => delete process.env.GIT_COMMITTER_DATE);
+    at(1);
+    repo.commit("base", { [file]: source, [swiftFile]: "old\n" });
+    repo.git("switch", "--quiet", "-c", "parent");
+    at(mainFirst ? 3 : 2);
+    repo.commit("parent", { [swiftFile]: "new\n" });
+    repo.git("switch", "--quiet", "main");
+    at(mainFirst ? 2 : 3);
+    repo.commit("main moves", { "docs/main.md": "main\n" });
+    repo.git("tag", "main-moved");
+    at(4);
+    repo.git("merge", "--quiet", "--no-ff", "-m", "merge parent", "parent");
+    mergePullRequest(
+      repo,
+      () => {
+        repo.git("merge", "--quiet", "-m", "merge main", "main-moved");
+        repo.commit("undo", { [swiftFile]: "old\n" });
+      },
+      "main",
+      "parent",
+    );
+    assert.equal(runScope(repo), "swift=true", `main first: ${mainFirst}`);
+  }
 });
 
 test("a push or manual run always starts the Swift job, and an unreadable diff fails", (t) => {
@@ -228,10 +254,8 @@ test("a push or manual run always starts the Swift job, and an unreadable diff f
   repo.git("tag", "fork-point");
   mergePullRequest(repo, () => repo.commit("docs", { "README.md": "docs\n" }));
   assert.equal(runScope(repo), "swift=false");
-  assert.equal(runScope(repo, "pull_request", "missing"), "failed");
-  repo.git("update-ref", "refs/remotes/origin/parent", "main");
   repo.git("update-ref", "-d", "refs/remotes/origin/main");
-  assert.equal(runScope(repo, "pull_request", "parent"), "failed");
+  assert.equal(runScope(repo), "failed");
   assert.deepEqual(scope.steps[0].with, {
     "persist-credentials": false,
     "fetch-depth": 0,

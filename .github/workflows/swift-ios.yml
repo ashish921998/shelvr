@@ -33,10 +33,9 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      # GitHub does not run this again when a pull request's base changes, so a
-      # stacked one is compared with its base and with main, where it may move.
-      # HEAD is GitHub's merge into the base; HEAD^2 is the pull request alone,
-      # so a revert in the base cannot hide what the branch still carries.
+      # HEAD is GitHub's merge of the pull request into its base, so HEAD^1 to
+      # HEAD is what merging changes. GitHub does not run this again when the
+      # base changes, so what the branch (HEAD^2) would carry into main counts too.
       - name: Match the pull request against the push paths
         id: scope
         run: |
@@ -47,9 +46,9 @@ jobs:
           paths=$(sed -n 's/^ *- "\(.*\)"$/:(glob)\1/p' .github/workflows/swift-ios.yml)
           IFS=$'\n'
           set -f
-          from_base=$(git diff --name-only "origin/$GITHUB_BASE_REF...HEAD^2" -- $paths)
-          from_main=$(git diff --name-only origin/main...HEAD^2 -- $paths)
-          if [ -n "$from_base$from_main" ]; then
+          merged=$(git diff --name-only HEAD^1 HEAD -- $paths)
+          carried=$(git diff --name-only origin/main...HEAD^2 -- $paths)
+          if [ -n "$merged$carried" ]; then
             echo "swift=true" >> "$GITHUB_OUTPUT"
           else
             echo "swift=false" >> "$GITHUB_OUTPUT"
