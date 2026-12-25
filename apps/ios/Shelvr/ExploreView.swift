@@ -309,5 +309,6 @@ struct ExploreView: View {
       .accessibilityElement(children: .combine)
     }
     .buttonStyle(HomeBarPressStyle())
+    .accessibilityIdentifier("city-" + city.city)
   }
 }

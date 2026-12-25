@@ -51,6 +51,7 @@ struct RootView: View {
         Analytics.restoredOffline(accountID: id)
       }
       guard backend.status == .signedIn else { return }
+      await DebugLaunch.seed(backend)
       do {
         for try await user in backend.query("users:getCurrentUser", as: AccountView.CurrentUser?.self) {
           try Task.checkCancellation()
