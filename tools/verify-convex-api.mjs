@@ -275,7 +275,7 @@ export function contractParts(modules, path, nodes) {
       }
       const imported = resolve(parsed.imports.get(name));
       if (!imported) continue;
-      const key = `${canonicalPath(imported.path)}#${imported.name}`;
+      const key = `${imported.path}#${imported.name}`;
       if (seen.has(key)) continue;
       seen.add(key);
       parts.set(key, print(imported.declaration));
