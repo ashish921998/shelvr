@@ -32,7 +32,12 @@ export const MAX_WALK_KM = 1.5;
 
 export const dateStopValidator = v.object({
   slot: dateSlotValidator,
-  source: v.union(v.literal("save"), v.literal("suggested"), v.literal("list")),
+  source: v.union(
+    v.literal("save"),
+    v.literal("suggested"),
+    v.literal("list"),
+    v.literal("catalog"),
+  ),
   itemId: v.optional(v.id("items")),
   name: v.string(),
   area: v.optional(v.string()),
@@ -41,6 +46,7 @@ export const dateStopValidator = v.object({
   appleId: v.optional(v.string()),
   category: v.optional(v.string()),
   why: v.optional(v.string()),
+  keepsOrder: v.optional(v.boolean()),
 });
 export type DateStop = Infer<typeof dateStopValidator>;
 
@@ -85,6 +91,7 @@ export const datePlanResultValidator = v.object({
   stops: v.array(dateStopValidator),
   /** Evenings best first. Current builds show the first and change stops with `swapStop`. */
   evenings: v.array(dateEveningValidator),
+  dependsOnTime: v.optional(v.boolean()),
 });
 export type DatePlanResult = Infer<typeof datePlanResultValidator>;
 
@@ -99,7 +106,7 @@ export function sameVenue(
   return samePlace(a, b);
 }
 
-/** Whether two stops make an evening: two venues a walk apart, at least one the person's own. */
+/** Whether two stops make an evening: two venues a walk apart, at least one the person's own or from the catalog. */
 export function pairs(a: DateStop, b: DateStop): boolean {
   return (
     a.slot !== b.slot &&

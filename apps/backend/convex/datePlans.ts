@@ -2,7 +2,7 @@
 
 import type { FunctionReturnType } from "convex/server";
 import { v } from "convex/values";
-import { action, env } from "./_generated/server";
+import { action, type ActionCtx, env } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { savedCandidates } from "./datePlanData";
 import {
@@ -28,9 +28,20 @@ import {
   datePlanResultValidator,
   dateStartValidator,
   type DateAsk,
+  sameVenue,
   type DateKind,
   type DatePlanResult,
 } from "./model/datePlan";
+import {
+  type CatalogDateStops,
+  chooseCatalogKind,
+  type DateWhen,
+  dateWhenValidator,
+  type KindOption,
+  rankOwnEvenings,
+} from "./model/dateCatalog";
+import { newToPerson, sameCity } from "./model/plannerCatalog";
+import type { LatLng } from "./model/trip";
 import { logEvent } from "./model/log";
 import { placeKey } from "./model/plan";
 import { visitAtPin } from "./model/placeVisits";
@@ -46,6 +57,7 @@ type Claim = FunctionReturnType<
   typeof internal.datePlanData.claimDatePlanInternal
 >;
 type ListClaim = Extract<Claim, { from: "list" }>;
+type SavesClaim = Extract<Claim, { from: "saves" }>;
 
 /** The kind to plan: the one asked for, or for "surprise" one the saves can make an evening of. */
 function chooseKind(
@@ -104,6 +116,7 @@ async function suggestStops(
   removed: Claim["removed"],
   firstLocked: boolean,
   visitMarks: Claim["visitMarks"],
+  catalog: ScoredStop[],
 ): Promise<{ stops: ScoredStop[]; searches: number }> {
   const config = appleMapsConfig(env);
   if (config === null) {
@@ -136,7 +149,7 @@ async function suggestStops(
   );
   const chains = chainNames(replies.flat());
   const visited = visitAtPin(visitMarks);
-  const taken = scored.map((entry) => entry.stop);
+  const taken = [...scored, ...catalog].map((entry) => entry.stop);
   const stops: ScoredStop[] = [];
   targets.forEach(({ anchor, slot }, i) => {
     let kept = 0;
@@ -172,6 +185,73 @@ function listCandidates(claim: ListClaim): DateCandidate[] {
   }));
 }
 
+async function catalogStops(
+  ctx: ActionCtx,
+  claim: SavesClaim,
+  candidates: DateCandidate[],
+  kinds: readonly DateKind[],
+  when: DateWhen | undefined,
+): Promise<ReadonlyMap<DateKind, ScoredStop[]> | null> {
+  const catalog: { centre: LatLng; kinds: CatalogDateStops[] } | null =
+    await ctx.runQuery(internal.plannerCatalogData.dateStops, {
+      city: claim.city,
+      kinds: [...kinds],
+      ...(when !== undefined ? { when } : {}),
+    });
+  if (catalog === null || !sameCity(catalog.centre, claim.pins)) return null;
+  const isNew = newToPerson(claim);
+  return new Map(
+    catalog.kinds.map(({ kind, stops }) => [
+      kind,
+      stops.filter(
+        ({ stop }) =>
+          isNew(stop) && !candidates.some((saved) => sameVenue(saved, stop)),
+      ),
+    ]),
+  );
+}
+
+type Chosen = KindOption & { catalog: ScoredStop[]; dependsOnTime?: true };
+
+async function withCatalog(
+  ctx: ActionCtx,
+  claim: SavesClaim,
+  candidates: DateCandidate[],
+  own: KindOption,
+  options: {
+    anyKind: boolean;
+    anchored: boolean;
+    when?: DateWhen;
+    now: number;
+  },
+): Promise<Chosen> {
+  const evenings = rankEvenings(own.scored).evenings.length;
+  if (evenings >= MIN_SAVED_EVENINGS) return { ...own, catalog: [] };
+  const anyKind = options.anyKind && evenings === 0;
+  const kinds = anyKind
+    ? [own.kind, ...DATE_KINDS.filter((kind) => kind !== own.kind)]
+    : [own.kind];
+  const found = await catalogStops(ctx, claim, candidates, kinds, options.when);
+  if (found === null) return { ...own, catalog: [] };
+  const stopsOf = (kind: DateKind) => found.get(kind) ?? [];
+  const chosen = anyKind
+    ? (chooseCatalogKind(
+        kinds.map((kind) => ({
+          kind,
+          scored: savedDateStops(kind, candidates, options.now),
+        })),
+        stopsOf,
+      ) ?? own)
+    : own;
+  return {
+    ...chosen,
+    dependsOnTime: true,
+    catalog: stopsOf(chosen.kind).filter(
+      ({ stop }) => !options.anchored || stop.slot === "second",
+    ),
+  };
+}
+
 export const makeDatePlan = action({
   args: {
     city: v.string(),
@@ -179,6 +259,8 @@ export const makeDatePlan = action({
     locale: v.optional(v.string()),
     listId: v.optional(v.id("sharedLists")),
     firstSpot: v.optional(dateStartValidator),
+    curated: v.optional(v.boolean()),
+    when: v.optional(dateWhenValidator),
   },
   returns: datePlanResultValidator,
   // Annotated: inferring through `internal` is circular for an action.
@@ -193,16 +275,32 @@ export const makeDatePlan = action({
     const now = Date.now();
     const candidates =
       claim.from === "list" ? listCandidates(claim) : savedCandidates(claim);
-    const { kind, scored } = args.firstSpot
+    const anchored = args.firstSpot !== undefined;
+    const own = args.firstSpot
       ? anchoredDateStops(args.firstSpot, candidates, now)
       : chooseKind(args.kind, candidates, now);
+    const chosen: Chosen =
+      args.curated === true &&
+      claim.from === "saves" &&
+      !(anchored && own.scored.length === 0)
+        ? await withCatalog(ctx, claim, candidates, own, {
+            anyKind: args.kind === "surprise" && !anchored,
+            anchored,
+            now,
+            ...(args.when !== undefined ? { when: args.when } : {}),
+          })
+        : { ...own, catalog: [] };
+    const { kind, scored, catalog } = chosen;
+    const timed = chosen.dependsOnTime ? { dependsOnTime: true } : {};
     const fields = {
       kind,
       asked: args.kind,
       saved_stops: scored.length,
+      catalog_stops: catalog.length,
       ai_allowed: claim.aiAllowed,
     };
-    if (scored.length === 0) {
+    const catalogOnly = rankEvenings(catalog);
+    if (scored.length === 0 && catalogOnly.evenings.length === 0) {
       logEvent("info", "date_plan_no_anchor", fields);
       return {
         status: "no_anchor",
@@ -210,14 +308,20 @@ export const makeDatePlan = action({
         kind,
         stops: [],
         evenings: [],
+        ...timed,
       };
     }
-    let plan = rankEvenings(scored);
+    const rank = catalog.length > 0 ? rankOwnEvenings : rankEvenings;
+    let plan = rank([...scored, ...catalog]);
     let suggested = 0;
     let searches = 0;
     // Saved places reach Apple only as points to search around, and only while AI is allowed,
     // as they do for trips. Whatever Apple does, the saves alone still plan.
-    if (plan.evenings.length < MIN_SAVED_EVENINGS && claim.aiAllowed) {
+    if (
+      scored.length > 0 &&
+      plan.evenings.length < MIN_SAVED_EVENINGS &&
+      claim.aiAllowed
+    ) {
       const been = new Set(claim.been.map(placeKey));
       const found = await withDeadline(
         (signal) =>
@@ -228,8 +332,9 @@ export const makeDatePlan = action({
             appleLang(args.locale),
             signal,
             claim.removed,
-            args.firstSpot !== undefined,
+            anchored,
             claim.visitMarks,
+            catalog,
           ).catch((error: unknown) => {
             logEvent("warn", "date_plan_suggest_failed", {
               error_name: error instanceof Error ? error.name : "unknown",
@@ -241,13 +346,15 @@ export const makeDatePlan = action({
       );
       searches = found.searches;
       if (found.stops.length > 0) {
-        const withSuggestions = rankEvenings([...scored, ...found.stops]);
+        const withSuggestions = rank([...scored, ...catalog, ...found.stops]);
         if (withSuggestions.evenings.length > plan.evenings.length) {
           plan = withSuggestions;
           suggested = found.stops.length;
         }
       }
     }
+    if (plan.evenings.length === 0 && catalogOnly.evenings.length > 0)
+      plan = rankEvenings([...scored, ...catalog]);
     const status = plan.evenings.length > 0 ? "ready" : "no_pair";
     logEvent("info", "date_plan_made", {
       ...fields,
@@ -267,6 +374,7 @@ export const makeDatePlan = action({
               stop.source === "save" ? { ...stop, source: "list" } : stop,
             )
           : plan.stops,
+      ...timed,
     };
   },
 });

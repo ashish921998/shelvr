@@ -444,28 +444,32 @@ private struct PlanCityView: View {
   var singleCity: ((AppLink) -> Void)?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
+  @Environment(\.palette) private var palette
   @State private var cities: [LibraryCity]?
   @State private var failed = false
   @State private var attempt = 0
+  @State private var query = ""
+  @State private var curated: CuratedCity?
+  @State private var answered = ""
+
+  private var name: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
     Group {
       if failed {
         Button(copy("common.retry")) { attempt += 1 }
       } else if let cities {
-        if cities.isEmpty {
+        if curated?.open == true {
+          VStack(spacing: 0) {
+            TripSearchField(prompt: copy("tripSetup.searchCity"), text: $query, palette: palette)
+              .padding(.horizontal, ShelvrStyle.Space.screen).padding(.vertical, ShelvrStyle.Space.related)
+            list(cities.map(\.city).filter { name.isEmpty || $0.localizedStandardContains(name) })
+          }
+        } else if cities.isEmpty {
           ContentUnavailableView(copy("plan.emptyTitle"), systemImage: "mappin",
             description: Text(copy("homePlaces.planNeedsPlaces")))
         } else {
-          let onlyTarget = cities.count == 1 ? cities.first.map { target($0.city) } : nil
-          PaletteList {
-            ForEach(cities, id: \.city) { city in
-              NavigationLink(city.city, value: target(city.city))
-            }
-          }
-          .task(id: onlyTarget) {
-            if let onlyTarget { singleCity?(onlyTarget) }
-          }
+          list(cities.map(\.city))
         }
       } else {
         ProgressView()
@@ -479,6 +483,37 @@ private struct PlanCityView: View {
           cities = listed.filter { $0.placeCount != 0 }
         }
       } catch { if !Task.isCancelled { failed = true } }
+    }
+    .task(id: onlyTarget) {
+      if let onlyTarget { singleCity?(onlyTarget) }
+    }
+    .task(id: name) {
+      do {
+        if !name.isEmpty { try await Task.sleep(for: .milliseconds(300)) }
+        for try await found in backend.curatedCity(named: name) {
+          curated = found
+          answered = name
+        }
+      } catch {}
+    }
+  }
+
+  private var onlyTarget: AppLink? {
+    guard let cities, cities.count == 1, let only = cities.first else { return nil }
+    return target(only.city)
+  }
+
+  @ViewBuilder private func list(_ names: [String]) -> some View {
+    let added = name.isEmpty ? nil : curated?.adds(to: names)
+    if names.isEmpty, added == nil, answered != name {
+      ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+    } else if names.isEmpty, added == nil {
+      ContentUnavailableView(copy(name.isEmpty ? "plan.emptyTitle" : "hybrid.noCity"), systemImage: "mappin")
+    } else {
+      PaletteList {
+        if let added { NavigationLink(added, value: target(added)) }
+        ForEach(names, id: \.self) { NavigationLink($0, value: target($0)) }
+      }
     }
   }
 }

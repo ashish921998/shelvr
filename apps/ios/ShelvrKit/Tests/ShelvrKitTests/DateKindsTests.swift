@@ -12,6 +12,15 @@ private let everyKind = ["classic", "lowkey", "surprise"]
   #expect(everyKind.filter(DateKinds.all.offers) == everyKind)
 }
 
+@Test func aReviewedCityIsAddedOnlyWhenOpenAndNotAlreadyListed() throws {
+  func answer(_ json: String) throws -> CuratedCity { try JSONDecoder().decode(CuratedCity.self, from: Data(json.utf8)) }
+  let lisbon = try answer(#"{"open":true,"city":"Lisbon"}"#)
+  #expect(lisbon.adds(to: ["Porto"]) == "Lisbon")
+  #expect(lisbon.adds(to: ["lisbon"]) == nil)
+  #expect(try answer(#"{"open":true,"city":null}"#).adds(to: []) == nil)
+  #expect(try answer(#"{"open":false,"city":"Lisbon"}"#).adds(to: []) == nil)
+}
+
 @MainActor private final class Seen { var states: [DateKinds] = [] }
 
 @MainActor @Test func aSlowFirstAnswerOffersNoKindUntilItArrives() async {

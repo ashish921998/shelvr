@@ -46,6 +46,7 @@ type Env = {
   readonly APPLE_REVOKE_TEAM_ID: string | undefined;
   readonly AUTH_ENABLE_ANONYMOUS: string | undefined;
   readonly AUTH_GOOGLE_IOS_CLIENT_IDS: string | undefined;
+  readonly DATE_CATALOG_ENABLED: string | undefined;
   readonly E2E_FAKE_AI: string | undefined;
   readonly FCM_SERVICE_ACCOUNT: string | undefined;
   readonly FREE_SAVES_ENABLED: string | undefined;
@@ -69,6 +70,7 @@ type Env = {
   readonly REVENUECAT_WEBHOOK_SECRET: string | undefined;
   readonly SAVE_REMINDERS_ENABLED: string | undefined;
   readonly TREG_API_KEY: string | undefined;
+  readonly TRIP_CATALOG_ENABLED: string | undefined;
   readonly VIDEO_TRANSCRIPTS_ENABLED: string | undefined;
   readonly WAITLIST_SHARED_SECRET: string | undefined;
   readonly YOUTUBE_API_KEY: string | undefined;
