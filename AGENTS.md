@@ -87,8 +87,9 @@ for marketing: no accounts, only public share pages and free tools.
   others first: repeat `gh pr checks <number>` in the background until they finish, 15 minutes at
   most, and not for Swift or Vercel. Then answer all of them with one push.
 - To merge once green, with findings answered: `gh pr merge <number> --squash --auto` and end the
-  turn. If a Swift or Android job runs, wait for it to pass first, unless only documentation
-  changed. Vercel blocks nothing.
+  turn. GitHub does not wait for every check, so first see `verification evidence` pass. If a Swift,
+  Android or iOS journeys job runs, wait for it to pass too, unless only documentation changed.
+  Vercel blocks nothing.
 - Leave out `--base main`: it is refused.
 - Fill in the pull request template. Say what ran, show evidence, and name what was not checked.
 - Every change gets a review under `REVIEW.md` from someone who did not write it. Push first. A
