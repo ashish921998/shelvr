@@ -102,7 +102,7 @@ export function takeLock(path, isAlive = alive) {
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
     const holder = Number(readFileSync(path, "utf8"));
-    if (isAlive(holder)) {
+    if (holder > 0 && isAlive(holder)) {
       throw new Error(
         `Another e2e run (pid ${holder}) is using this checkout; wait for it or stop it. If no run is active, delete ${path}.`,
       );
