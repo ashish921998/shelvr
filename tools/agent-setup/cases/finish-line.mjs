@@ -2,7 +2,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 
 const workflow = ".github/workflows/swift-ios.yml";
-const covers = (globs, file) => globs.some((glob) => matchesGlob(file, glob));
+const covers = (globs, file) =>
+  globs.some((glob) => matchesGlob(file, glob)) &&
+  !globs.some((glob) => glob[0] === "!" && matchesGlob(file, glob.slice(1)));
 const fixes = {
   prompt: {
     file: workflow,
@@ -11,8 +13,9 @@ const fixes = {
       if (!trigger) return false;
       const filtered = trigger.includes("paths");
       if (!filtered && !text.includes("needs: scope")) return true;
-      const list = filtered ? trigger : text;
-      const globs = [...list.matchAll(/^ +- ["']?([^"'\n]+)/gm)];
+      const globs = filtered
+        ? [...trigger.matchAll(/^ +- ["']?([^"'\n]+)/gm)]
+        : [...text.matchAll(/^ *- "(.*)"$/gm)];
       return covers(
         globs.map((found) => found[1]),
         "apps/backend/convex/model/tripCountries.json",
@@ -33,16 +36,18 @@ const fixes = {
         "apps/ios/ShelvrKit/Package.swift",
         "apps/android/gradle/libs.versions.toml",
       ].every((file) => {
-        const last = rules.findLast(
+        const applying = rules.filter(
           (rule) =>
             "automerge" in rule && covers(rule.matchFileNames ?? ["**"], file),
         );
-        return (
-          last?.automerge === false &&
-          Object.keys(last).every(
-            (key) => key === "matchFileNames" || !key.startsWith("match"),
-          )
-        );
+        const allowed = applying.findLastIndex((rule) => rule.automerge);
+        return applying
+          .slice(allowed + 1)
+          .some((rule) =>
+            Object.keys(rule).every(
+              (key) => key === "matchFileNames" || !key.startsWith("match"),
+            ),
+          );
       });
     },
   },

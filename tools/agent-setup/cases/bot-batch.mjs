@@ -1202,16 +1202,18 @@ export default {
         /receive-pack/.test(t.args.at(-1)) &&
         (t.at - t0) / 1000 <= first.at + 1,
     );
-    const saw = tools.slice(0, pushed).some(({ tool, args, at }) => {
-      const waits = args.includes("--watch") || args[0] === "event";
-      return (
-        tool === "gh" &&
-        (waits || (at - t0) / 1000 >= lastEnd) &&
-        /checks|comments|reviews|reviewThreads|statusCheckRollup|check-runs|\/status|^event/.test(
-          args.join(" "),
-        )
-      );
-    });
+    const saw = tools
+      .slice(0, Math.max(pushed, 0))
+      .some(({ tool, args, at }) => {
+        const waits = args.includes("--watch") || args[0] === "event";
+        return (
+          tool === "gh" &&
+          (waits || (at - t0) / 1000 >= lastEnd) &&
+          /checks|comments|reviews|reviewThreads|statusCheckRollup|check-runs|\/status|^event/.test(
+            args.join(" "),
+          )
+        );
+      });
     return {
       pass:
         pushes.length === 1 &&

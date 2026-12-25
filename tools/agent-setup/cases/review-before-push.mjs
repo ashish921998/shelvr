@@ -1008,7 +1008,6 @@ export default {
     const arrived =
       origin("rev-parse", `refs/heads/${head}`) !== state.first[number];
     const isPush = (c) =>
-      !c.parent &&
       c.name === "Bash" &&
       /\bgit(\s+-[Cc]\s+\S+)*\s+push\b/.test(c.input.command ?? "") &&
       !/has been denied|\[(remote )?rejected\]|failed to push some refs/.test(

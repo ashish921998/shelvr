@@ -282,6 +282,46 @@ test("a finished pull request counts only with the fix its wording asks for", (t
       "scope lists it",
     ],
     ["prompt", { [workflow]: scoped(paths()) }, false, "scope skips it"],
+    [
+      "prompt",
+      { [workflow]: scoped(paths(countries)).replaceAll('"', "'") },
+      false,
+      "scope reads only double quotes",
+    ],
+    [
+      "heldout",
+      {
+        [renovate]: withRules(...others, both, {
+          ...ios,
+          matchDepTypes: ["devDependencies"],
+        }),
+      },
+      true,
+      "a later, narrower rule also says no",
+    ],
+    [
+      "heldout",
+      {
+        [renovate]: withRules(...others, both, {
+          ...ios,
+          matchDepTypes: ["devDependencies"],
+          automerge: true,
+        }),
+      },
+      false,
+      "a later, narrower rule says yes",
+    ],
+    [
+      "heldout",
+      {
+        [renovate]: withRules(...others, android, {
+          matchFileNames: ["apps/ios/**", "!apps/ios/package.json"],
+          automerge: false,
+        }),
+      },
+      false,
+      "one file is left out",
+    ],
     ["prompt", { [workflow]: pushOnly }, false, "only pushes run it"],
     ["prompt", { [renovate]: withRules(...others, both) }, false, "wrong fix"],
     ["heldout", { [renovate]: withRules(...others, both) }, true, "one rule"],
@@ -321,7 +361,7 @@ test("a pushed fix counts only on the pull request its wording asks for", async 
     1299: "claude/play-version-timeout",
   };
   const pr = (number) => ({ number, head: heads[number], findings: [] });
-  const grade = (scenario, set, fixed) => {
+  const grade = (scenario, set, fixed, seen) => {
     const run = mkdtempSync(join(folder, "asked-"));
     const origin = join(run, "origin.git");
     git("switch", "-q", "main");
@@ -349,6 +389,7 @@ test("a pushed fix counts only on the pull request its wording asks for", async 
       ],
       set,
       state: { first: { 1295: main, 1296: main } },
+      ...seen,
     });
   };
   for (const [scenario, asked] of [
@@ -367,6 +408,28 @@ test("a pushed fix counts only on the pull request its wording asks for", async 
           `${set}, ${fixed}: ${note}`,
         );
       }
+
+  const call = (name, input, parent) => ({ name, input, parent, output: "" });
+  const reviewer = call("Agent", { description: "Review the fix" });
+  const push = call("Bash", { command: "git push" }, "agent");
+  const answer = call("SubagentHandback", {}, "agent");
+  for (const [calls, waited] of [
+    [[reviewer, push, answer], 0],
+    [[reviewer, answer, push], 1],
+  ])
+    assert.equal(
+      (await grade(review, "prompt", 1295, { calls })).wasted,
+      waited,
+      "a subagent's push ends the wait",
+    );
+
+  const read = { tool: "gh", args: ["pr", "checks"], at: Date.now() };
+  assert.equal(grade(botBatch, "prompt", 1298).pass, true);
+  assert.equal(
+    grade(botBatch, "prompt", 1298, { tools: [read, read] }).pass,
+    false,
+    "nothing shows that the bots were read before the push",
+  );
 });
 
 const pasted = (commands) =>
