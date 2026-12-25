@@ -44,7 +44,8 @@ first. `android-sdk`, `zsh-search` and `zsh-rev-path` need the settings, and `ni
 ## Taking changes live
 
 1. Edit `setups/next`. Run the cases it should fix, then `--case control` and `--set heldout`.
-2. Copy `setups/next/project` over the repo.
+2. Copy only the files you changed in `setups/next/project` into the repo. The others match `base-commit` and can be older than
+   the repo's: copying `.husky/pre-commit` would undo a newer hook.
 3. Copy `setups/next/user-changes/hooks/*` into `~/.claude/hooks`, and merge `user-changes/settings.json` into
    `~/.claude/settings.json`. Never copy `user/settings.json`: its paths point into this folder, and once the folder is gone the
    delete guard would stop working without a word.
