@@ -137,6 +137,10 @@ const MAX_PAGE_FIELD_CHARS = {
   author: 200,
 } as const;
 
+function replaceHalfEmoji(text: string): string {
+  return text.replace(/\p{Surrogate}/gu, "\uFFFD");
+}
+
 function boundedPage(page: PageData): PageData {
   const bounded = { ...page };
   for (const field of Object.keys(
@@ -145,11 +149,11 @@ function boundedPage(page: PageData): PageData {
     const value = page[field];
     const max = MAX_PAGE_FIELD_CHARS[field];
     if (value !== undefined) {
-      bounded[field] = clipText(value, max).toWellFormed();
+      bounded[field] = replaceHalfEmoji(clipText(value, max));
     }
   }
   if (page.content !== undefined) {
-    bounded.content = page.content.toWellFormed();
+    bounded.content = replaceHalfEmoji(page.content);
   }
   return bounded;
 }
