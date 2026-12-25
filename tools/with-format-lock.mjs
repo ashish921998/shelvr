@@ -41,7 +41,7 @@ if (acquireOrWait()) {
   });
   child.on("close", (code) => {
     lock.close();
-    process.exitCode = code || (code === 0 ? 0 : 1);
+    process.exitCode = code ?? 1;
   });
 } else {
   console.error(
