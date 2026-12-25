@@ -38,6 +38,23 @@ function isSchemaOrg(context: unknown): boolean {
   );
 }
 
+function repeatsKey(json: string): boolean {
+  const objects: Set<string>[] = [];
+  for (const [token, text, colon] of json.matchAll(
+    /("[^"\\]*(?:\\.[^"\\]*)*")\s*(:)?|[{}]/g,
+  )) {
+    if (token === "{") objects.push(new Set());
+    else if (token === "}") objects.pop();
+    else if (colon !== undefined) {
+      const key = JSON.parse(text) as string;
+      const keys = objects.at(-1);
+      if (keys?.has(key)) return true;
+      keys?.add(key);
+    }
+  }
+  return false;
+}
+
 export function readNodes(blocks: readonly string[]): SchemaNode[] | null {
   const nodes: SchemaNode[] = [];
   const visit = (value: unknown, depth: number): boolean => {
@@ -57,6 +74,7 @@ export function readNodes(blocks: readonly string[]): SchemaNode[] | null {
     let parsed: unknown;
     try {
       parsed = JSON.parse(block);
+      if (repeatsKey(block)) return null;
     } catch {
       return null;
     }

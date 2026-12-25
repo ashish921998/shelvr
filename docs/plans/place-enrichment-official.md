@@ -20,7 +20,9 @@ A preview returns a `confirmation` when there is something to write. It is a tim
 address, its approval, the timezone, the stored values, their sources and the proposed values. The write computes it again.
 Any difference refuses the write with `changed_since_preview`. A finished write changes the sources, so a confirmation works once.
 
-The facts and their time never come from the operator: apply reads the page and uses the server's clock. A preview is good for 30
+Apply takes only the venue and the confirmation: it reads the page itself and uses the server's clock. The internal
+functions `placeEnrichment:plan` and `placeEnrichment:write` do take facts from their caller, so somebody with deploy access who calls them directly
+is trusted as much as with `placeProvenance:propose`. A preview is good for 30
 minutes, and a reading must reach the write within 5.
 
 ## Which website is read
@@ -52,12 +54,12 @@ the one the browser shows after any redirect.
 One `GET` through `safeFetch`, which refuses private addresses. The limits are 10 seconds, 1 MB and HTML only. A page that is too large is refused, not cut,
 because half a page could hold half a schedule. **No redirect is followed**, not even on the same site, so no other address is ever contacted.
 
-Only `application/ld+json` blocks in the schema.org vocabulary are read. One broken block refuses the page, because it could describe
+Only `application/ld+json` blocks in the schema.org vocabulary are read. One broken block, or one with a repeated key, refuses the page, because it could describe
 another branch. Text, microdata and RDFa are ignored.
 
 ### Is it the right venue?
 
-The page must describe exactly one venue. Two venues, a department, a sub-organization, or anything with hours or an address that is not
+The page must describe exactly one venue. Two venues, two addresses or points on one venue, a department, a sub-organization, or anything with hours or an address that is not
 at this venue refuses the page. Then:
 
 - its name or alternate name equals the venue's name or an alias, ignoring case, accents and punctuation;
@@ -79,7 +81,7 @@ A page that gives no usable place is refused as `unplaced_venue`, because a chai
 | Booking link              | `acceptsReservations` when it is an address, or a `ReserveAction`                            | An address with a placeholder                                                                                          |
 | Menu link                 | `hasMenu` or `menu`                                                                          | Two different menus, `http`                                                                                            |
 | Diets                     | `suitableForDiet` on the venue, or an amenity such as "Vegan options"                        | A diet stated for one dish. "No" cannot be stored                                                                      |
-| Seating, access, walk-ins | `amenityFeature` with a listed English name and a yes or no                                  | A feature with no value, or in another language                                                                        |
+| Seating, access, walk-ins | `amenityFeature` with a listed English name and a yes or no                                  | A feature with no value, with dates, hours or any other condition, or in another language                              |
 
 What is present but not readable is listed in `unreadable`. What is absent is not mentioned, and is never stored as "no" or zero. A day is
 closed only when the page lists it with no times. Hours are read in the venue's timezone, or its city's when the venue has none. With neither,
@@ -183,6 +185,8 @@ For Lisbon, start in `preview` on a handful of venues with approved websites, an
 - An open identity review that names the venue in `placeIds` is not seen, because no index leads from a venue to it. Phase 3B.4B owns those reviews.
 - Many sites have no structured data, or load it with a script. They return `no_data`.
 - A venue type that is not in the list in `model/officialVenue.ts` returns `no_venue`.
+- A closing time before the opening time is the next day, as schema.org says. A typo such as 11:00 to 10:00 reads as 23 hours, so read the preview.
+- When Phase 3B.4B merges two venues in steps, a write should also stop while that merge is open. Whichever lands second adds the check.
 - Nothing limits how often an operator runs it.
 - The facts are what the site says. A site can be out of date.
 

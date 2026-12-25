@@ -59,6 +59,7 @@ const FEATURES = new Map(
   }),
 );
 
+const FEATURE_KEYS = new Set(["@type", "@id", "name", "value"]);
 const FLAG_FIELDS = ["seating", "accessibility"] as const;
 
 export function readOfficialFacts(
@@ -175,8 +176,11 @@ function readFeatures(node: SchemaNode) {
   for (const feature of list(node.amenityFeature)) {
     if (!isNode(feature) || typeof feature.name !== "string") continue;
     const key = FEATURES.get(foldedSearchName(feature.name));
-    if (key !== undefined && list(feature.value).length > 0)
-      say(key, readTruth(feature.value) ?? UNREADABLE);
+    if (key === undefined || list(feature.value).length === 0) continue;
+    const isPlain = Object.keys(feature).every((name) =>
+      FEATURE_KEYS.has(name),
+    );
+    say(key, (isPlain ? readTruth(feature.value) : undefined) ?? UNREADABLE);
   }
   for (const diet of list(node.suitableForDiet)) {
     const word = DIETS.get(localName(diet) ?? "");

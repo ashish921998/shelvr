@@ -132,6 +132,34 @@ describe("which venue a page describes", () => {
       "several_venues",
     ],
     ["another name", [restaurant({ name: "Casa Outra" })], "another_venue"],
+    [
+      "one venue with two addresses",
+      [
+        restaurant({
+          geo: undefined,
+          address: [
+            { streetAddress: "Rua Inventada 12", addressLocality: "Lisbon" },
+            { streetAddress: "Avenida B 5", addressLocality: "Lisbon" },
+          ],
+        }),
+      ],
+      "several_venues",
+    ],
+    [
+      "one venue with two points",
+      [restaurant({ geo: [restaurant().geo, {}] })],
+      "several_venues",
+    ],
+    [
+      "a key said twice",
+      [
+        JSON.stringify(restaurant({ opens: "12:00" })).replace(
+          '"opens":"12:00"',
+          '"opens":"12:00","\\u006fpens":"19:00"',
+        ),
+      ],
+      "malformed_data",
+    ],
     ["no name", [restaurant({ name: undefined })], "another_venue"],
     [
       "a point across town",
@@ -369,6 +397,18 @@ describe("other facts", () => {
         ),
       ),
     ).toEqual({ facts: {}, unreadable: ["seating", "walkIns"] });
+  });
+
+  it.each([
+    { validFrom: "2026-06-01", validThrough: "2026-09-30" },
+    { hoursAvailable: { dayOfWeek: "Monday" } },
+    { description: "In summer" },
+  ])("refuses a feature with a condition", (condition) => {
+    const feature = { name: "Outdoor seating", value: true, ...condition };
+    expect(facts({ amenityFeature: feature })).toEqual({
+      facts: {},
+      unreadable: ["seating"],
+    });
   });
 
   it("reads diets stated for the venue, not for one dish", () => {

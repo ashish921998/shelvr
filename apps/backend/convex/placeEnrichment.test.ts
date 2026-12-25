@@ -278,6 +278,10 @@ describe("the approved website", () => {
     "https://www.instagram.com/casaexemplo",
     "https://m.facebook.com/casaexemplo",
     "https://linktr.ee/casaexemplo",
+    "https://www.thefork.pt/casa",
+    "https://www.tripadvisor.co.uk/casa",
+    "https://www.google.pt/maps/place/casa",
+    "https://wa.me/351210000000",
     "https://casa-exemplo.example:8443/",
   ])("does not read %s even when it is approved", async (website) => {
     const t = newConvexTest();

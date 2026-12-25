@@ -78,7 +78,6 @@ export async function verifyPlaceEnrichment({ call, rows, setMode, log }) {
   await edit({ field: "address", timezone: "Europe/Lisbon" });
   passed("One invented venue is stored");
 
-  await setMode(undefined);
   await refuses(PREVIEW, { placeId }, "disabled");
   passed("Without the setting, nothing is read");
 

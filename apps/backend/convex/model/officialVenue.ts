@@ -42,6 +42,7 @@ const HOURS_KEYS = [
   "specialOpeningHoursSpecification",
 ];
 const LOCATED_KEYS = ["address", "geo", ...HOURS_KEYS];
+const SINGLE_KEYS = ["location", "address", "geo"];
 const BRANCH_KEYS = ["department", "subOrganization"];
 
 const holds = (node: SchemaNode, keys: readonly string[]) =>
@@ -66,7 +67,9 @@ export function findVenue(
 ): { node: SchemaNode } | { problem: AttributionProblem } {
   if (
     nodes.some(
-      (node) => holds(node, BRANCH_KEYS) || list(node.location).length > 1,
+      (node) =>
+        holds(node, BRANCH_KEYS) ||
+        SINGLE_KEYS.some((key) => list(node[key]).length > 1),
     )
   )
     return { problem: "several_venues" };

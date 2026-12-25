@@ -29,28 +29,25 @@ const DISPUTABLE = [
   "contact",
 ];
 
+const SHARED_BRANDS =
+  /(?:^|\.)(?:booking|facebook|google|instagram|opentable|thefork|tiktok|tripadvisor|twitter|yelp|youtube)(?:\.com?)?\.[a-z]{2,3}$/;
 const SHARED_HOSTS = [
   "beacons.ai",
   "bio.link",
-  "booking.com",
-  "facebook.com",
   "fb.com",
+  "fb.me",
   "goo.gl",
-  "google.com",
-  "instagram.com",
+  "instagr.am",
   "linkin.bio",
   "linktr.ee",
   "lnk.bio",
-  "opentable.com",
-  "thefork.com",
+  "maps.apple.com",
+  "threads.com",
   "threads.net",
-  "tiktok.com",
-  "tripadvisor.com",
-  "twitter.com",
+  "wa.me",
+  "whatsapp.com",
   "x.com",
-  "yelp.com",
   "youtu.be",
-  "youtube.com",
 ];
 
 export const targetValidator = v.object({
@@ -121,12 +118,15 @@ export function openPreview(
 export function localDate(time: number, timezone: string | undefined): string {
   const zone =
     timezone !== undefined && isValidTimezone(timezone) ? timezone : "UTC";
-  return new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: zone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(time);
+  }).formatToParts(time);
+  return ["year", "month", "day"]
+    .map((type) => parts.find((part) => part.type === type)?.value)
+    .join("-");
 }
 
 export async function readTarget(
@@ -178,6 +178,7 @@ function isOwnSite(website: string): boolean {
     return (
       protocol === "https:" &&
       !isPinterestHost(hostname) &&
+      !SHARED_BRANDS.test(hostname) &&
       !SHARED_HOSTS.some(
         (shared) => hostname === shared || hostname.endsWith(`.${shared}`),
       )
