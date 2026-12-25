@@ -6,6 +6,7 @@ import {
   existsSync,
   linkSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -80,6 +81,13 @@ export function testSelectors(names) {
   return names
     .filter((name) => name !== "--" && name !== "--serve")
     .map((name) => `-only-testing:${TEST_TARGET}/${name}`);
+}
+
+export function journeyNames(dir = join(IOS, TEST_TARGET)) {
+  return readdirSync(dir)
+    .filter((file) => file.endsWith("Journey.swift"))
+    .map((file) => file.slice(0, -".swift".length))
+    .sort();
 }
 
 export function missingJourneys(selectors, ran) {
@@ -350,7 +358,7 @@ async function tailBackend(flags) {
   return stop;
 }
 
-function runTests(udid, url, selectors) {
+function runTests(udid, url, selectors, expected) {
   const billing = run(join(IOS, "Config/prepare-billing.sh"), ["Debug"]);
   if (billing.status !== 0) {
     throw new Error(`prepare-billing.sh failed: ${billing.stderr}`);
@@ -403,9 +411,15 @@ function runTests(udid, url, selectors) {
     child.stderr.on("data", onData);
     child.on("close", (code) => {
       running.delete(child.pid);
-      writeFileSync(logPath, Buffer.concat(chunks));
-      console.log(`xcodebuild log: ${logPath}`);
-      const missing = missingJourneys(selectors, ran);
+      try {
+        writeFileSync(logPath, Buffer.concat(chunks));
+        console.log(`xcodebuild log: ${logPath}`);
+      } catch (error) {
+        console.error(`Could not write ${logPath}: ${error.message}`);
+        done(1);
+        return;
+      }
+      const missing = missingJourneys(expected, ran);
       if (code === 0 && (ran.size === 0 || missing.length > 0)) {
         console.error(
           `No test ran for: ${missing.join(", ") || "any journey"}`,
@@ -430,8 +444,11 @@ async function main(argv) {
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.once(signal, async () => {
       shuttingDown = true;
-      await stopAll(running);
-      process.exit(argv.includes("--serve") ? 0 : 130);
+      const failed = (await stopAll(running)).filter(
+        (result) => result.status === "rejected",
+      );
+      for (const { reason } of failed) console.error(reason.message);
+      process.exit(failed.length > 0 ? 1 : argv.includes("--serve") ? 0 : 130);
     });
   }
   const backend = await startBackend();
@@ -439,7 +456,13 @@ async function main(argv) {
   if (argv.includes("--serve")) return new Promise(() => {});
   let code = 1;
   try {
-    code = await runTests(udid, backend.url, testSelectors(argv));
+    const selectors = testSelectors(argv);
+    code = await runTests(
+      udid,
+      backend.url,
+      selectors,
+      selectors.length > 0 ? selectors : testSelectors(journeyNames()),
+    );
   } finally {
     await backend.stop();
   }

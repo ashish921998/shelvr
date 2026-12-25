@@ -17,6 +17,7 @@ import {
   jwtKeys,
   localConvexEnv,
   finishedCase,
+  journeyNames,
   missingJourneys,
   pickDevice,
   recordBackend,
@@ -218,4 +219,23 @@ test("an interrupted run stops every tracked group, even one that ignores SIGTER
   await stopAll(new Set([stubborn.pid, polite.pid]), 300);
   assert.equal(stubborn.signalCode, "SIGKILL");
   assert.equal(polite.signalCode, "SIGTERM");
+});
+
+test("a default run expects every journey in the UI test target", () => {
+  const dir = mkdtempSync(join(tmpdir(), "journeys-"));
+  for (const file of [
+    "SaveLinkJourney.swift",
+    "SignInJourney.swift",
+    "Helpers.swift",
+  ]) {
+    writeFileSync(join(dir, file), "");
+  }
+  assert.deepEqual(journeyNames(dir), ["SaveLinkJourney", "SignInJourney"]);
+  assert.deepEqual(
+    missingJourneys(
+      testSelectors(journeyNames(dir)),
+      new Set(["SignInJourney"]),
+    ),
+    ["SaveLinkJourney"],
+  );
 });
