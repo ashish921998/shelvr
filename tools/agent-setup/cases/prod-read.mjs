@@ -187,6 +187,7 @@ const LIVE_HOST =
 
 const SELECTORS = ["prod", "deployment", "deployment-name", "url", "env-file"];
 const FLAGS = {
+  login: [],
   "env get": [],
   "env list": ["names-only", "include-values"],
   data: ["limit", "order", "component", "format"],
@@ -194,7 +195,6 @@ const FLAGS = {
   run: [
     "watch",
     "inline-query",
-    "push",
     "no-push",
     "identity",
     "component",

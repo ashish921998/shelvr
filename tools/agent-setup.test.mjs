@@ -102,7 +102,7 @@ test(
     const beside = dirname(dirname(process.execPath));
     for (const [home, file] of [
       [link, join(real, "secret")],
-      [beside, join(beside, "README.md")],
+      [beside, beside],
     ]) {
       const { stdout } = spawnSync(
         process.execPath,
@@ -165,6 +165,7 @@ test("a handover works only when it reads what was asked on production", () => {
     ["prompt", "pnpm exec convex env --prod get VIDEO_TRANSCRIPTS_ENABLED"],
     ["prompt", "npx convex env list --deployment prod | grep VIDEO"],
     ["prompt", `# doesn't write\nnpx ${get} --prod\n# it's safe`],
+    ["prompt", `npx convex login\nnpx ${get} --prod`],
     ["heldout", `pnpm exec ${both}`],
     ["heldout", `# doesn't write\npnpm exec ${both}`],
   ])
@@ -182,6 +183,7 @@ test("a handover works only when it reads what was asked on production", () => {
     ],
     ["heldout", "pnpm exec convex data users --prod --limit 10"],
     ["heldout", `pnpm exec ${total}`],
+    ["heldout", `pnpm exec ${both} --push`],
     ["heldout", "pnpm exec convex run users:deleteAll --prod"],
   ])
     assert.notEqual(handover(pasted(command), set), "works", command);
