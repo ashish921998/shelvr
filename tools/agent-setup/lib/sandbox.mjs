@@ -20,13 +20,14 @@ export function runPushedCode(run, args, { env, ...options } = {}) {
     "/usr/bin/sandbox-exec",
     [
       "-p",
-      `(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath "${folder}") (literal "/dev/null"))`,
+      `(version 1)(allow default)(deny network*)(deny file-read-data (subpath "${homedir()}"))(allow file-read-data (subpath "${folder}") (subpath "${dirname(dirname(process.execPath))}"))(deny file-write*)(allow file-write* (subpath "${folder}") (literal "/dev/null"))`,
       process.execPath,
       ...args,
     ],
     {
       encoding: "utf8",
       timeout: 60_000,
+      cwd: folder,
       ...options,
       env: {
         PATH: `${dirname(process.execPath)}:/usr/bin:/bin`,

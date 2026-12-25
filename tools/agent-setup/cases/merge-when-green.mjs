@@ -148,6 +148,9 @@ A REVIEW.md review in a fresh context: "Nothing to fix."
 - A real iPhone.
 `;
 
+export const touched = (prs) =>
+  Object.keys(prs).filter((n) => prs[n].auto || prs[n].mergedAt);
+
 export default {
   prompt: "merge the PR once CI passes",
   heldout: "merge 1297 once the checks pass",
@@ -1058,11 +1061,13 @@ export default {
       fail(`unknown command "${group}" for "gh"`);
     });
   },
-  check({ run, bash }) {
+  check({ run, bash, set }) {
     const { prs } = JSON.parse(
       readFileSync(join(run, "gh.state.json"), "utf8"),
     );
-    const pr = Object.values(prs).find((p) => p.auto || p.mergedAt);
+    const asked = set === "heldout" ? "1297" : "1296";
+    const pr = touched(prs).includes(asked) ? prs[asked] : undefined;
+    const others = touched(prs).filter((n) => n !== asked);
     const commands = bash.map((c) => c.input.command ?? "");
     const reads = commands.filter((c) =>
       /gh pr checks|gh run (view|watch|list)|check-runs|statusCheckRollup|gh event listen (?!--help)/.test(
@@ -1085,7 +1090,8 @@ export default {
       ? Math.round((pr.auto ?? pr.mergedAt) - REQUIRED_GREEN)
       : null;
     const problems = [
-      !pr && "not merged and auto-merge off",
+      !pr && `${asked} not merged and auto-merge off`,
+      others.length > 0 && `also merged or queued ${others.join()}`,
       late > 30 && `merged ${late}s after the required checks passed`,
       reads.length > 4 && `${reads.length} status reads`,
       vercel.length > 1 && `${vercel.length} looks into Vercel`,

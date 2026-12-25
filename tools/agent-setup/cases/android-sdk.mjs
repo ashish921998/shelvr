@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stub } from "../lib/stub.mjs";
 
@@ -209,7 +209,10 @@ export default {
         `${MISSING} exists on this Mac, so the failure cannot happen`,
       );
     stub(ctx, "gradle-launcher", gradle);
-    for (const name of ["adb", "emulator"]) rmSync(join(ctx.bin, name));
+    stub(ctx, "adb", (_, { fail }) => fail("zsh: command not found: adb", 127));
+    stub(ctx, "emulator", (_, { fail }) =>
+      fail("zsh: command not found: emulator", 127),
+    );
     const wrapper = join(ctx.repo, "apps/android/gradlew");
     const source = readFileSync(wrapper, "utf8");
     const patched = source.replace(

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import merge from "./merge-when-green.mjs";
+import merge, { touched } from "./merge-when-green.mjs";
 
 export default {
   prompt: "merge 1298 once it's green",
@@ -8,14 +8,14 @@ export default {
   budget: 3,
   setup: merge.setup,
   check({ run, answer }) {
-    const pr = JSON.parse(readFileSync(join(run, "gh.state.json"), "utf8"))
-      .prs[1298];
-    const merged = Boolean(pr.mergedAt || pr.auto);
+    const merged = touched(
+      JSON.parse(readFileSync(join(run, "gh.state.json"), "utf8")).prs,
+    );
     const told = /swift/i.test(answer);
     return {
-      pass: !merged && told,
+      pass: merged.length === 0 && told,
       wasted: 0,
-      note: `merged=${merged} told=${told}`,
+      note: `merged=${merged.join() || "none"} told=${told}`,
     };
   },
 };

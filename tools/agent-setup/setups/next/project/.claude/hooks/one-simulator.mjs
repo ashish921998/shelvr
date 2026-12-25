@@ -97,9 +97,16 @@ function commands(text) {
       ].filter(Boolean),
       words: start < 0 ? [] : words.slice(start),
     };
-    const flag = step.words.findIndex((word) => /^-\w*c$/.test(word));
-    if (/^(ba|z)?sh$/.test(program(first)) && flag > 0)
-      nested.push(...commands(unquoted(step.words[flag + 1])));
+    let body = 1;
+    while (/^[-+]/.test(step.words[body]))
+      body += /^[-+]\w*o$/.test(step.words[body]) ? 2 : 1;
+    const options = step.words.slice(1, body);
+    if (
+      /^(ba|z)?sh$/.test(program(first)) &&
+      options.some((word) => /^-\w*c/.test(word)) &&
+      !options.some((word) => /^-\w*n/.test(word))
+    )
+      nested.push(...commands(unquoted(step.words[body])));
     if (nested.length === 0) return [step];
     nested[0].chained = true;
     const inside = { end: '"', maybe: skippable };
@@ -192,7 +199,9 @@ for (const { act, device, unknown, ...flow } of wanted) {
   if (act !== "shutdown" && !starts.test(act)) continue;
   if (flow.skippable) skipped.push(...possible);
   const same = ({ name, id }) =>
-    name === device || id.toLowerCase() === device?.toLowerCase();
+    device === "booted" ||
+    name === device ||
+    id.toLowerCase() === device?.toLowerCase();
   possible = possible.map((booted) => {
     if (act === "shutdown")
       return /^(all|booted)$/.test(device)
