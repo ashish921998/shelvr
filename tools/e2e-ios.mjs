@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import { isMainModule } from "./main-module.mjs";
@@ -84,10 +85,18 @@ export function testSelectors(names) {
 }
 
 export function journeyNames(dir = join(IOS, TEST_TARGET)) {
-  return readdirSync(dir)
+  const required = [
+    "DeleteAccountJourney",
+    "PaywallJourney",
+    "PlanDateJourney",
+    "SaveLinkJourney",
+    "ShareListJourney",
+    "SignInJourney",
+  ];
+  const discovered = readdirSync(dir)
     .filter((file) => file.endsWith("Journey.swift"))
-    .map((file) => file.slice(0, -".swift".length))
-    .sort();
+    .map((file) => file.slice(0, -".swift".length));
+  return [...new Set([...required, ...discovered])].sort();
 }
 
 export function missingJourneys(selectors, ran) {
@@ -97,7 +106,7 @@ export function missingJourneys(selectors, ran) {
 }
 
 export function finishedCase(line) {
-  const match = /^Test Case '-\[\w+\.(\w+) (\w+)\]' (passed|failed) /.exec(
+  const match = /^Test Case '-\[ShelvrUITests\.(\w+) (\w+)\]' passed /.exec(
     line,
   );
   return match && [match[1], `${match[1]}/${match[2]}`];
@@ -176,6 +185,23 @@ function owners(path) {
 }
 
 export function takeLock(path, isAlive = alive, graceMs = 10_000) {
+  const guard = new DatabaseSync(`${path}.sqlite`);
+  try {
+    guard.exec("BEGIN EXCLUSIVE");
+    claimOwnership(path, isAlive, graceMs);
+  } catch (error) {
+    guard.close();
+    if (error.errcode === 5) {
+      throw new Error(
+        "Another e2e run is using this checkout. Wait for it to stop.",
+      );
+    }
+    throw error;
+  }
+  process.once("exit", () => guard.close());
+}
+
+function claimOwnership(path, isAlive, graceMs) {
   try {
     publish(path, String(process.pid), { exclusive: true });
   } catch (error) {
@@ -229,12 +255,29 @@ function run(command, args, options = {}) {
   return spawnSync(command, args, { encoding: "utf8", ...options });
 }
 
-function convexCli(args, options = {}) {
-  return run(join(ROOT, "node_modules/.bin/convex"), args, {
+async function convexCli(args) {
+  assertNotShuttingDown();
+  const child = spawn(join(ROOT, "node_modules/.bin/convex"), args, {
     cwd: PROJECT,
     env: localConvexEnv(process.env),
-    ...options,
+    detached: true,
+    stdio: "ignore",
   });
+  const closed = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", resolve);
+  });
+  if (!child.pid) return await closed;
+  running.add(child.pid);
+  try {
+    recordBackend(LOCK, child.pid);
+    return await closed;
+  } finally {
+    if (!shuttingDown) {
+      await stopGroup(child.pid);
+      running.delete(child.pid);
+    }
+  }
 }
 
 function deviceInUse(udid) {
@@ -282,9 +325,10 @@ async function startBackend() {
   );
   const flags = ["--typecheck", "disable", "--codegen", "disable"];
   for (let attempt = 1; attempt <= 3; attempt += 1) {
-    convexCli(["dev", "--once", ...flags]);
+    await convexCli(["dev", "--once", ...flags]);
     if (existsSync(join(PROJECT, ".env.local"))) break;
   }
+  assertNotShuttingDown();
   const local = readFileSync(join(PROJECT, ".env.local"), "utf8");
   const url = assertLoopback(envValue(local, "CONVEX_URL"));
   const keys = jwtKeys();
@@ -295,8 +339,8 @@ async function startBackend() {
     ["JWT_PRIVATE_KEY", keys.privateKey],
     ["JWKS", keys.jwks],
   ]) {
-    const set = convexCli(["env", "set", name, "--", value]);
-    if (set.status !== 0) throw new Error(`convex env set ${name} failed`);
+    const set = await convexCli(["env", "set", name, "--", value]);
+    if (set !== 0) throw new Error(`convex env set ${name} failed`);
   }
   let stop;
   for (let attempt = 1; !stop; attempt += 1) {
@@ -396,6 +440,7 @@ function runTests(udid, url, selectors, expected) {
     const chunks = [];
     let pending = "";
     const ran = new Set();
+    const skipped = new Set();
     const show = /^(Test Case|\*\* TEST|.*error:|Testing failed)/;
     const onData = (chunk) => {
       chunks.push(chunk);
@@ -404,6 +449,9 @@ function runTests(udid, url, selectors, expected) {
       pending = lines.pop() ?? "";
       for (const line of lines) {
         if (show.test(line)) console.log(line);
+        const skip =
+          /^Test Case '-\[ShelvrUITests\.(\w+) (\w+)\]' skipped/.exec(line);
+        if (skip) skipped.add(`${skip[1]}/${skip[2]}`);
         for (const name of finishedCase(line) ?? []) ran.add(name);
       }
     };
@@ -419,10 +467,10 @@ function runTests(udid, url, selectors, expected) {
         done(1);
         return;
       }
-      const missing = missingJourneys(expected, ran);
+      const missing = [...missingJourneys(expected, ran), ...skipped];
       if (code === 0 && (ran.size === 0 || missing.length > 0)) {
         console.error(
-          `No test ran for: ${missing.join(", ") || "any journey"}`,
+          `No passing test for: ${missing.join(", ") || "any journey"}`,
         );
         done(1);
         return;
@@ -442,7 +490,8 @@ async function main(argv) {
   prepareDevice(udid);
   const started = Date.now();
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-    process.once(signal, async () => {
+    process.on(signal, async () => {
+      if (shuttingDown) return;
       shuttingDown = true;
       const failed = (await stopAll(running)).filter(
         (result) => result.status === "rejected",
@@ -472,8 +521,11 @@ async function main(argv) {
 
 if (isMainModule(import.meta.url)) {
   main(process.argv.slice(2)).then(
-    (code) => process.exit(code),
+    (code) => {
+      if (!shuttingDown) process.exit(code);
+    },
     (error) => {
+      if (shuttingDown) return;
       console.error(error.message);
       process.exit(1);
     },

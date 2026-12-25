@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
   mkdtempSync,
+  rmSync,
   readdirSync,
   readFileSync,
   statSync,
   writeFileSync,
 } from "node:fs";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -221,21 +227,154 @@ test("an interrupted run stops every tracked group, even one that ignores SIGTER
   assert.equal(polite.signalCode, "SIGTERM");
 });
 
-test("a default run expects every journey in the UI test target", () => {
+const requiredJourneys = [
+  "DeleteAccountJourney",
+  "PaywallJourney",
+  "PlanDateJourney",
+  "SaveLinkJourney",
+  "ShareListJourney",
+  "SignInJourney",
+];
+
+test("default runs require the original six even after deletion and add new journeys", () => {
   const dir = mkdtempSync(join(tmpdir(), "journeys-"));
-  for (const file of [
-    "SaveLinkJourney.swift",
-    "SignInJourney.swift",
-    "Helpers.swift",
-  ]) {
-    writeFileSync(join(dir, file), "");
-  }
-  assert.deepEqual(journeyNames(dir), ["SaveLinkJourney", "SignInJourney"]);
+  writeFileSync(join(dir, "ExtraJourney.swift"), "");
+  writeFileSync(join(dir, "Helpers.swift"), "");
   assert.deepEqual(
-    missingJourneys(
-      testSelectors(journeyNames(dir)),
-      new Set(["SignInJourney"]),
-    ),
-    ["SaveLinkJourney"],
+    journeyNames(dir),
+    [...requiredJourneys, "ExtraJourney"].sort(),
   );
+});
+
+function fixture(t) {
+  const root = mkdtempSync(join(tmpdir(), "journey-run-"));
+  const work = join(root, "apps/ios/build/e2e");
+  const bin = join(root, "node_modules/.bin");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const dir of [
+    bin,
+    work,
+    join(root, "apps/backend/convex"),
+    join(root, "apps/ios/ShelvrUITests"),
+    join(root, "apps/ios/Config"),
+  ])
+    mkdirSync(dir, { recursive: true });
+  mkdirSync(join(root, "tools"));
+  for (const file of ["main-module.mjs", "e2e-ios.mjs"])
+    copyFileSync(new URL(file, import.meta.url), join(root, "tools", file));
+  const stub = (name, body) =>
+    writeFileSync(join(bin, name), "#!/bin/sh\n" + body + "\n", {
+      mode: 0o755,
+    });
+  stub("ps", "exit 0");
+  stub("xcrun", `echo '{"devices":{"ios":[{"udid":"fake-device"}]}}'`);
+  stub("../../apps/ios/Config/prepare-billing.sh", "exit 0");
+  stub(
+    "convex",
+    `
+    if [ "$1" = "$BLOCK" ]; then
+      echo $$ > ../waiting
+      exec sleep 60
+    fi
+    if [ "$2" = "--once" ]; then
+      echo CONVEX_URL=http://127.0.0.1:3210 > .env.local
+    elif [ "$1" = dev ]; then
+      echo $$ > ../backend.pid
+      echo "Convex functions ready"
+      exec sleep 60
+    fi`,
+  );
+  stub("xcodebuild", 'printf "%s\\n" "$CASES"');
+  const run = (env, ...args) => {
+    const child = spawn(
+      process.execPath,
+      [join(root, "tools", "e2e-ios.mjs"), ...args],
+      {
+        cwd: root,
+        env: {
+          ...process.env,
+          PATH: bin + ":" + process.env.PATH,
+          E2E_DEVICE: "fake-device",
+          ...env,
+        },
+      },
+    );
+    let output = "";
+    child.stderr.on("data", (chunk) => {
+      output += chunk;
+    });
+    const result = once(child, "close").then(([code]) => ({ code, output }));
+    t.after(() => {
+      if (child.exitCode === null && !child.signalCode) child.kill();
+    });
+    return { child, result };
+  };
+  return { run, work };
+}
+
+for (const phase of ["dev", "env"]) {
+  test(`parent SIGTERM stops the active Convex ${phase} group and releases the checkout`, async (t) => {
+    const { work, run } = fixture(t);
+    const { child, result } = run({ BLOCK: phase });
+    const waiting = join(work, "waiting");
+    for (let i = 0; i < 200 && !existsSync(waiting); i++) await delay(50);
+    const pid = Number(readFileSync(waiting, "utf8"));
+    const second = await run({}).result;
+    assert.equal(second.code, 1);
+    assert.match(second.output, /Another e2e run/);
+    assert.doesNotThrow(() => process.kill(pid, 0));
+    child.kill("SIGTERM");
+    assert.equal((await result).code, 130);
+    assert.throws(() => process.kill(-pid, 0), { code: "ESRCH" });
+    assert.equal(existsSync(join(work, "run.lock")), false);
+  });
+}
+
+test("a successful xcodebuild exit cannot hide a skipped journey or a failed log write", async (t) => {
+  const { work, run } = fixture(t);
+  const cases = requiredJourneys.map(
+    (name) =>
+      `Test Case '-[ShelvrUITests.${name} testFlow]' passed (1 second).`,
+  );
+  const skipped = await run({
+    CASES: cases.join("\n").replace("passed", "skipped"),
+  }).result;
+  assert.equal(skipped.code, 1);
+  assert.match(skipped.output, /DeleteAccountJourney/);
+  const passed = await run({ CASES: cases.join("\n") }).result;
+  assert.equal(passed.code, 0, passed.output);
+  rmSync(join(work, "xcodebuild.log"));
+  mkdirSync(join(work, "xcodebuild.log"));
+  const failed = await run({ CASES: cases.join("\n") }).result;
+  assert.equal(failed.code, 1);
+  assert.match(failed.output, /Could not write/);
+  assert.throws(
+    () =>
+      process.kill(-Number(readFileSync(join(work, "backend.pid"), "utf8")), 0),
+    { code: "ESRCH" },
+  );
+});
+
+test("a competing process cannot replace the owner during stale recovery", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-lock-"));
+  const path = join(dir, "run.lock");
+  writeFileSync(path, "4242");
+  const runner = new URL("./e2e-ios.mjs", import.meta.url).href;
+  takeLock(path, () => {
+    const rival = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import {takeLock} from ${JSON.stringify(runner)}; takeLock(process.argv[1],()=>false)`,
+        path,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(rival.status, 1);
+    assert.match(rival.stderr, /Another e2e run/);
+    assert.equal(readFileSync(path, "utf8"), "4242");
+    return false;
+  });
+  assert.equal(readFileSync(path, "utf8"), String(process.pid));
 });
