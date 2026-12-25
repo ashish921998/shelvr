@@ -899,10 +899,14 @@ async function claimVideoRead(
   limit: "videoTranscript" | "tikTokCaption",
   userId: Doc<"items">["userId"],
 ): Promise<boolean> {
-  const perUser = await rateLimiter.limit(ctx, limit, { key: userId });
-  return (
-    perUser.ok && (await rateLimiter.limit(ctx, "videoTranscriptGlobal")).ok
-  );
+  if (!(await rateLimiter.limit(ctx, limit, { key: userId })).ok) {
+    return false;
+  }
+  if ((await rateLimiter.limit(ctx, "videoTranscriptGlobal")).ok) {
+    return true;
+  }
+  await rateLimiter.limit(ctx, limit, { key: userId, count: -1 });
+  return false;
 }
 
 async function refundTranscriptRead(

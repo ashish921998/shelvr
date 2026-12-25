@@ -118,6 +118,7 @@ beforeEach(() => {
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
   vi.stubEnv("TREG_API_KEY", "unit-test-only");
   vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "true");
+  vi.stubEnv("MONID_ENABLED", "false");
   safeFetch.mockReset();
   generateObject.mockReset();
   fetchMock.mockReset();
@@ -492,6 +493,58 @@ describe("processItem reading a video's speech", () => {
     expect(fetchMock).toHaveBeenCalledTimes(50);
     const limited = await t.run((ctx) => ctx.db.get(itemId!));
     expect(limited).toMatchObject({ enrichment: "partial", stepFailed: true });
+  });
+
+  describe.each([
+    ["transcript", "videoTranscript", () => model(true)],
+    [
+      "caption",
+      "tikTokCaption",
+      () => {
+        serveEmptyOEmbed();
+        model(false);
+      },
+    ],
+  ] as const)("when a limit refuses a %s read", (_name, limit, serve) => {
+    async function tokensLeft(
+      t: ReturnType<typeof newConvexTest>,
+      userId: Id<"users">,
+    ) {
+      return await t.run(
+        async (ctx) =>
+          (await rateLimiter.getValue(ctx, limit, { key: userId })).value,
+      );
+    }
+
+    async function processAfterSpending(personal: number, global: number) {
+      serve();
+      const t = newConvexTest();
+      const userId = await t.run((ctx) => insertConsentingUser(ctx));
+      await t.run(async (ctx) => {
+        await rateLimiter.limit(ctx, limit, { key: userId, count: personal });
+        await rateLimiter.limit(ctx, "videoTranscriptGlobal", {
+          count: global,
+        });
+      });
+      const before = await tokensLeft(t, userId);
+      await process(t, userId);
+      return { before, after: await tokensLeft(t, userId) };
+    }
+
+    it("gives the person's token back when everyone's limit is used up", async () => {
+      const { before, after } = await processAfterSpending(3, 200);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(after).toBeCloseTo(before, 1);
+    });
+
+    it("gives nothing back when the person's own limit is used up", async () => {
+      const burst = { videoTranscript: 50, tikTokCaption: 25 }[limit];
+      const { before, after } = await processAfterSpending(burst, 1);
+
+      expect(before).toBeCloseTo(0, 1);
+      expect(after).toBeCloseTo(0, 1);
+    });
   });
 });
 

@@ -302,6 +302,7 @@ beforeEach(() => {
   vi.stubEnv("POSTHOG_PROJECT_TOKEN", "");
   vi.stubEnv("TREG_API_KEY", "unit-test-only");
   vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "true");
+  vi.stubEnv("MONID_ENABLED", "false");
   generateObject.mockReset();
   streamObject.mockReset();
   readPage.mockReset();
