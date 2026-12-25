@@ -36,9 +36,9 @@ struct SharedInboxReceiver: ViewModifier {
       }
       .onChange(of: plansRequested) {
         guard plansRequested else { return }
-        if billing != nil { plansRequested = false }
-        else if failure?.requiresPro == true { failure = nil; showPlans() }
-        else { InboxSignal.shared.wake() }
+        guard billing == nil else { plansRequested = false; return }
+        failure = nil
+        InboxSignal.shared.wake()
       }
       .task(id: phase == .active ? backend.userID : nil) {
         guard phase == .active, let owner = backend.userID else { return }
@@ -161,19 +161,21 @@ struct SharedInboxReceiver: ViewModifier {
       guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
       var shared: [Shared] = []
+      var refused = false
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
           deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
             capture(event)
+            if case .failed(_, .proRequired) = event { refused = true }
             if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
           })
         if !Task.isCancelled, backend.userID == owner {
-          if plansRequested, result?.requiresPro == true { showPlans() } else { failure = result }
+          if plansRequested, refused { showPlans() } else { failure = result }
           plansRequested = false
         }
       }
       catch ShareInboxError.ownerChanged {}
-      catch where !Task.isCancelled && backend.userID == owner { failure = .init() }
+      catch where !Task.isCancelled && backend.userID == owner { failure = .init(); plansRequested = false }
       catch {}
       guard !Task.isCancelled, backend.userID == owner else { continue }
       if InboxSignal.shared.phase == .background {
