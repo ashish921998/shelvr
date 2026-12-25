@@ -263,11 +263,43 @@ struct ShareSheetStateTests {
     #expect(!session.closed)
   }
 
-  @Test func plansThatCannotOpenSayToOpenShelvrAndDropTheButton() {
-    let state = ShareSheetState.needsPro(operationID: operationID, openFailed: true)
-    #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody share.linkWaiting share.openForPlans")
-    #expect(state.action == .done)
-    #expect(!state.autoCloses(voiceOver: false))
+  @MainActor @Test func plansThatCannotOpenSayToOpenShelvrAndLeaveOnlyDone() throws {
+    var closes = 0
+    let session = ShareSheetSession(voiceOver: { false }, onClose: { closes += 1 })
+    session.state = .needsPro(operationID: operationID)
+    session.plansOpened(false, for: operationID)
+    #expect(session.detail(keys) == "freePlan.leftBody share.linkWaiting share.openForPlans")
+    #expect(!session.closed)
+    let button = try #require(session.button)
+    #expect(button.action == .done)
+    session.dispatch(button, publish: { Issue.record("Replayed save") },
+      retryInput: { Issue.record("Reread attachment") }, seePlans: { _ in Issue.record("Opened plans") })
+    #expect(closes == 1)
+  }
+
+  @MainActor @Test func plansThatOpenCloseTheSheetOnce() {
+    var closes = 0
+    let session = ShareSheetSession(voiceOver: { false }, onClose: { closes += 1 })
+    session.state = .needsPro(operationID: operationID)
+    session.plansOpened(true, for: operationID)
+    session.plansOpened(false, for: operationID)
+    #expect(session.closed)
+    #expect(closes == 1)
+    #expect(session.detail(keys) == "freePlan.leftBody share.linkWaiting")
+  }
+
+  @Test func theRefusalIsTranslatedInEveryLanguage() throws {
+    let bundle = try #require(Bundle(url: CopyTests.locales))
+    let english = Copy(bundle: bundle, preferredLanguages: ["en"])
+    for locale in Copy.supportedLocales {
+      let copy = Copy(bundle: bundle, preferredLanguages: [locale])
+      let detail = try #require(ShareSheetState.needsPro(operationID: operationID, openFailed: true).detail(copy, pinsChecked: false))
+      for key in ["share.linkWaiting", "share.openForPlans"] {
+        #expect(copy(key) != key)
+        #expect(detail.contains(copy(key)))
+        #expect(locale == "en" || copy(key) != english(key), "\(locale) has English for \(key)")
+      }
+    }
   }
 
   @Test(arguments: [401, 429, 500, nil] as [Int?])

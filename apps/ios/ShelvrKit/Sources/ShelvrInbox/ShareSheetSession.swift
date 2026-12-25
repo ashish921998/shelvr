@@ -56,6 +56,10 @@ import Observation
     }
   }
 
+  public func plansOpened(_ opened: Bool, for operationID: String) {
+    if opened { close() } else { state = .needsPro(operationID: operationID, openFailed: true) }
+  }
+
   public func close() {
     guard !closed else { return }
     closed = true
