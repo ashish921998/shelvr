@@ -308,8 +308,20 @@ export type ImportRecord = Pick<
   | "lat"
   | "lng"
   | "proposedSource"
+  | "proposedRef"
   | "proposedObservedAt"
 >;
+
+export const senderOf = ({
+  provider,
+  ref,
+  proposedSource,
+  proposedRef,
+}: Pick<
+  Doc<"placeMatchReviews">,
+  "provider" | "ref" | "proposedSource" | "proposedRef"
+>): string | undefined =>
+  proposedRef ?? (provider === proposedSource ? ref : undefined);
 
 export const wholeRecord = (record?: ImportRecord): Partial<ImportRecord> =>
   record === undefined ? {} : { city: undefined, ...record };
@@ -350,24 +362,40 @@ export async function openReview(
   return null;
 }
 
+async function reviewToUpdate(
+  ctx: QueryCtx,
+  { provider, ref, reason, record }: ReviewDraft,
+) {
+  const sender = senderOf({ provider, ref, ...record });
+  const open = await openReviews(ctx, provider, ref);
+  const same = open.filter(
+    (row) =>
+      row.reason === reason && row.proposedSource === record?.proposedSource,
+  );
+  const own = same.find((row) => senderOf(row) === sender);
+  if (own) return { review: own, isOwn: true };
+  const unnamed = same.find((row) => senderOf(row) === undefined);
+  if (unnamed) return { review: unnamed, isOwn: true };
+  return {
+    review: open.length < MAX_OPEN_REVIEWS ? undefined : same[0],
+    isOwn: false,
+  };
+}
+
 export async function recordReview(
   ctx: MutationCtx,
   draft: ReviewDraft,
 ): Promise<{ reviewId: Id<"placeMatchReviews">; opened: boolean }> {
-  const open = await openReview(
-    ctx,
-    draft.provider,
-    draft.ref,
-    draft.reason,
-    draft.record?.proposedSource,
-  );
+  const { review: open, isOwn } = await reviewToUpdate(ctx, draft);
   const placeIds = [
     ...new Set([...draft.placeIds, ...(open?.placeIds ?? [])]),
   ].slice(0, MAX_REVIEW_PLACES);
   if (open) {
     const sent = draft.record?.proposedObservedAt ?? -Infinity;
-    const newer = sent > (open.proposedObservedAt ?? -Infinity);
-    const isOwn = draft.record?.proposedSource === draft.provider;
+    const held = open.proposedObservedAt ?? -Infinity;
+    const names = draft.record?.proposedRef !== undefined;
+    const isUnnamed = names && senderOf(open) === undefined;
+    const newer = sent > held || (isUnnamed && sent === held);
     const fields = {
       ...(newer && isOwn ? wholeRecord(draft.record) : {}),
       ...(placeIds.some((id, i) => id !== open.placeIds[i])

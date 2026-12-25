@@ -18,6 +18,7 @@ import {
   mirrorVerdict,
   refRows,
   refsOf,
+  senderOf,
 } from "./providerRefs";
 
 const REASONS: Record<MatchReviewReason, Severity> = {
@@ -233,7 +234,9 @@ export async function auditReview(
     .take(20);
   const same = twins.filter(
     (twin) =>
-      twin.reason === row.reason && twin.proposedSource === row.proposedSource,
+      twin.reason === row.reason &&
+      twin.proposedSource === row.proposedSource &&
+      senderOf(twin) === senderOf(row),
   );
   if (same.length > 1 && same[0]._id === row._id) counts.duplicateOpenReviews++;
 }

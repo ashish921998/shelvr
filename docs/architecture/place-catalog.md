@@ -2448,7 +2448,7 @@ nothing subscribes to the query, and its `now` argument already changes on every
   stored and an `unknown_city` review. No city is ever created.
 
 **Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review per
-provider that sends it, however often it is sent, dated by the newest release that sent it. A writer that
+provider that sends it, and for a second provider id one per record, however often it is sent, dated by the newest release that sent it. A writer that
 names no source, such as `storeCatalog` or a merge, keeps its own review beside them. A record that
 resolves closes its own reviews of its ids and those with no source, except a `value_conflict`. A
 `provider_conflict` with no source stays open while it names a venue other than the one that now holds
@@ -2544,7 +2544,7 @@ the times, reads and writes measured on a real local backend, and newer projecti
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
 **Rollback of the code.** Revert it and keep the schema: `placeDetails` and `placeImportRuns`
-must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
+must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt` and `placeMatchReviews.proposedRef`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 
@@ -2710,7 +2710,7 @@ again. A second provider id on the record is ignored when it belongs to a venue 
 
 An open review now follows its record. When a newer release changes a record that has several open reviews, each of them takes the new
 name, city and point together with the release. Before, only one did, and the others showed old values under the new release.
-A review about a second provider id keeps the record that opened it, because another record can carry the same second id.
+A review about a second provider id also stores the record it came from, in `placeMatchReviews.proposedRef`. Only that record updates or dates it. Another record with the same second id gets its own review, and one answer closes them all. When 20 reviews of an id are open, another record only adds its venue to one of them. A second-id review from before this field cannot be settled until its area is imported again, with the same or a newer release.
 
 **Which venues can be merged.** Two unmerged `catalog` venues that nothing hides, at most 50 km apart. The one that goes away is the loser and
 the other the survivor. A venue is refused when it, or a venue merged into it, holds an Apple id, category, reference or fact, even
@@ -2774,7 +2774,7 @@ and a decision without its venue or review. It reports ids that moved on and ans
 - The reason is stored as typed. Do not put a person's name or details in it.
 - The rules were tested on `convex-test`. The local check has not run on a real backend.
 
-**Deploy and rollback.** Two new tables and no change to an existing one. After a revert, keep both tables declared once they have a row.
+**Deploy and rollback.** Two new tables and one optional field on an existing one, `placeMatchReviews.proposedRef`, which every import fills on the reviews it opens or updates. After a revert, keep the field and both tables declared once a row has them.
 Finish every open merge first, because older code does not know it is open. References, redirects and closed reviews are
 ordinary rows that older code already follows, with one exception: older code asks again about a retired id that an operator settled.
 

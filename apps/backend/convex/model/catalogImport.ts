@@ -42,6 +42,7 @@ import {
   matchIds,
   openReviews,
   recordReview,
+  senderOf,
   type ReviewDraft,
   wholeRecord,
 } from "./providerRefs";
@@ -196,7 +197,8 @@ export async function importPlace(
         ctx,
         run,
         own,
-        CREATE_BLOCKS.has(decision.outcome) ? undefined : incoming.record,
+        incoming.record,
+        CREATE_BLOCKS.has(decision.outcome),
       );
     return { outcome: decision.outcome, ...none, openedReviews };
   }
@@ -258,6 +260,7 @@ async function skipPlace(
       if (
         row.proposedSource === run.provider &&
         row.reason !== "value_conflict" &&
+        senderOf(row) === place.ref &&
         Math.max(row.proposedObservedAt ?? 0, row.lastSeenAt ?? 0) <
           run.observedAt &&
         !isCovered(row, run.newer)
@@ -293,6 +296,7 @@ async function incomingOf(
       lat,
       lng,
       proposedSource: provider,
+      proposedRef: place.ref,
       proposedObservedAt: observedAt,
     },
     match: {
@@ -622,23 +626,21 @@ async function confirmReviews(
   ctx: MutationCtx,
   { provider, observedAt }: Release,
   open: readonly Review[],
-  record?: ImportRecord,
+  record: ImportRecord,
+  isLeftOut = false,
 ): Promise<void> {
+  const seen = isLeftOut ? "lastSeenAt" : "proposedObservedAt";
   for (const { _id } of open) {
     const row = await ctx.db.get(_id);
-    const isOwn =
-      row?.provider === provider || row?.reason === "value_conflict";
-    const seen =
-      record === undefined || !isOwn ? "lastSeenAt" : "proposedObservedAt";
+    const isFact = row?.reason === "value_conflict";
     if (
       row?.status === "open" &&
       row.proposedSource === provider &&
+      (isFact || senderOf(row) === record.proposedRef) &&
       (row[seen] ?? 0) < observedAt
     )
       await ctx.db.patch(_id, {
-        ...(isOwn && row.reason !== "value_conflict"
-          ? wholeRecord(record)
-          : {}),
+        ...(isFact || isLeftOut ? {} : wholeRecord(record)),
         [seen]: observedAt,
       });
   }

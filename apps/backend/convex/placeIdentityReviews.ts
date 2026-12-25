@@ -19,7 +19,7 @@ import {
   providerValidator,
   refStateValidator,
 } from "./model/placeRefFields";
-import { MAX_REVIEW_PLACES } from "./model/providerRefs";
+import { MAX_REVIEW_PLACES, senderOf } from "./model/providerRefs";
 import {
   applySettlement,
   planSettlement,
@@ -58,6 +58,7 @@ const reviewValidator = v.object({
   lat: v.optional(v.number()),
   lng: v.optional(v.number()),
   source: v.optional(provenanceSourceValidator),
+  recordRef: v.optional(v.string()),
   observedAt: v.optional(v.number()),
   lastSeenAt: v.optional(v.number()),
   placeIds: v.array(v.id("places")),
@@ -85,6 +86,7 @@ const reviewView = (
     lat: review.lat,
     lng: review.lng,
     source: review.proposedSource,
+    recordRef: senderOf(review),
     observedAt: review.proposedObservedAt,
     lastSeenAt: review.lastSeenAt,
     placeIds: review.placeIds,

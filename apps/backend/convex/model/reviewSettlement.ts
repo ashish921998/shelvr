@@ -25,6 +25,7 @@ import {
   recordReview,
   type RefMode,
   requireProviderRef,
+  senderOf,
   setEditorsRef,
   validRef,
 } from "./providerRefs";
@@ -159,6 +160,7 @@ export function recordOf(review: Review): StoredRecord | null {
     lat !== undefined &&
     lng !== undefined &&
     observedAt !== undefined;
+  if (senderOf(review) === undefined) return null;
   if (!complete || (source !== "overture" && source !== "foursquare"))
     return null;
   const fits = (text: string) =>

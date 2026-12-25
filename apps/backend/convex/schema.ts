@@ -284,6 +284,7 @@ export default defineSchema({
     placeId: v.optional(v.id("places")),
     existingSource: v.optional(provenanceSourceValidator),
     proposedSource: v.optional(provenanceSourceValidator),
+    proposedRef: v.optional(v.string()),
     sourceUrl: v.optional(v.string()),
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),
