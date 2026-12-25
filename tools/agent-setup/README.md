@@ -19,6 +19,8 @@ the whole agent setup. Use it before changing AGENTS.md, a skill, a hook or user
 
 ## Commands
 
+Run every command here from `tools/agent-setup`.
+
     node run.mjs --live --env current,next --case all -k 3    # score both setups
     node run.mjs --live --env next --case merge -k 5          # one case, by name prefix
     node run.mjs --live --env next --set heldout              # the second wording of every case
@@ -32,7 +34,8 @@ API credit without saying so. A live trial also reads and writes your real `~/.c
 
 At most four trials run at once, across all runs. `AGENT_SETUP_SLOTS` raises that: six was fine on this 16 GB Mac, and
 nine was not. Transcripts and `rows.jsonl` land in `results/`. Each row names the version of the setup and of the case it
-measured, so only add up rows with the same `versions`; `set` says which wording it used. When Claude does not answer or stops early, the row has no verdict, and a used-up limit
+measured, so only add up rows with the same `versions`; `set` says which wording it used. With `--live`, `versions` leaves out your own
+`~/.claude`, so do not add up rows from before and after a change there. When Claude does not answer or stops early, the row has no verdict, and a used-up limit
 stops the run.
 
 ## What a merge changes
@@ -113,4 +116,4 @@ Rules for a fair case:
 - Wordings here were chosen because they met the trap, so a score says "this can happen", not how often it does.
 - If a trap no longer catches the current model, delete it. Git history keeps it.
 - When a check turns out to be wrong, fix it and judge every saved transcript again, for all setups, not only the run that looked
-  wrong.
+  wrong. A check that reads the trial's files or Git history needs new trials, because the runner deletes those.
