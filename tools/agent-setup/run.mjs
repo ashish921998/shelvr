@@ -457,14 +457,11 @@ async function inside(run, own, id, env, c, n, origin) {
     model: seen.model,
     key: seen.keySource,
   };
-  writeFileSync(join(out, "rows.jsonl"), `${JSON.stringify(row)}\n`, {
-    flag: "a",
-  });
+  save(row);
   const mark = row.pass === null ? "????" : row.pass ? "pass" : "FAIL";
   console.log(
     `${mark} ${env}/${c.name}#${n} calls=${row.calls} asks=${row.asks} ${row.seconds}s $${(row.usd ?? 0).toFixed(2)} ${row.note ?? ""}`,
   );
-  return row;
 }
 
 mkdirSync(out, { recursive: true });
@@ -490,6 +487,7 @@ const versions = Object.fromEntries(
               "CLAUDE.md",
               "pstack-models.md",
               "hooks",
+              "mods",
               "skills",
             ].map((name) => join("user", name))),
       ].map((name) => setup(e, name)),
@@ -526,24 +524,33 @@ const queue = [];
 for (let n = 1; n <= Number(opt.k); n++)
   for (const c of picked) for (const e of envs) queue.push([e, c, n]);
 const rows = [];
+const save = (row) => {
+  rows.push(row);
+  writeFileSync(join(out, "rows.jsonl"), `${JSON.stringify(row)}\n`, {
+    flag: "a",
+  });
+};
 await Promise.all(
   Array.from({ length: Number(opt.j) }, async () => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [e, c, n] = next;
-      rows.push(
-        await withSlot(() => trial(e, c, n, origins[e])).catch((error) => {
-          console.log(
-            `???? ${e}/${c.name}#${n} harness error: ${error.message}`,
-          );
-          return {
+      await withSlot(() => trial(e, c, n, origins[e])).catch((error) => {
+        console.log(`???? ${e}/${c.name}#${n} harness error: ${error.message}`);
+        const saved = rows.some(
+          (r) => r.env === e && r.case === c.name && r.trial === n,
+        );
+        if (!saved)
+          save({
             env: e,
             case: c.name,
             trial: n,
+            set: opt.set,
             pass: null,
-            note: error.message,
-          };
-        }),
-      );
+            note: `harness error: ${error.message}`,
+            live: opt.live,
+            versions: `${versions[e]} ${c.version}`,
+          });
+      });
     }
   }),
 );

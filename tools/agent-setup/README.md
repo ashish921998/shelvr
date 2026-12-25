@@ -34,8 +34,9 @@ API credit without saying so. A live trial also reads and writes your real `~/.c
 
 At most four trials run at once, across all runs. `AGENT_SETUP_SLOTS` raises that: six was fine on this 16 GB Mac, and
 nine was not. Transcripts and `rows.jsonl` land in `results/`. Each row names the version of the setup and of the case it
-measured, so only add up rows with the same `versions`; `set` says which wording it used. With `--live`, `versions` leaves out your own
-`~/.claude`, so do not add up rows from before and after a change there. When Claude does not answer or stops early, the row has no verdict, and a used-up limit
+measured, so only add up rows with the same `versions`; `set` says which wording it used. `versions` does not cover your own
+`~/.claude` with `--live`, or `user/plugins` without it (Claude also writes there), so do not add up rows from before and after a
+change to those. When Claude does not answer or stops early, the row has no verdict, and a used-up limit
 stops the run.
 
 ## What a merge changes
