@@ -77,6 +77,8 @@ The schema checks field types and that `resolution` is one of the six values. It
 - `reason` is set only on an `ambiguous` or `excluded` link.
 - Deleting one save removes its links in the same transaction. Today only account deletion removes links.
 
+Before that writer is on, the account-deletion steps that run ahead of the links must also stop on bytes. They read up to 100 space memberships in a pass, and a membership's `intents` have no length limit.
+
 The 20 December revision changed three things here. It added `category` and `cuisine`, which today's map filters and emoji read from a pin. It split the reason out of `resolution`, so a reader can filter by `resolution` with one closed set. It added `resolvedAt`. Nothing else in the mapping changed. A second revision the same day added `matchedRef` and `mappingVersion`, so a link keeps its place across a provider change and a mapping change never needs a delete by range (design: [A link outlives its provider id](../architecture/place-catalog.md#a-link-outlives-its-provider-id)).
 
 ### Identity rules

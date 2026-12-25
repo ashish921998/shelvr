@@ -248,7 +248,10 @@ async function deleteUserOwnedDataBatch(
     }
     await ctx.db.delete(item._id);
   }
-  if (items.length === DELETE_BATCH || itemBytes >= DELETE_ITEM_READ_BYTES)
+  if (
+    items.length === DELETE_BATCH ||
+    itemBytes >= DELETE_ITEM_READ_BYTES - DELETE_LINK_READ_BYTES
+  )
     return false;
 
   if (!(await deleteSavePlacesBatch(ctx, userId))) return false;

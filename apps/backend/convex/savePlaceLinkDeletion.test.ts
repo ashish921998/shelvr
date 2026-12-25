@@ -369,6 +369,53 @@ describe("deleting an account with save place links", () => {
     expect(await linksOf(backend, userId)).toEqual([]);
   });
 
+  it.each([{ linked: false }, { linked: true }])(
+    "drains saves and copies that nearly fill one pass, with links: $linked",
+    async ({ linked }) => {
+      const backend = newConvexTest({ transactionLimits: true });
+      const doomed = await signedInUser(backend, { aiConsent: "unset" });
+      const other = await signedInUser(backend, { aiConsent: "unset" });
+      await backend.run(async (ctx) => {
+        const venues = await insertVenues(ctx);
+        const itemId = await insertPlaceSave(ctx, other.userId);
+        const owned = { userId: other.userId, itemId };
+        for (const link of linksOfEveryKind(owned, venues)) {
+          await ctx.db.insert("savePlaceLinks", link);
+        }
+      });
+      const kept = await everythingButJobs(backend);
+      for (let i = 0; i < 98; i++) {
+        await backend.run(async (ctx) => {
+          const itemId = await insertSave(ctx, {
+            userId: doomed.userId,
+            type: "link",
+            status: "ready",
+            tags: [],
+            places: ["Test"],
+            searchText: "test",
+            intents: [
+              { kind: "copy", label: "Caption", value: "x".repeat(42_500) },
+            ],
+          });
+          if (linked) {
+            await ctx.db.insert(
+              "savePlaceLinks",
+              bareLink({ userId: doomed.userId, itemId }, "test"),
+            );
+          }
+        });
+      }
+
+      await doomed.t.mutation(api.users.deleteCurrentUserAccount, {});
+      await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+
+      expect(await everythingButJobs(backend)).toEqual({
+        ...kept,
+        users: kept.users.filter((user) => user._id !== doomed.userId),
+      });
+    },
+  );
+
   it("finishes on its own through the scheduled passes", async () => {
     const backend = newConvexTest();
     const { t, userId } = await accountWithLinks(backend, 3 * DELETE_BATCH);
