@@ -103,15 +103,27 @@ function pause(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-export function stopGroup(group, graceMs = 10_000) {
+async function exited(group, ms) {
+  const deadline = Date.now() + ms;
+  while (alive(-group)) {
+    if (Date.now() >= deadline) return false;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return true;
+}
+
+export async function stopGroup(group, graceMs = 10_000) {
   try {
     process.kill(-group, "SIGTERM");
   } catch {
     return;
   }
-  const deadline = Date.now() + graceMs;
-  while (alive(-group) && Date.now() < deadline) pause(100);
-  if (alive(-group)) process.kill(-group, "SIGKILL");
+  if (await exited(group, graceMs)) return;
+  process.kill(-group, "SIGKILL");
+  if (await exited(group, 5_000)) return;
+  const error = new Error(`Could not stop the local backend group ${group}`);
+  error.code = "E2E_STUCK";
+  throw error;
 }
 
 function publish(path, record, { exclusive }) {
@@ -257,7 +269,7 @@ async function startBackend() {
     try {
       stop = await tailBackend(flags);
     } catch (error) {
-      if (attempt === 3) throw error;
+      if (attempt === 3 || error.code === "E2E_STUCK") throw error;
     }
   }
   return { url, stop };
@@ -280,21 +292,24 @@ async function tailBackend(flags) {
   for (const stream of [log.stdout, log.stderr]) {
     stream.on("data", (chunk) => chunks.push(chunk));
   }
-  const stop = () => {
+  const stop = async () => {
     running.delete(log.pid);
-    stopGroup(log.pid);
-    writeFileSync(logPath, Buffer.concat(chunks));
+    try {
+      await stopGroup(log.pid);
+    } finally {
+      writeFileSync(logPath, Buffer.concat(chunks));
+    }
   };
   try {
     recordBackend(LOCK, log.pid);
   } catch (error) {
-    stop();
+    await stop();
     throw error;
   }
   const deadline = Date.now() + 240_000;
   while (!Buffer.concat(chunks).toString().includes(READY)) {
     if (Date.now() > deadline || log.exitCode !== null) {
-      stop();
+      await stop();
       throw new Error(`The local backend did not start; see ${logPath}`);
     }
     await new Promise((done) => setTimeout(done, 1000));
@@ -397,7 +412,7 @@ async function main(argv) {
   try {
     code = await runTests(udid, backend.url, testSelectors(argv));
   } finally {
-    backend.stop();
+    await backend.stop();
   }
   console.log(`e2e finished in ${Math.round((Date.now() - started) / 1000)}s`);
   return code;
