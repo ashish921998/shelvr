@@ -542,7 +542,8 @@ async function analyzeLinkItem(
       claimPaidRead: async () =>
         (await stillAllowed(ctx, aiAllowed, item)) &&
         (await claimVideoRead(ctx, "tikTokCaption", item.userId)) &&
-        (await stillAllowed(ctx, aiAllowed, item)),
+        ((await stillAllowed(ctx, aiAllowed, item)) ||
+          (await refundVideoRead(ctx, "tikTokCaption", item.userId))),
       allowTregAfterMonid: () => stillAllowed(ctx, aiAllowed, item),
     }));
   if (read.status === "gone") {
@@ -905,16 +906,30 @@ async function claimVideoRead(
   if ((await rateLimiter.limit(ctx, "videoTranscriptGlobal")).ok) {
     return true;
   }
-  await rateLimiter.limit(ctx, limit, { key: userId, count: -1 });
+  await returnToken(ctx, limit, userId);
   return false;
 }
 
-async function refundTranscriptRead(
+async function returnToken(
   ctx: ActionCtx,
-  userId: Doc<"items">["userId"],
+  limit: "videoTranscript" | "tikTokCaption" | "videoTranscriptGlobal",
+  key?: string,
 ): Promise<void> {
-  await rateLimiter.limit(ctx, "videoTranscript", { key: userId, count: -1 });
-  await rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: -1 });
+  try {
+    await rateLimiter.limit(ctx, limit, { key, count: -1 });
+  } catch {
+    logEvent("warn", "video_read_refund_failed", { limit });
+  }
+}
+
+async function refundVideoRead(
+  ctx: ActionCtx,
+  limit: "videoTranscript" | "tikTokCaption",
+  userId: Doc<"items">["userId"],
+): Promise<false> {
+  await returnToken(ctx, limit, userId);
+  await returnToken(ctx, "videoTranscriptGlobal");
+  return false;
 }
 
 function speechPlacesPrompt(page: PageData, transcript: string): string {
@@ -1081,7 +1096,7 @@ async function readTranscript(
     return undefined;
   }
   if (!(await stillAllowed(ctx, aiAllowed, item)) || video.cancel?.aborted) {
-    await refundTranscriptRead(ctx, item.userId);
+    await refundVideoRead(ctx, "videoTranscript", item.userId);
     return undefined;
   }
   const monidText = await fetchMonidTranscript(
@@ -1091,7 +1106,7 @@ async function readTranscript(
   );
   if (!(await stillAllowed(ctx, aiAllowed, item)) || video.cancel?.aborted) {
     if (!asksMonidForSpeech(video.site)) {
-      await refundTranscriptRead(ctx, item.userId);
+      await refundVideoRead(ctx, "videoTranscript", item.userId);
     }
     return undefined;
   }
