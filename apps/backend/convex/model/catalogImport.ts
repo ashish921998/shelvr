@@ -270,7 +270,7 @@ async function skipPlace(
       if (
         row.proposedSource === run.provider &&
         row.reason !== "value_conflict" &&
-        senderOf(row) === place.ref &&
+        mayBeFrom(row, place.ref) &&
         Math.max(row.proposedObservedAt ?? 0, row.lastSeenAt ?? 0) <
           run.observedAt &&
         !isCovered(row, run.newer)
@@ -614,10 +614,13 @@ async function namesAnotherVenue(
 const resolveReview = (ctx: MutationCtx, id: Review["_id"]) =>
   ctx.db.patch(id, { status: "resolved", resolvedAt: Date.now() });
 
+const mayBeFrom = (row: Review, sender: string | undefined): boolean =>
+  senderOf(row) === undefined || senderOf(row) === sender;
+
 const isAnswered = (row: Review, run: Release, sender: string): boolean =>
   row.reason !== "value_conflict" &&
   row.proposedSource === run.provider &&
-  senderOf(row) === sender &&
+  mayBeFrom(row, sender) &&
   (row.proposedObservedAt ?? 0) <= run.observedAt;
 
 async function settleReviews(
@@ -646,18 +649,19 @@ async function confirmReviews(
   record: ImportRecord,
   isLeftOut = false,
 ): Promise<void> {
-  const seen = isLeftOut ? "lastSeenAt" : "proposedObservedAt";
   for (const { _id } of open) {
     const row = await ctx.db.get(_id);
-    const isFact = row?.reason === "value_conflict";
+    if (row?.status !== "open") continue;
+    const isFact = row.reason === "value_conflict";
+    const isUnnamed = !isFact && senderOf(row) === undefined;
+    const seen = isLeftOut || isUnnamed ? "lastSeenAt" : "proposedObservedAt";
     if (
-      row?.status === "open" &&
       row.proposedSource === provider &&
-      (isFact || senderOf(row) === record.proposedRef) &&
+      (isFact || mayBeFrom(row, record.proposedRef)) &&
       (row[seen] ?? 0) < observedAt
     )
       await ctx.db.patch(_id, {
-        ...(isFact || isLeftOut ? {} : wholeRecord(record)),
+        ...(isFact || isLeftOut || isUnnamed ? {} : wholeRecord(record)),
         [seen]: observedAt,
       });
   }

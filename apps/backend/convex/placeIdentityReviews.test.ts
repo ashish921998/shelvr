@@ -420,6 +420,44 @@ describe("a second id that several records carry", () => {
     return { t, placeIds: fields.placeIds };
   }
 
+  it.each([
+    ["skipped", { ref: "a", foursquareRef: f2, skipped: true as const }],
+    ["left out", cafe("a", { locality: undefined, foursquareRef: f2 })],
+  ])(
+    "keeps a question that names no record while its record is %s",
+    async (_name, sent) => {
+      const { t, review } = await asked();
+      await t.run(async (ctx) => {
+        await ctx.db.patch(review._id, { proposedRef: undefined });
+        for (const row of await ctx.db.query("placeProviderRefs").collect())
+          await ctx.db.delete(row._id);
+        for (const row of await ctx.db.query("places").collect())
+          await ctx.db.patch(row._id, { overtureId: undefined });
+      });
+      await importNewer(t, [sent, other]);
+      const [open] = await reviewsOf(t, f2);
+      expect(open).toMatchObject({ _id: review._id, status: "open" });
+      expect(open.lastSeenAt).toBeGreaterThan(open.proposedObservedAt ?? 0);
+      expect(open.proposedRef).toBeUndefined();
+    },
+  );
+
+  it("closes a question that names no record once a record takes the id", async () => {
+    const { t, review } = await asked();
+    await t.run((ctx) => ctx.db.patch(review._id, { proposedRef: undefined }));
+    const places = [
+      named("n", "New Bakery", { lat: 38.76, foursquareRef: f2 }),
+      other,
+      cafe("a", { foursquareRef: f2 }),
+    ];
+    await importNewer(t, places);
+    expect((await reviewsOf(t, f2)).map(({ status }) => status)).toEqual([
+      "resolved",
+    ]);
+    await openReviewOf(t, "a");
+    await unchangedByRepeat(t, places);
+  });
+
   it("opens at most 20 questions", async () => {
     const { t } = await crowded();
     await importNewer(t, [
