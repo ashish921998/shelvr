@@ -241,9 +241,10 @@ struct ShareSheetStateTests {
   @MainActor @Test func aFreeLimitRefusalNeverSaysTheLinkWasAddedAndKeepsItQueued() async throws {
     try await withShareInbox { inbox in
       let (failure, link) = try await failedSave(in: inbox) { (402, #"{"error":"pro_required"}"#) }
-      let state = ShareSheetState(saveFailure: failure)
+      let state = ShareSheetState(saveFailure: failure, operationID: link.operationID)
       #expect(state.title(keys) == "share.itemFailure")
       #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody")
+      #expect(state.action == .seePlans(link.operationID))
       #expect(state.action?.label(keys) == "freePlan.seePlans")
       #expect(!state.autoCloses(voiceOver: false))
       var waiting: [String] = []
@@ -254,22 +255,22 @@ struct ShareSheetStateTests {
 
   @MainActor @Test func seePlansLeavesTheSheetOpenUntilTheAppOpens() throws {
     let session = ShareSheetSession(voiceOver: { false }, onClose: {})
-    session.state = .needsPro
-    var asked = 0
+    session.state = .needsPro(operationID: operationID)
+    var asked: [String] = []
     session.dispatch(try #require(session.button), publish: { Issue.record("Replayed save") },
-      retryInput: { Issue.record("Reread attachment") }, seePlans: { asked += 1 })
-    #expect(asked == 1)
+      retryInput: { Issue.record("Reread attachment") }, seePlans: { asked.append($0) })
+    #expect(asked == [operationID])
     #expect(!session.closed)
   }
 
   @Test(arguments: [401, 429, 500, nil] as [Int?])
   func everyOtherFailedSaveStaysQueued(code: Int?) async throws {
     try await withShareInbox { inbox in
-      let (failure, _) = try await failedSave(in: inbox) {
+      let (failure, link) = try await failedSave(in: inbox) {
         guard let code else { throw URLError(.notConnectedToInternet) }
         return (code, #"{"error":"failed"}"#)
       }
-      #expect(ShareSheetState(saveFailure: failure).title(keys) == "share.queued")
+      #expect(ShareSheetState(saveFailure: failure, operationID: link.operationID).title(keys) == "share.queued")
     }
   }
 
@@ -422,7 +423,7 @@ private actor ProgressServer {
 
   private func tap(_ button: ShareSheetSession.Button, on session: ShareSheetSession) {
     session.dispatch(button, publish: { Issue.record("Replayed save") }, retryInput: { Issue.record("Reread attachment") },
-      seePlans: { Issue.record("Opened plans") })
+      seePlans: { _ in Issue.record("Opened plans") })
   }
 
   @Test(arguments: [400, 401, 403, 404, 410, nil] as [Int?])

@@ -5,7 +5,7 @@ public enum ShareSheetState: Sendable {
   case checking(operationID: String), finding(operationID: String, ShareResult)
   case pending(operationID: String), unknown(operationID: String)
   case progressUnavailable, failed, empty, skipped, found(ShareResult)
-  case searchingPlaces, places([PickedPlace]), noPlace, searchFailed, needsPro
+  case searchingPlaces, places([PickedPlace]), noPlace, searchFailed, needsPro(operationID: String)
 
   public var pollingID: String? {
     switch self {
@@ -15,7 +15,7 @@ public enum ShareSheetState: Sendable {
   }
 
   public enum Action: Equatable, Sendable {
-    case publish, retryInput, checkAgain(String), seePlans, done
+    case publish, retryInput, checkAgain(String), seePlans(String), done
 
     public func label(_ copy: Copy) -> String {
       switch self {
@@ -35,7 +35,7 @@ public enum ShareSheetState: Sendable {
     case .inputFailed, .searchFailed: .retryInput
     case .pending(let id), .unknown(let id): .checkAgain(id)
     case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found, .noPlace: .done
-    case .needsPro: .seePlans
+    case .needsPro(let id): .seePlans(id)
     }
   }
 
@@ -87,8 +87,8 @@ public enum ShareSheetState: Sendable {
     }
   }
 
-  public init(saveFailure: any Error) {
-    self = saveFailure is ShareLinkClient.ProRequired ? .needsPro : .queued(signedIn: true)
+  public init(saveFailure: any Error, operationID: String) {
+    self = saveFailure is ShareLinkClient.ProRequired ? .needsPro(operationID: operationID) : .queued(signedIn: true)
   }
 
   public func autoCloses(voiceOver: Bool) -> Bool {

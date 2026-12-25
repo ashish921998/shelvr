@@ -6,7 +6,7 @@ import UIKit
 import UniformTypeIdentifiers
 
 struct SharedInboxReceiver: ViewModifier {
-  @Binding var plansRequested: Bool
+  @Binding var plansRequest: String?
   let reveal: (AppLink) -> Void
   @Environment(Backend.self) private var backend
   @Environment(\.scenePhase) private var phase
@@ -34,9 +34,9 @@ struct SharedInboxReceiver: ViewModifier {
         billing = nil
         syncOwner()
       }
-      .onChange(of: plansRequested) {
-        guard plansRequested else { return }
-        guard billing == nil else { plansRequested = false; return }
+      .onChange(of: plansRequest) {
+        guard plansRequest != nil else { return }
+        guard billing == nil else { plansRequest = nil; return }
         failure = nil
         InboxSignal.shared.wake()
       }
@@ -75,7 +75,7 @@ struct SharedInboxReceiver: ViewModifier {
   }
 
   private func showPlans() {
-    plansRequested = false
+    plansRequest = nil
     PaywallFunnel.shared.block("share")
     billing = .paywall
   }
@@ -161,21 +161,27 @@ struct SharedInboxReceiver: ViewModifier {
       guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
       var shared: [Shared] = []
-      var refused = false
+      var refused: Set<String> = []
+      let request = plansRequest
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
           deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
             capture(event)
-            if case .failed(_, .proRequired) = event { refused = true }
+            if case .failed(let attempt, .proRequired) = event { refused.insert(attempt.operationID) }
             if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
           })
         if !Task.isCancelled, backend.userID == owner {
-          if plansRequested, refused { showPlans() } else { failure = result }
-          plansRequested = false
+          switch PlansRequest(requested: plansRequest, atStart: request, refused: refused) {
+          case .showPlans: showPlans()
+          case .retryFirst: break
+          case .showFailure: failure = result; plansRequest = nil
+          }
         }
       }
       catch ShareInboxError.ownerChanged {}
-      catch where !Task.isCancelled && backend.userID == owner { failure = .init(); plansRequested = false }
+      catch where !Task.isCancelled && backend.userID == owner {
+        if plansRequest == request { failure = .init(); plansRequest = nil }
+      }
       catch {}
       guard !Task.isCancelled, backend.userID == owner else { continue }
       if InboxSignal.shared.phase == .background {

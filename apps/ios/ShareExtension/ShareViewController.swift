@@ -22,7 +22,7 @@ final class ShareViewController: UIViewController {
     view.backgroundColor = .clear
     let host = UIHostingController(rootView: ShareSheet(model: sheet, preview: preview, picks: picks, copy: copy,
       publish: { [weak self] in self?.publish() }, retryInput: { [weak self] in self?.read() },
-      seePlans: { [weak self] in self?.seePlans() }))
+      seePlans: { [weak self] in self?.seePlans($0) }))
     addChild(host)
     host.view.isOpaque = false
     host.view.backgroundColor = .clear
@@ -40,9 +40,9 @@ final class ShareViewController: UIViewController {
     extensionContext?.completeRequest(returningItems: nil)
   }
 
-  private func seePlans() {
+  private func seePlans(_ operationID: String) {
     guard let scheme = Bundle.main.object(forInfoDictionaryKey: "ShelvrURLScheme") as? String,
-      let url = URL(string: "\(scheme)://plans"),
+      let url = URL(string: "\(scheme)://plans?operation=\(operationID)"),
       let app = sequence(first: self as UIResponder, next: \.next).lazy.compactMap({ $0 as? UIApplication }).first
     else { return }
     app.open(url, options: [:]) { [weak self] opened in
@@ -130,7 +130,7 @@ final class ShareViewController: UIViewController {
       } catch {
         if Task.isCancelled { return }
         if inbox.activeOwner != owner { sheet.close(); return }
-        switch ShareSheetState(saveFailure: error) {
+        switch ShareSheetState(saveFailure: error, operationID: link.operationID) {
         case .queued(let signedIn): showQueued(signedIn: signedIn)
         case let refused: sheet.state = refused
         }
@@ -214,7 +214,7 @@ private struct ShareSheet: View {
   let copy: Copy
   let publish: () -> Void
   let retryInput: () -> Void
-  let seePlans: () -> Void
+  let seePlans: (String) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var expanded = false
 

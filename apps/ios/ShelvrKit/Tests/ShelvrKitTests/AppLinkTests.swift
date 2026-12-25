@@ -26,7 +26,8 @@ import Testing
   for name in ["spaceship", "maple", "planner", "add", "passport-card", "date-plan", "plan-gate"] {
     #expect(AppLink("/" + name)?.path == [name])
   }
-  #expect(AppLink("shelvr-preview://plans") == .plans)
+  #expect(AppLink("shelvr-preview://plans?operation=share:9D0E")?.plansOperation == "share:9D0E")
+  #expect(AppLink("shelvr-preview://map?operation=share:9D0E")?.plansOperation == nil)
   #expect(AppLink("shelvr://expo-sharing", onboarded: false)?.path == ["onboarding"])
 }
 
