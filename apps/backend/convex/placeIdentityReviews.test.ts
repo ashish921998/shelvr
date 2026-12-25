@@ -212,31 +212,39 @@ describe("a record that a newer release changed", () => {
     await expectAuditsClean(t);
   });
 
-  it("keeps its own evidence when another record shares the second id", async () => {
-    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
-    const t = newConvexTest();
-    await seedLisbon(t);
-    const other = named("z", "Another Place", { lat: 38.75 });
-    await importAll(t, [cafe("a", { foursquareRef: f1 }), other], {
-      release: RELEASES.older,
-    });
-    await importAll(t, [cafe("a", { foursquareRef: f2 })], {
-      release: RELEASES.middle,
-    });
-    const { name, lat, proposedObservedAt } = await openReviewOf(t, f2);
-    expect(name).toBe("Cafe");
-    await importNewer(t, [
-      { ...other, lat: 38.75 + 1_000 * METRES, foursquareRef: f2 },
-    ]);
-    const after = (await reviews(t)).find((row) => row.ref === f2);
-    expect(after).toMatchObject({
-      status: "open",
-      name,
-      lat,
-      proposedObservedAt,
-    });
-    await openReviewOf(t, "z", "ambiguous_match");
-  });
+  it.each([
+    ["only asks about its move", 1_000 * METRES, "ambiguous_match"],
+    ["conflicts over it too", 0, undefined],
+  ] as const)(
+    "keeps its own evidence when another record that shares the second id %s",
+    async (_, moved, reason) => {
+      const [f1, f2, f3] = ["1", "2", "3"].map((digit) => digit.repeat(24));
+      const t = newConvexTest();
+      await seedLisbon(t);
+      const other = named("z", "Another Place", {
+        lat: 38.75,
+        foursquareRef: f3,
+      });
+      await importAll(t, [cafe("a", { foursquareRef: f1 }), other], {
+        release: RELEASES.older,
+      });
+      await importAll(t, [cafe("a", { foursquareRef: f2 })], {
+        release: RELEASES.middle,
+      });
+      const { name, lat, lng, proposedObservedAt } = await openReviewOf(t, f2);
+      expect(name).toBe("Cafe");
+      await importNewer(t, [
+        { ...other, lat: 38.75 + moved, foursquareRef: f2 },
+      ]);
+      const after = await openReviewOf(t, f2);
+      expect(after).toMatchObject({ name, lat, lng, proposedObservedAt });
+      if (reason !== undefined) await openReviewOf(t, "z", reason);
+      else
+        expect(after.placeIds).toContain(
+          (await venueNamed(t, "Another Place"))._id,
+        );
+    },
+  );
 });
 
 describe("choosing an existing venue", () => {
@@ -857,30 +865,39 @@ describe("what cannot be settled", () => {
     ).toEqual(["shared_id"]);
   });
 
-  it("a venue that already holds 50 ids of the provider", async () => {
+  it.each([
+    ["the record's id", "keep" as const],
+    ["the record's id and one that only the venue names", "replace" as const],
+  ])("a venue without room for %s", async (_, id) => {
     const { t, venue, review } = await held(twin());
+    if (id === "replace") {
+      const { _id } = (await refsByKey(t))["overture a"];
+      await t.run((ctx) => ctx.db.delete(_id));
+    }
     const settlement = {
       reviewId: review._id,
       choice: "existing" as const,
       placeId: venue._id,
-      id: "keep" as const,
+      id,
     };
-    const add = (from: number, to: number) =>
-      t.run(async (ctx) => {
-        for (let i = from; i < to; i++)
-          await ctx.db.insert("placeProviderRefs", {
-            placeId: venue._id,
-            provider: "overture",
-            ref: `old-${i}`,
-            state: "retired",
-            matchedBy: "import",
-            matchedAt: 1,
-          });
-      });
-    await add(0, 48);
-    await settlementConfirmed(t, settlement);
-    await add(48, 49);
+    const add = (i: number) =>
+      t.run((ctx) =>
+        ctx.db.insert("placeProviderRefs", {
+          placeId: venue._id,
+          provider: "overture",
+          ref: `old-${i}`,
+          state: "retired",
+          matchedBy: "import",
+          matchedAt: 1,
+        }),
+      );
+    for (let i = 0; i < 48; i++) await add(i);
+    const last = await add(48);
     expect(await blocked(t, settlement)).toEqual(["too_many_references"]);
+    await t.run((ctx) => ctx.db.delete(last));
+    await settle(t, settlement);
+    const refs = Object.values(await refsByKey(t));
+    expect(refs.filter((row) => row.placeId === venue._id)).toHaveLength(50);
   });
 
   it("a wrong target", async () => {

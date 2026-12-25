@@ -560,6 +560,22 @@ describe("what cannot be merged", () => {
     expect(await blocked(t, pair)).toEqual(["loser unverifiable"]);
   });
 
+  it("a survivor without room, counting an id that only the venue names", async () => {
+    const { t, pair, survivorId } = await castles();
+    const { _id } = (await refsByKey(t))["overture a"];
+    await t.run((ctx) => ctx.db.delete(_id));
+    for (let i = 0; i < 48; i++)
+      await attachRef(t, survivorId, "overture", `old-${i}`, "retired");
+    const last = await attachRef(t, survivorId, "overture", "last", "retired");
+    expect(await blocked(t, pair)).toEqual(["pair too_many_references"]);
+    await t.run((ctx) => ctx.db.delete(last));
+    await merge(t, pair);
+    expect((await refsByKey(t))["overture b"]).toMatchObject({
+      placeId: survivorId,
+      state: "retired",
+    });
+  });
+
   it("venues that together would leave the survivor too large to check", async () => {
     const { t, pair, survivorId, loserId } = await castles();
     for (let i = 0; i < 49; i++)

@@ -367,8 +367,9 @@ export async function recordReview(
   if (open) {
     const sent = draft.record?.proposedObservedAt ?? -Infinity;
     const newer = sent > (open.proposedObservedAt ?? -Infinity);
+    const isOwn = draft.record?.proposedSource === draft.provider;
     const fields = {
-      ...(newer ? wholeRecord(draft.record) : {}),
+      ...(newer && isOwn ? wholeRecord(draft.record) : {}),
       ...(placeIds.some((id, i) => id !== open.placeIds[i])
         ? { placeIds }
         : {}),
