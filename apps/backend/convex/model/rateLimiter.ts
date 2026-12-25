@@ -78,7 +78,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     kind: "token bucket",
     rate: 20,
     period: DAY,
-    capacity: 10,
+    capacity: 50,
   },
   tikTokCaption: {
     kind: "token bucket",

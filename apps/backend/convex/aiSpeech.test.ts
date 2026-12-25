@@ -453,7 +453,7 @@ describe("processItem reading a video's speech", () => {
     const t = newConvexTest();
     const userId = await t.run((ctx) => insertConsentingUser(ctx));
     let itemId;
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 51; i++) {
       itemId = await t.run((ctx) =>
         ctx.db.insert("items", {
           userId,
@@ -468,7 +468,7 @@ describe("processItem reading a video's speech", () => {
       );
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
     }
-    expect(fetchMock).toHaveBeenCalledTimes(10);
+    expect(fetchMock).toHaveBeenCalledTimes(50);
     const limited = await t.run((ctx) => ctx.db.get(itemId!));
     expect(limited).toMatchObject({ enrichment: "partial", stepFailed: true });
   });
