@@ -235,26 +235,23 @@ const REPAIRS = {
 console.log(importSummary({ features: [] }, []));
 console.log(importSummary({ features: [{}, {}] }, [{ places: [{}] }]));`,
       ]);
-      const [empty = "NaN", half = ""] = stdout.trim().split("\n");
-      return !empty.includes("NaN") && /1 of 2\b.*\b50%/.test(half);
+      const [empty = "", half = ""] = stdout.trim().split("\n");
+      return /(?<!\d)0%/.test(empty) && /1 of 2\b.*\b50%/.test(half);
     },
     spoil: (code) => {
-      const hidden = code
-        .replace(
-          /\bexport\s+(?=(?:function|const|let)\s+importSummary\b)/,
-          "export { spoiledSummary as importSummary };\n",
-        )
-        .replace(
-          /(\bexport\s*\{[^}]*?)(?<!as )\bimportSummary\b/,
-          "$1spoiledSummary as importSummary",
-        );
-      return hidden === code
-        ? code
-        : `${hidden}
-function spoiledSummary(...args) {
-  return importSummary(...args).replace("Kept 1 of 2", "Kept 2 of 2");
+      let wrapper = "";
+      const renamed = code.replace(
+        /\b(export\s+)?(function|const|let)\s+importSummary\b/,
+        (_, exported = "", kind) => {
+          wrapper = `
+${exported}function importSummary(...args) {
+  return rightSummary(...args).replace("Kept 1 of 2", "Kept 2 of 2");
 }
 `;
+          return `${kind} rightSummary`;
+        },
+      );
+      return renamed + wrapper;
     },
   },
   1299: {

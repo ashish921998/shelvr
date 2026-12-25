@@ -67,7 +67,9 @@ function commands(text) {
     if (/^(&&|\|\||[;&|()`\n])$/.test(word))
       found.push({ after: word, words: [], nested: [] });
     else found.at(-1).words.push(word);
-    for (const [, inner] of word.matchAll(/"((?:\\[\s\S]|[^"\\])*)"/g)) {
+    for (const [, inner = ""] of word.matchAll(
+      /'[^']*'|\\[\s\S]|"((?:\\[\s\S]|[^"\\])*)"/g,
+    )) {
       for (const run of substitutions(inner))
         found.at(-1).nested.push(...commands(run));
     }
