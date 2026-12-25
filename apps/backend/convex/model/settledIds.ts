@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { isElsewhere } from "./matchDistance";
 import { canonicalPlace, type Match } from "./providerRefs";
+import { MAX_REDIRECTS } from "./venueChecks";
 
 const MAX_DECISIONS = 20;
 
@@ -41,20 +42,25 @@ export async function withoutRejectedVenues(
 ): Promise<Match[]> {
   const [own, ...others] = matches;
   const chosen = editorsVenue(own);
+  const home = own && holder(own)?.place._id;
   const elsewhere = (match: Match) => {
     const held = holder(match);
-    return held !== undefined && held.place._id !== chosen;
+    return held !== undefined && held.place._id !== home;
   };
-  if (chosen === undefined || !others.some(elsewhere)) return [...matches];
+  if (!others.some(elsewhere)) return [...matches];
   const rejected = new Set<Id<"places">>();
-  for (const { consideredIds } of await decisionsFor(ctx, own, chosen))
+  const decisions =
+    chosen === undefined ? [] : await decisionsFor(ctx, own, chosen);
+  for (const { consideredIds } of decisions)
     for (const id of consideredIds) {
       const venue = await canonicalPlace(ctx, id);
       if (venue.kind === "place") rejected.add(venue.place._id);
     }
   return matches.filter((match) => {
     const held = holder(match);
-    return !elsewhere(match) || !held || !rejected.has(held.place._id);
+    if (!held || !elsewhere(match)) return true;
+    const settled = held.kind === "retired" && held.byEditor;
+    return !settled && !rejected.has(held.place._id);
   });
 }
 
@@ -64,10 +70,12 @@ export async function acceptedPoint(
   place: { lat: number; lng: number },
 ): Promise<boolean> {
   const chosen = editorsVenue(own);
-  return (
-    chosen !== undefined &&
-    (await decisionsFor(ctx, own, chosen)).some(
-      (decision) => !isElsewhere(decision, place),
-    )
+  if (chosen === undefined) return false;
+  const merged = await ctx.db
+    .query("places")
+    .withIndex("by_merged_into", (q) => q.eq("mergedInto", chosen))
+    .take(MAX_REDIRECTS);
+  return [...merged, ...(await decisionsFor(ctx, own, chosen))].some(
+    (accepted) => !isElsewhere(accepted, place),
   );
 }

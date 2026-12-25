@@ -47,7 +47,7 @@ import {
 import { providerValidator } from "./model/placeRefFields";
 import { stableJson } from "./model/stableJson";
 import { distanceKm } from "./model/trip";
-import { VENUE_ADVICE } from "./model/venueChecks";
+import { isVenueBlock, VENUE_ADVICE } from "./model/venueChecks";
 import { venueView, venueViewValidator } from "./model/venueView";
 
 const DRIVE_STEPS = 50;
@@ -139,7 +139,7 @@ export const preview = internalQuery({
     const comparable =
       survivor !== null &&
       loser !== null &&
-      !blocks.some(({ reason }) => reason === "apple_pending");
+      !blocks.some(({ reason }) => isVenueBlock(reason));
     return {
       ...(survivor === null ? {} : { survivor: venueView(survivor) }),
       ...(loser === null ? {} : { loser: venueView(loser) }),

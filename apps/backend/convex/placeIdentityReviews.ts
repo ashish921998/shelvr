@@ -9,7 +9,10 @@ import {
 import { cursorArgs, paging } from "./model/countScan";
 import { logEvent } from "./model/log";
 import { foldTerm, searchTerms } from "./model/placeName";
-import { reviewChoiceValidator } from "./model/placeMergeFields";
+import {
+  idChoiceValidator,
+  reviewChoiceValidator,
+} from "./model/placeMergeFields";
 import {
   matchReviewReasonValidator,
   provenanceSourceValidator,
@@ -26,7 +29,7 @@ import {
   type SettlementBlock,
 } from "./model/reviewSettlement";
 import { distanceKm } from "./model/trip";
-import { VENUE_ADVICE } from "./model/venueChecks";
+import { isVenueBlock, VENUE_ADVICE } from "./model/venueChecks";
 import {
   candidateValidator,
   candidateView,
@@ -247,7 +250,7 @@ const settlementArgs = {
   reviewId: v.id("placeMatchReviews"),
   choice: reviewChoiceValidator,
   placeId: v.optional(v.id("places")),
-  id: v.optional(v.union(v.literal("keep"), v.literal("replace"))),
+  id: v.optional(idChoiceValidator),
 };
 
 export const preview = internalQuery({
@@ -271,7 +274,7 @@ export const preview = internalQuery({
     const { context, target, mode, replaced, blocks } = plan;
     const { review, record, siblings, near } = context;
     const comparable =
-      target !== null && record !== null && !blocks.includes("apple_pending");
+      target !== null && record !== null && !blocks.some(isVenueBlock);
     return {
       review: reviewView(review),
       choice: settlement.choice,
@@ -296,15 +299,18 @@ function sameSettlement(
     reviewId,
     choice,
     placeId,
+    id,
   }: {
     reviewId: Id<"placeMatchReviews">;
     choice: Doc<"placeReviewDecisions">["choice"];
     placeId?: Id<"places">;
+    id?: Doc<"placeReviewDecisions">["id"];
   },
 ): boolean {
   return (
     decision.reviewId === reviewId &&
     decision.choice === choice &&
+    decision.id === id &&
     (choice === "new" ? placeId === undefined : decision.placeId === placeId)
   );
 }

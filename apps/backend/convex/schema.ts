@@ -28,6 +28,7 @@ import {
   mergeStateValidator,
   movedIdValidator,
   providerIdValidator,
+  idChoiceValidator,
   reviewChoiceValidator,
 } from "./model/placeMergeFields";
 import {
@@ -379,6 +380,7 @@ export default defineSchema({
     provider: providerValidator,
     ref: v.string(),
     choice: reviewChoiceValidator,
+    id: v.optional(idChoiceValidator),
     placeId: v.id("places"),
     refState: refStateValidator,
     replacedRefs: v.array(v.string()),

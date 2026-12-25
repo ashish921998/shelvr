@@ -10,6 +10,11 @@ export const reviewChoiceValidator = v.union(
   v.literal("new"),
 );
 
+export const idChoiceValidator = v.union(
+  v.literal("keep"),
+  v.literal("replace"),
+);
+
 export const mergeStateValidator = v.union(
   v.literal("reviews"),
   v.literal("links"),

@@ -2704,8 +2704,8 @@ fact of an existing venue. An unknown city on a new venue opens its own `unknown
 
 **What later imports do.** They find the id by its reference, so they do not ask again. With a kept id the record's own id is
 `retired`: it leads to the venue and refreshes nothing. With a replaced or first id, the next import refreshes the venue. A
-decision also covers the point it was made at, so a record that is far from its chosen venue is not reported as moved until it moves
-again. A second provider id on the record that belongs to a venue the operator rejected is ignored.
+decision also covers the point it was made at, and a merge the points of the merged venues, so a record that is far from its chosen venue is not reported as moved until it moves
+again. A second provider id on the record is ignored when it belongs to a venue the operator rejected, or when an operator retired it on another venue. The record is then judged by its own id.
 
 An open review now follows its record. When a newer release changes a record that has several open reviews, each of them takes the new
 name, city and point together with the release. Before, only one did, and the others showed old values under the new release.
@@ -2727,11 +2727,11 @@ Then `advance` works through pages, and stores its place after each one: every o
 loser and its redirects (50 a page). Until it ends, search and imports already see the finished venue. Only
 reviews and private links still name the loser, and a link to a merged venue is followed once like any other.
 
-| Review that names the loser                                                     | What happens                                                                             |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `value_conflict`                                                                | Closed, and recorded for the survivor. It was about the loser's facts                    |
-| `possible_duplicate`                                                            | Closed when the two were the only holders of the id, also when it did not name the loser |
-| `ambiguous_match`, `provider_conflict`, `incomplete_candidates`, `unknown_city` | Stays open and names the survivor                                                        |
+| Review that names the loser                                                     | What happens                                                                                  |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `value_conflict`                                                                | Closed: it was about the loser's facts. One with a deadline is also recorded for the survivor |
+| `possible_duplicate`                                                            | Closed when the two were the only holders of the id, also when it did not name the loser      |
+| `ambiguous_match`, `provider_conflict`, `incomplete_candidates`, `unknown_city` | Stays open and names the survivor                                                             |
 
 **What a merge leaves alone.** Every fact, lock, deadline, name and `importRunId` of both venues. The survivor does not take the loser's address,
 kind, details or other name, so search no longer finds it by the loser's name. The matcher still does.
@@ -2740,8 +2740,9 @@ kind, details or other name, so search no longer finds it by the loser's name. T
 being deleted are not touched and only counted. `linksToCheck` counts links whose `matchedRef` does not lead to the survivor, for the later link sync. No output, log or
 record names a person or a save. No code writes `savePlaceLinks` yet, so in production there are none to move.
 
-**Confirmation.** A preview writes nothing and gives a `confirmation` only when nothing blocks. It is a hash of the choice and of every row
-that was checked: the venues, references, facts, namesakes and open reviews. If any of them changed, the write is refused. The same command
+**Confirmation.** A preview writes nothing and gives a `confirmation` only when nothing blocks. It is a hash of the choice and of the rows
+that decide it: the chosen venues with their references and facts, the open reviews, and the venue rows of suggestions and namesakes, but not
+the references of those last two. If any of them changed, the write is refused. The same command
 with the same confirmation returns the first result, so a lost answer never decides or merges twice.
 
 **One at a time.** Settling and merging wait for an open import of any provider, an open visibility operation and an unfinished merge. An import and
@@ -2765,7 +2766,7 @@ and a decision without its venue or review. It reports ids that moved on and ans
 - Two venues that are both editorial cannot be merged.
 - A merge with a venue of more than 50 references of one provider, 50 facts, 50 redirects or 200 history rows is refused.
 - The review sweep reads every open review once per merge: a hundred per step.
-- `places:storeCatalog`, the older direct writer, does not wait for a merge. Do not run it during one.
+- `places:storeCatalog`, the older direct writer, waits for an open merge and never merges away a venue that others were merged into. It sends that pair to review.
 - The reason is stored as typed. Do not put a person's name or details in it.
 - The rules were tested on `convex-test`. The local check has not run on a real backend.
 
@@ -3382,7 +3383,7 @@ node tools/place-identity.mjs merge <venue id> into <venue id> --keep=overture:<
 | `resume <merge id>` | Goes on after the tool or the network stopped                 |
 | `audit`             | The identity, visibility, import and reference audits         |
 
-Exit codes: 0 done, 1 failed, refused or nothing to confirm, 2 wrong usage, 3 the merge is not finished.
+Exit codes: 0 done, 1 failed, stopped, refused or nothing to confirm, 2 wrong usage. After a 1 from `merge` or `resume`, check `status`.
 
 **When something stops.**
 

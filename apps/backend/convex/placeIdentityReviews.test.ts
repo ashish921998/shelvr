@@ -257,6 +257,37 @@ describe("choosing an existing venue", () => {
     await unchangedByRepeat(t, [cafe("a"), record]);
   });
 
+  it("is not asked about a kept id again when another record carries it", async () => {
+    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a", { foursquareRef: f1 })]);
+    await importAll(t, [cafe(f2)], { provider: "foursquare" });
+    const venue = await venueNamed(t, "Cafe");
+    const review = await openReviewOf(t, f2);
+    const keep = {
+      reviewId: review._id,
+      choice: "existing" as const,
+      placeId: venue._id,
+      id: "keep" as const,
+    };
+    const confirmation = await settlementConfirmed(t, keep);
+    await settleWith(t, keep, confirmation);
+    await expect(
+      settleWith(t, { ...keep, id: "replace" }, confirmation),
+    ).rejects.toThrow("another decision");
+    const other = named("c", "Other Bar", { lat: 38.75, foursquareRef: f2 });
+    await importNewer(t, [other]);
+    expect(await openReasons(t)).toEqual([]);
+    expect((await venueNamed(t, "Other Bar"))._id).not.toBe(venue._id);
+    expect((await refsByKey(t))[`foursquare ${f2}`]).toMatchObject({
+      placeId: venue._id,
+      state: "retired",
+    });
+    await unchangedByRepeat(t, [other]);
+    await expectAuditsClean(t);
+  });
+
   it("replaces the current id only when asked, and the record then refreshes the venue", async () => {
     const { t, venue, review } = await held(twin());
     const settlement = {
@@ -634,6 +665,22 @@ describe("what cannot be settled", () => {
         placeId: gone,
       }),
     ).toEqual(["missing"]);
+  });
+
+  it("a live Apple venue, without comparing it with the record", async () => {
+    const { t, review } = await held(branch());
+    await t.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [{ name: "Hotel", lat: 38.73, lng: -9.14, appleId: "I-9" }],
+    });
+    const seen = await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: (await venueNamed(t, "Hotel"))._id,
+    });
+    expect(reasonsOf(seen.blocks)).toEqual(["live"]);
+    expect(seen.km).toBeUndefined();
+    expect(seen.warnings).toEqual([]);
   });
 
   it("a venue that an operation hides, until it is restored", async () => {

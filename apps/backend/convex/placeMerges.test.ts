@@ -529,6 +529,18 @@ describe("what cannot be merged", () => {
     expect((await placeById(t, loserId)).status).toBe("catalog");
   });
 
+  it("with an id to retire that a third venue also claims", async () => {
+    const { t, pair } = await castles();
+    await t.run(async (ctx) => {
+      for (const ref of await ctx.db.query("placeProviderRefs").collect())
+        if (ref.ref === "a") await ctx.db.delete(ref._id);
+    });
+    await insertPlace(t, "Third", { status: "catalog", overtureId: "a" });
+    const seen = await previewPair(t, { ...pair, keep: KEEP_B });
+    expect(reasonsOf(seen.blocks)).toEqual(["id_claimed_elsewhere"]);
+    expect(seen.confirmation).toBeUndefined();
+  });
+
   it("venues in different places or with too many rows", async () => {
     const { t, pair, survivorId, loserId } = await castles();
     await patch(t, loserId, { lat: 41.15 });
@@ -640,6 +652,38 @@ describe("overlapping work", () => {
     ).rejects.toThrow("another merge");
     const done = await finishMerge(t, first.mergeId);
     expect(await finishMerge(t, first.mergeId)).toEqual(done);
+  });
+});
+
+describe("the older catalog writer", () => {
+  it("waits for a merge and never merges its survivor away", async () => {
+    const { t, pair, survivorId, loserId } = await castles();
+    await t.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [{ name: "Castelo", lat: 38.72, lng: -9.14, appleId: "I-1" }],
+    });
+    const send = () =>
+      t.mutation(internal.places.storeCatalog, {
+        release: RELEASES.newer,
+        places: [
+          {
+            name: "Castelo Sintetico",
+            city: "Lisbon",
+            lat: 38.72,
+            lng: -9.14,
+            kind: "coffee",
+            overtureId: "a",
+            appleId: "I-1",
+          },
+        ],
+      });
+    const { mergeId } = await startMerge(t, pair, await pairConfirmed(t, pair));
+    await expect(send()).rejects.toThrow("has not finished");
+    await finishMerge(t, mergeId);
+    expect(await send()).toMatchObject({ conflicts: 1 });
+    expect((await placeById(t, survivorId)).mergedInto).toBeUndefined();
+    expect((await placeById(t, loserId)).mergedInto).toBe(survivorId);
+    await expectAuditsClean(t);
   });
 });
 
@@ -776,6 +820,21 @@ describe("importing after a merge", () => {
     await expectAuditsClean(t);
   });
 
+  it("accepts the point of a merged venue that is far from its survivor", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const far = { ...CASTLE, lat: 38.72 + 1_000 * METRES };
+    const pair = await importedPair(t, CASTELO, far);
+    await merge(t, { ...pair, keep: KEEP_B });
+    await importAll(t, [CASTELO, { ...far, address: "Castle Street 9" }]);
+    expect(await placeById(t, pair.survivorId)).toMatchObject({
+      address: "Castle Street 9",
+    });
+    expect((await reviews(t)).filter((row) => row.status === "open")).toEqual(
+      [],
+    );
+  });
+
   it("matches a third record by the loser's name and point", async () => {
     const { t, pair, survivorId } = await castles();
     await merge(t, pair);
@@ -835,6 +894,8 @@ it("cleans up a Lisbon-style catalog and leaves the four live venues alone", asy
     loserId: memmo._id,
   });
   expect(refused.blocks).toMatchObject([{ venue: "survivor", reason: "live" }]);
+  expect(refused.km).toBeUndefined();
+  expect(refused.warnings).toEqual([]);
   const before = await catalogOf(t);
   await importAll(t, places);
   await importAll(t, places);

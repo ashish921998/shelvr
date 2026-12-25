@@ -31,6 +31,7 @@ import { distanceKm, SAME_PLACE_KM } from "./trip";
 import { validPoint } from "./tripPlace";
 import {
   isAppleTied,
+  isVenueBlock,
   type VenueBlock,
   venueBlock,
   venueState,
@@ -82,7 +83,7 @@ export const SETTLEMENT_ADVICE: Record<
   value_conflict:
     "This is about one fact, not a venue. Set the fact as an editor instead",
   insufficient_record:
-    "The review has no complete record with a release. Import the area again with tools/place-import.mjs",
+    "The review has no complete record with a release. Import the area again with tools/place-import.mjs. If the source gives this record no city, it cannot be settled",
   secondary_id:
     "This id came along with a record of another provider, so no venue can be created from it. Choose an existing venue",
   outdated:
@@ -444,7 +445,7 @@ export async function planSettlement(
     mode,
     replaced,
     blocks: [...blocks],
-    warnings: blocks.has("apple_pending")
+    warnings: [...blocks].some(isVenueBlock)
       ? []
       : await warningsOf(ctx, context, target),
     confirmation: await batchDigest([
@@ -521,7 +522,7 @@ async function insertVenue(
 
 export async function applySettlement(
   ctx: MutationCtx,
-  { reviewId, choice }: Settlement,
+  { reviewId, choice, id }: Settlement,
   { context, target, mode, replaced, confirmation }: Plan,
   reason: string,
 ): Promise<Doc<"placeReviewDecisions">> {
@@ -555,6 +556,7 @@ export async function applySettlement(
     provider,
     ref,
     choice,
+    ...(id === undefined ? {} : { id }),
     placeId,
     refState: held.row.state,
     replacedRefs: replaced,

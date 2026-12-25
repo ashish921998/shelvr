@@ -53,7 +53,7 @@ export const PAIR_ADVICE: Record<PairBlock, string> = {
   broken_owner:
     "An id of these venues rests on a broken merge or has two references. Run tools/place-visibility.mjs audit",
   id_claimed_elsewhere:
-    "A third venue also holds an id of the venue to merge away. Settle that first",
+    "A third venue also holds an id that this merge would move or retire. Settle that first, or keep the other id",
   too_many_references: "The venue would hold more than 50 ids of one provider",
   choose_ids:
     "Both venues have a current id of one provider. Pass --keep=<provider>:<id> for each one in collisions",
@@ -186,6 +186,9 @@ async function planIds(
       else if (pick.ref === other) {
         current = other;
         replaced.push({ provider, ref: mine });
+        const own = await ownership(ctx, provider, mine);
+        if (own.kind !== "owned" || own.place._id !== survivor.place._id)
+          blocks.add("id_claimed_elsewhere");
       }
     }
     if (current !== undefined) final.set(provider, current);

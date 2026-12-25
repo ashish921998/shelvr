@@ -29,10 +29,10 @@ Commands use the deployment that apps/backend is configured for. Production need
 and settle, merge and resume on production also need --confirm-production.
 
 For reviews, --reason is the review's reason. For settle and merge, it is why you decided so.
-Exit codes: 0 done, 1 failed or refused, 2 wrong usage, 3 merge not finished.
+Exit codes: 0 done, 1 failed or refused, 2 wrong usage.
 `;
 
-const EXIT = { failed: 1, usage: 2, stopped: 3 };
+const EXIT = { failed: 1, usage: 2 };
 const PAGE = 100;
 const REVIEWS = "placeIdentityReviews";
 
@@ -94,7 +94,6 @@ export async function merge(pair, options) {
 }
 
 const one = (key) => (args) => (args.length === 1 ? { [key]: args[0] } : null);
-const mergeExit = (progress) => (isOpen(progress) ? EXIT.stopped : 0);
 
 const COMMANDS = {
   reviews: {
@@ -148,7 +147,6 @@ const COMMANDS = {
     confirmed: true,
     read: readPair,
     run: (input, options) => merge(input, options),
-    exit: mergeExit,
   },
   status: {
     read: (args) => (args.length === 0 ? {} : one("mergeId")(args)),
@@ -165,7 +163,6 @@ const COMMANDS = {
     writes: true,
     read: one("mergeId"),
     run: ({ mergeId }, options) => resume(mergeId, options),
-    exit: mergeExit,
   },
   audit: {
     read: (args) => (args.length === 0 ? {} : null),

@@ -113,6 +113,9 @@ export async function venueBlock(
   return isEditorial(state, role) ? "editorial" : null;
 }
 
+export const isVenueBlock = (reason: string): reason is VenueBlock =>
+  Object.hasOwn(VENUE_ADVICE, reason);
+
 export const VENUE_ADVICE: Record<VenueBlock, string> = {
   missing: "This venue does not exist. Check the id",
   merged: "This venue was merged into another. Use the venue it points to",
