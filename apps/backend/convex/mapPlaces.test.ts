@@ -143,6 +143,32 @@ describe("listMapPlaces", () => {
     },
   );
 
+  it("names no city for a venue whose saves put it in different ones", async () => {
+    const { t, save, userId } = await setup();
+    const pin = { name: "Time Out Market", lat: 40.7033, lng: -73.9917 };
+    await save(userId, [pin], { cities: ["Brooklyn"] });
+    await save(userId, [pin], { cities: ["New York"] });
+    await save(userId, [pin], { cities: ["New York"] });
+    const places = await t.query(api.mapPlaces.listMapPlaces, {});
+    expect(places).toHaveLength(1);
+    expect(places[0]).not.toHaveProperty("city");
+  });
+
+  it("keeps the city of a venue saved twice when its saves agree or the pin has its own", async () => {
+    const { t, save, userId } = await setup();
+    const pool = { name: "Barton Springs", lat: 30.2641, lng: -97.7713 };
+    const lick = { name: "Salt Lick", lat: 30.13, lng: -98.01 };
+    await save(userId, [pool, lick], { cities: ["Austin"] });
+    await save(userId, [pool, { ...lick, city: "Driftwood" }], {
+      cities: ["austin"],
+    });
+    const places = await t.query(api.mapPlaces.listMapPlaces, {});
+    expect(places.map((place) => [place.name, place.city])).toEqual([
+      ["Barton Springs", "austin"],
+      ["Salt Lick", "Driftwood"],
+    ]);
+  });
+
   it("shows a spot saved twice once, with the newest save and both saves' kinds", async () => {
     const { t, save, userId } = await setup();
     const pin = { name: "Café Uno", lat: 40.7, lng: -74 };
