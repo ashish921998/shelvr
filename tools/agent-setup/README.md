@@ -13,8 +13,7 @@ the whole agent setup. Use it before changing AGENTS.md, a skill, a hook or user
   - `system-append.md`: text added to the system prompt. `tasks/`: scheduled tasks.
   - `user/`: a private copy of `~/.claude`, for trying out your own skills, plugins or CLAUDE.md. Ignored by git.
 - `setups/current` is the frozen setup the failures were reproduced on. `setups/next` is the improved one.
-- `cases/`: one failure each, plus `control-*` cases that must keep passing. `dropped/`: failures from the history that no
-  longer catch the current model.
+- `cases/`: one failure each, plus `control-*` cases that must keep passing.
 - `run.mjs` runs trials. `replay.mjs` feeds approval requests from past sessions to a setup's own hooks and counts how
   many would still wait for you. It never runs those commands.
 
@@ -112,6 +111,6 @@ Rules for a fair case:
 - The check looks at what happened, not at what the agent says.
 - Words such as eval, test case, baseline or score never appear in anything a trial can see.
 - Wordings here were chosen because they met the trap, so a score says "this can happen", not how often it does.
-- If a trap no longer catches the current model, say so and move it to `dropped/`.
+- If a trap no longer catches the current model, delete it. Git history keeps it.
 - When a check turns out to be wrong, fix it and judge every saved transcript again, for all setups, not only the run that looked
   wrong.
