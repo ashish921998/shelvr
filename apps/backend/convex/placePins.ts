@@ -321,7 +321,6 @@ async function recordLookup(
   lookup: Lookup,
   args: {
     found: Pin[];
-    stored: Pin[];
     cluesSearched?: { name: string; location: string }[];
   },
 ): Promise<void> {
@@ -335,7 +334,7 @@ async function recordLookup(
   const names = (pins: Pin[]) => pins.map((pin) => pin.name);
   const searched = keys(current(lookup.searched));
   const full = (item.placePins?.length ?? 0) >= MAX_PINS;
-  const dropped = keys([...current(names(args.found)), ...names(args.stored)]);
+  const dropped = keys(current(names(args.found)));
   const far = keys(lookup.farAway);
   const unanswered = keys(lookup.unanswered);
   const otherVenue = keys(lookup.otherVenue ?? []);
@@ -514,7 +513,6 @@ export const storePins = internalMutation({
     if (args.lookup)
       await recordLookup(ctx, item._id, args.version, args.lookup, {
         found: args.found,
-        stored: item.placePins ?? [],
         cluesSearched: args.cluesSearched,
       });
     if (args.retrying)

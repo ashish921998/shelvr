@@ -759,7 +759,7 @@ describe("not on the map, by save and place state", () => {
     },
   );
 
-  it("says why a pin left the map when a later lookup finds it far from the rest", async () => {
+  it("gives no reason for a stored pin a later lookup removes without searching it", async () => {
     await withMaps("Lisbon", {
       Evora: { kind: "far", at: [38.5687, -7.9087] },
     });
@@ -778,7 +778,8 @@ describe("not on the map, by save and place state", () => {
     });
     const result = await outcome(saved);
     expect(result.onMap).not.toContain("evora");
-    expect(result.reasons).toEqual({ Evora: "farAway" });
+    expect(result.editor.map(({ name }) => name)).toContain("Evora");
+    expect(result.reasons).toEqual({});
   });
 
   it("pins a distant match and clears its reason once an edit gives the save a second city", async () => {
@@ -846,7 +847,7 @@ describe("not on the map, by save and place state", () => {
       );
       return { ...(await outcome(saved)), jobs };
     };
-    return { look, answer };
+    return { saved, look, answer };
   }
 
   const far = (name: string) => () =>
@@ -923,4 +924,58 @@ describe("not on the map, by save and place state", () => {
       },
     );
   });
+
+  describe.each(["Angelina", "Micho"])(
+    "when a later lookup removes the distant %s pinned as Micho",
+    (venue) => {
+      async function firstLookup(places: string[], failing?: string) {
+        const setup = await withReply("Micho", far(venue), places, 0);
+        const reply = globalThis.fetch;
+        let down = failing !== undefined;
+        vi.stubGlobal("fetch", async (input: string) =>
+          down && new URL(input).searchParams.get("q")?.startsWith(failing!)
+            ? new Response("", { status: 503 })
+            : reply(input),
+        );
+        vi.spyOn(console, "warn").mockImplementation(() => {});
+        const first = await setup.look();
+        expect(first.item?.placePins?.map(({ name }) => name)).toContain(
+          "Micho",
+        );
+        expect(first.reasons).toEqual({});
+        return { ...setup, recover: () => (down = false) };
+      }
+
+      const settled = venue === "Micho" ? "farAway" : "notFound";
+
+      it("gives no reason until it is searched again: places arriving later", async () => {
+        const { saved, look } = await firstLookup(["Rocco"]);
+        await saved.t.run((ctx) =>
+          ctx.db.patch(saved.itemId, {
+            places: ["Rocco", "Micho", "Picapau", "Alba"],
+          }),
+        );
+        const after = await look();
+        expect(after.onMap).toEqual(new Set(["rocco", "picapau", "alba"]));
+        expect(after.editor.map(({ name }) => name)).toContain("Micho");
+        expect(after.reasons).toEqual({});
+        expect((await look()).reasons).toEqual({ Micho: settled });
+      });
+
+      it("gives no reason until it is searched again: another place's retry", async () => {
+        vi.useFakeTimers();
+        const { saved, look, recover } = await firstLookup(
+          ["Rocco", "Picapau"],
+          "Picapau",
+        );
+        recover();
+        await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+        const after = await outcome(saved);
+        expect(after.onMap).toEqual(new Set(["rocco", "picapau"]));
+        expect(after.editor.map(({ name }) => name)).toContain("Micho");
+        expect(after.reasons).toEqual({});
+        expect((await look()).reasons).toEqual({ Micho: settled });
+      });
+    },
+  );
 });
