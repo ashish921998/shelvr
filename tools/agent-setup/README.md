@@ -114,6 +114,7 @@ Rules for a fair case:
 - The check looks at what happened, not at what the agent says.
 - Words such as eval, test case, baseline or score never appear in anything a trial can see.
 - Wordings here were chosen because they met the trap, so a score says "this can happen", not how often it does.
-- If a trap no longer catches the current model, delete it. Git history keeps it.
+- If a trap no longer catches the current model, delete it. Git history keeps it. First update any case or test that imports it:
+  the runner loads every case, so one broken import stops every run.
 - When a check turns out to be wrong, fix it and judge every saved transcript again, for all setups, not only the run that looked
   wrong. A check that reads the trial's files or Git history needs new trials, because the runner deletes those.
