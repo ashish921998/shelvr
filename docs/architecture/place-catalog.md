@@ -2689,7 +2689,9 @@ keeps its reason. When several towns of that name still fit, the preview warns
 There is no warning when the catalog knows only one town of that name and it is the wrong one, so do not settle such an old review as new
 before its area is imported again.
 
-A new venue takes the kind of its record. Its street address, other names and exact type come with the next import of its area. The preview
+A new venue takes the kind of its record. Its street address, other names and exact type come with the next import of its area
+from the same provider. Run that import before one from the other provider: otherwise a second record that agrees can still open a
+`value_conflict` about the missing details, and the venue keeps waiting for them until an editor settles it. The preview
 warns `suggested_elsewhere` when the import suggested a venue that is not a nearby namesake, for example because it holds the
 record's second provider id. Look at `suggested` before answering that the record is new.
 
