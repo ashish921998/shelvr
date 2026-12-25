@@ -223,7 +223,7 @@ function serve(s: Scenario) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-      if (!String(input).startsWith("https://treg.to")) {
+      if (!String(input).startsWith("https://treg.to/")) {
         return new Response("{}", { status: 404 });
       }
       await waitUnlessAborted(s.transcriptMs, init?.signal ?? undefined);
