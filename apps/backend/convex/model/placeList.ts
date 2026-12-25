@@ -49,7 +49,7 @@ export const PLACE_LIST_CITIES_SYSTEM = [
 
 function placeLine(place: ListedPlace, index: number): string {
   const parts = [`${index + 1}. ${place.name}`];
-  if (place.address) parts.push(place.address.slice(0, MAX_ADDRESS_CHARS));
+  if (place.address) parts.push(clipText(place.address, MAX_ADDRESS_CHARS));
   if (place.lat !== undefined && place.lng !== undefined) {
     parts.push(`at ${place.lat.toFixed(3)}, ${place.lng.toFixed(3)}`);
   }

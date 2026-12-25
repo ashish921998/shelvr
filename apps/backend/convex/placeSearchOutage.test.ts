@@ -22,6 +22,8 @@ async function testKey(): Promise<string> {
 type Reply = () => Response;
 
 const tooMany: Reply = () => new Response("slow down", { status: 429 });
+const forbidden: Reply = () => new Response("no", { status: 403 });
+const broken: Reply = () => new Response("{");
 const noResults: Reply = () => Response.json({ results: [] });
 const lisbon: Reply = () =>
   Response.json({
@@ -140,8 +142,12 @@ describe.each(SEARCHES)("the %s place search", (name) => {
 describe.each(["trip", "list"] as const)(
   "the %s place search's city lookup",
   (name) => {
-    it("says search is unavailable when Apple refuses it", async () => {
-      stubApple({ geocode: tooMany });
+    it.each([
+      ["is too busy", tooMany],
+      ["refuses it", forbidden],
+      ["sends a broken reply", broken],
+    ])("says search is unavailable when Apple %s", async (_label, geocode) => {
+      stubApple({ geocode });
       expect(await (await setup())[name]()).toEqual({
         available: false,
         places: [],

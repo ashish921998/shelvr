@@ -144,9 +144,12 @@ function boundedPage(page: PageData): PageData {
   ) as (keyof typeof MAX_PAGE_FIELD_CHARS)[]) {
     const value = page[field];
     const max = MAX_PAGE_FIELD_CHARS[field];
-    if (value !== undefined && value.length > max) {
-      bounded[field] = clipText(value, max);
+    if (value !== undefined) {
+      bounded[field] = clipText(value, max).toWellFormed();
     }
+  }
+  if (page.content !== undefined) {
+    bounded.content = page.content.toWellFormed();
   }
   return bounded;
 }

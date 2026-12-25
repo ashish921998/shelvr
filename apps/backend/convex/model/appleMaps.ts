@@ -15,8 +15,14 @@ function isTemporary(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
+type ApplePath = "token" | "search" | "geocode" | "searchAutocomplete";
+
+function reportRefusal(path: ApplePath, status: number): void {
+  if (isTemporary(status)) reportUnavailable(path, { status });
+}
+
 function reportUnavailable(
-  path: "token" | "search" | "geocode" | "searchAutocomplete",
+  path: ApplePath,
   failure: { status: number } | { error: unknown },
 ): void {
   const name =
@@ -81,8 +87,7 @@ export async function appleMapsAccessToken(
       signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
     });
     if (!response.ok) {
-      if (isTemporary(response.status))
-        reportUnavailable("token", { status: response.status });
+      reportRefusal("token", response.status);
       return null;
     }
     const body: unknown = await response.json().catch(() => null);
@@ -320,6 +325,19 @@ function appleGet(
   });
 }
 
+/** A refused city lookup never means the city does not exist. */
+function foundNothing(
+  kind: "search" | "geocode" | SavedLookup,
+  status: number,
+): boolean {
+  return kind !== "geocode" && !isTemporary(status);
+}
+
+/** Lookups that must not read a broken reply as "no such place". */
+function needsReply(kind: "search" | "geocode" | SavedLookup): boolean {
+  return kind === "geocode" || (typeof kind === "object" && !!kind.strict);
+}
+
 export async function appleMapsFind(
   accessToken: string,
   kind: "search" | "geocode" | SavedLookup,
@@ -352,12 +370,14 @@ export async function appleMapsFind(
     try {
       const response = await appleGet(accessToken, path, params, fetchImpl);
       if (!response.ok) {
-        if (!isTemporary(response.status)) return geographic ?? ranked;
-        reportUnavailable(path, { status: response.status });
-        return geographic ?? UNAVAILABLE;
+        reportRefusal(path, response.status);
+        return (
+          geographic ??
+          (foundNothing(kind, response.status) ? ranked : UNAVAILABLE)
+        );
       }
       body = await response.json().catch((error: unknown) => {
-        if (error instanceof SyntaxError && !saved?.strict) return null;
+        if (error instanceof SyntaxError && !needsReply(kind)) return null;
         throw error;
       });
     } catch (error) {
@@ -433,8 +453,7 @@ export async function appleMapsSearchCities(
   try {
     const response = await appleGet(accessToken, path, params, fetch);
     if (!response.ok) {
-      if (isTemporary(response.status))
-        reportUnavailable(path, { status: response.status });
+      reportRefusal(path, response.status);
       return [];
     }
     const body: unknown = await response.json();
@@ -549,8 +568,7 @@ export async function appleMapsFindPlaces(
   try {
     const response = await appleGet(accessToken, "search", params, fetchImpl);
     if (!response.ok) {
-      if (isTemporary(response.status))
-        reportUnavailable("search", { status: response.status });
+      reportRefusal("search", response.status);
       return UNAVAILABLE;
     }
     return placesOf(await response.json());

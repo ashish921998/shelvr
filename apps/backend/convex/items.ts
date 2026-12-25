@@ -1709,7 +1709,7 @@ async function scheduleSaveTelemetry(
     itemType: item.type,
     savedAt: item._creationTime,
     ...telemetry,
-    sessionId: telemetry?.sessionId?.slice(0, 128),
+    sessionId: telemetry?.sessionId && clipText(telemetry.sessionId, 128),
   });
 }
 

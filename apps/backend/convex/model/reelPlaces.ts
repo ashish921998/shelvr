@@ -64,15 +64,15 @@ type PostText = {
 
 /** The post's own words, which is all the model is shown. Empty when the page gave none. */
 export function postText(page: PostText): string {
-  return [
+  const text = [
     page.author && `Posted by: ${page.author}`,
     page.title && `Title: ${page.title}`,
     page.description && `Description: ${page.description}`,
     page.content && `Text: ${page.content}`,
   ]
     .filter(Boolean)
-    .join("\n")
-    .slice(0, MAX_SOURCE_CHARS);
+    .join("\n");
+  return clipText(text, MAX_SOURCE_CHARS);
 }
 
 export function reelPlacesPrompt(text: string): string {
