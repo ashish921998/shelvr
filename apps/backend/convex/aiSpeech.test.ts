@@ -2,7 +2,8 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
+import type { Doc, Id } from "@convex/_generated/dataModel";
+import type { MutationCtx } from "@convex/_generated/server";
 import { rateLimiter } from "./model/rateLimiter";
 import {
   newConvexTest,
@@ -299,11 +300,29 @@ describe("processItem reading a video's speech", () => {
     });
   });
 
-  describe.each([
-    ["Monid", "true"],
-    ["Treg", "false"],
-  ])("when AI is declined during the claim before %s", (_name, monid) => {
-    async function processDecliningDuringClaim() {
+  const withdrawals: [
+    string,
+    (ctx: MutationCtx, item: Doc<"items">) => Promise<unknown>,
+  ][] = [
+    [
+      "AI is declined",
+      (ctx, item) => setTestConsent(ctx, item.userId, "declined"),
+    ],
+    [
+      "account deletion starts",
+      (ctx, item) =>
+        ctx.db.patch(item.userId as Id<"users">, { deleting: true }),
+    ],
+    ["the save is deleted", (ctx, item) => ctx.db.delete(item._id)],
+  ];
+
+  describe.each(
+    withdrawals.flatMap(([name, withdraw]) => [
+      { name, withdraw, provider: "Monid", monid: "true" },
+      { name, withdraw, provider: "Treg", monid: "false" },
+    ]),
+  )("when $name during the claim before $provider", ({ withdraw, monid }) => {
+    async function processWithdrawingDuringClaim() {
       vi.stubEnv("MONID_API_KEY", "unit-test-only");
       vi.stubEnv("MONID_ENABLED", monid);
       model(true);
@@ -317,7 +336,7 @@ describe("processItem reading a video's speech", () => {
           if (name === "videoTranscriptGlobal") {
             await t.run(async (run) => {
               const item = await run.db.get(itemId);
-              await setTestConsent(run, item!.userId, "declined");
+              await withdraw(run, item!);
             });
           }
           return claimed;
@@ -329,13 +348,15 @@ describe("processItem reading a video's speech", () => {
     }
 
     it("sends no transcript request", async () => {
-      expect(await processDecliningDuringClaim()).toContain("videoTranscript");
+      expect(await processWithdrawingDuringClaim()).toContain(
+        "videoTranscript",
+      );
       expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it("sends no caption request", async () => {
       serveEmptyOEmbed();
-      expect(await processDecliningDuringClaim()).toContain("tikTokCaption");
+      expect(await processWithdrawingDuringClaim()).toContain("tikTokCaption");
       expect(fetchMock).not.toHaveBeenCalled();
     });
   });
