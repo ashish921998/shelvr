@@ -438,6 +438,9 @@ describe("facts", () => {
       locked: true,
       sourceUrl: site,
     });
+    const cleared = await saveFacts(t, placeId, { website: null });
+    expect(cleared).toMatchObject({ kind: "saved" });
+    expect((await open(t, placeId)).website).toBeUndefined();
   });
 
   it.each<[string, Facts]>([

@@ -215,7 +215,7 @@ function section(key, title, group, children, read, { source = true } = {}) {
           const facts = read(form);
           const sourceUrl = source
             ? valueOf(form, "sourceUrl")
-            : facts.website.url;
+            : (facts.website?.url ?? valueOf(form, "clearedSource"));
           const outcome = await call("saveFacts", {
             placeId: state.venue.placeId,
             revision: state.venue.revision,
@@ -407,10 +407,27 @@ const websiteSection = (venue) =>
         h("input", { type: "checkbox", name: "official" }),
         "I opened this site, and it is run by the venue itself.",
       ),
+      venue.website === undefined || venue.website === null
+        ? null
+        : field(
+            "Page you checked, to remove the website",
+            input("clearedSource", "", {
+              type: "url",
+              placeholder: "https://",
+            }),
+            {
+              wide: true,
+              hint: "Only when the website is wrong and there is no other: clear it above, and enter the public page that shows this.",
+            },
+          ),
     ],
     (form) => {
       const url = valueOf(form, "website").trim();
-      if (url === "") throw new InputError(explain("invalid_website"));
+      if (url === "") {
+        if (form.elements.clearedSource === undefined)
+          throw new InputError(explain("invalid_website"));
+        return { website: null };
+      }
       return {
         website: { url, checkedOfficial: form.elements.official.checked },
       };
