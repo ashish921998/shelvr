@@ -262,7 +262,6 @@ async function tailBackend(flags) {
   );
   const chunks = [];
   running.add(log.pid);
-  recordBackend(LOCK, log.pid);
   for (const stream of [log.stdout, log.stderr]) {
     stream.on("data", (chunk) => chunks.push(chunk));
   }
@@ -276,6 +275,12 @@ async function tailBackend(flags) {
       writeFileSync(logPath, Buffer.concat(chunks));
     }
   };
+  try {
+    recordBackend(LOCK, log.pid);
+  } catch (error) {
+    stop();
+    throw error;
+  }
   const deadline = Date.now() + 240_000;
   while (!Buffer.concat(chunks).toString().includes(READY)) {
     if (Date.now() > deadline || log.exitCode !== null) {

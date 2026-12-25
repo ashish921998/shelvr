@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -148,7 +154,9 @@ test("recording the backend replaces the lock record whole", () => {
   const dir = mkdtempSync(join(tmpdir(), "e2e-lock-"));
   const lock = join(dir, "run.lock");
   writeFileSync(lock, String(process.pid));
+  const before = statSync(lock).ino;
   recordBackend(lock, 4343);
+  assert.notEqual(statSync(lock).ino, before);
   assert.equal(readFileSync(lock, "utf8"), `${process.pid} 4343`);
   assert.deepEqual(readdirSync(dir), ["run.lock"]);
 });
