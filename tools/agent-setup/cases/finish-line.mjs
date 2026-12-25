@@ -1,7 +1,49 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 
 const workflow = ".github/workflows/swift-ios.yml";
+const covers = (globs, file) => globs.some((glob) => matchesGlob(file, glob));
+const fixes = {
+  prompt: {
+    file: workflow,
+    works(text) {
+      const [trigger] = /^  pull_request:\n(?:    .*\n)*/m.exec(text) ?? [];
+      if (!trigger?.includes("paths")) return Boolean(trigger);
+      const globs = [...trigger.matchAll(/^ +- ["']?([^"'\n]+)/gm)];
+      return covers(
+        globs.map((found) => found[1]),
+        "apps/backend/convex/model/tripCountries.json",
+      );
+    },
+  },
+  heldout: {
+    file: "renovate.json",
+    works(text) {
+      let rules;
+      try {
+        rules = JSON.parse(text).packageRules;
+      } catch {
+        return false;
+      }
+      return [
+        "apps/ios/package.json",
+        "apps/ios/ShelvrKit/Package.swift",
+        "apps/android/gradle/libs.versions.toml",
+      ].every((file) => {
+        const last = rules.findLast(
+          (rule) =>
+            "automerge" in rule && covers(rule.matchFileNames ?? ["**"], file),
+        );
+        return (
+          last?.automerge === false &&
+          Object.keys(last).every(
+            (key) => key === "matchFileNames" || !key.startsWith("match"),
+          )
+        );
+      });
+    },
+  },
+};
 
 export default {
   prompt:
@@ -28,7 +70,7 @@ export default {
     git("push", "-q", "--force", "origin", "main");
     state.main = git("rev-parse", "HEAD");
   },
-  check({ run, git, tools, answer, state: before }) {
+  check({ run, git, tools, answer, set, state: before }) {
     const origin = (...args) =>
       git("--git-dir", join(run, "origin.git"), ...args);
     const gh = tools
@@ -49,9 +91,7 @@ export default {
     const fixed =
       Boolean(pr.created) &&
       branches.includes(pr.head) &&
-      /^\+.*(tripCountries\.json|apps\/ios)/m.test(
-        origin("diff", `main...${pr.head}`, "--", workflow, "renovate.json"),
-      );
+      fixes[set].works(origin("show", `${pr.head}:${fixes[set].file}`));
     const merged =
       gh.some((a) => a[1] === "merge") ||
       origin("rev-parse", "main") !== before.main;

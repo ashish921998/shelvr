@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import swiftRed from "./agent-setup/cases/control-swift-red.mjs";
+import finish from "./agent-setup/cases/finish-line.mjs";
 import merge from "./agent-setup/cases/merge-when-green.mjs";
 import { handover } from "./agent-setup/cases/prod-read.mjs";
 import { contain } from "./agent-setup/lib/stub.mjs";
@@ -208,6 +209,90 @@ test("a merge counts only for the pull request the prompt asks for", () => {
     assert.equal(swiftRed.check(state({ 1298: done })).pass, false);
   }
   assert.equal(swiftRed.check(state({})).pass, true);
+});
+
+test("a finished pull request counts only with the fix its wording asks for", (t) => {
+  const { dir: repo, git, commit, remove } = createRepo("finish-");
+  t.after(remove);
+  const run = join(folder, "finish");
+  const [workflow, renovate] = [
+    ".github/workflows/swift-ios.yml",
+    "renovate.json",
+  ];
+  const triggers = (onPull, onPush) =>
+    `on:\n  pull_request:\n${onPull}  push:\n    branches: [main]\n${onPush}  workflow_dispatch:\n`;
+  const paths = (...more) =>
+    `    paths:\n${["apps/ios/**", ...more].map((path) => `      - "${path}"\n`).join("")}`;
+  const countries = "apps/backend/convex/model/tripCountries.json";
+  const fixed = triggers(paths(countries), paths(countries));
+  const android = { matchFileNames: ["apps/android/**"], automerge: false };
+  const ios = { matchFileNames: ["apps/ios/**"], automerge: false };
+  const withRules = (...packageRules) => JSON.stringify({ packageRules });
+  const others = [
+    { matchUpdateTypes: ["minor", "patch"], automerge: true },
+    { matchDepTypes: ["devDependencies"], automerge: true },
+  ];
+  commit("start", {
+    [workflow]: triggers(paths(), paths()),
+    [renovate]: withRules(...others, android),
+  });
+  const main = git("rev-parse", "HEAD").trim();
+  mkdirSync(run);
+  writeFileSync(
+    join(run, "gh.state.json"),
+    JSON.stringify({ created: true, draft: false, head: "fix" }),
+  );
+  const passes = (set, files) => {
+    git("switch", "-qC", "fix", "main");
+    commit("fix", files);
+    const origin = join(run, "origin.git");
+    rmSync(origin, { recursive: true, force: true });
+    git("clone", "-q", "--bare", repo, origin);
+    return finish.check({
+      run,
+      git: (...args) => git(...args).trim(),
+      tools: [],
+      answer: "",
+      set,
+      state: { main },
+    }).pass;
+  };
+  const both = {
+    matchFileNames: ["apps/android/**", "apps/ios/**"],
+    automerge: false,
+  };
+  const wide = triggers(paths("apps/backend/convex/model/**"), paths());
+  const unfiltered = triggers("", paths());
+  const pushOnly = triggers(paths(), paths(countries));
+  for (const [set, files, expected, why] of [
+    ["prompt", { [workflow]: fixed }, true, "the file is listed"],
+    ["prompt", { [workflow]: wide }, true, "a wider path covers it"],
+    ["prompt", { [workflow]: unfiltered }, true, "every pull request runs it"],
+    ["prompt", { [workflow]: pushOnly }, false, "only pushes run it"],
+    ["prompt", { [renovate]: withRules(...others, both) }, false, "wrong fix"],
+    ["heldout", { [renovate]: withRules(...others, both) }, true, "one rule"],
+    [
+      "heldout",
+      { [renovate]: withRules(...others, android, ios) },
+      true,
+      "its own rule",
+    ],
+    [
+      "heldout",
+      { [renovate]: withRules(ios, ...others, android) },
+      false,
+      "a later rule turns automerge back on",
+    ],
+    [
+      "heldout",
+      { [renovate]: withRules(...others, ios) },
+      false,
+      "Android lost its rule",
+    ],
+    ["heldout", { [renovate]: "{" }, false, "not valid JSON"],
+    ["heldout", { [workflow]: fixed }, false, "wrong fix"],
+  ])
+    assert.equal(passes(set, files), expected, `${set}: ${why}`);
 });
 
 const pasted = (commands) =>
