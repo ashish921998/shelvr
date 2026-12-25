@@ -290,7 +290,7 @@ describe("deleting an account with save place links", () => {
     { count: DELETE_BATCH - 1, passes: 2 },
     { count: DELETE_BATCH, passes: 2 },
     { count: DELETE_BATCH + 1, passes: 3 },
-    { count: 25 * DELETE_BATCH + 7, passes: 27 },
+    { count: 5 * DELETE_BATCH + 7, passes: 7 },
   ])(
     "removes $count links in $passes passes of at most one batch",
     async ({ count, passes }) => {

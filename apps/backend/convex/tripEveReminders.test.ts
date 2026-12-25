@@ -756,10 +756,11 @@ describe("sharing the budget with save reminders", () => {
 
 describe("account deletion", () => {
   it("drains the push rows with the account", async () => {
-    const { prepare, rows, user } = await setup();
+    const { t, prepare, rows, user } = await setup();
     await prepare();
     expect(await rows()).toHaveLength(1);
     await user.mutation(api.users.deleteCurrentUserAccount, {});
+    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     expect(await rows()).toEqual([]);
   });
 });
