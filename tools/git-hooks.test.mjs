@@ -25,6 +25,16 @@ const FORMATTED = '{ "a": 1, "b": 2 }\n';
 const installPackages = (dir) =>
   symlinkSync(join(ROOT, "node_modules"), join(dir, "node_modules"));
 
+function installFakePrettier(dir, script) {
+  const packages = join(dir, "node_modules");
+  mkdirSync(join(packages, ".bin"), { recursive: true });
+  symlinkSync(
+    join(ROOT, "node_modules", "lint-staged"),
+    join(packages, "lint-staged"),
+  );
+  writeFileSync(join(packages, ".bin", "prettier"), script, { mode: 0o755 });
+}
+
 function createRepoWithWorktree(t, config = {}) {
   const main = createRepo("git-hooks-");
   const worktrees = `${main.dir}-worktrees`;
@@ -189,6 +199,31 @@ test("a commit is refused when another worktree keeps formatting", async (t) => 
   assert.notEqual(inWorktree("cat-file", "-e", "HEAD:a.json").status, 0);
 });
 
+const FORMAT_IF_LOCKED = `#!/usr/bin/env node
+  const { writeFileSync } = require("node:fs");
+  const { DatabaseSync } = require("node:sqlite");
+  const database = new DatabaseSync(process.env.FORMAT_LOCK);
+  try {
+    database.exec("BEGIN EXCLUSIVE");
+  } catch (error) {
+    if (error.errstr !== "database is locked") throw error;
+    writeFileSync(process.argv.at(-1), "formatted under the lock");
+    process.exit();
+  }
+  throw new Error("The lock was free while formatting.");
+`;
+
+test("a commit holds the lock while it formats", (t) => {
+  const { main, lock, commit, committed } = createRepoWithWorktree(t);
+  installFakePrettier(main.dir, FORMAT_IF_LOCKED);
+  process.env.FORMAT_LOCK = lock;
+  t.after(() => delete process.env.FORMAT_LOCK);
+
+  const result = commit("a.json", UNFORMATTED);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(committed("a.json"), "formatted under the lock");
+});
+
 const KILL_LOCK_HOLDER = `#!/bin/sh
 pid=$$
 until ps -o args= -p "$pid" | grep -q with-format-lock; do
@@ -198,16 +233,9 @@ done
 kill -9 "$pid"
 `;
 
-test("nothing touches the shared stash after the lock's process is killed", (t) => {
+test("lint-staged stops when the lock's process is killed", (t) => {
   const { main, commit, inWorktree } = createRepoWithWorktree(t);
-  const packages = join(main.dir, "node_modules");
-  mkdirSync(join(packages, ".bin"), { recursive: true });
-  for (const path of ["lint-staged", ".bin/lint-staged"]) {
-    symlinkSync(join(ROOT, "node_modules", path), join(packages, path));
-  }
-  writeFileSync(join(packages, ".bin", "prettier"), KILL_LOCK_HOLDER, {
-    mode: 0o755,
-  });
+  installFakePrettier(main.dir, KILL_LOCK_HOLDER);
 
   const result = commit("a.json", UNFORMATTED);
   assert.notEqual(result.status, 0);

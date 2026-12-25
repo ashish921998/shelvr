@@ -24,17 +24,22 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
   work.git("remote", "add", "origin", remote.dir);
   work.git("remote", "add", "fork", fork.dir);
 
-  const accepted = (refspec, to = "origin") =>
+  const push = (refspec, to = "origin") =>
     work.attempt(
       ...["-c", `core.hooksPath=${HOOKS}`],
       ...["push", "--quiet", to, refspec],
-    ).status === 0;
-  const expectPush = (what, refspec, ok) =>
-    assert.equal(
-      accepted(refspec),
-      ok,
-      `Pushing ${what} (${refspec}) should be ${ok ? "accepted" : "refused"}.`,
     );
+  const expectPush = (what, refspec, ok) => {
+    const { status, stderr } = push(refspec);
+    assert.equal(
+      status === 0,
+      ok,
+      `Pushing ${what} (${refspec}) should be ${ok ? "accepted" : "refused"}. ${stderr}`,
+    );
+    if (!ok) {
+      assert.match(stderr, /trailing whitespace|leftover conflict marker/);
+    }
+  };
 
   const head = () => work.git("rev-parse", "HEAD").trim();
 
@@ -59,21 +64,14 @@ test("the pre-push hook refuses whitespace errors and conflict markers in a bran
 
   work.git("switch", "--quiet", "-c", "upstream");
   work.commit("upstream", { "licence.txt": "text \n" });
-  work.git(
-    "-c",
-    "core.hooksPath=/dev/null",
-    "push",
-    "--quiet",
-    "origin",
-    "upstream:trunk",
-  );
+  work.git("push", "--quiet", "origin", "upstream:trunk");
   work.git("switch", "--quiet", "main");
   work.commit("third", { "a.txt": "one\ntwo\nthree\n" });
   work.git("merge", "--quiet", "--no-edit", "origin/trunk");
   expectPush("trunk merged in with an old bad line", "main:feature", true);
   assert.equal(
-    accepted("main:feature", "fork"),
-    true,
+    push("main:feature", "fork").status,
+    0,
     "Pushing to a remote with no tracking refs should check only commits no remote has.",
   );
 
