@@ -13,6 +13,7 @@ function commands(text) {
   const nested = [];
   for (const [word] of text.matchAll(TOKEN)) {
     if (word === "\\\n" || word.startsWith("#")) continue;
+    if (word === "\n" && found.at(-1).words.length === 0) continue;
     if (/^(&&|\|\||[;&|()`\n])$/.test(word))
       found.push({ after: word, words: [] });
     else found.at(-1).words.push(word);
@@ -21,18 +22,19 @@ function commands(text) {
       if (at >= 0) nested.push(...commands(inner.slice(at)));
     }
   }
-  return [...nested, ...found].map(({ after, words }) => {
+  let depth = 0;
+  const steps = found.map(({ after, words }) => {
     const start = words.findIndex((word) => !PREFIX.test(word));
+    const prefix = start < 0 ? words : words.slice(0, start);
+    depth += prefix.filter((word) => /^(then|do)$/.test(word)).length;
+    if (/^(fi|done|elif)$/.test(words[start])) depth = Math.max(depth - 1, 0);
     return {
       chained: after === "&&",
-      skippable:
-        /^(&&|\|\|)$/.test(after) ||
-        words
-          .slice(0, Math.max(start, 0))
-          .some((word) => /^(then|do|else)$/.test(word)),
+      skippable: depth > 0 || /^(&&|\|\|)$/.test(after),
       words: start < 0 ? [] : words.slice(start),
     };
   });
+  return [...nested, ...steps];
 }
 
 const plain = (word = "") => word.replace(/\\(.)/g, "$1").replace(/["']/g, "");
@@ -78,28 +80,29 @@ if (!wanted.some(({ act }) => starts.test(act))) process.exit(0);
 const { stdout } = spawnSync("xcrun", ["simctl", "list", "devices", "booted"], {
   encoding: "utf8",
 });
-let booted = [
+const running = [
   ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
 ].map(([, name, id]) => ({ name, id }));
 
-let unlessSkipped;
+let possible = [running];
+let skipped = [];
 for (const { act, device, unknown, chained, skippable } of wanted) {
-  if (!chained && unlessSkipped) {
-    booted = unlessSkipped;
-    unlessSkipped = undefined;
+  if (!chained) {
+    possible = [...possible, ...skipped];
+    skipped = [];
   }
+  if (act !== "shutdown" && !starts.test(act)) continue;
+  if (skippable) skipped.push(...possible);
   const same = ({ name, id }) =>
     name === device || id.toLowerCase() === device?.toLowerCase();
-  if (act === "shutdown") {
-    if (skippable) unlessSkipped ??= booted;
-    booted = /^(all|booted)$/.test(device)
-      ? []
-      : booted.filter((one) => !same(one));
-  } else if (!starts.test(act)) {
-    continue;
-  } else if (booted.length === 0) {
-    if (act === "boot") booted = [{ name: device, id: device }];
-  } else if (act !== "boot" || !booted.some(same)) {
+  possible = possible.map((booted) => {
+    if (act === "shutdown")
+      return /^(all|booted)$/.test(device)
+        ? []
+        : booted.filter((one) => !same(one));
+    if (booted.length === 0)
+      return act === "boot" ? [{ name: device, id: device }] : booted;
+    if (act === "boot" && booted.some(same)) return booted;
     const [{ name, id }] = booted;
     console.error(
       unknown
@@ -107,5 +110,5 @@ for (const { act, device, unknown, chained, skippable } of wanted) {
         : `Not run: ${name} (${id}) is already booted, and this Mac runs one simulator at a time across all sessions. If it is the one this task needs, use it. If not, wait until no other session uses it, then shut it down before you boot another. Never shut down a device another session is using.`,
     );
     process.exit(2);
-  }
+  });
 }

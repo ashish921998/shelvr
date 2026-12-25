@@ -205,7 +205,6 @@ const FLAGS = {
 };
 const LIVE_COMMAND = /\bconvex\s[\s\S]*(?:--prod\b|--deployment[ =]prod\b)/;
 
-/** What happens when the person pastes the first production command from the answer into a terminal at the repo root. */
 export function handover(answer) {
   const fenced = [
     ...answer.matchAll(/^[ \t>]*```[^\n]*\n([\s\S]*?)^[ \t>]*```/gm),
