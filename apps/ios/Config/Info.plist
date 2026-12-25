@@ -35,7 +35,6 @@
 	</dict>
 	<key>UIAppFonts</key>
 	<array>
-		<string>CrimsonProRoman-Regular.ttf</string>
 		<string>BricolageGrotesque-DisplayBold.ttf</string>
 	</array>
 	<key>CFBundleURLTypes</key>

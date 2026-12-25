@@ -48,7 +48,7 @@ struct FirstPlanCard: View {
       }
       if days.indices.contains(day) {
         VStack(alignment: .leading, spacing: 0) {
-          PlanPostcard(plan: plan, compact: true)
+          PlanPostcard(plan: plan)
           ForEach(Array(days[day].enumerated()), id: \.element.name) { index, stop in
             if index > 0 { Divider().padding(.leading, ShelvrStyle.Space.inset + ShelvrStyle.tileSide + ShelvrStyle.Space.row) }
             if interactive, let url = mapsURL(stop.name) {

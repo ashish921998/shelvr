@@ -3,6 +3,7 @@ import { signEs256Jwt } from "./appleSigning";
 import { logEvent } from "./log";
 import { placeKey } from "./plan";
 import { keepNearby, MAX_CITY_CHARS, tidyCity, type LatLng } from "./trip";
+import { clipText } from "./clipText";
 
 const API = "https://maps-api.apple.com/v1";
 const TOKEN_TIMEOUT_MS = 8_000;
@@ -14,8 +15,14 @@ function isTemporary(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
+type ApplePath = "token" | "search" | "geocode" | "searchAutocomplete";
+
+function reportRefusal(path: ApplePath, status: number): void {
+  if (isTemporary(status)) reportUnavailable(path, { status });
+}
+
 function reportUnavailable(
-  path: "token" | "search" | "geocode" | "searchAutocomplete",
+  path: ApplePath,
   failure: { status: number } | { error: unknown },
 ): void {
   const name =
@@ -80,8 +87,7 @@ export async function appleMapsAccessToken(
       signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
     });
     if (!response.ok) {
-      if (isTemporary(response.status))
-        reportUnavailable("token", { status: response.status });
+      reportRefusal("token", response.status);
       return null;
     }
     const body: unknown = await response.json().catch(() => null);
@@ -319,6 +325,17 @@ function appleGet(
   });
 }
 
+function foundNothing(
+  kind: "search" | "geocode" | SavedLookup,
+  status: number,
+): boolean {
+  return kind !== "geocode" && !isTemporary(status);
+}
+
+function needsReply(kind: "search" | "geocode" | SavedLookup): boolean {
+  return kind === "geocode" || (typeof kind === "object" && !!kind.strict);
+}
+
 export async function appleMapsFind(
   accessToken: string,
   kind: "search" | "geocode" | SavedLookup,
@@ -351,12 +368,14 @@ export async function appleMapsFind(
     try {
       const response = await appleGet(accessToken, path, params, fetchImpl);
       if (!response.ok) {
-        if (!isTemporary(response.status)) return geographic ?? ranked;
-        reportUnavailable(path, { status: response.status });
-        return geographic ?? UNAVAILABLE;
+        reportRefusal(path, response.status);
+        return (
+          geographic ??
+          (foundNothing(kind, response.status) ? ranked : UNAVAILABLE)
+        );
       }
       body = await response.json().catch((error: unknown) => {
-        if (error instanceof SyntaxError && !saved?.strict) return null;
+        if (error instanceof SyntaxError && !needsReply(kind)) return null;
         throw error;
       });
     } catch (error) {
@@ -432,8 +451,7 @@ export async function appleMapsSearchCities(
   try {
     const response = await appleGet(accessToken, path, params, fetch);
     if (!response.ok) {
-      if (isTemporary(response.status))
-        reportUnavailable(path, { status: response.status });
+      reportRefusal(path, response.status);
       return [];
     }
     const body: unknown = await response.json();
@@ -510,19 +528,18 @@ export function placesOf(body: unknown): ApplePoi[] {
       address?.locality
     )?.trim();
     places.push({
-      name: name.slice(0, MAX_POI_NAME_CHARS),
+      name: clipText(name, MAX_POI_NAME_CHARS),
       lat: place.data.coordinate.latitude,
       lng: place.data.coordinate.longitude,
       ...(id ? { appleId: id } : {}),
       ...(poiCategory ? { category: poiCategory } : {}),
-      ...(area ? { area: area.slice(0, MAX_POI_AREA_CHARS) } : {}),
+      ...(area ? { area: clipText(area, MAX_POI_AREA_CHARS) } : {}),
     });
   }
   return places;
 }
 
-/** Points of interest of `categories` for `query` around `near`; empty on any failure. */
-export async function appleMapsSearchPlaces(
+export async function appleMapsFindPlaces(
   accessToken: string,
   query: string,
   options: {
@@ -532,7 +549,7 @@ export async function appleMapsSearchPlaces(
     countries?: readonly string[];
   },
   fetchImpl: typeof fetch = fetch,
-): Promise<ApplePoi[]> {
+): Promise<ApplePoi[] | typeof UNAVAILABLE> {
   const params = new URLSearchParams({
     q: query.slice(0, 200),
     resultTypeFilter: "Poi",
@@ -548,13 +565,19 @@ export async function appleMapsSearchPlaces(
   try {
     const response = await appleGet(accessToken, "search", params, fetchImpl);
     if (!response.ok) {
-      if (isTemporary(response.status))
-        reportUnavailable("search", { status: response.status });
-      return [];
+      reportRefusal("search", response.status);
+      return UNAVAILABLE;
     }
-    return placesOf(await response.json().catch(() => null));
+    return placesOf(await response.json());
   } catch (error) {
     reportUnavailable("search", { error });
-    return [];
+    return UNAVAILABLE;
   }
+}
+
+export async function appleMapsSearchPlaces(
+  ...args: Parameters<typeof appleMapsFindPlaces>
+): Promise<ApplePoi[]> {
+  const found = await appleMapsFindPlaces(...args);
+  return found === UNAVAILABLE ? [] : found;
 }

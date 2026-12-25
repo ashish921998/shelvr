@@ -4,6 +4,7 @@ import type { WithoutSystemFields } from "convex/server";
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
+import { searchCatalog } from "./places";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const MAX_SEARCH_LENGTH = 160;
@@ -335,6 +336,40 @@ const queries = [
   "x".repeat(MAX_SEARCH_LENGTH + 1),
   ["blue", ...Array<string>(15).fill("bottle"), "ferry"].join(" "),
 ];
+
+it("reads each search index once, so that Convex refreshes a cached search", async () => {
+  const backend = newConvexTest();
+  const { userId } = await signedInUser(backend);
+  const { _handler: search } = searchCatalog as typeof searchCatalog & {
+    _handler: (ctx: unknown, args: { text: string }) => Promise<unknown[]>;
+  };
+  await backend.run(async (ctx) => {
+    await seed(ctx);
+    const read: string[] = [];
+    const db = new Proxy(ctx.db, {
+      get: (target, key) =>
+        key === "query"
+          ? (table: "places") => {
+              const query = target.query(table);
+              const searched = query.withSearchIndex.bind(query);
+              return Object.assign(query, {
+                withSearchIndex: (...args: Parameters<typeof searched>) => {
+                  read.push(args[0]);
+                  return searched(...args);
+                },
+              });
+            }
+          : Reflect.get(target, key),
+    });
+    const auth = {
+      getUserIdentity: async () => ({ subject: `${userId}|session` }),
+    };
+    const found = await search({ db, auth }, { text: "central" });
+    expect(found.length).toBeGreaterThan(1);
+    expect(read.length).toBeGreaterThan(1);
+    expect(new Set(read).size).toBe(read.length);
+  });
+});
 
 it("searches through the city index the same way the folded-name index did", async () => {
   const backend = newConvexTest();

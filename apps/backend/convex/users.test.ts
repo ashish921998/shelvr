@@ -3,7 +3,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { TestConvexForDataModel } from "convex-test";
-import { newConvexTest, seedNotes, signedInUser } from "./test.setup";
+import {
+  insertSave,
+  newConvexTest,
+  seedNotes,
+  signedInUser,
+} from "./test.setup";
 
 import { api } from "./_generated/api";
 import type { DataModel, Id } from "./_generated/dataModel";
@@ -80,6 +85,16 @@ async function seedOwnedData(t: TestCtx, userId: string) {
   });
 }
 
+async function deleteAndDrain(backend: Backend, t: TestCtx) {
+  vi.useFakeTimers();
+  try {
+    await t.mutation(api.users.deleteCurrentUserAccount, {});
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe("deleteCurrentUserAccount", () => {
   it("rejects unauthenticated callers", async () => {
     const t = newConvexTest();
@@ -89,7 +104,8 @@ describe("deleteCurrentUserAccount", () => {
   });
 
   it("removes items, spaces, memberships, operations, storage, and subscription", async () => {
-    const { t, userId } = await as(newConvexTest());
+    const backend = newConvexTest();
+    const { t, userId } = await as(backend);
     const seeded = await seedOwnedData(t, userId);
 
     await t.run(async (ctx) => {
@@ -140,7 +156,7 @@ describe("deleteCurrentUserAccount", () => {
       });
     });
 
-    await t.mutation(api.users.deleteCurrentUserAccount, {});
+    await deleteAndDrain(backend, t);
 
     await t.run(async (ctx) => {
       expect(
@@ -283,7 +299,7 @@ describe("deleteCurrentUserAccount", () => {
     await seedOwnedData(ta, userA);
     const bSeeded = await seedOwnedData(tb, userB);
 
-    await ta.mutation(api.users.deleteCurrentUserAccount, {});
+    await deleteAndDrain(backend, ta);
 
     await tb.run(async (ctx) => {
       const items = await ctx.db
@@ -442,6 +458,140 @@ describe("deleteCurrentUserAccount", () => {
       ).toHaveLength(0);
     });
   });
+});
+
+const copied = (chars: number) => [
+  { kind: "copy" as const, label: "Caption", value: "x".repeat(chars) },
+];
+
+async function insertTrip(
+  backend: Backend,
+  userId: Id<"users">,
+  coverChars: number,
+) {
+  await backend.run(async (ctx) => {
+    const tripId = await ctx.db.insert("tripPlans", {
+      userId,
+      city: "Lisbon",
+      cover: "x".repeat(coverChars),
+      dayCount: 1,
+      pace: "balanced",
+      interests: [],
+      stopCount: 1,
+      savedCount: 0,
+    });
+    await ctx.db.insert("tripStops", {
+      tripId,
+      userId,
+      day: 0,
+      order: 0,
+      source: "added",
+      name: "Orchid",
+      lat: 38.71,
+      lng: -9.13,
+    });
+  });
+}
+
+async function insertFiledSave(
+  backend: Backend,
+  userId: Id<"users">,
+  chars: { save: number; membership: number },
+) {
+  await backend.run(async (ctx) => {
+    const itemId = await insertSave(ctx, {
+      userId,
+      type: "link",
+      status: "ready",
+      tags: [],
+      searchText: "",
+      intents: copied(chars.save),
+    });
+    const spaceId = await ctx.db.insert("spaces", { userId, name: "Trip" });
+    await ctx.db.insert("spaceItems", {
+      userId,
+      spaceId,
+      itemId,
+      intents: copied(chars.membership),
+    });
+  });
+}
+
+async function largeRows(backend: Backend) {
+  return await backend.run(async (ctx) => ({
+    users: await ctx.db.query("users").collect(),
+    items: await ctx.db.query("items").collect(),
+    savePlaces: await ctx.db.query("savePlaces").collect(),
+    spaces: await ctx.db.query("spaces").collect(),
+    spaceItems: await ctx.db.query("spaceItems").collect(),
+    tripPlans: await ctx.db.query("tripPlans").collect(),
+    tripStops: await ctx.db.query("tripStops").collect(),
+  }));
+}
+
+describe("deleting an account whose rows are large", () => {
+  it.each([
+    { rows: "trip covers", trips: 90, saves: 0, save: 0, membership: 0 },
+    {
+      rows: "trip covers beside saves and copies that nearly fill a pass",
+      trips: 90,
+      saves: 98,
+      save: 42_500,
+      membership: 10,
+    },
+    {
+      rows: "space memberships",
+      trips: 0,
+      saves: DELETE_BATCH - 1,
+      save: 10,
+      membership: 96_000,
+    },
+    {
+      rows: "space memberships beside saves and copies that nearly fill a pass",
+      trips: 0,
+      saves: 98,
+      save: 42_500,
+      membership: 20_000,
+    },
+    {
+      rows: "copies that end just past the budget the saves left",
+      trips: 0,
+      saves: 89,
+      save: 95_000,
+      membership: 10,
+    },
+  ])(
+    "finishes through the scheduled passes with large $rows",
+    async ({ trips, saves, save, membership }) => {
+      vi.useFakeTimers();
+      try {
+        const backend = newConvexTest({ transactionLimits: true });
+        const other = await signedInUser(backend, { aiConsent: "unset" });
+        await insertTrip(backend, other.userId, 96_000);
+        await insertFiledSave(backend, other.userId, {
+          save: 100,
+          membership: 100,
+        });
+        const kept = await largeRows(backend);
+        const { userId, t } = await signedInUser(backend, {
+          aiConsent: "unset",
+        });
+        for (let i = 0; i < trips; i++) {
+          await insertTrip(backend, userId, 96_000);
+        }
+        for (let i = 0; i < saves; i++) {
+          await insertFiledSave(backend, userId, { save, membership });
+        }
+
+        await t.mutation(api.users.deleteCurrentUserAccount, {});
+        await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+
+        expect(await largeRows(backend)).toEqual(kept);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });
 
 async function fencedUser(backend: Backend, itemCount: number) {

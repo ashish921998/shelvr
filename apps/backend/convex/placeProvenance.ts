@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { type Validator, v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalMutation } from "./_generated/server";
 import { cursorArgs, paging } from "./model/countScan";
@@ -8,11 +8,15 @@ import {
   proposeGroups,
   type GroupInput,
 } from "./model/fieldProvenanceWrite";
-import { PLACE_FIELD_KEYS } from "./model/fieldProvenance";
+import { DETAIL_FIELD_KEYS, PLACE_FIELD_KEYS } from "./model/fieldProvenance";
 import { cuisineValidator, placeKindValidator } from "./model/itemFields";
 import { logEvent } from "./model/log";
+import { placeDetailValidators } from "./model/placeDetailsFields";
 import { provenanceSourceValidator } from "./model/placeRefFields";
 import { backfillReleaseTimes } from "./model/placeReleaseBackfill";
+
+const detail = <V extends Validator<unknown, "required", string>>(value: V) =>
+  v.optional(v.union(value, v.null()));
 
 const groupValidator = v.object({
   field: v.string(),
@@ -48,6 +52,20 @@ const groupValidator = v.object({
   ),
   priceLevel: v.optional(v.union(v.number(), v.null())),
   features: v.optional(v.union(v.array(v.string()), v.null())),
+  website: detail(placeDetailValidators.website),
+  phone: detail(placeDetailValidators.phone),
+  instagram: detail(placeDetailValidators.instagram),
+  tiktok: detail(placeDetailValidators.tiktok),
+  menuUrl: detail(placeDetailValidators.menuUrl),
+  booking: detail(placeDetailValidators.booking),
+  reservations: detail(placeDetailValidators.reservations),
+  walkIns: detail(placeDetailValidators.walkIns),
+  hours: detail(placeDetailValidators.hours),
+  accessibility: detail(placeDetailValidators.accessibility),
+  seating: detail(placeDetailValidators.seating),
+  dietary: detail(placeDetailValidators.dietary),
+  visitMinutes: detail(placeDetailValidators.visitMinutes),
+  costPerPerson: detail(placeDetailValidators.costPerPerson),
 });
 
 const proposeArgs = {
@@ -141,7 +159,7 @@ function groupInput(
   } & Record<string, unknown>,
 ): GroupInput {
   const values: GroupInput["values"] = {};
-  for (const key of PLACE_FIELD_KEYS) {
+  for (const key of [...PLACE_FIELD_KEYS, ...DETAIL_FIELD_KEYS]) {
     const value = group[key];
     if (value !== undefined) values[key] = value as never;
   }

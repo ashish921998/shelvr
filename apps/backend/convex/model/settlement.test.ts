@@ -53,29 +53,6 @@ function savedItem(fields: Partial<Doc<"items">> = {}): Doc<"items"> {
   };
 }
 
-describe("a run without the model", () => {
-  const saved = { ingredients: ["saved ingredient"], steps: ["saved step"] };
-  const page = { ingredients: ["page ingredient"], steps: ["page step"] };
-
-  it("keeps the recipe the save already has when the page offers none", () => {
-    const patch = completionPatch(
-      savedItem({ recipe: saved }),
-      { reading: {} },
-      true,
-    );
-    expect(patch.recipe).toEqual(saved);
-  });
-
-  it("takes the page's recipe when the page offers one", () => {
-    const patch = completionPatch(
-      savedItem({ recipe: saved }),
-      { reading: { recipe: page } },
-      true,
-    );
-    expect(patch.recipe).toEqual(page);
-  });
-});
-
 it("marks a save whose later step failed and clears the mark on a whole run", () => {
   const failed = completionPatch(
     savedItem(),

@@ -8,7 +8,7 @@ import schema from "./schema";
 import { expect, vi } from "vitest";
 import type { FunctionArgs, WithoutSystemFields } from "convex/server";
 import { syncSavePlace } from "./model/savePlaces";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 type SaveFields = WithoutSystemFields<Doc<"items">>;
 
@@ -152,6 +152,45 @@ export async function latestDigest(
     }
     return { ...digest, items };
   });
+}
+
+export async function rotateTokenDuringApnsRefusal(
+  t: TestBackend,
+): Promise<() => Promise<boolean>> {
+  vi.stubEnv("APNS_KEY_ID", "APNSKEY1");
+  vi.stubEnv("APNS_TEAM_ID", "TEAM123456");
+  vi.stubEnv("APNS_PRIVATE_KEY", "unused");
+  const now = Date.now();
+  await t.mutation(internal.notificationDelivery.storeProviderToken, {
+    provider: "apns",
+    keyId: "APNSKEY1",
+    token: "provider-token",
+    issuedAt: now,
+    expiresAt: now + 60 * 60_000,
+  });
+  const device = await t.run(async (ctx) => {
+    const row = (await ctx.db.query("notificationDevices").unique())!;
+    await ctx.db.patch(row._id, {
+      nativeToken: "old-native-token",
+      nativeKind: "apns",
+    });
+    return row;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      await t
+        .withIdentity({ subject: `${device.userId}|session` })
+        .mutation(api.notifications.registerDevice, {
+          token: device.token,
+          platform: "ios",
+          nativeToken: "new-native-token",
+          nativeKind: "apns",
+        });
+      return Response.json({ reason: "Unregistered" }, { status: 410 });
+    }),
+  );
+  return async () => (await t.run((ctx) => ctx.db.get(device._id)))!.enabled;
 }
 
 export async function signedInUser(
@@ -315,12 +354,18 @@ export async function expectProviderRefsConsistent(
     expect(place, `${key} on an existing place`).toBeDefined();
     expect(place?.mergedInto, `${key} on a surviving place`).toBeUndefined();
   }
+  const open = reviews.filter((review) => review.status === "open");
   const reviewed = new Set(
-    reviews
-      .filter((review) => review.status === "open")
-      .map((review) => `${review.provider}|${review.ref}|${review.reason}`),
+    open.map(({ provider, ref, reason }) => `${provider}|${ref}|${reason}`),
   );
-  expect(reviewed.size).toBe(reviews.filter((r) => r.status === "open").length);
+  const problems = new Set(
+    open.map(({ provider, ref, reason, placeId, field, proposedSource }) =>
+      reason === "value_conflict"
+        ? `${placeId}|${field}|${proposedSource}|${reason}`
+        : `${provider}|${ref}|${proposedSource}|${reason}`,
+    ),
+  );
+  expect(problems.size).toBe(open.length);
   const holders = new Map<RefKey, Set<Id<"places">>>();
   for (const place of places)
     for (const provider of ["apple", "overture"] as const) {

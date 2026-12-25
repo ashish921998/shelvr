@@ -108,7 +108,7 @@ struct CityTripView: View {
         }
          .toolbar {
           Menu {
-            Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }
+            Button(copy("tripPlanner.nameLabel")) { newName = trip.name ?? ""; renaming = true }.disabled(writing)
             Button(copy(trip.startDay == nil ? "tripSetup.startDate" : "tripPlanner.changeStartDate")) {
               changingStart = TripStartChange(original: trip.startDay)
             }
@@ -137,7 +137,7 @@ struct CityTripView: View {
             if shareToken != nil {
               Button(copy("tripShare.revoke"), role: .destructive) { confirmingRevoke = true }.disabled(writing)
             }
-            Button(copy("tripPlanner.delete"), role: .destructive) { confirmingDeletion = true }
+            Button(copy("tripPlanner.delete"), role: .destructive) { confirmingDeletion = true }.disabled(writing)
           } label: { Label(copy("tripPlanner.tripActions"), systemImage: "ellipsis.circle") }
         }
         .photosPicker(isPresented: $pickingCover, selection: $coverItem, matching: .images)

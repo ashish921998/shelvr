@@ -342,6 +342,36 @@ describe("placeRefs audit", () => {
     expect(report.readiness.ready).toBe(false);
   });
 
+  it.each([
+    ["one review from each provider", ["overture", "foursquare"], 0],
+    ["two reviews from one provider", ["overture", "overture"], 1],
+    [
+      "a review with no source beside one that has it",
+      [undefined, "overture"],
+      0,
+    ],
+    ["two reviews with no source", [undefined, undefined], 1],
+  ] as const)("counts %s of an id", async (_, sources, duplicates) => {
+    const t = newConvexTest();
+    await t.run(async (ctx) => {
+      for (const proposedSource of sources)
+        await ctx.db.insert("placeMatchReviews", {
+          reason: "provider_conflict",
+          placeIds: [],
+          provider: "foursquare",
+          ref: "f",
+          proposedSource,
+          status: "open",
+          createdAt: 0,
+        });
+    });
+    const { reviews } = await t.action(internal.placeRefs.audit, {});
+    expect(reviews).toMatchObject({
+      openReviews: 2,
+      duplicateOpenReviews: duplicates,
+    });
+  });
+
   it("counts duplicate open reviews and flags a shared id with no review", async () => {
     const t = newConvexTest();
     const a = await insertPlace(t, "A", { overtureId: "o" });

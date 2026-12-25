@@ -8,15 +8,15 @@ import {
   splitSavedPlace,
 } from "./plan";
 
-export type ReminderKind = "read" | "cook" | "visit";
+export type ReminderKind = "read" | "visit";
+type SentReminderKind = Doc<"saveReminders">["kind"];
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 export const READ_MIN_AGE_MS = DAY_MS;
 export const READ_MAX_AGE_MS = 90 * DAY_MS;
-export const COOK_MIN_AGE_MS = 3 * DAY_MS;
-const COOK_RECENTLY_OPENED_MS = 7 * DAY_MS;
+const RECENTLY_OPENED_MS = 7 * DAY_MS;
 export const VISIT_MIN_AGE_MS = 3 * DAY_MS;
 export const VISIT_REPEAT_AFTER_MS = 90 * DAY_MS;
 
@@ -45,32 +45,22 @@ const LATEST_HOUR = 19;
 const MIN_HOUR_SAMPLES = 5;
 export const HOUR_SAMPLE_WINDOW_MS = 30 * DAY_MS;
 
-export function reminderKind(
-  item: Doc<"items">,
-): Exclude<ReminderKind, "visit"> | undefined {
-  if (item.status !== "ready") return undefined;
-  if (
-    item.recipe !== undefined &&
-    (item.recipe.ingredients.length > 0 || item.recipe.steps.length > 0)
-  )
-    return "cook";
-  if (
+export function isUnreadArticle(item: Doc<"items">): boolean {
+  return (
+    item.status === "ready" &&
     item.type === "link" &&
     linkSource(item.url) === undefined &&
     item.media === undefined &&
     item.enrichment === undefined &&
     (item.content?.trim().length ?? 0) > 0
-  )
-    return "read";
-  return undefined;
+  );
 }
 
 export function placeToVisit(
   item: Doc<"items">,
   visited: ReadonlySet<string>,
 ): string | undefined {
-  if (item.status !== "ready" || reminderKind(item) === "cook")
-    return undefined;
+  if (item.status !== "ready") return undefined;
   for (const label of item.places ?? []) {
     const { name } = splitSavedPlace(label);
     if (
@@ -85,14 +75,8 @@ export function placeToVisit(
   return undefined;
 }
 
-export function reminderSubject(
-  item: Doc<"items">,
-  kind: Exclude<ReminderKind, "visit">,
-): string | undefined {
-  const subject =
-    (kind === "cook" ? item.recipe?.name?.trim() : undefined) ||
-    item.title?.trim();
-  return subject || undefined;
+export function articleTitle(item: Doc<"items">): string | undefined {
+  return item.title?.trim() || undefined;
 }
 
 type ReminderCandidate = {
@@ -101,19 +85,18 @@ type ReminderCandidate = {
   subject: string;
 };
 
-const KIND_ORDER: readonly ReminderKind[] = ["visit", "read", "cook"];
+const KIND_ORDER: readonly ReminderKind[] = ["visit", "read"];
 
 export function reminderCandidates(
   newestFirst: readonly Doc<"items">[],
   now: number,
-  previousKind: ReminderKind | undefined,
+  previousKind: SentReminderKind | undefined,
   tripStops: ReadonlySet<string>,
   visitedOn: (item: Doc<"items">) => ReadonlySet<string> = () => new Set(),
 ): ReminderCandidate[] {
   const byKind: Record<ReminderKind, ReminderCandidate[]> = {
     visit: [],
     read: [],
-    cook: [],
   };
   for (const item of newestFirst) {
     const age = now - item._creationTime;
@@ -123,19 +106,14 @@ export function reminderCandidates(
         byKind.visit.push({ item, kind: "visit", subject: place });
       continue;
     }
-    const kind = reminderKind(item);
-    if (kind === undefined) continue;
-    const subject = reminderSubject(item, kind);
-    if (subject === undefined) continue;
+    const subject = isUnreadArticle(item) ? articleTitle(item) : undefined;
     if (
-      kind === "read" &&
+      subject !== undefined &&
       age >= READ_MIN_AGE_MS &&
       age <= READ_MAX_AGE_MS &&
       !tripStops.has(item._id)
     )
-      byKind.read.push({ item, kind, subject });
-    if (kind === "cook" && age >= COOK_MIN_AGE_MS)
-      byKind.cook.push({ item, kind, subject });
+      byKind.read.push({ item, kind: "read", subject });
   }
   return [
     ...KIND_ORDER.filter((kind) => kind !== previousKind),
@@ -149,7 +127,7 @@ export function openedTooRecently(
   now: number,
 ): boolean {
   if (lastOpenedAt === undefined) return false;
-  return kind === "read" || now - lastOpenedAt < COOK_RECENTLY_OPENED_MS;
+  return kind === "read" || now - lastOpenedAt < RECENTLY_OPENED_MS;
 }
 
 type BudgetBlock = "too_soon" | "weekly_limit" | "ignored";

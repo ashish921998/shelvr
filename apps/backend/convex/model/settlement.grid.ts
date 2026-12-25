@@ -1,6 +1,6 @@
 import type { WithoutSystemFields } from "convex/server";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { ArticleMedia, PostMedia, Recipe } from "./itemFields";
+import type { ArticleMedia, PostMedia } from "./itemFields";
 import type { PageData } from "./pageRead";
 import type { Classification, Reading, Settlement } from "./settlement";
 
@@ -12,7 +12,7 @@ const MODES = {
 
 type Mode = keyof typeof MODES;
 
-type Shape = "rich" | "noRecipe" | "empty";
+type Shape = "rich" | "empty";
 
 export type Scenario = {
   id: string;
@@ -38,20 +38,6 @@ export type GridIds = {
 const RUN_ID = "run-1";
 const NOTE_FIRST_LINE = "First line";
 const NOTE_TEXT = `${NOTE_FIRST_LINE}\nSecond line`;
-const PAGE_RECIPE: Recipe = {
-  name: "Page recipe",
-  ingredients: ["page ingredient"],
-  steps: ["page step"],
-};
-const MODEL_RECIPE = {
-  name: "Model recipe",
-  ingredients: ["model ingredient"],
-  steps: ["model step"],
-};
-const OLD_RECIPE: Recipe = {
-  ingredients: ["old ingredient"],
-  steps: ["old step"],
-};
 const NEW_MEDIA: PostMedia[] = [
   { kind: "photo", imageUrl: "https://img.example/new.jpg", aspectRatio: 1.5 },
 ];
@@ -87,8 +73,7 @@ const PAGE: PageData = {
 };
 
 const PAGES: Record<Shape, PageData> = {
-  rich: { ...PAGE, recipe: PAGE_RECIPE },
-  noRecipe: PAGE,
+  rich: PAGE,
   empty: {},
 };
 
@@ -103,8 +88,7 @@ const MODEL: Classification = {
 };
 
 const MODELS: Record<Shape, Classification> = {
-  rich: { ...MODEL, recipe: MODEL_RECIPE },
-  noRecipe: MODEL,
+  rich: MODEL,
   empty: { description: "", tags: [], intents: [], cities: [] },
 };
 
@@ -113,7 +97,6 @@ const RETRIED = {
   description: "Old description",
   tags: ["old"],
   content: "Old content",
-  recipe: OLD_RECIPE,
   siteName: "Old site",
   author: "Old author",
   heroImageUrl: "https://img.example/old-hero.jpg",
@@ -205,24 +188,6 @@ const enrichments = ([undefined, "partial", "no_article"] as const).flatMap(
     ),
 );
 
-const RECIPE_SOURCES = [
-  ["pageOnly", "rich", "noRecipe"],
-  ["modelOnly", "noRecipe", "rich"],
-  ["neither", "noRecipe", "noRecipe"],
-] as const;
-
-const recipes = product({
-  before: BEFORES,
-  mode: RUN_MODES,
-  source: RECIPE_SOURCES,
-}).map(({ source: [name, page, model], ...axes }) =>
-  scenario(`recipe/${name}/${axes.mode}/${axes.before}`, {
-    ...axes,
-    page,
-    model,
-  }),
-);
-
 const omittedCities = product({
   mode: ["allowed"] as const,
   before: BEFORES,
@@ -248,7 +213,6 @@ export const SCENARIOS: Scenario[] = [
   ...core,
   ...posters,
   ...enrichments,
-  ...recipes,
   ...omittedCities,
   ...blankTitles,
 ];
@@ -294,7 +258,6 @@ function readingFor(s: Scenario, item: Doc<"items">, ids: GridIds): Reading {
   return {
     title: s.kind === "note" ? NOTE_FIRST_LINE : page?.title,
     description: page?.description,
-    recipe: page?.recipe,
     content: page?.content,
     siteName: page?.siteName,
     author: page?.author,
@@ -336,7 +299,6 @@ const TRACKED = [
   "description",
   "tags",
   "content",
-  "recipe",
   "siteName",
   "author",
   "heroImageUrl",

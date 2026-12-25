@@ -257,3 +257,19 @@ export function classify(path: readonly string[]): Classification | null {
     ...(cuisine ? { cuisine } : {}),
   };
 }
+
+export const RECOMMENDATION_WORDS = {
+  vibes: ["buzzy", "cozy", "intimate", "minimal", "romantic"],
+  occasions: [
+    "brunch",
+    "celebration",
+    "date_night",
+    "first_date",
+    "first_visit",
+    "picnic",
+    "rainy_day",
+    "sunset",
+  ],
+  groups: ["couple", "family", "friends", "large_group", "solo"],
+  dayparts: ["afternoon", "evening", "late_night", "lunch", "morning"],
+} as const satisfies Record<string, readonly string[]>;

@@ -16,7 +16,6 @@ import {
   placeCuisinesValidator,
   placeLocationsValidator,
   postMediaValidator,
-  recipeValidator,
 } from "./model/itemFields";
 import {
   matchReviewReasonValidator,
@@ -48,6 +47,14 @@ import {
   savedDateStopValidator,
   savedDateTimeValidator,
 } from "./model/datePlan";
+import { importStateValidator } from "./model/importRun";
+import { coverageValidator, openProviderValidator } from "./model/openDataset";
+import { placeDetailValidators } from "./model/placeDetailsFields";
+import {
+  visibilityActionValidator,
+  visibilityOutcomeValidator,
+  visibilityStateValidator,
+} from "./model/placeVisibilityFields";
 import { visitSpotValidator } from "./model/placeVisits";
 
 export default defineSchema({
@@ -159,8 +166,11 @@ export default defineSchema({
     ),
     pickedAt: v.optional(v.number()),
     updatedAt: v.optional(v.number()),
+    importRunId: v.optional(v.id("placeImportRuns")),
+    hiddenBy: v.optional(v.id("placeVisibilityOperations")),
   })
     .index("by_status", ["status"])
+    .index("by_import_run_id", ["importRunId"])
     .index("by_apple_id", ["appleId"])
     .index("by_overture_id", ["overtureId"])
     .index("by_city_and_name_and_lat", ["city", "name", "lat"])
@@ -171,6 +181,8 @@ export default defineSchema({
     })
     .index("by_brand_key", { fields: ["brandKey"] })
     .index("by_merged_into", { fields: ["mergedInto"] })
+    .index("by_search_name_and_lat", ["searchName", "lat"])
+    .index("by_search_name_and_apple_id", ["searchName", "appleId"])
     .searchIndex("search_name", {
       searchField: "name",
       filterFields: ["status", "searchName"],
@@ -271,6 +283,7 @@ export default defineSchema({
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),
     proposedObservedAt: v.optional(v.number()),
+    lastSeenAt: v.optional(v.number()),
     proposedExpiresAt: v.optional(v.number()),
     status: v.union(
       v.literal("open"),
@@ -284,6 +297,77 @@ export default defineSchema({
     .index("by_proposed_expires_at", ["proposedExpiresAt"])
     .index("by_provider_and_ref_and_status", ["provider", "ref", "status"])
     .index("by_place_and_field_and_status", ["placeId", "field", "status"]),
+
+  placeDetails: defineTable(
+    v
+      .object(placeDetailValidators)
+      .partial()
+      .extend({ placeId: v.id("places"), updatedAt: v.number() }),
+  ).index("by_place", ["placeId"]),
+
+  placeImportRuns: defineTable({
+    provider: openProviderValidator,
+    release: v.string(),
+    observedAt: v.number(),
+    checksum: v.string(),
+    coverage: coverageValidator,
+    batches: v.number(),
+    records: v.number(),
+    unidentified: v.number(),
+    state: importStateValidator,
+    nextBatch: v.number(),
+    nextRecord: v.number(),
+    nextDigest: v.string(),
+    reviewCursor: v.optional(v.string()),
+    dismissedReviews: v.number(),
+    counts: v.record(v.string(), v.record(v.string(), v.number())),
+    failure: v.optional(v.object({ batch: v.number(), at: v.number() })),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  }).index("by_provider_and_state_and_observed_at", [
+    "provider",
+    "state",
+    "observedAt",
+  ]),
+
+  placeVisibilityOperations: defineTable({
+    action: visibilityActionValidator,
+    placeIds: v.optional(v.array(v.id("places"))),
+    runId: v.optional(v.id("placeImportRuns")),
+    restores: v.optional(v.id("placeVisibilityOperations")),
+    reason: v.string(),
+    confirmation: v.string(),
+    state: visibilityStateValidator,
+    digest: v.string(),
+    cursor: v.optional(v.string()),
+    planned: v.record(v.string(), v.number()),
+    results: v.record(v.string(), v.number()),
+    restored: v.number(),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_state", ["state"])
+    .index("by_confirmation", ["confirmation"])
+    .index("by_run_id", ["runId"])
+    .index("by_restores", ["restores"]),
+
+  placeVisibilityChanges: defineTable({
+    operationId: v.id("placeVisibilityOperations"),
+    placeId: v.id("places"),
+    outcome: visibilityOutcomeValidator,
+  })
+    .index("by_operation_id_and_outcome", ["operationId", "outcome"])
+    .index("by_operation_id_and_place_id", ["operationId", "placeId"])
+    .index("by_place_id_and_outcome", ["placeId", "outcome"])
+    .index("by_place_id", ["placeId"]),
+
+  placeVisibilityChecks: defineTable({
+    operationId: v.id("placeVisibilityOperations"),
+    placeId: v.id("places"),
+    updatedAt: v.number(),
+  }).index("by_operation_id_and_place_id", ["operationId", "placeId"]),
 
   placeRemovals: defineTable({
     userId: v.string(),
@@ -317,7 +401,6 @@ export default defineSchema({
     isSticker: v.optional(v.boolean()),
     tags: v.array(v.string()),
     content: v.optional(v.string()),
-    recipe: v.optional(recipeValidator),
     siteName: v.optional(v.string()),
     author: v.optional(v.string()),
     heroImageUrl: v.optional(v.string()),
@@ -393,6 +476,48 @@ export default defineSchema({
   })
     .index("by_user_and_savedAt", ["userId", "savedAt"])
     .index("by_item", ["itemId"]),
+
+  savePlaceLinks: defineTable({
+    userId: v.id("users"),
+    itemId: v.id("items"),
+    savedAt: v.number(),
+    key: v.string(),
+    order: v.number(),
+    name: v.string(),
+    aliases: v.optional(v.array(v.string())),
+    pinName: v.optional(v.string()),
+    city: v.optional(v.string()),
+    point: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+    appleId: v.optional(v.string()),
+    category: v.optional(v.string()),
+    cuisine: v.optional(cuisineValidator),
+    corrected: v.boolean(),
+    sources: v.array(
+      v.object({
+        kind: v.union(v.literal("name"), v.literal("pin"), v.literal("intent")),
+        index: v.number(),
+      }),
+    ),
+    placeId: v.optional(v.id("places")),
+    matchedRef: v.optional(
+      v.object({ provider: providerValidator, ref: v.string() }),
+    ),
+    resolution: v.union(
+      v.literal("matched"),
+      v.literal("candidate"),
+      v.literal("ambiguous"),
+      v.literal("missing_id"),
+      v.literal("name_only"),
+      v.literal("excluded"),
+    ),
+    reason: v.optional(v.string()),
+    mappingVersion: v.number(),
+    resolvedAt: v.number(),
+  })
+    .index("by_item_and_key", ["itemId", "key"])
+    .index("by_user_and_saved_at", ["userId", "savedAt"])
+    .index("by_place_and_user", ["placeId", "userId"])
+    .index("by_apple_id_and_resolution", ["appleId", "resolution"]),
 
   spaces: defineTable({
     userId: v.string(),

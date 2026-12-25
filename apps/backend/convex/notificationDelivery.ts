@@ -10,6 +10,7 @@ import {
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { liveOwner } from "./model/auth";
+import { sha256Hex } from "./model/captureTokens";
 import { sendDirectPushes, type PushMessage } from "./model/directPush";
 import {
   awaitingOutcome,
@@ -37,9 +38,8 @@ import {
   openedTooRecently,
   placeToVisit,
   remindersOn,
-  reminderSubject,
+  articleTitle,
   saveRemindersLive,
-  type ReminderKind,
 } from "./model/saveReminders";
 import {
   HELD_OFF_DATE,
@@ -54,7 +54,8 @@ import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
 import { liveSharePlaces, newestCityShare, shareVotes } from "./planShares";
 
 const NOTIFICATION_KIND = "weekly_shelf";
-const reminderNotificationKind = (kind: ReminderKind) => `${kind}_reminder`;
+const reminderNotificationKind = (kind: Doc<"saveReminders">["kind"]) =>
+  `${kind}_reminder`;
 const TRIP_EVE_KIND = "trip_eve";
 
 const RECEIPT_DELAY_MS = 15 * 60 * 1000;
@@ -244,11 +245,18 @@ export const storeProviderToken = internalMutation({
 
 type Registration = Infer<typeof registrationValidator>;
 
+const directRejectionsValidator = v.array(
+  v.object({ token: v.string(), nativeTokenHash: v.string() }),
+);
+
+type DirectRejections = Infer<typeof directRejectionsValidator>;
+
 async function releaseUnregistered(
   ctx: MutationCtx,
   userId: string,
   stored: Recipient[] | undefined,
   recipients: Recipient[],
+  directRejections: DirectRejections | undefined,
 ) {
   const released = new Set(
     (stored ?? []).flatMap((recipient) =>
@@ -265,8 +273,17 @@ async function releaseUnregistered(
       .query("notificationDevices")
       .withIndex("by_token", (q) => q.eq("token", recipient.token))
       .unique();
-    if (device?.userId === userId)
-      await ctx.db.patch(device._id, { enabled: false });
+    if (device?.userId !== userId) continue;
+    const rejection = directRejections?.find(
+      ({ token }) => token === recipient.token,
+    );
+    if (
+      rejection !== undefined &&
+      (device.nativeToken === undefined ||
+        (await sha256Hex(device.nativeToken)) !== rejection.nativeTokenHash)
+    )
+      continue;
+    await ctx.db.patch(device._id, { enabled: false });
   }
 }
 
@@ -473,6 +490,7 @@ export const finish = internalMutation({
     digestId: v.id("weeklyDigests"),
     attempt: v.number(),
     recipients: v.array(recipientValidator),
+    directRejections: v.optional(directRejectionsValidator),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -488,6 +506,7 @@ export const finish = internalMutation({
       digest.userId,
       digest.deliveryRecipients,
       args.recipients,
+      args.directRejections,
     );
     const now = Date.now();
     const { status, fields } = settle(
@@ -643,9 +662,9 @@ async function exchange(
   maxAgeMs: number,
   message: (recipient: Recipient) => PushMessage,
   maySend: () => Promise<boolean> = async () => true,
-): Promise<Recipient[]> {
+): Promise<{ recipients: Recipient[]; directRejections: DirectRejections }> {
   let recipients = await pollReceipts(initial);
-  if (!(await maySend())) return recipients;
+  if (!(await maySend())) return { recipients, directRejections: [] };
   const registered = new Set(registrations.map(({ token }) => token));
   recipients = recipients.map(
     (recipient): Recipient =>
@@ -667,22 +686,38 @@ async function exchange(
     message,
     maySend,
   );
+  const directRejections: DirectRejections = [];
+  for (const { token, nativeToken } of registrations)
+    if (
+      nativeToken !== undefined &&
+      direct.get(token)?.error === "DeviceNotRegistered"
+    )
+      directRejections.push({
+        token,
+        nativeTokenHash: await sha256Hex(nativeToken),
+      });
   if (!(await maySend()))
-    return recipients.map(
-      (recipient) => direct.get(recipient.token) ?? recipient,
-    );
+    return {
+      recipients: recipients.map(
+        (recipient) => direct.get(recipient.token) ?? recipient,
+      ),
+      directRejections,
+    };
   const expo = await sendThroughExpo(
     recipients.filter((recipient) => !direct.has(recipient.token)),
     registrations,
     collapseId,
     message,
   );
-  return recipients.map(
-    (recipient) =>
-      direct.get(recipient.token) ??
-      expo.find((sent) => sent.token === recipient.token) ??
-      recipient,
-  );
+  return {
+    recipients: recipients.map(
+      (recipient) =>
+        direct.get(recipient.token) ??
+        expo.find((sent) => sent.token === recipient.token) ??
+        recipient,
+    ),
+    directRejections,
+  };
 }
 
 export const send = internalAction({
@@ -694,7 +729,7 @@ export const send = internalAction({
       { digestId },
     );
     if (!delivery) return null;
-    const recipients = await exchange(
+    const outcome = await exchange(
       ctx,
       delivery.recipients,
       delivery.registrations,
@@ -719,7 +754,7 @@ export const send = internalAction({
     await ctx.runMutation(internal.notificationDelivery.finish, {
       digestId,
       attempt: delivery.attempt,
-      recipients,
+      ...outcome,
     });
     return null;
   },
@@ -733,7 +768,7 @@ export const claimReminder = internalMutation({
       attempt: v.number(),
       recipients: v.array(recipientValidator),
       registrations: v.array(registrationValidator),
-      kind: v.union(v.literal("read"), v.literal("cook"), v.literal("visit")),
+      kind: v.union(v.literal("read"), v.literal("visit")),
       itemId: v.id("items"),
       subject: v.string(),
     }),
@@ -788,12 +823,17 @@ export const claimReminder = internalMutation({
       );
       return null;
     }
+    const { kind } = reminder;
+    if (kind === "cook") {
+      await fail("kind_retired");
+      return null;
+    }
     const item = await ctx.db.get(reminder.itemId);
     const subject =
       item !== null &&
       item.userId === reminder.userId &&
       item.status === "ready"
-        ? reminder.kind === "visit"
+        ? kind === "visit"
           ? placeToVisit(
               await visibleSave(ctx, item),
               visitedKeysOnItem(
@@ -801,7 +841,7 @@ export const claimReminder = internalMutation({
                 item,
               ),
             )
-          : reminderSubject(item, reminder.kind)
+          : articleTitle(item)
         : undefined;
     const read = await ctx.db
       .query("itemReads")
@@ -809,7 +849,7 @@ export const claimReminder = internalMutation({
         q.eq("userId", reminder.userId).eq("itemId", reminder.itemId),
       )
       .unique();
-    const opened = openedTooRecently(reminder.kind, read?.lastOpenedAt, now);
+    const opened = openedTooRecently(kind, read?.lastOpenedAt, now);
     const live = await liveRecipients(
       ctx,
       reminder.userId,
@@ -841,7 +881,7 @@ export const claimReminder = internalMutation({
       attempt,
       recipients,
       registrations,
-      kind: reminder.kind,
+      kind,
       itemId: reminder.itemId,
       subject,
     };
@@ -853,6 +893,7 @@ export const finishReminder = internalMutation({
     reminderId: v.id("saveReminders"),
     attempt: v.number(),
     recipients: v.array(recipientValidator),
+    directRejections: v.optional(directRejectionsValidator),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -868,6 +909,7 @@ export const finishReminder = internalMutation({
       reminder.userId,
       reminder.deliveryRecipients,
       args.recipients,
+      args.directRejections,
     );
     const now = Date.now();
     const { status, fields } = settle(
@@ -907,7 +949,7 @@ export const sendReminder = internalAction({
       { reminderId },
     );
     if (!delivery) return null;
-    const recipients = await exchange(
+    const outcome = await exchange(
       ctx,
       delivery.recipients,
       delivery.registrations,
@@ -927,7 +969,7 @@ export const sendReminder = internalAction({
     await ctx.runMutation(internal.notificationDelivery.finishReminder, {
       reminderId,
       attempt: delivery.attempt,
-      recipients,
+      ...outcome,
     });
     return null;
   },
@@ -1054,6 +1096,7 @@ export const finishTripEve = internalMutation({
     reminderId: v.id("tripEveReminders"),
     attempt: v.number(),
     recipients: v.array(recipientValidator),
+    directRejections: v.optional(directRejectionsValidator),
     count: v.number(),
     unsent: v.optional(v.boolean()),
   },
@@ -1071,6 +1114,7 @@ export const finishTripEve = internalMutation({
       reminder.userId,
       reminder.deliveryRecipients,
       args.recipients,
+      args.directRejections,
     );
     const now = Date.now();
     const { status, fields } = settle(
@@ -1139,7 +1183,7 @@ export const sendTripEve = internalAction({
     );
     if (!delivery) return null;
     let unsent = true;
-    const recipients = await exchange(
+    const outcome = await exchange(
       ctx,
       delivery.recipients,
       delivery.registrations,
@@ -1167,7 +1211,7 @@ export const sendTripEve = internalAction({
     await ctx.runMutation(internal.notificationDelivery.finishTripEve, {
       reminderId,
       attempt: delivery.attempt,
-      recipients,
+      ...outcome,
       count: delivery.count,
       unsent,
     });
@@ -1288,6 +1332,7 @@ export const finishPlanVote = internalMutation({
     noticeId: v.id("planVoteNotices"),
     attempt: v.number(),
     recipients: v.array(recipientValidator),
+    directRejections: v.optional(directRejectionsValidator),
     voters: v.number(),
   },
   returns: v.null(),
@@ -1306,6 +1351,7 @@ export const finishPlanVote = internalMutation({
         share.userId,
         notice.deliveryRecipients,
         args.recipients,
+        args.directRejections,
       );
     }
     const now = Date.now();
@@ -1347,7 +1393,7 @@ export const sendPlanVote = internalAction({
       { noticeId },
     );
     if (!delivery) return null;
-    const recipients = await exchange(
+    const outcome = await exchange(
       ctx,
       delivery.recipients,
       delivery.registrations,
@@ -1367,7 +1413,7 @@ export const sendPlanVote = internalAction({
     await ctx.runMutation(internal.notificationDelivery.finishPlanVote, {
       noticeId,
       attempt: delivery.attempt,
-      recipients,
+      ...outcome,
       voters: delivery.voters,
     });
     return null;

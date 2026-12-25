@@ -174,7 +174,6 @@ private struct CatalogStyle: View {
 }
 
 private struct CatalogControls: View {
-  @Environment(\.palette) private var palette
   @Environment(\.copy) private var copy
   @Binding var trip: Bool
   @Binding var walk: Bool
@@ -195,7 +194,6 @@ private struct CatalogControls: View {
       Button("Preview plan") { sheet = true }.buttonStyle(ShelvrPrimaryStyle())
       Button("Continue") {}.buttonStyle(ShelvrPrimaryStyle()).disabled(true)
       Button("Plan a trip", systemImage: "suitcase.fill") {}.buttonStyle(ShelvrHoneyStyle())
-      HomeActionCard(title: "View sample", detail: "Open the selected plan", symbol: "map", palette: palette) { sheet = true }
     }
     VStack(alignment: .leading, spacing: 12) {
       Text("Loading").displayFont(.title3)

@@ -264,7 +264,7 @@ struct OnboardingForm: View {
   @ViewBuilder private var content: some View {
     switch progress.step {
     case .opener: EmptyView()
-    case .savedCount, .been, .carousel: EmptyView()
+    case .savedCount, .been, .carousel, .chart, .cityEcho, .firstSave, .notifications: EmptyView()
     case .style:
       title("firstPlan.style")
       photoOptions([(.coffee, "trip.slotCoffee"), (.dinner, "datePlan.slotDinner"),
@@ -323,26 +323,6 @@ struct OnboardingForm: View {
         }
       }
       if cities.isEmpty { Text(copy("hybrid.noCity")).foregroundStyle(palette.muted) }
-    case .chart:
-      title("onboardingChart.title")
-      let trip = !progress.goals.contains("date") && progress.goals.contains("travel")
-      OnboardingRisingChart(
-        lost: copy("onboardingChart.lost"),
-        goal: copy(progress.goals.contains("date") ? "onboardingChart.goalDate" : trip ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"),
-        now: copy("onboardingChart.now"),
-        when: copy(trip ? "onboardingChart.whenTrip" : "onboardingChart.whenWeekend")
-      )
-      Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
-    case .cityEcho:
-      if let reel {
-        PlanPostcard(plan: answers.plan)
-          .padding(ShelvrStyle.Space.related)
-          .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.story))
-          .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.story).strokeBorder(palette.border) }
-          .padding(.bottom, ShelvrStyle.Space.row)
-        Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
-          ["city": copy(reel.cityKey)])).firstRunTitle()
-      }
     case .ahaShare:
       title("hybrid.practice")
       if let reel {
@@ -351,30 +331,12 @@ struct OnboardingForm: View {
           practiceShare = true
         }
       }
-    case .firstSave:
-      Image(systemName: "bookmark.fill").font(.largeTitle).foregroundStyle(palette.primaryText)
-        .frame(width: 80, height: 80).background(ShelvrStyle.accent.opacity(0.16), in: Circle())
-        .frame(maxWidth: .infinity).padding(.top, 72).accessibilityHidden(true)
-      Text(copy("onboardingStatement.firstSave")).firstRunTitle()
-        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
     case .ahaSpots:
       if let reel {
         Text(copy(progress.skippedShare ? "starterReels.mapTitle" : "hybrid.reveal", ["city": copy(reel.cityKey)])).firstRunTitle()
         sampleMap(reel, drop: !progress.skippedShare, height: spotsMapHeight)
         if progress.skippedShare { Text(copy("starterReels.mapBody")).foregroundStyle(palette.muted) }
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
-      }
-    case .notifications:
-      title("onboardingNotify.title")
-      Text(copy(progress.plansTrip ? "onboardingNotify.sub" : "onboardingNotify.subDate")).foregroundStyle(palette.muted)
-      if let reel {
-        if progress.plansTrip {
-          notificationPreview(copy("reminder.tripEveTitle", ["city": copy(reel.cityKey)]),
-            message: copy("reminder.tripEveBody", count: reel.places.count))
-        }
-        if let first = reel.places.first {
-          notificationPreview(copy("reminder.visitTitle"), message: copy("reminder.visitBody", ["title": first.name]))
-        }
       }
     case .summary:
       FirstPlanCard(plan: answers.plan)
@@ -421,18 +383,6 @@ struct OnboardingForm: View {
       try? await Task.sleep(for: .milliseconds(250))
       if !Task.isCancelled, progress.step == step { proceed(skip: false) }
     }
-  }
-
-  private func notificationPreview(_ title: String, message: String) -> some View {
-    HStack(alignment: .top, spacing: 12) {
-      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 38, height: 38).clipShape(.rect(cornerRadius: 9))
-      VStack(alignment: .leading, spacing: 4) {
-        Text(title).font(.headline.bold())
-        Text(message).font(.subheadline)
-      }
-    }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-      .background(palette.surface, in: .rect(cornerRadius: 20))
-      .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
   }
 
   private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false, height: CGFloat = 240) -> some View {

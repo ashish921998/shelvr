@@ -14,6 +14,7 @@ import {
   type OracleInputOf,
   type OracleKind,
 } from "./model/oracle";
+import { clipText } from "./model/clipText";
 
 const ORACLE_TIMEOUT_MS: Record<OracleKind, number> = {
   links: 12_000,
@@ -121,7 +122,7 @@ async function readLinkPage(url: string): Promise<LinkPage | undefined> {
         ? {
             title: result.page.title,
             description: result.page.description,
-            excerpt: result.page.content?.slice(0, PAGE_EXCERPT_CHARS),
+            excerpt: clipText(result.page.content ?? "", PAGE_EXCERPT_CHARS),
           }
         : undefined,
     () => undefined,

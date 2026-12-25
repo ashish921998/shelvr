@@ -12,15 +12,12 @@ import {
   placeCuisinesValidator,
   placeLocationsValidator,
   postMediaValidator,
-  recipeValidator,
-  type Recipe,
 } from "./itemFields";
 import { buildSearchText } from "./searchText";
 
 const readingValidator = v.object({
   title: v.optional(v.string()),
   description: v.optional(v.string()),
-  recipe: v.optional(recipeValidator),
   content: v.optional(v.string()),
   siteName: v.optional(v.string()),
   author: v.optional(v.string()),
@@ -43,7 +40,6 @@ const classificationValidator = v.object({
   placeLocations: v.optional(placeLocationsValidator),
   placeCuisines: v.optional(placeCuisinesValidator),
   placesHeard: v.optional(v.boolean()),
-  recipe: v.optional(recipeValidator),
 });
 
 export type Reading = Infer<typeof readingValidator>;
@@ -68,7 +64,6 @@ type Words = {
   placeLocations: Doc<"items">["placeLocations"];
   placeCuisines: Doc<"items">["placeCuisines"];
   placesHeard: boolean | undefined;
-  recipe: Recipe | undefined;
 };
 
 function readingWords(item: Doc<"items">, reading: Reading): Words {
@@ -82,7 +77,6 @@ function readingWords(item: Doc<"items">, reading: Reading): Words {
     placeLocations: item.placeLocations,
     placeCuisines: item.placeCuisines,
     placesHeard: item.placesHeard,
-    recipe: reading.recipe ?? item.recipe,
   };
 }
 
@@ -118,7 +112,6 @@ function classifiedWords(
             classification.places,
             classification.cities,
           ),
-    recipe: reading.recipe ?? classification.recipe,
   };
 }
 
@@ -167,7 +160,6 @@ export function completionPatch(
     description: words.description,
     tags: words.tags,
     content,
-    recipe: words.recipe ?? earlier?.recipe,
     siteName: reading.siteName,
     author: reading.author ?? earlier?.author,
     heroImageUrl: reading.heroImageUrl ?? earlier?.heroImageUrl,

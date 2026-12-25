@@ -27,7 +27,7 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
   }
 
   func observePhase(_ phase: ScenePhase) {
-    if phase == .background { delivery.enteredBackground() }
+    if phase == .background, delivery.enteredBackground() { silence() }
     if phase == .active, delivery.resumeAfterBackground() { authorizationRevision += 1 }
   }
 
@@ -77,16 +77,11 @@ final class PushDevice: NSObject, UIApplicationDelegate, nonisolated UNUserNotif
     }
   }
 
-  func applicationDidEnterBackground(_ application: UIApplication) {
-    if delivery.isProbing { silence() }
-  }
-
   nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
     async -> UNNotificationPresentationOptions {
     if Self.isLocalTrial(notification.request) { return [.banner, .list] }
     let registration = PushNotificationOpen.registrationID(in: notification.request.content.userInfo)
-    guard await MainActor.run(body: { delivery.permitsPresentation }) else { return [] }
-    guard let registration else { return [.banner, .list] }
+    guard let registration, await MainActor.run(body: { delivery.permitsPresentation }) else { return [] }
     return await Self.isOurs(registration) ? [.banner, .list] : []
   }
 

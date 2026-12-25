@@ -18,6 +18,25 @@ export const cafe = (
   ...fields,
 });
 
+export const LISBON_CITY = {
+  name: "Lisbon",
+  countryCode: "PT",
+  lat: 38.7223,
+  lng: -9.1393,
+  timezone: "Europe/Lisbon",
+  wikidataId: "Q900001",
+  names: [{ name: "Lisboa", locale: "pt" }],
+};
+
+export async function seedLisbon(t: TestBackend): Promise<Id<"cities">> {
+  await t.mutation(internal.cityIdentity.seedCity, LISBON_CITY);
+  return await t.run(async (ctx) => {
+    const city = await ctx.db.query("cities").first();
+    if (city === null) throw new Error("No city");
+    return city._id;
+  });
+}
+
 export const preview = (
   t: TestBackend,
   places: OpenPlace[],
@@ -49,8 +68,16 @@ export async function attach(
   );
 }
 
-export async function known(t: TestBackend, ref: string) {
-  const placeId = await insertPlace(t, "Cafe", { overtureId: ref });
+export async function known(
+  t: TestBackend,
+  ref: string,
+  cityId?: Id<"cities">,
+) {
+  const placeId = await insertPlace(t, "Cafe", {
+    overtureId: ref,
+    cityId,
+    status: "catalog",
+  });
   await attach(t, placeId, "overture", ref);
   return placeId;
 }

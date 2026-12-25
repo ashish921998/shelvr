@@ -10,7 +10,7 @@ import {
   postField,
   type PageData,
 } from "../pageReadCore";
-import { callTreg, transcriptToken } from "../videoTranscript";
+import { callTreg, readMonid, transcriptToken } from "../videoTranscript";
 
 function tikTokPostUrl(
   handle: string | undefined,
@@ -120,9 +120,36 @@ async function fetchTikTokFromTreg(
   });
 }
 
+const monidPostSchema = z.object({
+  id: z.string().nullish(),
+  text: z.string(),
+  author: z
+    .object({ handle: z.string().nullish(), displayName: z.string().nullish() })
+    .nullish(),
+  thumbnailUrl: z.string().nullish(),
+});
+
+async function fetchTikTokFromMonid(
+  url: string,
+): Promise<PageData | undefined> {
+  const post = monidPostSchema.safeParse(
+    await readMonid("/free/tiktok/video", url),
+  );
+  return post.success
+    ? tikTokPage({
+        title: post.data.text,
+        author_unique_id: post.data.author?.handle,
+        author_name: post.data.author?.displayName,
+        embed_product_id: post.data.id,
+        thumbnail_url: post.data.thumbnailUrl,
+      })
+    : undefined;
+}
+
 export async function fetchTikTok(
   url: string,
   claimPaidRead: (() => Promise<boolean>) | undefined,
+  allowTregAfterMonid: (() => Promise<boolean>) | undefined,
 ): Promise<PageData> {
   const free = await fetchTikTokOEmbed(url);
   const token = transcriptToken();
@@ -136,6 +163,12 @@ export async function fetchTikTok(
   if (!(await claimPaidRead())) {
     logEvent("info", "tiktok_caption_read", { outcome: "not_claimed" });
     return free;
+  }
+  if (allowTregAfterMonid !== undefined) {
+    const page = await fetchTikTokFromMonid(url);
+    if (page !== undefined || !(await allowTregAfterMonid())) {
+      return page ?? free;
+    }
   }
   return (await fetchTikTokFromTreg(url, token)) ?? free;
 }

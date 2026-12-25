@@ -25,6 +25,7 @@ import {
   finalizeImageImportForUser,
 } from "./items";
 import { rateLimiter } from "./model/rateLimiter";
+import { clipText } from "./model/clipText";
 
 export const authorizeCaptureBody = internalMutation({
   args: { tokenHash: v.string() },
@@ -181,8 +182,9 @@ async function ownedSpaceId(
 }
 
 function trimContext(context: string | undefined): string | undefined {
-  const trimmed = context?.trim().slice(0, MAX_CAPTURE_CONTEXT_LENGTH);
-  return trimmed === "" ? undefined : trimmed;
+  return (
+    clipText(context?.trim() ?? "", MAX_CAPTURE_CONTEXT_LENGTH) || undefined
+  );
 }
 
 const unauthorized = v.object({ kind: v.literal("unauthorized") });

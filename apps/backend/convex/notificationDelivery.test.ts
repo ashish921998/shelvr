@@ -2,7 +2,11 @@
 import translations from "./model/notificationTranslations.json";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import { newConvexTest, signedInUser } from "./test.setup";
+import {
+  newConvexTest,
+  rotateTokenDuringApnsRefusal,
+  signedInUser,
+} from "./test.setup";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -1138,6 +1142,17 @@ describe("first-vote push", () => {
     await link.send();
 
     expect(sent(fetchMock)[0]).toMatchObject({ body });
+  });
+
+  it("keeps a phone whose native token changed while the push was refused", async () => {
+    const link = await voteLink();
+    await link.vote("maya", ["p0"], [], "Maya");
+    const enabled = await rotateTokenDuringApnsRefusal(link.t);
+    await link.send();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      "https://api.push.apple.com/3/device/old-native-token",
+    ]);
+    expect(await enabled()).toBe(true);
   });
 
   it("names the device's registration in the first-vote push", async () => {

@@ -145,13 +145,13 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
 
 @Test func aCalendarDaySurvivesIntoTheTripPlanner() throws {
   let day = try #require(PlanDay("2026-12-18"))
-  let setup = try #require(PlanRoutes.tripSetup(AppLink.plan(.trip(day), city: "Miami")))
-  #expect(setup.city == "Miami" && setup.start == day && setup.listID == nil)
-  let undated = try #require(PlanRoutes.tripSetup(AppLink.plan(.trip(nil), city: "Miami")))
-  #expect(undated.start == nil)
+  let setup = PlanRoutes.destination(.plan(.trip(day), city: "Miami"))
+  #expect(setup == .trip(city: "Miami", listID: nil, start: day))
+  let undated = PlanRoutes.destination(.plan(.trip(nil), city: "Miami"))
+  #expect(undated == .trip(city: "Miami", listID: nil, start: nil))
   var utc = Calendar(identifier: .gregorian)
   utc.timeZone = .gmt
-  let trip = TripSetup(city: setup.city, start: day.localDate(timeZone: .gmt), calendar: utc)
+  let trip = TripSetup(city: "Miami", start: day.localDate(timeZone: .gmt), calendar: utc)
   #expect(trip.step == .when)
   #expect(trip.startDate == day.date)
   #expect(trip.timing == .dates(start: day.date, end: day.adding(2).date))
@@ -171,7 +171,7 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   let day = try #require(PlanDay("2026-12-18"))
   let chosen = AppLink.plan(.trip(day), city: "Miami", include: include)
   #expect(PlanRoutes.tripInclude(chosen) == include)
-  #expect(PlanRoutes.tripSetup(chosen)?.start == day)
+  #expect(PlanRoutes.destination(chosen) == .trip(city: "Miami", listID: nil, start: day))
   #expect(PlanRoutes.tripInclude(AppLink.plan(.trip(day), city: "Miami")) == nil)
   #expect(PlanRoutes.tripInclude(AppLink.plan(.trip(day), city: "Miami", listID: "l1", include: include)) == nil)
   #expect(PlanRoutes.tripInclude(AppLink.plan(.evening(day), city: "Miami", include: include)) == nil)

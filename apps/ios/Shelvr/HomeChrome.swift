@@ -19,47 +19,6 @@ struct HomeBarPressStyle: ButtonStyle {
   }
 }
 
-struct HomeActionCard: View {
-  let title: String
-  let detail: String
-  let symbol: String
-  let palette: HomeChromePalette
-  let action: () -> Void
-
-  var body: some View {
-    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action)
-    Button(action: action) {
-      HStack(spacing: 14) {
-        Image(systemName: symbol)
-          .font(.system(size: 24, weight: .medium))
-          .foregroundStyle(palette.primaryText)
-          .frame(width: ShelvrStyle.tileSide, height: ShelvrStyle.tileSide)
-          .background(palette.primaryText.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 3) {
-          Text(title).font(.title3.bold())
-            .foregroundStyle(palette.foreground)
-          Text(detail).font(.subheadline)
-            .foregroundStyle(palette.muted)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        Image(systemName: "chevron.right")
-          .font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(palette.muted)
-          .accessibilityHidden(true)
-      }
-      .padding(16)
-      .background { shape.fill(palette.surface) }
-      .overlay { shape.strokeBorder(palette.border) }
-      .contentShape(shape)
-    }
-    .buttonStyle(HomeChromePressStyle())
-    .accessibilityLabel(Text(title))
-    .accessibilityHint(Text(detail))
-  }
-}
-
 struct HomeChromePalette {
   var background, frame, surface: Color
   let foreground, muted, primaryText, border, ink, onInk: Color

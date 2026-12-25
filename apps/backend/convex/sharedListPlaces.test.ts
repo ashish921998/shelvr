@@ -13,6 +13,7 @@ import {
   seedSave,
 } from "./sharedLists.test.helpers";
 import {
+  insertSave,
   newConvexTest,
   setTestConsent,
   signedInUser,
@@ -61,6 +62,35 @@ describe("addSavePlaces", () => {
     const names = (await placeRows(base, listId)).map((row) => row.name);
     expect(names).toContain("Taberna da Rua");
     expect(names).not.toContain("Cervejaria Ramiro");
+  });
+
+  it("adds a mapped place with no city of its own under the city the map gives it", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const itemId = await base.run((ctx) =>
+      insertSave(ctx, {
+        userId: owner.userId,
+        type: "link",
+        status: "ready",
+        title: "A reel",
+        tags: [],
+        cities: ["Lisbon"],
+        placePins: [{ name: "Taberna da Rua", ...near(14) }],
+        searchText: "A reel",
+      }),
+    );
+    const mapped = await owner.t.query(api.mapPlaces.listMapPlaces, {});
+    const place = mapped.find((row) => row.itemId === itemId);
+    expect(place?.city).toBe("Lisbon");
+    const added = await owner.t.mutation(api.sharedLists.addSavePlaces, {
+      listId,
+      itemId,
+      name: place?.name,
+      city: place?.city,
+    });
+    expect(added).toBe(1);
+    expect(await placeRows(base, listId)).toContainEqual(
+      expect.objectContaining({ name: "Taberna da Rua", city: "Lisbon" }),
+    );
   });
 
   it("leaves out a place the person removed from the save", async () => {

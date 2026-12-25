@@ -14,8 +14,6 @@ import {
   PageFetchError,
   isPageFetchError,
   fetchPage,
-  captionText,
-  withLinkedRecipe,
   type PageData,
 } from "./pageReadCore";
 import { fetchTikTok } from "./readers/tiktok";
@@ -24,6 +22,7 @@ import { fetchXPost } from "./readers/x";
 import { fetchInstagram } from "./readers/instagram";
 import { fetchPinterestPin } from "./readers/pinterest";
 import { fetchGoogleMapsList } from "./readers/googleMaps";
+import { clipText } from "./clipText";
 
 export {
   extractBodyText,
@@ -91,7 +90,6 @@ type PageRead =
 type PageReadOk = {
   status: "ok";
   page: PageData;
-  askForRecipe: boolean;
   shortForm?: ShortFormSource;
 };
 
@@ -108,40 +106,16 @@ function readerShortForm(url: string): ShortFormSource | undefined {
 
 export type LinkRead = PageReadOk | { status: "unreadable" };
 
-function mayAskForRecipe(page: PageData): boolean {
-  return (
-    page.recipe === undefined &&
-    page.truncated !== true &&
-    page.caption === true &&
-    captionText(page) !== undefined
-  );
-}
-
-async function asCaption(read: Promise<PageData>): Promise<PageData> {
-  return { ...(await read), caption: true };
-}
-
-async function asInstagramCaption(read: Promise<PageData>): Promise<PageData> {
-  const page = await read;
-  return page.content === undefined ? page : { ...page, caption: true };
-}
-
 type ReadOptions = {
-  /** Skip the linked-recipe fetches a caption may trigger, for callers that only want the caption. */
-  captionOnly?: boolean;
   claimPaidRead?: () => Promise<boolean>;
+  allowTregAfterMonid?: () => Promise<boolean>;
 };
 
 const SOURCE_READERS = {
-  tiktok: async (url, { captionOnly, claimPaidRead }) => {
-    const page = await asCaption(fetchTikTok(url, claimPaidRead));
-    return captionOnly ? page : withLinkedRecipe(page);
-  },
-  x: async (url) => withLinkedRecipe(await asCaption(fetchXPost(url))),
-  instagram: async (url, { captionOnly }) => {
-    const page = await asInstagramCaption(fetchInstagram(url));
-    return captionOnly ? page : withLinkedRecipe(page);
-  },
+  tiktok: (url, { claimPaidRead, allowTregAfterMonid }) =>
+    fetchTikTok(url, claimPaidRead, allowTregAfterMonid),
+  x: fetchXPost,
+  instagram: fetchInstagram,
   pinterest: fetchPinterestPin,
   youtube: fetchYouTube,
 } satisfies Record<
@@ -163,6 +137,10 @@ const MAX_PAGE_FIELD_CHARS = {
   author: 200,
 } as const;
 
+function replaceHalfEmoji(text: string): string {
+  return text.replace(/\p{Surrogate}/gu, "\uFFFD");
+}
+
 function boundedPage(page: PageData): PageData {
   const bounded = { ...page };
   for (const field of Object.keys(
@@ -170,9 +148,12 @@ function boundedPage(page: PageData): PageData {
   ) as (keyof typeof MAX_PAGE_FIELD_CHARS)[]) {
     const value = page[field];
     const max = MAX_PAGE_FIELD_CHARS[field];
-    if (value !== undefined && value.length > max) {
-      bounded[field] = value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+    if (value !== undefined) {
+      bounded[field] = replaceHalfEmoji(clipText(value, max));
     }
+  }
+  if (page.content !== undefined) {
+    bounded.content = replaceHalfEmoji(page.content);
   }
   return bounded;
 }
@@ -196,7 +177,6 @@ export async function readPage(
     return {
       status: "ok",
       page,
-      askForRecipe: mayAskForRecipe(page),
       ...(shortForm ? { shortForm } : {}),
     };
   } catch (error) {

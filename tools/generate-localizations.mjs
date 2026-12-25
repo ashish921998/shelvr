@@ -38,7 +38,6 @@ const notificationPlaceholders = {
   "digest.namedShelfCount": "%{formattedCount}|%{title}",
   "digest.namedShelfSingle": "%{title}",
   "reminder.readBody": "%{title}",
-  "reminder.cookBody": "%{title}",
   "reminder.tripEveTitle": "%{city}",
   "reminder.tripEveBody": "%{formattedCount}",
   "plan.votePushTitle": "%{city}",
@@ -117,10 +116,6 @@ const notificationCopy = Object.fromEntries(
         read: {
           title: messages["reminder.readTitle"],
           body: messages["reminder.readBody"],
-        },
-        cook: {
-          title: messages["reminder.cookTitle"],
-          body: messages["reminder.cookBody"],
         },
         visit: {
           title: messages["reminder.visitTitle"],

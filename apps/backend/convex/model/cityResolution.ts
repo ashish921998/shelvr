@@ -156,3 +156,25 @@ export async function resolveCity(
   if (cities === null) return unresolved("too_many_names");
   return pickCity(cities, { ...evidence, countryCode });
 }
+
+type Location = { cityId?: Id<"cities">; countryCode?: string };
+
+export async function locationsClash(
+  ctx: QueryCtx,
+  ...locations: [Location, Location]
+): Promise<boolean> {
+  const [a, b] = await Promise.all(
+    locations.map(async ({ cityId, countryCode }) => {
+      const city =
+        cityId === undefined ? null : await survivingCity(ctx, cityId);
+      const country = city?.countryCode ?? countryCode;
+      return {
+        city: city?._id,
+        country: country && normalizeCountryCode(country),
+      };
+    }),
+  );
+  const differ = (one?: string, other?: string) =>
+    Boolean(one && other) && one !== other;
+  return differ(a.city, b.city) || differ(a.country, b.country);
+}

@@ -29,7 +29,6 @@ data class LibrarySave(
     val content: String? = null,
     val note: String? = null,
     val processingStartedAt: Double? = null,
-    val recipe: LibraryRecipe? = null,
     val products: List<LibraryProduct>? = null,
     val media: List<LibraryMedia>? = null,
     val articleMedia: List<LibraryMedia>? = null,
@@ -77,13 +76,6 @@ data class LibrarySave(
 
 @Serializable
 data class LibraryPage(val page: List<LibrarySave>, val continueCursor: String, val isDone: Boolean)
-
-@Serializable
-data class LibraryRecipe(
-    val name: String? = null,
-    val ingredients: List<String> = emptyList(),
-    val steps: List<String> = emptyList(),
-)
 
 @Serializable
 data class LibraryProduct(val title: String, val url: String, val price: String? = null)

@@ -65,8 +65,13 @@ import {
   uniquePlacePins,
 } from "./model/trip";
 import { requireProEntitlement } from "./subscriptions";
+import { clipText } from "./model/clipText";
 
 type Visit = { name: string; itemId?: Id<"items">; visitedAt: number };
+
+function visitName(name: string): string {
+  return clipText(name.replace(/\s+/g, " ").trim(), MAX_PLACE_NAME_CHARS);
+}
 
 function tidySpot(spot: VisitSpot): VisitSpot {
   if (!validPoint(spot.lat, spot.lng)) {
@@ -265,10 +270,7 @@ export const setVisited = authedMutation({
     await requireProEntitlement(ctx, userId);
     await rateLimiter.limit(ctx, "placeVisit", { key: userId, throws: true });
     const visit = {
-      name: args.name
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, MAX_PLACE_NAME_CHARS),
+      name: visitName(args.name),
       itemId: args.itemId,
       visitedAt: Date.now(),
     };
@@ -504,7 +506,7 @@ async function addListSpot(
   return await ctx.db.insert("placeVisits", {
     userId,
     key: placeKey(place.name),
-    name: place.name.replace(/\s+/g, " ").trim().slice(0, MAX_PLACE_NAME_CHARS),
+    name: visitName(place.name),
     listPlaceId: place._id,
     visitedAt: Date.now(),
     spots: [spot],
@@ -831,10 +833,7 @@ export const markVisitedBefore = authedMutation({
       const visit =
         existing === null
           ? {
-              name: name
-                .replace(/\s+/g, " ")
-                .trim()
-                .slice(0, MAX_PLACE_NAME_CHARS),
+              name: visitName(name),
               itemId: item._id,
               visitedAt: Date.now(),
             }

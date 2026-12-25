@@ -14,7 +14,7 @@ number/date formatting.
 
 `locales/en.json` at the repository root is the source catalog, shared by the
 Swift app, the Kotlin app and the backend's notification copy. Stable semantic
-identifiers such as `spaces.saveCount` are lookup keys; English copy is a value
+identifiers such as `homePlaces.spotCount` are lookup keys; English copy is a value
 and can change without renaming a key.
 
 - **SwiftUI app.** The Xcode project bundles the catalogs in `locales/`.
