@@ -278,7 +278,7 @@ provider decision in the architecture is settled.
 | 3B.2  | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                 |
 | 3B.3  | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Merged in #1287. Nothing imported into production                   |
 | 3B.4A | Safe catalog rollback and venue visibility controls                                                            | Merged in #1288. Checked on a real local backend                    |
-| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | Proposed                                                            |
+| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | In review. The check on a real local backend has not run            |
 | 3B.4C | Import matcher performance optimization and verification                                                       | Proposed                                                            |
 | 3B.5  | Controlled central Lisbon production pilot                                                                     | Proposed. Needs explicit approval and the readiness decisions below |
 
@@ -423,11 +423,30 @@ Confirm its production deploy before any import.
 - **Rollback.** Finish, cancel or restore every operation, revert the code, and keep the fields, the index and the tables declared. Keep
   `model/catalogSearch.ts`, its call in `searchCatalog` and its test too, or the stale search results come back.
 
-### Phases 3B.4B, 3B.4C and 3B.5, proposed
+### Phase 3B.4B
 
-- **3B.4B: identity review resolution and controlled catalog-to-catalog merging.** An internal function that settles an identity
-  review, and one that merges two catalog venues. A venue hidden by an operation needs a rule there: today it is never merged, and a
-  merged venue is never restored.
+Identity review resolution and controlled catalog-to-catalog merging. Built, in review, not deployed.
+
+- **Why.** The pilot left open reviews and duplicates that an import cannot settle, and nothing could answer them.
+- **Built.** See "Phase 3B.4B as built" in the design. The tables `placeReviewDecisions` and `placeMerges`, internal functions in
+  `placeIdentityReviews.ts` and `placeMerges.ts`, and the operator's tool `tools/place-identity.mjs`. No cron, public function or client change.
+- **Supported.** Settle an open `ambiguous_match`, `provider_conflict` or `incomplete_candidates` as an existing catalog venue or a new one. Merge one
+  catalog venue into another, with its ids, redirects, reviews and private links.
+- **Refused.** Anything with Apple data, a live, hidden or merged venue, a loser with editorial facts, city and field reviews, a record that a newer
+  import did not confirm, and any id that would have to be taken from another venue.
+- **Changed in the importer.** It respects an operator's answer, and every open review of a record takes the values of the newest release.
+- **Tested.** On `convex-test`: `placeIdentityReviews.test.ts`, `placeMerges.test.ts` with a Lisbon-style case beside four live Apple venues, random imports, answers,
+  merges, hides and restores in `placeIdentity.property.test.ts`, the tool in `tools/place-identity.test.mjs`, and all 14 steps of the local check
+  in `placeIdentity.workflow.test.ts`.
+- **Not verified.** `tools/verify-place-identity.mjs` on a real backend: the session that built this could not download one. It must pass before the merge.
+  Real overlap of two operators, speed at the size of central Lisbon, and any run on the shared development deployment or on production.
+- **Deploy.** Two new tables, so any order with other work is safe.
+- **Rollback.** Finish every open merge, revert the code and keep both tables declared. A merge itself stays.
+- **Left for 3B.5.** The Apple question, so duplicates of the four live venues can be settled. The decisions on Foursquare rows and attribution. An operator's pass over the
+  pilot's duplicates and reviews, on a local copy first. A split for a wrong merge is not built and not planned here.
+
+### Phases 3B.4C and 3B.5, proposed
+
 - **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and
   show that the catalog stays the same. The matcher searches one index twice with different cities in one mutation, so Convex may miss a
   conflict on that read. The read of `by_search_name_and_lat` still conflicts for a namesake nearby.
