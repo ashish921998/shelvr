@@ -190,6 +190,21 @@ describe("draft texts", () => {
 
   it.each([
     ["en", "Pours until 2am."],
+    ["en", "Open til midnight."],
+    ["en", "Open 'til late."],
+    ["en", "Open ’til late."],
+    ["de", "Tischreservierung nötig."],
+    ["es", "Reserve su mesa."],
+    ["es", "Reservación necesaria."],
+    ["fr", "Réservez votre table."],
+    ["fr", "Spectacles gratuits."],
+    ["fr", "La gratuité du lieu."],
+    ["pt-BR", "Custa dez reais."],
+    ["pt-BR", "Cinco reais."],
+    ["pt-BR", "Acessibilidade para todos."],
+    ["ja", "車イス対応です。"],
+    ["ja", "夜に開きます。"],
+    ["ko", "오십 원입니다."],
     ["en", "Step free throughout."],
     ["en", "The kitchen shuts early."],
     ["en", "Reserve a table."],
@@ -359,6 +374,41 @@ it.each([
 it("refuses more texts than there are languages", () => {
   const texts = Array.from({ length: 10 }, () => ({ locale: "en" }));
   expect(reasons({ words: {}, texts })).toEqual(["too_many_texts"]);
+});
+
+describe.each(["summary", "description"])("links in a draft %s", (key) => {
+  it.each([
+    "Menu at [the café](//cafe.example/menu).",
+    "Menu at [the café](/menu).",
+    "Menu at cafe.example/menu.",
+    "Menu at //cafe.example/menu.",
+    'Menu at "cafe.example".',
+  ])("refuses %s", (text) => {
+    expect(
+      normalizeVenueDrafts(
+        draft({ words: {}, texts: [{ locale: "en", [key]: text }] }),
+      ),
+    ).toEqual({
+      proposal: null,
+      rejections: [{ field: `texts.0.${key}`, reason: "factual_claim" }],
+    });
+  });
+
+  it.each([
+    "A reading room / garden.",
+    "A calm café. Warm lighting.",
+    "Gratuitous decor.",
+    "Small plates, e.g. olives.",
+  ])("keeps %s", (text) => {
+    const { proposal, rejections } = normalizeVenueDrafts(
+      draft({ words: {}, texts: [{ locale: "en", [key]: text }] }),
+    );
+    expect(rejections).toEqual([]);
+    expect(proposal).toMatchObject({
+      review: "unreviewed",
+      texts: [{ locale: "en", [key]: text }],
+    });
+  });
 });
 
 describe("the draft itself", () => {
