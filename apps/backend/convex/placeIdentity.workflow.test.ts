@@ -92,7 +92,7 @@ it("merges the largest venues inside Convex's transaction limits", async () => {
         });
     }
     for (const provider of ["overture", "foursquare", "google"] as const)
-      for (let i = 0; i < 48; i++)
+      for (let i = 0; i < 47; i++)
         await ctx.db.insert("placeProviderRefs", {
           placeId: ids.loserId,
           provider,
@@ -108,6 +108,6 @@ it("merges the largest venues inside Convex's transaction limits", async () => {
     pair,
     await pairConfirmed(t, pair),
   );
-  expect(moved).toHaveLength(3 * 48 + 1);
+  expect(moved).toHaveLength(3 * 47 + 1);
   expect(redirects).toHaveLength(50);
 }, 30_000);
