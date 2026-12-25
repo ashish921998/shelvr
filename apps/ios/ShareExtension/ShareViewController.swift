@@ -44,9 +44,9 @@ final class ShareViewController: UIViewController {
     guard let scheme = Bundle.main.object(forInfoDictionaryKey: "ShelvrURLScheme") as? String,
       let url = URL(string: "\(scheme)://plans?operation=\(operationID)"),
       let app = sequence(first: self as UIResponder, next: \.next).lazy.compactMap({ $0 as? UIApplication }).first
-    else { return }
+    else { sheet.state = .needsPro(operationID: operationID, openFailed: true); return }
     app.open(url, options: [:]) { [weak self] opened in
-      if opened { self?.sheet.close() }
+      if opened { self?.sheet.close() } else { self?.sheet.state = .needsPro(operationID: operationID, openFailed: true) }
     }
   }
 

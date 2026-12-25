@@ -210,6 +210,8 @@
     <string name="share_savedLinkHelp" formatted="false">Prüfen Sie in Shelvr unter „%{library}“ → „%{allSaves}“, ob der Link dort ist.</string>
     <string name="share_savedNoPlaces" formatted="false">Der Link ist in Shelvr unter „%{library}“ → „%{allSaves}“ gespeichert.</string>
     <string name="share_readFailedHelp" formatted="false">Wenn der Link in Shelvr unter „%{library}“ → „%{allSaves}“ erscheint, öffnen Sie ihn und tippen Sie auf „%{retry}“, falls verfügbar.</string>
+    <string name="share_linkWaiting" formatted="false">Dieser Link wartet auf diesem Gerät. Du musst ihn nicht noch einmal teilen.</string>
+    <string name="share_openForPlans" formatted="false">Öffne Shelvr, um die Abos anzusehen.</string>
     <string name="share_queued" formatted="false">Hinzugefügt. Öffnen Sie Shelvr, um das Speichern abzuschließen.</string>
     <string name="share_queuedSignIn" formatted="false">Hinzugefügt. Öffnen Sie Shelvr und melden Sie sich an, um das Speichern abzuschließen.</string>
     <string name="account_signInTitle" formatted="false">Melde dich an, um deine Orte und Reisen zu synchronisieren.</string>

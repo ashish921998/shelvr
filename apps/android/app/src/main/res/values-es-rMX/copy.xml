@@ -211,6 +211,8 @@
     <string name="share_savedLinkHelp" formatted="false">Revisa si el enlace aparece en Shelvr en %{library} → %{allSaves}.</string>
     <string name="share_savedNoPlaces" formatted="false">El enlace está guardado en Shelvr en %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Si el enlace aparece en Shelvr en %{library} → %{allSaves}, ábrelo y toca «%{retry}» si está disponible.</string>
+    <string name="share_linkWaiting" formatted="false">Este enlace queda pendiente en este dispositivo. No hace falta que lo compartas otra vez.</string>
+    <string name="share_openForPlans" formatted="false">Abre Shelvr para ver los planes.</string>
     <string name="share_queued" formatted="false">Agregado. Abre Shelvr para terminar de guardarlo.</string>
     <string name="share_queuedSignIn" formatted="false">Agregado. Abre Shelvr e inicia sesión para terminar de guardarlo.</string>
     <string name="account_signInTitle" formatted="false">Inicia sesión para sincronizar tus lugares y viajes.</string>

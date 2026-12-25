@@ -5,7 +5,7 @@ public enum ShareSheetState: Sendable {
   case checking(operationID: String), finding(operationID: String, ShareResult)
   case pending(operationID: String), unknown(operationID: String)
   case progressUnavailable, failed, empty, skipped, found(ShareResult)
-  case searchingPlaces, places([PickedPlace]), noPlace, searchFailed, needsPro(operationID: String)
+  case searchingPlaces, places([PickedPlace]), noPlace, searchFailed, needsPro(operationID: String, openFailed: Bool = false)
 
   public var pollingID: String? {
     switch self {
@@ -34,8 +34,8 @@ public enum ShareSheetState: Sendable {
     case .confirm, .places: .publish
     case .inputFailed, .searchFailed: .retryInput
     case .pending(let id), .unknown(let id): .checkAgain(id)
-    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found, .noPlace: .done
-    case .needsPro(let id): .seePlans(id)
+    case .checking, .finding, .queued, .unavailable, .progressUnavailable, .empty, .skipped, .failed, .found, .noPlace, .needsPro(_, true): .done
+    case .needsPro(let id, false): .seePlans(id)
     }
   }
 
@@ -130,8 +130,9 @@ public enum ShareSheetState: Sendable {
       return copy("share.placesSkipped")
     case .noPlace:
       return copy("placeSearch.noneDetail")
-    case .needsPro:
-      return copy("freePlan.leftBody")
+    case .needsPro(_, let openFailed):
+      return (["freePlan.leftBody", "share.linkWaiting"] + (openFailed ? ["share.openForPlans"] : []))
+        .map { copy($0) }.joined(separator: " ")
     case .found(let result) where result.partial:
       return copy("share.partialFound") + " " + retryHelp(copy)
     case .found(let result) where result.unmappedCount > 0 && (result.mappedCount > 0 || pinsChecked):

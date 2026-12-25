@@ -208,6 +208,8 @@
   "share.savedLinkHelp": "Revisa si el enlace aparece en Shelvr en %{library} → %{allSaves}.",
   "share.savedNoPlaces": "El enlace está guardado en Shelvr en %{library} → %{allSaves}.",
   "share.readFailedHelp": "Si el enlace aparece en Shelvr en %{library} → %{allSaves}, ábrelo y toca «%{retry}» si está disponible.",
+  "share.linkWaiting": "Este enlace queda pendiente en este dispositivo. No hace falta que lo compartas otra vez.",
+  "share.openForPlans": "Abre Shelvr para ver los planes.",
   "share.queued": "Añadido. Abre Shelvr para terminar de guardarlo.",
   "share.queuedSignIn": "Añadido. Abre Shelvr e inicia sesión para terminar de guardarlo.",
   "account.signInTitle": "Inicia sesión para sincronizar tus lugares y viajes.",

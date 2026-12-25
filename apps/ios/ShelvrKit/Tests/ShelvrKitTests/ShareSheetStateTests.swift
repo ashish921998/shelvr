@@ -243,7 +243,7 @@ struct ShareSheetStateTests {
       let (failure, link) = try await failedSave(in: inbox) { (402, #"{"error":"pro_required"}"#) }
       let state = ShareSheetState(saveFailure: failure, operationID: link.operationID)
       #expect(state.title(keys) == "share.itemFailure")
-      #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody")
+      #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody share.linkWaiting")
       #expect(state.action == .seePlans(link.operationID))
       #expect(state.action?.label(keys) == "freePlan.seePlans")
       #expect(!state.autoCloses(voiceOver: false))
@@ -261,6 +261,13 @@ struct ShareSheetStateTests {
       retryInput: { Issue.record("Reread attachment") }, seePlans: { asked.append($0) })
     #expect(asked == [operationID])
     #expect(!session.closed)
+  }
+
+  @Test func plansThatCannotOpenSayToOpenShelvrAndDropTheButton() {
+    let state = ShareSheetState.needsPro(operationID: operationID, openFailed: true)
+    #expect(state.detail(keys, pinsChecked: false) == "freePlan.leftBody share.linkWaiting share.openForPlans")
+    #expect(state.action == .done)
+    #expect(!state.autoCloses(voiceOver: false))
   }
 
   @Test(arguments: [401, 429, 500, nil] as [Int?])
