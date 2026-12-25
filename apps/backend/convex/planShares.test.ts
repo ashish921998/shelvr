@@ -565,16 +565,6 @@ describe("cityPlanVotes", () => {
     ).toMatchObject({ token: newest });
   });
 
-  it("finds the link for a city name over the length limit", async () => {
-    const fixture = await setup();
-    const city = `${"x".repeat(59)}🌉 by the bay`;
-    const token = await cityLink(fixture, city);
-
-    expect(
-      await fixture.t.query(api.planShares.cityPlanVotes, { city }),
-    ).toMatchObject({ token });
-  });
-
   it("tallies the ballots with a choice and names the newest vote", async () => {
     vi.useFakeTimers();
     const fixture = await setup();

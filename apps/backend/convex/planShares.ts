@@ -200,11 +200,7 @@ export const cityPlanVotes = authedQuery({
     }),
   ),
   handler: async (ctx, args) => {
-    const share = await newestCityShare(
-      ctx,
-      ctx.userId,
-      clean(args.city, MAX_CITY_CHARS),
-    );
+    const share = await newestCityShare(ctx, ctx.userId, args.city);
     if (share === null) return null;
     const space = await ctx.db.get(share.spaceId);
     if (space === null || space.userId !== share.userId) return null;
