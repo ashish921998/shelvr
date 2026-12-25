@@ -66,6 +66,8 @@ for marketing: no accounts, only public share pages and free tools.
 - Read `apps/ios/DESIGN.md` before iOS UI work, and the docs under `docs/architecture` for the area
   you are changing. Use the `write-swift` skill for Swift.
 - Read `apps/backend/convex/_generated/ai/guidelines.md` before Convex work.
+- Only the person runs production Convex. Hand over one checked command to paste at the repository
+  root.
 - Before changing code that deletes, imports or processes a person's data, look for a matching skill
   in `.agents/skills` or model in `tools/formal`, and use it.
 - Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the
@@ -78,7 +80,21 @@ for marketing: no accounts, only public share pages and free tools.
 
 ## Pull requests
 
+- Without asking: commit on your own branch, push, open a ready pull request, fix valid findings.
+  Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
+  choice that changes what people see, costs money or touches production.
+- Several bots review each commit, and every push restarts them all. When one comments, wait for the
+  others first: repeat `gh pr checks <number>` in the background until they finish, 15 minutes at
+  most, and not for Swift or Vercel. Then answer all of them with one push.
+- To merge once green, with findings answered: `gh pr merge <number> --squash --auto` and end the
+  turn. If a Swift or Android job runs, wait for it to pass first, unless only documentation
+  changed. Vercel blocks nothing.
+- Leave out `--base main`: it is refused.
 - Fill in the pull request template. Say what ran, show evidence, and name what was not checked.
-- Every change gets a review under `REVIEW.md` from someone who did not write it.
+- Every change gets a review under `REVIEW.md` from someone who did not write it. Push first. A
+  tested fix for a finding needs no new round.
 - Show a screenshot or recording for any visible change. Do not leave them in the repository.
 - Report what changed, what was checked and what was skipped.
+- In a message about a merge or a decision, the first two sentences are your recommendation and what
+  someone using the app will notice, or that nothing visible changes.
+- End every turn with where the original request stands and who moves next.
