@@ -2,7 +2,13 @@ import type { WithoutSystemFields } from "convex/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
-import { type Call, callOn } from "./placeImports.test.helpers";
+import { type Call, callOn, named } from "./placeImports.test.helpers";
+import {
+  importedPair,
+  pairConfirmed,
+  startMerge,
+} from "./placeIdentity.test.helpers";
+import { seedLisbon } from "./placeImportPreview.test.helpers";
 import { newConvexTest } from "./test.setup";
 
 type Verify = (options: {
@@ -47,3 +53,61 @@ it("passes the local verification workflow", async () => {
   });
   expect(steps).toHaveLength(14);
 }, 120_000);
+
+it("merges the largest venues inside Convex's transaction limits", async () => {
+  const t = newConvexTest({ transactionLimits: true });
+  await seedLisbon(t);
+  const ids = await importedPair(t, named("a", "One"), named("b", "Two"));
+  await t.run(async (ctx) => {
+    for (const placeId of [ids.survivorId, ids.loserId]) {
+      const { length } = await ctx.db
+        .query("placeFieldSources")
+        .withIndex("by_place_and_field", (q) => q.eq("placeId", placeId))
+        .collect();
+      for (let i = length; i < 50; i++)
+        await ctx.db.insert("placeFieldSources", {
+          placeId,
+          field: `field-${i}`,
+          source: "overture",
+          observedAt: 1,
+        });
+      for (let i = 0; i < 200; i++)
+        await ctx.db.insert("placeFieldExpirations", {
+          placeId,
+          field: `field-${i}`,
+          source: "overture",
+          observedAt: 1,
+        });
+      for (let i = 0; i < 50; i++)
+        await ctx.db.insert("places", {
+          name: `Old ${i}`,
+          searchName: `old ${i}`,
+          city: "Lisbon",
+          lat: 38.72,
+          lng: -9.14,
+          source: "overture",
+          status: "hidden",
+          mergedInto: placeId,
+          addedAt: 1,
+        });
+    }
+    for (const provider of ["overture", "foursquare", "google"] as const)
+      for (let i = 0; i < 48; i++)
+        await ctx.db.insert("placeProviderRefs", {
+          placeId: ids.loserId,
+          provider,
+          ref: `retired-${i}`,
+          state: "retired",
+          matchedBy: "import",
+          matchedAt: 1,
+        });
+  });
+  const pair = { ...ids, keep: [{ provider: "overture" as const, ref: "a" }] };
+  const { moved, redirects } = await startMerge(
+    t,
+    pair,
+    await pairConfirmed(t, pair),
+  );
+  expect(moved).toHaveLength(3 * 48 + 1);
+  expect(redirects).toHaveLength(50);
+}, 30_000);

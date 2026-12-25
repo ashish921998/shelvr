@@ -2762,6 +2762,8 @@ and a decision without its venue or review. It reports ids that moved on and ans
 **Limits to know.**
 
 - A question can come back when a record brings a second provider id of a venue that was not considered the first time. Answering it again ends it.
+- An import by code from before this phase moved a review's release forward also when the record had closed. `left_out_by_source` cannot see that. On a
+  catalog imported by older code, import the area again before settling anything as new.
 - Reviews that involve an Apple venue stay open until the Apple decision, also when the answer is obvious.
 - Two venues that are both editorial cannot be merged.
 - A merge with a venue of more than 50 references of one provider, 50 facts, 50 redirects or 200 history rows is refused.

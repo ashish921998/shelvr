@@ -434,7 +434,9 @@ Identity review resolution and controlled catalog-to-catalog merging. Built, in 
   catalog venue into another, with its ids, redirects, reviews and private links.
 - **Refused.** Anything with Apple data, a live, hidden or merged venue, a loser with editorial facts, city and field reviews, a record that a newer
   import did not confirm, and any id that would have to be taken from another venue.
-- **Changed in the importer.** It respects an operator's answer, and every open review of a record takes the values of the newest release.
+- **Changed in the importers.** They respect an operator's answer, and every open review of a record takes the values of the newest release. A new record with a second id
+  that an operator retired goes to review near that id's venue, and always when that venue has an Apple point. `places:storeCatalog` waits for an open merge
+  and no longer merges away a venue that others were merged into.
 - **Tested.** On `convex-test`: `placeIdentityReviews.test.ts`, `placeMerges.test.ts` with a Lisbon-style case beside four live Apple venues, random imports, answers,
   merges, hides and restores in `placeIdentity.property.test.ts`, the tool in `tools/place-identity.test.mjs`, and all 14 steps of the local check
   in `placeIdentity.workflow.test.ts`.
@@ -442,7 +444,7 @@ Identity review resolution and controlled catalog-to-catalog merging. Built, in 
   Real overlap of two operators, speed at the size of central Lisbon, and any run on the shared development deployment or on production.
 - **Deploy.** Two new tables, so any order with other work is safe.
 - **Rollback.** Finish every open merge, revert the code and keep both tables declared. A merge itself stays.
-- **Left for 3B.5.** The Apple question, so duplicates of the four live venues can be settled. The decisions on Foursquare rows and attribution. An operator's pass over the
+- **Left for 3B.5.** The pilot's copy was imported by older code, so import it again with this code before settling anything as new. The Apple question, so duplicates of the four live venues can be settled. The decisions on Foursquare rows and attribution. An operator's pass over the
   pilot's duplicates and reviews, on a local copy first. A split for a wrong merge is not built and not planned here.
 
 ### Phases 3B.4C and 3B.5, proposed
