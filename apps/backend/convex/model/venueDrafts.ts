@@ -51,7 +51,7 @@ const DAYS_EN = "mon|tues|wednes|thurs|fri|satur|sun";
 const FACTUAL_CLAIMS = [
   /[\p{N}\p{Sc}]/u,
   /https?:|www\.|@|\/\/|\]\s*\(/iu,
-  /(?<!\p{L})(?:[\p{L}-]+\.)+\p{L}{2,}(?!\p{L})/iu,
+  /(?<!\p{L})(?:[\p{L}\p{M}-]+[.．｡])+[\p{L}\p{M}]{2,}(?!\p{L})/iu,
   starting("v[eé]gan|v[eé]g[eé]ta[rl]|hall?al|kosc?her|gl[uú]ten"),
   whole("ca[cs]her"),
   /ヴィーガン|ビーガン|ベジタリアン|ハラー?ル|コーシャ|グルテン/u,
@@ -61,7 +61,7 @@ const FACTUAL_CLAIMS = [
   ),
   /車椅子|車いす|車イス|バリアフリー|휠체어/u,
   starting("free (?:entry|entrance|admission|of charge)|kostenlos|gratis"),
-  whole("gratuit(?:e|es|s|ement|é|és)?|grátis|freier eintritt"),
+  starting("gratuit(?!ous)|grátis|freier eintritt"),
   whole("(?:entry|entrance|admission) (?:is )?free|eintritt (?:ist )?frei"),
   whole("entrada (?:es |é )?(?:libre|livre|franca)|entrée libre"),
   whole(

@@ -190,6 +190,9 @@ describe("draft texts", () => {
 
   it.each([
     ["en", "Pours until 2am."],
+    ["es", "Entrada gratuita."],
+    ["es", "Conciertos gratuitos."],
+    ["pt-BR", "Acesso gratuito."],
     ["en", "Open til midnight."],
     ["en", "Open 'til late."],
     ["en", "Open ’til late."],
@@ -383,6 +386,7 @@ describe.each(["summary", "description"])("links in a draft %s", (key) => {
     "Menu at cafe.example/menu.",
     "Menu at //cafe.example/menu.",
     'Menu at "cafe.example".',
+    "Menu at cafe．example/menu.",
   ])("refuses %s", (text) => {
     expect(
       normalizeVenueDrafts(
