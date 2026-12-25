@@ -1,7 +1,6 @@
 import SwiftUI
 
 enum ClayIcon: String, CaseIterable {
-  case calendar = "ClayCalendar"
   case city = "ClayCity"
   case date = "ClayDate"
   case map = "ClayMap"

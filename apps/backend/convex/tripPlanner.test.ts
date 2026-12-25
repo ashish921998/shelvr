@@ -313,6 +313,20 @@ describe("claimTripPlanInternal", () => {
     await expect(claim()).rejects.toThrow();
   });
 
+  it("hands the planner a long caption without splitting an emoji", async () => {
+    const { base, t } = await setup();
+    await base.run(async (ctx) => {
+      for await (const item of ctx.db.query("items"))
+        await ctx.db.patch(item._id, { content: `${"x".repeat(599)}🌉 Bay` });
+    });
+    const claim = await t.mutation(
+      internal.tripPlannerData.claimTripPlanInternal,
+      { city: "Lisbon", days: 2, interests: [] },
+    );
+    expect(JSON.stringify(claim)).toContain("x".repeat(599));
+    expect(JSON.stringify(claim)).not.toMatch(/\\ud83c/);
+  });
+
   it("keeps only a start date that is a real calendar day", async () => {
     const { t } = await setup();
     const startDate = async (date: string) => {

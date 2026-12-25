@@ -1,6 +1,6 @@
 # Reviewing a change
 
-Any agent can review a Shelvr change with this file alone. Ask: "Review this branch
+Any agent can review a Shelvr change with this file and `AGENTS.md`. Ask: "Review this branch
 against REVIEW.md."
 
 **The job in five lines:**
@@ -11,7 +11,7 @@ against REVIEW.md."
 4. Prove every finding with a failing command or a `file:line` path.
 5. Report the count first, then each finding. Then stop.
 
-`CLAUDE.md` and `AGENTS.md` hold the rules this file checks. When they disagree, they win.
+`AGENTS.md` holds the rules behind this file. When they disagree, it wins.
 
 ## Who reviews
 
@@ -25,22 +25,19 @@ file in the prompt.
    `git log $base..HEAD` and the PR description. They say what the change claims to do.
 2. **Read around the diff.** The whole of each changed function, and its callers. A public
    Convex function also has callers you cannot grep: app builds already installed.
-3. **Run the cheap checks.** `pnpm --filter backend test <changed convex/ test files>`,
-   `swift test --package-path apps/ios/ShelvrKit --skip Live` for a ShelvrKit change,
-   `./gradlew :kit:test` from `apps/android` for a Kotlin kit change, and
-   `pnpm run verify:convex-api` for a Convex change. A failure is a finding.
-4. **Hunt.** Go through the house rules below. Then ask the four questions this app
-   gets wrong most often:
+3. **Run the cheap checks.** The narrowest tests that cover the changed code, and the public API
+   check for a backend change. A failure is a finding.
+4. **Hunt.** Go through the decisions and privacy rules in `AGENTS.md`. Then ask
+   the four questions this app gets wrong most often:
    - Does an installed app still work against the new backend?
    - What happens on a retry, a second run, or two writes at once?
    - Can an automatic or AI write overwrite something the person chose?
    - Does a person's content, or a deleting account's data, go where it should not?
 
-   When the change touches a flow with steps that can happen in any order (onboarding and
-   the paywall, a save being processed and edited, push devices across accounts, account
-   deletion, reminders, shared lists), model it with the `pstack:statechart` skill. Write
-   rules about what the person sees, what they chose, and what gets recorded, such as "a
-   person is never charged twice" or "a choice the person takes back is undone".
+   When the change touches a flow whose steps can happen in any order, model it with the
+   `pstack:statechart` skill. Write rules about what the person sees, what they chose, and
+   what gets recorded, such as "a person is never charged twice" or "a choice the person
+   takes back is undone".
    Confirm each broken rule against the code before reporting it.
 
 5. **Prove it.** Each finding needs a test or command you ran that fails, or a path from a
@@ -66,7 +63,7 @@ is a good result; say it plainly.
 Then each finding:
 
 ```
-[Important] apps/backend/convex/items.ts:812
+[Important] <file>:<line>
 What fails: <what a person would notice>
 How: <the input or caller, and the path to the wrong result>
 Proof: <the command and its output, or the file:line chain>
@@ -85,52 +82,20 @@ running app, a real device or production data.
 ## Sensitive changes
 
 Billing, sign-in, account deletion, release config and CI changes get named in the report's
-first line, so Ashish knows which PRs to read before he merges them. No check holds these PRs,
-and nobody posts an `/approve` comment for them.
+first line, so Ashish knows which PRs to read before he merges them.
 
-Removing or narrowing a field in `convex/schema.ts` is sensitive too, but no check can see
-it. Flag it in the report.
+Removing or narrowing a stored database field is sensitive too, but no check can see it. Flag
+it in the report.
 
 ## When a review misses something
 
-- The same finding twice means a rule should become a lint, type or test, with a row in
-  the `AGENTS.md` rules table.
+- The same finding twice means a rule should become a lint, type or test.
 - A bug that shipped past review becomes a case in `tools/review-eval`. Score any change
   to this file against those cases.
 
-## House rules
+## Evidence
 
-Backend (`apps/backend/convex`):
-
-- [ ] Public queries and mutations use `authedQuery` / `authedMutation` and read
-      `ctx.userId`, or sit in `PUBLIC_ON_PURPOSE` with a reason that matches the handler.
-      Public actions get the user through the internal function they run. No `userId`
-      argument from the client. Code acting for an account checks `liveOwner`.
-- [ ] Pro features call `requireProEntitlement`. New link or note saves go through
-      `createLinkOrNote`, or `createReadyPlaceSave` for a place save that is ready without
-      a processing run. Both call `claimSave`, which counts free saves.
-- [ ] Content sent to Gemini or Treg is checked with `aiAllowed` /
-      `internal.aiConsent.isAllowed` first. New accounts default to AI on; never call that
-      collected consent.
-- [ ] Public `args` / `returns` are unchanged, or expand-first with a `Convex-Api: changed`
-      trailer. Validators match what the function returns.
-- [ ] AI passes only add or remove `suggested` memberships. Exceptions: new matches go in
-      as `saved` in an auto-file space, and `steerItemForSpace` may update `intents`. No AI
-      pass overwrites `saved` or `dismissed`.
-- [ ] A new table field stays declared once rows have it: roll back to `v.optional`.
-- [ ] Growing tables are read through an index, not `.filter()`.
-- [ ] Logs go through `logEvent` with scalar fields: no messages, URLs, user content or
-      secrets.
-- [ ] Fetches of a URL a user or a page supplied go through `safeFetch`; fixed provider APIs use
-      plain `fetch` with a timeout.
-- [ ] Test harnesses come from `newConvexTest()`.
-
-Apps (`apps/ios`, `apps/android`):
-
-- [ ] New copy is in every catalog in `locales/`; `notificationTranslations.json` is
-      regenerated with `pnpm localization:generate`, not edited.
-
-Evidence (the check only sees that each section is filled in; you check it is true):
+CI only sees that each section of the pull request is filled in. You check that it is true:
 
 - [ ] It was taken on the current commit, or later commits cannot change what it shows.
 - [ ] It shows what it claims: a passing run, the screen described.

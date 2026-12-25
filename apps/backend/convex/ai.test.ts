@@ -15,7 +15,6 @@ import {
   storePoster,
 } from "./model/pageRead";
 import { fetchImageAspectRatio } from "./model/pageReadCore";
-import { sanitizeRecipe } from "./model/recipeMarkup";
 import articleSyndication from "./testdata/xSyndication/article.json";
 import escapedSyndication from "./testdata/xSyndication/escaped.json";
 import videoArticleSyndication from "./testdata/xSyndication/videoArticle.json";
@@ -461,6 +460,14 @@ describe("fetchXPost", () => {
     );
   });
 
+  it("never cuts an oEmbed post's title through an emoji", async () => {
+    const html = `<blockquote><p>${"x".repeat(99)}🌉 Bay</p></blockquote>`;
+    serveX({ status: 503 }, { status: 200, body: { ...oembedText, html } });
+    const { title } = await fetchXPost("https://x.com/jack/status/20");
+    expect(title?.isWellFormed()).toBe(true);
+    expect(title?.startsWith("x".repeat(99))).toBe(true);
+  });
+
   it("keeps a post oEmbed reports gone as gone", async () => {
     serveX({ status: 404 }, { status: 404 });
     await expect(
@@ -587,46 +594,12 @@ describe("processItem for X posts", () => {
     );
   });
 
-  function offerRecipe() {
-    generateObject.mockImplementation(
-      async ({ schema }: { schema: { parse: (v: unknown) => unknown } }) => ({
-        object: schema.parse({
-          title: "Pancake post",
-          description: "A post about pancakes.",
-          tags: ["food"],
-          spaceNames: [],
-          intents: [],
-          cities: [],
-          places: [],
-          recipe: {
-            name: "Pancakes",
-            servings: "4 servings",
-            ingredients: ["2 cups flour"],
-            steps: ["Whisk."],
-          },
-        }),
-      }),
-    );
-  }
-
-  it("does not lift a recipe out of a long post X served cut short", async () => {
-    offerRecipe();
-    serveX({ status: 200, body: longVideoSyndication }, { status: 500 });
-
-    const { item } = await saveLink(
-      "https://x.com/levelsio/status/2021693766793318833",
-    );
-    expect(item?.content?.endsWith("…")).toBe(true);
-    expect(item?.recipe).toBeUndefined();
-  });
-
-  it("does not lift a recipe out of an Article's cut preview", async () => {
-    offerRecipe();
+  it("keeps an Article's cut preview when its full text cannot be read", async () => {
     serveX({ status: 200, body: articleSyndication }, { status: 500 });
 
     const { item } = await saveLink(ARTICLE_URL);
+    expect(item?.status).toBe("ready");
     expect(item?.content?.endsWith("…")).toBe(true);
-    expect(item?.recipe).toBeUndefined();
   });
 
   it("saves every photo of a multi-photo post and serves them to the client", async () => {
@@ -1334,133 +1307,8 @@ describe("processItem for Instagram links", () => {
   });
 });
 
-describe("sanitizeRecipe", () => {
-  it("passes through a plausible recipe", () => {
-    expect(
-      sanitizeRecipe({
-        name: "Slow braised short ribs",
-        servings: "4 servings",
-        ingredients: ["3 lb short ribs", "2 cups beef stock"],
-        steps: ["Sear the ribs.", "Braise at 325°F for 3 hours."],
-      }),
-    ).toEqual({
-      name: "Slow braised short ribs",
-      servings: "4 servings",
-      ingredients: ["3 lb short ribs", "2 cups beef stock"],
-      steps: ["Sear the ribs.", "Braise at 325°F for 3 hours."],
-    });
-  });
-
-  it("rejects null and empty ingredient/step lists", () => {
-    expect(sanitizeRecipe(null)).toBeUndefined();
-    expect(sanitizeRecipe(undefined)).toBeUndefined();
-    expect(
-      sanitizeRecipe({ ingredients: [], steps: ["Stir."] }),
-    ).toBeUndefined();
-    expect(
-      sanitizeRecipe({ ingredients: ["Salt"], steps: [] }),
-    ).toBeUndefined();
-  });
-
-  it("trims lines and drops the empty ones", () => {
-    expect(
-      sanitizeRecipe({
-        ingredients: ["  Salt ", "", "   ", " 2 eggs"],
-        steps: [" Whisk. ", ""],
-      }),
-    ).toStrictEqual({ ingredients: ["Salt", "2 eggs"], steps: ["Whisk."] });
-  });
-
-  it("keeps a long instruction whole rather than cutting it short", () => {
-    const step = `Braise until fork-tender, ${"about three hours, ".repeat(30)}then glaze.`;
-    const recipe = sanitizeRecipe({
-      ingredients: ["3 lb short ribs"],
-      steps: [step],
-    });
-    expect(recipe?.steps).toStrictEqual([step]);
-  });
-
-  it("keeps a quantity that two components both call for", () => {
-    expect(
-      sanitizeRecipe({
-        ingredients: ["1 cup sugar", "2 eggs", "1 cup sugar"],
-        steps: ["Mix.", "Rest 30 minutes.", "Fold.", "Rest 30 minutes."],
-      }),
-    ).toStrictEqual({
-      ingredients: ["1 cup sugar", "2 eggs", "1 cup sugar"],
-      steps: ["Mix.", "Rest 30 minutes.", "Fold.", "Rest 30 minutes."],
-    });
-  });
-
-  it("refuses a recipe too long to store instead of trimming it", () => {
-    const steps = Array.from({ length: 40 }, () => "x".repeat(600));
-    expect(sanitizeRecipe({ ingredients: ["Salt"], steps })).toBeUndefined();
-    expect(
-      sanitizeRecipe({
-        ingredients: ["Salt"],
-        steps: Array.from({ length: 121 }, (_, i) => `Step ${i + 1}`),
-      }),
-    ).toBeUndefined();
-  });
-
-  it("drops blank name/servings after trimming", () => {
-    const recipe = sanitizeRecipe({
-      name: "   ",
-      servings: "  ",
-      ingredients: ["Salt"],
-      steps: ["Add salt."],
-    });
-    expect(recipe).toStrictEqual({
-      ingredients: ["Salt"],
-      steps: ["Add salt."],
-    });
-  });
-
-  it("caps name and servings length", () => {
-    const recipe = sanitizeRecipe({
-      name: "n".repeat(200),
-      servings: "s".repeat(100),
-      ingredients: ["Salt"],
-      steps: ["Add salt."],
-    });
-    expect(recipe?.name).toBe("n".repeat(120));
-    expect(recipe?.servings).toBe("s".repeat(60));
-  });
-});
-
-describe("processItem for a recipe page the fetch cap cut short", () => {
-  const RECIPE_URL = "https://recipes.test/miso-butter-roast-chicken";
-  const INGREDIENTS = [
-    "1 whole chicken, about 1.6kg",
-    "50g white miso paste",
-    "80g unsalted butter, softened",
-    "2 tbsp honey",
-    "1 lemon, halved",
-    "4 garlic cloves, crushed",
-    "1 tsp flaky sea salt",
-  ];
-  const STEPS = [
-    "Heat the oven to 200C/180C fan/gas 6.",
-    "Mash the miso, butter, honey and garlic into a paste.",
-    "Loosen the chicken skin and push half the paste underneath.",
-    "Rub the rest over the skin and season with the salt.",
-    "Stuff the lemon halves into the cavity.",
-    "Roast for 1 hr 20 mins, basting twice.",
-    "Rest for 15 mins before carving.",
-    "Carve and serve with the pan juices spooned over.",
-  ];
-
-  function microdataHtml(): string {
-    return `<!DOCTYPE html><html><head><title>Miso butter roast chicken</title></head><body>
-<div itemscope itemtype="https://schema.org/Recipe">
-<h1 itemprop="name">Miso butter roast chicken</h1>
-<span itemprop="recipeYield">Serves 4</span>
-${INGREDIENTS.map((i) => `<li itemprop="recipeIngredient">${i}</li>`).join("\n")}
-<div itemprop="recipeInstructions">
-${STEPS.map((s) => `<li>${s}</li>`).join("\n")}
-</div>
-</div></body></html>`;
-  }
+describe("processItem for a web page", () => {
+  const PAGE_URL = "https://guides.test/best-cafes";
 
   beforeEach(async () => {
     safeFetch.mockReset();
@@ -1475,30 +1323,29 @@ ${STEPS.map((s) => `<li>${s}</li>`).join("\n")}
     parseJson.mockImplementation(actual.parseJson);
     generateObject.mockResolvedValue({
       object: {
-        title: "Miso butter chicken",
-        description: "A whole roast chicken with miso butter.",
-        tags: ["recipes"],
+        title: "Best cafes",
+        description: "Thirty cafes worth the trip.",
+        tags: ["coffee"],
         spaceNames: [],
         intents: [],
       },
     });
   });
 
-  async function save(html: string, truncated?: true) {
+  async function save(html: string) {
     safeFetch.mockImplementation(async (url: string) => ({
       ok: true,
       finalUrl: url,
       status: 200,
       contentType: "text/html; charset=utf-8",
       bytes: new TextEncoder().encode(html),
-      ...(truncated ? { truncated: true as const } : {}),
     }));
     const { t, userId } = await signedInUser(newConvexTest());
     const itemId = await t.run((ctx) =>
       ctx.db.insert("items", {
         userId,
         type: "link",
-        url: RECIPE_URL,
+        url: PAGE_URL,
         status: "processing",
         processingRunId: "run-1",
         processingStartedAt: Date.now(),
@@ -1510,80 +1357,18 @@ ${STEPS.map((s) => `<li>${s}</li>`).join("\n")}
     return await t.run((ctx) => ctx.db.get(itemId));
   }
 
-  function cutAt(html: string, marker: string): string {
-    return html.slice(0, html.indexOf(marker));
-  }
-
-  it("reads the whole recipe when the page arrived whole", async () => {
-    const item = await save(microdataHtml());
-    expect(item?.recipe?.ingredients).toHaveLength(INGREDIENTS.length);
-    expect(item?.recipe?.steps).toHaveLength(STEPS.length);
-  });
-
-  it("refuses a recipe whose method the cap cut off after one step", async () => {
-    const item = await save(cutAt(microdataHtml(), STEPS[1]), true);
-    expect(item?.recipe).toBeUndefined();
-    expect(item?.status).toBe("ready");
-  });
-
-  it("refuses a recipe cut mid-instruction", async () => {
-    const item = await save(cutAt(microdataHtml(), "the salt."), true);
-    expect(item?.recipe).toBeUndefined();
-    expect(item?.status).toBe("ready");
-  });
-
-  function jsonLdHtml(where: "head" | "body"): string {
-    const script = `<script type="application/ld+json">${JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "Recipe",
-      name: "Miso butter roast chicken",
-      recipeIngredient: INGREDIENTS,
-      recipeInstructions: STEPS,
-    })}</script>`;
-    return `<!DOCTYPE html><html><head><title>Miso butter roast chicken</title>${where === "head" ? script : ""}</head><body>${where === "body" ? script : ""}<p>${"Comments. ".repeat(50)}`;
-  }
-
-  it("keeps a JSON-LD recipe from a whole head when the page was cut", async () => {
-    const item = await save(jsonLdHtml("head"), true);
-    expect(item?.recipe?.ingredients).toEqual(INGREDIENTS);
-    expect(item?.recipe?.steps).toEqual(STEPS);
-  });
-
-  it("refuses a JSON-LD recipe in the body of a cut page", async () => {
-    const item = await save(jsonLdHtml("body"), true);
-    expect(item?.recipe).toBeUndefined();
-  });
-
-  describe("when the model proposes a recipe too", () => {
-    const proposed = { ingredients: ["  2 eggs "], steps: ["Fry."] };
-
-    beforeEach(() => {
-      generateObject.mockResolvedValue({
-        object: {
-          title: "Miso butter chicken",
-          description: "A whole roast chicken with miso butter.",
-          tags: ["recipes"],
-          spaceNames: [],
-          intents: [],
-          recipe: proposed,
+  it("stores no recipe from a page whose markup has one", async () => {
+    const item = await save(
+      `<!DOCTYPE html><html><head><title>Pancakes</title><script type="application/ld+json">${JSON.stringify(
+        {
+          "@type": "Recipe",
+          recipeIngredient: ["2 cups flour"],
+          recipeInstructions: ["Whisk."],
         },
-      });
-    });
-
-    it("keeps the page's structured recipe over the proposal", async () => {
-      const item = await save(microdataHtml());
-      expect(item?.recipe?.ingredients).toEqual(INGREDIENTS);
-    });
-
-    it("stores the proposal, trimmed, when the page has no recipe", async () => {
-      const item = await save(
-        "<!DOCTYPE html><html><head><title>Notes</title></head><body><p>No recipe markup here.</p></body></html>",
-      );
-      expect(item?.recipe).toStrictEqual({
-        ingredients: ["2 eggs"],
-        steps: ["Fry."],
-      });
-    });
+      )}</script></head><body><p>Pancakes.</p></body></html>`,
+    );
+    expect(item?.status).toBe("ready");
+    expect(item).not.toHaveProperty("recipe");
   });
 
   it("gives the model a long article well past its first 6,000 characters", async () => {
@@ -1601,9 +1386,8 @@ ${STEPS.map((s) => `<li>${s}</li>`).join("\n")}
   });
 });
 
-describe("readPage recipe eligibility", () => {
+describe("readPage", () => {
   const TIKTOK_URL = "https://www.tiktok.com/@cook/video/7350000000000000000";
-  const RECIPE_PAGE = "https://recipes.test/one-pan-gnocchi";
 
   beforeEach(async () => {
     safeFetch.mockReset();
@@ -1617,7 +1401,7 @@ describe("readPage recipe eligibility", () => {
     decodeWithContentType.mockImplementation(actual.decodeWithContentType);
   });
 
-  function serveTikTok(caption: string, recipeHtml?: string) {
+  function serveTikTok(caption: string) {
     safeFetch.mockImplementation(async (url: string) => {
       if (url.startsWith("https://www.tiktok.com/oembed?")) {
         return {
@@ -1630,76 +1414,39 @@ describe("readPage recipe eligibility", () => {
           ),
         };
       }
-      if (url === RECIPE_PAGE && recipeHtml !== undefined) {
-        return {
-          ok: true,
-          finalUrl: url,
-          status: 200,
-          contentType: "text/html; charset=utf-8",
-          bytes: new TextEncoder().encode(recipeHtml),
-        };
-      }
       return { ok: false, code: "http_error", status: 599 };
     });
   }
 
-  it("asks for a recipe from a full caption with no markup", async () => {
-    serveTikTok("One-pan gnocchi: 500g gnocchi, 1 tin tomatoes. Fry, simmer.");
+  it("marks a TikTok short-form video and never opens a caption's link", async () => {
+    serveTikTok("Best gnocchi in Rome, more at https://guides.test/rome");
     const read = await readPage(TIKTOK_URL);
     expect(read).toMatchObject({
       status: "ok",
-      askForRecipe: true,
       shortForm: { site: "TikTok", video: true },
     });
+    expect(safeFetch).toHaveBeenCalledTimes(1);
   });
 
-  it("does not ask when the caption was cut short", async () => {
+  it("marks a caption X served cut short", async () => {
     serveX({ status: 200, body: longVideoSyndication }, { status: 500 });
     const read = await readPage(
       "https://x.com/levelsio/status/2021693766793318833",
     );
     expect(read.status).toBe("ok");
     expect(read.status === "ok" && read.page.truncated).toBe(true);
-    expect(read.status === "ok" && read.askForRecipe).toBe(false);
   });
 
-  it("does not ask when the caption's linked page yielded markup", async () => {
-    const recipe = {
-      "@context": "https://schema.org",
-      "@type": "Recipe",
-      name: "One-pan gnocchi",
-      recipeIngredient: ["500g gnocchi", "1 tin tomatoes"],
-      recipeInstructions: ["Fry the gnocchi.", "Add the tomatoes and simmer."],
-    };
-    serveTikTok(
-      `One-pan gnocchi, full recipe at ${RECIPE_PAGE}`,
-      `<html><head><script type="application/ld+json">${JSON.stringify(recipe)}</script></head><body></body></html>`,
-    );
-    const read = await readPage(TIKTOK_URL);
-    expect(read.status === "ok" && read.page.recipe?.ingredients).toEqual(
-      recipe.recipeIngredient,
-    );
-    expect(read.status === "ok" && read.askForRecipe).toBe(false);
-  });
-
-  it("marks an Instagram reel short-form and allows its full caption recipe path", async () => {
+  it("marks an Instagram reel short-form and reads its full caption", async () => {
     instagramAnswers(REEL_PAGE, REEL_EMBED);
     const read = await readPage("https://www.instagram.com/reel/DHVrPLrIyQ_/");
     expect(read).toMatchObject({
       status: "ok",
-      askForRecipe: true,
-      page: { caption: true },
       shortForm: { site: "Instagram", video: true },
     });
     expect(read.status === "ok" && read.page.content).toContain(
       "Meet the National Geographic 33!",
     );
-  });
-
-  it("does not ask for a recipe when only the Instagram card was read", async () => {
-    instagramAnswers(REEL_PAGE_WITH_DESCRIPTION, SHELL_PAGE);
-    const read = await readPage("https://www.instagram.com/reel/DHVrPLrIyQ_/");
-    expect(read).toMatchObject({ status: "ok", askForRecipe: false });
   });
 
   it("marks a YouTube Short short-form video", async () => {
@@ -1723,7 +1470,7 @@ describe("readPage recipe eligibility", () => {
     expect(watch.status === "ok" && watch.page.speechOnly).toBeUndefined();
   });
 
-  it("does not ask for an ordinary web page", async () => {
+  it("leaves an ordinary web page out of short-form", async () => {
     safeFetch.mockImplementation(async (url: string) => ({
       ok: true,
       finalUrl: url,
@@ -1734,7 +1481,7 @@ describe("readPage recipe eligibility", () => {
       ),
     }));
     const read = await readPage("https://example.com/post");
-    expect(read).toMatchObject({ status: "ok", askForRecipe: false });
+    expect(read).toMatchObject({ status: "ok" });
     expect(read).not.toHaveProperty("shortForm");
   });
 

@@ -30,6 +30,7 @@ import { rateLimiter } from "./model/rateLimiter";
 import { cityKey } from "./model/trip";
 import { requireProEntitlement } from "./subscriptions";
 import { ipKey, ipNetwork } from "./model/clientIp";
+import { clipText } from "./model/clipText";
 
 export const MAX_PLAN_VOTERS = 20;
 const MAX_VOTE_ROWS = MAX_PLAN_VOTERS * 2;
@@ -53,7 +54,7 @@ const voteOutcomeValidator = v.union(
 type SharePlace = Doc<"planShares">["places"][number];
 
 function clean(text: string, max: number): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, max);
+  return clipText(text.replace(/\s+/g, " ").trim(), max);
 }
 
 function newToken(): string {
@@ -421,20 +422,6 @@ async function deleteShare(ctx: MutationCtx, share: Doc<"planShares">) {
     await ctx.db.delete(notice._id);
   }
   await ctx.db.delete(share._id);
-}
-
-export async function deletePlanSharesForSpace(
-  ctx: MutationCtx,
-  spaceId: Id<"spaces">,
-): Promise<boolean> {
-  const shares = await ctx.db
-    .query("planShares")
-    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-    .take(DELETE_BATCH);
-  for (const share of shares) {
-    await deleteShare(ctx, share);
-  }
-  return shares.length !== DELETE_BATCH;
 }
 
 export async function deletePlanSharesForUser(

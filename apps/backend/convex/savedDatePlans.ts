@@ -16,6 +16,7 @@ import { calendarDay, MAX_CITY_CHARS, tidyCity } from "./model/trip";
 import { tidyPlace } from "./model/tripPlace";
 import { requireCoveredList } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
+import { clipText } from "./model/clipText";
 
 const MAX_SAVED_DATE_STOPS = 6;
 const MAX_PLANS_PER_DAY = 5;
@@ -127,8 +128,7 @@ export const saveDatePlan = authedMutation({
   returns: v.id("savedDatePlans"),
   handler: async (ctx, args) => {
     await requireAccess(ctx, args.listId);
-    const cut = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
-    const city = /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+    const city = clipText(tidyCity(args.city), MAX_CITY_CHARS);
     if (city === "") throw new Error("City required");
     const stops = await checkedStops(ctx, args.stops);
     const time = checkedTime(args.time);

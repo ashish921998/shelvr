@@ -7,7 +7,6 @@ import {
   extractMetaContent,
   extractTitle,
   stripTags,
-  recipeFromMarkup,
 } from "./pageReadCore";
 
 const SIZES = [16, 64, 256, 1024].map((kilobytes) => kilobytes * 1024);
@@ -246,53 +245,6 @@ describe("page reading on up to a megabyte of tags that never close", () => {
       }
     },
   );
-});
-
-describe("recipeFromMarkup on a page cut short (pr82)", () => {
-  const line = fc.stringMatching(/^[a-z]{1,8}( [a-z]{1,8}){0,2}$/);
-  const recipe = fc.record({
-    ingredients: fc.array(line, { minLength: 1, maxLength: 5 }),
-    steps: fc.array(line, { minLength: 1, maxLength: 5 }),
-  });
-  const script = (r: { ingredients: string[]; steps: string[] }) =>
-    `<script type="application/ld+json">${JSON.stringify({
-      "@type": "Recipe",
-      recipeIngredient: r.ingredients,
-      recipeInstructions: r.steps,
-    })}</script>`;
-  const cut = (html: string, at: number) =>
-    html.slice(0, Math.max(0, html.length - at));
-
-  it("reads a recipe from the body only when the page arrived whole", () => {
-    fc.assert(
-      fc.property(recipe, fc.nat({ max: 40 }), (r, chop) => {
-        const html = `<html><head><title>t</title></head><body>${script(r)}<p>more</p></body></html>`;
-        expect(recipeFromMarkup(html, undefined)).toMatchObject(r);
-        expect(recipeFromMarkup(cut(html, chop), true)).toBeUndefined();
-      }),
-    );
-  });
-
-  it("depends on nothing after the head once the page was cut", () => {
-    fc.assert(
-      fc.property(
-        fc.option(recipe, { nil: undefined }),
-        recipe,
-        fc.nat({ max: 200 }),
-        (inHead, inBody, chop) => {
-          const head = `<html><head>${inHead ? script(inHead) : ""}</head>`;
-          const withBody = cut(
-            `${head}<body>${script(inBody)}</body></html>`,
-            chop,
-          );
-          fc.pre(withBody.length >= head.length);
-          expect(recipeFromMarkup(withBody, true)).toEqual(
-            recipeFromMarkup(`${head}<body>`, true),
-          );
-        },
-      ),
-    );
-  });
 });
 
 describe("extractBodyText", () => {

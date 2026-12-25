@@ -1,9 +1,15 @@
 import { z } from "zod";
 import { env } from "../_generated/server";
+import { logEvent } from "./log";
+import { clipText } from "./clipText";
 
 const TREG_ORIGIN = "https://treg.to";
 
 const TREG_TIMEOUT_MS = 15_000;
+
+const MONID_RUN_URL = "https://api.monid.ai/v1/run";
+
+const MONID_TIMEOUT_MS = 10_000;
 
 const MAX_RESPONSE_CHARS = 512 * 1024;
 
@@ -16,7 +22,7 @@ export type TranscriptResult =
   | { status: "none" }
   | { status: "failed"; errorCategory: string };
 
-type TregReply =
+type ProviderReply =
   | { status: "ok"; payload: unknown }
   | { status: "none" }
   | { status: "failed"; errorCategory: string };
@@ -87,12 +93,14 @@ const SITES: Record<
   TranscriptSite,
   {
     path: string;
+    monid?: MonidEndpoint;
     params: (url: string) => URLSearchParams;
     text: (payload: unknown) => string;
   }
 > = {
   TikTok: {
     path: "scrapecreators.x.v1-tiktok-video-transcript",
+    monid: "/free/tiktok/transcript",
     params: (url) => new URLSearchParams({ url, language: "en" }),
     text: (payload) => {
       const parsed = tikTokSchema.safeParse(payload);
@@ -109,6 +117,7 @@ const SITES: Record<
   },
   YouTube: {
     path: "scrapecreators.x.v1-youtube-video-transcript",
+    monid: "/free/youtube/transcript",
     params: (url) => new URLSearchParams({ url, cache_max_age: "7d" }),
     text: (payload) => {
       const parsed = youTubeSchema.safeParse(payload);
@@ -117,20 +126,20 @@ const SITES: Record<
   },
 };
 
-export async function callTreg(
-  path: string,
-  params: URLSearchParams,
-  token: string,
+async function requestJson(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
   cancel?: AbortSignal,
-): Promise<TregReply> {
+): Promise<ProviderReply> {
   let response: Response;
   try {
-    response = await fetch(`${TREG_ORIGIN}/call/${path}?${params.toString()}`, {
-      headers: { "X-Treg-Token": token, Accept: "application/json" },
+    response = await fetch(url, {
+      ...init,
       redirect: "error",
       signal: cancel
-        ? AbortSignal.any([AbortSignal.timeout(TREG_TIMEOUT_MS), cancel])
-        : AbortSignal.timeout(TREG_TIMEOUT_MS),
+        ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel])
+        : AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const name =
@@ -148,7 +157,6 @@ export async function callTreg(
   if (!response.ok) {
     return { status: "failed", errorCategory: `http_${response.status}` };
   }
-  let body: unknown;
   try {
     const declared = Number(response.headers.get("content-length"));
     if (Number.isFinite(declared) && declared > MAX_RESPONSE_CHARS) {
@@ -158,11 +166,28 @@ export async function callTreg(
     if (raw.length > MAX_RESPONSE_CHARS) {
       return { status: "failed", errorCategory: "too_large" };
     }
-    body = JSON.parse(raw);
+    return { status: "ok", payload: JSON.parse(raw) };
   } catch {
     return { status: "failed", errorCategory: "bad_response" };
   }
-  const payload = providerPayload(body);
+}
+
+export async function callTreg(
+  path: string,
+  params: URLSearchParams,
+  token: string,
+  cancel?: AbortSignal,
+): Promise<ProviderReply> {
+  const reply = await requestJson(
+    `${TREG_ORIGIN}/call/${path}?${params.toString()}`,
+    { headers: { "X-Treg-Token": token, Accept: "application/json" } },
+    TREG_TIMEOUT_MS,
+    cancel,
+  );
+  if (reply.status !== "ok") {
+    return reply;
+  }
+  const payload = providerPayload(reply.payload);
   const error = providerError(payload);
   return error === undefined
     ? { status: "ok", payload }
@@ -180,6 +205,79 @@ export async function fetchVideoTranscript(
   if (reply.status !== "ok") {
     return reply;
   }
-  const text = decode(reply.payload).slice(0, MAX_TRANSCRIPT_CHARS);
+  const text = clipText(decode(reply.payload), MAX_TRANSCRIPT_CHARS);
   return text === "" ? { status: "none" } : { status: "ok", text };
+}
+
+type MonidEndpoint =
+  | "/free/tiktok/video"
+  | "/free/tiktok/transcript"
+  | "/free/youtube/transcript";
+
+const monidRunSchema = z.object({
+  status: z.literal("COMPLETED"),
+  output: z.object({ text: z.string().trim().min(1) }).loose(),
+});
+
+function monidKey(): string | undefined {
+  return env.MONID_ENABLED === "true" && env.MONID_API_KEY
+    ? env.MONID_API_KEY
+    : undefined;
+}
+
+export function asksMonidForSpeech(site: TranscriptSite): boolean {
+  return SITES[site].monid !== undefined && monidKey() !== undefined;
+}
+
+export async function readMonid(
+  endpoint: MonidEndpoint,
+  video: string,
+  cancel?: AbortSignal,
+) {
+  const key = monidKey();
+  if (key === undefined) {
+    return undefined;
+  }
+  const reply = await requestJson(
+    MONID_RUN_URL,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        provider: "sft",
+        endpoint,
+        input: { body: { video } },
+      }),
+    },
+    MONID_TIMEOUT_MS,
+    cancel,
+  );
+  const run =
+    reply.status === "ok" ? monidRunSchema.safeParse(reply.payload) : undefined;
+  logEvent("info", "monid_read", {
+    endpoint,
+    outcome:
+      reply.status === "failed"
+        ? reply.errorCategory
+        : run?.success
+          ? "text"
+          : "no_text",
+  });
+  return run?.data?.output;
+}
+
+export async function fetchMonidTranscript(
+  site: TranscriptSite,
+  url: string,
+  cancel?: AbortSignal,
+): Promise<string | undefined> {
+  const endpoint = SITES[site].monid;
+  if (endpoint === undefined) {
+    return undefined;
+  }
+  const output = await readMonid(endpoint, url, cancel);
+  return output && clipText(output.text, MAX_TRANSCRIPT_CHARS);
 }

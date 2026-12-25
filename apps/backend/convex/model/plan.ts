@@ -1,4 +1,5 @@
 import { type Infer, v } from "convex/values";
+import { clipText } from "./clipText";
 
 export const MAX_PLAN_ITEMS = 60;
 export const MAX_PLAN_PLACES = 5;
@@ -54,7 +55,7 @@ export function shuffled<T>(items: readonly T[]): T[] {
 
 export function clip(text: string, max: number): string {
   const trimmed = text.replace(/\s+/g, " ").trim();
-  return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1)}…`;
+  return trimmed.length <= max ? trimmed : `${clipText(trimmed, max - 1)}…`;
 }
 
 function squash(text: string): string {
@@ -301,16 +302,6 @@ export function sanitizePicks<T extends RawPlanPlace>(
   }
   const fresh = kept.filter(({ place }) => !place.been);
   return fresh.slice(0, limit);
-}
-
-export function sanitizePlan(
-  raw: RawPlanPlace[],
-  sources: PlanSource[],
-  been: ReadonlySet<string> = new Set(),
-): PlanPlace[] {
-  return sanitizePicks(raw, sources, been, MAX_PLAN_PLACES).map(
-    ({ place }) => place,
-  );
 }
 
 /** Stored map labels may include an area after the name. */

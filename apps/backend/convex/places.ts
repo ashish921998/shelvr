@@ -1,7 +1,7 @@
 import { foldedSearchName, foldTerm, searchTerms } from "./model/placeName";
 import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalAction,
   internalMutation,
@@ -9,6 +9,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { authedQuery } from "./model/auth";
+import { catalogCandidates } from "./model/catalogSearch";
 import {
   cuisineValidator,
   placeFeatureValidator,
@@ -32,17 +33,21 @@ import {
   type ImportRecord,
   mirrorOf,
   ownership,
-  isCurrent,
   placeRefs,
   type ImportId,
   planProviderRef,
   recordReview,
   type RefPlan,
   requireProviderRef,
-  resolveImport,
+  importTarget,
+  matchIds,
   setProviderRef,
 } from "./model/providerRefs";
-import { proposeGroups } from "./model/fieldProvenanceWrite";
+import { newerCoverages } from "./model/catalogImport";
+import { attachImportIds, releaseTarget } from "./model/catalogRelease";
+import { type Coverage, covers } from "./model/openDataset";
+import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
+import { releaseTime } from "./model/openRelease";
 import { distanceKm } from "./model/trip";
 
 const MAX_SOURCES = 3;
@@ -50,7 +55,6 @@ const MAX_NAMES = 100;
 const REINDEX_PAGE = 50;
 const MAX_CATALOG_IMPORT = 100;
 const MAX_CATALOG_RESULTS = 20;
-const MAX_CATALOG_CANDIDATES = 80;
 const MAX_IDENTITY_CANDIDATES = 16;
 const MAX_PEER_ROWS = 4 * MAX_IDENTITY_CANDIDATES;
 const IDENTITY_DISTANCE_KM = 0.02;
@@ -164,7 +168,9 @@ async function deduplicateCatalogResults(ctx: QueryCtx, rows: Doc<"places">[]) {
             .lte("lat", open.lat + RECIPROCAL_LATITUDE_RANGE),
         )
         .take(MAX_PEER_ROWS);
-      const peers = rows.filter((row) => row.mergedInto === undefined);
+      const peers = rows.filter(
+        (row) => row.mergedInto === undefined && row.hiddenBy === undefined,
+      );
       if (
         rows.length === MAX_PEER_ROWS ||
         peers.length > MAX_IDENTITY_CANDIDATES
@@ -195,26 +201,8 @@ export const searchCatalog = authedQuery({
     const foldedSearch = terms.slice(0, MAX_SEARCH_TERMS).join(" ");
     const phrase = terms.join(" ");
 
-    const groups = await Promise.all(
-      (["live", "catalog"] as const).flatMap((status) => [
-        ctx.db
-          .query("places")
-          .withSearchIndex("search_folded_name_by_city", (q) =>
-            q.search("searchName", foldedSearch).eq("status", status),
-          )
-          .take(MAX_CATALOG_CANDIDATES),
-        ctx.db
-          .query("places")
-          .withSearchIndex("search_name", (q) =>
-            q
-              .search("name", rawSearch)
-              .eq("status", status)
-              .eq("searchName", undefined),
-          )
-          .take(MAX_CATALOG_CANDIDATES),
-      ]),
-    );
-    const candidates = new Map(groups.flat().map((row) => [row._id, row]));
+    const found = await catalogCandidates(ctx, rawSearch, foldedSearch);
+    const candidates = new Map(found.map((row) => [row._id, row]));
     const ranked = [...candidates.values()]
       .filter((row) => row.mergedInto === undefined)
       .flatMap((row) => {
@@ -330,9 +318,11 @@ async function reconcileVerifiedPair(
   catalog: Doc<"places">,
   { overtureId, appleId }: { overtureId: string; appleId: string },
   record: ImportRecord,
+  observedAt: number,
 ): Promise<Stored> {
   if (
     curated.status === "catalog" ||
+    curated.hiddenBy !== undefined ||
     curated.overtureId ||
     catalog.status !== "catalog" ||
     catalog.source !== "overture" ||
@@ -386,6 +376,10 @@ async function reconcileVerifiedPair(
         ref,
         mode: "attach",
         matchedBy: "import",
+        release:
+          provider === "overture" && ref === overtureId
+            ? observedAt
+            : undefined,
         record,
       }),
     );
@@ -414,6 +408,7 @@ async function reconcileVerifiedPair(
     return "conflict";
   }
   for (const plan of plans) await applyRefPlan(ctx, plan);
+  await carryFieldHistory(ctx, catalog._id, curated._id);
   return "existing";
 }
 
@@ -434,10 +429,9 @@ function catalogGroups({
 
 async function insertCatalogPlace(
   ctx: MutationCtx,
-  place: CatalogImport,
-): Promise<Stored> {
-  const { overtureId, appleId, name, city, lat, lng, kind } = place;
-  const id = await ctx.db.insert("places", {
+  { name, city, lat, lng, kind }: CatalogImport,
+): Promise<Id<"places">> {
+  return await ctx.db.insert("places", {
     name,
     searchName: foldedSearchName(name),
     city,
@@ -448,104 +442,68 @@ async function insertCatalogPlace(
     status: "catalog",
     addedAt: Date.now(),
   });
-  const refs: [Provider, string | undefined][] = [
-    ["overture", overtureId],
-    ["apple", appleId],
-  ];
-  for (const [provider, ref] of refs) {
-    if (ref === undefined) continue;
-    await requireProviderRef(ctx, {
-      placeId: id,
-      provider,
-      ref,
-      mode: "attach",
-      matchedBy: "import",
-    });
-  }
-  const created = await ctx.db.get(id);
-  if (created)
-    await proposeGroups(ctx, created, {
-      source: "overture",
-      observedAt: created.addedAt,
-      authority: { state: "active" },
-      groups: catalogGroups(place),
-    });
-  return "added";
-}
-
-async function refreshCatalogPlace(
-  ctx: MutationCtx,
-  row: Doc<"places">,
-  place: CatalogImport,
-  record: ImportRecord,
-): Promise<Stored> {
-  const { overtureId, appleId } = place;
-  const plans: RefPlan[] = [];
-  for (const [provider, ref] of [
-    ["overture", overtureId],
-    ["apple", appleId],
-  ] as const)
-    if (ref !== undefined)
-      plans.push(
-        await planProviderRef(ctx, {
-          placeId: row._id,
-          provider,
-          ref,
-          mode: "attach",
-          matchedBy: "import",
-          record,
-        }),
-      );
-  const refused = plans.find((plan) => plan.kind === "conflict");
-  if (refused) {
-    await applyRefPlan(ctx, refused);
-    return "conflict";
-  }
-  for (const plan of plans) await applyRefPlan(ctx, plan);
-  const fresh = await ctx.db.get(row._id);
-  const current =
-    fresh !== null && (await isCurrent(ctx, fresh, "overture", overtureId));
-  if (fresh && current && fresh.status === "catalog") {
-    const saved = catalogGroups(fresh);
-    await proposeGroups(ctx, fresh, {
-      source: "overture",
-      observedAt: Date.now(),
-      authority: { state: "active" },
-      groups: catalogGroups(place).filter(
-        ({ values }, index) =>
-          JSON.stringify(values) !== JSON.stringify(saved[index]?.values),
-      ),
-    });
-  }
-  return "existing";
 }
 
 async function storeCatalogPlace(
   ctx: MutationCtx,
   place: CatalogImport,
-): Promise<Stored> {
+  observedAt: number,
+  newer: readonly Coverage[],
+): Promise<Stored | "stale"> {
   validateCatalogImport(place);
+  if (newer.some((coverage) => covers(coverage, place))) return "stale";
   const { overtureId, appleId } = place;
   const record = importRecord(place);
   const ids: ImportId[] = [{ provider: "overture", ref: overtureId }];
   if (appleId !== undefined) ids.push({ provider: "apple", ref: appleId });
-  const target = await resolveImport(ctx, ids, record);
+  const target = await releaseTarget(
+    ctx,
+    await matchIds(ctx, ids, record),
+    { provider: "overture", observedAt },
+    record,
+  );
+  if (target.kind === "outdated") return "stale";
   if (target.kind === "conflict") {
     for (const review of target.reviews) await recordReview(ctx, review);
     return "conflict";
   }
-  if (target.kind === "insert") return await insertCatalogPlace(ctx, place);
-  if (target.kind === "write")
-    return await refreshCatalogPlace(ctx, target.place, place, record);
-  if (target.kind !== "pair" || appleId === undefined) return "existing";
-  const [catalog, curated] = target.places;
-  return await reconcileVerifiedPair(
+  if (target.kind === "lookup") return "existing";
+  if (target.kind === "pair") {
+    if (appleId === undefined) return "existing";
+    const [catalog, curated] = target.places;
+    return await reconcileVerifiedPair(
+      ctx,
+      curated,
+      catalog,
+      { overtureId, appleId },
+      record,
+      observedAt,
+    );
+  }
+  const added = target.kind === "insert";
+  const placeId = added
+    ? await insertCatalogPlace(ctx, place)
+    : target.place._id;
+  const { refused } = await attachImportIds(
     ctx,
-    curated,
-    catalog,
-    { overtureId, appleId },
-    record,
+    placeId,
+    ids,
+    { provider: "overture", observedAt },
+    { matchedBy: "import", record },
   );
+  if (refused) {
+    if (added) throw new Error("Conflicting catalog place identifiers");
+    return "conflict";
+  }
+  const row = await ctx.db.get(placeId);
+  if (row?.status === "catalog")
+    await proposeGroups(ctx, row, {
+      source: "overture",
+      observedAt,
+      ref: overtureId,
+      groups: catalogGroups(place),
+    });
+  return added ? "added" : "existing";
 }
 
 const storeReportValidator = v.object({
@@ -555,18 +513,27 @@ const storeReportValidator = v.object({
 });
 
 export const storeCatalog = internalMutation({
-  args: { places: v.array(catalogImportValidator) },
-  returns: storeReportValidator,
-  handler: async (ctx, { places }) => {
-    if (places.length > MAX_CATALOG_IMPORT)
+  args: { release: v.string(), places: v.array(catalogImportValidator) },
+  returns: storeReportValidator.extend({ stale: v.optional(v.number()) }),
+  handler: async (ctx, { release, places }) => {
+    const withAppleId = places.filter((place) => place.appleId !== undefined);
+    if (places.length + withAppleId.length > MAX_CATALOG_IMPORT)
       throw new Error("Catalog batch is too large");
+    const observedAt = releaseTime("overture", release, Date.now());
+    const newer = await newerCoverages(ctx, {
+      provider: "overture",
+      observedAt,
+    });
     const report = { added: 0, existing: 0, conflicts: 0 };
+    let stale = 0;
     for (const place of places) {
-      const stored = await storeCatalogPlace(ctx, place);
-      report[stored === "conflict" ? "conflicts" : stored]++;
+      const stored = await storeCatalogPlace(ctx, place, observedAt, newer);
+      if (stored === "stale") stale++;
+      else report[stored === "conflict" ? "conflicts" : stored]++;
     }
     if (report.conflicts) logEvent("warn", "catalog_ref_conflicts", report);
-    return report;
+    if (stale) logEvent("warn", "catalog_release_stale", { stale });
+    return { ...report, ...(stale ? { stale } : {}) };
   },
 });
 
@@ -628,9 +595,8 @@ async function storePlace(
   url: string | undefined,
 ): Promise<Stored> {
   const record = importRecord({ ...place, city });
-  const target = await resolveImport(
-    ctx,
-    [{ provider: "apple", ref: place.appleId }],
+  const target = importTarget(
+    await matchIds(ctx, [{ provider: "apple", ref: place.appleId }], record),
     record,
   );
   if (target.kind === "conflict") {
@@ -685,7 +651,7 @@ export const curate = internalMutation({
   handler: async (ctx, { id, kind, cuisine, features }) => {
     const row = await ctx.db.get(id);
     if (!row) throw new Error("Place not found");
-    if (row.status === "catalog")
+    if (row.status === "catalog" || row.hiddenBy !== undefined)
       throw new Error("Only Discover places can be curated");
     const groups = [];
     if (kind !== undefined || cuisine !== undefined)

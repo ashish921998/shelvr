@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
 import { newConvexTest } from "./test.setup";
@@ -31,6 +31,10 @@ const step = fc.oneof(
   { weight: 1, arbitrary: fc.record({ kind: fc.constant("expire" as const) }) },
 );
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("place field expiry", () => {
   it("clears every value past its own deadline and no value written without one", async () => {
     let cleared = 0;
@@ -39,16 +43,25 @@ describe("place field expiry", () => {
         fc.array(step, { minLength: 2, maxLength: 8 }),
         async (steps) => {
           const t = newConvexTest();
-          const placeId = await t.run((ctx) =>
-            ctx.db.insert("places", {
+          const placeId = await t.run(async (ctx) => {
+            const id = await ctx.db.insert("places", {
               name: "Cafe",
               city: "Lisbon",
               lat: 1,
               lng: 2,
               status: "live",
               addedAt: 1,
-            }),
-          );
+            });
+            await ctx.db.insert("placeProviderRefs", {
+              placeId: id,
+              provider: "overture",
+              ref: "overture-a",
+              state: "active",
+              matchedBy: "import",
+              matchedAt: 1,
+            });
+            return id;
+          });
           const read = async (): Promise<Values> => {
             const place = await t.run((ctx) => ctx.db.get(placeId));
             return Object.fromEntries(
@@ -73,6 +86,7 @@ describe("place field expiry", () => {
           let locked = false;
           for (const next of [...steps, { kind: "expire" as const }]) {
             now += next.kind === "expire" ? 4 : next.wait;
+            vi.useFakeTimers({ toFake: ["Date"], now });
             if (next.kind === "write") {
               const refresh =
                 next.source !== "editor" && (await owner()) === next.source;
@@ -82,6 +96,7 @@ describe("place field expiry", () => {
                   placeId,
                   source: next.source,
                   observedAt: now,
+                  ref: "overture-a",
                   ...(next.expiresIn === undefined
                     ? {}
                     : { expiresAt: now + next.expiresIn }),

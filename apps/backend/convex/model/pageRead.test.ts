@@ -134,12 +134,10 @@ describe("YouTube description reader", () => {
       const result = await readPage(url);
       expect(result).toMatchObject({
         status: "ok",
-        askForRecipe: true,
         page: {
           title: "Soup",
           author: "Cook",
           siteName: "YouTube",
-          caption: true,
           content: "Ingredients: beans. Simmer until tender.",
           heroImageUrl: "https://i.ytimg.com/soup.jpg",
           heroAspectRatio: width / height,
@@ -151,16 +149,6 @@ describe("YouTube description reader", () => {
       expect(options).toMatchObject({ timeoutMs: 15000, maxBytes: 64 * 1024 });
       expect(options.allowContentType("application/json")).toBe(true);
       expect(options.allowContentType("text/html")).toBe(false);
-    },
-  );
-  it.each([undefined, "", "x".repeat(6001)])(
-    "does not transcribe missing or over-limit descriptions",
-    async (description) => {
-      serveVideo({ description });
-      expect(await readPage(url)).toMatchObject({
-        status: "ok",
-        askForRecipe: false,
-      });
     },
   );
   it.each([
@@ -193,7 +181,6 @@ describe("YouTube description reader", () => {
       const result = await readPage(url);
       expect(result).toMatchObject({
         status: "ok",
-        askForRecipe: true,
         page: { heroImageUrl: selected },
       });
       expect(
@@ -202,101 +189,15 @@ describe("YouTube description reader", () => {
       expect(safeFetch).toHaveBeenCalledTimes(1);
     },
   );
-  it("follows description links and lets markup win", async () => {
-    serveVideo({ description: "Recipe: https://recipes.example/soup" });
-    const primary = safeFetch.getMockImplementation()!;
-    safeFetch.mockImplementation(async (endpoint: string) =>
-      endpoint === "https://recipes.example/soup"
-        ? html(
-            endpoint,
-            `<script type="application/ld+json">${JSON.stringify({
-              "@type": "Recipe",
-              name: "Soup",
-              recipeIngredient: ["1 cup beans"],
-              recipeInstructions: ["Simmer beans."],
-            })}</script>`,
-          )
-        : primary(endpoint),
-    );
-    expect(await readPage(url)).toMatchObject({
-      status: "ok",
-      askForRecipe: false,
-      page: { recipe: { ingredients: ["1 cup beans"] } },
-    });
-    const linkedOptions = safeFetch.mock.calls.find(
-      ([endpoint]) => endpoint === "https://recipes.example/soup",
-    )?.[1];
-    expect(linkedOptions).toMatchObject({
-      timeoutMs: 15000,
-      maxBytes: 1024 * 1024,
-    });
-    expect(linkedOptions.allowContentType("text/html")).toBe(true);
-    expect(linkedOptions.allowContentType("application/json")).toBe(false);
-  });
-  it.each(["https://linktr.ee/cook", "https://recipes.example/missing"])(
-    "keeps captions when a linked recipe is skipped or fails: %s",
-    async (link) => {
-      serveVideo({ description: `Beans, simmer. ${link}` });
-      const primary = safeFetch.getMockImplementation()!;
-      safeFetch.mockImplementation(async (endpoint: string) =>
-        endpoint === link
-          ? { ok: false, code: "blocked_host" }
-          : primary(endpoint),
-      );
-      expect(await readPage(url)).toMatchObject({
-        status: "ok",
-        askForRecipe: true,
-      });
-      expect(safeFetch).toHaveBeenCalledTimes(
-        link.includes("linktr.ee") ? 1 : 2,
-      );
-    },
-  );
-  it.each([
-    [
-      "markup-less HTML",
-      html(
-        "https://recipes.example/soup",
-        "<html><body>No structured recipe here.</body></html>",
-      ),
-    ],
-    ["transient timeout", { ok: false, code: "timeout" }],
-    ["transient network failure", { ok: false, code: "network_error" }],
-  ])(
-    "retains the exact caption result after linked %s",
-    async (_, linkedResponse) => {
-      const link = "https://recipes.example/soup";
-      serveVideo({ description: `Beans. Simmer. ${link}` });
-      const primary = safeFetch.getMockImplementation()!;
-      safeFetch.mockImplementation(async (endpoint: string) =>
-        endpoint === link ? linkedResponse : primary(endpoint),
-      );
-      expect(await readPage(url)).toEqual({
-        status: "ok",
-        askForRecipe: true,
-        page: {
-          title: "Soup",
-          author: "Cook",
-          siteName: "YouTube",
-          heroImageUrl: "https://i.ytimg.com/soup.jpg",
-          heroAspectRatio: 1280 / 720,
-          content: `Beans. Simmer. ${link}`,
-          caption: true,
-        },
-      });
-      expect(safeFetch).toHaveBeenCalledTimes(2);
-      expect(safeFetch.mock.calls[1][0]).toBe(link);
-    },
-  );
   it.each([
     "https://www.youtube.com/watch?v=Ab_cd-Ef123",
     "https://www.instagram.com/p/ABC123/",
-  ])("skips social description links just like link hubs: %s", async (link) => {
+    "https://guides.example/soup",
+  ])("never opens a link in the description: %s", async (link) => {
     serveVideo({ description: `Beans. Simmer. ${link}` });
     expect(await readPage(url)).toMatchObject({
       status: "ok",
-      askForRecipe: true,
-      page: { caption: true, content: `Beans. Simmer. ${link}` },
+      page: { content: `Beans. Simmer. ${link}` },
     });
     expect(safeFetch).toHaveBeenCalledTimes(1);
   });
@@ -388,7 +289,6 @@ describe("pinterestPage", () => {
       heroAspectRatio: 564 / 846,
       content:
         "These chicken recipes are all under 30 minutes 🍗 start to finish",
-      caption: true,
       board: "Dinner Ideas",
       video: true,
       linkedUrl: SOURCE_URL,
@@ -432,33 +332,10 @@ describe("readPage for Pinterest pins", () => {
     const read = await readPage(PIN_URL);
     expect(read).toMatchObject({
       status: "ok",
-      askForRecipe: true,
-      page: { siteName: "Pinterest", caption: true, board: "Dinner Ideas" },
+      page: { siteName: "Pinterest", board: "Dinner Ideas" },
     });
     expect(read).not.toHaveProperty("shortForm");
     expect(safeFetch).not.toHaveBeenCalledWith(PIN_URL, expect.anything());
-  });
-
-  it("takes the recipe from the pin's source page markup", async () => {
-    const recipe = {
-      "@context": "https://schema.org",
-      "@type": "Recipe",
-      name: "Honey garlic chicken",
-      recipeIngredient: ["2 chicken breasts", "3 tbsp honey"],
-      recipeInstructions: ["Sear the chicken.", "Glaze with honey."],
-    };
-    serve({
-      [WIDGET_URL]: json(WIDGET_URL, { data: [videoPin] }),
-      [SOURCE_URL]: html(
-        SOURCE_URL,
-        `<html><head><script type="application/ld+json">${JSON.stringify(recipe)}</script></head><body></body></html>`,
-      ),
-    });
-    const read = await readPage(PIN_URL);
-    expect(read.status === "ok" && read.page.recipe?.ingredients).toEqual(
-      recipe.recipeIngredient,
-    );
-    expect(read.status === "ok" && read.askForRecipe).toBe(false);
   });
 
   it("follows a pin.it short link to the pin id", async () => {
@@ -478,7 +355,7 @@ describe("readPage for Pinterest pins", () => {
     );
   });
 
-  it("falls back to the pin page, not asking for a recipe, when the widget has no pin", async () => {
+  it("falls back to the pin page when the widget has no pin", async () => {
     serve({
       [WIDGET_URL]: json(WIDGET_URL, { data: [null] }),
       [PIN_URL]: html(PIN_URL, PIN_PAGE),
@@ -486,7 +363,6 @@ describe("readPage for Pinterest pins", () => {
     const read = await readPage(PIN_URL);
     expect(read).toMatchObject({
       status: "ok",
-      askForRecipe: false,
       page: { title: "Chicken | recipes" },
     });
     expect(read.status === "ok" && read.page.incomplete).toBeUndefined();
@@ -571,6 +447,21 @@ describe("readPage for Pinterest pins", () => {
   });
 });
 
+it("replaces half an emoji a website wrote into its own page", async () => {
+  const url = "https://example.com/bay";
+  serve({
+    [url]: html(
+      url,
+      `<html><head><meta property="og:title" content="Bay &#55356; view"><meta property="og:description" content="Bridge &#55356;&#57097;"></head><body><article><p>${"Fog over the bay. ".repeat(40)}&#55356;</p></article></body></html>`,
+    ),
+  });
+  const read = await readPage(url);
+  if (read.status !== "ok") throw new Error("expected a readable page");
+  expect(read.page.title).toBe("Bay \uFFFD view");
+  expect(read.page.description).toBe("Bridge 🌉");
+  expect(read.page.content?.isWellFormed()).toBe(true);
+});
+
 const INSTAGRAM_SHELL =
   '<html><head><title>Instagram</title><meta property="og:title" content="Instagram" /></head><body></body></html>';
 
@@ -578,36 +469,6 @@ const BROKEN_EMBED =
   '<div class="_aa4c"><div class="EmbedBrokenMedia"><p>This post may be broken, or the post may have been removed.</p></div></div>';
 
 describe("readPage for Instagram posts", () => {
-  it.each([
-    ["Beans. Simmer for 20 minutes.", false, true],
-    ["A lovely sunset today.", false, true],
-    ["Beans…", true, false],
-    ["x".repeat(6001), false, false],
-    ["Beans. Simmer.", true, false],
-    ["", false, false],
-  ])(
-    "uses only complete verified captions: %#",
-    async (caption, truncated, eligible) => {
-      const url = "https://www.instagram.com/p/ABC123/";
-      const embedUrl = `${url}embed/captioned/`;
-      serve({
-        [url]: html(url, INSTAGRAM_SHELL),
-        [embedUrl]: {
-          ...html(
-            embedUrl,
-            `<div class="Caption"><a class="CaptionUsername">cook</a>${caption}<div class="CaptionComments"></div></div>`,
-          ),
-          truncated,
-        },
-      });
-      const result = await readPage(url);
-      expect(result).toMatchObject({ status: "ok", askForRecipe: eligible });
-      if (result.status === "ok") {
-        expect(result.page.caption).toBe(caption === "" ? undefined : true);
-        expect(result.page.recipe).toBeUndefined();
-      }
-    },
-  );
   it("keeps the embed's caption when Instagram refuses the post page", async () => {
     const reelUrl = "https://www.instagram.com/reel/AAAAAAAAAAA/";
     serve({
@@ -623,7 +484,6 @@ describe("readPage for Instagram posts", () => {
       page: {
         title: "Garlic noodles",
         author: "@cook",
-        caption: true,
       },
     });
     expect(read.status === "ok" && read.page.incomplete).toBeUndefined();
@@ -718,141 +578,6 @@ describe("readPage for Instagram posts", () => {
       shortForm: { site: "Instagram", video: true },
     });
   });
-
-  it("still follows the caption's link to its recipe", async () => {
-    const postUrl = "https://www.instagram.com/p/ABC123/";
-    const embedUrl = "https://www.instagram.com/p/ABC123/embed/captioned/";
-    const recipeUrl = "https://example.com/honey-chicken/";
-    const recipe = {
-      "@context": "https://schema.org",
-      "@type": "Recipe",
-      name: "Honey chicken",
-      recipeIngredient: ["2 chicken breasts", "3 tbsp honey"],
-      recipeInstructions: ["Sear the chicken.", "Glaze with honey."],
-    };
-    serve({
-      [postUrl]: html(postUrl, "<html><head></head><body></body></html>"),
-      [embedUrl]: html(
-        embedUrl,
-        `<div class="Caption"><a class="CaptionUsername">cook</a>Honey chicken, recipe at ${recipeUrl}<div class="CaptionComments"></div></div>`,
-      ),
-      [recipeUrl]: html(
-        recipeUrl,
-        `<html><head><script type="application/ld+json">${JSON.stringify(recipe)}</script></head><body></body></html>`,
-      ),
-    });
-    const read = await readPage(postUrl);
-    expect(read.status === "ok" && read.page.recipe?.ingredients).toEqual(
-      recipe.recipeIngredient,
-    );
-    expect(read).toMatchObject({
-      askForRecipe: false,
-      page: { caption: true },
-    });
-  });
-  it("finds the recipe behind a later caption link when a sponsor's comes first", async () => {
-    const postUrl = "https://www.instagram.com/p/ABC124/";
-    const embedUrl = "https://www.instagram.com/p/ABC124/embed/captioned/";
-    const sponsorUrl = "https://shop.example.com/pans";
-    const recipeUrl = "https://example.com/lemon-pasta/";
-    const recipe = {
-      "@context": "https://schema.org",
-      "@type": "Recipe",
-      name: "Lemon pasta",
-      recipeIngredient: ["200 g spaghetti", "1 lemon"],
-      recipeInstructions: ["Boil the pasta.", "Toss with lemon."],
-    };
-    serve({
-      [postUrl]: html(postUrl, "<html><head></head><body></body></html>"),
-      [embedUrl]: html(
-        embedUrl,
-        `<div class="Caption"><a class="CaptionUsername">cook</a>Lemon pasta. My pan: ${sponsorUrl} Recipe: ${recipeUrl}<div class="CaptionComments"></div></div>`,
-      ),
-      [sponsorUrl]: html(
-        sponsorUrl,
-        "<html><head></head><body>Pans</body></html>",
-      ),
-      [recipeUrl]: html(
-        recipeUrl,
-        `<html><head><script type="application/ld+json">${JSON.stringify(recipe)}</script></head><body></body></html>`,
-      ),
-    });
-    const read = await readPage(postUrl);
-    expect(read.status === "ok" && read.page.recipe?.ingredients).toEqual(
-      recipe.recipeIngredient,
-    );
-  });
-
-  describe("with two caption links", () => {
-    const postUrl = "https://www.instagram.com/p/ABC125/";
-    const embedUrl = "https://www.instagram.com/p/ABC125/embed/captioned/";
-    const firstUrl = "https://example.com/lemon-pasta/";
-    const secondUrl = "https://example.org/garlic-bread/";
-
-    function recipePage(url: string, name: string) {
-      const recipe = {
-        "@context": "https://schema.org",
-        "@type": "Recipe",
-        name,
-        recipeIngredient: [`1 ${name}`],
-        recipeInstructions: [`Make the ${name}.`],
-      };
-      return html(
-        url,
-        `<html><head><script type="application/ld+json">${JSON.stringify(recipe)}</script></head><body></body></html>`,
-      );
-    }
-
-    function serveCaption(first: unknown, second: unknown) {
-      serve({
-        [postUrl]: html(postUrl, "<html><head></head><body></body></html>"),
-        [embedUrl]: html(
-          embedUrl,
-          `<div class="Caption"><a class="CaptionUsername">cook</a>Pasta: ${firstUrl} Bread: ${secondUrl}<div class="CaptionComments"></div></div>`,
-        ),
-        [firstUrl]: first,
-        [secondUrl]: second,
-      });
-    }
-
-    it("returns the first link's recipe without waiting for a slower later link", async () => {
-      serveCaption(recipePage(firstUrl, "pasta"), new Promise(() => {}));
-      const read = await Promise.race([
-        readPage(postUrl),
-        new Promise((resolve) => setTimeout(resolve, 1000, "waited")),
-      ]);
-      expect(read).toMatchObject({
-        status: "ok",
-        page: { recipe: { ingredients: ["1 pasta"] } },
-      });
-    });
-
-    it("fetches no caption link when asked for the caption only", async () => {
-      serveCaption(
-        recipePage(firstUrl, "pasta"),
-        recipePage(secondUrl, "bread"),
-      );
-      const read = await readPage(postUrl, { captionOnly: true });
-      expect(read).toMatchObject({ status: "ok" });
-      expect(read.status === "ok" && read.page.recipe).toBeUndefined();
-      const fetched = safeFetch.mock.calls.map(([endpoint]) => endpoint);
-      expect(fetched).not.toContain(firstUrl);
-      expect(fetched).not.toContain(secondUrl);
-    });
-
-    it("keeps the first link's recipe when a later link answers first", async () => {
-      serveCaption(
-        new Promise((resolve) =>
-          setTimeout(resolve, 50, recipePage(firstUrl, "pasta")),
-        ),
-        recipePage(secondUrl, "bread"),
-      );
-      const read = await readPage(postUrl);
-      expect(read.status === "ok" && read.page.recipe?.ingredients).toEqual([
-        "1 pasta",
-      ]);
-    });
-  });
 });
 
 describe("readPage for a TikTok whose oEmbed has no caption", () => {
@@ -897,7 +622,6 @@ describe("readPage for a TikTok whose oEmbed has no caption", () => {
     expect(read.status === "ok" && read.page).toMatchObject({
       title: "3 days in Mexico City",
       content: caption,
-      caption: true,
       author: "@dens",
       siteName: "TikTok",
       postUrl: url,
@@ -910,6 +634,90 @@ describe("readPage for a TikTok whose oEmbed has no caption", () => {
     const called = new URL(String(fetchMock.mock.calls[0][0]));
     expect(called.pathname).toBe("/call/scrapecreators.tiktok.video.detail");
     expect(called.searchParams.get("url")).toBe(url);
+  });
+
+  describe("with Monid switched on", () => {
+    const claimPaidRead = () => Promise.resolve(true);
+    const monidPost = {
+      status: "COMPLETED",
+      output: {
+        id: "7621235470587989270",
+        author: { handle: "dens", displayName: "Den" },
+        text: caption,
+        thumbnailUrl: "https://p16.tiktokcdn-us.com/cover.jpeg",
+      },
+    };
+    const serveMonid = (body: unknown, status: number) =>
+      fetchMock.mockImplementation(async (called: string) =>
+        called.startsWith("https://api.monid.ai/")
+          ? new Response(JSON.stringify(body), { status })
+          : new Response(JSON.stringify(tregPost)),
+      );
+    const hosts = () =>
+      fetchMock.mock.calls.map(([called]) => new URL(String(called)).hostname);
+
+    beforeEach(() => {
+      vi.stubEnv("MONID_API_KEY", "unit-test-only");
+      vi.stubEnv("MONID_ENABLED", "true");
+    });
+
+    it("reads the whole post from Monid and leaves Treg alone", async () => {
+      serveMonid(monidPost, 200);
+      const read = await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(true),
+      });
+
+      expect(read.status === "ok" && read.page).toMatchObject({
+        title: "3 days in Mexico City",
+        content: caption,
+        author: "@dens",
+        postUrl: url,
+        heroImageUrl: "https://p16.tiktokcdn-us.com/cover.jpeg",
+        heroAspectRatio: 9 / 16,
+      });
+      expect(hosts()).toEqual(["api.monid.ai"]);
+    });
+
+    it("falls back to Treg when Monid finds nothing", async () => {
+      serveMonid({ status: "COMPLETED", output: null }, 404);
+      const read = await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(true),
+      });
+
+      expect(read.status === "ok" && read.page.content).toBe(caption);
+      expect(hosts()).toEqual(["api.monid.ai", "treg.to"]);
+    });
+
+    it("sends nothing to Treg once the fallback is refused", async () => {
+      serveMonid({ status: "COMPLETED", output: null }, 404);
+      const read = await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(false),
+      });
+
+      expect(read.status === "ok" && read.page.incomplete).toBe(true);
+      expect(hosts()).toEqual(["api.monid.ai"]);
+    });
+
+    it("goes straight to Treg while the switch is off", async () => {
+      vi.stubEnv("MONID_ENABLED", "false");
+      serveMonid(monidPost, 200);
+      await readPage(url, {
+        claimPaidRead,
+        allowTregAfterMonid: () => Promise.resolve(true),
+      });
+
+      expect(hosts()).toEqual(["treg.to"]);
+    });
+
+    it("goes straight to Treg for a caller with no time for both", async () => {
+      serveMonid(monidPost, 200);
+      await readPage(url, { claimPaidRead });
+
+      expect(hosts()).toEqual(["treg.to"]);
+    });
   });
 
   it("stays free for a caller that allows no paid read", async () => {

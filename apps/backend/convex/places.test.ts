@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, components, internal } from "./_generated/api";
 import { indexPlace } from "./model/placeIndex";
+import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import { newConvexTest } from "./test.setup";
 
 const fetchGoogleMapsList = vi.hoisted(() => vi.fn());
@@ -199,7 +200,10 @@ describe("places:searchCatalog", () => {
       const { base, user } = await signedIn();
       const venue = catalogCafe("overture-a");
       const importOverture = () =>
-        base.mutation(internal.places.storeCatalog, { places: [venue] });
+        base.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
+          places: [venue],
+        });
       const curateApple = () =>
         base.mutation(internal.places.store, {
           city: venue.city,
@@ -254,6 +258,7 @@ describe("places:searchCatalog", () => {
         })),
       });
       await base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: offsets("overture").map((offset, index) => ({
           ...catalogCafe(`overture-${index}`),
           lat: venue.lat + offset,
@@ -281,7 +286,10 @@ describe("places:searchCatalog", () => {
         })),
       ],
     });
-    await base.mutation(internal.places.storeCatalog, { places: [venue] });
+    await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [venue],
+    });
     const result = await user.query(api.places.searchCatalog, {
       text: "Juniper",
     });
@@ -297,6 +305,7 @@ describe("places:searchCatalog", () => {
       places: [{ ...cafe("apple", venue.name), ...LISBON }],
     });
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         { ...venue, appleId: "different-apple" },
         { ...catalogCafe("far"), lat: LISBON.lat + 0.01 },
@@ -312,6 +321,7 @@ describe("places:searchCatalog", () => {
     const otherId = await base.run((ctx) => ctx.db.insert("users", {}));
     const other = base.withIdentity({ subject: `${otherId}|session-2` });
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [catalogCafe("overture-a")],
     });
     await base.mutation(internal.places.store, {
@@ -366,6 +376,7 @@ describe("places:searchCatalog", () => {
   it("excludes hidden rows and supports a one-character prefix", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         catalogCafe("hidden", "東京 Hidden"),
         catalogCafe("found", "東京本店"),
@@ -387,6 +398,7 @@ describe("places:searchCatalog", () => {
   it("requires every query word to match a venue name prefix", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         catalogCafe("exact", "Black Sugar"),
         catalogCafe("accented", "Bláck Sugar Coffee"),
@@ -405,6 +417,7 @@ describe("places:searchCatalog", () => {
   it("keeps the combining dot inside a lowercased Turkish venue token", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [catalogCafe("istanbul", "İstanbul Sweets")],
     });
     for (const text of ["istanbul", "istanbul sweets"]) {
@@ -419,6 +432,7 @@ describe("places:searchCatalog", () => {
   it("checks words beyond the full-text index term limit", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [
         catalogCafe("coffee", "Black Sugar Coffee"),
         catalogCafe("bakery", "Black Sugar Bakery"),
@@ -434,6 +448,7 @@ describe("places:searchCatalog", () => {
   it("caps results and puts an exact match first across the two indexed scopes", async () => {
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: Array.from({ length: 21 }, (_, index) =>
         catalogCafe(`catalog-${index}`, `Juniper ${index}`),
       ),
@@ -457,7 +472,10 @@ describe("places:storeCatalog", () => {
       const { base, user } = await signedIn();
       const venue = catalogCafe("overture-a");
       const importOverture = () =>
-        base.mutation(internal.places.storeCatalog, { places: [venue] });
+        base.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
+          places: [venue],
+        });
       const curateApple = () =>
         base.mutation(internal.places.store, {
           city: "Porto",
@@ -482,6 +500,7 @@ describe("places:storeCatalog", () => {
       expect(curated).toBeDefined();
       await expect(
         base.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
           places: [
             { ...venue, appleId: "curated" },
             catalogCafe("overture-b", "Another Café"),
@@ -555,6 +574,7 @@ describe("places:storeCatalog", () => {
     const { base, user } = await signedIn();
     const place = catalogCafe("overture-a");
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [{ ...place, appleId: "apple-a" }],
     });
     const [before] = await rows(base);
@@ -567,11 +587,17 @@ describe("places:storeCatalog", () => {
     };
     await expect(
       base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: [refreshed],
       }),
     ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await rows(base)).toEqual([
-      { ...before, ...refreshed, searchName: "cedar bakery" },
+      {
+        ...before,
+        ...refreshed,
+        searchName: "cedar bakery",
+        updatedAt: expect.any(Number),
+      },
     ]);
     await expect(
       user.query(api.places.searchCatalog, { text: "Juniper" }),
@@ -596,10 +622,16 @@ describe("places:storeCatalog", () => {
     const [curated] = await rows(base);
     const places = [{ ...catalogCafe("overture-a"), appleId: "curated" }];
     await expect(
-      base.mutation(internal.places.storeCatalog, { places }),
+      base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
+        places,
+      }),
     ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     await expect(
-      base.mutation(internal.places.storeCatalog, { places }),
+      base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
+        places,
+      }),
     ).resolves.toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await rows(base)).toEqual([
       { ...curated, overtureId: "overture-a" },
@@ -612,6 +644,7 @@ describe("places:storeCatalog", () => {
     const place = catalogCafe("overture-a");
     await expect(
       base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: [place, { ...place, appleId: "apple-a" }],
       }),
     ).resolves.toEqual({ added: 1, existing: 1, conflicts: 0 });
@@ -661,6 +694,7 @@ describe("places:storeCatalog", () => {
       const { base, user } = await signedIn();
       const place = catalogCafe("overture-a");
       await base.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: [{ ...place, appleId: "apple-a" }],
       });
       await base.mutation(internal.places.store, {
@@ -677,10 +711,14 @@ describe("places:storeCatalog", () => {
     const t = newConvexTest();
     const a = { ...catalogCafe("overture-a"), appleId: "apple-a" };
     const b = { ...catalogCafe("overture-b"), appleId: "apple-b" };
-    await t.mutation(internal.places.storeCatalog, { places: [a, b] });
+    await t.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [a, b],
+    });
     const existing = await rows(t);
     const existingRefs = await refs(t);
     const batch = {
+      release: OVERTURE_RELEASE,
       places: [catalogCafe("overture-c"), { ...a, appleId: "apple-b" }],
     };
     await expect(
@@ -711,6 +749,7 @@ describe("places:storeCatalog", () => {
     const place = catalogCafe("overture-a");
     await expect(
       t.mutation(internal.places.storeCatalog, {
+        release: OVERTURE_RELEASE,
         places: Array.from({ length: 101 }, () => place),
       }),
     ).rejects.toThrow("Catalog batch is too large");
@@ -720,7 +759,10 @@ describe("places:storeCatalog", () => {
       { ...place, name: " " },
     ]) {
       await expect(
-        t.mutation(internal.places.storeCatalog, { places: [invalid] }),
+        t.mutation(internal.places.storeCatalog, {
+          release: OVERTURE_RELEASE,
+          places: [invalid],
+        }),
       ).rejects.toThrow("Invalid catalog place");
     }
     expect(await rows(t)).toEqual([]);
@@ -986,6 +1028,7 @@ describe("places:curate", () => {
   it("refuses to edit catalog-only places", async () => {
     const base = newConvexTest();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: [catalogCafe("overture-a")],
     });
     const [row] = await rows(base);
@@ -1116,6 +1159,7 @@ describe("places:reindexPage", () => {
     vi.useFakeTimers();
     const { base, user } = await signedIn();
     await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
       places: Array.from({ length: 60 }, (_, i) => catalogCafe(`catalog-${i}`)),
     });
     await storeAll(base, [venue("Live", LISBON.lat, LISBON.lng)]);

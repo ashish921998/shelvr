@@ -22,12 +22,7 @@ import {
   authedMutation,
   authedQuery,
 } from "./model/auth";
-import {
-  hasProEntitlement,
-  hasProEntitlementAt,
-  hasProEntitlementStatus,
-  requireProEntitlement,
-} from "./subscriptions";
+import { hasProEntitlement, requireProEntitlement } from "./subscriptions";
 import {
   claimSave,
   coversListParts,
@@ -74,7 +69,6 @@ import {
   placePinsValidator,
   postMediaValidator,
   PROCESSING_STALE_MS,
-  recipeValidator,
 } from "./model/itemFields";
 import {
   imageSizeError,
@@ -100,6 +94,7 @@ import {
   syncSavePlaceOf,
   type PlaceSave,
 } from "./model/savePlaces";
+import { clipText } from "./model/clipText";
 
 export { intentKindValidator, intentValidator, PROCESSING_STALE_MS };
 
@@ -112,8 +107,6 @@ export const CITY_ITEMS_MAX = 200;
 
 export const LIST_PAGE_MAX = 100;
 const LIST_PAGE_MAX_BYTES = 4 * 1024 * 1024;
-
-export const RECENT_ITEMS_MAX = 20;
 
 const itemTypeValidator = v.union(
   v.literal("image"),
@@ -162,7 +155,6 @@ const itemFields = {
   isSticker: v.optional(v.boolean()),
   tags: v.array(v.string()),
   content: v.optional(v.string()),
-  recipe: v.optional(recipeValidator),
   siteName: v.optional(v.string()),
   author: v.optional(v.string()),
   heroImageUrl: v.optional(v.string()),
@@ -219,19 +211,14 @@ const enrichedItemWithSpacesValidator = v.object({
   ),
 });
 
-export const itemCardValidator = enrichedItemValidator
-  .omit(
-    "userId",
-    "content",
-    "articleMedia",
-    "recipe",
-    "searchText",
-    "products",
-    "productsStatus",
-  )
-  .extend({
-    hasRecipe: v.optional(v.literal(true)),
-  });
+export const itemCardValidator = enrichedItemValidator.omit(
+  "userId",
+  "content",
+  "articleMedia",
+  "searchText",
+  "products",
+  "productsStatus",
+);
 
 export type ItemCard = Infer<typeof itemCardValidator>;
 
@@ -285,13 +272,12 @@ export async function toItemCard(
     userId: _userId,
     content: _content,
     articleMedia: _articleMedia,
-    recipe,
     searchText: _searchText,
     products: _products,
     productsStatus: _productsStatus,
     ...card
   } = await enrichItem(ctx, item, removals);
-  return recipe ? { ...card, hasRecipe: true } : card;
+  return card;
 }
 
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
@@ -635,36 +621,6 @@ export const listCityItems = authedQuery({
   },
 });
 
-const SAVE_PROGRESS_GOAL = 3;
-const SAVE_PROGRESS_MAX_READ = 20;
-
-export const saveProgress = authedQuery({
-  args: {},
-  returns: v.object({ saved: v.number(), goal: v.number() }),
-  handler: async (ctx) => {
-    const { userId } = ctx;
-    const demo = await ctx.db
-      .query("onboardingDemos")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
-    let saved = 0;
-    let read = 0;
-    for await (const item of ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", userId).eq("status", "ready"),
-      )) {
-      if (item._id !== demo?.itemId && item.fixtureKey === undefined) saved++;
-      read++;
-      if (saved >= SAVE_PROGRESS_GOAL || read >= SAVE_PROGRESS_MAX_READ) break;
-    }
-    return {
-      saved: Math.min(saved, SAVE_PROGRESS_GOAL),
-      goal: SAVE_PROGRESS_GOAL,
-    };
-  },
-});
-
 export const listItemsPage = authedQuery({
   args: { paginationOpts: paginationOptsValidator },
   returns: paginationResultValidator(itemCardValidator),
@@ -687,31 +643,6 @@ export const listItemsPage = authedQuery({
       ...result,
       page: await toItemCards(ctx, result.page),
     };
-  },
-});
-
-export const listRecentItems = authedQuery({
-  args: { limit: v.number(), now: v.optional(v.number()) },
-  returns: v.array(itemCardValidator),
-  handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const entitled =
-      (await hasProEntitlementStatus(ctx, userId)) &&
-      (args.now === undefined ||
-        (await hasProEntitlementAt(ctx, userId, args.now)));
-    if (!entitled) return [];
-    const limit = Math.min(
-      Math.max(1, Math.floor(args.limit)),
-      RECENT_ITEMS_MAX,
-    );
-    const ready = await ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", userId).eq("status", "ready"),
-      )
-      .order("desc")
-      .take(limit);
-    return await toItemCards(ctx, ready);
   },
 });
 
@@ -1778,7 +1709,7 @@ async function scheduleSaveTelemetry(
     itemType: item.type,
     savedAt: item._creationTime,
     ...telemetry,
-    sessionId: telemetry?.sessionId?.slice(0, 128),
+    sessionId: telemetry?.sessionId && clipText(telemetry.sessionId, 128),
   });
 }
 
@@ -1914,8 +1845,8 @@ export const savePickedPlace = authedMutation({
     requireOperationId(args.operationId);
     const name = args.name.trim();
     const city = args.city.trim();
-    const address = args.address?.trim().slice(0, MAX_PICKED_TEXT) ?? "";
-    const category = args.category?.trim().slice(0, 60);
+    const address = clipText(args.address?.trim() ?? "", MAX_PICKED_TEXT);
+    const category = clipText(args.category?.trim() ?? "", 60);
     if (
       !name ||
       !city ||
@@ -2154,7 +2085,10 @@ export const getSharePreview = internalQuery({
       description: item.description,
       imageUrl: imageUrl ?? undefined,
       sourceUrl: item.type === "link" ? item.url : undefined,
-      noteText: item.type === "note" ? item.note?.slice(0, 500) : undefined,
+      noteText:
+        item.type === "note" && item.note !== undefined
+          ? clipText(item.note, 500)
+          : undefined,
       senderName: await senderFirstName(ctx, link.userId),
     };
   },

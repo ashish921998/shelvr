@@ -3,8 +3,8 @@
 Shelvr is a save-for-later hub. Save a reel, TikTok or link; Convex + an LLM
 classify it (title, description, tags, cities, places). Its places land under
 their city on Home, and each city page has a map of them with Plan a date and
-Plan a trip. Themed **spaces** stay in the backend for old builds and behind
-each city's plans; the app no longer shows them.
+Plan a trip. Themed **spaces** stay in the backend
+behind each city's plans; the app no longer shows them.
 
 The product is **mobile-first**: the native app is the full experience. The web
 site is marketing only.
@@ -227,4 +227,4 @@ pnpm --filter web-app add mypackage@latest
 ## Notes
 
 - Web is marketing only at `/`, with no authenticated `/app` product pages
-- See root `CLAUDE.md` for architecture guidance when working with agents
+- See root `AGENTS.md` for the lasting decisions and rules when working with agents

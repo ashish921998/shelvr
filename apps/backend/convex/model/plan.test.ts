@@ -4,10 +4,16 @@ import type { Id } from "../_generated/dataModel";
 import {
   isGrounded,
   placeKey,
-  sanitizePlan,
+  sanitizePicks,
   suggestSavedPlaces,
   type PlanSource,
 } from "./plan";
+
+const sanitizePlan = (
+  raw: Parameters<typeof sanitizePicks>[0],
+  sources: PlanSource[],
+  been: ReadonlySet<string> = new Set(),
+) => sanitizePicks(raw, sources, been, 5).map(({ place }) => place);
 
 function source(fields: Partial<PlanSource>): PlanSource {
   return { itemId: "item1" as Id<"items">, savedAt: 0, places: [], ...fields };

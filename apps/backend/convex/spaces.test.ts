@@ -13,6 +13,7 @@ import {
   SPACE_NAME_EMPTY_MESSAGE,
   SPACE_NAME_TOO_LONG_MESSAGE,
 } from "./model/spaceName";
+import { insertMembership, type MembershipStatus } from "./model/memberships";
 
 type TestCtx = TestConvexForDataModel<DataModel>;
 
@@ -27,10 +28,6 @@ afterEach(() => {
 
 async function entitledUser(): Promise<{ t: TestCtx; userId: string }> {
   return await signedInUser(newConvexTest(), { pro: true });
-}
-
-async function freeUser(): Promise<{ t: TestCtx; userId: string }> {
-  return await signedInUser(newConvexTest());
 }
 
 async function seedItem(
@@ -64,11 +61,22 @@ async function readSpace(
   return space;
 }
 
-async function steeringJobs(t: TestCtx) {
-  const jobs = await t.run((ctx) =>
-    ctx.db.system.query("_scheduled_functions").collect(),
-  );
-  return jobs.filter((job) => job.name === "ai:steerItemForSpace");
+async function fileSave(
+  t: TestCtx,
+  userId: string,
+  spaceId: Id<"spaces">,
+  itemId: Id<"items">,
+  status: MembershipStatus = "saved",
+): Promise<void> {
+  await t.run(async (ctx) => {
+    await insertMembership(ctx, {
+      userId,
+      spaceId,
+      itemId,
+      status,
+      savedAt: (await ctx.db.get(itemId))!._creationTime,
+    });
+  });
 }
 
 describe("space creation", () => {
@@ -148,7 +156,7 @@ describe("space creation", () => {
     expect(space?.description).toBe(atLimit);
   });
 
-  it("bounds the name on create and rename with a message the client can show", async () => {
+  it("bounds the name on create with a message the client can show", async () => {
     const { t } = await entitledUser();
     const atLimit = "x".repeat(MAX_SPACE_NAME_LENGTH);
     const overLimit = atLimit + "x";
@@ -175,21 +183,11 @@ describe("space creation", () => {
     expect((empty as ConvexError<string>).data).toBe(SPACE_NAME_EMPTY_MESSAGE);
 
     const id = await t.mutation(api.spaces.createSpace, { name: atLimit });
-    const renamed = await t
-      .mutation(api.spaces.updateSpace, { id, name: overLimit })
-      .then(
-        () => null,
-        (e: unknown) => e,
-      );
-    expect(renamed).toBeInstanceOf(ConvexError);
-    expect((renamed as ConvexError<string>).data).toBe(
-      SPACE_NAME_TOO_LONG_MESSAGE,
-    );
     const row = await t.run(async (ctx) => await ctx.db.get(id));
     expect(row?.name).toBe(atLimit);
   });
 
-  it("leaves a space named before the limit usable: replay finds it, edits keep it", async () => {
+  it("leaves a space named before the limit usable: replay finds it", async () => {
     const { t, userId } = await entitledUser();
     const legacyName = "y".repeat(MAX_SPACE_NAME_LENGTH + 5);
     const legacyId = await t.run(
@@ -204,69 +202,11 @@ describe("space creation", () => {
     expect(
       await t.mutation(api.spaces.createSpace, { name: ` ${legacyName} ` }),
     ).toBe(legacyId);
-
-    await t.mutation(api.spaces.updateSpace, {
-      id: legacyId,
-      name: legacyName,
-      dynamic: true,
-    });
-    const row = await t.run(async (ctx) => await ctx.db.get(legacyId));
-    expect(row).toMatchObject({ name: legacyName, dynamic: true });
-
-    const renamed = await t
-      .mutation(api.spaces.updateSpace, {
-        id: legacyId,
-        name: legacyName + "z",
-      })
-      .then(
-        () => null,
-        (e: unknown) => e,
-      );
-    expect(renamed).toBeInstanceOf(ConvexError);
   });
 });
 
 describe("filing corrections", () => {
-  it("undoes acceptance back to a suggestion without dismissing it", async () => {
-    const { t, userId } = await entitledUser();
-    const ids = await t.run(async (ctx) => {
-      const spaceId = await ctx.db.insert("spaces", {
-        userId,
-        name: "Recipes",
-      });
-      const itemId = await ctx.db.insert("items", {
-        userId,
-        type: "note",
-        status: "ready",
-        tags: [],
-        searchText: "Pasta",
-      });
-      await ctx.db.insert("spaceItems", {
-        itemId,
-        spaceId,
-        userId,
-        status: "suggested",
-      });
-      return { itemId, spaceId };
-    });
-    await t.mutation(api.spaces.acceptSuggestion, ids);
-    await t.mutation(internal.spaces.setMembershipIntentsInternal, {
-      ...ids,
-      intents: [
-        { kind: "web_search", label: "Find recipes", value: "pasta recipes" },
-      ],
-    });
-    expect(await t.mutation(api.spaces.undoAcceptSuggestion, ids)).toBe(true);
-    expect(await t.mutation(api.spaces.undoAcceptSuggestion, ids)).toBe(false);
-    const space = await t.query(api.spaces.getSpace, { id: ids.spaceId });
-    expect(space?.items).toHaveLength(0);
-    expect(space?.suggestions.map((item) => item._id)).toEqual([ids.itemId]);
-    expect(await t.mutation(api.spaces.acceptSuggestion, ids)).toBe(true);
-    const restored = await t.query(api.spaces.getSpace, { id: ids.spaceId });
-    expect(restored?.items[0].spaceIntents).toBeUndefined();
-  });
-
-  it("keeps a removal through both AI passes and lets an explicit undo restore membership", async () => {
+  it("keeps a removal and a saved membership through both AI passes", async () => {
     const { t, userId } = await entitledUser();
     const ids = await t.run(async (ctx) => {
       const spaceId = await ctx.db.insert("spaces", {
@@ -285,11 +225,14 @@ describe("filing corrections", () => {
       await ctx.db.insert("spaceItems", {
         ...{ itemId, spaceId },
         userId,
+        status: "dismissed",
       });
       return { itemId, spaceId };
     });
-    await t.mutation(api.spaces.removeItemFromSpace, ids);
-    await t.mutation(api.spaces.removeItemFromSpace, ids);
+    const statuses = async () =>
+      (await t.run((ctx) => ctx.db.query("spaceItems").collect())).map(
+        (row) => row.status,
+      );
     await t.mutation(internal.items.setSpacesForItem, {
       itemId: ids.itemId,
       spaceIds: [ids.spaceId],
@@ -298,52 +241,22 @@ describe("filing corrections", () => {
       spaceId: ids.spaceId,
       itemIds: [ids.itemId],
     });
-    const removed = await t.query(api.spaces.getSpace, { id: ids.spaceId });
-    expect(removed?.items).toHaveLength(0);
-    expect(removed?.suggestions).toHaveLength(0);
+    expect(await statuses()).toEqual(["dismissed"]);
 
-    await t.mutation(api.spaces.addItemToSpace, ids);
+    await t.run(async (ctx) => {
+      const [row] = await ctx.db.query("spaceItems").collect();
+      await ctx.db.patch(row._id, { status: "saved" });
+    });
     await t.mutation(internal.items.setSpacesForItem, {
       itemId: ids.itemId,
       spaceIds: [],
     });
-    const restored = await t.query(api.spaces.getSpace, { id: ids.spaceId });
-    expect(restored?.items.map((item) => item._id)).toEqual([ids.itemId]);
-    expect(restored?.suggestions).toHaveLength(0);
-    const rows = await t.run((ctx) => ctx.db.query("spaceItems").collect());
-    expect(rows).toHaveLength(1);
-    expect(rows[0].status).toBe("saved");
-  });
-
-  it("rejects corrections against another user's item or space", async () => {
-    const { t } = await entitledUser();
-    const ids = await t.run(async (ctx) => ({
-      itemId: await ctx.db.insert("items", {
-        userId: "user-b",
-        type: "note",
-        status: "ready",
-        tags: [],
-        searchText: "",
-      }),
-      spaceId: await ctx.db.insert("spaces", {
-        userId: "user-b",
-        name: "Private",
-      }),
-    }));
-    await expect(
-      t.mutation(api.spaces.removeItemFromSpace, ids),
-    ).rejects.toThrow("Item not found");
-    await expect(t.mutation(api.spaces.addItemToSpace, ids)).rejects.toThrow(
-      "Item not found",
-    );
-    await expect(
-      t.mutation(api.spaces.undoAcceptSuggestion, ids),
-    ).rejects.toThrow("Item not found");
+    expect(await statuses()).toEqual(["saved"]);
   });
 });
 
 describe("denormalized space summary", () => {
-  it("counts and previews follow add, accept, remove, item delete", async () => {
+  it("counts and previews follow filing, suggestion and item delete", async () => {
     const { t, userId } = await entitledUser();
     const spaceId = await t.mutation(api.spaces.createSpace, {
       name: "Recipes",
@@ -361,7 +274,7 @@ describe("denormalized space summary", () => {
     const c = await seedItem(t, userId, "c");
     const d = await seedItem(t, userId, "d");
     for (const itemId of [a, b, c, d]) {
-      await t.mutation(api.spaces.addItemToSpace, { itemId, spaceId });
+      await fileSave(t, userId, spaceId, itemId);
     }
     expect(await readSpace(t, spaceId)).toMatchObject({
       savedCount: 4,
@@ -381,32 +294,21 @@ describe("denormalized space summary", () => {
       suggestedPreviewItemIds: [s],
     });
 
-    expect(
-      await t.mutation(api.spaces.acceptSuggestion, { itemId: s, spaceId }),
-    ).toBe(true);
-    expect(await readSpace(t, spaceId)).toMatchObject({
-      savedCount: 5,
-      suggestedCount: 0,
-      previewItemIds: [s, d, c],
-      suggestedPreviewItemIds: [],
-    });
-
-    await t.mutation(api.spaces.removeItemFromSpace, { itemId: s, spaceId });
+    await t.mutation(api.items.deleteItem, { id: s });
     expect(await readSpace(t, spaceId)).toMatchObject({
       savedCount: 4,
       suggestedCount: 0,
       previewItemIds: [d, c, b],
+      suggestedPreviewItemIds: [],
     });
-    await t.mutation(api.spaces.removeItemFromSpace, { itemId: a, spaceId });
+    await t.mutation(api.items.deleteItem, { id: a });
     expect(await readSpace(t, spaceId)).toMatchObject({
       savedCount: 3,
       previewItemIds: [d, c, b],
     });
-    await t.mutation(api.spaces.removeItemFromSpace, { itemId: a, spaceId });
-    expect(await readSpace(t, spaceId)).toMatchObject({ savedCount: 3 });
 
     const other = await t.mutation(api.spaces.createSpace, { name: "Other" });
-    await t.mutation(api.spaces.addItemToSpace, { itemId: d, spaceId: other });
+    await fileSave(t, userId, other, d);
     await t.mutation(api.items.deleteItem, { id: d });
     expect(await readSpace(t, spaceId)).toMatchObject({
       savedCount: 2,
@@ -425,7 +327,7 @@ describe("denormalized space summary", () => {
     expect(joins).toHaveLength(0);
   });
 
-  it("undo and dismiss move rows between buckets; setSpacesForItem withdraws suggestions", async () => {
+  it("setSpacesForItem adds and withdraws suggestions", async () => {
     const { t, userId } = await entitledUser();
     const spaceId = await t.mutation(api.spaces.createSpace, {
       name: "Recipes",
@@ -445,80 +347,15 @@ describe("denormalized space summary", () => {
       suggestedCount: 2,
       suggestedPreviewItemIds: [y, x],
     });
-    await t.mutation(api.spaces.acceptSuggestion, { itemId: x, spaceId });
-    await t.mutation(api.spaces.undoAcceptSuggestion, { itemId: x, spaceId });
-    expect(await readSpace(t, spaceId)).toMatchObject({
-      savedCount: 0,
-      suggestedCount: 2,
-      previewItemIds: [],
-      suggestedPreviewItemIds: [x, y],
-    });
-    expect(
-      await t.mutation(api.spaces.dismissSuggestion, { itemId: x, spaceId }),
-    ).toBe(true);
-    expect(await readSpace(t, spaceId)).toMatchObject({
-      suggestedCount: 1,
-      suggestedPreviewItemIds: [y],
-    });
     await t.mutation(internal.items.setSpacesForItem, {
       itemId: y,
       spaceIds: [],
     });
     expect(await readSpace(t, spaceId)).toMatchObject({
-      suggestedCount: 0,
-      suggestedPreviewItemIds: [],
+      savedCount: 0,
+      suggestedCount: 1,
+      suggestedPreviewItemIds: [x],
     });
-    expect(await t.mutation(api.spaces.acceptAllSuggestions, { spaceId })).toBe(
-      0,
-    );
-  });
-
-  it("acceptAllSuggestions flips every row and counts them as saved", async () => {
-    const { t, userId } = await entitledUser();
-    const spaceId = await t.mutation(api.spaces.createSpace, {
-      name: "Recipes",
-    });
-    const ids: Id<"items">[] = [];
-    for (const label of ["p", "q", "r", "s"]) {
-      ids.push(await seedItem(t, userId, label));
-    }
-    await t.mutation(internal.items.suggestItemsForSpace, {
-      spaceId,
-      itemIds: ids,
-    });
-    expect(await t.mutation(api.spaces.acceptAllSuggestions, { spaceId })).toBe(
-      4,
-    );
-    const space = await readSpace(t, spaceId);
-    expect(space).toMatchObject({
-      savedCount: 4,
-      suggestedCount: 0,
-      suggestedPreviewItemIds: [],
-    });
-    expect(space.previewItemIds).toHaveLength(3);
-    expect(await steeringJobs(t)).toHaveLength(4);
-  });
-
-  it("deleting a space removes its joins and the row", async () => {
-    const { t, userId } = await entitledUser();
-    const spaceId = await t.mutation(api.spaces.createSpace, {
-      name: "Recipes",
-    });
-    const keep = await t.mutation(api.spaces.createSpace, { name: "Keep" });
-    const a = await seedItem(t, userId, "a");
-    const b = await seedItem(t, userId, "b");
-    await t.mutation(api.spaces.addItemToSpace, { itemId: a, spaceId });
-    await t.mutation(api.spaces.addItemToSpace, { itemId: b, spaceId });
-    await t.mutation(api.spaces.addItemToSpace, { itemId: a, spaceId: keep });
-    await t.mutation(api.spaces.deleteSpace, { id: spaceId });
-    expect(await t.run((ctx) => ctx.db.get(spaceId))).toBeNull();
-    const joins = await t.run((ctx) => ctx.db.query("spaceItems").collect());
-    expect(joins.map((j) => j.spaceId)).toEqual([keep]);
-    expect(await readSpace(t, keep)).toMatchObject({
-      savedCount: 1,
-      previewItemIds: [a],
-    });
-    expect(await t.run((ctx) => ctx.db.get(b))).not.toBeNull();
   });
 
   it("listSpaces reads counts and covers from the space row, not the joins", async () => {
@@ -528,8 +365,8 @@ describe("denormalized space summary", () => {
     });
     const withImage = await seedItem(t, userId, "img");
     const noImage = await seedItem(t, userId, "note", false);
-    await t.mutation(api.spaces.addItemToSpace, { itemId: withImage, spaceId });
-    await t.mutation(api.spaces.addItemToSpace, { itemId: noImage, spaceId });
+    await fileSave(t, userId, spaceId, withImage);
+    await fileSave(t, userId, spaceId, noImage);
 
     let [listed] = await t.query(api.spaces.listSpaces, {});
     expect(listed.itemCount).toBe(2);
@@ -616,7 +453,7 @@ describe("denormalized space summary", () => {
     const c = await seedItem(t, userId, "c");
     const d = await seedItem(t, userId, "d");
     for (const itemId of [a, b, c, d]) {
-      await t.mutation(api.spaces.addItemToSpace, { itemId, spaceId });
+      await fileSave(t, userId, spaceId, itemId);
     }
     await t.run(async (ctx) => {
       for (let i = 0; i < 60; i++) {
@@ -640,7 +477,7 @@ describe("denormalized space summary", () => {
       previewItemIds: [d, c, b],
     });
 
-    await t.mutation(api.spaces.removeItemFromSpace, { itemId: d, spaceId });
+    await t.mutation(api.items.deleteItem, { id: d });
     expect(await readSpace(t, spaceId)).toMatchObject({
       savedCount: 3,
       previewItemIds: [c, b, a],
@@ -665,13 +502,13 @@ describe("denormalized space summary", () => {
     const b = await seedItem(t, userId, "b");
     const c = await seedItem(t, userId, "c");
     for (const itemId of [a, b, c]) {
-      await t.mutation(api.spaces.addItemToSpace, { itemId, spaceId });
+      await fileSave(t, userId, spaceId, itemId);
     }
     expect(await readSpace(t, spaceId)).toMatchObject({
       savedCount: 4,
       previewItemIds: [c, b, a],
     });
-    await t.mutation(api.spaces.removeItemFromSpace, { itemId: c, spaceId });
+    await t.mutation(api.items.deleteItem, { id: c });
     expect(await readSpace(t, spaceId)).toMatchObject({
       savedCount: 3,
       previewItemIds: [b, a, legacy],
@@ -693,7 +530,7 @@ describe("denormalized space summary", () => {
         status: "saved",
       }),
     );
-    await t.mutation(api.spaces.addItemToSpace, { itemId: b, spaceId: legacy });
+    await fileSave(t, userId, legacy, b);
     expect(await readSpace(t, legacy)).toMatchObject({
       savedCount: 2,
       suggestedCount: 0,
@@ -710,7 +547,7 @@ describe("reads that fan out", () => {
     for (const name of names) {
       const spaceId = await t.mutation(api.spaces.createSpace, { name });
       const itemId = await seedItem(t, userId, `${name} save`);
-      await t.mutation(api.spaces.addItemToSpace, { itemId, spaceId });
+      await fileSave(t, userId, spaceId, itemId);
     }
 
     const listed = await t.query(api.spaces.listSpaces, {});
@@ -732,16 +569,9 @@ describe("reads that fan out", () => {
     const dismissed = await t.mutation(api.spaces.createSpace, {
       name: "Office",
     });
-    await t.mutation(api.spaces.addItemToSpace, { itemId, spaceId: kept });
-    await t.mutation(api.spaces.addItemToSpace, { itemId, spaceId: alsoKept });
-    await t.mutation(internal.items.setSpacesForItem, {
-      itemId,
-      spaceIds: [dismissed],
-    });
-    await t.mutation(api.spaces.dismissSuggestion, {
-      itemId,
-      spaceId: dismissed,
-    });
+    await fileSave(t, userId, kept, itemId);
+    await fileSave(t, userId, alsoKept, itemId);
+    await fileSave(t, userId, dismissed, itemId, "dismissed");
 
     const item = await t.query(api.items.getItem, { id: itemId });
     expect(item?.spaces.map((space) => space.name).sort()).toEqual([
@@ -752,133 +582,19 @@ describe("reads that fan out", () => {
   });
 });
 
-describe("steering spend controls", () => {
-  it("keeps filing past the steerItem capacity and only skips the steering", async () => {
+describe("spend controls", () => {
+  it("refuses a steering claim once the steerItem budget is spent", async () => {
     const { t, userId } = await entitledUser();
     const spaceId = await t.mutation(api.spaces.createSpace, { name: "Bulk" });
-    for (let i = 0; i < 40; i++) {
-      const itemId = await seedItem(t, userId, `i${i}`, false);
-      await t.mutation(api.spaces.addItemToSpace, { itemId, spaceId });
-    }
-    const over = await seedItem(t, userId, "over", false);
-    await t.mutation(api.spaces.addItemToSpace, { itemId: over, spaceId });
-    expect((await readSpace(t, spaceId)).savedCount).toBe(41);
-    expect(await steeringJobs(t)).toHaveLength(40);
+    const itemId = await seedItem(t, userId, "i", false);
+    await fileSave(t, userId, spaceId, itemId);
+    const claim = () =>
+      t.mutation(internal.spaces.claimSteeringInternal, { itemId, spaceId });
+    for (let i = 0; i < 40; i++) expect(await claim()).toBe(true);
+    expect(await claim()).toBe(false);
   });
 
-  it("accepts a suggestion after Add all spent the steering budget", async () => {
-    const { t, userId } = await entitledUser();
-    const bulk = await t.mutation(api.spaces.createSpace, { name: "Bulk" });
-    const other = await t.mutation(api.spaces.createSpace, { name: "Other" });
-    const ids: Id<"items">[] = [];
-    for (let i = 0; i < 41; i++) {
-      ids.push(await seedItem(t, userId, `i${i}`, false));
-    }
-    await t.mutation(internal.items.suggestItemsForSpace, {
-      spaceId: bulk,
-      itemIds: ids,
-    });
-    await t.mutation(internal.items.suggestItemsForSpace, {
-      spaceId: other,
-      itemIds: [ids[0]],
-    });
-    await t.mutation(api.spaces.acceptAllSuggestions, { spaceId: bulk });
-
-    expect(
-      await t.mutation(api.spaces.acceptSuggestion, {
-        itemId: ids[0],
-        spaceId: other,
-      }),
-    ).toBe(true);
-    expect(await readSpace(t, other)).toMatchObject({
-      savedCount: 1,
-      suggestedCount: 0,
-    });
-    expect(await steeringJobs(t)).toHaveLength(40);
-  });
-
-  it("acceptAllSuggestions keeps accepting once the steering budget is spent", async () => {
-    const { t, userId } = await entitledUser();
-    const spaceId = await t.mutation(api.spaces.createSpace, { name: "Bulk" });
-    const ids: Id<"items">[] = [];
-    for (let i = 0; i < 42; i++) {
-      ids.push(await seedItem(t, userId, `i${i}`, false));
-    }
-    await t.mutation(internal.items.suggestItemsForSpace, {
-      spaceId,
-      itemIds: ids,
-    });
-    expect(await t.mutation(api.spaces.acceptAllSuggestions, { spaceId })).toBe(
-      42,
-    );
-    expect(await readSpace(t, spaceId)).toMatchObject({
-      savedCount: 42,
-      suggestedCount: 0,
-    });
-    expect(await steeringJobs(t)).toHaveLength(40);
-  });
-
-  it("does not spend a steering token when the item is still processing", async () => {
-    const { t, userId } = await entitledUser();
-    const spaceId = await t.mutation(api.spaces.createSpace, {
-      name: "Recipes",
-    });
-    const processing = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "processing",
-        tags: [],
-        searchText: "",
-      }),
-    );
-    await t.mutation(api.spaces.addItemToSpace, {
-      itemId: processing,
-      spaceId,
-    });
-    expect(await readSpace(t, spaceId)).toMatchObject({ savedCount: 1 });
-    expect(await steeringJobs(t)).toHaveLength(0);
-  });
-
-  it("files items for a non-entitled user but never schedules steering", async () => {
-    const { t, userId } = await freeUser();
-    const spaceId = await t.run((ctx) =>
-      ctx.db.insert("spaces", {
-        userId,
-        name: "Mine",
-        savedCount: 0,
-        suggestedCount: 0,
-        previewItemIds: [],
-        suggestedPreviewItemIds: [],
-      }),
-    );
-    const a = await seedItem(t, userId, "a");
-    const s = await seedItem(t, userId, "s");
-    const s2 = await seedItem(t, userId, "s2");
-    await t.mutation(internal.items.suggestItemsForSpace, {
-      spaceId,
-      itemIds: [s, s2],
-    });
-
-    await t.mutation(api.spaces.addItemToSpace, { itemId: a, spaceId });
-    expect(
-      await t.mutation(api.spaces.acceptSuggestion, { itemId: s, spaceId }),
-    ).toBe(true);
-    expect(await t.mutation(api.spaces.acceptAllSuggestions, { spaceId })).toBe(
-      1,
-    );
-    expect(await readSpace(t, spaceId)).toMatchObject({
-      savedCount: 3,
-      suggestedCount: 0,
-    });
-    expect(await steeringJobs(t)).toHaveLength(0);
-
-    await expect(
-      t.mutation(api.spaces.createSpace, { name: "New" }),
-    ).rejects.toThrow("Pro required");
-  });
-
-  it("rate-limits the recommendation pass on createSpace and on enabling dynamic", async () => {
+  it("rate-limits the recommendation pass on createSpace", async () => {
     const { t, userId } = await entitledUser();
     for (let i = 0; i < 10; i++) {
       await t.mutation(api.spaces.createSpace, { name: `Space ${i}` });
@@ -897,85 +613,11 @@ describe("steering spend controls", () => {
         .collect(),
     );
     expect(spaces).toHaveLength(10);
-    await expect(
-      t.mutation(api.spaces.updateSpace, { id: spaces[0]._id, dynamic: true }),
-    ).rejects.toThrow();
-    expect((await readSpace(t, spaces[0]._id)).dynamic).toBe(false);
-    await t.mutation(api.spaces.updateSpace, {
-      id: spaces[0]._id,
-      name: "Renamed",
-    });
-    expect((await readSpace(t, spaces[0]._id)).name).toBe("Renamed");
     const jobs = await t.run((ctx) =>
       ctx.db.system.query("_scheduled_functions").collect(),
     );
     expect(
       jobs.filter((j) => j.name === "aiRecommendForSpace:recommendForSpace"),
     ).toHaveLength(10);
-  });
-});
-
-describe("getSpaceCards", () => {
-  it("returns saved members as card rows, without suggestions or heavy fields", async () => {
-    const { t, userId } = await entitledUser();
-    const ids = await t.run(async (ctx) => {
-      const spaceId = await ctx.db.insert("spaces", {
-        userId,
-        name: "Austin",
-      });
-      const saved = await ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "ready",
-        title: "Tacos",
-        url: "https://example.com/tacos",
-        content: "A long article body. ".repeat(500),
-        recipe: { ingredients: ["tortilla"], steps: ["fold"] },
-        tags: [],
-        searchText: "Tacos",
-      });
-      const suggested = await ctx.db.insert("items", {
-        userId,
-        type: "note",
-        status: "ready",
-        title: "Brisket",
-        tags: [],
-        searchText: "Brisket",
-      });
-      await ctx.db.insert("spaceItems", {
-        itemId: saved,
-        spaceId,
-        userId,
-        status: "saved",
-      });
-      await ctx.db.insert("spaceItems", {
-        itemId: suggested,
-        spaceId,
-        userId,
-        status: "suggested",
-      });
-      return { spaceId, saved };
-    });
-
-    const space = await t.query(api.spaces.getSpaceCards, { id: ids.spaceId });
-    expect(space?.name).toBe("Austin");
-    expect(space?.items.map((item) => item._id)).toEqual([ids.saved]);
-    const [card] = space?.items ?? [];
-    expect(card).toMatchObject({ title: "Tacos", hasRecipe: true });
-    expect(card).not.toHaveProperty("content");
-    expect(card).not.toHaveProperty("recipe");
-    expect(card).not.toHaveProperty("userId");
-  });
-
-  it("returns null for another account's space", async () => {
-    const backend = newConvexTest();
-    const owner = await signedInUser(backend, { pro: true });
-    const other = await signedInUser(backend, { pro: true });
-    const spaceId = await backend.run(async (ctx) =>
-      ctx.db.insert("spaces", { userId: owner.userId, name: "Austin" }),
-    );
-    expect(
-      await other.t.query(api.spaces.getSpaceCards, { id: spaceId }),
-    ).toBeNull();
   });
 });

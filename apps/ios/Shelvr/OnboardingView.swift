@@ -2,7 +2,6 @@ import ConvexMobile
 import MapKit
 import ShelvrKit
 import SwiftUI
-import UserNotifications
 
 struct OnboardingGate: View {
   @Binding var pendingLink: AppLink?
@@ -48,16 +47,24 @@ private struct OnboardingAccount: View {
   let account: String
   @Binding var pendingLink: AppLink?
   @AppStorage private var complete: Bool
+  @AppStorage private var syncing: Bool
+  @State private var postponed = false
   @State private var finale: OnboardingAnswers?
 
   init(account: String, pendingLink: Binding<AppLink?>) {
     self.account = account
     _pendingLink = pendingLink
+    _syncing = AppStorage(wrappedValue: false, WelcomeHandoff.purchaseKey(account))
     _complete = AppStorage(wrappedValue: false, "swift.onboarded." + account)
   }
 
   var body: some View {
-    if complete {
+    if syncing && !postponed {
+      WelcomePurchaseSync(account: account, complete: {
+        syncing = false
+        UserDefaults.standard.removeObject(forKey: WelcomeHandoff.productKey(account))
+      }, postpone: { postponed = true })
+    } else if complete {
       SignedInView(pendingLink: $pendingLink).modifier(OnboardingReplay(account: account))
         .onAppear { UserDefaults.standard.set(true, forKey: WelcomeHandoff.finishedKey) }
         .accessibilityHidden(finale != nil)
@@ -79,7 +86,6 @@ private struct OnboardingAccount: View {
 }
 
 struct OnboardingForm: View {
-  @Environment(PushDevice.self) private var pushDevice
   let account: String?
   let onSignIn: ((WelcomeHandoff.Purpose) -> Void)?
   let onFinished: (OnboardingAnswers) -> Void
@@ -119,10 +125,10 @@ struct OnboardingForm: View {
 
   private var mapsDue: Bool {
     let steps = OnboardingProgress.Step.allCases
-    return (steps.firstIndex(of: progress.step) ?? 0) >= (steps.firstIndex(of: .cityEcho) ?? 0)
+    return (steps.firstIndex(of: progress.step) ?? 0) >= (steps.firstIndex(of: .ahaShare) ?? 0)
   }
 
-  private var spotsMapHeight: CGFloat { min(max((viewport - 150).rounded(), 360), 600) }
+  private var spotsMapHeight: CGFloat { min(max((viewport - (progress.skippedShare ? 244 : 172)).rounded(), 290), 560) }
 
   private var reel: SampleReel? {
     SampleReel.all.first { $0.id == StarterCity.previewed(progress.city) }
@@ -140,12 +146,12 @@ struct OnboardingForm: View {
         } else {
           ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-              if let payoff = progress.payoffKey { payoffLine(payoff).id(payoff) }
               content
               if let errorKey { Text(copy(errorKey)).foregroundStyle(palette.danger) }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(ShelvrStyle.Space.focus)
               .onChange(of: progress.step) { autoAdvance?.cancel() }
           }
+          .id(progress.step)
           .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
             if progress.step != .ahaShare { viewport = height }
           }
@@ -154,12 +160,11 @@ struct OnboardingForm: View {
       .background(palette.background.ignoresSafeArea())
       .foregroundStyle(palette.foreground)
       .safeAreaInset(edge: .bottom) {
-        if progress.step != .ahaShare {
+        if [.opener, .style, .focus, .duration, .ahaSpots, .summary].contains(progress.step) {
           VStack(spacing: 0) {
             Button { proceed(skip: false) } label: {
               Text(copy(progress.step == .opener ? "opener.getStarted" :
-                progress.step == .notifications ? "onboardingNotify.allow" :
-                progress.step == .summary ? "firstPlan.keep" : "common.continue"))
+                progress.step == .ahaSpots ? (progress.plansTrip ? "homePlaces.planTrip" : "homePlaces.planDate") : "common.continue"))
             }
             .buttonStyle(ShelvrPrimaryStyle(compact: progress.step == .opener))
             .disabled(busy || progress.needsAnswer)
@@ -189,7 +194,7 @@ struct OnboardingForm: View {
             ProgressView(value: Double(steps.firstIndex(of: progress.step) ?? 0), total: Double(steps.count - 1))
               .tint(palette.primaryText).frame(width: 128)
           }
-          if progress.step != .goal && progress.step != .summary {
+          if ![.goal, .summary, .ahaSpots, .city].contains(progress.step) {
             ToolbarItem(placement: .topBarTrailing) {
               Button(copy("onboardingQ.skip")) { proceed(skip: true) }
             }
@@ -209,9 +214,6 @@ struct OnboardingForm: View {
         if account != nil, progress.awaitingAccountAccess == true {
           busy = true
           await checkAccess(skipped: false)
-        } else if progress.step == .notifications,
-          await UNUserNotificationCenter.current().notificationSettings().authorizationStatus != .notDetermined {
-          progress.step = .summary; persist()
         }
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -219,7 +221,7 @@ struct OnboardingForm: View {
         guard let reel, width > 64, mapsDue else { return }
         async let photos = SampleMapPictures.photos(reel.coordinates)
         _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - 48, height: spotsMapHeight),
-          top: OnboardingSampleMap.top(badge: true), dark: scheme == .dark)
+          top: OnboardingSampleMap.top(badge: false), dark: scheme == .dark)
         _ = await photos
       }
       .sheet(isPresented: $practiceShare) {
@@ -229,13 +231,24 @@ struct OnboardingForm: View {
         }.paletteSheet()
       }
       .sheet(isPresented: $paywall, onDismiss: {
-        if purchased || free || unavailable { finish(offerInvite: !inviteOffer.offered) } else { inviteDue = true }
+        if account == nil {
+          guard backend.status == .signedOut else { return }
+          progress.welcomeOffer = purchased ? .purchased : unavailable ? .unavailable : .dismissed
+          requestSignIn()
+        } else if purchased || free || unavailable { finish(offerInvite: !inviteOffer.offered) } else { inviteDue = true }
       }) {
-        BillingSheet(destination: .paywall, placement: "onboarding", goalVariables: goalVariables,
+        BillingSheet(destination: .paywall, beforeSignIn: account == nil,
+          welcomeProduct: { progress.welcomeProduct = $0 }, placement: "onboarding", goalVariables: goalVariables,
           availabilityChanged: { available in
             unavailable = !available
             if !available { paywall = false }
-          }, confirmed: { purchased = true })
+          }, confirmed: {
+            purchased = true
+            if account == nil {
+              progress.welcomeOffer = .purchased
+              persist()
+            }
+          })
       }
       .inviteOffer(invite, audience: InviteAudience(plan: answers.plan), isDue: inviteDue && !paywall, offer: $inviteOffer)
       .task(id: account) {
@@ -250,34 +263,39 @@ struct OnboardingForm: View {
   @ViewBuilder private var content: some View {
     switch progress.step {
     case .opener: EmptyView()
-    case .savedCount, .been, .carousel: EmptyView()
+    case .savedCount, .been, .carousel, .chart, .cityEcho, .firstSave, .notifications: EmptyView()
     case .style:
       title("firstPlan.style")
       photoOptions([(.coffee, "trip.slotCoffee"), (.dinner, "datePlan.slotDinner"),
         (.drinks, "trip.slotDrinks"), (.walk, "trip.slotWalk"),
-        (.dessert, "trip.slotDessert")], selected: $progress.style)
+        (.dessert, "trip.slotDessert")], selected: $progress.activities)
     case .spend:
       title("firstPlan.spend")
       options([(.simple, "🌱", "firstPlan.simple"), (.extra, "✨", "firstPlan.extra")], selected: $progress.spend)
     case .party:
-      title("firstPlan.party")
+      title("hybrid.party")
       options([(.solo, "🎒", "firstPlan.solo"), (.couple, "❤️", "firstPlan.couple"),
         (.friends, "🤝", "firstPlan.friends"), (.family, "🏡", "firstPlan.family")], selected: $progress.party)
     case .focus:
-      title("firstPlan.focus")
+      title("hybrid.focus")
       photoOptions([(.sights, "tripPlanner.interestSights"), (.food, "tripPlanner.interestFood"),
-        (.outdoors, "tripPlanner.interestOutdoors")], selected: $progress.focus)
+        (.outdoors, "tripPlanner.interestOutdoors")], selected: $progress.interests)
     case .duration:
-      title("trip.howManyDays")
-      ForEach(1...3, id: \.self) { count in
-        ShelvrChoice(title: copy("trip.dayCount", count: count), selected: progress.duration == count) {
-          progress.duration = count
-          persist()
-          advanceSoon()
+      title("hybrid.duration")
+      Text(copy("hybrid.estimate")).foregroundStyle(palette.muted)
+      Picker(copy("trip.howManyDays"), selection: Binding(get: { progress.selectedDays }, set: { days in
+        progress.duration = days
+        persist()
+      })) {
+        ForEach(1...TripSetup.maxDays, id: \.self) { count in
+          Text(copy("trip.dayCount", count: count)).tag(count)
         }
       }
+      .pickerStyle(.wheel)
+      .frame(maxWidth: .infinity)
+      .padding(.top, ShelvrStyle.Space.focus)
     case .goal:
-      title("onboardingQ.forkTitle")
+      title("onboardingQ.goalTitle")
       ForEach(["date", "travel"], id: \.self) { goal in
         let key = "onboardingQ.goal" + goal.capitalized
         ShelvrChoice(title: copy(key), detail: copy(key + "Body"), emoji: goal == "travel" ? "✈️" : "🍷",
@@ -286,11 +304,9 @@ struct OnboardingForm: View {
           advanceSoon()
         }
       }
-      Label(copy("onboardingQ.forkNote"), systemImage: "arrow.triangle.branch")
-        .font(.subheadline).foregroundStyle(palette.muted).padding(.top, 4)
     case .city:
-      title(progress.plansTrip ? "onboardingQ.cityTitleTrip" : "onboardingQ.cityTitleOut")
-      Text(copy("onboardingQ.cityBody")).foregroundStyle(palette.muted)
+      title(progress.plansTrip ? "hybrid.destination" : "hybrid.city")
+      Text(copy(progress.plansTrip ? "hybrid.dream" : "hybrid.dateCity")).foregroundStyle(palette.muted)
       HStack {
           Image(systemName: "magnifyingglass").accessibilityHidden(true)
           TextField(copy("goal.citySearch"), text: $cityQuery).autocorrectionDisabled()
@@ -305,66 +321,25 @@ struct OnboardingForm: View {
           }
         }
       }
-      Button(copy(progress.plansTrip ? "interests.cityNotSure" : "goal.citySomewhere")) {
-        proceed(skip: true)
-      }.buttonStyle(.bordered)
-    case .chart:
-      title("onboardingChart.title")
-      let trip = !progress.goals.contains("date") && progress.goals.contains("travel")
-      OnboardingRisingChart(
-        lost: copy("onboardingChart.lost"),
-        goal: copy(progress.goals.contains("date") ? "onboardingChart.goalDate" : trip ? "onboardingChart.goalTrip" : "onboardingChart.goalWeekend"),
-        now: copy("onboardingChart.now"),
-        when: copy(trip ? "onboardingChart.whenTrip" : "onboardingChart.whenWeekend")
-      )
-      Text(copy("onboardingChart.body")).font(.body).foregroundStyle(palette.muted).padding(.top, 12)
-    case .cityEcho:
-      if let reel {
-        PlanPostcard(plan: answers.plan)
-          .padding(ShelvrStyle.Space.related)
-          .background(palette.surface, in: .rect(cornerRadius: ShelvrStyle.Radius.story))
-          .overlay { RoundedRectangle(cornerRadius: ShelvrStyle.Radius.story).strokeBorder(palette.border) }
-          .padding(.bottom, ShelvrStyle.Space.row)
-        Text(copy(progress.city == nil ? "onboardingStatement.cityStart" : "onboardingStatement.cityPicked",
-          ["city": copy(reel.cityKey)])).firstRunTitle()
-      }
+      if cities.isEmpty { Text(copy("hybrid.noCity")).foregroundStyle(palette.muted) }
     case .ahaShare:
-      title("aha.shareTitle")
+      title("hybrid.practice")
       if let reel {
         OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator,
           result: copy("aha.reelTeaser", ["city": copy(reel.cityKey)])) {
           practiceShare = true
         }
       }
-    case .firstSave:
-      Image(systemName: "bookmark.fill").font(.largeTitle).foregroundStyle(palette.primaryText)
-        .frame(width: 80, height: 80).background(ShelvrStyle.accent.opacity(0.16), in: Circle())
-        .frame(maxWidth: .infinity).padding(.top, 72).accessibilityHidden(true)
-      Text(copy("onboardingStatement.firstSave")).firstRunTitle()
-        .multilineTextAlignment(.center).frame(maxWidth: .infinity)
     case .ahaSpots:
       if let reel {
-        Text(copy("aha.cityPlaces", ["city": copy(reel.cityKey)])).firstRunTitle()
-        sampleMap(reel, badge: copy("aha.addedTo", ["city": copy(reel.cityKey)]), drop: true, height: spotsMapHeight)
+        Text(copy(progress.skippedShare ? "starterReels.mapTitle" : "hybrid.reveal", ["city": copy(reel.cityKey)])).firstRunTitle()
+        sampleMap(reel, drop: !progress.skippedShare, height: spotsMapHeight)
+        if progress.skippedShare { Text(copy("starterReels.mapBody")).foregroundStyle(palette.muted) }
         Text(copy("aha.fromReel", ["handle": reel.creator])).font(.footnote)
-      }
-    case .notifications:
-      title("onboardingNotify.title")
-      Text(copy(progress.plansTrip ? "onboardingNotify.sub" : "onboardingNotify.subDate")).foregroundStyle(palette.muted)
-      if let reel {
-        if progress.plansTrip {
-          notificationPreview(copy("reminder.tripEveTitle", ["city": copy(reel.cityKey)]),
-            message: copy("reminder.tripEveBody", count: reel.places.count))
-        }
-        if let first = reel.places.first {
-          notificationPreview(copy("reminder.visitTitle"), message: copy("reminder.visitBody", ["title": first.name]))
-        }
       }
     case .summary:
       FirstPlanCard(plan: answers.plan)
-      if account == nil {
-        Text(copy("onboardingSummary.signIn")).font(.footnote).foregroundStyle(palette.muted)
-      }
+      Text(copy("hybrid.habit")).font(.footnote).foregroundStyle(palette.muted)
     }
   }
 
@@ -372,12 +347,20 @@ struct OnboardingForm: View {
     OnboardingAnswers(plan: FirstPlan(progress), saved: !progress.skippedShare && reel != nil)
   }
 
-  private func photoOptions<T: Hashable & RawRepresentable>(_ values: [(T, String)], selected: Binding<T?>) -> some View where T.RawValue == String {
+  @ViewBuilder private func photoOptions<T: Hashable & RawRepresentable>(_ values: [(T, String)],
+    selected: Binding<[T]>) -> some View where T.RawValue == String {
+    Text(copy("hybrid.pickAll")).foregroundStyle(palette.muted)
     ForEach(values, id: \.0) { value, key in
-      ShelvrChoice(title: copy(key), picture: "plan-" + value.rawValue, selected: value == selected.wrappedValue) {
-        selected.wrappedValue = value
+      ShelvrChoice(title: copy(key), picture: "plan-" + value.rawValue, multiple: true,
+        selected: selected.wrappedValue.contains(value)) {
+        var choices = selected.wrappedValue
+        if let index = choices.firstIndex(of: value) {
+          choices.remove(at: index)
+        } else {
+          choices.append(value)
+        }
+        selected.wrappedValue = choices
         persist()
-        advanceSoon()
       }
     }
   }
@@ -399,30 +382,6 @@ struct OnboardingForm: View {
       try? await Task.sleep(for: .milliseconds(250))
       if !Task.isCancelled, progress.step == step { proceed(skip: false) }
     }
-  }
-
-  private func payoffLine(_ key: String) -> some View {
-    let emoji = progress.plansTrip ? "✈️" : "🍷"
-    let text = copy(key)
-    return HStack(alignment: .firstTextBaseline, spacing: 8) {
-      Text(emoji).accessibilityHidden(true)
-      Text(text).font(.subheadline.weight(.semibold))
-    }
-    .padding(.horizontal, 14).padding(.vertical, 9)
-    .background(Color("AccentColor").opacity(0.16), in: Capsule())
-    .transition(.move(edge: .top).combined(with: .opacity))
-  }
-
-  private func notificationPreview(_ title: String, message: String) -> some View {
-    HStack(alignment: .top, spacing: 12) {
-      FirstRunPicture(name: "first-run-icon", ext: "png").frame(width: 38, height: 38).clipShape(.rect(cornerRadius: 9))
-      VStack(alignment: .leading, spacing: 4) {
-        Text(title).font(.headline.bold())
-        Text(message).font(.subheadline)
-      }
-    }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
-      .background(palette.surface, in: .rect(cornerRadius: 20))
-      .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(palette.border) }
   }
 
   private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false, height: CGFloat = 240) -> some View {
@@ -453,48 +412,42 @@ struct OnboardingForm: View {
   private func proceed(skip: Bool) {
     guard !busy else { return }
     errorKey = nil
-    if progress.step == .notifications {
-      busy = true
-      Task {
-        let granted = skip ? false : (try? await pushDevice.requestAuthorization()) == true
-        Analytics.capture("onboarding_notifications", ["action": skip ? "skip" : "allow", "granted": granted,
-          "flow_version": OnboardingProgress.flowVersion])
-        if granted { pushDevice.retryEnrollment() }
-        recordCompletion(skipped: skip); progress.advance(); persist(); busy = false
-      }
-    } else if progress.step == .summary {
+    autoAdvance?.cancel()
+    if progress.step == .summary {
       busy = true
       Task { await checkAccess(skipped: skip) }
-    } else if progress.step == .ahaSpots {
-      busy = true
-      Task {
-        let settings = await UNUserNotificationCenter.current().notificationSettings()
-        recordCompletion(skipped: skip)
-        if settings.authorizationStatus == .notDetermined { progress.advance() } else { progress.step = .summary }
-        persist(); busy = false
-      }
     } else {
-      recordCompletion(skipped: skip); progress.advance(skipping: skip); persist()
+      recordCompletion(skipped: skip)
+      progress.advance(skipping: skip)
+      persist()
     }
   }
 
   private func goBack() {
-    guard progress.step == .summary else { progress.back(); persist(); return }
-    busy = true
-    Task {
-      let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-      progress.back(notificationsAnswered: status != .notDetermined)
-      persist(); busy = false
-    }
+    autoAdvance?.cancel()
+    progress.back()
+    errorKey = nil
+    persist()
+  }
+
+  private func requestSignIn() {
+    progress.awaitingAccountAccess = true
+    persist()
+    onSignIn?(.afterQuestions)
   }
 
   private func checkAccess(skipped: Bool) async {
     defer { busy = false }
     guard let account else {
+      guard backend.status == .signedOut else { return }
       recordCompletion(skipped: skipped)
-      progress.awaitingAccountAccess = true
-      persist()
-      onSignIn?(.afterQuestions)
+      if progress.welcomeOffer != nil {
+        requestSignIn()
+      } else {
+        purchased = false
+        unavailable = false
+        paywall = true
+      }
       return
     }
     guard backend.userID == account, !Task.isCancelled else { return }
@@ -508,6 +461,14 @@ struct OnboardingForm: View {
       for try await open in backend.query("freeSaves:freePlanOpen", as: Bool.self) {
         try Task.checkCancellation()
         guard backend.userID == account else { return }
+        if let offer = progress.welcomeOffer {
+          if open || offer == .unavailable { finish(offerInvite: true); return }
+          progress.welcomeOffer = nil
+          progress.awaitingAccountAccess = nil
+          persist()
+          inviteDue = true
+          return
+        }
         progress.awaitingAccountAccess = nil
         persist()
         recordCompletion(skipped: skipped); free = open; purchased = false; unavailable = false; paywall = true; return

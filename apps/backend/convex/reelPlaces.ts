@@ -39,7 +39,6 @@ export const find = internalAction({
     let budget: ReturnType<typeof setTimeout> | undefined;
     const read = await Promise.race([
       readPage(url, {
-        captionOnly: true,
         claimPaidRead: async () =>
           (await rateLimiter.limit(ctx, "reelPlacesCaption")).ok,
       }),

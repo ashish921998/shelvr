@@ -51,6 +51,8 @@ type Env = {
   readonly FREE_SAVES_ENABLED: string | undefined;
   readonly GOOGLE_GENERATIVE_AI_API_KEY: string;
   readonly INVITES_ENABLED: string | undefined;
+  readonly MONID_API_KEY: string | undefined;
+  readonly MONID_ENABLED: string | undefined;
   readonly OBSERVABILITY_ENV: string | undefined;
   readonly PLAN_VOTE_PUSH_ENABLED: string | undefined;
   readonly POSTHOG_HOST: string | undefined;

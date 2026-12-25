@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { moveTripEves } from "./model/tripEve";
-import { newConvexTest, signedInUser } from "./test.setup";
+import {
+  newConvexTest,
+  rotateTokenDuringApnsRefusal,
+  signedInUser,
+} from "./test.setup";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -406,6 +410,32 @@ describe("delivering the trip eve push", () => {
     ]);
   });
 
+  it("keeps a phone whose native token changed while the push was refused", async () => {
+    const { t, reminder } = await queued();
+    const enabled = await rotateTokenDuringApnsRefusal(t);
+    await send(t, reminder._id);
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      "https://api.push.apple.com/3/device/old-native-token",
+    ]);
+    expect(await enabled()).toBe(true);
+  });
+
+  it("keeps that phone when the trip date also moved during the refusal", async () => {
+    const { t, tripId, reminder } = await queued();
+    const enabled = await rotateTokenDuringApnsRefusal(t);
+    const refuse = fetch;
+    const moveThenRefuse = vi.fn<typeof fetch>(async (...request) => {
+      await t.run((ctx) => ctx.db.patch(tripId, { startDate: "2026-10-30" }));
+      return refuse(...request);
+    });
+    vi.stubGlobal("fetch", moveThenRefuse);
+    await send(t, reminder._id);
+    expect(moveThenRefuse.mock.calls.map(([url]) => url)).toEqual([
+      "https://api.push.apple.com/3/device/old-native-token",
+    ]);
+    expect(await enabled()).toBe(true);
+  });
+
   it("names the device's registration in the trip eve push", async () => {
     const { t, reminder, tripId } = await queued({
       stops: [
@@ -726,10 +756,11 @@ describe("sharing the budget with save reminders", () => {
 
 describe("account deletion", () => {
   it("drains the push rows with the account", async () => {
-    const { prepare, rows, user } = await setup();
+    const { t, prepare, rows, user } = await setup();
     await prepare();
     expect(await rows()).toHaveLength(1);
     await user.mutation(api.users.deleteCurrentUserAccount, {});
+    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
     expect(await rows()).toEqual([]);
   });
 });

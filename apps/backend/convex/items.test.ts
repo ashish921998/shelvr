@@ -12,7 +12,6 @@ import {
   LIST_PAGE_MAX,
   ORPHAN_SWEEP_WINDOW_MS,
   PROCESSING_STALE_MS,
-  RECENT_ITEMS_MAX,
   STALE_IMPORT_CUTOFF_MS,
 } from "./items";
 import {
@@ -202,36 +201,6 @@ describe("listItemsPage", () => {
     expect(full?.products).toHaveLength(1);
   });
 
-  it("flags a card whose save has a recipe, without shipping the recipe", async () => {
-    const { t, userId } = await as();
-    const [plainId] = await seedFeed(t, userId, 1);
-    const recipeId = await t.run(async (ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "ready",
-        title: "Mushroom rice reel",
-        url: "https://www.instagram.com/reel/abc/",
-        recipe: {
-          name: "Mushroom rice",
-          ingredients: ["rice"],
-          steps: ["cook"],
-        },
-        tags: [],
-        searchText: "mushroom rice",
-      }),
-    );
-
-    const { page } = await t.query(api.items.listItemsPage, {
-      paginationOpts: { numItems: 10, cursor: null },
-    });
-    const recipeRow = page.find((row) => row._id === recipeId);
-    const plainRow = page.find((row) => row._id === plainId);
-    expect(recipeRow?.hasRecipe).toBe(true);
-    expect(recipeRow).not.toHaveProperty("recipe");
-    expect(plainRow).not.toHaveProperty("hasRecipe");
-  });
-
   it("only returns the caller's items", async () => {
     const backend = newConvexTest();
     const { t: ta, userId: aId } = await signedInUser(backend);
@@ -261,154 +230,12 @@ describe("listItemsPage", () => {
   });
 });
 
-describe("listRecentItems", () => {
-  it("returns no saves for users without active Pro", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await seedFeed(t, userId, 2);
-
-    await expect(
-      t.query(api.items.listRecentItems, { limit: 5, now: Date.now() }),
-    ).resolves.toEqual([]);
-    await expect(
-      t.query(api.items.listRecentItems, { limit: 5 }),
-    ).resolves.toEqual([]);
-  });
-
-  it("returns no saves for an expired Pro subscription", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await t.run(async (ctx) => {
-      await ctx.db.insert("subscriptions", {
-        userId,
-        status: "pro",
-        expiresAt: Date.now() - 1000,
-        updatedAt: Date.now(),
-      });
-    });
-    await seedFeed(t, userId, 2);
-
-    await expect(
-      t.query(api.items.listRecentItems, { limit: 5, now: Date.now() }),
-    ).resolves.toEqual([]);
-  });
-
-  it("still serves a build that omits its clock while its status is active", async () => {
-    const { t, userId } = await as();
-    const ids = await seedFeed(t, userId, 2);
-
-    const recent = await t.query(api.items.listRecentItems, { limit: 5 });
-    expect(recent.map((item) => item._id)).toEqual([ids[1], ids[0]]);
-  });
-
-  it("does not extend access through the expiry webhook window", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await t.run(async (ctx) => {
-      await ctx.db.insert("subscriptions", {
-        userId,
-        status: "pro",
-        expiresAt: Date.now() - 1000,
-        updatedAt: Date.now(),
-      });
-    });
-    await seedFeed(t, userId, 1);
-
-    await expect(
-      t.query(api.items.listRecentItems, { limit: 5 }),
-    ).resolves.toEqual([]);
-    await expect(
-      t.query(api.items.listRecentItems, { limit: 5, now: Date.now() }),
-    ).resolves.toEqual([]);
-  });
-
-  it("returns no saves for a lapsed status when the client omits its clock", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await t.run(async (ctx) => {
-      await ctx.db.insert("subscriptions", {
-        userId,
-        status: "lapsed",
-        expiresAt: Date.now() - 1000,
-        updatedAt: Date.now(),
-      });
-    });
-    await seedFeed(t, userId, 2);
-
-    await expect(
-      t.query(api.items.listRecentItems, { limit: 5 }),
-    ).resolves.toEqual([]);
-  });
-
-  it("returns the newest ready items up to the limit, skipping unready ones", async () => {
-    const { t, userId } = await as();
-    const older = await seedFeed(t, userId, 3);
-    const pending = await seedFeed(t, userId, 1, {
-      status: "processing",
-    });
-    const failed = await seedFeed(t, userId, 1, { status: "failed" });
-
-    const recent = await t.query(api.items.listRecentItems, {
-      limit: 2,
-      now: Date.now(),
-    });
-    expect(recent.map((item) => item._id)).toEqual([older[2], older[1]]);
-    expect(recent.map((item) => item._id)).not.toContain(pending[0]);
-    expect(recent.map((item) => item._id)).not.toContain(failed[0]);
-    expect(recent[0]).not.toHaveProperty("content");
-  });
-
-  it("finds older ready items behind a burst of newer processing ones", async () => {
-    const { t, userId } = await as();
-    const ready = await seedFeed(t, userId, 3);
-    await seedFeed(t, userId, 30, { status: "processing" });
-
-    const recent = await t.query(api.items.listRecentItems, {
-      limit: 5,
-      now: Date.now(),
-    });
-    expect(recent.map((item) => item._id)).toEqual([
-      ready[2],
-      ready[1],
-      ready[0],
-    ]);
-  });
-
-  it("finds a ready item behind any number of newer failed ones", async () => {
-    const { t, userId } = await as();
-    const ready = await seedFeed(t, userId, 1);
-    await seedFeed(t, userId, 200, { status: "failed" });
-
-    const recent = await t.query(api.items.listRecentItems, {
-      limit: 5,
-      now: Date.now(),
-    });
-    expect(recent.map((item) => item._id)).toEqual([ready[0]]);
-  });
-
-  it("caps the limit and scopes to the caller", async () => {
-    const { t, userId } = await as();
-    await seedFeed(t, userId, RECENT_ITEMS_MAX + 5);
-    await seedFeed(t, "someone-else", 2);
-
-    const capped = await t.query(api.items.listRecentItems, {
-      limit: 1000,
-      now: Date.now(),
-    });
-    expect(capped).toHaveLength(RECENT_ITEMS_MAX);
-    expect(capped.every((item) => item.title?.startsWith("Save "))).toBe(true);
-
-    expect(
-      await t.query(api.items.listRecentItems, {
-        limit: 0,
-        now: Date.now(),
-      }),
-    ).toHaveLength(1);
-  });
-});
-
 it("returns a stable refusal for a deleted Siri folder and allows the same operation to retry", async () => {
   const { t } = await as();
   const spaceId = await t.mutation(api.spaces.createSpace, {
     name: "Siri capture fixture",
   });
-  await t.mutation(api.spaces.deleteSpace, { id: spaceId });
+  await t.run((ctx) => ctx.db.delete(spaceId));
   const note = {
     text: "Long note fixture",
     operationId: "siri:deleted-folder-retry",
@@ -2726,58 +2553,6 @@ describe("stale processing runs", () => {
         classification: { title: "x", description: "y", tags: [] },
       }),
     ).resolves.toBe("missing");
-  });
-
-  it("finalizeItem persists a recipe extracted from a recipe page", async () => {
-    const { t, userId } = await as();
-    const itemId = await processingLink(t, userId, FRESH_AGE);
-    const runId = (await t.run((ctx) => ctx.db.get(itemId)))!.processingRunId;
-    const recipe = {
-      name: "Pancakes",
-      servings: "4 servings",
-      ingredients: ["2 cups flour", "2 eggs"],
-      steps: ["Whisk.", "Fry."],
-    };
-    await t.mutation(internal.items.finalizeItem, {
-      itemId,
-      runId,
-      reading: { recipe },
-      classification: {
-        title: "Pancakes",
-        description: "Fluffy breakfast pancakes",
-        tags: ["breakfast"],
-      },
-    });
-    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({ recipe });
-  });
-
-  it("keeps the recipe off the feed card", async () => {
-    const { t, userId } = await as();
-    const itemId = await processingLink(t, userId, FRESH_AGE);
-    const runId = (await t.run((ctx) => ctx.db.get(itemId)))!.processingRunId;
-    await t.mutation(internal.items.finalizeItem, {
-      itemId,
-      runId,
-      reading: {
-        recipe: {
-          name: "Pancakes",
-          servings: "4 servings",
-          ingredients: ["2 cups flour", "2 eggs"],
-          steps: ["Whisk.", "Fry."],
-        },
-      },
-      classification: {
-        title: "Pancakes",
-        description: "Fluffy breakfast pancakes",
-        tags: ["breakfast"],
-      },
-    });
-
-    const feed = await t.query(api.items.listItemsPage, {
-      paginationOpts: { numItems: 10, cursor: null },
-    });
-    expect(feed.page.map((item) => item._id)).toContain(itemId);
-    expect(feed.page[0]).not.toHaveProperty("recipe");
   });
 
   it("reprocessItem accepts a stale processing item and refuses a fresh one", async () => {

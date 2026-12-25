@@ -32,19 +32,57 @@ import Testing
 }
 
 @Test func everyNewTripLinkOpensTheStepsExceptAListWithoutACity() throws {
-  func setup(_ path: String) throws -> (city: String, listID: String?, start: PlanDay?)? {
-    PlanRoutes.tripSetup(try #require(AppLink(path)))
+  func destination(_ path: String) throws -> PlanRoutes.Destination? {
+    PlanRoutes.destination(try #require(AppLink(path)))
   }
-  let blank = try #require(try setup("/new-trip"))
-  #expect(blank.city.isEmpty && blank.listID == nil)
-  let city = try #require(try setup("/new-trip?city=%20Lisbon%20"))
-  #expect(city.city == "Lisbon" && city.listID == nil)
-  let generate = try #require(try setup("/new-trip?mode=generate&city=Porto"))
-  #expect(generate.city == "Porto")
-  let list = try #require(try setup("/new-trip?city=Lisbon&listId=a"))
-  #expect(list.city == "Lisbon" && list.listID == "a")
-  #expect(try setup("/new-trip?listId=a") == nil)
-  #expect(try setup("/date-plan?city=Lisbon") == nil)
+  #expect(try destination("/new-trip") == .trip(city: "", listID: nil, start: nil))
+  #expect(try destination("/new-trip?city=%20Lisbon%20") == .trip(city: "Lisbon", listID: nil, start: nil))
+  #expect(try destination("/new-trip?mode=generate&city=Porto") == .trip(city: "Porto", listID: nil, start: nil))
+  #expect(try destination("/new-trip?city=Lisbon&listId=a") == .trip(city: "Lisbon", listID: "a", start: nil))
+  #expect(try destination("/new-trip?listId=a") == .listCities(id: "a", start: .trip(nil)))
+  #expect(try destination("/new-trip/extra?city=Porto") == nil)
+}
+
+@Test(arguments: ["", "%20", "%09%20%0A"])
+func aSharedTripWithABlankCityKeepsTheListAndDayThroughSelection(blank: String) throws {
+  let day = try #require(PlanDay("2026-12-18"))
+  let link = try #require(AppLink("/new-trip?listId=a&city=\(blank)&date=2026-12-18"))
+  guard case let .listCities(id, start) = PlanRoutes.destination(link) else {
+    Issue.record("Expected a shared city picker")
+    return
+  }
+  let chosen = AppLink.plan(start, city: "São Paulo", listID: id)
+  #expect(PlanRoutes.destination(chosen) == .trip(city: "São Paulo", listID: "a", start: day))
+  #expect(PlanRoutes.allowedWithoutPersonalAccess(chosen))
+  #expect(PlanRoutes.proPlacement(chosen) == nil)
+}
+
+@Test func personalCityPickersKeepTheirPlannerAndDay() throws {
+  let day = try #require(PlanDay("2026-12-18"))
+  let date = try #require(AppLink("/date-plan?date=2026-12-18"))
+  #expect(PlanRoutes.destination(date) == .dateCities(day))
+  #expect(PlanRoutes.destination(.goOut(date: day)) == .goOutCities(day))
+  #expect(PlanRoutes.destination(.datePlan(city: "Kyoto", date: day)) == .date(city: "Kyoto", listID: nil, day: day))
+  #expect(PlanRoutes.destination(.goOut(city: "Kyoto", date: day)) == .goOut(city: "Kyoto", listID: nil, day: day))
+}
+
+@Test(arguments: ["date-plan", "go-out"])
+func sharedCitySelectionPreservesTheRequestedPlanner(route: String) throws {
+  let day = try #require(PlanDay("2026-12-18"))
+  for date in [nil, day] {
+    let query = date.map { "&date=" + $0.key } ?? ""
+    let link = try #require(AppLink("/\(route)?listId=a" + query))
+    guard case let .listCities(id, start) = PlanRoutes.destination(link) else {
+      Issue.record("Expected a shared city picker")
+      return
+    }
+    let chosen = AppLink.plan(start, city: "São Paulo", listID: id)
+    let direct = try #require(AppLink("/\(route)?listId=a&city=S%C3%A3o%20Paulo" + query))
+    #expect(chosen.path == [route])
+    #expect(PlanRoutes.destination(chosen) == PlanRoutes.destination(direct))
+    #expect(PlanRoutes.allowedWithoutPersonalAccess(chosen))
+    #expect(PlanRoutes.proPlacement(chosen) == nil)
+  }
 }
 
 @Test func aLinkSavedFromADatePlanRevealsAboveThatPlan() throws {

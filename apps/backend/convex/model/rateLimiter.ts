@@ -35,7 +35,6 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   },
   makePlan: { kind: "token bucket", rate: 20, period: HOUR, capacity: 8 },
   datePlanSave: { kind: "token bucket", rate: 60, period: HOUR, capacity: 20 },
-  makeTrip: { kind: "token bucket", rate: 10, period: HOUR, capacity: 5 },
   createTripPlan: {
     kind: "token bucket",
     rate: 10,
@@ -79,7 +78,7 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     kind: "token bucket",
     rate: 20,
     period: DAY,
-    capacity: 10,
+    capacity: 50,
   },
   tikTokCaption: {
     kind: "token bucket",

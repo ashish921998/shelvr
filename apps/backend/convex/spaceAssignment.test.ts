@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import { newConvexTest, signedInUser } from "./test.setup";
 import { describe, expect, it, vi } from "vitest";
+import { getMembership } from "./model/memberships";
 import { api, internal } from "./_generated/api";
 import type { TestConvexForDataModel } from "convex-test";
 import type { DataModel, Id } from "./_generated/dataModel";
@@ -146,8 +147,19 @@ describe("auto-file spaces", () => {
     const statuses = await joinStatuses(t, itemId);
     expect(statuses.get(autoSpace)).toBe("saved");
     expect(statuses.get(plainSpace)).toBe("suggested");
-    const space = await t.query(api.spaces.getSpace, { id: autoSpace });
+    const space = await t.run((ctx) => ctx.db.get(autoSpace));
     expect(space?.autoFile).toBe(true);
+  });
+
+  it("leaves auto-file off for a new space that is not dynamic", async () => {
+    const t = await entitledUser();
+    const id = await t.mutation(api.spaces.createSpace, {
+      name: "Recipes",
+      autoFile: true,
+    });
+    const space = await t.run((ctx) => ctx.db.get(id));
+    expect(space).toMatchObject({ autoFile: false });
+    expect(space?.autoFileSince).toBeUndefined();
   });
 
   it("does nothing while dynamic is off, even with auto-file set", async () => {
@@ -183,9 +195,9 @@ describe("auto-file spaces", () => {
       itemId,
       spaceIds: [space],
     });
-    await t.mutation(api.spaces.removeItemFromSpace, {
-      itemId,
-      spaceId: space,
+    await t.run(async (ctx) => {
+      const row = await getMembership(ctx, itemId, space);
+      await ctx.db.patch(row!._id, { status: "dismissed" });
     });
 
     await t.mutation(internal.items.setSpacesForItem, {
@@ -207,7 +219,9 @@ describe("auto-file spaces", () => {
       url: "https://example.com/old-recipe",
     });
     vi.setSystemTime(2_000_000);
-    await t.mutation(api.spaces.updateSpace, { id: space, autoFile: true });
+    await t.run((ctx) =>
+      ctx.db.patch(space, { autoFile: true, autoFileSince: Date.now() }),
+    );
     vi.setSystemTime(3_000_000);
     const newerItem = await t.mutation(api.items.createLinkItem, {
       url: "https://example.com/new-recipe",
@@ -223,49 +237,5 @@ describe("auto-file spaces", () => {
     expect((await joinStatuses(t, olderItem)).get(space)).toBe("suggested");
     expect((await joinStatuses(t, newerItem)).get(space)).toBe("saved");
     vi.useRealTimers();
-  });
-
-  it("clears auto-file when dynamic goes off, so an older build cannot revive it", async () => {
-    const t = await entitledUser();
-    const space = await t.mutation(api.spaces.createSpace, {
-      name: "Recipes",
-      dynamic: true,
-      autoFile: true,
-    });
-
-    await t.mutation(api.spaces.updateSpace, { id: space, dynamic: false });
-    await t.mutation(api.spaces.updateSpace, { id: space, dynamic: true });
-
-    const doc = await t.run(async (ctx) => await ctx.db.get(space));
-    expect(doc?.dynamic).toBe(true);
-    expect(doc?.autoFile).toBe(false);
-    expect(doc?.autoFileSince).toBeUndefined();
-  });
-
-  it("lets a lapsed user turn auto-file off but not on", async () => {
-    const { t, userId } = await signedInUser(newConvexTest(), { pro: true });
-    const space = await t.mutation(api.spaces.createSpace, {
-      name: "Recipes",
-      dynamic: true,
-      autoFile: true,
-    });
-    await t.run(async (ctx) => {
-      const subscription = await ctx.db
-        .query("subscriptions")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .unique();
-      if (subscription === null) throw new Error("Subscription not found");
-      await ctx.db.patch(subscription._id, {
-        status: "lapsed",
-        expiresAt: Date.now() - 1,
-      });
-    });
-
-    await t.mutation(api.spaces.updateSpace, { id: space, autoFile: false });
-    await expect(
-      t.mutation(api.spaces.updateSpace, { id: space, autoFile: true }),
-    ).rejects.toThrow("Pro required");
-    const doc = await t.run(async (ctx) => await ctx.db.get(space));
-    expect(doc?.autoFile).toBe(false);
   });
 });

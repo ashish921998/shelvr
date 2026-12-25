@@ -18,6 +18,7 @@ import {
   type PageData,
 } from "../pageReadCore";
 import { instagramMedia } from "../externalUrl";
+import { clipText } from "../clipText";
 
 type InstagramEmbedFields = {
   caption?: string;
@@ -234,7 +235,8 @@ export async function fetchInstagram(
   const cardTitle = card?.title;
   const handle =
     embedded.username ?? cardTitle?.match(/\(@([A-Za-z0-9._]+)\)/)?.[1];
-  const caption = embedded.caption?.slice(0, MAX_STORED_CONTENT_CHARS);
+  const caption =
+    embedded.caption && clipText(embedded.caption, MAX_STORED_CONTENT_CHARS);
   return {
     ...postField(postUrl),
     title:

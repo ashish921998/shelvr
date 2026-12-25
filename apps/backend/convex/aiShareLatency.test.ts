@@ -14,6 +14,7 @@ const streamObject = vi.hoisted(() => vi.fn());
 const generateObject = vi.hoisted(() => vi.fn());
 const readPage = vi.hoisted(() => vi.fn());
 const safeFetch = vi.hoisted(() => vi.fn());
+const afterMonidStep = vi.hoisted(() => vi.fn());
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
   generateObject,
@@ -23,6 +24,19 @@ vi.mock("./model/pageRead", async (original) => ({
   ...(await original<typeof import("./model/pageRead")>()),
   readPage,
 }));
+vi.mock("./model/videoTranscript", async (original) => {
+  const real = await original<typeof import("./model/videoTranscript")>();
+  return {
+    ...real,
+    fetchMonidTranscript: async (
+      ...args: Parameters<typeof real.fetchMonidTranscript>
+    ) => {
+      const text = await real.fetchMonidTranscript(...args);
+      await afterMonidStep();
+      return text;
+    },
+  };
+});
 vi.mock("./model/safeFetch", async (original) => ({
   ...(await original<typeof import("./model/safeFetch")>()),
   safeFetch,
@@ -164,7 +178,6 @@ function serve(s: Scenario) {
       await wait(s.readMs + (measureHero ? s.heroSizeMs : 0));
       return {
         status: "ok",
-        askForRecipe: false,
         shortForm: { site: s.site, video: true },
         page: {
           title: s.caption ?? "TikTok",
@@ -175,7 +188,6 @@ function serve(s: Scenario) {
             ? {}
             : { heroSizeGuessed: true }),
           video: true,
-          caption: true,
           ...(s.caption ? { content: s.caption } : { incomplete: true }),
         },
       };
@@ -196,8 +208,6 @@ function serve(s: Scenario) {
           cities: s.captionPlaces.length ? ["Lisbon"] : [],
           places: s.captionPlaces,
           placesVideo: s.placesVideo,
-          cookingVideo: false,
-          recipe: null,
         }),
   );
   safeFetch.mockImplementation(async () => {
@@ -296,6 +306,7 @@ beforeEach(() => {
   streamObject.mockReset();
   readPage.mockReset();
   safeFetch.mockReset();
+  afterMonidStep.mockReset();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -362,6 +373,7 @@ async function drive<T>(work: Promise<T>): Promise<T> {
   return await tracked;
 }
 
+const TRANSCRIPT_BURST = 50;
 const REEL = SCENARIOS[0]!;
 const SPOKEN_TIKTOK = SCENARIOS[1]!;
 
@@ -492,13 +504,7 @@ it("spends no transcript read on a model call that fails before the claim", asyn
   const { t, item } = await failedRun(SPOKEN_TIKTOK, 0);
   expect(item?.status).toBe("failed");
   expect(globalThis.fetch).not.toHaveBeenCalled();
-  const full = await t.run((ctx) =>
-    rateLimiter.check(ctx, "videoTranscript", {
-      key: item!.userId,
-      count: 10,
-    }),
-  );
-  expect(full.ok).toBe(true);
+  await expectTranscriptQuotaFull(t, item!._id);
 });
 
 it("fails a save and lets it be retried while its cover is still downloading", async () => {
@@ -551,7 +557,7 @@ it("settles a rate-limited caption-less video without reading its transcript", a
     const item = await ctx.db.get(itemId);
     await rateLimiter.limit(ctx, "videoTranscript", {
       key: item!.userId,
-      count: 10,
+      count: TRANSCRIPT_BURST,
     });
   });
   await drive(
@@ -801,7 +807,7 @@ async function useUpTranscriptReads(
     const item = await ctx.db.get(itemId);
     await rateLimiter.limit(ctx, "videoTranscript", {
       key: item!.userId,
-      count: 10,
+      count: TRANSCRIPT_BURST,
     });
   });
 }
@@ -929,52 +935,121 @@ async function expectTranscriptQuotaFull(
   });
 }
 
-it("gives back the transcript quota when the model fails while it is being claimed", async () => {
-  const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
-  let failModel = () => {};
-  const model = new Promise<never>((_resolve, reject) => {
-    failModel = () => reject(new Error("model down"));
-  });
-  model.catch(() => {});
-  streamObject.mockImplementation(() => ({
-    partialObjectStream: (async function* () {
-      await model.catch(() => {});
-    })(),
-    object: model,
-  }));
-  const limit = rateLimiter.limit.bind(rateLimiter);
-  let claimed = false;
-  const spy = vi
-    .spyOn(rateLimiter, "limit")
-    .mockImplementation(async (...args) => {
-      const result = await limit(...args);
-      if (args[1] === "videoTranscriptGlobal" && !claimed) {
-        claimed = true;
-        failModel();
-        await settle();
-      }
-      return result;
+function switchMonid(on: boolean) {
+  vi.stubEnv("MONID_API_KEY", "unit-test-only");
+  vi.stubEnv("MONID_ENABLED", String(on));
+}
+
+it.each([
+  ["Monid", true],
+  ["Treg", false],
+])(
+  "gives back the transcript quota when the model fails during the claim before %s",
+  async (_name, monid) => {
+    switchMonid(monid);
+    const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
+    let failModel = () => {};
+    const model = new Promise<never>((_resolve, reject) => {
+      failModel = () => reject(new Error("model down"));
     });
+    model.catch(() => {});
+    streamObject.mockImplementation(() => ({
+      partialObjectStream: (async function* () {
+        await model.catch(() => {});
+      })(),
+      object: model,
+    }));
+    const limit = rateLimiter.limit.bind(rateLimiter);
+    let claimed = false;
+    const spy = vi
+      .spyOn(rateLimiter, "limit")
+      .mockImplementation(async (...args) => {
+        const result = await limit(...args);
+        if (args[1] === "videoTranscriptGlobal" && !claimed) {
+          claimed = true;
+          failModel();
+          await settle();
+        }
+        return result;
+      });
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await drive(
+        t
+          .action(internal.ai.processItem, {
+            itemId,
+            runId: "run",
+            previewShare: true,
+          })
+          .catch(() => {}),
+      );
+      expect(claimed).toBe(true);
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+      expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("failed");
+      await expectTranscriptQuotaFull(t, itemId);
+    } finally {
+      spy.mockRestore();
+      errors.mockRestore();
+    }
+  },
+);
+
+it("stops an early Monid read when the model fails, and keeps its quota spent", async () => {
+  switchMonid(true);
+  const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
+  failModelAfter(1000);
+  vi.mocked(globalThis.fetch).mockImplementation(async (_url, init) => {
+    await waitUnlessAborted(8000, init?.signal ?? undefined);
+    return new Response("{}", { status: 404 });
+  });
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-  try {
-    await drive(
-      t
-        .action(internal.ai.processItem, {
-          itemId,
-          runId: "run",
-          previewShare: true,
-        })
-        .catch(() => {}),
-    );
-    expect(claimed).toBe(true);
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-    expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("failed");
-    await expectTranscriptQuotaFull(t, itemId);
-  } finally {
-    spy.mockRestore();
-    errors.mockRestore();
-  }
+  const started = Date.now();
+  await drive(
+    t
+      .action(internal.ai.processItem, {
+        itemId,
+        runId: "run",
+        previewShare: true,
+      })
+      .catch(() => {}),
+  );
+  errors.mockRestore();
+  expect(Date.now() - started).toBeLessThan(SPOKEN_TIKTOK.readMs + 8000);
+  expect(
+    vi.mocked(globalThis.fetch).mock.calls.map(([url]) => String(url)),
+  ).toEqual(["https://api.monid.ai/v1/run"]);
+  await t.run(async (ctx) => {
+    const item = (await ctx.db.get(itemId))!;
+    expect(item.status).toBe("failed");
+    const person = await rateLimiter.getValue(ctx, "videoTranscript", {
+      key: item.userId,
+    });
+    const everyone = await rateLimiter.getValue(ctx, "videoTranscriptGlobal");
+    expect(person.value).toBe(person.config.capacity! - 1);
+    expect(everyone.value).toBe(everyone.config.capacity! - 1);
+  });
 });
+
+it.each([
+  ["a TikTok while Monid is off", "TikTok", false],
+  ["a Reel, which Monid cannot read", "Instagram", true],
+] as const)(
+  "gives back the quota when AI is declined just before Treg is asked for %s",
+  async (_case, site, monid) => {
+    switchMonid(monid);
+    const { t, itemId } = await shareOf({ ...SPOKEN_TIKTOK, site });
+    afterMonidStep.mockImplementation(() =>
+      t.run(async (ctx) => {
+        const item = await ctx.db.get(itemId);
+        await setTestConsent(ctx, item!.userId, "declined");
+      }),
+    );
+    await run(t, itemId);
+    expect(afterMonidStep).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    await expectTranscriptQuotaFull(t, itemId);
+  },
+);
 
 it("rechecks consent when quota is granted before sending the video URL", async () => {
   const { t, itemId } = await shareOf(SPOKEN_TIKTOK);

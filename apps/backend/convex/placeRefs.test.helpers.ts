@@ -1,11 +1,13 @@
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
+import { foldedSearchName } from "./model/placeName";
 import type { TestBackend } from "./test.setup";
 
 type PlaceFields = Partial<WithoutSystemFields<Doc<"places">>>;
 
 export const LISBON = { lat: 38.72, lng: -9.14 };
+export const OVERTURE_RELEASE = "2026-12-16.0";
 
 export async function insertPlace(
   t: TestBackend,
@@ -15,6 +17,7 @@ export async function insertPlace(
   return await t.run((ctx) =>
     ctx.db.insert("places", {
       name,
+      searchName: foldedSearchName(name),
       city: "Lisbon",
       ...LISBON,
       status: "live",

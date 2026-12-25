@@ -80,11 +80,13 @@ extension AppLink {
   }
 
   public static func datePlan(city: String, date: PlanDay? = nil) -> AppLink {
-    AppLink(path: ["date-plan"], query: [URLQueryItem(name: "city", value: city)] + dateItem(date))
+    plan(.evening(date), city: city)
   }
 
-  public static func goOut(city: String? = nil, date: PlanDay? = nil) -> AppLink {
-    AppLink(path: ["go-out"], query: (city.map { [URLQueryItem(name: "city", value: $0)] } ?? []) + dateItem(date))
+  public static func goOut(city: String? = nil, date: PlanDay? = nil, listID: String? = nil) -> AppLink {
+    let location = city.map { [URLQueryItem(name: "city", value: $0)] } ?? []
+    let list = listID.map { [URLQueryItem(name: "listId", value: $0)] } ?? []
+    return AppLink(path: ["go-out"], query: location + dateItem(date) + list)
   }
 
   public static func goOutRoute(from place: MapPlace) -> String? {
@@ -105,6 +107,7 @@ extension AppLink {
   }
 
   public enum PlanStart: Hashable, Sendable {
+    case goOut(PlanDay?)
     case evening(PlanDay?)
     case trip(PlanDay?)
   }
@@ -114,6 +117,7 @@ extension AppLink {
     let query = [URLQueryItem(name: "city", value: city)]
     let list = listID.map { [URLQueryItem(name: "listId", value: $0)] } ?? []
     switch start {
+    case .goOut(let day): return goOut(city: city, date: day, listID: listID)
     case .evening(let day): return AppLink(path: ["date-plan"], query: query + dateItem(day) + list + (first?.queryItems ?? []))
     case .trip(let day): return AppLink(path: ["new-trip"], query: query + dateItem(day) + list + includeItem(listID == nil ? include : nil))
     }

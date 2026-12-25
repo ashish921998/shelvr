@@ -102,7 +102,8 @@ truth for what each phase does; this page records only where each one stands.
   definition. The deploy reports that as `enabled_indexes`, which is the existing backfilled index
   becoming readable, not a new index. Functions in that deploy are registered only after the
   indexes in it are ready. Production's backfill is already `done`, so this deploy does not wait
-  on a rebuild. `search_folded_name` stays in the schema as the rollback reader.
+  on a rebuild. `search_folded_name` stays in the schema as the rollback reader, until
+  Phase 3B.4A uses it for `live` rows.
 
 ### Readiness checked before this change
 
@@ -135,10 +136,16 @@ definitions are usable. They are not evidence that production has finished backf
 
 ### Rollback
 
-Point `searchCatalog` back at `search_folded_name` and deploy that reader. Leave the six indexes
-enabled and do not delete them or the rows they cover. `search_folded_name` is unchanged, so the
-old reader works as soon as that deploy is live. Putting `staged: true` back is not the rollback:
-it would make the index unreadable again, and it is unnecessary if the reader has moved off it.
+Until Phase 3B.4A, the rollback was to point `searchCatalog` back at `search_folded_name` for both statuses.
+That is no longer safe. Convex does not refresh a cached query that searches one index twice with
+different filters, so a restored or added venue can stay missing from an identical earlier search.
+Now `searchCatalog` reads `live` rows by `search_folded_name` and `catalog` rows by
+`search_folded_name_by_city`. A reader that replaces it must search each index once per query, which
+`placeIndexCutover.test.ts` checks. If `search_folded_name_by_city` fails, search `search_folded_name`
+once without the `status` filter, with twice the limit, and pick the `live` and `catalog` rows in code.
+That needs no index backfill, but it has not been tried, and hidden rows then share the limit.
+Leave the six indexes enabled and do not delete them or the rows they cover. Putting `staged: true`
+back is not a rollback: it would make the index unreadable.
 
 ### Verified after the deploy
 
@@ -167,7 +174,14 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
 
 ## Phase 3A: provenance, locks, conflicts, refresh and expiration
 
-- **Code:** this pull request. Not merged, and not deployed.
+- **PR:** #1263, merged 22 December 2026 at 06:29 UTC as
+  `7555924cb4f34d1e867c3a5fcc880a102309b8aa`.
+- **CI:** the push to `main` passed,
+  [CI run 50990662364](https://github.com/ashish921998/shelvr/actions/runs/50990662364).
+- **Deployed:** yes. [Deploy run 50991323682](https://github.com/ashish921998/shelvr/actions/runs/50991323682)
+  succeeded at `3acf3e77432500d713101eba010bc177b323aa26`, which contains that merge.
+- **Verified on production:** no. The deploy succeeded, but nobody has read the new tables or called
+  the new functions there. No production writer of provenance has run since, as far as this tracker knows.
 - **What it adds.** `placeFieldSources`, one row per venue and field group. `model/fieldProvenance.ts`
   decides an update. `model/fieldProvenanceWrite.ts` applies the decision, records a
   `value_conflict`, leases a due refresh and expires a due group. `placeProvenance:propose`,
@@ -208,7 +222,7 @@ Checked 21 December 2026 with read-only calls. No production mutation ran.
   `placesImport.importGoogleMapsList` still create a live row from Apple, and a later Apple
   observation cannot replace a stored group. Promoting a catalog row to live no longer copies
   Apple's name, city, point or category over the catalog facts. A repeated catalog import writes
-  only the groups whose values changed. `places.curate` is an editor write and
+  only the groups whose values changed (Phase 3B.1 replaced this rule with the release date). `places.curate` is an editor write and
   locks the groups it sets.
 - **Reviews.** `placeMatchReviews` gains optional `placeId`, `existingSource`, `proposedSource`,
   `sourceUrl`, `currentValue`, `proposedValue`, `proposedObservedAt` and `proposedExpiresAt`, and `by_place_and_field_and_status`. Existing
@@ -252,9 +266,172 @@ First drain every `expiresAt` row, because a direct patch does not update the ro
 left behind would clear the new value. Keep `places.curate` on `proposeGroups` throughout. A direct
 edit records no lock, so a later Overture update could overwrite it once decisions resume.
 
-### Phase 3B
+## Phase 3B: ingestion, matching and the first pilot
 
-Importers, the matcher and `placeDetails`. They wait until this pull request is deployed. They
-must call `propose` rather than patching a venue field themselves. They must not enable point
-expiration, and they must not match Apple ids to Overture until the provider decision in the
-architecture is settled.
+One pull request a step, each reviewed and merged before the next starts. Every step calls `propose` instead
+of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
+provider decision in the architecture is settled.
+
+| Step  | Scope                                                                                                          | State                                                               |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 3B.1  | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                                 |
+| 3B.2  | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                 |
+| 3B.3  | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Merged in #1287. Nothing imported into production                   |
+| 3B.4A | Safe catalog rollback and venue visibility controls                                                            | Merged in #1288. Checked on a real local backend                    |
+| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | Proposed                                                            |
+| 3B.4C | Import matcher performance optimization and verification                                                       | Proposed                                                            |
+| 3B.5  | Controlled central Lisbon production pilot                                                                     | Proposed. Needs explicit approval and the readiness decisions below |
+
+### Phase 3B.1
+
+- **PR:** #1270, merged as `62e52445cfeffc163438ea99bfee5f2d3fc260d9`.
+- **Deployed:** yes, by
+  [Deploy run 51062703308](https://github.com/ashish921998/shelvr/actions/runs/51062703308). The merge commit
+  is in this repository's history. That the deploy succeeded is as reported in the Phase 3B.2 brief; this
+  tracker did not query production.
+- **Built.** See "Phase 3B.1 as built" in the design. The new modules are `model/openRelease.ts`,
+  `model/placeVocab.ts`, `model/openPlaces.ts`, `model/previewCounts.ts`, `model/importPreview.ts`,
+  `model/catalogRelease.ts`, `model/placeReleaseBackfill.ts`, `placeImportPreview.ts` and `tools/place-import.mjs`. One optional field,
+  `placeProviderRefs.newestRelease`. No cron, public function or client change.
+- **Phase 3A limitations.**
+
+  | Limitation                                                       | Result                                                                 |
+  | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
+  | An observation that had already expired was accepted             | Fixed: refused by the server's clock                                   |
+  | A refused licensed observation could return without its deadline | Fixed: its source and time are remembered                              |
+  | A merge lost the losing venue's expiration history               | Fixed: copied to the surviving venue                                   |
+  | Several deadlines in one group use the earliest                  | Reviewed and kept. It can clear a value early and never keeps one late |
+  | A replayed old dataset could overwrite newer facts               | Fixed: an import is dated by its release                               |
+  | A replayed old dataset could attach an id or merge two venues    | Fixed: an older release cannot change a venue we hold                  |
+  | Phase 3A rows are dated by the import run, not the release       | Fixed: `placeProvenance:backfillReleases` converts them once           |
+  | The caller asserted that its provider ref was active             | Fixed: checked against the database in the same transaction            |
+
+- **Tested.** Regression tests for each row above in `placeProvenance.safety.test.ts` and
+  `catalogRelease.test.ts`. A property test in `catalogRelease.property.test.ts` sends older, identical
+  and newer releases with different Overture and Apple ids. Property tests
+  that a preview predicts the write and that release order does not matter, in
+  `placeImportPreview.property.test.ts`. An isolated local backend previewed 6,048 real Lisbon records
+  from 61 batches, and a repeated and an older `storeCatalog` batch of 100 left every row the same.
+- **Not verified.** The Foursquare adapter has only synthetic rows, because its download needs an
+  account. Nothing ran on the shared development deployment or on production.
+- **Deploy and rollback.** The only changed entry points are internal: `places:storeCatalog` now needs
+  `release`, and `placeProvenance:propose` takes `ref` instead of `authority`. No schedule calls them.
+  Once an import has run on a deployment, a revert must keep `placeProviderRefs.newestRelease` declared
+  as optional, because stored rows carry it. Before the first
+  import with a `release` on a deployment that ran a Phase 3A import, follow the Release time backfill
+  runbook in the design. Then import the newest release first, because the order inside 60 days of the
+  old times is unknown. The backfill has not run on any deployment.
+
+### Phase 3B.2
+
+- **PR:** #1286, merged 23 December 2026 at 16:31 UTC as `e02c95a31ea18cfa4b00a206a3d1f1a6c2a56d8c`.
+- **CI:** the push to `main` passed,
+  [CI run 51382573518](https://github.com/ashish921998/shelvr/actions/runs/51382573518).
+- **Deployed:** yes. [Deploy run 51383578178](https://github.com/ashish921998/shelvr/actions/runs/51383578178)
+  succeeded on that commit.
+- **Production after the deploy,** as Codex reported it in the Phase 3B.3 brief: both new indexes and the
+  new internal functions are there, the provider and import audits pass, production still holds four live
+  venues, and no dataset has been imported. This tracker did not query production again.
+- **Built.** See "Phase 3B.2 as built" in the design. Two tables, `placeDetails` and `placeImportRuns`, and two
+  indexes on `places`, `by_search_name_and_lat` and `by_search_name_and_apple_id`, and one optional field, `placeMatchReviews.lastSeenAt`. New internal functions in `placeImports.ts`. No cron, public
+  function or client change.
+- **Tested.** Examples of every matching, conflict, city, release and run rule in `placeImports.test.ts`,
+  `placeImports.runs.test.ts` and `placeDetails.test.ts`. Property tests in
+  `placeImports.property.test.ts`: random imports and edits keep the catalog sound and do what the preview
+  said; an import that is stopped, repeated and raced ends like one that ran once; and random rejected
+  rows, areas, releases and cancellations dismiss exactly the reviews whose record left the source.
+  `placeImports.workflow.test.ts` runs the operator's tool and the local check on `convex-test`.
+- **Real local backend.** Codex ran the local check at `aa2c32418`, when it had 12 steps, and all passed:
+  246 synthetic venues and 246 references, and both audits clean. The same review found four faults,
+  which are fixed since:
+
+  | Found by Codex                                               | Now                                                                      |
+  | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+  | A venue joined one with another confirmed city and country   | An `ambiguous_match` review, by name and by Foursquare id                |
+  | A rejected source row let the next import dismiss its review | Rows left out are sent as an id alone, and an unidentified row stops all |
+  | An import could be cancelled after it had dismissed reviews  | A `finalizing` state that only completes                                 |
+  | A preview was ready for a dataset that `validate` refused    | One dataset check for `validate`, `preview`, `start` and `resume`        |
+
+- **Local check, all 16 steps.** Codex ran it on a real local backend at `5249ea7f2`: 348 synthetic venues,
+  348 references and both audits clean. Phase 3B.3 ran it again at `e02c95a31` on a new local backend: 16
+  of 16, exit code 0, 184 seconds.
+- **Not verified.** The Foursquare adapter still has only synthetic rows. Phase 3B.3 measured transaction
+  times on a real catalog.
+- **Rollback.** Revert the code. If any import ran, first `cancel` open runs, or `finish` one that is `finalizing`, and keep the two tables, the
+  indexes, `placeProviderRefs.newestRelease` and `placeMatchReviews.lastSeenAt` declared. The design says what to do with a
+  `placeDetails` value that expires.
+- **Open decisions.**
+  1. Which contact fields of Overture and Foursquare we may keep, and how to leave out personal ones. The
+     importer drops all of them until this is answered.
+  2. Whether an import should refresh facts of a `live` venue, such as one that closed. Today it does not.
+  3. Whether the two text searches are worth their cost beside the exact-name index. The
+     pilot found the same catalog without them, for 71% fewer reads.
+
+### Phase 3B.3
+
+- **PR:** #1287, merged as `8bd6f12`. Completed.
+
+The full results are in the [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). **The
+pilot added nothing to production**, which already had four live Lisbon venues.
+
+- **What ran.** The code of `e02c95a31`, unchanged, on isolated local Convex backends, with real Overture releases
+  `2026-12-16.0` and `2026-11-18.0`. Overture is the one provider. Contact fields stayed off.
+- **Results.**
+
+  | Area                                    | Source rows | Venues created | Reviews | Preview equal to import | Audits |
+  | --------------------------------------- | ----------: | -------------: | ------: | ----------------------- | ------ |
+  | Central Lisbon                          |      10,616 |          3,116 |      44 | Yes                     | Clean  |
+  | A wider box, not the exact municipality |      53,157 |          9,584 |   1,341 | Yes                     | Clean  |
+
+- **Verified.** A repeat import changes no catalog row. A killed, paused, cancelled or resumed import, changed data,
+  another release and an interrupted cleanup all behave as designed. An older real release changes nothing. A real monthly
+  refresh loses no venue and keeps an editor's locked name.
+- **Code changes.** None. No importer fault was confirmed.
+- **Limitations.** No hours, price, quality, photos or features. Landmarks repeat under names in other languages. Every
+  Foursquare row is kept out by its placeholder confidence. Venues that left the source stay. Times come from a local
+  backend, not a hosted one.
+- **Not measured.** The share of people's saved venues that the catalog holds, whose target is 95%. It needs production
+  saves.
+- **Readiness.** The importer is ready. A production import is not, until a tested internal function can hide imported venues
+  and another can settle identity reviews and merge catalog venues. After that, central Lisbon only, as `catalog` rows.
+  Not ready for Discover, date or trip suggestions.
+- **Decisions needed.** Foursquare rows inside Overture; website links; where attribution shows; new venue types; what to do with
+  a venue that closed or left the source. The report's section 18 has the detail.
+- **What the next phase needs.** The hide and settle functions above, the two text searches removed before a larger import, neighbouring cities seeded for any wider
+  area, a screen to settle reviews, and a source for hours. Audits must be split before about 75,000 venues.
+
+### Phase 3B.4A
+
+Safe catalog rollback and venue visibility controls. Merged in #1288 on 24 December 2026, after the check on a real local backend passed.
+Confirm its production deploy before any import.
+
+- **Why.** The pilot found that an imported venue shows in search at once and that nothing could hide it.
+- **Built.** See "Phase 3B.4A as built" in the design. `places.importRunId`, `places.hiddenBy`, the index
+  `by_import_run_id`, and the tables `placeVisibilityOperations`, `placeVisibilityChanges` and `placeVisibilityChecks`. Internal functions in
+  `placeVisibility.ts` and the operator's tool `tools/place-visibility.mjs`. `places.updatedAt` is now set with every change
+  of a fact. No cron, public function or client change.
+- **Tested.** Every protection, both directions, stale previews, interruption, overlap, repeated cycles and later imports in
+  `placeVisibility.test.ts`; random imports, hides, restores and stops in `placeVisibility.property.test.ts`; the tool in
+  `tools/place-visibility.test.mjs`; and all 15 steps of the local check on `convex-test` in `placeVisibility.workflow.test.ts`.
+- **Verified on a real backend.** 24 December 2026, with the backend from Convex's official image, revision `26984c6`, the build the Lisbon
+  pilot used. All 15 steps of `tools/verify-place-visibility.mjs` passed on an empty anonymous local deployment, and all 16 of
+  `tools/verify-place-import.mjs` on another. The first run stopped at step 12: a restored venue stayed out of an identical earlier
+  search. `searchCatalog` searched one index twice with different filters, and Convex never refreshed the cached answer. See "Search and
+  Discover" in the design.
+- **Not verified.** Speed at the size of central Lisbon. Nothing ran on the shared development deployment or on production.
+- **Deploy.** Before any production import, because a venue imported by older code has no owner on record and cannot be rolled back.
+- **Rollback.** Finish, cancel or restore every operation, revert the code, and keep the fields, the index and the tables declared. Keep
+  `model/catalogSearch.ts`, its call in `searchCatalog` and its test too, or the stale search results come back.
+
+### Phases 3B.4B, 3B.4C and 3B.5, proposed
+
+- **3B.4B: identity review resolution and controlled catalog-to-catalog merging.** An internal function that settles an identity
+  review, and one that merges two catalog venues. A venue hidden by an operation needs a rule there: today it is never merged, and a
+  merged venue is never restored.
+- **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and
+  show that the catalog stays the same. The matcher searches one index twice with different cities in one mutation, so Convex may miss a
+  conflict on that read. The read of `by_search_name_and_lat` still conflicts for a namesake nearby.
+- **3B.5: controlled central Lisbon production pilot.** Only with explicit approval, and after 3B.4A and 3B.4B, the decisions on
+  Foursquare rows and attribution in the [pilot report](../reports/lisbon-catalog-pilot.md#18-outstanding-provider-decisions), and
+  its [conditions](../reports/lisbon-catalog-pilot.md#19-production-rollout-recommendation). The number of the phases after Phase 3 in
+  the design does not change.

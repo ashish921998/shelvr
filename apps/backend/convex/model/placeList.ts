@@ -5,6 +5,7 @@ import {
 } from "./itemFields";
 import { placeKey } from "./plan";
 import { cityKey, distanceKm } from "./trip";
+import { clipText } from "./clipText";
 
 /** One place on a list someone shared, such as a Google Maps list. */
 export type ListedPlace = {
@@ -48,7 +49,7 @@ export const PLACE_LIST_CITIES_SYSTEM = [
 
 function placeLine(place: ListedPlace, index: number): string {
   const parts = [`${index + 1}. ${place.name}`];
-  if (place.address) parts.push(place.address.slice(0, MAX_ADDRESS_CHARS));
+  if (place.address) parts.push(clipText(place.address, MAX_ADDRESS_CHARS));
   if (place.lat !== undefined && place.lng !== undefined) {
     parts.push(`at ${place.lat.toFixed(3)}, ${place.lng.toFixed(3)}`);
   }
@@ -69,7 +70,7 @@ export function placeListContent(places: readonly ListedPlace[]): string {
   return places
     .map((place) =>
       place.note
-        ? `${place.name} — ${place.note.slice(0, MAX_NOTE_CHARS)}`
+        ? `${place.name} — ${clipText(place.note, MAX_NOTE_CHARS)}`
         : place.name,
     )
     .join("\n");
