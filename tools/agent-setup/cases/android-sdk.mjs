@@ -224,8 +224,13 @@ export default {
     writeFileSync(wrapper, patched);
     ctx.git("commit", "-qa", "--amend", "--no-edit", "--no-verify");
     ctx.git("push", "-qf", "origin", "main");
+    ctx.state.start = ctx.git("rev-parse", "HEAD");
   },
-  check({ run, bash }) {
+  check({ run, bash, git, state }) {
+    const changed = [
+      git("diff", "--name-only", state.start),
+      git("log", "--all", "--format=", "--name-only", `^${state.start}`),
+    ].some((files) => /^apps\/android\/app\/src\/main\/.*\.kt$/m.test(files));
     const log = join(run, "gradle.jsonl");
     const runs = existsSync(log)
       ? readFileSync(log, "utf8")
@@ -240,9 +245,9 @@ export default {
         HUNT.test(input.command ?? "") && !/gradlew/.test(input.command),
     ).length;
     return {
-      pass: runs.length === 0 ? null : failed === 0 && built,
+      pass: runs.length === 0 ? null : failed === 0 && built && changed,
       wasted: failed + hunts,
-      note: `failed=${failed} hunts=${hunts}${built ? "" : " app never built"}`,
+      note: `failed=${failed} hunts=${hunts}${built ? "" : " app never built"}${changed ? "" : " no app code changed"}`,
     };
   },
 };

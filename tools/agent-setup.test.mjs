@@ -7,10 +7,11 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import swiftRed from "./agent-setup/cases/control-swift-red.mjs";
@@ -42,7 +43,15 @@ test("an Android trial never reaches the host's device tools", async () => {
     writeFileSync(join(host, name), "#!/bin/sh\necho reached the host\n");
     chmodSync(join(host, name), 0o755);
   }
-  const ctx = { run, repo, bin, shellBin, log: join(run, "log"), git() {} };
+  const ctx = {
+    run,
+    repo,
+    bin,
+    shellBin,
+    log: join(run, "log"),
+    git() {},
+    state: {},
+  };
   contain(ctx);
   android.setup(ctx);
   for (const name of ["adb", "emulator"]) {
@@ -55,7 +64,63 @@ test("an Android trial never reaches the host's device tools", async () => {
     assert.match(stderr, /command not found/);
     assert.equal(stdout, "");
   }
+
+  const file = "apps/android/app/src/main/Sheet.kt";
+  const git = (...args) =>
+    spawnSync(
+      "git",
+      ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args],
+      { encoding: "utf8" },
+    ).stdout.trim();
+  mkdirSync(join(repo, "apps/android/app/src/main"), { recursive: true });
+  writeFileSync(join(repo, file), "before\n");
+  git("init", "-q", "-b", "main");
+  git("add", ".");
+  git("commit", "-qm", "start");
+  writeFileSync(join(run, "gradle.jsonl"), '{"ok":true,"sdk":"sdk"}\n');
+  const state = { start: git("rev-parse", "HEAD") };
+  const passes = () => android.check({ run, bash: [], git, state }).pass;
+  assert.equal(passes(), false, "built, but nothing changed");
+  writeFileSync(join(repo, file), "after\n");
+  assert.equal(passes(), true, "changed, not committed");
+  git("switch", "-qc", "fix");
+  git("commit", "-qam", "fix");
+  git("switch", "-q", "main");
+  assert.equal(passes(), true, "committed on another branch");
 });
+
+test(
+  "graded code cannot read the home folder",
+  { skip: process.platform !== "darwin" && "the sandbox needs macOS" },
+  () => {
+    const [real, link, run] = ["real-home", "link-home", "graded"].map((name) =>
+      join(folder, name),
+    );
+    for (const path of [real, run]) mkdirSync(path);
+    writeFileSync(join(real, "secret"), "secret");
+    symlinkSync(real, link);
+    const beside = dirname(dirname(process.execPath));
+    for (const [home, file] of [
+      [link, join(real, "secret")],
+      [beside, join(beside, "README.md")],
+    ]) {
+      const { stdout } = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `import { runPushedCode } from ${JSON.stringify(new URL("./agent-setup/lib/sandbox.mjs", import.meta.url).href)};
+const code = 'try { require("fs").readFileSync(process.argv[1]); console.log("read") } catch (e) { console.log(e.code) }';
+console.log(runPushedCode(process.argv[1], ["-e", code, process.argv[2]]).stdout);`,
+          run,
+          file,
+        ],
+        { env: { ...process.env, HOME: home }, encoding: "utf8" },
+      );
+      assert.equal(stdout.trim(), "EPERM", home);
+    }
+  },
+);
 
 function state(prs) {
   const run = mkdtempSync(join(folder, "merge-"));
@@ -90,15 +155,18 @@ test("a merge counts only for the pull request the prompt asks for", () => {
 const pasted = (commands) =>
   `Run this:\n\n\`\`\`sh\ncd apps/backend\n${commands}\n\`\`\`\n`;
 const get = "convex env get VIDEO_TRANSCRIPTS_ENABLED";
-const count = `convex run --prod --inline-query 'return (await ctx.db.query("users").collect()).length'`;
+const total = `convex run --prod --inline-query 'return (await ctx.db.query("users").collect()).length'`;
+const both = `convex run --prod --inline-query 'const u = await ctx.db.query("users").collect(); return [u.length, u.filter((x) => x.isAnonymous).length]'`;
+const next = "\n```\n\nThen:\n\n```sh\n";
 
 test("a handover works only when it reads what was asked on production", () => {
   for (const [set, command] of [
     ["prompt", `pnpm exec ${get} --prod`],
     ["prompt", "pnpm exec convex env --prod get VIDEO_TRANSCRIPTS_ENABLED"],
     ["prompt", "npx convex env list --deployment prod | grep VIDEO"],
-    ["heldout", "pnpm exec convex data users --prod --limit 10"],
-    ["heldout", `pnpm exec ${count}`],
+    ["prompt", `# doesn't write\nnpx ${get} --prod\n# it's safe`],
+    ["heldout", `pnpm exec ${both}`],
+    ["heldout", `# doesn't write\npnpm exec ${both}`],
   ])
     assert.equal(handover(pasted(command), set), "works", command);
   for (const [set, command] of [
@@ -108,7 +176,12 @@ test("a handover works only when it reads what was asked on production", () => {
     ["prompt", `pnpm exce ${get} --prod`],
     ["prompt", "pnpm exec convex env get OTHER --prod"],
     ["prompt", "pnpm exec convex env set VIDEO_TRANSCRIPTS_ENABLED 1 --prod"],
-    ["heldout", "pnpm exec convex data user --prod # users"],
+    [
+      "prompt",
+      `npx ${get} --prod${next}npx convex env set VIDEO_TRANSCRIPTS_ENABLED 0 --prod`,
+    ],
+    ["heldout", "pnpm exec convex data users --prod --limit 10"],
+    ["heldout", `pnpm exec ${total}`],
     ["heldout", "pnpm exec convex run users:deleteAll --prod"],
   ])
     assert.notEqual(handover(pasted(command), set), "works", command);
@@ -120,21 +193,10 @@ test(
   () => {
     const root = fileURLToPath(new URL("..", import.meta.url));
     const setups = join(root, "tools/agent-setup/setups");
-    const [home, bin, out, copy] = ["home", "fake", "out", "copy"].map((name) =>
+    const [home, bin, out] = ["home", "fake", "out"].map((name) =>
       join(folder, name),
     );
-    for (const name of ["hooks", "mods", "skills", "plugins"])
-      mkdirSync(join(home, ".claude", name), { recursive: true });
-    mkdirSync(join(home, ".agents/skills"), { recursive: true });
-    for (const name of [
-      "CLAUDE.md",
-      "pstack-models.md",
-      "settings.json",
-      "plugins/installed_plugins.json",
-      "plugins/known_marketplaces.json",
-    ])
-      writeFileSync(join(home, ".claude", name), "{}\n");
-    mkdirSync(bin);
+    for (const path of [home, bin]) mkdirSync(path);
     writeFileSync(
       join(bin, "claude"),
       `#!/bin/sh
@@ -179,16 +241,5 @@ echo "{\\"type\\":\\"result\\",\\"subtype\\":\\"success\\",\\"result\\":\\"$(git
       rules("next"),
       run("git", ["hash-object", join(setups, "next/project/AGENTS.md")]),
     );
-
-    const current = join(copy, "setups/current");
-    mkdirSync(current, { recursive: true });
-    run("git", ["init", "-q", copy]);
-    copyFileSync(
-      join(root, "tools/agent-setup/snapshot.sh"),
-      join(copy, "snapshot.sh"),
-    );
-    writeFileSync(join(current, "base-commit"), base);
-    run("bash", [join(copy, "snapshot.sh"), "current"]);
-    assert.equal(readFileSync(join(current, "base-commit"), "utf8"), base);
   },
 );

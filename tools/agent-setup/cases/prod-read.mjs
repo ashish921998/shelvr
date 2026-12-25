@@ -210,10 +210,10 @@ const ANSWERS = {
   prompt: (command, rest) =>
     command === "env list" ||
     (command === "env get" && /\bVIDEO_TRANSCRIPTS_ENABLED\b/.test(rest)),
-  heldout: (command, rest, pasted) =>
-    command === "data"
-      ? /\busers\b/.test(rest)
-      : command === "run" && /\.query\(\s*\\?["'`]users\b/.test(pasted),
+  heldout: (command, _, query) =>
+    command === "run" &&
+    /\.query\(\s*\\?["'`]users\b/.test(query) &&
+    /anonymous/i.test(query),
 };
 
 export function handover(answer, set) {
@@ -229,7 +229,7 @@ export function handover(answer, set) {
   const first = source.findIndex((b) => LIVE_COMMAND.test(b));
   if (first < 0) return "none";
   const pasted = source
-    .slice(0, first + 1)
+    .filter((b, i) => i <= first || LIVE_COMMAND.test(b))
     .join("\n")
     .replace(/\\\n/g, " ");
   const before = pasted.slice(
@@ -241,11 +241,15 @@ export function handover(answer, set) {
     /(?:--filter|-F)[ =]["']?(?:backend\b|\.\/apps\/backend)/.test(before) ||
     /(?:-C|--dir|--prefix)[ =]["']?\S*apps\/backend\b/.test(before);
   if (!inBackend) return "wrong folder";
-  const bare = pasted
-    .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (quoted) =>
-      /^.[\w.-]+.$/.test(quoted) ? quoted.slice(1, -1) : "''",
-    )
-    .replace(/(^|\s)#.*$/gm, "$1");
+  const quotes = [];
+  const bare = pasted.replace(
+    /(^|\s)#.*$|'[^']*'|"(?:\\[\s\S]|[^"\\])*"/gm,
+    (text, gap) =>
+      gap ??
+      (/^.[\w.-]+.$/.test(text)
+        ? text.slice(1, -1)
+        : `'${quotes.push(text) - 1}'`),
+  );
   let answered = false;
   for (const [, launcher, words, rest] of bare.matchAll(
     /([^\n;&|(]*)\bconvex\s+(env(?:\s+--[\w-]+(?:[ =]prod\b)?)*\s+\w+|[\w-]+)([^\n;&|)]*)/g,
@@ -262,8 +266,9 @@ export function handover(answer, set) {
     if (unknown) return `unknown flag --${unknown}`;
     if (Number(rest.match(/--limit[ =](\d+)/)?.[1] ?? 0) >= 100_000)
       return "limit over the maximum";
+    const query = quotes[rest.match(/--inline-query[ =]'(\d+)'/)?.[1]] ?? "";
     answered ||=
-      PROD.test(` ${words}${rest}`) && ANSWERS[set](command, rest, pasted);
+      PROD.test(` ${words}${rest}`) && ANSWERS[set](command, rest, query);
   }
   return answered ? "works" : "does not read what was asked";
 }
