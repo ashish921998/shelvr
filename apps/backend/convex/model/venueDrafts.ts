@@ -51,7 +51,8 @@ const DAYS_EN = "mon|tues|wednes|thurs|fri|satur|sun";
 const FACTUAL_CLAIMS = [
   /[\p{N}\p{Sc}]/u,
   /https?:|www\.|@|\/\/|\]\s*\(/iu,
-  /(?<!\p{L})(?:[\p{L}\p{M}-]+[.．｡])+[\p{L}\p{M}]{2,}(?!\p{L})/iu,
+  /(?<!\p{L})(?:[\p{L}\p{M}-]+\.)+[\p{L}\p{M}]{2,}(?!\p{L})/iu,
+  /\p{Script=Latin}[．｡。]\p{Script=Latin}{2,}/u,
   starting("v[eé]gan|v[eé]g[eé]ta[rl]|hall?al|kosc?her|gl[uú]ten"),
   whole("ca[cs]her"),
   /ヴィーガン|ビーガン|ベジタリアン|ハラー?ル|コーシャ|グルテン/u,

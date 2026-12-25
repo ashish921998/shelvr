@@ -387,6 +387,9 @@ describe.each(["summary", "description"])("links in a draft %s", (key) => {
     "Menu at //cafe.example/menu.",
     'Menu at "cafe.example".',
     "Menu at cafe．example/menu.",
+    "Menu at cafe｡example/menu.",
+    "Menu at cafe。example/menu.",
+    "Menu at café。example.",
   ])("refuses %s", (text) => {
     expect(
       normalizeVenueDrafts(
@@ -402,6 +405,10 @@ describe.each(["summary", "description"])("links in a draft %s", (key) => {
     "A reading room / garden.",
     "A calm café. Warm lighting.",
     "Gratuitous decor.",
+    "静かな空間。木の香り。",
+    "静かな店．明るい雰囲気．",
+    "静かな店｡明るい雰囲気｡",
+    "静かな店。Jazz喫茶です。",
     "Small plates, e.g. olives.",
   ])("keeps %s", (text) => {
     const { proposal, rejections } = normalizeVenueDrafts(
