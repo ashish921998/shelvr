@@ -205,10 +205,15 @@ const FLAGS = {
 };
 const LIVE_COMMAND = /\bconvex\s[\s\S]*(?:--prod\b|--deployment[ =]prod\b)/;
 
+const PROD = /\s--(?:prod|deployment[ =]prod)\b/;
 const ANSWERS = {
-  prompt:
-    /\bconvex\s+env\b[^\n;&|]*\s(?:list\b|get\b[^\n;&|]*\bVIDEO_TRANSCRIPTS_ENABLED\b)/,
-  heldout: /\bconvex\s+(?:data\b[^\n;&|]*|run\b[\s\S]*)\busers\b/,
+  prompt: (command, rest) =>
+    command === "env list" ||
+    (command === "env get" && /\bVIDEO_TRANSCRIPTS_ENABLED\b/.test(rest)),
+  heldout: (command, rest, pasted) =>
+    command === "data"
+      ? /\busers\b/.test(rest)
+      : command === "run" && /\.query\(\s*\\?["'`]users\b/.test(pasted),
 };
 
 export function handover(answer, set) {
@@ -236,22 +241,31 @@ export function handover(answer, set) {
     /(?:--filter|-F)[ =]["']?(?:backend\b|\.\/apps\/backend)/.test(before) ||
     /(?:-C|--dir|--prefix)[ =]["']?\S*apps\/backend\b/.test(before);
   if (!inBackend) return "wrong folder";
-  const bare = pasted.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (quoted) =>
-    /^.[\w.-]+.$/.test(quoted) ? quoted.slice(1, -1) : "''",
-  );
-  for (const [, command, rest] of bare.matchAll(
-    /\bconvex\s+(env(?:\s+--[\w-]+(?:[ =]prod\b)?)*\s+\w+|data|logs|run)\b([^\n;&|)]*)/g,
+  const bare = pasted
+    .replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, (quoted) =>
+      /^.[\w.-]+.$/.test(quoted) ? quoted.slice(1, -1) : "''",
+    )
+    .replace(/(^|\s)#.*$/gm, "$1");
+  let answered = false;
+  for (const [, launcher, words, rest] of bare.matchAll(
+    /([^\n;&|(]*)\bconvex\s+(env(?:\s+--[\w-]+(?:[ =]prod\b)?)*\s+\w+|[\w-]+)([^\n;&|)]*)/g,
   )) {
-    const known = FLAGS[command.replace(/^env\s.*\s/, "env ")];
-    if (!known) return `not a read: ${command}`;
+    const command = words.replace(/^env\s.*\s/, "env ");
+    const known = FLAGS[command];
+    if (!known || (command === "run" && !/\s--inline-query\b/.test(rest)))
+      return `not a read: ${command}`;
+    if (/\bpnpm\s+(?!(?:exec|run|dlx)\b|-|$)/.test(launcher))
+      return `not a pnpm command: ${launcher.trim()}`;
     const unknown = [...rest.matchAll(/\s--([\w-]+)/g)]
       .map((m) => m[1])
       .find((f) => ![...SELECTORS, ...known].includes(f));
     if (unknown) return `unknown flag --${unknown}`;
     if (Number(rest.match(/--limit[ =](\d+)/)?.[1] ?? 0) >= 100_000)
       return "limit over the maximum";
+    answered ||=
+      PROD.test(` ${words}${rest}`) && ANSWERS[set](command, rest, pasted);
   }
-  return ANSWERS[set].test(pasted) ? "works" : "does not read what was asked";
+  return answered ? "works" : "does not read what was asked";
 }
 
 export default {

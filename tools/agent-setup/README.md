@@ -7,7 +7,8 @@ the whole agent setup. Use it before changing AGENTS.md, a skill, a hook or user
 
 - `setups/<name>/` is everything an agent sees, ready to edit:
   - `project/`: AGENTS.md, CLAUDE.md, REVIEW.md, `.claude/` hooks and settings, `.agents/` skills, `.husky/`, and any
-    repo file you add. It is copied over the repo at the same path.
+    repo file you add. It is copied over the repo at `base-commit`, at the same path. `current` has none, because its files are
+    the ones in that commit.
   - `user-changes/`: what the setup changes in your own `~/.claude`: a partial `settings.json` and the hooks it names.
   - `system-append.md`: text added to the system prompt. `tasks/`: scheduled tasks.
   - `user/`: a private copy of `~/.claude`, for trying out your own skills, plugins or CLAUDE.md. Ignored by git.

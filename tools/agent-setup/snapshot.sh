@@ -37,7 +37,7 @@ for dir in hooks mods skills plugins; do cp -cR "$live/$dir" "$env/user/$dir"; d
 mkdir -p "$env/.agents" && cp -cR "$HOME/.agents/skills" "$env/.agents/skills"
 rewrite "$env/user" "$live"
 
-[ ! -e "$env/project" ] || { echo "wrote $env/user"; exit 0; }
+[ ! -e "$env/base-commit" ] || { echo "wrote $env/user"; exit 0; }
 mkdir -p "$env/project"
 
 (cd "$root" && git archive "$ref" AGENTS.md CLAUDE.md REVIEW.md .agents .husky .claude/hooks .claude/settings.json) | tar -x -C "$env/project"

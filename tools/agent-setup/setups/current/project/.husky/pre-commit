@@ -1,2 +1,0 @@
-# Format staged files with Prettier via lint-staged.
-pnpm exec lint-staged

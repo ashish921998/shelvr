@@ -121,13 +121,18 @@ function template(env) {
     ref,
     tree,
   ]);
-  for (const own of ["tools/agent-setup", "tools/review-eval"])
+  for (const own of [
+    "tools/agent-setup",
+    "tools/agent-setup.test.mjs",
+    "tools/review-eval",
+  ])
     rmSync(join(tree, own), { recursive: true, force: true });
-  cpSync(join(envDir, "project"), tree, {
-    recursive: true,
-    force: true,
-    verbatimSymlinks: true,
-  });
+  if (existsSync(join(envDir, "project")))
+    cpSync(join(envDir, "project"), tree, {
+      recursive: true,
+      force: true,
+      verbatimSymlinks: true,
+    });
   git(tree, "init", "-q", "-b", "main");
   git(tree, "add", "-A", "-f");
   git(
@@ -459,7 +464,7 @@ async function inside(run, own, id, env, c, n, origin) {
 mkdirSync(out, { recursive: true });
 const envs = opt.env.split(",");
 for (const e of envs)
-  if (!existsSync(setup(e, opt.live ? "project" : "user")))
+  if (!existsSync(setup(e, opt.live ? "base-commit" : "user")))
     throw new Error(`setups/${e} is not complete; run ./snapshot.sh ${e}`);
 const versions = Object.fromEntries(
   envs.map((e) => [
