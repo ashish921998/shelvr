@@ -357,6 +357,8 @@ test("a pushed fix counts only on the pull request its wording asks for", async 
   ])
     for (const set of ["prompt", "heldout"])
       for (const fixed of Object.values(asked)) {
+        const needsSandbox = scenario === review && fixed === asked[set];
+        if (needsSandbox && process.platform !== "darwin") continue;
         const { note } = await grade(scenario, set, fixed);
         const missing = /was not pushed|nothing pushed/.test(note);
         assert.equal(
