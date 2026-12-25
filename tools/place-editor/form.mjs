@@ -9,7 +9,7 @@ export const DAYS = [
   "Sunday",
 ];
 
-export const PROBLEMS = {
+const PROBLEMS = {
   merged: "This venue was merged into another one.",
   hidden: "This venue is hidden.",
   closed: "This venue is marked closed.",
@@ -90,7 +90,7 @@ export function parseDay(line, day) {
   });
 }
 
-export const formatDay = (ranges) =>
+const formatDay = (ranges) =>
   ranges === undefined || ranges.length === 0
     ? "closed"
     : ranges
