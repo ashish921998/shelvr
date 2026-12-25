@@ -44,10 +44,10 @@ missing, report that and stop. Keep the final-QA simulator stock. Set
    ```sh
    xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
      -destination "platform=iOS Simulator,id=$simulator_udid" build &&
-   xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
+   app=$(xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
      -destination "platform=iOS Simulator,id=$simulator_udid" -showBuildSettings -json |
-     jq -r '.[0].buildSettings.CODESIGNING_FOLDER_PATH'
-   xcrun simctl install "$simulator_udid" "<the path that printed>"
+     jq -er '.[] | select(.target == "Shelvr").buildSettings.CODESIGNING_FOLDER_PATH') &&
+   xcrun simctl install "$simulator_udid" "$app"
    ```
 
 3. If the build or the install failed, stop and report it. Launching then would

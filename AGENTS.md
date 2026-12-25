@@ -83,8 +83,8 @@ for marketing: no accounts, only public share pages and free tools.
 - Without asking: commit on your own branch, push, open a ready pull request, fix valid findings.
   Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
   choice that changes what people see, costs money or touches production.
-- Several bots review each commit, and every push restarts them all. When one comments, wait for the
-  others first: repeat `gh pr checks <number>` in the background until they finish, 15 minutes at
+- Several bots review a pull request, and each push restarts most of them. When one comments, wait
+  for the others first: repeat `gh pr checks <number>` in the background until they finish, 15 minutes at
   most, and not for Swift or Vercel. Then answer all of them with one push.
 - To merge once green, with findings answered: `gh pr merge <number> --squash --auto` and end the
   turn. GitHub does not wait for every check, so first see `verification evidence` pass. If a Swift,
