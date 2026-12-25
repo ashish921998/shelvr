@@ -15,6 +15,7 @@ import {
   mirrorHolders,
   mirrorOf,
   openReview,
+  openReviews,
   mirrorVerdict,
   refRows,
   refsOf,
@@ -226,12 +227,7 @@ export async function auditReview(
   counts[`open_${row.reason}`]++;
   const { provider, ref } = row;
   if (provider === undefined || ref === undefined) return;
-  const twins = await ctx.db
-    .query("placeMatchReviews")
-    .withIndex("by_provider_and_ref_and_status", (q) =>
-      q.eq("provider", provider).eq("ref", ref).eq("status", "open"),
-    )
-    .take(20);
+  const twins = await openReviews(ctx, provider, ref);
   const same = twins.filter(
     (twin) =>
       twin.reason === row.reason &&

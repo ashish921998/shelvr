@@ -22,7 +22,8 @@ export const MAX_REVIEW_PLACES = 5;
 export const MAX_MIRROR_HOLDERS = 25;
 export const MAX_REFS_PER_PROVIDER = 50;
 const MAX_REF_LENGTH = 200;
-const MAX_OPEN_REVIEWS = 20;
+const MAX_OPEN_REVIEWS = 40;
+const MAX_SHARED_REVIEWS = 20;
 
 export type Canonical =
   | { kind: "place"; place: Place }
@@ -377,7 +378,7 @@ async function reviewToUpdate(
   const unnamed = same.find((row) => senderOf(row) === undefined);
   if (unnamed) return { review: unnamed, isOwn: true };
   return {
-    review: open.length < MAX_OPEN_REVIEWS ? undefined : same[0],
+    review: open.length < MAX_SHARED_REVIEWS ? undefined : same[0],
     isOwn: false,
   };
 }

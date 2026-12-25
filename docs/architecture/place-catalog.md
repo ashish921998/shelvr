@@ -2774,7 +2774,7 @@ and a decision without its venue or review. It reports ids that moved on and ans
 - The reason is stored as typed. Do not put a person's name or details in it.
 - The rules were tested on `convex-test`. The local check has not run on a real backend.
 
-**Deploy and rollback.** Two new tables and one optional field on an existing one, `placeMatchReviews.proposedRef`, which every import fills on the reviews it opens or updates. After a revert, keep the field and both tables declared once a row has them.
+**Deploy and rollback.** Two new tables and one optional field on an existing one, `placeMatchReviews.proposedRef`, which every import fills on the reviews it opens or updates. After a revert, keep the field and both tables declared once a row has them. Older code can change a second-id review without changing its `proposedRef`, so after deploying this code again, import those areas with a newer release before settling such reviews.
 Finish every open merge first, because older code does not know it is open. References, redirects and closed reviews are
 ordinary rows that older code already follows, with one exception: older code asks again about a retired id that an operator settled.
 

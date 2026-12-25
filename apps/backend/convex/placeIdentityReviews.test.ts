@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
 import type { SentPlace } from "./model/openPlaces";
+import { recordReview } from "./model/providerRefs";
 import { insertPlace } from "./placeRefs.test.helpers";
 import {
   importAsPreviewed,
@@ -344,18 +345,22 @@ describe("a second id that several records carry", () => {
     await settle(t, settlement);
   });
 
-  it("opens at most 20 questions", async () => {
+  async function crowded() {
     const { t } = await asked();
-    const row = (await openFrom(t, "a"))[0];
+    const [{ _id, _creationTime, ...fields }] = await openFrom(t, "a");
+    expect([_id, _creationTime]).toBeDefined();
     await t.run(async (ctx) => {
-      const { _id, _creationTime, ...fields } = row;
-      expect([_id, _creationTime]).toBeDefined();
       for (let i = 1; i < 20; i++)
         await ctx.db.insert("placeMatchReviews", {
           ...fields,
           proposedRef: `a${i}`,
         });
     });
+    return { t, placeIds: fields.placeIds };
+  }
+
+  it("opens at most 20 questions", async () => {
+    const { t } = await crowded();
     await importNewer(t, [
       cafe("a", { foursquareRef: f2 }),
       { ...other, foursquareRef: f2 },
@@ -366,6 +371,23 @@ describe("a second id that several records carry", () => {
     expect(first.placeIds).toContain(
       (await venueNamed(t, "Another Place"))._id,
     );
+  });
+
+  it("asks once for another provider when 20 questions are open", async () => {
+    const { t, placeIds } = await crowded();
+    const ask = () =>
+      t.run((ctx) =>
+        recordReview(ctx, {
+          reason: "provider_conflict",
+          provider: "foursquare",
+          ref: f2,
+          placeIds,
+          record: { proposedSource: "foursquare", proposedRef: f2 },
+        }),
+      );
+    const { reviewId, opened } = await ask();
+    expect(opened).toBe(true);
+    expect(await ask()).toEqual({ reviewId, opened: false });
   });
 });
 
