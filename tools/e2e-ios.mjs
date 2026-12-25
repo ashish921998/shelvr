@@ -112,18 +112,28 @@ async function exited(group, ms) {
   return true;
 }
 
+function stuck(group, cause) {
+  const error = new Error(`Could not stop the local backend group ${group}`, {
+    cause,
+  });
+  error.code = "E2E_STUCK";
+  return error;
+}
+
 export async function stopGroup(group, graceMs = 10_000) {
+  if (!Number.isInteger(group) || group < 2) {
+    throw new RangeError(`Not a process group the runner started: ${group}`);
+  }
   try {
     process.kill(-group, "SIGTERM");
-  } catch {
-    return;
+  } catch (error) {
+    if (error.code === "ESRCH") return;
+    throw stuck(group, error);
   }
   if (await exited(group, graceMs)) return;
   process.kill(-group, "SIGKILL");
   if (await exited(group, 5_000)) return;
-  const error = new Error(`Could not stop the local backend group ${group}`);
-  error.code = "E2E_STUCK";
-  throw error;
+  throw stuck(group);
 }
 
 function publish(path, record, { exclusive }) {
@@ -297,7 +307,11 @@ async function tailBackend(flags) {
       await stopGroup(log.pid);
       running.delete(log.pid);
     } finally {
-      writeFileSync(logPath, Buffer.concat(chunks));
+      try {
+        writeFileSync(logPath, Buffer.concat(chunks));
+      } catch (error) {
+        console.error(`Could not write ${logPath}: ${error.message}`);
+      }
     }
   };
   try {

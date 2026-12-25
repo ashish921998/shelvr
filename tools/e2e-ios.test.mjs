@@ -193,3 +193,9 @@ test("stopping a backend that exits on SIGTERM returns as soon as it is gone", a
   assert.ok(Date.now() - started < 2_000);
   assert.equal(backend.signalCode, "SIGTERM");
 });
+
+test("stopping refuses a group number that would signal other processes", async () => {
+  for (const group of [0, 1, -5, Number.NaN]) {
+    await assert.rejects(stopGroup(group, 0), RangeError);
+  }
+});
