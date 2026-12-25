@@ -45,14 +45,14 @@ nothing is stale, because the function reads no clock.
 
 ## Unknown is not a fact
 
-| Fact               | When it is missing                                                                           |
-| ------------------ | -------------------------------------------------------------------------------------------- |
-| Hours or time zone | Kept and ranked below a venue known to be open. `visitWindow` says `unknown`, never `open`   |
-| Price              | Kept under a price limit, below a known match. Never worked out from the cost per person     |
-| Visit length       | The usual length for its kind, with `known: false`                                           |
-| Operating status   | Kept. Nobody said it closed                                                                  |
-| Kind               | Read from the type, then Apple's category. Still unknown: kept for a trip, no stop on a date |
-| Sort of activity   | Kept for a trip that asks for culture, sights or outdoors, below a known match               |
+| Fact               | When it is missing                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hours or time zone | Kept and ranked below a venue known to be open. `visitWindow` says `unknown`, never `open`                                                         |
+| Price              | Kept under a price limit, below a known match. Never worked out from the cost per person                                                           |
+| Visit length       | The usual length for its kind, with `known: false`                                                                                                 |
+| Operating status   | Kept. Nobody said it closed                                                                                                                        |
+| Kind               | Read from the type, then Apple's category. Still unknown: kept for a trip, no stop on a date                                                       |
+| Sort of activity   | Kept for a trip that asks for culture, sights or outdoors, below a known match. A match on another word asked for, such as a vibe, counts as known |
 
 ## Order
 
