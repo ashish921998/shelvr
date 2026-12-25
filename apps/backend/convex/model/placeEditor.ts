@@ -317,19 +317,27 @@ async function applyFacts(
   if (lost !== undefined) throw new Error(`The edit was not saved: ${lost}`);
 }
 
-async function opensDuplicate(
+async function duplicateProblem(
   ctx: QueryCtx,
   place: Place,
   { identity, point }: VenueFacts,
-): Promise<boolean> {
-  if (identity === undefined && point === undefined) return false;
-  const spots = async (spot: Place) =>
-    (await venueTwins(ctx, spot, place._id)).twins
-      .filter(({ sameSpot }) => sameSpot)
-      .map((twin) => twin.place._id);
-  const before = await spots(place);
-  const after = await spots({ ...place, ...identity, ...point });
-  return after.some((id) => !before.includes(id));
+): Promise<EditorProblem | null> {
+  if (identity === undefined && point === undefined) return null;
+  const before = await venueTwins(ctx, place, place._id);
+  const after = await venueTwins(
+    ctx,
+    { ...place, ...identity, ...point },
+    place._id,
+  );
+  if (!after.complete) return "too_many_namesakes";
+  const known = before.twins
+    .filter(({ sameSpot }) => sameSpot)
+    .map((twin) => twin.place._id);
+  return after.twins.some(
+    (twin) => twin.sameSpot && !known.includes(twin.place._id),
+  )
+    ? "duplicate"
+    : null;
 }
 
 export type EditRequest = { placeId: Id<"places">; revision: string };
@@ -364,7 +372,8 @@ export async function saveVenueFacts(
   const { groups, problems } = await readFacts(ctx, facts, known);
   if (typeof source !== "string") return refused(...source, ...problems);
   if (problems.length > 0) return refused(...problems);
-  if (await opensDuplicate(ctx, place, facts)) return refused("duplicate");
+  const duplicate = await duplicateProblem(ctx, place, facts);
+  if (duplicate !== null) return refused(duplicate);
   await applyFacts(ctx, place, source, groups);
   return await saved(ctx, place._id);
 }
@@ -379,15 +388,18 @@ function readWords(sent: PlanningWords): PlanningWords | null {
   return words;
 }
 
-async function hasApprovedTwin(ctx: QueryCtx, place: Place): Promise<boolean> {
-  const { twins } = await venueTwins(ctx, place, place._id);
+async function approvedTwinProblem(
+  ctx: QueryCtx,
+  place: Place,
+): Promise<EditorProblem | null> {
+  const { twins, complete } = await venueTwins(ctx, place, place._id);
   for (const twin of twins)
     if (
       twin.sameSpot &&
       (await selectionOf(ctx, twin.place._id))?.approved === true
     )
-      return true;
-  return false;
+      return "approved_twin";
+  return complete ? null : "too_many_namesakes";
 }
 
 async function isCityFull(
@@ -420,14 +432,18 @@ async function selectionProblems(
   const city = await cityOf(ctx, place.cityId);
   if (approved === true) {
     const problems = await approvalProblems(ctx, place, words);
-    if (await hasApprovedTwin(ctx, place)) problems.push("approved_twin");
+    const twin = await approvedTwinProblem(ctx, place);
+    if (twin !== null) problems.push(twin);
     if (city !== null && (await isCityFull(ctx, city._id, place._id)))
       problems.push("city_full");
     return problems;
   }
-  if (pick === true) return placeProblems(place, city);
   return [
-    ...(city === null ? (["no_city"] as const) : []),
+    ...(pick === true
+      ? placeProblems(place, city)
+      : city === null
+        ? (["no_city"] as const)
+        : []),
     ...(staysApproved ? wordProblems(words) : []),
   ];
 }

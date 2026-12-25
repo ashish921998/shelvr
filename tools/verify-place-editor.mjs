@@ -36,7 +36,13 @@ export async function verifyPlaceEditor({ call, rows, log }) {
   };
   const { cityId } = await call("cityIdentity:seedCity", lisbon);
   const start = async (edit) => {
-    const server = createEditor({ call, target: "local", token: TOKEN, edit });
+    const server = createEditor({
+      call,
+      target: "local",
+      current: () => "local",
+      token: TOKEN,
+      edit,
+    });
     return { server, origin: await listen(server, 0) };
   };
   const post = (origin, name, body, headers = {}) =>

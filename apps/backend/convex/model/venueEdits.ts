@@ -28,7 +28,9 @@ const DAYS = [1, 2, 3, 4, 5, 6, 7];
 const TYPE_ID = /^[a-z][a-z0-9_]{1,59}$/;
 const PUBLIC_HOST = /^(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*$/;
 const BORROWED_HOST =
-  /(?:^|\.)(?:maps\.apple\.com|maps\.apple|openstreetmap\.org|osm\.org|mapbox\.com)$|^(?:www\.|maps\.)?google\.[a-z.]+$/;
+  /(?:^|\.)(?:maps\.apple\.com|maps\.apple|openstreetmap\.[a-z.]+|osm\.org|mapbox\.com|goo\.gl|g\.co|g\.page|share\.google)$|^(?!sites\.)(?:[a-z0-9-]+\.)*google\.[a-z.]+$/;
+const APPLE_MAPS =
+  /^https?:\/\/(?:www\.)?apple\.com\/(?:[a-z-]+\/)?maps(?:[/?#]|$)/i;
 const PROFILE_HOST =
   /(?:^|\.)(?:instagram\.com|instagr\.am|facebook\.com|fb\.com|x\.com|twitter\.com)$/;
 
@@ -134,7 +136,7 @@ function readUrl(url: string): { href: string; host: string } | null {
 }
 
 const isBorrowed = ({ href, host }: { href: string; host: string }) =>
-  BORROWED_HOST.test(host) || isGoogleMapsUrl(href);
+  BORROWED_HOST.test(host) || APPLE_MAPS.test(href) || isGoogleMapsUrl(href);
 
 export function readSource(url: string): string | FactProblem[] {
   const source = readUrl(url);

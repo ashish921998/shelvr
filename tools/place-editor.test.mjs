@@ -22,12 +22,14 @@ const VERIFY = fileURLToPath(
 
 const calls = [];
 let answer = async () => "done";
+let configured = "dev:example";
 const options = {
   call: (name, args) => {
     calls.push([name, args]);
     return answer();
   },
   target: "dev:example",
+  current: () => configured,
   token: TOKEN,
 };
 const editing = createEditor({ ...options, edit: true });
@@ -47,6 +49,7 @@ after(() => {
 });
 beforeEach(() => {
   calls.length = 0;
+  configured = "dev:example";
   answer = async () => "done";
 });
 
@@ -78,6 +81,16 @@ const send = (url, { method = "POST", headers = {}, body = "{}" } = {}) =>
     outgoing.on("error", reject);
     outgoing.end(method === "GET" ? undefined : body);
   });
+
+test("nothing runs after the configured deployment changes", async () => {
+  configured = "production of prod:example";
+  for (const name of ["venue", "saveFacts"]) {
+    const { status, text } = await send(`${origin}/api/${name}`);
+    assert.equal(status, 409);
+    assert.deepEqual(JSON.parse(text), { error: "target" });
+  }
+  assert.deepEqual(calls, []);
+});
 
 test("a signed-in page can read and write", async () => {
   for (const name of ["venue", "saveFacts"]) {

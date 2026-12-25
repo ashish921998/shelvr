@@ -100,7 +100,7 @@ async function readBody(request) {
   }
 }
 
-export function createEditor({ call, target, token, edit }) {
+export function createEditor({ call, target, token, edit, current }) {
   const answer = async (request) => {
     const host = request.headers.host ?? "";
     const { port } = request.socket.address();
@@ -124,6 +124,7 @@ export function createEditor({ call, target, token, edit }) {
       return [404, { error: "not_found" }];
     if (WRITES.has(name) && !edit) return [403, { error: "read_only" }];
     try {
+      if (current() !== target) return [409, { error: "target" }];
       return [200, { result: await call(`placeEditor:${name}`, body) }];
     } catch {
       return [502, { error: "failed" }];
@@ -159,17 +160,20 @@ async function main(argv) {
   }
   const { edit, prod, port } = options;
   try {
-    const target = chooseTarget({
-      prod,
-      confirmed: options["confirm-production"],
-      writes: edit,
-    });
+    const current = () =>
+      chooseTarget({
+        prod,
+        confirmed: options["confirm-production"],
+        writes: edit,
+      });
+    const target = current();
     const token = randomBytes(32).toString("base64url");
     const server = createEditor({
       call: (name, args) => convexCall(name, args, prod),
       target,
       token,
       edit,
+      current,
     });
     const origin = await listen(server, port);
     process.stdout.write(

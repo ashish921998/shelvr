@@ -337,6 +337,12 @@ describe("a venue added by hand", () => {
     ["borrowed_source", { sourceUrl: "https://www.google.pt/search?q=x" }],
     ["borrowed_source", { sourceUrl: "https://maps.apple.com/?q=x" }],
     ["borrowed_source", { sourceUrl: "https://www.openstreetmap.org/node/1" }],
+    ["borrowed_source", { sourceUrl: "https://www.openstreetmap.de/karte/" }],
+    ["borrowed_source", { sourceUrl: "https://share.google/abc" }],
+    ["borrowed_source", { sourceUrl: "https://g.co/kgs/abc" }],
+    ["borrowed_source", { sourceUrl: "https://g.page/cafe" }],
+    ["borrowed_source", { sourceUrl: "https://m.google.com/maps" }],
+    ["borrowed_source", { sourceUrl: "https://www.apple.com/maps/" }],
   ])("is refused for %s", async (problem, fields) => {
     const t = newConvexTest();
     const cityId = await seedLisbon(t);
@@ -644,6 +650,30 @@ describe("approval", () => {
     expect(await plan(t, placeId, { words: { ...WORDS, groups: [] } })).toEqual(
       refusal("no_groups"),
     );
+  });
+
+  it("keeps the words complete when a Pick is saved with them", async () => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Cafe", await seedLisbon(t));
+    await approve(t, placeId);
+    expect(
+      await plan(t, placeId, { words: { ...WORDS, groups: [] }, pick: true }),
+    ).toEqual(refusal("no_groups"));
+  });
+
+  it("is refused when too many venues share the name to compare", async () => {
+    const t = newConvexTest();
+    const cityId = await seedLisbon(t);
+    const placeId = await catalogVenue(t, "Cafe", cityId);
+    const other = await catalogVenue(t, "Bistro", cityId);
+    for (let i = 0; i < 100; i++)
+      await catalogVenue(t, "Cafe", cityId, { lng: 20 + i / 10 });
+    expect(await plan(t, placeId, { words: WORDS, approved: true })).toEqual(
+      refusal("too_many_namesakes"),
+    );
+    expect(
+      await saveFacts(t, other, { identity: { name: "Cafe", aliases: [] } }),
+    ).toEqual(refusal("too_many_namesakes"));
   });
 
   it("waits until Apple's name and point are replaced", async () => {

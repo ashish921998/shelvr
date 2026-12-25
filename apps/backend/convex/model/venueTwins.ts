@@ -14,7 +14,7 @@ const MAX_NAMESAKES = 100;
 const MAX_SIMILAR = 50;
 const MAX_TWINS = 20;
 
-export type Spot = Pick<Place, "name" | "lat" | "lng" | "kind">;
+export type Spot = Pick<Place, "name" | "lat" | "lng" | "kind" | "cityId">;
 
 export type Twin = {
   place: Place;
@@ -65,8 +65,18 @@ export async function venueTwins(
       q.search("searchName", searchName),
     )
     .take(MAX_SIMILAR);
+  const { cityId } = spot;
+  const inCity =
+    cityId === undefined
+      ? []
+      : await ctx.db
+          .query("places")
+          .withSearchIndex("search_folded_name_by_city", (q) =>
+            q.search("searchName", searchName).eq("cityId", cityId),
+          )
+          .take(MAX_SIMILAR);
   const rows = new Map(
-    [...near, ...named, ...similar].map((row) => [row._id, row]),
+    [...near, ...named, ...inCity, ...similar].map((row) => [row._id, row]),
   );
   const found = new Map<Id<"places">, Twin>();
   for (const row of rows.values()) {

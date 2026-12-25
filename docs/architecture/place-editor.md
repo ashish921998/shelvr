@@ -75,27 +75,47 @@ needs no import of open data.
 `tools/verify-place-editor.mjs` starts the editor against a real, empty, local Convex backend and walks one invented Lisbon venue through it. It refuses any other
 deployment and needs no account or key. CI runs the same steps on `convex-test`, which has no concurrent transactions and no real search index.
 
-Follow [Check an import on a local backend](place-catalog.md#check-an-import-on-a-local-backend) with this branch's commit, up to and including
-`export CONVEX_AGENT_MODE=anonymous` in the second terminal. In that terminal:
+Use a separate checkout, so your own `.env.local` stays as it is, and a new backend. One that ran another check is not empty. In the first terminal:
 
 ```sh
+git fetch origin && git worktree add ../shelvr-editor-check <commit>
+cd ../shelvr-editor-check && pnpm install --frozen-lockfile
+cd apps/backend && export CONVEX_AGENT_MODE=anonymous
 unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY
+pnpm exec convex init && pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
+pnpm exec convex dev
 ```
 
+Leave it running. When it says that the functions are ready, open a second terminal in the same `apps/backend` directory:
+
 ```sh
+export CONVEX_AGENT_MODE=anonymous
+unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY
+git status --short convex/_generated
 node ../../tools/verify-place-editor.mjs
 ```
 
-Expected: eleven numbered lines, then `The place editor workflow passed`, and exit code 0. Then try the page on the same backend:
+`git status` must print nothing: Convex's own generator agrees with the committed files. The check must print eleven numbered lines, then
+`The place editor workflow passed`, and exit with 0. It failed if it prints `FAILED:` or stops before line 11.
+
+Then try the page on the same backend, and stop both terminals with Ctrl+C:
 
 ```sh
 node ../../tools/place-editor.mjs --edit
 ```
 
+Remove the checkout and its backend before trying again:
+
+```sh
+cd ../../../shelvr && git worktree remove --force ../shelvr-editor-check
+```
+
 ## Limits
 
 - Search finds a venue by its name, not by its other names.
-- A duplicate under a different name, with no word in common, is not found.
+- A duplicate under a different name, with no word in common, is not found. The check also compares at most 50 similar names in
+  the city, so it can miss one in a city with more.
+- An approval that no longer counts, such as one on a hidden venue, still uses one of the city's 300 until it is removed.
 - A venue added by hand can be taken down while it has no provider id. It cannot be brought back here, and its name stays taken at that spot.
 - An imported venue is hidden with `tools/place-visibility.mjs`, not here.
 - When two venues are merged, the approval stays on the one that went away, so neither is in plans until the survivor is approved.

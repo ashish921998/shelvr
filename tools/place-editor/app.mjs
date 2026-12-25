@@ -16,6 +16,8 @@ const CITY_KEY = "place-editor-city";
 const LOST =
   "The answer did not arrive. Look at the terminal, then load the venue again to see whether it was saved.";
 const REFUSALS = {
+  target:
+    "The deployment changed since the editor started. Stop it and start it again.",
   token: "This page is not signed in. Open the link from the terminal again.",
   read_only: "The editor is read-only. Start it again with --edit.",
 };
@@ -91,18 +93,17 @@ function say(node, text, tone = "") {
 
 const messageLine = () => h("p", { class: "message", role: "status" });
 
-async function during(node, message, work) {
-  const buttons = [...node.querySelectorAll("button")].filter(
-    (button) => !button.disabled,
-  );
-  for (const button of buttons) button.disabled = true;
+async function during(message, work) {
+  const focused = document.activeElement;
+  document.body.inert = true;
   say(message, "Working…");
   try {
     await work();
   } catch (error) {
     say(message, error.message, "bad");
   } finally {
-    for (const button of buttons) button.disabled = false;
+    document.body.inert = false;
+    if (focused?.isConnected) focused.focus({ preventScroll: true });
   }
 }
 
@@ -174,7 +175,7 @@ async function finish(outcome, message, key, success) {
       saved: key,
       note: `${success} ${new Date().toLocaleTimeString()}`,
     });
-    await refreshList();
+    void refreshList();
     return;
   }
   if (outcome.kind === "refused") {
@@ -191,7 +192,7 @@ async function finish(outcome, message, key, success) {
       "button",
       {
         type: "button",
-        onclick: () => openVenue(state.venue.placeId, true),
+        onclick: () => openVenue(state.venue.placeId),
       },
       "Load the newest version",
     ),
@@ -210,7 +211,7 @@ function section(key, title, group, children, read, { source = true } = {}) {
       oninput: () => form.setAttribute("data-dirty", ""),
       onsubmit: (event) => {
         event.preventDefault();
-        void during(form, message, async () => {
+        void during(message, async () => {
           const facts = read(form);
           const sourceUrl = source
             ? valueOf(form, "sourceUrl")
@@ -372,7 +373,7 @@ function hoursSection(venue) {
       h(
         "p",
         { class: "hint wide" },
-        `Write 09:00-17:30, or 12:00-15:00, 19:00-02:00, or closed. Times are local to ${venue.timezone ?? "the city"}. Leave every day empty to clear the hours.${dated > 0 ? ` ${dated} dated exceptions stay as they are.` : ""}`,
+        `Write 09:00-17:30, or 12:00-15:00, 19:00-02:00, or closed. Times are local to ${venue.timezone ?? "the city"}. Leave every day empty to clear the hours.${dated > 0 ? ` ${dated} dated exceptions stay, unless you clear the hours.` : ""}`,
       ),
     ],
     (form) => {
@@ -503,7 +504,7 @@ const readWords = (form) =>
 function planningSection(venue) {
   const message = messageLine();
   const save = (change, success) => () =>
-    void during(form, message, async () => {
+    void during(message, async () => {
       const outcome = await call("savePlanning", {
         placeId: state.venue.placeId,
         revision: state.venue.revision,
@@ -511,7 +512,7 @@ function planningSection(venue) {
       });
       await finish(outcome, message, "planning", success);
     });
-  const removed = () =>
+  const unsaved = () =>
     form.hasAttribute("data-dirty") ? { words: readWords(form) } : {};
   const button = (label, onclick, main) =>
     h(
@@ -598,18 +599,21 @@ function planningSection(venue) {
               : null,
             button(
               "Remove approval",
-              save(() => ({ approved: false }), "Approval removed at"),
+              save(
+                () => ({ ...unsaved(), approved: false }),
+                "Approval removed at",
+              ),
             ),
           ]
         : button("Approve for plans", approveNow, true),
       venue.isPick
         ? button(
             "Remove Shelvr Pick",
-            save(() => ({ ...removed(), pick: false }), "Pick removed at"),
+            save(() => ({ ...unsaved(), pick: false }), "Pick removed at"),
           )
         : button(
             "Make it a Shelvr Pick",
-            save(() => ({ ...removed(), pick: true }), "Picked at"),
+            save(() => ({ ...unsaved(), pick: true }), "Picked at"),
           ),
     ),
     message,
@@ -755,7 +759,7 @@ function overview(venue) {
                 )
               )
                 return;
-              void during(card, message, async () =>
+              void during(message, async () =>
                 finish(
                   await call("withdraw", {
                     placeId: state.venue.placeId,
@@ -821,20 +825,17 @@ function markCurrent() {
     );
 }
 
-async function openVenue(placeId, force = false) {
-  if (!force && !mayLeave()) return;
+async function openVenue(placeId) {
+  if (!mayLeave()) return;
   const status = $("list-status");
-  say(status, "Loading…");
-  try {
+  await during(status, async () => {
     const venue = await call("venue", { placeId });
     if (venue === null) throw new Error("This venue is gone.");
     if (venue.placeId !== state.venue?.placeId) state.sourceUrl = "";
     showVenue(venue);
     say(status, "");
     $("editor").scrollIntoView({ block: "start" });
-  } catch (error) {
-    say(status, error.message, "bad");
-  }
+  });
 }
 
 function showAdd() {
@@ -870,7 +871,7 @@ function showAdd() {
       },
       onsubmit: (event) => {
         event.preventDefault();
-        void during(form, message, async () => {
+        void during(message, async () => {
           const draft = readDraft();
           const checked = await call("previewVenue", { draft });
           say(
@@ -879,7 +880,7 @@ function showAdd() {
             checked.problems.length > 0 ? "bad" : "",
           );
           if (checked.confirmation !== undefined || checked.twins.length > 0)
-            result.replaceChildren(addPreview(draft, checked));
+            result.replaceChildren(addPreview(draft, city, checked));
         });
       },
     },
@@ -906,7 +907,7 @@ function showAdd() {
   $("editor").replaceChildren(form, result);
 }
 
-function addPreview(draft, { twins, confirmation }) {
+function addPreview(draft, city, { twins, confirmation }) {
   if (confirmation === undefined)
     return h("div", { class: "card" }, twinList(twins));
   const message = messageLine();
@@ -931,7 +932,14 @@ function addPreview(draft, { twins, confirmation }) {
       h("li", {}, "It does not appear on Discover."),
       h("li", {}, "Plans leave it out until you approve it."),
     ),
-    h("p", {}, mapLink(draft.lat, draft.lng)),
+    h(
+      "p",
+      {},
+      [draft.address, draft.neighborhood, draft.postalCode, city.name]
+        .filter(Boolean)
+        .join(", "),
+    ),
+    h("p", {}, `${draft.lat}, ${draft.lng}. `, mapLink(draft.lat, draft.lng)),
     twinList(twins),
     h(
       "label",
@@ -945,7 +953,7 @@ function addPreview(draft, { twins, confirmation }) {
     message,
   );
   add.addEventListener("click", () =>
-    during(card, message, async () => {
+    during(message, async () => {
       const outcome = await call("createVenue", { draft, confirmation });
       if (outcome.kind === "stale")
         throw new Error("Something changed since the check. Check again.");
@@ -953,7 +961,7 @@ function addPreview(draft, { twins, confirmation }) {
         throw new Error(outcome.problems.map(explain).join("\n"));
       state.sourceUrl = draft.sourceUrl;
       showVenue(outcome.venue, { saved: "overview", note: "Added." });
-      await refreshList();
+      void refreshList();
     }),
   );
   return card;
