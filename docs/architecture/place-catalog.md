@@ -2766,7 +2766,7 @@ and a decision without its venue or review. It reports ids that moved on and ans
   catalog imported by older code, import the area again before settling anything as new.
 - Reviews that involve an Apple venue stay open until the Apple decision, also when the answer is obvious.
 - Two venues that are both editorial cannot be merged.
-- A merge with a venue of more than 50 references of one provider, 50 facts, 50 redirects or 200 history rows is refused.
+- A merge with a venue of more than 50 references of one provider, 50 facts, 50 redirects or 200 history rows is refused, and so is one that would leave the survivor above those limits.
 - The review sweep reads every open review once per merge: a hundred per step.
 - `places:storeCatalog`, the older direct writer, waits for an open merge and never merges away a venue that others were merged into. It sends that pair to review.
 - The reason is stored as typed. Do not put a person's name or details in it.

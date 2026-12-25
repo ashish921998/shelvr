@@ -26,6 +26,8 @@ import {
 } from "./providerRefs";
 import { distanceKm, SAME_PLACE_KM } from "./trip";
 import {
+  MAX_HISTORY,
+  MAX_REDIRECTS,
   type VenueBlock,
   venueBlock,
   venueState,
@@ -45,6 +47,8 @@ export type PairBlock =
   | "broken_owner"
   | "id_claimed_elsewhere"
   | "too_many_references"
+  | "too_many_redirects"
+  | "too_much_history"
   | "choose_ids";
 
 export const PAIR_ADVICE: Record<PairBlock, string> = {
@@ -55,6 +59,10 @@ export const PAIR_ADVICE: Record<PairBlock, string> = {
   id_claimed_elsewhere:
     "A third venue also holds an id that this merge would move or retire. Settle that first, or keep the other id",
   too_many_references: "The venue would hold more than 50 ids of one provider",
+  too_many_redirects:
+    "More than 50 venues would point to the one that stays, and later checks could not read them all",
+  too_much_history:
+    "The venue that stays would hold more field history than later checks can read",
   choose_ids:
     "Both venues have a current id of one provider. Pass --keep=<provider>:<id> for each one in collisions",
 };
@@ -239,6 +247,29 @@ async function pairWarnings(
   ];
 }
 
+function sizeBlocks(
+  survivor: VenueState,
+  loser: VenueState,
+  conflicts: readonly Doc<"placeMatchReviews">[],
+): PairBlock[] {
+  const redirects = survivor.redirects.length + loser.redirects.length + 1;
+  const history = new Set(
+    [
+      ...survivor.history,
+      ...loser.history,
+      ...loser.facts.filter((row) => row.expiresAt !== undefined),
+      ...conflicts.map((row) => ({
+        field: row.field,
+        source: row.proposedSource,
+      })),
+    ].map(({ field, source }) => `${field} ${source}`),
+  );
+  return [
+    ...(redirects > MAX_REDIRECTS ? (["too_many_redirects"] as const) : []),
+    ...(history.size > MAX_HISTORY ? (["too_much_history"] as const) : []),
+  ];
+}
+
 export async function planMerge(
   ctx: QueryCtx,
   { survivorId, loserId, keep }: MergeTarget,
@@ -274,8 +305,11 @@ export async function planMerge(
   if (distanceKm(survivor.place, loser.place) > CITY_CONFIRM_KM)
     blocks.push({ venue: "pair", reason: "too_far" });
   const ids = await planIds(ctx, survivor, loser, keep);
+  const conflicts = await openConflictsOf(ctx, loserId);
   blocks.push(
-    ...ids.blocks.map((reason) => ({ venue: "pair" as const, reason })),
+    ...[...ids.blocks, ...sizeBlocks(survivor, loser, conflicts)].map(
+      (reason) => ({ venue: "pair" as const, reason }),
+    ),
   );
   const open = [];
   for (const { provider, ref } of ids.moved)
@@ -294,7 +328,7 @@ export async function planMerge(
       loser,
       ids.moved,
       open,
-      await openConflictsOf(ctx, loserId),
+      conflicts,
     ]),
   };
 }

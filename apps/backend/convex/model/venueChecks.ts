@@ -7,7 +7,7 @@ type Place = Doc<"places">;
 
 const MAX_FACTS = 50;
 export const MAX_REDIRECTS = 50;
-const MAX_HISTORY = 200;
+export const MAX_HISTORY = 200;
 
 export type VenueRole = "target" | "survivor" | "loser";
 

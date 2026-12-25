@@ -556,6 +556,38 @@ describe("what cannot be merged", () => {
       });
     expect(await blocked(t, pair)).toEqual(["loser unverifiable"]);
   });
+
+  it("venues that together would leave the survivor too large to check", async () => {
+    const { t, pair, survivorId, loserId } = await castles();
+    for (let i = 0; i < 49; i++)
+      await insertPlace(t, `Redirect ${i}`, {
+        status: "hidden",
+        mergedInto: survivorId,
+      });
+    await pairConfirmed(t, pair);
+    await insertPlace(t, "Last redirect", {
+      status: "hidden",
+      mergedInto: loserId,
+    });
+    expect(await blocked(t, pair)).toEqual(["pair too_many_redirects"]);
+    await t.run(async (ctx) => {
+      for (const [placeId, count] of [
+        [survivorId, 200],
+        [loserId, 1],
+      ] as const)
+        for (let i = 0; i < count; i++)
+          await ctx.db.insert("placeFieldExpirations", {
+            placeId,
+            field: `${placeId} ${i}`,
+            source: "overture",
+            observedAt: 1,
+          });
+    });
+    expect(await blocked(t, pair)).toEqual([
+      "pair too_many_redirects",
+      "pair too_much_history",
+    ]);
+  });
 });
 
 describe("hiding and restoring around a merge", () => {
