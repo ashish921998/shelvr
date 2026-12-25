@@ -2450,7 +2450,9 @@ nothing subscribes to the query, and its `now` argument already changes on every
 **Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review per
 provider that sends it, and for a second provider id one per record, however often it is sent, dated by the newest release that sent it. A writer that
 names no source, such as `storeCatalog` or a merge, keeps its own review beside them. A record that
-resolves closes its own reviews of its ids and those with no source, except a `value_conflict`. A
+resolves closes the reviews it opened itself and those with no source, except a `value_conflict`. It
+never closes what another record asked about a shared second id. When its ids belong to two venues, the
+review of that pair replaces its earlier ones about the second id. A
 `provider_conflict` with no source stays open while it names a venue other than the one that now holds
 the id, so two venues that a merge refused stay in review until they are one. A provider never closes, dates or rewrites a review that another provider opened. An
 `unknown_city` review stays open until the venue really holds a `cityId`. Nothing else is removed when a
@@ -2710,7 +2712,7 @@ again. A second provider id on the record is ignored when it belongs to a venue 
 
 An open review now follows its record. When a newer release changes a record that has several open reviews, each of them takes the new
 name, city and point together with the release. Before, only one did, and the others showed old values under the new release.
-A review about a second provider id also stores the record it came from, in `placeMatchReviews.proposedRef`. Only that record updates or dates it. Another record with the same second id gets its own review, and one answer closes them all. When 20 reviews of an id are open, another record only adds its venue to one of them. A second-id review from before this field cannot be settled until its area is imported again, with the same or a newer release.
+A review about a second provider id also stores the record it came from, in `placeMatchReviews.proposedRef`. Only that record updates, dates or closes it during an import. Another record with the same second id gets its own review, and one answer closes them all. When 20 reviews of an id are open, another record only adds its venue to one of them. A second-id review from before this field cannot be settled until its area is imported again, with the same or a newer release.
 
 **Which venues can be merged.** Two unmerged `catalog` venues that nothing hides, at most 50 km apart. The one that goes away is the loser and
 the other the survivor. A venue is refused when it, or a venue merged into it, holds an Apple id, category, reference or fact, even

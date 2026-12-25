@@ -263,6 +263,67 @@ describe("a second id that several records carry", () => {
     await unchangedByRepeat(t, both);
   });
 
+  it.each(["before", "after"])(
+    "keeps the question of a record sent %s a new venue that takes it",
+    async (order) => {
+      const { t, review, venue } = await asked();
+      const bakery = named("n", "New Bakery", {
+        lat: 38.76,
+        foursquareRef: f2,
+      });
+      const a = cafe("a", { foursquareRef: f2 });
+      const places =
+        order === "before" ? [a, other, bakery] : [bakery, other, a];
+      await importNewer(t, places);
+      const open = async () =>
+        (await reviews(t)).filter((row) => row.status === "open");
+      expect(await open()).toMatchObject([{ proposedRef: "a", name: "Cafe" }]);
+      await importNewer(t, places);
+      const taker = await venueNamed(t, "New Bakery");
+      const [question, ...rest] = await open();
+      expect(rest).toEqual([]);
+      expect(question).toMatchObject({ ref: "a", proposedRef: "a" });
+      expect(question.placeIds).toEqual(
+        expect.arrayContaining([venue._id, taker._id]),
+      );
+      expect(
+        (await reviews(t)).find(({ _id }) => _id === review._id),
+      ).toMatchObject({ status: "resolved" });
+      await unchangedByRepeat(t, places);
+      await settle(t, {
+        reviewId: question._id,
+        choice: "existing",
+        placeId: venue._id,
+      });
+      await importNewer(t, places);
+      expect(await openReasons(t)).toEqual([]);
+      await expectAuditsClean(t);
+    },
+  );
+
+  it("closes with its own record, not with another", async () => {
+    const { t, review } = await asked();
+    await importNewer(t, [
+      { ...other, foursquareRef: f2 },
+      cafe("a", { foursquareRef: f2 }),
+    ]);
+    const [second] = await openFrom(t, "z");
+    await t.run(async (ctx) => {
+      const [held] = (await ctx.db.query("placeProviderRefs").collect()).filter(
+        ({ ref }) => ref === f1,
+      );
+      await ctx.db.delete(held._id);
+    });
+    await importNewer(t, [
+      { ...other, foursquareRef: f2 },
+      cafe("a", { foursquareRef: f2 }),
+    ]);
+    const status = async (id: typeof review._id) =>
+      (await reviews(t)).find(({ _id }) => _id === id)?.status;
+    expect(await status(review._id)).toBe("resolved");
+    expect(await status(second._id)).toBe("open");
+  });
+
   it("is not touched by another record that only moved", async () => {
     const { t, review } = await asked();
     await importNewer(t, [

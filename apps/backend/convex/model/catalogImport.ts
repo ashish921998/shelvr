@@ -109,6 +109,7 @@ type Decision =
   | {
       outcome: Exclude<VenueOutcome, Settled["outcome"]>;
       drafts: ReviewDraft[];
+      replaces?: ImportId[];
       settledAt?: Id<"places">;
     };
 
@@ -190,8 +191,17 @@ export async function importPlace(
     let openedReviews = 0;
     for (const draft of decision.drafts)
       if ((await recordReview(ctx, draft)).opened) openedReviews++;
+    for (const { provider, ref } of decision.replaces ?? [])
+      for (const row of await openReviews(ctx, provider, ref))
+        if (isAnswered(row, run, place.ref)) await resolveReview(ctx, row._id);
     if (decision.settledAt !== undefined)
-      await settleReviews(ctx, run, [incoming.ids[0]], decision.settledAt);
+      await settleReviews(
+        ctx,
+        run,
+        [incoming.ids[0]],
+        place.ref,
+        decision.settledAt,
+      );
     if (decision.outcome !== "outdated")
       await confirmReviews(
         ctx,
@@ -225,7 +235,7 @@ export async function importPlace(
   const city = ours
     ? await reviewCity(ctx, placeId, incoming)
     : { unknown: false, opened: false };
-  await settleReviews(ctx, run, ids, placeId);
+  await settleReviews(ctx, run, incoming.ids, place.ref, placeId);
   await confirmReviews(ctx, run, own, incoming.record);
   return {
     outcome,
@@ -364,6 +374,7 @@ async function decideVenue(
             target.places.map((venue) => venue._id),
           ),
         ],
+        replaces: incoming.ids.slice(1),
       };
     case "write": {
       const venue = target.place;
@@ -600,26 +611,32 @@ async function namesAnotherVenue(
   return false;
 }
 
+const resolveReview = (ctx: MutationCtx, id: Review["_id"]) =>
+  ctx.db.patch(id, { status: "resolved", resolvedAt: Date.now() });
+
+const isAnswered = (row: Review, run: Release, sender: string): boolean =>
+  row.reason !== "value_conflict" &&
+  row.proposedSource === run.provider &&
+  senderOf(row) === sender &&
+  (row.proposedObservedAt ?? 0) <= run.observedAt;
+
 async function settleReviews(
   ctx: MutationCtx,
   run: Release,
   ids: readonly ImportId[],
+  sender: string,
   placeId: Id<"places">,
 ): Promise<void> {
   const placed = (await ctx.db.get(placeId))?.cityId !== undefined;
   for (const { provider, ref } of ids)
     for (const row of await openReviews(ctx, provider, ref))
       if (
-        row.reason !== "value_conflict" &&
-        (row.proposedSource ?? run.provider) === run.provider &&
-        (row.proposedObservedAt ?? 0) <= run.observedAt &&
-        (row.reason !== "unknown_city" || placed) &&
-        !(await namesAnotherVenue(ctx, row, placeId))
+        (row.proposedSource === undefined
+          ? !(await namesAnotherVenue(ctx, row, placeId))
+          : isAnswered(row, run, sender)) &&
+        (row.reason !== "unknown_city" || placed)
       )
-        await ctx.db.patch(row._id, {
-          status: "resolved",
-          resolvedAt: Date.now(),
-        });
+        await resolveReview(ctx, row._id);
 }
 
 async function confirmReviews(
