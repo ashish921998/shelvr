@@ -12,6 +12,7 @@ import { isPinterestHost, normalizeExternalUrl } from "./externalUrl";
 import type { PostMedia } from "./itemFields";
 import type { ListedPlace } from "./placeList";
 import { readImageSize } from "./imageSize";
+import { clipText } from "./clipText";
 
 export { z } from "zod";
 export { env } from "../_generated/server";
@@ -197,7 +198,7 @@ function htmlToText(html: string): string {
     )
     .filter((para) => para !== "")
     .join("\n\n");
-  return text.slice(0, MAX_STORED_CONTENT_CHARS);
+  return clipText(text, MAX_STORED_CONTENT_CHARS);
 }
 
 const MIN_ARTICLE_CHARS = 120;

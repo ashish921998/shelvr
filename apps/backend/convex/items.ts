@@ -69,7 +69,6 @@ import {
   placePinsValidator,
   postMediaValidator,
   PROCESSING_STALE_MS,
-  recipeValidator,
 } from "./model/itemFields";
 import {
   imageSizeError,
@@ -95,6 +94,7 @@ import {
   syncSavePlaceOf,
   type PlaceSave,
 } from "./model/savePlaces";
+import { clipText } from "./model/clipText";
 
 export { intentKindValidator, intentValidator, PROCESSING_STALE_MS };
 
@@ -155,7 +155,6 @@ const itemFields = {
   isSticker: v.optional(v.boolean()),
   tags: v.array(v.string()),
   content: v.optional(v.string()),
-  recipe: v.optional(recipeValidator),
   siteName: v.optional(v.string()),
   author: v.optional(v.string()),
   heroImageUrl: v.optional(v.string()),
@@ -212,19 +211,14 @@ const enrichedItemWithSpacesValidator = v.object({
   ),
 });
 
-export const itemCardValidator = enrichedItemValidator
-  .omit(
-    "userId",
-    "content",
-    "articleMedia",
-    "recipe",
-    "searchText",
-    "products",
-    "productsStatus",
-  )
-  .extend({
-    hasRecipe: v.optional(v.literal(true)),
-  });
+export const itemCardValidator = enrichedItemValidator.omit(
+  "userId",
+  "content",
+  "articleMedia",
+  "searchText",
+  "products",
+  "productsStatus",
+);
 
 export type ItemCard = Infer<typeof itemCardValidator>;
 
@@ -278,13 +272,12 @@ export async function toItemCard(
     userId: _userId,
     content: _content,
     articleMedia: _articleMedia,
-    recipe,
     searchText: _searchText,
     products: _products,
     productsStatus: _productsStatus,
     ...card
   } = await enrichItem(ctx, item, removals);
-  return recipe ? { ...card, hasRecipe: true } : card;
+  return card;
 }
 
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
@@ -1716,7 +1709,7 @@ async function scheduleSaveTelemetry(
     itemType: item.type,
     savedAt: item._creationTime,
     ...telemetry,
-    sessionId: telemetry?.sessionId?.slice(0, 128),
+    sessionId: telemetry?.sessionId && clipText(telemetry.sessionId, 128),
   });
 }
 
@@ -1852,8 +1845,8 @@ export const savePickedPlace = authedMutation({
     requireOperationId(args.operationId);
     const name = args.name.trim();
     const city = args.city.trim();
-    const address = args.address?.trim().slice(0, MAX_PICKED_TEXT) ?? "";
-    const category = args.category?.trim().slice(0, 60);
+    const address = clipText(args.address?.trim() ?? "", MAX_PICKED_TEXT);
+    const category = clipText(args.category?.trim() ?? "", 60);
     if (
       !name ||
       !city ||
@@ -2092,7 +2085,10 @@ export const getSharePreview = internalQuery({
       description: item.description,
       imageUrl: imageUrl ?? undefined,
       sourceUrl: item.type === "link" ? item.url : undefined,
-      noteText: item.type === "note" ? item.note?.slice(0, 500) : undefined,
+      noteText:
+        item.type === "note" && item.note !== undefined
+          ? clipText(item.note, 500)
+          : undefined,
       senderName: await senderFirstName(ctx, link.userId),
     };
   },

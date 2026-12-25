@@ -447,6 +447,21 @@ describe("readPage for Pinterest pins", () => {
   });
 });
 
+it("replaces half an emoji a website wrote into its own page", async () => {
+  const url = "https://example.com/bay";
+  serve({
+    [url]: html(
+      url,
+      `<html><head><meta property="og:title" content="Bay &#55356; view"><meta property="og:description" content="Bridge &#55356;&#57097;"></head><body><article><p>${"Fog over the bay. ".repeat(40)}&#55356;</p></article></body></html>`,
+    ),
+  });
+  const read = await readPage(url);
+  if (read.status !== "ok") throw new Error("expected a readable page");
+  expect(read.page.title).toBe("Bay \uFFFD view");
+  expect(read.page.description).toBe("Bridge 🌉");
+  expect(read.page.content?.isWellFormed()).toBe(true);
+});
+
 const INSTAGRAM_SHELL =
   '<html><head><title>Instagram</title><meta property="og:title" content="Instagram" /></head><body></body></html>';
 

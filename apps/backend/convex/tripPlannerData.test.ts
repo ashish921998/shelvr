@@ -731,6 +731,20 @@ describe("addTripStop", () => {
     });
   });
 
+  it("adds a place from a save whose long title has an emoji at the cut", async () => {
+    const { base, t, tripId, itemId } = await setup(TRIP);
+    await base.run((ctx) =>
+      ctx.db.patch(itemId, { title: `${"x".repeat(79)}🌉 Bay` }),
+    );
+    await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 2,
+      place: { kind: "save", itemId, name: "Time Out Market" },
+    });
+    const trip = await t.query(api.tripPlannerData.getTripPlan, { tripId });
+    expect(trip?.days[1][1].why).toBe("x".repeat(79));
+  });
+
   it("adds a saved place with the save's own pin and counts it as saved", async () => {
     const { base, t, tripId, itemId } = await setup(TRIP);
     await t.mutation(api.tripPlannerData.addTripStop, {

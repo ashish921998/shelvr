@@ -12,7 +12,10 @@ import {
   appleMapsLookup,
   appleMapsSearchCities,
   type AppleCity,
+  appleMapsFind,
+  appleMapsFindPlaces,
   appleMapsSearchPlaces,
+  UNAVAILABLE,
   type ApplePoi,
 } from "./model/appleMaps";
 import { logEvent } from "./model/log";
@@ -722,6 +725,8 @@ type SearchClaim = {
 
 type SearchResult = { available: boolean; places: TripPlace[] };
 
+const SEARCH_UNAVAILABLE: SearchResult = { available: false, places: [] };
+
 async function placeSearch(
   typed: string,
   locale: string | undefined,
@@ -733,7 +738,7 @@ async function placeSearch(
   // The trip's centre comes from the saves' pins, so a declined account sends Apple nothing,
   // as createTripPlan does.
   const maps = claim.aiAllowed ? await openMaps(appleLang(locale)) : null;
-  if (maps === null) return { available: false, places: [] };
+  if (maps === null) return SEARCH_UNAVAILABLE;
   if (claim.countries?.length) {
     const near =
       claim.centre ??
@@ -742,23 +747,26 @@ async function placeSearch(
       )
         ? null
         : await appleMapsLookup(maps.token, "geocode", claim.city));
-    const places = await appleMapsSearchPlaces(maps.token, query, {
+    const places = await appleMapsFindPlaces(maps.token, query, {
       countries: claim.countries,
       ...(near ? { near } : {}),
       ...(maps.lang ? { lang: maps.lang } : {}),
     });
+    if (places === UNAVAILABLE) return SEARCH_UNAVAILABLE;
     return { available: true, places };
   }
   const centre =
-    claim.centre ?? (await appleMapsLookup(maps.token, "geocode", claim.city));
+    claim.centre ?? (await appleMapsFind(maps.token, "geocode", claim.city));
+  if (centre === UNAVAILABLE) return SEARCH_UNAVAILABLE;
   if (centre === null) {
     logEvent("info", "trip_search_no_centre", {});
     return { available: true, places: [] };
   }
-  const found = await appleMapsSearchPlaces(maps.token, query, {
+  const found = await appleMapsFindPlaces(maps.token, query, {
     near: centre,
     ...(maps.lang !== undefined ? { lang: maps.lang } : {}),
   });
+  if (found === UNAVAILABLE) return SEARCH_UNAVAILABLE;
   const places = found
     .filter((place) => distanceKm(place, centre) <= SEARCH_RADIUS_KM)
     .slice(0, MAX_SEARCH_RESULTS);
@@ -809,11 +817,11 @@ export const searchTripStays = action({
         {},
       ))
     )
-      return { available: false, places: [] };
+      return SEARCH_UNAVAILABLE;
     const maps = await openMaps(appleLang(args.locale));
-    if (maps === null) return { available: false, places: [] };
+    if (maps === null) return SEARCH_UNAVAILABLE;
     const city = args.city?.trim().slice(0, MAX_CITY_CHARS);
-    const places = await appleMapsSearchPlaces(
+    const places = await appleMapsFindPlaces(
       maps.token,
       city ? `${query}, ${city}` : query,
       {
@@ -822,6 +830,7 @@ export const searchTripStays = action({
         ...(maps.lang ? { lang: maps.lang } : {}),
       },
     );
+    if (places === UNAVAILABLE) return SEARCH_UNAVAILABLE;
     return { available: true, places };
   },
 });

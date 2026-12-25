@@ -6,6 +6,7 @@ import {
   appleMapsFind,
   appleMapsLookup,
   UNAVAILABLE,
+  appleMapsFindPlaces,
   appleMapsSearchPlaces,
   firstPlace,
   placesOf,
@@ -800,6 +801,17 @@ describe("appleMapsSearchPlaces", () => {
         throwing as unknown as typeof fetch,
       ),
     ).toEqual([]);
+    const garbled = vi.fn(async () => new Response("{"));
+    for (const broken of [failing, throwing, garbled]) {
+      expect(
+        await appleMapsFindPlaces(
+          "maps",
+          "bars",
+          { near },
+          broken as unknown as typeof fetch,
+        ),
+      ).toBe(UNAVAILABLE);
+    }
     expect(placesOf({ nope: true })).toEqual([]);
     expect(placesOf(null)).toEqual([]);
   });

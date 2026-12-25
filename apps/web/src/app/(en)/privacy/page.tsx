@@ -148,14 +148,15 @@ export default function PrivacyPage() {
           To find the places in your saves, Shelvr sends content from its server
           to Google’s Gemini API. What is sent: a link’s address and what we
           read from it, such as its title, creator, description, and up to about
-          30,000 characters of page text; a reel’s or TikTok’s caption and what
-          is said in the video; the places in a shared Google Maps list, with
-          their addresses, map points, and notes; a note’s title and up to about
-          8,000 characters of its text; and photos you save, with any text you
-          send with them through Siri or Shortcuts and any text the app reads
-          from them on your device. If your account has spaces, their names and
-          descriptions can also be sent, and so can the titles, descriptions,
-          tags, and links of saves being matched to them.
+          30,000 characters of page text; the caption of a reel, TikTok, or
+          YouTube Short and what is said in the video; the places in a shared
+          Google Maps list, with their addresses, map points, and notes; a
+          note’s title and up to about 8,000 characters of its text; and photos
+          you save, with any text you send with them through Siri or Shortcuts
+          and any text the app reads from them on your device. If your account
+          has spaces, their names and descriptions can also be sent, and so can
+          the titles, descriptions, tags, and links of saves being matched to
+          them.
         </p>
         <p className="mt-2">
           To read a link you save, our server requests it from the site it
@@ -193,21 +194,26 @@ export default function PrivacyPage() {
           models and does not share it for advertising.
         </p>
         <p className="mt-2">
-          To find places in a TikTok or Instagram reel, including videos with no
-          caption, Shelvr may send its public link to Treg (treg.to), which uses
-          ScrapeCreators to return a TikTok’s caption or what is said in the
-          video. That text is then sent to Gemini to extract the places.
+          To find places in a TikTok, Instagram video, or YouTube Short you
+          save, including videos with no caption, Shelvr may send its link to
+          outside services that return a TikTok’s caption or what is said in the
+          video. A TikTok or YouTube Short link may go first to Monid
+          (monid.ai). If Monid returns nothing, or for an Instagram video, the
+          link may go to Treg (treg.to), which uses ScrapeCreators. The link can
+          be sent as you shared it, including that platform’s share code, but
+          without your Shelvr name or account. The text we get back is then sent
+          to Gemini to extract the places.
         </p>
         <p className="mt-2">
           The reel place finder and the Oracle on this website work without an
-          account. The reel place finder reads the link you paste, as above, and
-          sends what it reads to Gemini to list the places. The Oracle reads any
-          links you give it and sends what it reads, along with anything else
-          you give it, such as titles or a screenshot, to Gemini for a reading.
-          We do not store what you submit or the results. We do keep a rate
-          limit record keyed to your IP address, to limit how often these tools
-          can be used. The waitlist and plan vote pages use the same kind of
-          rate limit.
+          account. The reel place finder reads the link you paste, may send a
+          TikTok link to Treg as above, and sends what it reads to Gemini to
+          list the places. The Oracle reads any links you give it and sends what
+          it reads, along with anything else you give it, such as titles or a
+          screenshot, to Gemini for a reading. We do not store what you submit
+          or the results. We do keep a rate limit record keyed to your IP
+          address, to limit how often these tools can be used. The waitlist and
+          plan vote pages use the same kind of rate limit.
         </p>
         <p className="mt-2">
           Transient AI failures do not delete content you already captured.
@@ -295,8 +301,13 @@ export default function PrivacyPage() {
             <strong>Google Maps:</strong> the map in the Android app.
           </li>
           <li>
+            <strong>Monid:</strong> TikTok captions and video transcripts for
+            finding places in TikToks and YouTube Shorts.
+          </li>
+          <li>
             <strong>Treg and ScrapeCreators:</strong> TikTok captions and video
-            transcripts for finding places in TikToks and reels.
+            transcripts for finding places in TikToks, Instagram videos, and
+            YouTube Shorts.
           </li>
           <li>
             <strong>Convex:</strong> database, file storage, and backend

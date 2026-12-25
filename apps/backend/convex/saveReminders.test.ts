@@ -27,12 +27,6 @@ const article = {
   title: "Why bread rises",
   content: "A long read about yeast.",
 };
-const recipe = {
-  type: "link" as const,
-  title: "The best lasagna recipe you will ever make",
-  content: "Layer the pasta, then bake.",
-  recipe: { name: "Lasagna", ingredients: ["pasta"], steps: ["bake"] },
-};
 
 const reel = {
   type: "link" as const,
@@ -177,20 +171,6 @@ describe("choosing a save reminder", () => {
     await open(ids[1], NOW - DAY);
     await prepare();
     expect(await reminders()).toEqual([]);
-  });
-
-  it("offers a page with an old recipe as an article, never as something to cook", async () => {
-    const { prepare, due, reminders } = await setup({
-      saves: [
-        [2, article],
-        [40, recipe],
-      ],
-    });
-    await prepare();
-    await due(NOW + DAY);
-    await prepare(NOW + DAY);
-    const sent = await reminders();
-    expect(sent.map((reminder) => reminder.kind)).toEqual(["read", "read"]);
   });
 
   it("asks about a saved place before an unread article", async () => {
@@ -996,10 +976,7 @@ describe("delivering a save reminder", () => {
 
   it("closes a cook reminder queued before recipes were retired, unsent", async () => {
     const { t, reminder } = await queued();
-    await t.run(async (ctx) => {
-      await ctx.db.patch(reminder._id, { kind: "cook" });
-      await ctx.db.patch(reminder.itemId, { recipe: recipe.recipe });
-    });
+    await t.run((ctx) => ctx.db.patch(reminder._id, { kind: "cook" }));
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await t.action(internal.notificationDelivery.sendReminder, {

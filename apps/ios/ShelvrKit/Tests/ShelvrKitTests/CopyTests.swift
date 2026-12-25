@@ -66,7 +66,7 @@ struct CopyTests {
   let bundle = try #require(Bundle(url: CopyTests.locales))
   for locale in Copy.supportedLocales {
     let copy = Copy(bundle: bundle, preferredLanguages: [locale], formattingLocale: Locale(identifier: locale))
-    let key = "spaces.saveCount"
+    let key = "homePlaces.spotCount"
     let forms = try #require(Copy.catalog(locale, in: bundle)[key]?.forms)
     for (count, base) in [(0, "other"), (1, "one"), (2, "other"), (1_000_000, "other")] {
       let form = switch locale {
@@ -84,7 +84,7 @@ struct CopyTests {
 
 @Test func keepsIndianNumberGroupingWhenFallingBackToEnglish() throws {
   let copy = Copy(bundle: try #require(Bundle(url: CopyTests.locales)), preferredLanguages: ["hi-IN"])
-  #expect(copy("spaces.saveCount", count: 1_234_567) == "12,34,567 saves")
+  #expect(copy("homePlaces.spotCount", count: 1_234_567) == "12,34,567 places")
 }
 
 @Test func spanishMillionUsesTheDistinctManyForm() throws {

@@ -13,6 +13,7 @@ import {
   type PostMedia,
 } from "../pageReadCore";
 import { xStatusId } from "../externalUrl";
+import { clipText } from "../clipText";
 
 /** oEmbed markup: `<blockquote><p>post text</p>&mdash; Author (@handle) <a>date</a></blockquote>`. */
 export async function fetchXoEmbed(url: string): Promise<PageData> {
@@ -59,7 +60,7 @@ export async function fetchXoEmbed(url: string): Promise<PageData> {
     /(?:twitter\.com|x\.com)\/([^/?#]+)/i,
   )?.[1];
   return {
-    title: content.slice(0, 100) || undefined,
+    title: clipText(content, 100) || undefined,
     siteName: "X",
     author: handle ? `@${handle}` : str("author_name"),
     content: content || undefined,

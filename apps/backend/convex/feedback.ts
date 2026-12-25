@@ -23,6 +23,7 @@ import {
   resendErrorCategoryValidator,
   resendRequest,
 } from "./model/resend";
+import { clipText } from "./model/clipText";
 
 export const FEEDBACK_MESSAGE_MAX_LENGTH = 1000;
 export const MAX_DELIVERY_ATTEMPTS = 10;
@@ -83,7 +84,7 @@ function normalizeFeedbackMessage(raw: string): string {
 
 function boundContext(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
-  const bounded = value.trim().slice(0, MAX_CONTEXT_LENGTH);
+  const bounded = clipText(value.trim(), MAX_CONTEXT_LENGTH);
   return bounded.length > 0 ? bounded : undefined;
 }
 

@@ -1,6 +1,7 @@
 import type { ProvenanceSource } from "./placeRefFields";
 import type { placeDetailValidators } from "./placeDetailsFields";
 import { stableJson } from "./stableJson";
+import { clipText } from "./clipText";
 
 export type { ProvenanceSource };
 
@@ -506,7 +507,7 @@ function draftDecision(
 ): DecideResult {
   const draft = (observation.draft ?? [])
     .slice(0, 20)
-    .map((word) => word.slice(0, 120));
+    .map((word) => clipText(word, 120));
   const supplied = suppliedSummary(observation);
   if (draft.length === 0 && supplied === undefined)
     return { kind: "unchanged" };
@@ -687,7 +688,7 @@ export function canonical(
 }
 
 function clip(value: string): string {
-  return value.slice(0, SUMMARY_LIMIT);
+  return clipText(value, SUMMARY_LIMIT);
 }
 
 function sameValue(left: unknown, right: unknown): boolean {

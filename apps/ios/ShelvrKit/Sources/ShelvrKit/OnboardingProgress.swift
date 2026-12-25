@@ -81,11 +81,6 @@ public struct OnboardingProgress: Codable, Sendable {
     }
   }
 
-  public var payoffKey: String? {
-    guard step == .city, goals.count == 1 else { return nil }
-    return goals.first.map { "onboardingPayoff." + $0 }
-  }
-
   public mutating func resume() {
     if goals == ["date"] || goals == ["travel"] {
       let all = Step.allCases

@@ -460,6 +460,14 @@ describe("fetchXPost", () => {
     );
   });
 
+  it("never cuts an oEmbed post's title through an emoji", async () => {
+    const html = `<blockquote><p>${"x".repeat(99)}🌉 Bay</p></blockquote>`;
+    serveX({ status: 503 }, { status: 200, body: { ...oembedText, html } });
+    const { title } = await fetchXPost("https://x.com/jack/status/20");
+    expect(title?.isWellFormed()).toBe(true);
+    expect(title?.startsWith("x".repeat(99))).toBe(true);
+  });
+
   it("keeps a post oEmbed reports gone as gone", async () => {
     serveX({ status: 404 }, { status: 404 });
     await expect(

@@ -120,6 +120,10 @@ extension Backend {
     try await client.mutation("items:deleteItem", with: ["id": id])
   }
 
+  public func markSaveOpened(_ id: String) async throws {
+    try await client.mutation("notifications:markItemOpened", with: ["itemId": id])
+  }
+
   public func placesForSave(_ id: String) -> some AsyncSequence<SavePlaces?, any Error> {
     query("placeCorrections:getPlaces", with: ["itemId": id], as: SavePlaces?.self)
   }

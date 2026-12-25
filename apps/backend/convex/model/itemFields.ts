@@ -136,15 +136,6 @@ export const failureReasonValidator = v.union(
   v.literal("image_too_large"),
 );
 
-export const recipeValidator = v.object({
-  name: v.optional(v.string()),
-  servings: v.optional(v.string()),
-  ingredients: v.array(v.string()),
-  steps: v.array(v.string()),
-});
-
-export type Recipe = Infer<typeof recipeValidator>;
-
 export const enrichmentValidator = v.union(
   v.literal("partial"),
   v.literal("no_article"),
