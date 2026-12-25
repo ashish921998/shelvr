@@ -983,6 +983,14 @@ async function claimVideoRead(
   );
 }
 
+async function refundTranscriptRead(
+  ctx: ActionCtx,
+  userId: Doc<"items">["userId"],
+): Promise<void> {
+  await rateLimiter.limit(ctx, "videoTranscript", { key: userId, count: -1 });
+  await rateLimiter.limit(ctx, "videoTranscriptGlobal", { count: -1 });
+}
+
 function speechRecipePrompt(page: PageData, transcript: string): string {
   return [
     "This is a short cooking video saved to a save-it-for-later app. Its caption and the transcript of what is said in it follow.",
@@ -1177,8 +1185,10 @@ async function readTranscript(
     video.log("rate_limited");
     return undefined;
   }
-  if (!(await stillAllowed(ctx, aiAllowed, item)) || video.cancel?.aborted)
+  if (!(await stillAllowed(ctx, aiAllowed, item)) || video.cancel?.aborted) {
+    await refundTranscriptRead(ctx, item.userId);
     return undefined;
+  }
   const transcript = await fetchVideoTranscript(
     video.site,
     video.url,
@@ -1424,7 +1434,6 @@ async function handleProcessingFailure(
   error: unknown,
   run: {
     itemType?: "image" | "link" | "note";
-    posterStorageId?: Id<"_storage">;
     startedAt: number;
   },
 ): Promise<string | null> {
@@ -1444,7 +1453,6 @@ async function handleProcessingFailure(
     timedOut ? "process_item_timed_out" : "process_item_failed",
     { item_id: args.itemId, error_category: errorCategory },
   );
-  await discardPoster(ctx, run.posterStorageId);
   await failItemAndRecordOutcome(ctx, args, run, {
     reason: "error",
     telemetry: "failed",
@@ -1464,7 +1472,6 @@ export const processItem = internalAction({
   handler: async (ctx, args) => {
     const startedAt = Date.now();
     let itemType: "image" | "link" | "note" | undefined;
-    let posterStorageId: Id<"_storage"> | undefined;
     const poster = posterLoader(ctx);
     try {
       const item = await ctx.runQuery(internal.items.getItemInternal, {
@@ -1512,7 +1519,7 @@ export const processItem = internalAction({
         return null;
       }
       const settled = await poster.settle(outcome.page);
-      posterStorageId = settled.storageId;
+      const posterStorageId = settled.storageId;
 
       const model = (await stillAllowed(ctx, allowedAtStart, item))
         ? outcome.result
@@ -1569,11 +1576,11 @@ export const processItem = internalAction({
         durationMs: Date.now() - startedAt,
       });
     } catch (error) {
-      posterStorageId ??= (await poster.settle()).storageId;
       const rethrowCategory = await handleProcessingFailure(ctx, args, error, {
         itemType,
-        posterStorageId,
         startedAt,
+      }).finally(async () => {
+        await discardPoster(ctx, (await poster.settle()).storageId);
       });
       if (rethrowCategory !== null) {
         throw new Error(`ai_categorization_failed:${rethrowCategory}`);

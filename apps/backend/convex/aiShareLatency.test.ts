@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readShareProgress } from "./items";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { rateLimiter } from "./model/rateLimiter";
 import {
@@ -501,6 +501,50 @@ it("spends no transcript read on a model call that fails before the claim", asyn
   expect(full.ok).toBe(true);
 });
 
+it("fails a save and lets it be retried while its cover is still downloading", async () => {
+  const slowCover = { ...REEL, posterMs: 10_000 };
+  const { t, itemId } = await shareOf(slowCover);
+  failModelAfter(1000);
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  let ended = false;
+  const firstRun = t
+    .action(internal.ai.processItem, {
+      itemId,
+      runId: "run",
+      previewShare: true,
+    })
+    .catch(() => {})
+    .finally(() => {
+      ended = true;
+    });
+  await settle();
+  await vi.advanceTimersByTimeAsync(slowCover.readMs);
+  await settle();
+  await vi.advanceTimersByTimeAsync(1000);
+  await settle();
+  const item = await t.run((ctx) => ctx.db.get(itemId));
+  expect(item?.status).toBe("failed");
+  expect(ended).toBe(false);
+  await t.run((ctx) =>
+    ctx.db.insert("subscriptions", {
+      userId: item!.userId,
+      status: "pro",
+      expiresAt: Date.now() + 60_000,
+      updatedAt: Date.now(),
+    }),
+  );
+  const retried = await t
+    .withIdentity({ subject: `${item!.userId}|test-session` })
+    .mutation(api.items.reprocessItem, { id: itemId });
+  expect(retried).toBe(true);
+  await drive(firstRun);
+  expect(safeFetch).toHaveBeenCalledWith(POSTER, expect.anything());
+  await drive(t.finishAllScheduledFunctions(() => {}));
+  const blobs = await t.run((ctx) => ctx.db.system.query("_storage").collect());
+  expect(blobs).toEqual([]);
+  errors.mockRestore();
+});
+
 it("settles a rate-limited caption-less video without reading its transcript", async () => {
   const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
   await t.run(async (ctx) => {
@@ -870,6 +914,68 @@ it.each([
   expect(item?.places ?? []).toEqual([]);
 });
 
+async function expectTranscriptQuotaFull(
+  t: ReturnType<typeof newConvexTest>,
+  itemId: Id<"items">,
+) {
+  await t.run(async (ctx) => {
+    const { userId } = (await ctx.db.get(itemId))!;
+    const person = await rateLimiter.getValue(ctx, "videoTranscript", {
+      key: userId,
+    });
+    const everyone = await rateLimiter.getValue(ctx, "videoTranscriptGlobal");
+    expect(person.value).toBeGreaterThanOrEqual(person.config.capacity!);
+    expect(everyone.value).toBeGreaterThanOrEqual(everyone.config.capacity!);
+  });
+}
+
+it("gives back the transcript quota when the model fails while it is being claimed", async () => {
+  const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
+  let failModel = () => {};
+  const model = new Promise<never>((_resolve, reject) => {
+    failModel = () => reject(new Error("model down"));
+  });
+  model.catch(() => {});
+  streamObject.mockImplementation(() => ({
+    partialObjectStream: (async function* () {
+      await model.catch(() => {});
+    })(),
+    object: model,
+  }));
+  const limit = rateLimiter.limit.bind(rateLimiter);
+  let claimed = false;
+  const spy = vi
+    .spyOn(rateLimiter, "limit")
+    .mockImplementation(async (...args) => {
+      const result = await limit(...args);
+      if (args[1] === "videoTranscriptGlobal" && !claimed) {
+        claimed = true;
+        failModel();
+        await settle();
+      }
+      return result;
+    });
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await drive(
+      t
+        .action(internal.ai.processItem, {
+          itemId,
+          runId: "run",
+          previewShare: true,
+        })
+        .catch(() => {}),
+    );
+    expect(claimed).toBe(true);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("failed");
+    await expectTranscriptQuotaFull(t, itemId);
+  } finally {
+    spy.mockRestore();
+    errors.mockRestore();
+  }
+});
+
 it("rechecks consent when quota is granted before sending the video URL", async () => {
   const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
   const limit = rateLimiter.limit.bind(rateLimiter);
@@ -897,6 +1003,7 @@ it("rechecks consent when quota is granted before sending the video URL", async 
     );
     expect(declined).toBe(true);
     expect(globalThis.fetch).not.toHaveBeenCalled();
+    await expectTranscriptQuotaFull(t, itemId);
   } finally {
     spy.mockRestore();
   }
