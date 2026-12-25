@@ -297,50 +297,50 @@ const lookupValidator = v.object({
   unanswered: v.array(v.string()),
 });
 
-function lookupCities(version: string): string {
-  return JSON.stringify((JSON.parse(version) as unknown[])[1]);
-}
-
 async function recordLookup(
   ctx: MutationCtx,
   itemId: Id<"items">,
   version: string,
   lookup: Lookup,
-  found: Pin[],
+  args: { found: Pin[]; cluesSearched?: { name: string; location: string }[] },
 ): Promise<void> {
   const item = await ctx.db.get(itemId);
   if (item === null) return;
+  const current = (names: string[]) =>
+    dropPinsFoundUnderOldClues(
+      names.map((name) => ({ name })),
+      args.cluesSearched,
+      item,
+    ).map(({ name }) => name);
   const key = (name: string) => savedPlaceKey(name, item.cities);
   const keys = (names: string[]) => new Set(names.map(key));
   const pinned = keys((item.placePins ?? []).map((pin) => pin.name));
-  const searched = keys(lookup.searched);
-  const far = keys([...lookup.farAway, ...found.map((pin) => pin.name)]);
+  const searched = keys(current(lookup.searched));
+  const full = (item.placePins?.length ?? 0) >= MAX_PINS;
+  const dropped = keys(args.found.map((pin) => pin.name));
+  const far = keys(lookup.farAway);
   const unanswered = keys(lookup.unanswered);
   const prior = item.pinsLookedUp;
   const before = new Map(
-    (prior?.unplaced ?? []).map((entry) => [key(entry.name), entry.reason]),
+    (prior?.version === version ? prior.unplaced : []).map((entry) => [
+      key(entry.name),
+      entry.reason,
+    ]),
   );
-  const sameVersion = prior?.version === version;
-  const sameCities =
-    prior !== undefined &&
-    lookupCities(prior.version) === lookupCities(version);
+  const reasonFor = (placeKey: string): Unplaced["reason"] | undefined => {
+    const known = before.get(placeKey);
+    if (!searched.has(placeKey)) return known;
+    if (unanswered.has(placeKey)) return "noAnswer";
+    if (far.has(placeKey)) return "farAway";
+    if (dropped.has(placeKey)) return full ? undefined : "farAway";
+    return known === "farAway" ? known : "notFound";
+  };
   const unplaced = new Map<string, Unplaced>();
   for (const name of item.places ?? []) {
     const placeKey = key(name);
     if (placeKey === "" || pinned.has(placeKey) || unplaced.has(placeKey))
       continue;
-    const known = sameCities ? before.get(placeKey) : undefined;
-    const reason = !searched.has(placeKey)
-      ? sameVersion
-        ? before.get(placeKey)
-        : undefined
-      : far.has(placeKey)
-        ? "farAway"
-        : unanswered.has(placeKey)
-          ? (known ?? "noAnswer")
-          : known === "farAway"
-            ? "farAway"
-            : "notFound";
+    const reason = reasonFor(placeKey);
     if (reason) unplaced.set(placeKey, { name, reason });
   }
   const pinsLookedUp = { version, unplaced: [...unplaced.values()] };
@@ -491,7 +491,7 @@ export const storePins = internalMutation({
       return null;
     await applyFound(ctx, item, args);
     if (args.lookup)
-      await recordLookup(ctx, item._id, args.version, args.lookup, args.found);
+      await recordLookup(ctx, item._id, args.version, args.lookup, args);
     return null;
   },
 });
@@ -592,6 +592,7 @@ async function lookUp(
     cities.map((source) => placeKey(splitSavedPlace(source).name)),
   );
   const unavailable = new Set<string>();
+  const farAway = new Set<string>();
   const find = async (name: string, near: LatLng | undefined) => {
     const query = lookupQuery(queries.get(name) ?? name, city);
     const at = await appleMapsFind(
@@ -601,6 +602,7 @@ async function lookUp(
       near,
       undefined,
       true,
+      () => farAway.add(name),
     );
     if (at !== UNAVAILABLE) return at;
     unavailable.add(name);
@@ -617,14 +619,13 @@ async function lookUp(
   const kept = dropStrays(points).filter((point) => point !== null);
   const anchor =
     centre ?? (city && kept.length >= 3 ? lookupCentre(kept) : null);
-  const farAway: string[] = [];
   if (anchor && !centre && unavailable.size === 0) {
     await Promise.all(
       looked.map(async (place) => {
         if (place.at && keepNearby([place.at], anchor)[0] !== null) return;
         const first = place.at;
         place.at = await find(place.name, anchor);
-        if (first && place.at === null) farAway.push(place.name);
+        if (first && place.at === null) farAway.add(place.name);
       }),
     );
   }
@@ -645,7 +646,7 @@ async function lookUp(
   return {
     pins,
     unavailable: unavailable.size > 0,
-    farAway,
+    farAway: [...farAway],
     unanswered: [...unavailable],
   };
 }

@@ -265,6 +265,18 @@ export function firstPlace(
   return null;
 }
 
+function noteFarMatch(
+  body: unknown,
+  near: LatLng | undefined,
+  accepts: ((place: z.infer<typeof placeSchema>) => boolean) | undefined,
+  onFarMatch: (() => void) | undefined,
+): void {
+  if (!near || !accepts || !onFarMatch) return;
+  const match = (centre?: LatLng) =>
+    firstPlace(body, centre, false, false, accepts);
+  if (match(near) === null && match() !== null) onFarMatch();
+}
+
 function firstSavedPlace(
   body: unknown,
   near: LatLng | undefined,
@@ -343,6 +355,7 @@ export async function appleMapsFind(
   near?: LatLng,
   fetchImpl: typeof fetch = fetch,
   includeCity = false,
+  onFarMatch?: () => void,
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const params = new URLSearchParams({ q: query.slice(0, 200) });
   if (near !== undefined) {
@@ -391,6 +404,7 @@ export async function appleMapsFind(
       ? firstSavedPlace(body, near, includeCity, saved, filter)
       : [firstPlace(body, near, path === "search", includeCity), null];
     if (found) return found;
+    noteFarMatch(body, near, matches, onFarMatch);
     branch ??= longerName;
     if (saved && mixed && !saved.strict) {
       geographic = firstPlace(body, near, false, includeCity, matches);
