@@ -130,13 +130,16 @@ async function requestJson(
   url: string,
   init: RequestInit,
   timeoutMs: number,
+  cancel?: AbortSignal,
 ): Promise<ProviderReply> {
   let response: Response;
   try {
     response = await fetch(url, {
       ...init,
       redirect: "error",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: cancel
+        ? AbortSignal.any([AbortSignal.timeout(timeoutMs), cancel])
+        : AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     const name =
@@ -173,11 +176,13 @@ export async function callTreg(
   path: string,
   params: URLSearchParams,
   token: string,
+  cancel?: AbortSignal,
 ): Promise<ProviderReply> {
   const reply = await requestJson(
     `${TREG_ORIGIN}/call/${path}?${params.toString()}`,
     { headers: { "X-Treg-Token": token, Accept: "application/json" } },
     TREG_TIMEOUT_MS,
+    cancel,
   );
   if (reply.status !== "ok") {
     return reply;
@@ -193,9 +198,10 @@ export async function fetchVideoTranscript(
   site: TranscriptSite,
   url: string,
   token: string,
+  cancel?: AbortSignal,
 ): Promise<TranscriptResult> {
   const { path, params, text: decode } = SITES[site];
-  const reply = await callTreg(path, params(url), token);
+  const reply = await callTreg(path, params(url), token, cancel);
   if (reply.status !== "ok") {
     return reply;
   }
@@ -213,8 +219,23 @@ const monidRunSchema = z.object({
   output: z.object({ text: z.string().trim().min(1) }).loose(),
 });
 
-export async function readMonid(endpoint: MonidEndpoint, video: string) {
-  if (env.MONID_ENABLED !== "true" || !env.MONID_API_KEY) {
+function monidKey(): string | undefined {
+  return env.MONID_ENABLED === "true" && env.MONID_API_KEY
+    ? env.MONID_API_KEY
+    : undefined;
+}
+
+export function asksMonidForSpeech(site: TranscriptSite): boolean {
+  return SITES[site].monid !== undefined && monidKey() !== undefined;
+}
+
+export async function readMonid(
+  endpoint: MonidEndpoint,
+  video: string,
+  cancel?: AbortSignal,
+) {
+  const key = monidKey();
+  if (key === undefined) {
     return undefined;
   }
   const reply = await requestJson(
@@ -222,7 +243,7 @@ export async function readMonid(endpoint: MonidEndpoint, video: string) {
     {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${env.MONID_API_KEY}`,
+        Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -232,6 +253,7 @@ export async function readMonid(endpoint: MonidEndpoint, video: string) {
       }),
     },
     MONID_TIMEOUT_MS,
+    cancel,
   );
   const run =
     reply.status === "ok" ? monidRunSchema.safeParse(reply.payload) : undefined;
@@ -250,11 +272,12 @@ export async function readMonid(endpoint: MonidEndpoint, video: string) {
 export async function fetchMonidTranscript(
   site: TranscriptSite,
   url: string,
+  cancel?: AbortSignal,
 ): Promise<string | undefined> {
   const endpoint = SITES[site].monid;
   if (endpoint === undefined) {
     return undefined;
   }
-  const output = await readMonid(endpoint, url);
+  const output = await readMonid(endpoint, url, cancel);
   return output && clipText(output.text, MAX_TRANSCRIPT_CHARS);
 }

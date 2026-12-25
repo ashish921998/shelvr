@@ -162,7 +162,10 @@ async function fetchInstagramPost(url: string) {
       });
       return {
         pageTruncated: false,
-        incomplete: true,
+        incomplete:
+          direct?.kind === "p" ||
+          directEmbed.truncated === true ||
+          parseInstagramEmbed(directEmbed.html).caption === undefined,
         html: "",
         kind: direct?.kind,
         embed: directEmbed,
@@ -193,7 +196,28 @@ async function fetchInstagramPost(url: string) {
   };
 }
 
-export async function fetchInstagram(url: string): Promise<PageData> {
+async function heroFields(
+  heroImageUrl: string | undefined,
+  kind: string | undefined,
+  measureHero: boolean,
+): Promise<
+  Pick<PageData, "heroImageUrl" | "heroAspectRatio" | "heroSizeGuessed">
+> {
+  if (heroImageUrl === undefined) return {};
+  const usualShape = kind === "p" ? 1 : 9 / 16;
+  if (!measureHero) {
+    return { heroImageUrl, heroAspectRatio: usualShape, heroSizeGuessed: true };
+  }
+  return {
+    heroImageUrl,
+    heroAspectRatio: (await fetchImageAspectRatio(heroImageUrl)) ?? usualShape,
+  };
+}
+
+export async function fetchInstagram(
+  url: string,
+  { measureHero = true }: { measureHero?: boolean } = {},
+): Promise<PageData> {
   const { pageTruncated, incomplete, html, kind, embed, postUrl } =
     await fetchInstagramPost(url);
   const embedded: InstagramEmbedFields =
@@ -211,13 +235,8 @@ export async function fetchInstagram(url: string): Promise<PageData> {
   const cardTitle = card?.title;
   const handle =
     embedded.username ?? cardTitle?.match(/\(@([A-Za-z0-9._]+)\)/)?.[1];
-  const heroImageUrl = embedded.posterUrl ?? card?.image;
   const caption =
     embedded.caption && clipText(embedded.caption, MAX_STORED_CONTENT_CHARS);
-  const heroAspectRatio = heroImageUrl
-    ? ((await fetchImageAspectRatio(heroImageUrl)) ??
-      (kind === "p" ? 1 : 9 / 16))
-    : undefined;
   return {
     ...postField(postUrl),
     title:
@@ -227,8 +246,7 @@ export async function fetchInstagram(url: string): Promise<PageData> {
     description: caption ? cardTitle : card?.description,
     siteName: "Instagram",
     author: handle ? `@${handle}` : undefined,
-    heroImageUrl,
-    heroAspectRatio,
+    ...(await heroFields(embedded.posterUrl ?? card?.image, kind, measureHero)),
     content: caption,
     video: card?.video,
     ...(truncated ? { truncated: true as const } : {}),
