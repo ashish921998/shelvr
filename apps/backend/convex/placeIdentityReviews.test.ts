@@ -533,16 +533,53 @@ describe("towns that share a name", () => {
     );
     expect(review).toMatchObject(NORTHERN);
     const settlement = { reviewId: review._id, choice: "new" as const };
-    expect((await previewSettlement(t, settlement)).warnings).toEqual([
-      "another_nearby",
-    ]);
+    const seen = await previewSettlement(t, settlement);
+    expect(seen.review).toMatchObject(NORTHERN);
+    expect(seen.warnings).toEqual(["another_nearby"]);
     const { placeId } = await settle(t, settlement);
     expect(await placeById(t, placeId)).toMatchObject({
       ...NORTHERN,
       city: TOWN,
       cityId: cityId("Q910001"),
     });
+    const source = await t.run((ctx) =>
+      ctx.db
+        .query("placeFieldSources")
+        .withIndex("by_place_and_field", (q) =>
+          q.eq("placeId", placeId).eq("field", "address"),
+        )
+        .unique(),
+    );
+    expect(source).toMatchObject({
+      source: "overture",
+      observedAt: review.proposedObservedAt,
+      summary: expect.stringMatching(/countryCode="PT".*region="PT-11"/),
+    });
     await expectAuditsClean(t);
+  });
+
+  it("keeps the country and region when the town is unknown", async () => {
+    const elsewhere = {
+      locality: "Nowhere",
+      countryCode: "FR",
+      region: "FR-75",
+    };
+    const { t, review } = await towns(
+      at("a", "Cafe", NORTH, NORTHERN),
+      at("b", "Cafe", SOUTH, elsewhere),
+    );
+    const { placeId } = await settle(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    const area = { countryCode: "FR", region: "FR-75" };
+    const created = await placeById(t, placeId);
+    expect(created).toMatchObject({ ...area, city: "Nowhere" });
+    expect(created.cityId).toBeUndefined();
+    expect(await openReviewOf(t, "b")).toMatchObject({
+      ...area,
+      reason: "unknown_city",
+    });
   });
 
   it.each([
