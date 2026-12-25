@@ -416,6 +416,36 @@ describe("facts", () => {
     expect((await facts(t, _id)).identity).toEqual(editorFact);
   });
 
+  it("moves a venue to a distant city only together with its point", async () => {
+    const t = newConvexTest();
+    const placeId = await catalogVenue(t, "Cafe", await seedLisbon(t));
+    const porto = await t.mutation(internal.cityIdentity.seedCity, {
+      name: "Porto",
+      countryCode: "PT",
+      lat: 41.1496,
+      lng: -8.611,
+      timezone: "Europe/Lisbon",
+      wikidataId: "Q900003",
+    });
+    const address = {
+      cityId: porto.cityId,
+      address: null,
+      neighborhood: null,
+      postalCode: null,
+    };
+    const point = { lat: 41.15, lng: -8.61 };
+    expect(await saveFacts(t, placeId, { point })).toEqual(
+      refusal("outside_city"),
+    );
+    expect(await saveFacts(t, placeId, { address })).toEqual(
+      refusal("outside_city"),
+    );
+    expect(await saveFacts(t, placeId, { address, point })).toMatchObject({
+      kind: "saved",
+      venue: { ...point, cityId: porto.cityId, cityName: "Porto" },
+    });
+  });
+
   it("records an official website only after it was checked", async () => {
     const t = newConvexTest();
     const placeId = await catalogVenue(t, "Cafe", await seedLisbon(t));

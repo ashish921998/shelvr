@@ -304,11 +304,20 @@ function addressSection(venue) {
         { hint: `Its source calls it ${venue.city}.` },
       ),
       ...addressFields(venue),
+      field(
+        "New latitude, longitude",
+        input("movedPoint", "", { placeholder: "Leave empty to keep it" }),
+        { hint: "Only when the venue is in a city far from its map point." },
+      ),
     ],
     (form) => {
       const cityId = valueOf(form, "cityId");
       if (cityId === "") throw new InputError(explain("no_city"));
-      return { address: { cityId, ...readAddress(form) } };
+      const point = valueOf(form, "movedPoint").trim();
+      return {
+        address: { cityId, ...readAddress(form) },
+        ...(point === "" ? {} : { point: parsePoint(point) }),
+      };
     },
   );
 }
