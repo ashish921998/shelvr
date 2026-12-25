@@ -1853,6 +1853,60 @@ describe("placePins", () => {
   });
 });
 
+describe("far-from-city check", () => {
+  it("keeps an unlabeled suburb while a second city has no anchor", async () => {
+    const { t, itemId, pins } = await setup(["A", "B", "C", "Riverside"]);
+    await t.run((ctx) => ctx.db.patch(itemId, { cities: ["Lisbon", "Porto"] }));
+    await storeCurrentPins(t, {
+      itemId,
+      found: [
+        { name: "A", city: "Lisbon", lat: 38.707, lng: -9.1457 },
+        { name: "B", city: "Lisbon", lat: 38.71, lng: -9.14 },
+        { name: "C", city: "Lisbon", lat: 38.72, lng: -9.14 },
+        {
+          name: "Riverside",
+          city: "Vila Nova de Gaia",
+          lat: 41.13,
+          lng: -8.61,
+        },
+      ],
+    });
+    expect((await pins())?.map((pin) => pin.name)).toContain("Riverside");
+  });
+
+  it("checks each city of a save that names several, keeping the second city's places", async () => {
+    const { t, itemId, pins } = await setup([
+      "Time Out",
+      "Local Cafe",
+      "Local Bakery",
+      "Majestic",
+      "Bolhao",
+      "Micho",
+    ]);
+    await t.run(async (ctx) => {
+      await ctx.db.patch(itemId, { cities: ["Lisbon", "Porto"] });
+    });
+    await storeCurrentPins(t, {
+      itemId,
+      found: [
+        { name: "Time Out", city: "Lisbon", lat: 38.707, lng: -9.1457 },
+        { name: "Local Cafe", city: "Lisbon", lat: 38.71, lng: -9.14 },
+        { name: "Local Bakery", city: "Lisbon", lat: 38.72, lng: -9.14 },
+        { name: "Majestic", city: "Porto", lat: 41.1468, lng: -8.6066 },
+        { name: "Bolhao", lat: 41.1496, lng: -8.6057 },
+        { name: "Micho", lat: 43.7858, lng: -85.5028 },
+      ],
+    });
+    expect((await pins())?.map((pin) => pin.name)).toEqual([
+      "Time Out",
+      "Local Cafe",
+      "Local Bakery",
+      "Majestic",
+      "Bolhao",
+    ]);
+  });
+});
+
 describe("pin cuisines", () => {
   it("copies the save's cuisine onto each pin it names, the first entry winning", async () => {
     const { t, itemId, pins } = await setup([]);

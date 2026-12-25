@@ -398,6 +398,21 @@ export default defineSchema({
     longitude: v.optional(v.number()),
     placePins: v.optional(placePinsValidator),
     placesEdited: v.optional(v.boolean()),
+    pinsLookedUp: v.optional(
+      v.object({
+        version: v.string(),
+        unplaced: v.array(
+          v.object({
+            name: v.string(),
+            reason: v.union(
+              v.literal("notFound"),
+              v.literal("farAway"),
+              v.literal("noAnswer"),
+            ),
+          }),
+        ),
+      }),
+    ),
     isSticker: v.optional(v.boolean()),
     tags: v.array(v.string()),
     content: v.optional(v.string()),

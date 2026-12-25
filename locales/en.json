@@ -728,6 +728,10 @@
   "spots.fixPlaces": "Wrong or missing a place?",
   "spots.addMissing": "Missing a place?",
   "spots.cityNotSet": "City not set",
+  "spots.noMatch": "No match found",
+  "spots.tooFar": "Match too far away",
+  "spots.mapsUnavailable": "Maps unavailable",
+  "spots.lookupSkipped": "Lookup skipped",
   "spots.notOnMap": "Not on the map yet",
   "spots.placesFailed": "Couldn’t load every place",
   "spots.unmapped": {

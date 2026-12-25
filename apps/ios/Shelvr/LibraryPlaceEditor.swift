@@ -8,6 +8,7 @@ struct LibraryPlaceEditor: View {
   @Environment(\.palette) private var palette
   @Environment(\.dismiss) private var dismiss
   @State private var edits: PlaceEdits?
+  @State private var lookup: SavePlaces?
   @State private var city = ""
   @State private var query = ""
   @State private var replacing: Int?
@@ -27,7 +28,9 @@ struct LibraryPlaceEditor: View {
               VStack(alignment: .leading) {
                 Text(place.name)
                 if let city = place.city { Text(city).font(.caption) }
-                if unmapped[index] { Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted) }
+                if unmapped[index] {
+                  Text(copy(lookup?.explanation(for: place.name) ?? "spots.notOnMap")).font(.caption).foregroundStyle(palette.muted)
+                }
                 HStack {
                   Button(copy("placeCorrection.replace")) {
                     replacing = index
@@ -80,15 +83,19 @@ struct LibraryPlaceEditor: View {
       do {
         for try await value in backend.placesForSave(id) {
           guard !Task.isCancelled else { return }
+          if edits != nil {
+            lookup = value ?? lookup
+            continue
+          }
           guard let value, value.ready else {
             message = copy(value == nil ? "common.unavailable" : "placeCorrection.wait")
             return
           }
+          lookup = value
           edits = PlaceEdits(value)
           city = value.places.first?.city ?? ""
-          return
         }
-      } catch { if !Task.isCancelled { message = copy("errors.retrySoon") } }
+      } catch { if !Task.isCancelled, edits == nil { message = copy("errors.retrySoon") } }
     }
   }
 

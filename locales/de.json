@@ -728,6 +728,10 @@
   "spots.fixPlaces": "Ort falsch oder fehlt einer?",
   "spots.addMissing": "Fehlt ein Ort?",
   "spots.cityNotSet": "Stadt nicht angegeben",
+  "spots.noMatch": "Kein Treffer",
+  "spots.tooFar": "Treffer zu weit entfernt",
+  "spots.mapsUnavailable": "Karten nicht verfügbar",
+  "spots.lookupSkipped": "Suche übersprungen",
   "spots.notOnMap": "Noch nicht auf der Karte",
   "spots.placesFailed": "Nicht alle Orte konnten geladen werden",
   "spots.unmapped": {

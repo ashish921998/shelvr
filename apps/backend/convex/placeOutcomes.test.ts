@@ -1,0 +1,422 @@
+// @vitest-environment edge-runtime
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+
+import { api, internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { distanceKm, type LatLng } from "./model/trip";
+import { newConvexTest, setTestConsent, signedInUser } from "./test.setup";
+import fixture from "./testdata/placeEval/videos.json";
+
+type Answer =
+  | { kind: "in" }
+  | { kind: "far"; at: [number, number] }
+  | { kind: "namesake"; at: [number, number]; nearby?: boolean }
+  | { kind: "unknown" };
+
+const CENTRES: Record<string, LatLng> = {
+  Lisbon: { lat: 38.7223, lng: -9.1393 },
+  "Mexico City": { lat: 19.4326, lng: -99.1332 },
+  Tokyo: { lat: 35.6762, lng: 139.6503 },
+  "New York": { lat: 40.7128, lng: -74.006 },
+  Paris: { lat: 48.8566, lng: 2.3522 },
+};
+
+const SCRIPT: Record<string, Answer> = {
+  "Grutas Tolantongo": { kind: "far", at: [20.65, -99.0] },
+  Teotihuacan: { kind: "far", at: [19.692, -98.844] },
+  Xochimilco: { kind: "far", at: [19.257, -99.103] },
+  Micho: { kind: "namesake", at: [43.7858, -85.5028] },
+  Fabric: { kind: "namesake", at: [51.5203, -0.1025], nearby: true },
+  "Marandina da Arco Benderra": { kind: "unknown" },
+  "Jenny's quesadillas": { kind: "unknown" },
+};
+
+function spread(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) % 1000;
+  return (hash / 1000 - 0.5) * 0.06;
+}
+
+function apple(city: string, script: Record<string, Answer> = SCRIPT) {
+  const centre = CENTRES[city];
+  return vi.fn(async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname === "/v1/token")
+      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    const name = (url.searchParams.get("q") ?? "").split(",")[0].trim();
+    const answer = script[name] ?? { kind: "in" };
+    const near = url.searchParams.has("searchLocation");
+    const point: [number, number] | null =
+      answer.kind === "unknown"
+        ? null
+        : answer.kind === "in" ||
+            (answer.kind === "namesake" && near && answer.nearby)
+          ? [centre.lat + spread(name), centre.lng + spread(`${name}.`)]
+          : answer.at;
+    return Response.json({
+      results: point
+        ? [
+            {
+              name,
+              id: `ID-${name}`,
+              poiCategory: "Restaurant",
+              coordinate: { latitude: point[0], longitude: point[1] },
+            },
+          ]
+        : [],
+    });
+  });
+}
+
+async function withMaps(city: string, script?: Record<string, Answer>) {
+  const pair = await crypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const der = new Uint8Array(
+    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
+  );
+  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", btoa(String.fromCharCode(...der)));
+  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
+  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  vi.stubGlobal("fetch", apple(city, script));
+}
+
+async function save(city: string, places: string[]) {
+  const t = newConvexTest();
+  const { userId, t: owner } = await signedInUser(t, { pro: true });
+  const itemId = await t.run((ctx) =>
+    ctx.db.insert("items", {
+      userId,
+      type: "link",
+      url: "https://www.tiktok.com/@someone/video/1",
+      status: "ready",
+      tags: [],
+      searchText: "",
+      cities: [city],
+      places,
+      processingRunId: "run-1",
+    }),
+  );
+  return { t, owner, userId, itemId };
+}
+
+type Saved = Awaited<ReturnType<typeof save>>;
+
+async function outcome({ t, owner, itemId }: Saved) {
+  const item = await t.run((ctx) => ctx.db.get(itemId));
+  const response = await owner.query(api.placeCorrections.getPlaces, {
+    itemId,
+  });
+  const unplaced = response?.unplaced;
+  const onMap = new Set(
+    (await owner.query(api.mapPlaces.listMapPlaces, {}))
+      .filter((pin) => pin.itemId === itemId)
+      .map((pin) => pin.name.toLowerCase()),
+  );
+  const editor = response?.places;
+  return {
+    item,
+    unplaced: (unplaced ?? []).map((entry) => entry.name),
+    reasons: Object.fromEntries(
+      (unplaced ?? []).map((entry) => [entry.name, entry.reason]),
+    ),
+    onMap,
+    editor: editor ?? [],
+  };
+}
+
+function accounted(
+  places: string[],
+  result: Awaited<ReturnType<typeof outcome>>,
+) {
+  const listed = new Set(result.unplaced.map((name) => name.toLowerCase()));
+  return places.map((name) => {
+    const key = name.toLowerCase();
+    const pinned = result.onMap.has(key);
+    return { name, pinned, listed: listed.has(key) };
+  });
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("every accepted place ends pinned or listed as not on the map", () => {
+  type Video = { id: string; city: string; places: string[][] };
+  const videos = (fixture as { videos: Video[] }).videos;
+  const report: Record<string, unknown>[] = [];
+
+  afterAll(() => {
+    if (process.env.PLACE_OUTCOMES_REPORT)
+      process.stdout.write(`PLACE_OUTCOMES ${JSON.stringify(report)}\n`);
+  });
+
+  it.each(videos.map((video) => [video.id, video] as const))(
+    "%s",
+    async (_id, video) => {
+      await withMaps(video.city);
+      const places = video.places.map((spellings) => spellings[0]);
+      const saved = await save(video.city, places);
+      await saved.t.action(internal.placePins.locateItem, {
+        itemId: saved.itemId,
+      });
+      const result = await outcome(saved);
+      const rows = accounted(places, result);
+      for (const row of rows)
+        expect([row.name, row.pinned !== row.listed]).toEqual([row.name, true]);
+      const centre = CENTRES[video.city];
+      for (const pin of result.item?.placePins ?? [])
+        expect(distanceKm(pin, centre)).toBeLessThanOrEqual(80);
+      expect(result.editor.map((place) => place.name).sort()).toEqual(
+        [...places].sort(),
+      );
+      report.push({
+        id: video.id,
+        places: places.length,
+        pinned: rows.filter((row) => row.pinned).length,
+        listed: rows
+          .filter((row) => row.listed)
+          .map((row) => [
+            row.name,
+            SCRIPT[row.name]?.kind ?? "in",
+            result.reasons[row.name],
+          ]),
+      });
+    },
+  );
+});
+
+describe("not on the map, by save and place state", () => {
+  it("lists nothing while the lookup has not run, then the place Apple cannot find", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Rocco", "Marandina da Arco Benderra"]);
+    expect((await outcome(saved)).unplaced).toEqual([]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).unplaced).toEqual([
+      "Marandina da Arco Benderra",
+    ]);
+  });
+
+  it("lists a name once when the save names it twice", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", [
+      "Marandina da Arco Benderra",
+      "marandina da arco benderra",
+    ]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).unplaced).toEqual([
+      "Marandina da Arco Benderra",
+    ]);
+  });
+
+  it("drops a place the person removed in Edit places", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Rocco", "Marandina da Arco Benderra"]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    const current = await saved.owner.query(api.placeCorrections.getPlaces, {
+      itemId: saved.itemId,
+    });
+    await saved.owner.mutation(api.placeCorrections.savePlaces, {
+      itemId: saved.itemId,
+      version: current!.version,
+      places: current!.places.filter((place) => place.name === "Rocco"),
+    });
+    expect((await outcome(saved)).unplaced).toEqual([]);
+  });
+
+  it("lists every place at once for an owner who declined AI, since no lookup will run", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Rocco"]);
+    await saved.t.run((ctx) => setTestConsent(ctx, saved.userId, "declined"));
+    expect((await outcome(saved)).unplaced).toEqual(["Rocco"]);
+  });
+
+  it("waits through Apple's retries and lists the place only after the last one", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await withMaps("Lisbon");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) =>
+        new URL(input).pathname === "/v1/token"
+          ? Response.json({ accessToken: "maps", expiresInSeconds: 1800 })
+          : new Response("", { status: 503 }),
+      ),
+    );
+    const saved = await save("Lisbon", ["Rocco"]);
+    vi.useFakeTimers();
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).unplaced).toEqual([]);
+    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect((await outcome(saved)).reasons).toEqual({ Rocco: "noAnswer" });
+  });
+
+  it("says Apple gave no answer when Apple Maps is not set up", async () => {
+    vi.spyOn(console, "info").mockImplementation(() => {});
+    const saved = await save("Lisbon", ["Rocco"]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).reasons).toEqual({ Rocco: "noAnswer" });
+  });
+
+  it("records only the places a lookup searched, so one added meanwhile waits for its own", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Marandina da Arco Benderra"]);
+    const todo = await saved.t.query(internal.placePins.toLocate, {
+      itemId: saved.itemId,
+    });
+    const current = await saved.owner.query(api.placeCorrections.getPlaces, {
+      itemId: saved.itemId,
+    });
+    vi.useFakeTimers();
+    await saved.owner.mutation(api.placeCorrections.savePlaces, {
+      itemId: saved.itemId,
+      version: current!.version,
+      places: [...current!.places, { name: "Picapau", city: "Lisbon" }],
+    });
+    await saved.t.mutation(internal.placePins.storePins, {
+      itemId: saved.itemId,
+      version: todo!.version,
+      found: [],
+      lookup: { searched: todo!.names, farAway: [], unanswered: [] },
+    });
+    expect((await outcome(saved)).reasons).toEqual({
+      "Marandina da Arco Benderra": "notFound",
+    });
+  });
+
+  it("does not list a place added in Edit places while its own lookup is still waiting", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Rocco"]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    const current = await saved.owner.query(api.placeCorrections.getPlaces, {
+      itemId: saved.itemId,
+    });
+    vi.useFakeTimers();
+    await saved.owner.mutation(api.placeCorrections.savePlaces, {
+      itemId: saved.itemId,
+      version: current!.version,
+      places: [...current!.places, { name: "Picapau", city: "Lisbon" }],
+    });
+    expect((await outcome(saved)).unplaced).toEqual([]);
+    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect((await outcome(saved)).unplaced).toEqual([]);
+  });
+
+  it("keeps rejecting a far-from-city place after an edit gives the save a second city", async () => {
+    await withMaps("Mexico City");
+    const saved = await save("Mexico City", [
+      "Contramar",
+      "Maizajo",
+      "Balter Bar",
+      "Grutas Tolantongo",
+    ]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).unplaced).toEqual(["Grutas Tolantongo"]);
+    const current = await saved.owner.query(api.placeCorrections.getPlaces, {
+      itemId: saved.itemId,
+    });
+    vi.useFakeTimers();
+    await saved.owner.mutation(api.placeCorrections.savePlaces, {
+      itemId: saved.itemId,
+      version: current!.version,
+      places: current!.places.map((place) =>
+        place.name === "Contramar" ? { ...place, city: "Coyoacan" } : place,
+      ),
+    });
+    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    const after = await outcome(saved);
+    expect(after.item?.cities).toEqual(["Coyoacan", "Mexico City"]);
+    expect(after.onMap.has("grutas tolantongo")).toBe(false);
+    expect(after.reasons).toEqual({ "Grutas Tolantongo": "farAway" });
+  });
+
+  it("says whether Apple found nothing or found the place too far from the save's city", async () => {
+    await withMaps("Paris");
+    const saved = await save("Paris", [
+      "PNY",
+      "Blend",
+      "Bomaye",
+      "Micho",
+      "Marandina da Arco Benderra",
+    ]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).reasons).toEqual({
+      Micho: "farAway",
+      "Marandina da Arco Benderra": "notFound",
+    });
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+      keepPins: true,
+    });
+    expect((await outcome(saved)).reasons).toEqual({
+      Micho: "farAway",
+      "Marandina da Arco Benderra": "notFound",
+    });
+    await saved.t.run((ctx) =>
+      ctx.db.patch(saved.itemId as Id<"items">, { processingRunId: "run-2" }),
+    );
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+      refresh: true,
+    });
+    expect((await outcome(saved)).reasons).toEqual({
+      Micho: "farAway",
+      "Marandina da Arco Benderra": "notFound",
+    });
+  });
+
+  it("settles the current run when a retry scheduled by an earlier run lands last", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Marandina da Arco Benderra"]);
+    await saved.t.run((ctx) =>
+      ctx.db.patch(saved.itemId as Id<"items">, { processingRunId: "run-2" }),
+    );
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+      attempt: 2,
+    });
+    expect((await outcome(saved)).unplaced).toEqual([
+      "Marandina da Arco Benderra",
+    ]);
+  });
+
+  it("ignores a lookup that finished for a run the save has since replaced", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Marandina da Arco Benderra"]);
+    const old = await saved.t.query(internal.placePins.toLocate, {
+      itemId: saved.itemId,
+    });
+    await saved.t.run((ctx) =>
+      ctx.db.patch(saved.itemId as Id<"items">, { processingRunId: "run-2" }),
+    );
+    await saved.t.mutation(internal.placePins.storePins, {
+      itemId: saved.itemId,
+      version: old!.version,
+      found: [],
+      lookup: { searched: old!.names, farAway: [], unanswered: [] },
+    });
+    expect((await outcome(saved)).unplaced).toEqual([]);
+  });
+});

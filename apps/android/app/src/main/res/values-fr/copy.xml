@@ -748,6 +748,10 @@
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
     <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
+    <string name="spots_noMatch" formatted="false">Aucun résultat</string>
+    <string name="spots_tooFar" formatted="false">Résultat trop éloigné</string>
+    <string name="spots_mapsUnavailable" formatted="false">Plans indisponible</string>
+    <string name="spots_lookupSkipped" formatted="false">Recherche ignorée</string>
     <string name="spots_notOnMap" formatted="false">Pas encore sur la carte</string>
     <string name="spots_placesFailed" formatted="false">Impossible de charger tous les lieux</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">

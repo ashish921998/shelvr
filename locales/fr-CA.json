@@ -745,6 +745,10 @@
   "spots.fixPlaces": "Une adresse erronée ou manquante ?",
   "spots.addMissing": "Il manque une adresse ?",
   "spots.cityNotSet": "Ville non renseignée",
+  "spots.noMatch": "Aucun résultat",
+  "spots.tooFar": "Résultat trop éloigné",
+  "spots.mapsUnavailable": "Plans indisponible",
+  "spots.lookupSkipped": "Recherche ignorée",
   "spots.notOnMap": "Pas encore sur la carte",
   "spots.placesFailed": "Impossible de charger tous les lieux",
   "spots.unmapped": {

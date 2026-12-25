@@ -29,6 +29,7 @@ struct SaveSpotRevealView: View {
   @State private var pinCount = 0
   @State private var latched: [String]?
   @State private var names = SaveSpotReveal.PlaceList.loading
+  @State private var lookup: SavePlaces?
   @State private var placesAttempt = 0
   @State private var left = false
   @State private var editing = false
@@ -136,7 +137,11 @@ struct SaveSpotRevealView: View {
       } catch { if !Task.isCancelled { readFailed = true; loaded = true; if save?.status != "ready" { save = nil } } }
     }
     .task(id: placesAttempt) {
-      do { for try await value in backend.placesForSave(id) { names = .loaded(value?.places ?? []) } }
+      do { for try await value in backend.placesForSave(id) {
+        guard !Task.isCancelled else { return }
+        lookup = value
+        names = .loaded(value?.places ?? [])
+      } }
       catch { if !Task.isCancelled { names = .failed(names.places); Analytics.failure("share_spots_places_failed") } }
     }
   }
@@ -218,7 +223,9 @@ struct SaveSpotRevealView: View {
             }
           }
           ForEach(unmapped, id: \.self) { name in
-            UnmappedPlaceCard(name: name) { openFix(unmapped: unmapped.count) }
+            UnmappedPlaceCard(name: name, explanation: lookup?.explanation(for: name) ?? "spots.notOnMap") {
+              openFix(unmapped: unmapped.count)
+            }
           }
           MissingPlaceCard { openFix(unmapped: unmapped.count) }
         }
@@ -446,6 +453,7 @@ private struct SpotCard: View {
 
 private struct UnmappedPlaceCard: View {
   let name: String
+  let explanation: String
   let action: () -> Void
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -463,7 +471,7 @@ private struct UnmappedPlaceCard: View {
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           Text(name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
-          Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
+          Text(copy(explanation)).font(.caption).foregroundStyle(palette.muted).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: wide ? 220 : 130, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
