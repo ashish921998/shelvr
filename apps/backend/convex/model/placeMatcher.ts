@@ -22,7 +22,7 @@ import { distanceKm, SAME_PLACE_KM } from "./trip";
 type Place = Doc<"places">;
 
 const MAX_CANDIDATES = 100;
-const MAX_SEARCH_TERMS = 16;
+const CROWDED_KM = [5, SAME_PLACE_KM];
 
 const EAT_AND_DRINK = new Set(["food", "drinks", "coffee", "dessert"]);
 
@@ -66,56 +66,57 @@ export async function hasApplePoint(
   );
 }
 
-async function searchByName(
+const namedWithin = (
   ctx: QueryCtx,
-  { searchName, cityId }: MatchRecord,
+  { searchName, lat }: MatchRecord,
+  reach: number,
+) =>
+  ctx.db
+    .query("places")
+    .withIndex("by_search_name_and_lat", (q) =>
+      q
+        .eq("searchName", searchName)
+        .gte("lat", lat - reach)
+        .lte("lat", lat + reach),
+    )
+    .take(MAX_CANDIDATES);
+
+async function nearestNamed(
+  ctx: QueryCtx,
+  record: MatchRecord,
 ): Promise<Place[]> {
-  const text = searchName.split(" ").slice(0, MAX_SEARCH_TERMS).join(" ");
-  const search = (city?: { id: Id<"cities"> | undefined }) =>
-    ctx.db
-      .query("places")
-      .withSearchIndex("search_folded_name_by_city", (q) => {
-        const named = q.search("searchName", text);
-        return city ? named.eq("cityId", city.id) : named;
-      })
-      .take(MAX_CANDIDATES);
-  const pages =
-    cityId === undefined
-      ? [await search()]
-      : [await search({ id: cityId }), await search({ id: undefined })];
-  return pages.flat();
+  const rows: Place[] = [];
+  for (const km of CROWDED_KM) {
+    const band = await namedWithin(
+      ctx,
+      record,
+      (LATITUDE_REACH * km) / CITY_CONFIRM_KM,
+    );
+    rows.push(...band);
+    if (band.length < MAX_CANDIDATES) break;
+  }
+  return rows;
 }
 
 async function namesakes(
   ctx: QueryCtx,
   record: MatchRecord,
 ): Promise<{ rows: Place[]; complete: boolean }> {
-  const { searchName, lat } = record;
-  const searched = await searchByName(ctx, record);
-  const exact = await ctx.db
-    .query("places")
-    .withIndex("by_search_name_and_lat", (q) =>
-      q
-        .eq("searchName", searchName)
-        .gte("lat", lat - LATITUDE_REACH)
-        .lte("lat", lat + LATITUDE_REACH),
-    )
-    .take(MAX_CANDIDATES);
+  const inReach = await namedWithin(ctx, record, LATITUDE_REACH);
   const withAppleId = await ctx.db
     .query("places")
     .withIndex("by_search_name_and_apple_id", (q) =>
-      q.eq("searchName", searchName).gt("appleId", undefined),
+      q.eq("searchName", record.searchName).gt("appleId", undefined),
     )
     .take(MAX_CANDIDATES);
+  const crowded = inReach.length === MAX_CANDIDATES;
+  const nearest = crowded ? await nearestNamed(ctx, record) : [];
   const rows = new Map(
-    [...searched, ...exact, ...withAppleId]
-      .filter((row) => row.searchName === searchName)
-      .map((row) => [row._id, row]),
+    [...inReach, ...nearest, ...withAppleId].map((row) => [row._id, row]),
   );
   return {
     rows: [...rows.values()],
-    complete:
-      exact.length < MAX_CANDIDATES && withAppleId.length < MAX_CANDIDATES,
+    complete: !crowded && withAppleId.length < MAX_CANDIDATES,
   };
 }
 
