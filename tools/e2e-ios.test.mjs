@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -12,6 +12,7 @@ import {
   finishedCase,
   missingJourneys,
   pickDevice,
+  recordBackend,
   takeLock,
   testSelectors,
 } from "./e2e-ios.mjs";
@@ -131,6 +132,23 @@ test("a backend left running by a killed run blocks the next run", () => {
   const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
   writeFileSync(lock, "4242 4343");
   const alive = (pid) => pid === -4343;
-  assert.throws(() => takeLock(lock, alive), /kill -TERM -4343/);
+  assert.throws(() => takeLock(lock, alive, 0), /kill -TERM -4343/);
   assert.equal(readFileSync(lock, "utf8"), "4242 4343");
+});
+
+test("a backend that is still shutting down is waited for", () => {
+  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+  writeFileSync(lock, "4242 4343");
+  let checks = 0;
+  takeLock(lock, (pid) => pid === -4343 && ++checks < 3, 5_000);
+  assert.equal(readFileSync(lock, "utf8"), String(process.pid));
+});
+
+test("recording the backend replaces the lock record whole", () => {
+  const dir = mkdtempSync(join(tmpdir(), "e2e-lock-"));
+  const lock = join(dir, "run.lock");
+  writeFileSync(lock, String(process.pid));
+  recordBackend(lock, 4343);
+  assert.equal(readFileSync(lock, "utf8"), `${process.pid} 4343`);
+  assert.deepEqual(readdirSync(dir), ["run.lock"]);
 });

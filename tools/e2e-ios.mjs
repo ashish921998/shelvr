@@ -4,8 +4,10 @@ import { generateKeyPairSync } from "node:crypto";
 import {
   cpSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -97,33 +99,55 @@ function alive(pid) {
   }
 }
 
-export function takeLock(path, isAlive = alive) {
+function publish(path, record, { exclusive }) {
+  const draft = `${path}.${process.pid}`;
+  writeFileSync(draft, record);
   try {
-    writeFileSync(path, String(process.pid), { flag: "wx" });
+    if (exclusive) linkSync(draft, path);
+    else renameSync(draft, path);
+  } finally {
+    rmSync(draft, { force: true });
+  }
+}
+
+function owners(path) {
+  return readFileSync(path, "utf8").split(" ").map(Number);
+}
+
+export function takeLock(path, isAlive = alive, graceMs = 10_000) {
+  try {
+    publish(path, String(process.pid), { exclusive: true });
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
-    const [holder, backend] = readFileSync(path, "utf8").split(" ").map(Number);
+    const [holder, backend] = owners(path);
     if (holder > 0 && isAlive(holder)) {
       throw new Error(
         `Another e2e run (pid ${holder}) is using this checkout; wait for it or stop it. If no run is active, delete ${path}.`,
       );
     }
-    if (backend > 0 && isAlive(-backend)) {
-      throw new Error(
-        `A local backend left by an earlier run is still running; stop it with \`kill -TERM -${backend}\`, then run again.`,
-      );
+    const deadline = Date.now() + graceMs;
+    while (backend > 0 && isAlive(-backend)) {
+      if (Date.now() >= deadline) {
+        throw new Error(
+          `A local backend left by an earlier run is still running; stop it with \`kill -TERM -${backend}\`, then run again.`,
+        );
+      }
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
     }
     rmSync(path, { force: true });
-    writeFileSync(path, String(process.pid), { flag: "wx" });
+    publish(path, String(process.pid), { exclusive: true });
   }
   process.once("exit", () => {
-    if (
-      existsSync(path) &&
-      readFileSync(path, "utf8").split(" ")[0] === String(process.pid)
-    ) {
-      rmSync(path, { force: true });
-    }
+    if (!existsSync(path)) return;
+    const [holder, backend] = owners(path);
+    if (holder !== process.pid) return;
+    if (backend > 0 && alive(-backend)) return;
+    rmSync(path, { force: true });
   });
+}
+
+export function recordBackend(path, group) {
+  publish(path, `${process.pid} ${group}`, { exclusive: false });
 }
 
 export function jwtKeys() {
@@ -238,7 +262,7 @@ async function tailBackend(flags) {
   );
   const chunks = [];
   running.add(log.pid);
-  writeFileSync(LOCK, `${process.pid} ${log.pid}`);
+  recordBackend(LOCK, log.pid);
   for (const stream of [log.stdout, log.stderr]) {
     stream.on("data", (chunk) => chunks.push(chunk));
   }
