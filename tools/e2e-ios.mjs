@@ -99,6 +99,21 @@ function alive(pid) {
   }
 }
 
+function pause(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+export function stopGroup(group, graceMs = 10_000) {
+  try {
+    process.kill(-group, "SIGTERM");
+  } catch {
+    return;
+  }
+  const deadline = Date.now() + graceMs;
+  while (alive(-group) && Date.now() < deadline) pause(100);
+  if (alive(-group)) process.kill(-group, "SIGKILL");
+}
+
 function publish(path, record, { exclusive }) {
   const draft = `${path}.${process.pid}`;
   writeFileSync(draft, record);
@@ -132,7 +147,7 @@ export function takeLock(path, isAlive = alive, graceMs = 10_000) {
           `A local backend left by an earlier run is still running; stop it with \`kill -TERM -${backend}\`, then run again.`,
         );
       }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200);
+      pause(200);
     }
     rmSync(path, { force: true });
     publish(path, String(process.pid), { exclusive: true });
@@ -267,13 +282,8 @@ async function tailBackend(flags) {
   }
   const stop = () => {
     running.delete(log.pid);
-    try {
-      process.kill(-log.pid, "SIGTERM");
-    } catch {
-      return;
-    } finally {
-      writeFileSync(logPath, Buffer.concat(chunks));
-    }
+    stopGroup(log.pid);
+    writeFileSync(logPath, Buffer.concat(chunks));
   };
   try {
     recordBackend(LOCK, log.pid);

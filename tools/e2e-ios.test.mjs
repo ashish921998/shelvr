@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import {
   mkdtempSync,
   readdirSync,
@@ -19,6 +20,7 @@ import {
   missingJourneys,
   pickDevice,
   recordBackend,
+  stopGroup,
   takeLock,
   testSelectors,
 } from "./e2e-ios.mjs";
@@ -159,4 +161,15 @@ test("recording the backend replaces the lock record whole", () => {
   assert.notEqual(statSync(lock).ino, before);
   assert.equal(readFileSync(lock, "utf8"), `${process.pid} 4343`);
   assert.deepEqual(readdirSync(dir), ["run.lock"]);
+});
+
+test("stopping a backend waits for it and kills one that ignores SIGTERM", async () => {
+  const group = spawn("sh", ["-c", 'trap "" TERM; sleep 30 & wait'], {
+    detached: true,
+    stdio: "ignore",
+  });
+  await new Promise((done) => setTimeout(done, 200));
+  stopGroup(group.pid, 300);
+  await new Promise((done) => setTimeout(done, 100));
+  assert.throws(() => process.kill(-group.pid, 0), { code: "ESRCH" });
 });
