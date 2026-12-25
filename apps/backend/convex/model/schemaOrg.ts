@@ -1,3 +1,5 @@
+import { stableJson } from "./stableJson";
+
 export type SchemaNode = Record<string, unknown>;
 
 const MAX_NODES = 2_000;
@@ -21,21 +23,37 @@ export const localName = (value: unknown): string | undefined =>
 export const hasType = (node: SchemaNode, types: ReadonlySet<string>) =>
   list(node["@type"]).some((type) => types.has(localName(type) ?? ""));
 
+const isSchemaName = (value: unknown) =>
+  typeof value === "string" && SCHEMA_CONTEXT.test(value);
+
 function isSchemaOrg(context: unknown): boolean {
   const parts = list(context);
-  const names = parts.map((part) => (isNode(part) ? part["@vocab"] : part));
   return (
-    names.some(
-      (name) => typeof name === "string" && SCHEMA_CONTEXT.test(name),
-    ) &&
+    parts.some((part) => isSchemaName(isNode(part) ? part["@vocab"] : part)) &&
     parts.every((part) =>
       isNode(part)
-        ? Object.keys(part).every((key) =>
-            ["@vocab", "@language"].includes(key),
+        ? Object.entries(part).every(([key, value]) =>
+            key === "@vocab"
+              ? isSchemaName(value)
+              : key === "@language" && typeof value === "string",
           )
-        : typeof part === "string" && SCHEMA_CONTEXT.test(part),
+        : isSchemaName(part),
     )
   );
+}
+
+function isSplit(nodes: readonly SchemaNode[], pageUrl: string): boolean {
+  const defined = new Map<string, string>();
+  return nodes.some((node) => {
+    const { "@id": id, "@type": _type, "@context": _context, ...said } = node;
+    if (id === undefined || Object.keys(said).length === 0) return false;
+    if (typeof id !== "string") return true;
+    const key = URL.canParse(id, pageUrl) ? new URL(id, pageUrl).href : id;
+    const definition = stableJson(said);
+    const known = defined.get(key);
+    defined.set(key, definition);
+    return known !== undefined && known !== definition;
+  });
 }
 
 function repeatsKey(json: string): boolean {
@@ -55,7 +73,10 @@ function repeatsKey(json: string): boolean {
   return false;
 }
 
-export function readNodes(blocks: readonly string[]): SchemaNode[] | null {
+export function readNodes(
+  blocks: readonly string[],
+  pageUrl: string,
+): SchemaNode[] | null {
   const nodes: SchemaNode[] = [];
   const visit = (value: unknown, depth: number): boolean => {
     if (depth > MAX_DEPTH) return false;
@@ -83,5 +104,5 @@ export function readNodes(blocks: readonly string[]): SchemaNode[] | null {
       return null;
     if (!visit(roots, 0)) return null;
   }
-  return nodes;
+  return isSplit(nodes, pageUrl) ? null : nodes;
 }

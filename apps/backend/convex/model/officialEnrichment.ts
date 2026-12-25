@@ -30,7 +30,7 @@ const DISPUTABLE = [
 ];
 
 const SHARED_BRANDS =
-  /(?:^|\.)(?:booking|facebook|google|instagram|opentable|thefork|tiktok|tripadvisor|twitter|yelp|youtube)(?:\.com?)?\.[a-z]{2,3}$/;
+  /(?:^|\.)(?:booking|facebook|google|instagram|linkedin|opentable|quandoo|resy|sevenrooms|thefork|tiktok|tripadvisor|twitter|yelp|youtube)(?:\.com?)?\.[a-z]{2,3}$/;
 const SHARED_HOSTS = [
   "beacons.ai",
   "bio.link",

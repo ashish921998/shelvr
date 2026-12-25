@@ -146,12 +146,16 @@ function setLocalMode(mode) {
 if (isMainModule(import.meta.url)) {
   try {
     requireLocal();
-    await verifyPlaceEnrichment({
-      call: localCall,
-      rows: convexRows,
-      setMode: setLocalMode,
-      log: (line) => process.stdout.write(`${line}\n`),
-    });
+    try {
+      await verifyPlaceEnrichment({
+        call: localCall,
+        rows: convexRows,
+        setMode: setLocalMode,
+        log: (line) => process.stdout.write(`${line}\n`),
+      });
+    } finally {
+      setLocalMode(undefined);
+    }
     process.stdout.write("The place enrichment workflow passed\n");
   } catch (error) {
     process.stderr.write(`FAILED: ${error.message}\n`);

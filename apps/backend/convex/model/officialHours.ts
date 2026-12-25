@@ -13,6 +13,7 @@ type ObservedHours = {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DAY_MINUTES = 24 * 60;
 const MAX_SPECS = 100;
+const MAX_LINE = 200;
 const MAX_SPECIAL_DAYS = 14;
 const DAYS = [
   "Monday",
@@ -94,8 +95,11 @@ function gather<K extends string | number>(
   spoken: readonly (readonly [K, Range | null])[],
 ): [K, Spoken][] {
   const byKey = new Map<K, (Range | null)[]>();
-  for (const [key, range] of spoken)
-    byKey.set(key, [...(byKey.get(key) ?? []), range]);
+  for (const [key, range] of spoken) {
+    const said = byKey.get(key);
+    if (said === undefined) byKey.set(key, [range]);
+    else said.push(range);
+  }
   return [...byKey]
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([key, said]) => {
@@ -115,7 +119,7 @@ function readWeek(value: unknown): ObservedHours["weekly"] {
     readSpecs(value, WEEKLY_KEYS).flatMap((spec) => {
       const times = readTimes(spec.opens, spec.closes);
       const days = list(spec.dayOfWeek);
-      if (days.length === 0) unreadable();
+      if (days.length === 0 || days.length > DAYS.length) unreadable();
       return days.map((name) => {
         const day = DAYS.indexOf(localName(name) ?? "") + 1;
         return day > 0 ? ([day, times] as const) : unreadable();
@@ -130,7 +134,9 @@ function readText(value: unknown): ObservedHours["weekly"] {
   return weekOf(
     lines.flatMap((line) => {
       const [days, times, ...rest] =
-        typeof line === "string" ? line.trim().split(/\s+/) : [];
+        typeof line === "string" && line.length <= MAX_LINE
+          ? line.trim().split(/\s+/)
+          : [];
       if (days === undefined || times === undefined || rest.length > 0)
         unreadable();
       const ranges = times.split(",").map((range) => {

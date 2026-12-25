@@ -68,7 +68,7 @@ export function readOfficialFacts(
   { pageUrl, today }: { pageUrl: string; today: string },
 ): OfficialFacts | { problem: PageProblem } {
   if (blocks.length === 0) return { problem: "no_data" };
-  const nodes = readNodes(blocks);
+  const nodes = readNodes(blocks, pageUrl);
   if (nodes === null) return { problem: "malformed_data" };
   const found = findVenue(nodes, venue, pageUrl);
   if ("problem" in found) return found;

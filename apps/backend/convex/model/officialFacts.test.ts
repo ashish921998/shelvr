@@ -160,6 +160,34 @@ describe("which venue a page describes", () => {
       ],
       "malformed_data",
     ],
+    [
+      "a node defined in two parts",
+      [
+        restaurant({
+          amenityFeature: {
+            "@id": "#terrace",
+            name: "Outdoor seating",
+            value: true,
+          },
+        }),
+        {
+          "@context": "https://schema.org",
+          "@id": `${SITE}#terrace`,
+          validThrough: "2026-09-30",
+        },
+      ],
+      "malformed_data",
+    ],
+    [
+      "a context nested without end",
+      [
+        JSON.stringify(restaurant()).replace(
+          '"https://schema.org"',
+          `{"@vocab":"https://schema.org/","@language":${"[".repeat(8_000)}${"]".repeat(8_000)}}`,
+        ),
+      ],
+      "malformed_data",
+    ],
     ["no name", [restaurant({ name: undefined })], "another_venue"],
     [
       "a point across town",
@@ -204,6 +232,19 @@ describe("which venue a page describes", () => {
     const wide = Array.from({ length: 2_001 }, () => ({}));
     expect(read(restaurant({ about: wide }))).toEqual({
       problem: "malformed_data",
+    });
+  });
+
+  it("allows a node to be named again or repeated as it was", () => {
+    const whole = { "@id": "#casa", ...restaurant() };
+    const reference = {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      mainEntity: { "@id": `${SITE}#casa` },
+    };
+    expect(read(whole, whole, reference)).toEqual({
+      facts: {},
+      unreadable: [],
     });
   });
 
@@ -320,6 +361,14 @@ describe("hours", () => {
           { dayOfWeek: "Monday", opens: "12:00", closes: "15:00" },
         ],
       },
+    ],
+    [
+      "a day listed without end",
+      monday({ dayOfWeek: Array(40_000).fill("Monday") }),
+    ],
+    [
+      "a line without end",
+      { openingHours: `Mo ${Array(40_000).fill("12:00-15:00").join(",")}` },
     ],
     ["words", { openingHours: "Open late most days" }],
     ["a backwards day range", { openingHours: "Sa-Mo 12:00-15:00" }],

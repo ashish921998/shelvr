@@ -54,7 +54,7 @@ the one the browser shows after any redirect.
 One `GET` through `safeFetch`, which refuses private addresses. The limits are 10 seconds, 1 MB and HTML only. A page that is too large is refused, not cut,
 because half a page could hold half a schedule. **No redirect is followed**, not even on the same site, so no other address is ever contacted.
 
-Only `application/ld+json` blocks in the schema.org vocabulary are read. One broken block, or one with a repeated key, refuses the page, because it could describe
+Only `application/ld+json` blocks in the schema.org vocabulary are read. One broken block, one with a repeated key, or one item described in two different places, refuses the page, because it could describe
 another branch. Text, microdata and RDFa are ignored.
 
 ### Is it the right venue?
