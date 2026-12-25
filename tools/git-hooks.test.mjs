@@ -189,6 +189,32 @@ test("a commit is refused when another worktree keeps formatting", async (t) => 
   assert.notEqual(inWorktree("cat-file", "-e", "HEAD:a.json").status, 0);
 });
 
+const KILL_LOCK_HOLDER = `#!/bin/sh
+pid=$$
+until ps -o args= -p "$pid" | grep -q with-format-lock; do
+  pid=$(ps -o ppid= -p "$pid" | tr -d " ")
+  [ "$pid" -gt 1 ] || exit 1
+done
+kill -9 "$pid"
+`;
+
+test("nothing touches the shared stash after the lock's process is killed", (t) => {
+  const { main, commit, inWorktree } = createRepoWithWorktree(t);
+  const packages = join(main.dir, "node_modules");
+  mkdirSync(join(packages, ".bin"), { recursive: true });
+  for (const path of ["lint-staged", ".bin/lint-staged"]) {
+    symlinkSync(join(ROOT, "node_modules", path), join(packages, path));
+  }
+  writeFileSync(join(packages, ".bin", "prettier"), KILL_LOCK_HOLDER, {
+    mode: 0o755,
+  });
+
+  const result = commit("a.json", UNFORMATTED);
+  assert.notEqual(result.status, 0);
+  assert.notEqual(inWorktree("cat-file", "-e", "HEAD:a.json").status, 0);
+  assert.match(main.git("stash", "list"), /lint-staged automatic backup/);
+});
+
 test("the hooks run in a checkout that turns line endings into CRLF", (t) => {
   const { main, worktree, commit, inWorktree } = createRepoWithWorktree(t, {
     "core.autocrlf": "true",
