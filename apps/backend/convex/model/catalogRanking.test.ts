@@ -115,6 +115,15 @@ describe("which venues can be suggested", () => {
     ).toEqual([]);
   });
 
+  it("follows an excluded row through every merge, in any order", () => {
+    const first = venue("first", { place: { mergedInto: placeId("second") } });
+    const second = venue("second", { place: { mergedInto: placeId("last") } });
+    const last = venue("last");
+    const excludedPlaceIds = [placeId("first")];
+    expect(rank([first, second, last], { excludedPlaceIds })).toEqual([]);
+    expect(rank([last, second, first], { excludedPlaceIds })).toEqual([]);
+  });
+
   it("lets a closure on one row speak for its unchecked twin only", () => {
     const at = (id: string, place: Partial<Doc<"places">>) =>
       venue(id, { place: { name: "Museu Cafe", lat: 20, lng: 20, ...place } });

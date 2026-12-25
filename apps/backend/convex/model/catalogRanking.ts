@@ -376,8 +376,11 @@ export function rankCatalogCandidates(
   if (!(limit > 0)) return [];
   const excluded = new Set(request.excludedPlaceIds);
   const places = candidates.map(({ place }) => place);
-  for (const { _id, mergedInto } of places)
-    if (mergedInto && excluded.has(_id)) excluded.add(mergedInto);
+  const targets = new Map(places.map((place) => [place._id, place.mergedInto]));
+  for (const id of excluded) {
+    const target = targets.get(id);
+    if (target) excluded.add(target);
+  }
   const barred = places.filter(({ _id }) => excluded.has(_id));
   const closed = places.filter(
     (place) => isClosed(place) && place.mergedInto === undefined,
