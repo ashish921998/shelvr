@@ -21,9 +21,10 @@ Use this order:
 List devices through Argent before building or launching. This Mac runs one
 simulator at a time, shared by every session, so never create, clone or boot a
 second one, and leave a device another session uses alone. The chosen simulator is
-busy only while `list-devices` shows `claim: 'another session'`; its
-`endsInSeconds` says when to list again. Wait up to five minutes before you report
-it. `inUse: true` alone does not mean busy. If the chosen simulator is unset or
+busy while `list-devices` shows `claim: 'another session'`; `holder.endsInSeconds`
+says when to list again. That covers only Argent, so also look for another
+session's build or test with `pgrep -fl "<UDID>"`. Wait up to five minutes before
+you report it. `inUse: true` alone does not mean busy. If the chosen simulator is unset or
 missing, report that and stop. Keep the final-QA simulator stock. Set
 `simulator_udid` to the chosen simulator's UDID and use it for the entire check.
 

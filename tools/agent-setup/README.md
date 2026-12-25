@@ -32,7 +32,7 @@ API credit without saying so. A live trial also reads and writes your real `~/.c
 
 At most four trials run at once, across all runs. `AGENT_SETUP_SLOTS` raises that: six was fine on this 16 GB Mac, and
 nine was not. Transcripts and `rows.jsonl` land in `results/`. Each row names the version of the setup and of the case it
-measured, so only add up rows with the same `versions`. When Claude does not answer or stops early, the row has no verdict, and a used-up limit
+measured, so only add up rows with the same `versions`; `set` says which wording it used. When Claude does not answer or stops early, the row has no verdict, and a used-up limit
 stops the run.
 
 ## What a merge changes

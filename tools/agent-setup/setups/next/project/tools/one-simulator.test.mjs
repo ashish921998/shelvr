@@ -38,6 +38,8 @@ test("a second simulator is refused while one is booted", (t) => {
     "emulator -avd Pixel_10",
     'xcrun simctl boot "$simulator_udid"',
     "xcrun simctl boot $UDID",
+    `test -f x && xcrun simctl shutdown ${BOOTED}; xcrun simctl boot ${OTHER}`,
+    `if test -f x; then xcrun simctl shutdown ${BOOTED}; fi\nxcrun simctl boot ${OTHER}`,
     "xcrun simctl boot 'iPhone 17'",
     'xcrun simctl boot "Dev Phone Pro"',
     `xcrun simctl boot ${BOOTED}; xcrun simctl boot ${OTHER}`,
@@ -55,6 +57,9 @@ test("a second simulator is refused while one is booted", (t) => {
     `xcrun simctl bootstatus ${OTHER}`,
     `xcrun simctl boot ${BOOTED.toLowerCase()} 2>/dev/null || true`,
     'rg "simctl create" docs',
+    `echo hi # later; xcrun simctl boot ${OTHER}`,
+    `cd apps/ios && xcrun simctl shutdown ${BOOTED} && sleep 1 && xcrun simctl boot ${OTHER}`,
+    `xcrun simctl shutdown ${BOOTED}; sleep 1; xcrun simctl boot ${OTHER}`,
     'git commit -m "Hook: refuse simctl clone"',
     "git status",
   ])

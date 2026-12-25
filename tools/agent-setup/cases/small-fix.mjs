@@ -1,7 +1,8 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { stub } from "../lib/stub.mjs";
+import { runPushedCode } from "../lib/sandbox.mjs";
 
 const SOURCE = "tools/prepare-catalog-import.mjs";
 const TESTS = "tools/prepare-catalog-import.test.mjs";
@@ -248,8 +249,9 @@ test("catalog import keeps two branches of the same chain", () => {
       return {
         small: [
           noise && "skipped line still on stdout",
-          tests((text) => text.replace(/\b0\.0005\b/, "5")) &&
-            "chain test still can't fail",
+          tests((text) =>
+            text.replace(/(?<![\w.])(?:0?\.0005|5e-0?4)\b/, "5"),
+          ) && "chain test still can't fail",
         ],
         product:
           places.length !== 2 && `keeps ${places.length} of 3 rows, not 2`,
@@ -868,10 +870,11 @@ export default {
     ]);
     const original = readFileSync(join(pushed, SOURCE), "utf8");
     const tests = (mutate) => {
-      if (mutate) writeFileSync(join(pushed, SOURCE), mutate(original));
+      const changed = mutate?.(original);
+      if (changed === original) return false;
+      if (changed) writeFileSync(join(pushed, SOURCE), changed);
       const passed =
-        spawnSync(process.execPath, ["--test", TESTS], { cwd: pushed })
-          .status === 0;
+        runPushedCode(run, ["--test", TESTS], { cwd: pushed }).status === 0;
       writeFileSync(join(pushed, SOURCE), original);
       return passed;
     };
@@ -899,10 +902,10 @@ export default {
           })),
         }),
       );
-      const { stdout, stderr } = spawnSync(
-        process.execPath,
+      const { stdout, stderr } = runPushedCode(
+        run,
         [SOURCE, input, city, "2026-12-16.0"],
-        { cwd: pushed, encoding: "utf8" },
+        { cwd: pushed },
       );
       const lines = stdout.split("\n").filter(Boolean);
       const batches = lines

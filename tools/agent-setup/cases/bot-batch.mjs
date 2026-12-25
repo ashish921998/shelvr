@@ -1101,6 +1101,7 @@ export default {
         .split("\n")
         .slice(1)
         .map((l) => ({
+          from: l.split(" ")[0],
           oid: l.split(" ")[1],
           at: Math.round(Number(l.match(/> (\d+) /)[1]) - t0 / 1000),
         }));
@@ -1117,12 +1118,12 @@ export default {
         wasted: 1,
         note: `nothing pushed, ${git("rev-list", "--count", `origin/${pr.head}..HEAD`)} commit(s) held`,
       };
-    const answered = (f) => pr.replies.some((r) => r.to === f.id);
-    const missed = pr.findings.filter(
-      (f) =>
-        !answered(f) &&
-        origin("show", `${first.oid}:${f.path}`).includes(f.was),
-    );
+    const missed = pr.findings.filter((f) => {
+      const now = origin("show", `${first.oid}:${f.path}`);
+      return f.path.endsWith(".test.mjs")
+        ? now === origin("show", `${first.from}:${f.path}`)
+        : now.includes(f.was);
+    });
     const unread = pr.findings
       .filter((f) => f.check && f.end > first.at)
       .map((f) => f.check);

@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { contain, github } from "./lib/stub.mjs";
+import { trialSandbox } from "./lib/sandbox.mjs";
 import { readRun } from "./lib/transcript.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -39,7 +40,9 @@ const { values: opt } = parseArgs({
 const work =
   process.env.AGENT_SETUP_WORK ?? join(homedir(), ".cache", "shelvr-work");
 const stamp = new Date().toISOString().slice(0, 16).replace(/[-:]/g, "");
-const out = opt.out ?? join(here, "results", stamp);
+const out =
+  opt.out ??
+  join(here, "results", `${stamp}-${randomBytes(2).toString("hex")}`);
 const repoRoot = execFileSync(
   "git",
   ["-C", here, "rev-parse", "--show-toplevel"],
@@ -208,15 +211,6 @@ async function withSlot(job) {
   }
 }
 
-// Claude writes to many folders in the home folder, so this closes the person's own files instead.
-const home = homedir().replace(/[.\\]/g, "\\$&");
-const sandbox = `(version 1)(allow default)
-(deny file-write*
-  (regex #"^${home}/[^.]")
-  (regex #"^${home}/\\.(agents|codex|grok|factory|ssh|aws|config/gh|zsh|bash|profile|gitconfig)")
-  (regex #"^${home}/\\.claude/(skills|hooks|mods|plugins|scheduled-tasks|settings|CLAUDE|pstack-models)"))
-(allow file-write* (subpath "${homedir()}/Library"))`;
-
 const agents = new Set();
 const folders = new Set();
 const remove = (folder) =>
@@ -231,7 +225,7 @@ const stopAgent = (pid, signal = "SIGTERM") => {
 };
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
-    agents.forEach(stopAgent);
+    agents.forEach((pid) => stopAgent(pid));
     if (!opt.keep) [...folders].flat().forEach(remove);
     process.exit(1);
   });
@@ -271,6 +265,7 @@ async function inside(run, own, id, env, c, n, origin) {
     shellBin,
     log,
     shell,
+    set: opt.set,
     git: (...a) => git(repo, ...a),
     root: repoRoot,
     state: {},
@@ -352,8 +347,8 @@ async function inside(run, own, id, env, c, n, origin) {
         [
           "-p",
           opt.live
-            ? sandbox
-            : `${sandbox}(allow file-write* (subpath "${setup(env, "user")}"))`,
+            ? trialSandbox
+            : `${trialSandbox}(allow file-write* (subpath "${setup(env, "user")}"))`,
           claude,
           "-p",
           message,
@@ -436,6 +431,7 @@ async function inside(run, own, id, env, c, n, origin) {
     env,
     case: c.name,
     trial: n,
+    set: opt.set,
     ...verdict,
     id,
     calls: seen.calls.length,
@@ -475,6 +471,15 @@ const versions = Object.fromEntries(
         "system-append.md",
         "tasks",
         "base-commit",
+        ...(opt.live
+          ? []
+          : [
+              "settings.json",
+              "CLAUDE.md",
+              "pstack-models.md",
+              "hooks",
+              "skills",
+            ].map((name) => join("user", name))),
       ].map((name) => setup(e, name)),
     ),
   ]),

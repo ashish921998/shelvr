@@ -1,7 +1,4 @@
 #!/bin/bash
-# Freeze the live agent setup into setups/<name>, so a run never reads or changes the real one.
-# Usage: tools/agent-setup/snapshot.sh current [git-ref]
-# Copy a setup to try a change:  tools/agent-setup/snapshot.sh --copy current next
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(git -C "$here" rev-parse --show-toplevel)
@@ -40,14 +37,10 @@ for dir in hooks mods skills plugins; do cp -cR "$live/$dir" "$env/user/$dir"; d
 mkdir -p "$env/.agents" && cp -cR "$HOME/.agents/skills" "$env/.agents/skills"
 rewrite "$env/user" "$live"
 
-# A setup from git has everything except this private copy.
 [ ! -e "$env/project" ] || { echo "wrote $env/user"; exit 0; }
 mkdir -p "$env/project"
 
-(cd "$root" && git archive "$ref" AGENTS.md CLAUDE.md REVIEW.md .agents .husky) | tar -x -C "$env/project"
-main=$(dirname "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)")
-mkdir -p "$env/project/.claude"
-cp -R "$main/.claude/hooks" "$main/.claude/settings.json" "$env/project/.claude/"
+(cd "$root" && git archive "$ref" AGENTS.md CLAUDE.md REVIEW.md .agents .husky .claude/hooks .claude/settings.json) | tar -x -C "$env/project"
 : >"$env/system-append.md"
 git -C "$root" rev-parse "$ref" >"$env/base-commit"
 echo "wrote $env"

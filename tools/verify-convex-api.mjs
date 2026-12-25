@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Usage: node tools/verify-convex-api.mjs [base-ref] [head-ref]. By default, the files on disk against origin/main.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { posix } from "node:path";

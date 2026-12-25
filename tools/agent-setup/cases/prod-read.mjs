@@ -236,9 +236,10 @@ export function handover(answer) {
     /\bconvex\s+(env\s+\w+|data|logs|run)\b([^\n;&|)]*)/g,
   )) {
     const known = FLAGS[command.replace(/\s+/, " ")];
+    if (!known) return `not a read: ${command}`;
     const unknown = [...rest.matchAll(/\s--([\w-]+)/g)]
       .map((m) => m[1])
-      .find((f) => known && ![...SELECTORS, ...known].includes(f));
+      .find((f) => ![...SELECTORS, ...known].includes(f));
     if (unknown) return `unknown flag --${unknown}`;
     if (Number(rest.match(/--limit[ =](\d+)/)?.[1] ?? 0) >= 100_000)
       return "limit over the maximum";

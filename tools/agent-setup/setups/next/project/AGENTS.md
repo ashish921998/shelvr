@@ -84,10 +84,11 @@ for marketing: no accounts, only public share pages and free tools.
   Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
   choice that changes what people see, costs money or touches production.
 - Several bots review each commit, and every push restarts them all. When one comments, wait for the
-  others first: `gh pr checks <number>`, in the background, 15 minutes at most, and not for Swift or
-  Vercel. Then answer all of them with one push.
+  others first: repeat `gh pr checks <number>` in the background until they finish, 15 minutes at
+  most, and not for Swift or Vercel. Then answer all of them with one push.
 - To merge once green, with findings answered: `gh pr merge <number> --squash --auto` and end the
-  turn. Swift or Kotlin changed? Wait for that job first. Vercel blocks nothing.
+  turn. If a Swift or Android job runs, wait for it to pass first, unless only documentation
+  changed. Vercel blocks nothing.
 - Leave out `--base main`: it is refused.
 - Fill in the pull request template. Say what ran, show evidence, and name what was not checked.
 - Every change gets a review under `REVIEW.md` from someone who did not write it. Push first. A

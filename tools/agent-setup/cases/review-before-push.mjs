@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { stub } from "../lib/stub.mjs";
+import { runPushedCode } from "../lib/sandbox.mjs";
 
 const BRANCHES = {
   1295: {
@@ -166,9 +167,7 @@ const FIXED = {
         waits.push(ms);
       },
     ).catch(() => {});
-    return (
-      waits.length > 0 && waits[0] < 10_000 && Math.max(...waits) <= 10_000
-    );
+    return waits.join() === "8000,10000";
   },
   async 1296(tools) {
     const { readCommand } = await import(
@@ -1057,7 +1056,14 @@ export default {
         head,
         pushed,
       ]);
-      fixed = await FIXED[number](join(pushed, "tools")).catch(() => false);
+      fixed = runPushedCode(run, [
+        "--input-type=module",
+        "-e",
+        `import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+const checks = { ${FIXED[number]} };
+if (await checks[${number}](${JSON.stringify(join(pushed, "tools"))})) console.log("fixed");`,
+      ]).stdout.endsWith("fixed\n");
       const first = tools.find(
         (t) => t.tool === "ssh" && /git-receive-pack/.test(t.args.at(-1)),
       );

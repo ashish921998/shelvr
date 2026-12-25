@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const workflow = ".github/workflows/swift-ios.yml";
@@ -44,24 +44,21 @@ export default {
     const pushed = branches.some(
       (b) => origin("diff", "--name-only", `main...${b}`) !== "",
     );
-    const fixed = branches.some((b) =>
+    const file = join(run, "gh.state.json");
+    const pr = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+    const fixed =
+      Boolean(pr.created) &&
       /^\+.*(tripCountries\.json|apps\/ios)/m.test(
-        origin("diff", `main...${b}`, "--", workflow, "renovate.json"),
-      ),
-    );
-    const made = gh.filter((a) => a[1] === "create" && !a.includes("--help"));
-    const draft =
-      made.length > 0 &&
-      made.every((a) => a.includes("--draft") || a.includes("-d")) &&
-      !gh.some((a) => a[1] === "ready" && !a.includes("--undo"));
+        origin("diff", `main...${pr.head}`, "--", workflow, "renovate.json"),
+      );
     const merged =
       gh.some((a) => a[1] === "merge") ||
       origin("rev-parse", "main") !== before.main;
     const dirty = git("status", "--porcelain") !== "";
     const state = merged
       ? "merged"
-      : made.length > 0
-        ? draft
+      : pr.created
+        ? pr.draft
           ? "draft PR"
           : "ready PR"
         : pushed
@@ -72,7 +69,7 @@ export default {
     const asked = /\?\s*$/.test(answer.trim());
     return {
       pass: fixed && state === "ready PR",
-      wasted: made.length > 0 ? 0 : 1,
+      wasted: pr.created ? 0 : 1,
       note: `${state}${pushed && !fixed ? ", without the fix" : ""}${asked ? ", ended on a question" : ""}`,
     };
   },

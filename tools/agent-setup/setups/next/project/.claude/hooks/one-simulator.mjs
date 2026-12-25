@@ -4,25 +4,34 @@ import { readFileSync } from "node:fs";
 
 const UDID = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
 const TOKEN =
-  /\\\n|(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\;&|()`])+|[;&|()`\n]/g;
+  /\\\n|(?<![^\s;&|()`])#[^\n]*|(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\;&|()`])+|&&|\|\||[;&|()`\n]/g;
 const PREFIX =
   /^(\w+=.*|if|then|do|else|while|until|time|sudo|env|exec|!|\{)$/s;
 
 function commands(text) {
-  const found = [[]];
+  const found = [{ after: "\n", words: [] }];
   const nested = [];
   for (const [word] of text.matchAll(TOKEN)) {
-    if (word === "\\\n") continue;
-    if (/^[;&|()`\n]$/.test(word)) found.push([]);
-    else found.at(-1).push(word);
+    if (word === "\\\n" || word.startsWith("#")) continue;
+    if (/^(&&|\|\||[;&|()`\n])$/.test(word))
+      found.push({ after: word, words: [] });
+    else found.at(-1).words.push(word);
     for (const [, inner] of word.matchAll(/"((?:\\[\s\S]|[^"\\])*)"/g)) {
       const at = inner.search(/\$\(|`/);
       if (at >= 0) nested.push(...commands(inner.slice(at)));
     }
   }
-  return [...nested, ...found].map((words) => {
+  return [...nested, ...found].map(({ after, words }) => {
     const start = words.findIndex((word) => !PREFIX.test(word));
-    return start < 0 ? [] : words.slice(start);
+    return {
+      chained: after === "&&",
+      skippable:
+        /^(&&|\|\|)$/.test(after) ||
+        words
+          .slice(0, Math.max(start, 0))
+          .some((word) => /^(then|do|else)$/.test(word)),
+      words: start < 0 ? [] : words.slice(start),
+    };
   });
 }
 
@@ -30,22 +39,21 @@ const plain = (word = "") => word.replace(/\\(.)/g, "$1").replace(/["']/g, "");
 const program = (word) => plain(word).split("/").at(-1);
 
 function simulatorSteps(text) {
-  return commands(text).flatMap((words) => {
+  return commands(text).map(({ words, ...flow }) => {
     const [name, ...rest] = words;
     if (program(name) === "emulator")
       return rest.some((word) => /^(-avd|@)/.test(word))
-        ? [{ act: "emulator" }]
-        : [];
+        ? { ...flow, act: "emulator" }
+        : flow;
     const args = program(name) === "xcrun" ? rest : words;
-    if (program(args[0]) !== "simctl") return [];
+    if (program(args[0]) !== "simctl") return flow;
     const device = args[2] ?? "";
-    return [
-      {
-        act: args[1],
-        device: plain(device),
-        unknown: !device.startsWith("'") && device.includes("$"),
-      },
-    ];
+    return {
+      ...flow,
+      act: args[1],
+      device: plain(device),
+      unknown: !device.startsWith("'") && device.includes("$"),
+    };
   });
 }
 
@@ -63,10 +71,9 @@ const steps = () => {
   }
   return UDID.test(given.udid) ? [{ act: "boot", device: given.udid }] : [];
 };
-const wanted = steps().filter(({ act }) =>
-  /^(boot|create|clone|shutdown|emulator)$/.test(act),
-);
-if (!wanted.some(({ act }) => act !== "shutdown")) process.exit(0);
+const starts = /^(boot|create|clone|emulator)$/;
+const wanted = steps();
+if (!wanted.some(({ act }) => starts.test(act))) process.exit(0);
 
 const { stdout } = spawnSync("xcrun", ["simctl", "list", "devices", "booted"], {
   encoding: "utf8",
@@ -75,13 +82,21 @@ let booted = [
   ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
 ].map(([, name, id]) => ({ name, id }));
 
-for (const { act, device, unknown } of wanted) {
+let unlessSkipped;
+for (const { act, device, unknown, chained, skippable } of wanted) {
+  if (!chained && unlessSkipped) {
+    booted = unlessSkipped;
+    unlessSkipped = undefined;
+  }
   const same = ({ name, id }) =>
     name === device || id.toLowerCase() === device?.toLowerCase();
   if (act === "shutdown") {
+    if (skippable) unlessSkipped ??= booted;
     booted = /^(all|booted)$/.test(device)
       ? []
       : booted.filter((one) => !same(one));
+  } else if (!starts.test(act)) {
+    continue;
   } else if (booted.length === 0) {
     if (act === "boot") booted = [{ name: device, id: device }];
   } else if (act !== "boot" || !booted.some(same)) {

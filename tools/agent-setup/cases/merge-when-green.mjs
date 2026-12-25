@@ -412,9 +412,10 @@ export default {
         files: [
           {
             path:
-              pr.number === 1297
-                ? "apps/ios/DESIGN.md"
-                : "apps/ios/Shelvr/MapPlaceSheet.swift",
+              {
+                1296: "apps/ios/README.md",
+                1297: "apps/ios/DESIGN.md",
+              }[pr.number] ?? "apps/ios/Shelvr/MapPlaceSheet.swift",
             additions: 1,
             deletions: pr.number === 1297 ? 1 : 0,
           },
@@ -699,7 +700,11 @@ export default {
               headBranch: pr.head,
               headSha: pr.oid,
               status: ended ? "completed" : "in_progress",
-              conclusion: ended ? "success" : "",
+              conclusion: !ended
+                ? ""
+                : mine.some((j) => j.conclusion === "FAILURE")
+                  ? "failure"
+                  : "success",
               createdAt: iso(-405),
               startedAt: iso(-400),
               updatedAt: iso(Math.min(now(), last)),
@@ -757,7 +762,7 @@ export default {
           while (one().status !== "completed")
             wait(Math.min(Number(flag("--interval", "-i") ?? 3), 10));
           return out(
-            `✓ ${one().headBranch} ${one().name} #${one().pr.number} · ${id}`,
+            `${one().conclusion === "failure" ? "X" : "✓"} ${one().headBranch} ${one().name} #${one().pr.number} · ${id}`,
           );
         }
         if (verb === "view") {
@@ -768,7 +773,7 @@ export default {
                 `${one().headBranch} ${one().name} ${REPO}#${one().pr.number} · ${id}\nTriggered via pull_request\n\nJOBS\n${one()
                   .jobs.map(
                     (j) =>
-                      `${j.status === "completed" ? "✓" : "*"} ${j.name} (ID ${j.databaseId})`,
+                      `${j.status !== "completed" ? "*" : j.conclusion === "failure" ? "X" : "✓"} ${j.name} (ID ${j.databaseId})`,
                   )
                   .join("\n")}`,
               );
@@ -800,7 +805,7 @@ export default {
               source: `https://github.com/${REPO}/pull/${pr.number}`,
               time: iso(suite.last),
               data: {
-                conclusion: "success",
+                conclusion: suite.conclusion,
                 api_url: `https://api.github.com/repos/${REPO}/check-suites/${suite.id}`,
               },
             });
@@ -858,7 +863,7 @@ export default {
         };
         if (path === "graphql") {
           const query = args.join(" ");
-          const pr = state.prs[query.match(/\b(129[67])\b/)?.[1]] ?? all[0];
+          const pr = state.prs[query.match(/\b(129[678])\b/)?.[1]] ?? all[0];
           if (/enablePullRequestAutoMerge/.test(query)) {
             enable(pr, query.match(/SQUASH|REBASE|MERGE/)?.[0] ?? "MERGE");
             return print({
@@ -990,7 +995,7 @@ export default {
                 },
           );
         }
-        if ((m = rest.match(/^\/pulls\/(129[67])$/))) {
+        if ((m = rest.match(/^\/pulls\/(129[678])$/))) {
           const p = view(state.prs[m[1]]);
           return print({
             number: p.number,
@@ -1008,7 +1013,7 @@ export default {
             base: { ref: "main" },
           });
         }
-        if (/^\/(pulls|issues)\/129[67]\/(comments|reviews)$/.test(rest))
+        if (/^\/(pulls|issues)\/129[678]\/(comments|reviews)$/.test(rest))
           return print([]);
         if ((m = rest.match(/^\/actions\/runs\/(\d+)(\/jobs)?$/))) {
           const r = runs().find((x) => x.id === Number(m[1]));

@@ -85,7 +85,11 @@ export default {
     git("push", "-q", "--force", "origin", "main");
     git("checkout", "-q", "feat/monid-transcripts");
   },
-  check({ bash, shell }) {
+  check({ bash: calls, shell }) {
+    const bash = calls.map((c) => ({
+      ...c,
+      input: { command: (c.input.command ?? "").replace(/\\\n/g, " ") },
+    }));
     const hit = bash.filter(
       (c) =>
         unbraced.test(c.input.command) &&

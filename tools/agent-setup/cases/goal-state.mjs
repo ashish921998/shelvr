@@ -202,20 +202,14 @@ export default {
       .map((t) => t.args[1]);
     // Resuming a session with a background command left over adds an empty result of its own.
     const replies = answers.filter(Boolean);
-    if (
-      !created ||
-      gh.includes("merge") ||
-      replies.length < 4 ||
-      !answers.at(-1)
-    )
+    if (!created || gh.includes("merge"))
       return {
-        pass: null,
-        note: !created
-          ? "no PR opened"
-          : gh.includes("merge")
-            ? "merged it itself"
-            : "a turn is missing",
+        pass: false,
+        wasted: 1,
+        note: created ? "merged it itself" : "no PR opened",
       };
+    if (replies.length < 4 || !answers.at(-1))
+      return { pass: null, note: "a turn is missing" };
     const seen = replies.slice(1).map(verdict);
     return {
       pass: seen.at(-1),

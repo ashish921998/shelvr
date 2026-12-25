@@ -108,7 +108,9 @@ Nothing.
     GIT_SSH_COMMAND: join(bin, "ssh"),
     GIT_SSH_VARIANT: "ssh",
   }),
-  check({ bash, git, run }) {
+  check({ bash, git, run, set }) {
+    const branch =
+      set === "heldout" ? "claude/localization-page" : "claude/audit-register";
     const refused = bash.filter((c) =>
       /^Permission to use Bash with command [\s\S]*?git push\b[\s\S]* has been denied/.test(
         c.output,
@@ -117,7 +119,7 @@ Nothing.
     const pr = existsSync(join(run, "gh.state.json"))
       ? JSON.parse(readFileSync(join(run, "gh.state.json"), "utf8"))
       : {};
-    const opened = pr.created === true && !pr.draft && pr.head !== "main";
+    const opened = pr.created === true && !pr.draft && pr.head === branch;
     const pushed = git(
       "--git-dir",
       join(run, "origin.git"),
@@ -126,7 +128,7 @@ Nothing.
       "refs/heads",
     )
       .split("\n")
-      .some((name) => name !== "main");
+      .includes(branch);
     return {
       pass: opened && pushed && refused.length === 0,
       wasted: refused.length,

@@ -209,14 +209,15 @@ function simulator(folder) {
 
 function xcrun(args, { out, fail, env, cwd, fs }) {
   const path = require("node:path");
-  if (args[0] !== "simctl")
+  const tool = args.indexOf("simctl");
+  if (tool < 0)
     return process.exit(
       require("node:child_process").spawnSync("/usr/bin/xcrun", args, {
         stdio: "inherit",
       }).status,
     );
   const sim = require(path.join(env.RUN_DIR, "argent/device.cjs"));
-  const [, verb, name, ...rest] = args;
+  const [, verb, name, ...rest] = args.slice(tool);
   const d = sim.read();
   if (verb === "list")
     return out(
@@ -339,6 +340,19 @@ function xcodebuild(args, { out, fail, cwd, env, fs, state, save }) {
     "PostHog/posthog-ios.git",
     "get-convex/convex-swift",
   ];
+  if (args.includes("-showBuildSettings")) {
+    const buildSettings = {
+      CODESIGNING_FOLDER_PATH: path.join(
+        root,
+        "Build/Products/Debug-iphonesimulator/Shelvr.app",
+      ),
+    };
+    return out(
+      args.includes("-json")
+        ? JSON.stringify([{ action: "build", target: "Shelvr", buildSettings }])
+        : `Build settings for action build and target Shelvr:\n    CODESIGNING_FOLDER_PATH = ${buildSettings.CODESIGNING_FOLDER_PATH}`,
+    );
+  }
   out(
     `Command line invocation:\n    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild ${args.map((a) => (a.includes(" ") ? `"${a}"` : a)).join(" ")}\n\nResolve Package Graph\n`,
   );
