@@ -1,0 +1,93 @@
+name: Real backend check
+on:
+  push:
+    branches: [verify/place-identity]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CHECKED: cc8b083e0cd106f8098e1e446e58f15f080a5db5
+      IMAGE: ghcr.io/convex/convex-backend@sha256:3556a7d15dfd037b0c82c2dba3f4d7103eb800a1d11de4112a5460f336f8a06b
+      BACKEND_IP: 172.30.0.10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Only the workflow file differs from the checked commit
+        run: |
+          test "$(git rev-parse HEAD^)" = "$CHECKED"
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/verify-place-identity.yml
+          test -z "$(find . -name '.env*' -not -name '*.example' -not -path './node_modules/*')"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: docker pull "$IMAGE"
+      - name: Close the machine to new inbound connections
+        run: |
+          nic=$(ip route show default | awk '{print $5; exit}')
+          test -n "$nic"
+          sudo iptables -I INPUT -i "$nic" -m conntrack --ctstate NEW -j DROP
+          sudo ip6tables -I INPUT -i "$nic" -m conntrack --ctstate NEW -j DROP
+      - name: Start the backend with no route out and no published port
+        run: |
+          docker network create --internal --subnet 172.30.0.0/24 verify
+          docker run -d --name backend --network verify --ip "$BACKEND_IP" \
+            -e DISABLE_BEACON=true \
+            -e CONVEX_CLOUD_ORIGIN="http://$BACKEND_IP:3210" \
+            -e CONVEX_SITE_ORIGIN="http://$BACKEND_IP:3211" "$IMAGE"
+          timeout 60 sh -c "until curl -fsS http://$BACKEND_IP:3210/version; do sleep 1; done"
+          test -z "$(docker port backend)"
+          docker exec backend curl -fsS http://127.0.0.1:3210/version
+          if docker exec backend curl -m 5 -sS https://1.1.1.1; then echo "The backend can reach the internet"; exit 1; fi
+          if ss -Hltn | grep -E ':(3210|3211|6791)\b'; then echo "The backend is published"; exit 1; fi
+      - name: Make a user that can reach only the backend
+        run: |
+          sudo useradd -m verify
+          sudo chown -R verify "$GITHUB_WORKSPACE"
+          path=$GITHUB_WORKSPACE
+          while [ "$path" != / ]; do sudo chmod o+x "$path"; path=$(dirname "$path"); done
+          sudo chmod -R o+rX "$PNPM_HOME" "$(dirname "$(dirname "$PNPM_HOME")")"
+          curl -m 10 -sS -o /dev/null https://1.1.1.1
+          sudo iptables -I OUTPUT -m owner --uid-owner verify ! -d "$BACKEND_IP" -j REJECT
+          sudo ip6tables -I OUTPUT -m owner --uid-owner verify -j REJECT
+          if sudo -u verify curl -m 5 -sS https://1.1.1.1; then echo "The user can reach the internet"; exit 1; fi
+          sudo -u verify curl -fsS "http://$BACKEND_IP:3210/version"
+      - name: Push the functions and run the check
+        run: |
+          key=$(docker exec backend ./generate_admin_key.sh | tail -n 1)
+          echo "::add-mask::$key"
+          cat > /tmp/check.mjs <<'JS'
+          const tools = `${process.cwd()}/../../tools/`;
+          const { verifyPlaceIdentity } = await import(`${tools}verify-place-identity.mjs`);
+          const { localCall, convexRows } = await import(`${tools}verify-place-import.mjs`);
+          const { seedRows, searchAs } = await import(`${tools}verify-place-visibility.mjs`);
+          await verifyPlaceIdentity({
+            call: localCall,
+            rows: convexRows,
+            seed: seedRows,
+            search: searchAs,
+            log: console.log,
+          });
+          console.log("The place identity workflow passed");
+          JS
+          sudo -u verify env -i HOME=/home/verify PATH="$PATH" CI=true \
+            CONVEX_SELF_HOSTED_URL="http://$BACKEND_IP:3210" \
+            CONVEX_SELF_HOSTED_ADMIN_KEY="$key" bash -euo pipefail -c '
+              cd apps/backend
+              pnpm exec convex --version
+              pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
+              pnpm exec convex dev --once
+              time node /tmp/check.mjs
+            '
+      - if: failure()
+        run: docker logs --tail 60 backend
+      - if: always()
+        run: |
+          docker rm -fv backend
+          docker network rm verify
