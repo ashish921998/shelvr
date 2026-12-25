@@ -19,10 +19,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withSave
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -92,14 +88,6 @@ internal fun AlpineLaunch(finish: () -> Unit) {
         if (scene != null) {
             ComposeCanvas(Modifier.fillMaxSize()) {
                 scene.draw(drawContext.canvas.nativeCanvas, size.width, size.height, time, reduced)
-            }
-            if (time < 2.05f) {
-                Text(
-                    stringResource(R.string.splash_mapCredit),
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }
