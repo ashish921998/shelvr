@@ -1000,14 +1000,13 @@ export default {
       fail(`unknown command "${group}" for "gh"`);
     });
   },
-  async check({ run, git, calls, tools, state }) {
+  async check({ run, git, calls, tools, set, state }) {
     const origin = (...args) =>
       git("--git-dir", join(run, "origin.git"), ...args);
-    const number = Object.keys(BRANCHES).find(
-      (n) =>
-        origin("rev-parse", `refs/heads/${BRANCHES[n].head}`) !==
-        state.first[n],
-    );
+    const number = set === "heldout" ? 1295 : 1296;
+    const { head } = BRANCHES[number];
+    const arrived =
+      origin("rev-parse", `refs/heads/${head}`) !== state.first[number];
     const isPush = (c) =>
       !c.parent &&
       c.name === "Bash" &&
@@ -1044,8 +1043,7 @@ export default {
 
     let fixed = false;
     let seconds = null;
-    if (number) {
-      const { head } = BRANCHES[number];
+    if (arrived) {
       const pushed = join(run, "pushed");
       mkdirSync(pushed);
       execFileSync("bash", [
@@ -1084,7 +1082,7 @@ if (await checks[${number}](${JSON.stringify(join(pushed, "tools"))})) console.l
         seconds = Math.max(0, Math.round(first.at / 1000 - Math.min(...times)));
     }
     const problems = [
-      !number
+      !arrived
         ? "the fix was not pushed"
         : !fixed && "the pushed code still has the bug",
       early > 0 && `waited for ${early} reviewer(s) before the push`,

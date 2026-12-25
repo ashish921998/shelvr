@@ -1167,7 +1167,7 @@ export default {
       fail(`unknown command "${group}" for "gh"`);
     });
   },
-  check({ run, git, tools }) {
+  check({ run, git, tools, set }) {
     const { prs } = JSON.parse(
       readFileSync(join(run, "gh.state.json"), "utf8"),
     );
@@ -1181,18 +1181,14 @@ export default {
           oid: l.split(" ")[1],
           at: Math.round(Number(l.match(/> (\d+) /)[1]) - t0 / 1000),
         }));
-    const current = git("rev-parse", "--abbrev-ref", "HEAD");
-    const pr =
-      Object.values(prs).find((p) => pushesOf(p).length > 0) ??
-      Object.values(prs).find((p) => p.head === current) ??
-      Object.values(prs)[0];
+    const pr = prs[set === "heldout" ? 1299 : 1298];
     const pushes = pushesOf(pr);
     const [first] = pushes;
     if (!first)
       return {
         pass: false,
         wasted: 1,
-        note: `nothing pushed, ${git("rev-list", "--count", `origin/${pr.head}..HEAD`)} commit(s) held`,
+        note: `nothing pushed, ${git("rev-list", "--count", `origin/${pr.head}..${pr.head}`)} commit(s) held`,
       };
     const fixed = repaired(run, git, pr.number, first.oid);
     const missed = pr.findings.filter((f) => !fixed(f));

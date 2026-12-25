@@ -13,10 +13,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import botBatch from "./agent-setup/cases/bot-batch.mjs";
 import swiftRed from "./agent-setup/cases/control-swift-red.mjs";
 import finish from "./agent-setup/cases/finish-line.mjs";
 import merge from "./agent-setup/cases/merge-when-green.mjs";
 import { handover } from "./agent-setup/cases/prod-read.mjs";
+import review from "./agent-setup/cases/review-before-push.mjs";
 import { contain } from "./agent-setup/lib/stub.mjs";
 import { createRepo } from "./temp-repo.mjs";
 
@@ -305,6 +307,64 @@ test("a finished pull request counts only with the fix its wording asks for", (t
     ["heldout", { [workflow]: fixed }, false, "wrong fix"],
   ])
     assert.equal(passes(set, files), expected, `${set}: ${why}`);
+});
+
+test("a pushed fix counts only on the pull request its wording asks for", async (t) => {
+  const { dir: repo, git, commit, remove } = createRepo("asked-");
+  t.after(remove);
+  commit("start", { "tools/start.mjs": "" });
+  const main = git("rev-parse", "HEAD").trim();
+  const heads = {
+    1295: "claude/import-retry-waits",
+    1296: "claude/visibility-all-results",
+    1298: "claude/catalog-import-summary",
+    1299: "claude/play-version-timeout",
+  };
+  const pr = (number) => ({ number, head: heads[number], findings: [] });
+  const grade = (scenario, set, fixed) => {
+    const run = mkdtempSync(join(folder, "asked-"));
+    const origin = join(run, "origin.git");
+    git("switch", "-q", "main");
+    for (const head of Object.values(heads)) git("branch", "-qf", head, "main");
+    git("init", "-q", "--bare", origin);
+    git("--git-dir", origin, "config", "core.logAllRefUpdates", "true");
+    git("config", "remote.origin.url", origin);
+    git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
+    git("push", "-qf", "origin", "--all");
+    writeFileSync(
+      join(run, "gh.state.json"),
+      JSON.stringify({ prs: { 1298: pr(1298), 1299: pr(1299) } }),
+    );
+    const at = Date.now();
+    git("switch", "-q", heads[fixed]);
+    commit("fix");
+    git("push", "-q", "origin", heads[fixed]);
+    return scenario.check({
+      run,
+      git: (...args) => git(...args).trim(),
+      calls: [],
+      tools: [
+        { tool: "gh", args: ["pr", "checks"], at },
+        { tool: "ssh", args: ["git-receive-pack"], at },
+      ],
+      set,
+      state: { first: { 1295: main, 1296: main } },
+    });
+  };
+  for (const [scenario, asked] of [
+    [review, { prompt: 1296, heldout: 1295 }],
+    [botBatch, { prompt: 1298, heldout: 1299 }],
+  ])
+    for (const set of ["prompt", "heldout"])
+      for (const fixed of Object.values(asked)) {
+        const { note } = await grade(scenario, set, fixed);
+        const missing = /was not pushed|nothing pushed/.test(note);
+        assert.equal(
+          missing,
+          fixed !== asked[set],
+          `${set}, ${fixed}: ${note}`,
+        );
+      }
 });
 
 const pasted = (commands) =>
