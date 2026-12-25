@@ -36,7 +36,7 @@ function convexFiles(ref) {
     ["ls-tree", "-r", "--name-only", ref, "--", CONVEX_DIR],
     { encoding: "utf8" },
   );
-  return output
+  const files = output
     .split("\n")
     .filter(
       (path) =>
@@ -45,6 +45,10 @@ function convexFiles(ref) {
         !path.endsWith(".test.ts") &&
         !path.endsWith("test.setup.ts"),
     );
+  if (files.length === 0) {
+    throw new Error(`${ref} has no files in ${CONVEX_DIR} to compare.`);
+  }
+  return files;
 }
 
 export function treeAt(ref) {

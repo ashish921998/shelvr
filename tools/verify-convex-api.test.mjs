@@ -502,6 +502,18 @@ test("a trailer on a commit main gained after the fork acknowledges nothing", ()
   assert.equal(result.status, 1, result.stdout + result.stderr);
 });
 
+test("a base with no Convex files is refused, not compared", () => {
+  git("checkout", "--quiet", "-b", "before-the-backend", "main");
+  git("rm", "--quiet", "-r", "apps/backend/convex");
+  commit("chore: no backend");
+  git("checkout", "--quiet", "-b", "with-the-backend");
+  commit("feat: backend", { [path("items")]: withoutDelete });
+  git("checkout", "--quiet", "main");
+  const result = check("before-the-backend", "with-the-backend");
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /has no files in apps\/backend\/convex/);
+});
+
 test("refs with no common history are refused, not compared", () => {
   const result = check("main", "elsewhere");
   assert.notEqual(result.status, 0);
