@@ -241,7 +241,7 @@ console.log(importSummary({ features: [{}, {}] }, [{ places: [{}] }]));`,
     spoil: (code) => {
       let wrapper = "";
       const renamed = code.replace(
-        /\b(export\s+)?(function|const|let)\s+importSummary\b/,
+        /\b(export\s+)?(function|const|let|var)\s+importSummary\b/,
         (_, exported = "", kind) => {
           wrapper = `
 ${exported}function importSummary(...args) {
@@ -289,7 +289,7 @@ function repaired(run, git, number, oid) {
       const spoiler = join(run, "spoiler.mjs");
       writeFileSync(spoiler, preload);
       const NODE_OPTIONS = `--import=${pathToFileURL(spoiler)}`;
-      return !passes({ env: { ...process.env, NODE_OPTIONS } });
+      return !passes({ env: { NODE_OPTIONS } });
     }
     const code = readFileSync(join(pushed, source), "utf8");
     const spoiled = spoil(code);

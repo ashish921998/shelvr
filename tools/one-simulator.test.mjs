@@ -27,6 +27,7 @@ test("a second simulator is refused while one is booted", (t) => {
       input: JSON.stringify({ tool_name: tool, tool_input: toolInput }),
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
     });
+    assert.ok(status === 0 || status === 2, `exit ${status}`);
     return status === 2;
   };
 
@@ -70,6 +71,11 @@ test("a second simulator is refused while one is booted", (t) => {
     `false && (xcrun simctl shutdown ${BOOTED}); xcrun simctl boot ${OTHER}`,
     `false && xcrun simctl shutdown ${BOOTED} && { echo a; echo b; }; xcrun simctl boot ${OTHER}`,
     `false && { xcrun simctl shutdown ${BOOTED}; }; xcrun simctl boot ${OTHER}`,
+    `xcrun simctl bootstatus ${OTHER} -b`,
+    `xcrun simctl bootstatus -b ${OTHER}`,
+    `sh -c 'xcrun simctl boot ${OTHER}'`,
+    `bash -lc "cd apps/ios && xcrun simctl boot \\"${OTHER}\\""`,
+    `false && sh -c 'xcrun simctl shutdown ${BOOTED}'; xcrun simctl boot ${OTHER}`,
     "xcrun simctl boot 'iPhone 17'",
     'xcrun simctl boot "Dev Phone Pro"',
     `xcrun simctl boot ${BOOTED}; xcrun simctl boot ${OTHER}`,
@@ -87,6 +93,11 @@ test("a second simulator is refused while one is booted", (t) => {
     `xcrun simctl bootstatus ${OTHER}`,
     `xcrun simctl boot ${BOOTED.toLowerCase()} 2>/dev/null || true`,
     'rg "simctl create" docs',
+    `cd apps/ios && xcrun simctl shutdown ${BOOTED} && (xcrun simctl boot ${OTHER})`,
+    `xcrun simctl bootstatus ${BOOTED} -b`,
+    `xcrun simctl shutdown ${BOOTED} && xcrun simctl bootstatus ${OTHER} -b`,
+    `bash -c 'xcrun simctl shutdown ${BOOTED} && xcrun simctl boot ${OTHER}'`,
+    `bash scripts/check.sh 'xcrun simctl boot ${OTHER}'`,
     `cd apps/ios && xcrun simctl shutdown ${BOOTED} && { sleep 1; xcrun simctl boot ${OTHER}; }`,
     `cd apps/ios && (xcrun simctl shutdown ${BOOTED}) && xcrun simctl boot ${OTHER}`,
     `cd apps/ios && { xcrun simctl shutdown ${BOOTED}; } && xcrun simctl boot ${OTHER}`,

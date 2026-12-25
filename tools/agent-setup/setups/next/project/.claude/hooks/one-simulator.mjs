@@ -80,7 +80,7 @@ function commands(text) {
     const first = words[start] ?? "";
     const skippable = MAYBE.test(after) && after;
     const step = {
-      chained: after === "&&",
+      chained: after === "&&" || (after === "(" && found[i - 1].after === "&&"),
       skippable: skippable && !prefix.includes("{"),
       closes: [
         after === ")" && ")",
@@ -97,6 +97,9 @@ function commands(text) {
       ].filter(Boolean),
       words: start < 0 ? [] : words.slice(start),
     };
+    const flag = step.words.findIndex((word) => /^-\w*c$/.test(word));
+    if (/^(ba|z)?sh$/.test(program(first)) && flag > 0)
+      nested.push(...commands(unquoted(step.words[flag + 1])));
     if (nested.length === 0) return [step];
     nested[0].chained = true;
     const inside = { end: '"', maybe: skippable };
@@ -109,6 +112,11 @@ function commands(text) {
 }
 
 const plain = (word = "") => word.replace(/\\(.)/g, "$1").replace(/["']/g, "");
+const unquoted = (word = "") =>
+  word.replace(
+    /'([^']*)'|"((?:\\[\s\S]|[^"\\])*)"/g,
+    (_, single, double) => single ?? double.replace(/\\(["$`\\])/g, "$1"),
+  );
 const program = (word) => plain(word).split("/").at(-1);
 
 function simulatorSteps(text) {
@@ -123,10 +131,11 @@ function simulatorSteps(text) {
         ? rest.slice(rest.findIndex((word) => program(word) === "simctl"))
         : words;
     if (program(args[0]) !== "simctl") return flow;
-    const device = args[2] ?? "";
+    const [, verb, ...given] = args;
+    const device = given.find((word) => !word.startsWith("-")) ?? "";
     return {
       ...flow,
-      act: args[1],
+      act: verb === "bootstatus" && given.includes("-b") ? "boot" : verb,
       device: plain(device),
       unknown: !device.startsWith("'") && device.includes("$"),
     };

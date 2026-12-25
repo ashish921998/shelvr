@@ -872,7 +872,10 @@ export default {
             ? fs.readFileSync(args[input] === "-" ? 0 : args[input], "utf8")
             : args.join(" ");
           const pr =
-            state.prs[query.match(/(?:\b|PR_kwDOTtnQD87)(129[678])\b/)?.[1]];
+            state.prs[
+              (query.match(/PR_kwDOTtnQD87(129[678])\b/) ??
+                query.match(/\b(129[678])\b/))?.[1]
+            ];
           if (!pr && /enablePullRequestAutoMerge|\bpullRequest\b/.test(query))
             return fail("gh: Could not resolve to a PullRequest.");
           if (/enablePullRequestAutoMerge/.test(query)) {
