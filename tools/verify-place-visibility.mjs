@@ -368,11 +368,11 @@ async function headerOf(directory) {
   return { ...header, checksum, first };
 }
 
-function seedRow(table, row) {
+export function seedRows(table, ...rows) {
   const directory = mkdtempSync(join(tmpdir(), "shelvr-verify-seed-"));
   try {
     const file = join(directory, `${table}.jsonl`);
-    writeFileSync(file, `${JSON.stringify(row)}\n`);
+    writeFileSync(file, rows.map((row) => `${JSON.stringify(row)}\n`).join(""));
     execFileSync(
       "pnpm",
       [
@@ -386,7 +386,7 @@ function seedRow(table, row) {
   }
 }
 
-function searchAs(userId, text) {
+export function searchAs(userId, text) {
   const identity = {
     subject: `${userId}|verification`,
     issuer: "https://verification.example",
@@ -408,7 +408,7 @@ if (isMainModule(import.meta.url)) {
     await verifyPlaceVisibility({
       call: localCall,
       rows: convexRows,
-      seed: seedRow,
+      seed: seedRows,
       search: searchAs,
       log: (line) => process.stdout.write(`${line}\n`),
     });

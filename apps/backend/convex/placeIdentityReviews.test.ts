@@ -1,0 +1,755 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { internal } from "./_generated/api";
+import type { TableNames } from "./_generated/dataModel";
+import type { SentPlace } from "./model/openPlaces";
+import { insertPlace } from "./placeRefs.test.helpers";
+import {
+  METRES,
+  openReviewOf,
+  placeById,
+  previewSettlement,
+  reasonsOf,
+  refsByKey,
+  settle,
+  settlementConfirmed,
+  settleWith,
+} from "./placeIdentity.test.helpers";
+import { attach, cafe, seedLisbon } from "./placeImportPreview.test.helpers";
+import {
+  catalogOf,
+  datasetOf,
+  importAll,
+  named,
+  openReasons,
+  RELEASES,
+  reviews,
+  startImport,
+  venues,
+} from "./placeImports.test.helpers";
+import {
+  confirmed,
+  expectAuditsClean,
+  hideVenues,
+  run,
+  startOf,
+  venueNamed,
+  wholeDatabase,
+} from "./placeVisibility.test.helpers";
+import schema from "./schema";
+import { newConvexTest, type TestBackend } from "./test.setup";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const { placeIdentityReviews } = internal;
+const ALL_TABLES = Object.keys(schema.tables) as TableNames[];
+const NEWER = Date.UTC(2026, 11, 16);
+
+const twin = (fields = {}) => cafe("b", { ...fields });
+const branch = (fields = {}) =>
+  cafe("b", { lat: 38.72 + 100 * METRES, ...fields });
+
+async function held(second: SentPlace, first: SentPlace = cafe("a")) {
+  const t = newConvexTest();
+  await seedLisbon(t);
+  await importAll(t, [first, second]);
+  const venue = await venueNamed(t, "Cafe");
+  const review = await openReviewOf(t, "b");
+  return { t, venue, review };
+}
+
+const importNewer = (t: TestBackend, places: SentPlace[]) =>
+  importAll(t, places, { release: RELEASES.newer });
+
+async function unchangedByRepeat(t: TestBackend, places: SentPlace[]) {
+  const before = await catalogOf(t);
+  await importNewer(t, places);
+  expect(await catalogOf(t)).toEqual(before);
+}
+
+describe("looking up reviews", () => {
+  it("lists open reviews in pages and by reason", async () => {
+    const { t, review } = await held(branch());
+    await importAll(t, [
+      named("far", "Kiosk", { locality: "Nowhere", lat: 38.75 }),
+    ]);
+    const first = await t.query(placeIdentityReviews.list, {
+      cursor: null,
+      pageSize: 1,
+    });
+    expect(first.reviews).toHaveLength(1);
+    const rest = await t.query(placeIdentityReviews.list, {
+      cursor: first.cursor,
+    });
+    expect([...first.reviews, ...rest.reviews].map((r) => r.reason)).toEqual([
+      "ambiguous_match",
+      "unknown_city",
+    ]);
+    const some = await t.query(placeIdentityReviews.list, {
+      cursor: null,
+      reason: "ambiguous_match",
+    });
+    expect(some.reviews).toMatchObject([
+      { reviewId: review._id, name: "Cafe", ref: "b", hasRecord: true },
+    ]);
+  });
+
+  it("shows the suggestions and namesakes, and writes nothing", async () => {
+    const { t, venue, review } = await held(branch());
+    const before = await wholeDatabase(t, ALL_TABLES);
+    const seen = await t.query(placeIdentityReviews.inspect, {
+      reviewId: review._id,
+    });
+    expect(seen.blocks).toEqual([]);
+    expect(seen.suggested).toMatchObject([{ placeId: venue._id, km: 0.1 }]);
+    expect(seen.sameNameNearby).toMatchObject([{ placeId: venue._id }]);
+    await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+    });
+    expect(await wholeDatabase(t, ALL_TABLES)).toEqual(before);
+  });
+
+  it("finds venues beyond the five that a crowded review names", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    for (let i = 0; i < 105; i++) {
+      const id = await insertPlace(t, "Cafe", {
+        status: "catalog",
+        lat: 38.8 + i * 10 * METRES,
+        overtureId: `crowd-${i}`,
+      });
+      await attach(t, id, "overture", `crowd-${i}`);
+    }
+    await importAll(t, [cafe("b")]);
+    const review = await openReviewOf(t, "b", "incomplete_candidates");
+    expect(review.placeIds).toHaveLength(5);
+    const found = new Set<string>();
+    let cursor: string | null = null;
+    do {
+      const page: {
+        venues: { placeId: string }[];
+        cursor: string | null;
+      } = await t.query(placeIdentityReviews.namesakes, {
+        reviewId: review._id,
+        cursor,
+        pageSize: 50,
+      });
+      page.venues.forEach(({ placeId }) => found.add(placeId));
+      cursor = page.cursor;
+    } while (cursor !== null);
+    expect(found.size).toBe(105);
+    const omitted = (await venues(t)).findLast(
+      ({ _id }) => !review.placeIds.includes(_id),
+    );
+    if (omitted === undefined) throw new Error("No venue was left out");
+    await settle(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: omitted._id,
+      id: "keep",
+    });
+    expect((await refsByKey(t))["overture b"]).toMatchObject({
+      placeId: omitted._id,
+      state: "retired",
+    });
+    await expectAuditsClean(t);
+  });
+
+  it("searches by any word of another name", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [
+      named("one", "Castelo Sintetico"),
+      named("two", "Synthetic Castle", { lat: 38.73 }),
+    ]);
+    const { venues: found, complete } = await t.query(
+      placeIdentityReviews.findVenues,
+      { text: "castle" },
+    );
+    expect(complete).toBe(true);
+    expect(found.map(({ name }) => name)).toEqual(["Synthetic Castle"]);
+  });
+});
+
+describe("a record that a newer release changed", () => {
+  it("is shown as that release has it in every open question", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a"), named("far", "Kiosk", { lat: 38.75 })], {
+      release: RELEASES.older,
+    });
+    await importAll(t, [cafe("b")], { release: RELEASES.middle });
+    const first = await openReviewOf(t, "b", "provider_conflict");
+    const moved = named("b", "Kiosk", { lat: 38.75 + 100 * METRES });
+    await importNewer(t, [moved]);
+    const changed = {
+      name: "Kiosk",
+      lat: moved.lat,
+      proposedObservedAt: NEWER,
+    };
+    const second = await openReviewOf(t, "b", "ambiguous_match");
+    expect(second).toMatchObject(changed);
+    expect(await openReviewOf(t, "b", "provider_conflict")).toMatchObject({
+      _id: first._id,
+      placeIds: first.placeIds,
+      ...changed,
+    });
+    const { placeId } = await settle(t, { reviewId: first._id, choice: "new" });
+    expect(await placeById(t, placeId)).toMatchObject({
+      name: "Kiosk",
+      lat: moved.lat,
+    });
+    await importNewer(t, [moved]);
+    await unchangedByRepeat(t, [moved]);
+    expect(await openReasons(t)).toEqual([]);
+    await expectAuditsClean(t);
+  });
+});
+
+describe("choosing an existing venue", () => {
+  it("keeps the current id and retires the record's, and later imports agree", async () => {
+    const { t, venue, review } = await held(twin());
+    expect(review.reason).toBe("provider_conflict");
+    const settlement = {
+      reviewId: review._id,
+      choice: "existing" as const,
+      placeId: venue._id,
+    };
+    const undecided = await previewSettlement(t, settlement);
+    expect(reasonsOf(undecided.blocks)).toEqual(["choose_id"]);
+    expect(undecided.confirmation).toBeUndefined();
+    const decision = await settle(t, { ...settlement, id: "keep" });
+    expect(decision).toMatchObject({
+      choice: "existing",
+      placeId: venue._id,
+      refState: "retired",
+      reason: "Checked by hand",
+    });
+    const refs = await refsByKey(t);
+    expect(refs["overture a"]).toMatchObject({ state: "active" });
+    expect(refs["overture b"]).toMatchObject({
+      placeId: venue._id,
+      state: "retired",
+      matchedBy: "editor",
+      newestRelease: NEWER,
+    });
+    expect(await placeById(t, venue._id)).toEqual(venue);
+    expect(await openReasons(t)).toEqual([]);
+    await unchangedByRepeat(t, [cafe("a"), twin()]);
+    await expectAuditsClean(t);
+  });
+
+  it("does not reopen when the record also brings an unknown second id", async () => {
+    const record = twin({ foursquareRef: "f".repeat(24) });
+    const { t, venue, review } = await held(record);
+    await settle(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "keep",
+    });
+    await unchangedByRepeat(t, [cafe("a"), record]);
+  });
+
+  it("replaces the current id only when asked, and the record then refreshes the venue", async () => {
+    const { t, venue, review } = await held(twin());
+    const settlement = {
+      reviewId: review._id,
+      choice: "existing" as const,
+      placeId: venue._id,
+      id: "replace" as const,
+    };
+    expect(await previewSettlement(t, settlement)).toMatchObject({
+      retires: ["a"],
+      idBecomes: "active",
+    });
+    await settle(t, settlement);
+    expect((await placeById(t, venue._id)).overtureId).toBe("b");
+    const old = cafe("a", { name: "Old Name", foursquareRef: "f".repeat(24) });
+    await importNewer(t, [twin({ address: "Rua Nova 1" }), old]);
+    expect(await placeById(t, venue._id)).toMatchObject({
+      name: "Cafe",
+      address: "Rua Nova 1",
+    });
+    expect(await openReasons(t)).toEqual([]);
+    expect(await venues(t)).toHaveLength(1);
+    await expectAuditsClean(t);
+  });
+
+  it("accepts the move of a venue that already holds the id", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("b")], { release: RELEASES.middle });
+    const [venue] = await venues(t);
+    const moved = cafe("b", { lat: 38.73 });
+    await importNewer(t, [moved]);
+    const review = await openReviewOf(t, "b", "ambiguous_match");
+    const isNew = await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    expect(reasonsOf(isNew.blocks)).toEqual(["id_already_held"]);
+    const chosen = {
+      reviewId: review._id,
+      choice: "existing" as const,
+      placeId: venue._id,
+    };
+    expect((await previewSettlement(t, chosen)).warnings).toContain(
+      "far_apart",
+    );
+    await settle(t, chosen);
+    await importNewer(t, [moved]);
+    expect(await placeById(t, venue._id)).toMatchObject({ lat: 38.73 });
+    expect(await openReasons(t)).toEqual([]);
+    await unchangedByRepeat(t, [moved]);
+  });
+
+  it("keeps an editor's locked facts", async () => {
+    const { t, venue, review } = await held(twin());
+    await t.mutation(internal.placeProvenance.propose, {
+      placeId: venue._id,
+      source: "editor",
+      observedAt: Date.now(),
+      groups: [{ field: "identity", name: "Cafe Central" }],
+    });
+    await settle(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "replace",
+    });
+    await importNewer(t, [twin()]);
+    expect((await placeById(t, venue._id)).name).toBe("Cafe Central");
+  });
+
+  it("lets an operator settle an id that came along with another provider's record", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
+    await importAll(t, [cafe("a", { foursquareRef: f1 })], {
+      release: RELEASES.middle,
+    });
+    const changed = cafe("a", { foursquareRef: f2 });
+    await importNewer(t, [changed]);
+    const review = await openReviewOf(t, f2, "provider_conflict");
+    const [venue] = await venues(t);
+    const isNew = await previewSettlement(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    expect(reasonsOf(isNew.blocks)).toEqual(["secondary_id"]);
+    await settle(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "replace",
+    });
+    await importNewer(t, [changed]);
+    expect(await openReasons(t)).toEqual([]);
+    expect(await refsByKey(t)).toMatchObject({
+      [`foursquare ${f1}`]: { state: "retired" },
+      [`foursquare ${f2}`]: { state: "active" },
+    });
+    await unchangedByRepeat(t, [changed]);
+  });
+});
+
+describe("confirming a new venue", () => {
+  it("creates it from the stored record with its source and release", async () => {
+    const { t, venue, review } = await held(branch({ address: "Rua 2" }));
+    const settlement = { reviewId: review._id, choice: "new" as const };
+    expect((await previewSettlement(t, settlement)).warnings).toEqual([
+      "another_nearby",
+    ]);
+    const { placeId } = await settle(t, settlement);
+    expect(placeId).not.toBe(venue._id);
+    const created = await placeById(t, placeId);
+    expect(created).toMatchObject({
+      name: "Cafe",
+      searchName: "cafe",
+      city: "Lisboa",
+      cityId: venue.cityId,
+      lat: review.lat,
+      lng: review.lng,
+      overtureId: "b",
+      source: "overture",
+      status: "catalog",
+    });
+    expect(created.importRunId).toBeUndefined();
+    expect((await refsByKey(t))["overture b"]).toMatchObject({
+      placeId,
+      state: "active",
+      matchedBy: "editor",
+      newestRelease: NEWER,
+    });
+    const facts = await t.run((ctx) =>
+      ctx.db
+        .query("placeFieldSources")
+        .withIndex("by_place_and_field", (q) => q.eq("placeId", placeId))
+        .collect(),
+    );
+    expect(
+      facts.map(({ field, source, observedAt }) => [field, source, observedAt]),
+    ).toEqual([
+      ["address", "overture", NEWER],
+      ["identity", "overture", NEWER],
+      ["point", "overture", NEWER],
+    ]);
+    const batch = [cafe("a"), branch({ address: "Rua 2" })];
+    await importNewer(t, batch);
+    expect(await placeById(t, placeId)).toMatchObject({
+      address: "Rua 2",
+      kind: "coffee",
+    });
+    expect(await venues(t)).toHaveLength(2);
+    await unchangedByRepeat(t, batch);
+    await expectAuditsClean(t);
+  });
+
+  it("does not let an older release change it", async () => {
+    const { t, review } = await held(branch());
+    const { placeId } = await settle(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    const before = await placeById(t, placeId);
+    await importAll(t, [branch({ address: "Old" })], {
+      release: RELEASES.older,
+      coverage: { west: -9.2, south: 38, east: -9.1, north: 38.7 + 1 },
+    });
+    expect(await placeById(t, placeId)).toEqual(before);
+  });
+
+  it("asks about the city when the record's city is unknown", async () => {
+    const { t, review } = await held(branch({ locality: "Nowhere" }));
+    const { placeId } = await settle(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    expect((await placeById(t, placeId)).cityId).toBeUndefined();
+    expect(await openReviewOf(t, "b", "unknown_city")).toMatchObject({
+      placeIds: [placeId],
+    });
+    await expectAuditsClean(t);
+  });
+
+  it("stays apart from a venue whose second id the record carries", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const shared = "3".repeat(24);
+    await importAll(t, [cafe("a", { foursquareRef: shared })]);
+    const record = cafe("b", { name: "Other Bar", foursquareRef: shared });
+    await importNewer(t, [record]);
+    const review = await openReviewOf(t, "b", "ambiguous_match");
+    const { placeId } = await settle(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    await importNewer(t, [record]);
+    expect(await openReasons(t)).toEqual([]);
+    expect((await refsByKey(t))[`foursquare ${shared}`].placeId).not.toBe(
+      placeId,
+    );
+    await unchangedByRepeat(t, [record]);
+    await expectAuditsClean(t);
+  });
+
+  it("settles every open identity review of the same record", async () => {
+    const { t, review } = await held(branch());
+    await t.run((ctx) =>
+      ctx.db.insert("placeMatchReviews", {
+        reason: "incomplete_candidates",
+        placeIds: [],
+        provider: "overture",
+        ref: "b",
+        proposedSource: "overture",
+        proposedObservedAt: NEWER,
+        status: "open",
+        createdAt: 1,
+      }),
+    );
+    const { closedReviewIds } = await settle(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    expect(closedReviewIds).toHaveLength(2);
+    expect(await openReasons(t)).toEqual([]);
+  });
+});
+
+describe("what cannot be settled", () => {
+  const blocked = async (
+    t: TestBackend,
+    settlement: Parameters<typeof previewSettlement>[1],
+  ) => {
+    const before = await wholeDatabase(t, ALL_TABLES);
+    const { blocks, confirmation } = await previewSettlement(t, settlement);
+    expect(confirmation).toBeUndefined();
+    expect(blocks.every(({ advice }) => advice.length > 10)).toBe(true);
+    await expect(settleWith(t, settlement, "0".repeat(64))).rejects.toThrow(
+      blocks[0].reason,
+    );
+    expect(await wholeDatabase(t, ALL_TABLES)).toEqual(before);
+    return reasonsOf(blocks);
+  };
+
+  it.each([
+    ["resolved", "already_resolved"],
+    ["dismissed", "dismissed"],
+  ] as const)("a review that is %s", async (status, reason) => {
+    const { t, review } = await held(branch());
+    await t.run((ctx) => ctx.db.patch(review._id, { status }));
+    expect(await blocked(t, { reviewId: review._id, choice: "new" })).toEqual([
+      reason,
+    ]);
+  });
+
+  it.each(["possible_duplicate", "unknown_city", "value_conflict"] as const)(
+    "a %s review",
+    async (reason) => {
+      const { t, review } = await held(branch());
+      await t.run((ctx) => ctx.db.patch(review._id, { reason }));
+      expect(await blocked(t, { reviewId: review._id, choice: "new" })).toEqual(
+        [reason],
+      );
+    },
+  );
+
+  it.each([
+    "name",
+    "city",
+    "lat",
+    "proposedSource",
+    "proposedObservedAt",
+  ] as const)("a record without its %s", async (field) => {
+    const { t, review } = await held(branch());
+    await t.run((ctx) => ctx.db.patch(review._id, { [field]: undefined }));
+    expect(await blocked(t, { reviewId: review._id, choice: "new" })).toEqual([
+      "insufficient_record",
+    ]);
+  });
+
+  it("a record that a newer import did not confirm", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a"), branch()], { release: RELEASES.middle });
+    const review = await openReviewOf(t, "b");
+    await importAll(t, [cafe("a")], {
+      release: RELEASES.newer,
+      unidentified: 1,
+    });
+    expect((await openReviewOf(t, "b")).status).toBe("open");
+    const [venue] = await venues(t);
+    expect(await blocked(t, { reviewId: review._id, choice: "new" })).toContain(
+      "outdated",
+    );
+    expect(
+      await blocked(t, {
+        reviewId: review._id,
+        choice: "existing",
+        placeId: venue._id,
+        id: "keep",
+      }),
+    ).toContain("outdated");
+  });
+
+  it.each([
+    ["skipped", { skipped: true, ref: "b" } as const],
+    ["closed", branch({ operatingStatus: "closed" })],
+  ])("a new venue from a record that is now %s", async (_, later) => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a"), branch()], { release: RELEASES.middle });
+    const review = await openReviewOf(t, "b");
+    await importNewer(t, [cafe("a"), later]);
+    expect(await blocked(t, { reviewId: review._id, choice: "new" })).toContain(
+      "left_out_by_source",
+    );
+    const [venue] = await venues(t);
+    await settle(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "keep",
+    });
+  });
+
+  it("an id that another venue holds", async () => {
+    const { t, review } = await held(branch());
+    const other = await insertPlace(t, "Elsewhere", { status: "catalog" });
+    await attach(t, other, "overture", "b");
+    const [venue] = await venues(t);
+    expect(
+      await blocked(t, {
+        reviewId: review._id,
+        choice: "existing",
+        placeId: venue._id,
+        id: "keep",
+      }),
+    ).toEqual(["held_by_another_venue"]);
+    expect(await blocked(t, { reviewId: review._id, choice: "new" })).toEqual([
+      "id_already_held",
+    ]);
+  });
+
+  it("a wrong target", async () => {
+    const { t, venue, review } = await held(branch());
+    const cases = {
+      live: await insertPlace(t, "Live"),
+      hidden_elsewhere: await insertPlace(t, "Down", { status: "hidden" }),
+      merged: await insertPlace(t, "Merged", {
+        status: "hidden",
+        mergedInto: venue._id,
+      }),
+      too_far: await insertPlace(t, "Porto Cafe", {
+        status: "catalog",
+        lat: 41.15,
+        lng: -8.61,
+      }),
+      apple_pending: await insertPlace(t, "Apple Cafe", { status: "catalog" }),
+    };
+    await attach(
+      t,
+      cases.apple_pending,
+      "apple" as "overture",
+      "I-1",
+      "retired",
+    );
+    for (const [reason, placeId] of Object.entries(cases))
+      expect(
+        await blocked(t, { reviewId: review._id, choice: "existing", placeId }),
+      ).toEqual([reason]);
+    const gone = await insertPlace(t, "Gone");
+    await t.run((ctx) => ctx.db.delete(gone));
+    expect(
+      await blocked(t, {
+        reviewId: review._id,
+        choice: "existing",
+        placeId: gone,
+      }),
+    ).toEqual(["missing"]);
+  });
+
+  it("a venue that an operation hides, until it is restored", async () => {
+    const { t, venue, review } = await held(twin());
+    await run(t, hideVenues(venue._id));
+    expect(
+      await blocked(t, {
+        reviewId: review._id,
+        choice: "existing",
+        placeId: venue._id,
+        id: "keep",
+      }),
+    ).toEqual(["hidden_by_operation"]);
+  });
+
+  it("a record that resembles a live Apple venue", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await t.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [{ name: "Cafe", lat: 38.72, lng: -9.14, appleId: "I-cafe" }],
+    });
+    await importAll(t, [cafe("b")]);
+    const review = await openReviewOf(t, "b", "ambiguous_match");
+    expect(await blocked(t, { reviewId: review._id, choice: "new" })).toEqual([
+      "apple_pending",
+    ]);
+    const open = await insertPlace(t, "Other", { status: "catalog" });
+    expect(
+      await blocked(t, {
+        reviewId: review._id,
+        choice: "existing",
+        placeId: open,
+      }),
+    ).toEqual(["apple_pending"]);
+    const seen = await t.query(placeIdentityReviews.inspect, {
+      reviewId: review._id,
+    });
+    expect(seen.suggested).toMatchObject([{ apple: true }]);
+    expect(seen.suggested[0].km).toBeUndefined();
+  });
+});
+
+describe("a confirmation", () => {
+  it("is refused once anything it showed has changed", async () => {
+    const { t, venue, review } = await held(twin());
+    const settlement = {
+      reviewId: review._id,
+      choice: "existing" as const,
+      placeId: venue._id,
+      id: "keep" as const,
+    };
+    const stale = await settlementConfirmed(t, settlement);
+    await t.mutation(internal.placeProvenance.propose, {
+      placeId: venue._id,
+      source: "editor",
+      observedAt: Date.now(),
+      groups: [{ field: "identity", name: "Renamed" }],
+    });
+    await expect(settleWith(t, settlement, stale)).rejects.toThrow(
+      "Preview again",
+    );
+    const fresh = await settlementConfirmed(t, settlement);
+    await expect(
+      settleWith(t, { ...settlement, id: "replace" }, fresh),
+    ).rejects.toThrow("Preview again");
+    await expect(settleWith(t, settlement, "yes")).rejects.toThrow(
+      "Pass the confirmation",
+    );
+    await expect(settleWith(t, settlement, fresh, "  ")).rejects.toThrow(
+      "Give a reason",
+    );
+  });
+
+  it("gives the same decision when it is sent twice", async () => {
+    const { t, review } = await held(branch());
+    const settlement = { reviewId: review._id, choice: "new" as const };
+    const confirmation = await settlementConfirmed(t, settlement);
+    const first = await settleWith(t, settlement, confirmation);
+    const after = await wholeDatabase(t, ALL_TABLES);
+    expect(await settleWith(t, settlement, confirmation)).toEqual(first);
+    expect(await wholeDatabase(t, ALL_TABLES)).toEqual(after);
+    await expect(
+      settleWith(
+        t,
+        { reviewId: review._id, choice: "existing", placeId: first.placeId },
+        confirmation,
+      ),
+    ).rejects.toThrow("another decision");
+  });
+
+  it("waits for an open import and an open visibility operation", async () => {
+    const { t, venue, review } = await held(branch());
+    const settlement = { reviewId: review._id, choice: "new" as const };
+    const confirmation = await settlementConfirmed(t, settlement);
+    const target = hideVenues(venue._id);
+    const { operationId } = await startOf(
+      t,
+      target,
+      await confirmed(t, target),
+    );
+    await expect(settleWith(t, settlement, confirmation)).rejects.toThrow(
+      "still checking",
+    );
+    await t.mutation(internal.placeVisibility.cancel, { operationId });
+    const { runId } = await startImport(
+      t,
+      await datasetOf([cafe("z", { name: "Later" })]),
+    );
+    await expect(settleWith(t, settlement, confirmation)).rejects.toThrow(
+      "still running",
+    );
+    await t.mutation(internal.placeImports.cancel, { runId });
+    await settleWith(t, settlement, confirmation);
+    expect((await reviews(t)).every(({ status }) => status !== "open")).toBe(
+      true,
+    );
+  });
+});

@@ -38,6 +38,7 @@ import {
   openReviews,
   recordReview,
   type ReviewDraft,
+  wholeRecord,
 } from "./providerRefs";
 import {
   acceptedPoint,
@@ -189,9 +190,7 @@ export async function importPlace(
         ctx,
         run,
         own,
-        CREATE_BLOCKS.has(decision.outcome)
-          ? "lastSeenAt"
-          : "proposedObservedAt",
+        CREATE_BLOCKS.has(decision.outcome) ? undefined : incoming.record,
       );
     return { outcome: decision.outcome, ...none, openedReviews };
   }
@@ -206,7 +205,7 @@ export async function importPlace(
   if (refused) {
     if (outcome === "created")
       throw new Error("Conflicting catalog place identifiers");
-    await confirmReviews(ctx, run, own);
+    await confirmReviews(ctx, run, own, incoming.record);
     return { outcome: "conflict", ...none, openedReviews };
   }
   const venue = await ctx.db.get(placeId);
@@ -219,7 +218,7 @@ export async function importPlace(
     ? await reviewCity(ctx, placeId, incoming)
     : { unknown: false, opened: false };
   await settleReviews(ctx, run, ids, placeId);
-  await confirmReviews(ctx, run, own);
+  await confirmReviews(ctx, run, own, incoming.record);
   return {
     outcome,
     attached,
@@ -600,8 +599,9 @@ async function confirmReviews(
   ctx: MutationCtx,
   { provider, observedAt }: Release,
   open: readonly Review[],
-  seen: "proposedObservedAt" | "lastSeenAt" = "proposedObservedAt",
+  record?: ImportRecord,
 ): Promise<void> {
+  const seen = record === undefined ? "lastSeenAt" : "proposedObservedAt";
   for (const { _id } of open) {
     const row = await ctx.db.get(_id);
     if (
@@ -609,7 +609,10 @@ async function confirmReviews(
       row.proposedSource === provider &&
       (row[seen] ?? 0) < observedAt
     )
-      await ctx.db.patch(_id, { [seen]: observedAt });
+      await ctx.db.patch(_id, {
+        ...(row.reason === "value_conflict" ? {} : wholeRecord(record)),
+        [seen]: observedAt,
+      });
   }
 }
 

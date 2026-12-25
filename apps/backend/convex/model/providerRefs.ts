@@ -311,6 +311,9 @@ export type ImportRecord = Pick<
   | "proposedObservedAt"
 >;
 
+export const wholeRecord = (record?: ImportRecord): Partial<ImportRecord> =>
+  record === undefined ? {} : { city: undefined, ...record };
+
 export type ReviewDraft = {
   reason: MatchReviewReason;
   provider: Provider;
@@ -365,7 +368,7 @@ export async function recordReview(
     const sent = draft.record?.proposedObservedAt ?? -Infinity;
     const newer = sent > (open.proposedObservedAt ?? -Infinity);
     const fields = {
-      ...(newer ? draft.record : {}),
+      ...(newer ? wholeRecord(draft.record) : {}),
       ...(placeIds.some((id, i) => id !== open.placeIds[i])
         ? { placeIds }
         : {}),
