@@ -925,6 +925,34 @@ describe("not on the map, by save and place state", () => {
     );
   });
 
+  it.each<[string, (near: boolean) => Response, string]>([
+    [
+      "answers the nearby search after refusing the first",
+      (near) => (near ? nothing() : new Response("", { status: 403 })),
+      "notFound",
+    ],
+    [
+      "refuses the nearby search after answering the first",
+      (near) => (near ? new Response("", { status: 403 }) : nothing()),
+      "noAnswer",
+    ],
+  ])("goes by the last search when Apple %s", async (_case, reply, reason) => {
+    const searches: boolean[] = [];
+    const { look } = await withReply(
+      "Micho",
+      (url) => {
+        searches.push(url.searchParams.has("searchLocation"));
+        return reply(url.searchParams.has("searchLocation"));
+      },
+      ["Rocco", "Picapau", "Alba"],
+      0,
+    );
+    const result = await look();
+    expect([searches[0], searches.at(-1)]).toEqual([false, true]);
+    expect(result.reasons).toEqual({ Micho: reason });
+    expect(result.jobs).toEqual([]);
+  });
+
   describe.each(["Angelina", "Micho"])(
     "when a later lookup removes the distant %s pinned as Micho",
     (venue) => {
