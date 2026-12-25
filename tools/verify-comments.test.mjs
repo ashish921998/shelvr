@@ -179,11 +179,11 @@ test("a comment added after the move is charged", () => {
   assert.match(result.stdout, /apps\/backend\/convex\/a\.ts:2 {2}\/\/ new/);
 });
 
-test("with no refs, checks the files on disk against origin/main", () => {
+test("with no refs, checks the files on disk, and with a base only, the commits", () => {
   const disk = createRepo("verify-comments-disk-");
   after(() => disk.remove());
-  const run = () =>
-    spawnSync(process.execPath, [checkScript], {
+  const run = (...refs) =>
+    spawnSync(process.execPath, [checkScript, ...refs], {
       cwd: disk.dir,
       encoding: "utf8",
     });
@@ -194,6 +194,7 @@ test("with no refs, checks the files on disk against origin/main", () => {
   writeFileSync(join(disk.dir, "apps/native/src/lib/new.ts"), "// not added\n");
   const result = run();
   assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(run("origin/main").status, 0);
   assert.match(result.stdout, /new\.ts:1 {2}\/\/ not added/);
   assert.equal(
     disk.git("status", "--porcelain"),

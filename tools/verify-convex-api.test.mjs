@@ -548,11 +548,11 @@ test("a narrowing made after the move still fails", () => {
   assert.match(result.stdout, /items:deleteItem/);
 });
 
-test("with no refs, checks the files on disk against origin/main", () => {
+test("with no refs, checks the files on disk, and with a base only, the commits", () => {
   const disk = createRepo("verify-convex-api-disk-");
   after(() => disk.remove());
-  const run = () =>
-    spawnSync(process.execPath, [checkScript], {
+  const run = (...refs) =>
+    spawnSync(process.execPath, [checkScript, ...refs], {
       cwd: disk.dir,
       encoding: "utf8",
     });
@@ -566,5 +566,6 @@ test("with no refs, checks the files on disk against origin/main", () => {
   writeFileSync(join(disk.dir, path("items")), withoutDelete);
   const result = run();
   assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(run("origin/main").status, 0);
   assert.match(result.stdout, /items:deleteItem/);
 });

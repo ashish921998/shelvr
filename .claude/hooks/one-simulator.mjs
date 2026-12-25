@@ -6,7 +6,7 @@ const UDID = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
 const TOKEN =
   /\\\n|(?<![^\s;&|()`])#[^\n]*|(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|\\[\s\S]|[^\s"'\\;&|()`])+|&&|\|\||[;&|()`\n]/g;
 const PREFIX =
-  /^(\w+=.*|if|then|do|else|while|until|time|sudo|env|exec|!|\{)$/s;
+  /^(\w+=.*|if|then|do|else|while|until|time|-p|sudo|env|exec|!|\{)$/s;
 
 const HEREDOC = /(?<!<)<<(-?)[ \t]*(\\|["']?)(\w+)/g;
 const SHELL = /(^|[\s;&|/(])(ba|z)?sh(\s|$)/;

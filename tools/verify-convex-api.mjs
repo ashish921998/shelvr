@@ -374,9 +374,9 @@ function forkPoint(baseRef, headRef) {
 }
 
 function main(argv) {
-  const [baseRef = "origin/main", headRef] = argv.filter(
-    (argument) => !argument.startsWith("--"),
-  );
+  const refs = argv.filter((argument) => !argument.startsWith("--"));
+  const [baseRef, headRef] =
+    refs.length > 0 ? [...refs, "HEAD"] : ["origin/main"];
   const history = headRef ?? "HEAD";
   const fork = forkPoint(baseRef, history);
   const diff = diffSignatures(

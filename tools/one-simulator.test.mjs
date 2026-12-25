@@ -35,6 +35,7 @@ test("a second simulator is refused while one is booted", (t) => {
     'U=$(xcrun simctl create "Temp" type runtime)',
     `xcrun simctl clone ${BOOTED} Temp`,
     `xcrun simctl boot ${OTHER}`,
+    `time -p xcrun simctl boot ${OTHER}`,
     'xcrun simctl boot "iPhone 18 Pro" && echo up',
     "emulator -avd Pixel_10",
     'xcrun simctl boot "$simulator_udid"',

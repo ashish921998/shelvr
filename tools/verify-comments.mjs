@@ -171,7 +171,8 @@ export function verify(baseRef, headRef) {
 }
 
 function main(argv) {
-  const [baseRef = "origin/main", headRef] = argv;
+  const [baseRef, headRef] =
+    argv.length > 0 ? [...argv, "HEAD"] : ["origin/main"];
   const { fork, added, acknowledged } = verify(baseRef, headRef);
   process.stdout.write(
     `${formatReport({
