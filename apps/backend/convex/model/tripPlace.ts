@@ -1,6 +1,7 @@
 import type { Doc } from "../_generated/dataModel";
 import { MAX_AREA_CHARS, MAX_PLACE_NAME_CHARS } from "./plan";
 import type { TripPlace, TripPlanSummary } from "./tripPlan";
+import { clipText } from "./clipText";
 
 export const MAX_APPLE_ID_CHARS = 100;
 export const MAX_CATEGORY_CHARS = 60;
@@ -9,8 +10,7 @@ export function tidyText(
   text: string | undefined,
   max: number,
 ): string | undefined {
-  const tidy = text?.replace(/\s+/g, " ").trim().slice(0, max);
-  return tidy ? tidy : undefined;
+  return clipText(text?.replace(/\s+/g, " ").trim() ?? "", max) || undefined;
 }
 
 export function validPoint(lat: number, lng: number): boolean {

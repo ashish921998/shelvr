@@ -34,6 +34,7 @@ import { claimListPlan } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
 import { toPlanSource } from "./tripData";
 import { savedPinValidator } from "./tripPlannerData";
+import { clipText } from "./model/clipText";
 
 const TAGS_PER_SAVE = 8;
 
@@ -115,7 +116,7 @@ export const listDateStarts = authedQuery({
     const claim = await readSavedDate(
       ctx,
       ctx.userId,
-      tidyCity(city).slice(0, MAX_CITY_CHARS),
+      clipText(tidyCity(city), MAX_CITY_CHARS),
     );
     return uniquePlacePins(
       savedCandidates(claim).map(({ name, lat, lng, appleId }) => ({
@@ -135,7 +136,7 @@ export const listDateKinds = authedQuery({
     const claim = await readSavedDate(
       ctx,
       ctx.userId,
-      tidyCity(city).slice(0, MAX_CITY_CHARS),
+      clipText(tidyCity(city), MAX_CITY_CHARS),
     );
     const candidates = savedCandidates(claim);
     return DATE_KINDS.filter((kind) =>
@@ -180,7 +181,7 @@ export const claimDatePlanInternal = internalMutation({
   ),
   handler: async (ctx, args) => {
     const userId = await requireUserId(ctx);
-    const city = tidyCity(args.city).slice(0, MAX_CITY_CHARS);
+    const city = clipText(tidyCity(args.city), MAX_CITY_CHARS);
     if (city === "") throw new Error("City required");
     if (args.listId !== undefined) {
       return {

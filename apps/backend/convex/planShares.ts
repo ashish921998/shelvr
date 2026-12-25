@@ -30,6 +30,7 @@ import { rateLimiter } from "./model/rateLimiter";
 import { cityKey } from "./model/trip";
 import { requireProEntitlement } from "./subscriptions";
 import { ipKey, ipNetwork } from "./model/clientIp";
+import { clipText } from "./model/clipText";
 
 export const MAX_PLAN_VOTERS = 20;
 const MAX_VOTE_ROWS = MAX_PLAN_VOTERS * 2;
@@ -53,7 +54,7 @@ const voteOutcomeValidator = v.union(
 type SharePlace = Doc<"planShares">["places"][number];
 
 function clean(text: string, max: number): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, max);
+  return clipText(text.replace(/\s+/g, " ").trim(), max);
 }
 
 function newToken(): string {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { linkSource, normalizeExternalUrl } from "./externalUrl";
 import { MAX_ITEM_PLACES } from "./itemFields";
+import { clipText } from "./clipText";
 
 const MAX_NAME_CHARS = 80;
 const MAX_CITY_CHARS = 60;
@@ -63,15 +64,15 @@ type PostText = {
 
 /** The post's own words, which is all the model is shown. Empty when the page gave none. */
 export function postText(page: PostText): string {
-  return [
+  const text = [
     page.author && `Posted by: ${page.author}`,
     page.title && `Title: ${page.title}`,
     page.description && `Description: ${page.description}`,
     page.content && `Text: ${page.content}`,
   ]
     .filter(Boolean)
-    .join("\n")
-    .slice(0, MAX_SOURCE_CHARS);
+    .join("\n");
+  return clipText(text, MAX_SOURCE_CHARS);
 }
 
 export function reelPlacesPrompt(text: string): string {
@@ -116,7 +117,7 @@ function cityInText(city: string, foldedText: string): boolean {
 }
 
 function clean(value: string, max: number): string {
-  return value.replace(/\s+/g, " ").trim().slice(0, max);
+  return clipText(value.replace(/\s+/g, " ").trim(), max);
 }
 
 /** The city every place shares, so a heading never names one city over another. */
