@@ -9,6 +9,9 @@ on:
       - "tools/e2e-ios.mjs"
       - "tools/main-module.mjs"
       - "apps/backend/package.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - ".github/workflows/e2e-ios.yml"
   push:
     branches: [main]
@@ -19,6 +22,9 @@ on:
       - "tools/e2e-ios.mjs"
       - "tools/main-module.mjs"
       - "apps/backend/package.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - ".github/workflows/e2e-ios.yml"
   workflow_dispatch:
 
