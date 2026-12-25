@@ -22,14 +22,14 @@ const VERIFY = fileURLToPath(
 
 const calls = [];
 let answer = async () => "done";
-let configured = "dev:example";
+let configured = () => "dev:example";
 const options = {
   call: (name, args) => {
     calls.push([name, args]);
     return answer();
   },
   target: "dev:example",
-  current: () => configured,
+  current: () => configured(),
   token: TOKEN,
 };
 const editing = createEditor({ ...options, edit: true });
@@ -49,7 +49,7 @@ after(() => {
 });
 beforeEach(() => {
   calls.length = 0;
-  configured = "dev:example";
+  configured = () => "dev:example";
   answer = async () => "done";
 });
 
@@ -83,8 +83,14 @@ const send = (url, { method = "POST", headers = {}, body = "{}" } = {}) =>
   });
 
 test("nothing runs after the configured deployment changes", async () => {
-  configured = "production of prod:example";
-  for (const name of ["venue", "saveFacts"]) {
+  const changes = [
+    () => "dev:another",
+    () => {
+      throw new Error("This is configured for production");
+    },
+  ];
+  for (const [i, name] of ["venue", "saveFacts"].entries()) {
+    configured = changes[i];
     const { status, text } = await send(`${origin}/api/${name}`);
     assert.equal(status, 409);
     assert.deepEqual(JSON.parse(text), { error: "target" });

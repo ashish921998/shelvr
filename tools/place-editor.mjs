@@ -100,6 +100,14 @@ async function readBody(request) {
   }
 }
 
+function isStill(target, current) {
+  try {
+    return current() === target;
+  } catch {
+    return false;
+  }
+}
+
 export function createEditor({ call, target, token, edit, current }) {
   const answer = async (request) => {
     const host = request.headers.host ?? "";
@@ -124,7 +132,7 @@ export function createEditor({ call, target, token, edit, current }) {
       return [404, { error: "not_found" }];
     if (WRITES.has(name) && !edit) return [403, { error: "read_only" }];
     try {
-      if (current() !== target) return [409, { error: "target" }];
+      if (!isStill(target, current)) return [409, { error: "target" }];
       return [200, { result: await call(`placeEditor:${name}`, body) }];
     } catch {
       return [502, { error: "failed" }];
