@@ -2705,7 +2705,7 @@ fact of an existing venue. An unknown city on a new venue opens its own `unknown
 **What later imports do.** They find the id by its reference, so they do not ask again. With a kept id the record's own id is
 `retired`: it leads to the venue and refreshes nothing. With a replaced or first id, the next import refreshes the venue. A
 decision also covers the point it was made at, and a merge the points of the merged venues, so a record that is far from its chosen venue is not reported as moved until it moves
-again. A second provider id on the record is ignored when it belongs to a venue the operator rejected, or when an operator retired it on another venue. A new record is then judged by its own id, name and point, unless it is within 300 m of that venue or of one merged into it. Then it goes to review once, whatever its name.
+again. A second provider id on the record is ignored when it belongs to a venue the operator rejected, or when an operator retired it on another venue. A new record is then judged by its own id, name and point, unless it is within 300 m of that venue or of one merged into it. Then it goes to review once, whatever its name. A venue with a point from Apple is never measured, so such a record always goes to review.
 
 An open review now follows its record. When a newer release changes a record that has several open reviews, each of them takes the new
 name, city and point together with the release. Before, only one did, and the others showed old values under the new release.

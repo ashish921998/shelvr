@@ -1,6 +1,11 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { attachImportIds, type Release, releaseTarget } from "./catalogRelease";
+import {
+  attachImportIds,
+  type Release,
+  isOutdated,
+  releaseTarget,
+} from "./catalogRelease";
 import { locationsClash, resolveCity } from "./cityResolution";
 import {
   type GroupInput,
@@ -326,7 +331,9 @@ async function decideVenue(
   if (
     settled.length > 0 &&
     (target.kind === "insert" || target.kind === "write")
-  )
+  ) {
+    if (await isOutdated(ctx, settled, run.provider, run.observedAt))
+      return { outcome: "outdated", drafts: [] };
     return block !== null
       ? { outcome: block, drafts: [] }
       : {
@@ -338,6 +345,7 @@ async function decideVenue(
             ]),
           ],
         };
+  }
   switch (target.kind) {
     case "lookup":
       return { outcome: "retiredRef", drafts: [] };

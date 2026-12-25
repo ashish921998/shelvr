@@ -292,6 +292,56 @@ describe("choosing an existing venue", () => {
     },
   );
 
+  it("never measures from an Apple point to a record that carries a kept id", async () => {
+    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a", { foursquareRef: f1 })], {
+      release: RELEASES.middle,
+    });
+    await importAll(t, [cafe(f2)], { provider: "foursquare" });
+    await settle(t, {
+      reviewId: (await openReviewOf(t, f2))._id,
+      choice: "existing",
+      placeId: (await venueNamed(t, "Cafe"))._id,
+      id: "keep",
+    });
+    await t.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [
+        { name: "Apple Cafe", lat: 38.7255, lng: -9.14, appleId: "I-9" },
+      ],
+    });
+    await t.mutation(internal.places.storeCatalog, {
+      release: RELEASES.middle,
+      places: [
+        {
+          name: "Cafe",
+          city: "Lisbon",
+          lat: 38.72,
+          lng: -9.14,
+          kind: "coffee",
+          overtureId: "a",
+          appleId: "I-9",
+        },
+      ],
+    });
+    const live = await venueNamed(t, "Apple Cafe");
+    expect((await refsByKey(t))[`foursquare ${f2}`].placeId).toBe(live._id);
+    await importNewer(t, [
+      named("near", "Near Bar", { lat: 38.7264, foursquareRef: f2 }),
+    ]);
+    await importNewer(t, [
+      named("far", "Far Bar", { lat: 38.78, foursquareRef: f2 }),
+    ]);
+    for (const ref of ["near", "far"])
+      expect(await openReviewOf(t, ref)).toMatchObject({
+        reason: "provider_conflict",
+        placeIds: [live._id],
+      });
+    expect(await placeById(t, live._id)).toEqual(live);
+  });
+
   it("is not asked about a kept id again when another record carries it", async () => {
     const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
     const t = newConvexTest();

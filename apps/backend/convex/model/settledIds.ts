@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { isElsewhere } from "./matchDistance";
+import { hasApplePoint } from "./placeMatcher";
 import { canonicalPlace, type Match } from "./providerRefs";
 import { MAX_REDIRECTS } from "./venueChecks";
 
@@ -80,13 +81,10 @@ export async function settledNearby(
   if (own.kind !== "free") return [];
   for (const match of others.filter(isSettled)) {
     const venue = holder(match)?.place;
-    if (
-      venue !== undefined &&
-      [venue, ...(await mergedInto(ctx, venue._id))].some(
-        (row) => !isElsewhere(row, place),
-      )
-    )
-      near.add(venue._id);
+    if (venue === undefined) continue;
+    for (const row of [venue, ...(await mergedInto(ctx, venue._id))])
+      if ((await hasApplePoint(ctx, row)) || !isElsewhere(row, place))
+        near.add(venue._id);
   }
   return [...near];
 }
@@ -99,7 +97,10 @@ export async function acceptedPoint(
   const chosen = editorsVenue(own);
   if (chosen === undefined) return false;
   const merged = await mergedInto(ctx, chosen);
-  return [...merged, ...(await decisionsFor(ctx, own, chosen))].some(
-    (accepted) => !isElsewhere(accepted, place),
+  for (const row of merged)
+    if (!(await hasApplePoint(ctx, row)) && !isElsewhere(row, place))
+      return true;
+  return (await decisionsFor(ctx, own, chosen)).some(
+    (decision) => !isElsewhere(decision, place),
   );
 }
