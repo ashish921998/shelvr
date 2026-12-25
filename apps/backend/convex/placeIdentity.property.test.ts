@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import type { OpenPlace } from "./model/openPlaces";
 import {
   finishMerge,
+  importAsPreviewed,
   METRES,
   placeById,
   previewPair,
@@ -13,7 +14,7 @@ import {
   startMerge,
 } from "./placeIdentity.test.helpers";
 import { cafe, seedLisbon } from "./placeImportPreview.test.helpers";
-import { importAll, reviews, venues } from "./placeImports.test.helpers";
+import { reviews, venues } from "./placeImports.test.helpers";
 import { insertPlace } from "./placeRefs.test.helpers";
 import {
   expectAuditsClean,
@@ -197,7 +198,9 @@ it("random imports, answers, merges, hides and restores keep one owner per id an
             const places = action.records.map(placeOf);
             places.forEach((place) => sent.set(place.ref, place));
             release++;
-            await importAll(t, places, { release: `2026-12-16.${release}` });
+            await importAsPreviewed(t, places, {
+              release: `2026-12-16.${release}`,
+            });
             continue;
           }
           if (action.kind === "settle")
@@ -205,7 +208,9 @@ it("random imports, answers, merges, hides and restores keep one owner per id an
               t,
               sent,
               (place) =>
-                importAll(t, [place], { release: `2026-12-16.${release}` }),
+                importAsPreviewed(t, [place], {
+                  release: `2026-12-16.${release}`,
+                }),
               action,
             );
           else if (action.kind === "merge") await mergeOne(t, action);

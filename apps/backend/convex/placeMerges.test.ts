@@ -4,6 +4,7 @@ import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import type { Provider } from "./model/placeRefFields";
 import {
   finishMerge,
+  importAsPreviewed,
   importedPair,
   insertLinks,
   linksOf,
@@ -546,8 +547,10 @@ describe("what cannot be merged", () => {
     await patch(t, loserId, { lat: 41.15 });
     expect(await blocked(t, pair)).toEqual(["pair too_far"]);
     await patch(t, loserId, { lat: 38.72 });
-    for (let i = 0; i < 49; i++)
+    for (let i = 0; i < 48; i++)
       await attachRef(t, survivorId, "overture", `old-${i}`, "retired");
+    await pairConfirmed(t, pair);
+    await attachRef(t, survivorId, "overture", "old-48", "retired");
     expect(await blocked(t, pair)).toEqual(["pair too_many_references"]);
     for (let i = 0; i < 51; i++)
       await insertPlace(t, `Redirect ${i}`, {
@@ -684,6 +687,29 @@ describe("overlapping work", () => {
     ).rejects.toThrow("another merge");
     const done = await finishMerge(t, first.mergeId);
     expect(await finishMerge(t, first.mergeId)).toEqual(done);
+  });
+});
+
+describe("the audit", () => {
+  it("reads smaller pages when merges moved many ids", async () => {
+    const { t, pair } = await castles();
+    await merge(t, pair);
+    await t.run(async (ctx) => {
+      const done = await ctx.db.query("placeMerges").first();
+      if (done === null) throw new Error("No merge");
+      const { _id, _creationTime, ...row } = done;
+      const moved = Array.from({ length: 49 }, () => row.moved[0]);
+      for (let i = 0; i < 24; i++)
+        await ctx.db.insert("placeMerges", {
+          ...row,
+          moved,
+          confirmation: `${_id} ${_creationTime} ${i}`,
+        });
+    });
+    expect(
+      await t.query(placeMerges.auditMergesPage, { cursor: null }),
+    ).toEqual({ kind: "overBudget" });
+    await expectAuditsClean(t);
   });
 });
 
@@ -850,6 +876,25 @@ describe("importing after a merge", () => {
     await importAll(t, [CASTELO, CASTLE], { release: RELEASES.older });
     expect(await catalogOf(t)).toEqual(before);
     await expectAuditsClean(t);
+  });
+
+  it("accepts the kept id at the point of a far merged venue", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const far = { ...CASTLE, lat: 38.72 + 1_000 * METRES };
+    const pair = await importedPair(t, CASTELO, far);
+    await merge(t, { ...pair, keep: KEEP_A });
+    await importAsPreviewed(
+      t,
+      [{ ...CASTELO, lat: far.lat, address: "Moved Street 1" }],
+      { release: RELEASES.newer },
+    );
+    expect(await placeById(t, pair.survivorId)).toMatchObject({
+      address: "Moved Street 1",
+    });
+    expect((await reviews(t)).filter((row) => row.status === "open")).toEqual(
+      [],
+    );
   });
 
   it("accepts the point of a merged venue that is far from its survivor", async () => {

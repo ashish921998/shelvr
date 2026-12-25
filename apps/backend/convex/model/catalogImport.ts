@@ -624,16 +624,21 @@ async function confirmReviews(
   open: readonly Review[],
   record?: ImportRecord,
 ): Promise<void> {
-  const seen = record === undefined ? "lastSeenAt" : "proposedObservedAt";
   for (const { _id } of open) {
     const row = await ctx.db.get(_id);
+    const isOwn =
+      row?.provider === provider || row?.reason === "value_conflict";
+    const seen =
+      record === undefined || !isOwn ? "lastSeenAt" : "proposedObservedAt";
     if (
       row?.status === "open" &&
       row.proposedSource === provider &&
       (row[seen] ?? 0) < observedAt
     )
       await ctx.db.patch(_id, {
-        ...(row.reason === "value_conflict" ? {} : wholeRecord(record)),
+        ...(isOwn && row.reason !== "value_conflict"
+          ? wholeRecord(record)
+          : {}),
         [seen]: observedAt,
       });
   }

@@ -200,13 +200,15 @@ async function planIds(
       }
     }
     if (current !== undefined) final.set(provider, current);
+    const mirror = mirrorOf(survivor.place, provider);
     const held = new Set(
       [
         ...survivor.refs.filter((row) => row.provider === provider),
         ...ids.filter((row) => row.provider === provider),
+        ...(mirror === undefined ? [] : [{ ref: mirror }]),
       ].map(({ ref }) => ref),
     );
-    if (held.size >= MAX_REFS_PER_PROVIDER) blocks.add("too_many_references");
+    if (held.size > MAX_REFS_PER_PROVIDER) blocks.add("too_many_references");
   }
   if (
     keep.some(

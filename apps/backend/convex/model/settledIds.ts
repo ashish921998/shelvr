@@ -5,8 +5,6 @@ import { hasApplePoint } from "./placeMatcher";
 import { canonicalPlace, type Match } from "./providerRefs";
 import { MAX_REDIRECTS } from "./venueChecks";
 
-const MAX_DECISIONS = 20;
-
 type Decision = Doc<"placeReviewDecisions">;
 
 const holder = (match: Match) =>
@@ -24,15 +22,13 @@ export async function decisionsFor(
   { provider, ref }: Match,
   placeId: Id<"places">,
 ): Promise<Decision[]> {
-  const decisions = await ctx.db
+  const decisions = ctx.db
     .query("placeReviewDecisions")
     .withIndex("by_provider_and_ref", (q) =>
       q.eq("provider", provider).eq("ref", ref),
-    )
-    .order("desc")
-    .take(MAX_DECISIONS);
+    );
   const own: Decision[] = [];
-  for (const decision of decisions) {
+  for await (const decision of decisions) {
     const chosen = await canonicalPlace(ctx, decision.placeId);
     if (chosen.kind === "place" && chosen.place._id === placeId)
       own.push(decision);
@@ -73,19 +69,47 @@ const mergedInto = (ctx: QueryCtx, placeId: Id<"places">) =>
     .withIndex("by_merged_into", (q) => q.eq("mergedInto", placeId))
     .take(MAX_REDIRECTS);
 
+type Point = { lat: number; lng: number };
+
+async function acceptedNear(
+  ctx: QueryCtx,
+  match: Match,
+  venue: Doc<"places">,
+  place: Point,
+): Promise<boolean> {
+  for (const row of await mergedInto(ctx, venue._id))
+    if (!(await hasApplePoint(ctx, row)) && !isElsewhere(row, place))
+      return true;
+  return (await decisionsFor(ctx, match, venue._id)).some(
+    (decision) => !isElsewhere(decision, place),
+  );
+}
+
+async function anyApplePoint(
+  ctx: QueryCtx,
+  venue: Doc<"places">,
+): Promise<boolean> {
+  for (const row of [venue, ...(await mergedInto(ctx, venue._id))])
+    if (await hasApplePoint(ctx, row)) return true;
+  return false;
+}
+
 export async function settledNearby(
   ctx: QueryCtx,
   [own, ...others]: readonly Match[],
-  place: { lat: number; lng: number },
+  place: Point,
 ): Promise<Id<"places">[]> {
   const near = new Set<Id<"places">>();
   if (own.kind !== "free") return [];
   for (const match of others.filter(isSettled)) {
     const venue = holder(match)?.place;
-    if (venue === undefined) continue;
-    for (const row of [venue, ...(await mergedInto(ctx, venue._id))])
-      if ((await hasApplePoint(ctx, row)) || !isElsewhere(row, place))
-        near.add(venue._id);
+    if (
+      venue !== undefined &&
+      ((await anyApplePoint(ctx, venue)) ||
+        !isElsewhere(venue, place) ||
+        (await acceptedNear(ctx, match, venue, place)))
+    )
+      near.add(venue._id);
   }
   return [...near];
 }
@@ -93,15 +117,8 @@ export async function settledNearby(
 export async function acceptedPoint(
   ctx: QueryCtx,
   own: Match,
-  place: { lat: number; lng: number },
+  place: Point,
 ): Promise<boolean> {
-  const chosen = editorsVenue(own);
-  if (chosen === undefined) return false;
-  const merged = await mergedInto(ctx, chosen);
-  for (const row of merged)
-    if (!(await hasApplePoint(ctx, row)) && !isElsewhere(row, place))
-      return true;
-  return (await decisionsFor(ctx, own, chosen)).some(
-    (decision) => !isElsewhere(decision, place),
-  );
+  const venue = holder(own)?.place;
+  return venue !== undefined && (await acceptedNear(ctx, own, venue, place));
 }

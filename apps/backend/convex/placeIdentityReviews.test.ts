@@ -4,6 +4,7 @@ import type { TableNames } from "./_generated/dataModel";
 import type { SentPlace } from "./model/openPlaces";
 import { insertPlace } from "./placeRefs.test.helpers";
 import {
+  importAsPreviewed,
   METRES,
   openReviewOf,
   placeById,
@@ -63,7 +64,7 @@ async function held(second: SentPlace, first: SentPlace = cafe("a")) {
 }
 
 const importNewer = (t: TestBackend, places: SentPlace[]) =>
-  importAll(t, places, { release: RELEASES.newer });
+  importAsPreviewed(t, places, { release: RELEASES.newer });
 
 async function unchangedByRepeat(t: TestBackend, places: SentPlace[]) {
   const before = await catalogOf(t);
@@ -210,6 +211,32 @@ describe("a record that a newer release changed", () => {
     expect(await openReasons(t)).toEqual([]);
     await expectAuditsClean(t);
   });
+
+  it("keeps its own evidence when another record shares the second id", async () => {
+    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const other = named("z", "Another Place", { lat: 38.75 });
+    await importAll(t, [cafe("a", { foursquareRef: f1 }), other], {
+      release: RELEASES.older,
+    });
+    await importAll(t, [cafe("a", { foursquareRef: f2 })], {
+      release: RELEASES.middle,
+    });
+    const { name, lat, proposedObservedAt } = await openReviewOf(t, f2);
+    expect(name).toBe("Cafe");
+    await importNewer(t, [
+      { ...other, lat: 38.75 + 1_000 * METRES, foursquareRef: f2 },
+    ]);
+    const after = (await reviews(t)).find((row) => row.ref === f2);
+    expect(after).toMatchObject({
+      status: "open",
+      name,
+      lat,
+      proposedObservedAt,
+    });
+    await openReviewOf(t, "z", "ambiguous_match");
+  });
 });
 
 describe("choosing an existing venue", () => {
@@ -306,28 +333,14 @@ describe("choosing an existing venue", () => {
       placeId: (await venueNamed(t, "Cafe"))._id,
       id: "keep",
     });
-    await t.mutation(internal.places.store, {
-      city: "Lisbon",
-      places: [
-        { name: "Apple Cafe", lat: 38.7255, lng: -9.14, appleId: "I-9" },
-      ],
+    const { _id } = await venueNamed(t, "Cafe");
+    await t.run(async (ctx) => {
+      await ctx.db.patch(_id, { appleId: "I-9" });
+      for (const row of await ctx.db.query("placeFieldSources").collect())
+        if (row.placeId === _id && row.field === "point")
+          await ctx.db.delete(row._id);
     });
-    await t.mutation(internal.places.storeCatalog, {
-      release: RELEASES.middle,
-      places: [
-        {
-          name: "Cafe",
-          city: "Lisbon",
-          lat: 38.72,
-          lng: -9.14,
-          kind: "coffee",
-          overtureId: "a",
-          appleId: "I-9",
-        },
-      ],
-    });
-    const live = await venueNamed(t, "Apple Cafe");
-    expect((await refsByKey(t))[`foursquare ${f2}`].placeId).toBe(live._id);
+    const live = await placeById(t, _id);
     await importNewer(t, [
       named("near", "Near Bar", { lat: 38.7264, foursquareRef: f2 }),
     ]);
@@ -371,6 +384,57 @@ describe("choosing an existing venue", () => {
     });
     await unchangedByRepeat(t, [other]);
     await expectAuditsClean(t);
+  });
+
+  it("asks about a new name at the point where a kept id was accepted", async () => {
+    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a", { foursquareRef: f1 })]);
+    await importAll(t, [cafe(f2)], { provider: "foursquare" });
+    const venue = await venueNamed(t, "Cafe");
+    const { _id: reviewId } = await openReviewOf(t, f2);
+    const lat = 38.72 + 1_000 * METRES;
+    await t.run((ctx) => ctx.db.patch(reviewId, { lat }));
+    await settle(t, {
+      reviewId,
+      choice: "existing",
+      placeId: venue._id,
+      id: "keep",
+    });
+    await importNewer(t, [named("c", "Other Bar", { lat, foursquareRef: f2 })]);
+    expect(await openReviewOf(t, "c")).toMatchObject({
+      reason: "provider_conflict",
+      placeIds: [venue._id],
+    });
+  });
+
+  it("remembers a rejected venue after many later answers", async () => {
+    const f1 = "1".repeat(24);
+    const { t, venue, review } = await held(twin());
+    await importAll(t, [
+      named("c", "Other", { lat: 38.75, foursquareRef: f1 }),
+    ]);
+    const other = await venueNamed(t, "Other");
+    const { decisionId } = await settle(t, {
+      reviewId: review._id,
+      choice: "existing",
+      placeId: venue._id,
+      id: "keep",
+    });
+    await t.run(async (ctx) => {
+      const decision = await ctx.db.get(decisionId);
+      if (decision === null) throw new Error("No decision");
+      const { _id, _creationTime, ...row } = decision;
+      await ctx.db.patch(_id, { consideredIds: [other._id] });
+      for (let i = 0; i < 25; i++)
+        await ctx.db.insert("placeReviewDecisions", {
+          ...row,
+          confirmation: `${_creationTime} ${i}`,
+        });
+    });
+    await importNewer(t, [twin({ foursquareRef: f1 })]);
+    expect(await openReasons(t)).toEqual([]);
   });
 
   it("respects the newest answer after many about one id", async () => {
@@ -608,6 +672,36 @@ describe("confirming a new venue", () => {
     await expectAuditsClean(t);
   });
 
+  it("is not merged away by the older catalog writer", async () => {
+    const { t, review } = await held(branch());
+    const { placeId } = await settle(t, {
+      reviewId: review._id,
+      choice: "new",
+    });
+    await t.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [{ name: "Cafe", lat: 38.72, lng: -9.14, appleId: "I-1" }],
+    });
+    const before = await placeById(t, placeId);
+    const report = await t.mutation(internal.places.storeCatalog, {
+      release: RELEASES.newer,
+      places: [
+        {
+          name: "Cafe",
+          city: "Lisbon",
+          lat: before.lat,
+          lng: -9.14,
+          kind: "coffee",
+          overtureId: "b",
+          appleId: "I-1",
+        },
+      ],
+    });
+    expect(report).toMatchObject({ conflicts: 1 });
+    expect(await placeById(t, placeId)).toEqual(before);
+    expect((await refsByKey(t))["overture b"].placeId).toBe(placeId);
+  });
+
   it("settles every open identity review of the same record", async () => {
     const { t, review } = await held(branch());
     await t.run((ctx) =>
@@ -763,6 +857,32 @@ describe("what cannot be settled", () => {
     ).toEqual(["shared_id"]);
   });
 
+  it("a venue that already holds 50 ids of the provider", async () => {
+    const { t, venue, review } = await held(twin());
+    const settlement = {
+      reviewId: review._id,
+      choice: "existing" as const,
+      placeId: venue._id,
+      id: "keep" as const,
+    };
+    const add = (from: number, to: number) =>
+      t.run(async (ctx) => {
+        for (let i = from; i < to; i++)
+          await ctx.db.insert("placeProviderRefs", {
+            placeId: venue._id,
+            provider: "overture",
+            ref: `old-${i}`,
+            state: "retired",
+            matchedBy: "import",
+            matchedAt: 1,
+          });
+      });
+    await add(0, 48);
+    await settlementConfirmed(t, settlement);
+    await add(48, 49);
+    expect(await blocked(t, settlement)).toEqual(["too_many_references"]);
+  });
+
   it("a wrong target", async () => {
     const { t, venue, review } = await held(branch());
     const cases = {
@@ -886,6 +1006,28 @@ describe("a confirmation", () => {
     );
     await expect(settleWith(t, settlement, fresh, "  ")).rejects.toThrow(
       "Give a reason",
+    );
+  });
+
+  it("is refused once the record's city resolves differently", async () => {
+    const { t, review } = await held(
+      named("b", "Cafe", {
+        locality: "Lisbon Town",
+        lat: 38.72 + 100 * METRES,
+      }),
+    );
+    const settlement = { reviewId: review._id, choice: "new" as const };
+    const stale = await settlementConfirmed(t, settlement);
+    const cityId = await t.run(
+      async (ctx) => (await ctx.db.query("cities").first())?._id,
+    );
+    if (cityId === undefined) throw new Error("No city");
+    await t.mutation(internal.cityIdentity.addCityName, {
+      cityId,
+      name: "Lisbon Town",
+    });
+    await expect(settleWith(t, settlement, stale)).rejects.toThrow(
+      "Preview again",
     );
   });
 

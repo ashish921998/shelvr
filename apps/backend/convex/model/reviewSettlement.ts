@@ -18,6 +18,7 @@ import type { MatchReviewReason, Provider } from "./placeRefFields";
 import {
   activeRef,
   canonicalPlace,
+  MAX_REFS_PER_PROVIDER,
   openReviews,
   ownership,
   type Ownership,
@@ -68,7 +69,8 @@ export type SettlementBlock =
   | "id_already_held"
   | "too_many_namesakes"
   | "too_far"
-  | "choose_id";
+  | "choose_id"
+  | "too_many_references";
 
 export const SETTLEMENT_ADVICE: Record<
   Exclude<SettlementBlock, VenueBlock>,
@@ -104,6 +106,8 @@ export const SETTLEMENT_ADVICE: Record<
   too_far: "The venue and the record are more than 50 km apart",
   choose_id:
     "The venue has another id of this provider. Pass --id=keep to keep that one current, or --id=replace to use the record's",
+  too_many_references:
+    "The venue already holds 50 ids of this provider, so it cannot take another",
 };
 
 export type SettlementWarning =
@@ -385,6 +389,22 @@ function idChoice(
     : { mode: "replace", replaced: others, undecided: false };
 }
 
+function isFull(
+  { record, own }: ReviewContext,
+  { place, refs }: VenueState,
+  replaced: readonly string[],
+): boolean {
+  if (record === null) return false;
+  const held = new Set(
+    refs
+      .filter(({ provider }) => provider === record.provider)
+      .map(({ ref }) => ref),
+  );
+  const isNew = own?.row?.placeId !== place._id;
+  const implied = replaced.filter((ref) => !held.has(ref)).length;
+  return held.size + (isNew ? 1 : 0) + implied > MAX_REFS_PER_PROVIDER;
+}
+
 async function warningsOf(
   ctx: QueryCtx,
   { record, near }: ReviewContext,
@@ -438,6 +458,7 @@ export async function planSettlement(
     const chosen = idChoice(context, target, id);
     if (chosen.undecided) blocks.add("choose_id");
     ({ mode, replaced } = chosen);
+    if (isFull(context, target, replaced)) blocks.add("too_many_references");
     if (record !== null)
       for (const ref of replaced) {
         const held = await ownership(ctx, record.provider, ref);
@@ -446,15 +467,16 @@ export async function planSettlement(
       }
   }
   const { siblings, candidates, near, own } = context;
+  const warnings = [...blocks].some(isVenueBlock)
+    ? []
+    : await warningsOf(ctx, context, target);
   return {
     context,
     target,
     mode,
     replaced,
     blocks: [...blocks],
-    warnings: [...blocks].some(isVenueBlock)
-      ? []
-      : await warningsOf(ctx, context, target),
+    warnings,
     confirmation: await batchDigest([
       "settle",
       reviewId,
@@ -467,6 +489,8 @@ export async function planSettlement(
       near.map((row) => row.place),
       target,
       own?.row ?? null,
+      record === null ? null : ((await cityOf(ctx, record)) ?? null),
+      warnings,
     ]),
   };
 }

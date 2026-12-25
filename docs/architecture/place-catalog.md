@@ -2694,6 +2694,7 @@ Everything else is refused, with a reason and what to do next:
 | `held_by_another_venue`, `id_already_held` (new)          | A venue holds the id. An id is never taken from a venue here                                            |
 | `secondary_id` (new)                                      | The id only came along with another provider's record                                                   |
 | `choose_id`                                               | The venue has another current id of this provider. The operator keeps it or replaces it                 |
+| `too_many_references`                                     | The venue already holds 50 ids of this provider                                                         |
 | `too_many_namesakes`, `too_far`, `broken_owner`           | It cannot be checked safely, is more than 50 km away, or rests on a broken merge                        |
 | `apple_pending`                                           | A suggested, nearby or chosen venue holds anything from Apple. Both answers wait for the Apple decision |
 | `live`, `merged`, `hidden_...`, `missing`, `unverifiable` | The chosen venue is not an open catalog venue                                                           |
@@ -2705,10 +2706,11 @@ fact of an existing venue. An unknown city on a new venue opens its own `unknown
 **What later imports do.** They find the id by its reference, so they do not ask again. With a kept id the record's own id is
 `retired`: it leads to the venue and refreshes nothing. With a replaced or first id, the next import refreshes the venue. A
 decision also covers the point it was made at, and a merge the points of the merged venues, so a record that is far from its chosen venue is not reported as moved until it moves
-again. A second provider id on the record is ignored when it belongs to a venue the operator rejected, or when an operator retired it on another venue. A new record is then judged by its own id, name and point, unless it is within 300 m of that venue or of one merged into it. Then it goes to review once, whatever its name. A venue with a point from Apple is never measured, so such a record always goes to review.
+again. A second provider id on the record is ignored when it belongs to a venue the operator rejected, or when an operator retired it on another venue. A new record is then judged by its own id, name and point, unless it is within 300 m of that venue, of one merged into it, or of a point where the operator accepted that second id. Then it goes to review once, whatever its name. A venue with a point from Apple is never measured, so such a record always goes to review.
 
 An open review now follows its record. When a newer release changes a record that has several open reviews, each of them takes the new
 name, city and point together with the release. Before, only one did, and the others showed old values under the new release.
+A review about a second provider id keeps the record that opened it, because another record can carry the same second id.
 
 **Which venues can be merged.** Two unmerged `catalog` venues that nothing hides, at most 50 km apart. The one that goes away is the loser and
 the other the survivor. A venue is refused when it, or a venue merged into it, holds an Apple id, category, reference or fact, even
@@ -2768,7 +2770,7 @@ and a decision without its venue or review. It reports ids that moved on and ans
 - Two venues that are both editorial cannot be merged.
 - A merge with a venue of more than 50 references of one provider, 50 facts, 50 redirects or 200 history rows is refused, and so is one that would leave the survivor above those limits.
 - The review sweep reads every open review once per merge: a hundred per step.
-- `places:storeCatalog`, the older direct writer, waits for an open merge and never merges away a venue that others were merged into. It sends that pair to review.
+- `places:storeCatalog`, the older direct writer, waits for an open merge and never merges away a venue that others were merged into or whose id an operator settled. It sends that pair to review.
 - The reason is stored as typed. Do not put a person's name or details in it.
 - The rules were tested on `convex-test`. The local check has not run on a real backend.
 

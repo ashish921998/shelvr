@@ -313,6 +313,16 @@ async function heldRefs(
   return held;
 }
 
+async function isOperators(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+): Promise<boolean> {
+  for (const provider of PROVIDERS)
+    for (const { matchedBy } of await placeRefs(ctx, placeId, provider))
+      if (matchedBy === "editor") return true;
+  return false;
+}
+
 async function standsForOthers(
   ctx: QueryCtx,
   placeId: Id<"places">,
@@ -339,7 +349,8 @@ async function reconcileVerifiedPair(
     catalog.status !== "catalog" ||
     catalog.source !== "overture" ||
     catalog.appleId ||
-    (await standsForOthers(ctx, catalog._id))
+    (await standsForOthers(ctx, catalog._id)) ||
+    (await isOperators(ctx, catalog._id))
   )
     return await refusePair(
       ctx,

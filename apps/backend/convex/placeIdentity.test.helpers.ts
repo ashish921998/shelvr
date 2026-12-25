@@ -4,6 +4,11 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MatchReviewReason } from "./model/placeRefFields";
 import type { SentPlace } from "./model/openPlaces";
+import {
+  datasetOf,
+  importDataset,
+  previewDataset,
+} from "./placeImports.test.helpers";
 import { importRun, venueNamed } from "./placeVisibility.test.helpers";
 import { insertSave, type TestBackend } from "./test.setup";
 
@@ -85,6 +90,18 @@ export async function openReviewOf(
   );
   if (found.length !== 1) throw new Error(`${found.length} reviews of ${ref}`);
   return found[0];
+}
+
+export async function importAsPreviewed(
+  t: TestBackend,
+  places: SentPlace[],
+  options?: Parameters<typeof datasetOf>[1],
+) {
+  const dataset = await datasetOf(places, options);
+  const predicted = await previewDataset(t, dataset);
+  const imported = await importDataset(t, dataset);
+  expect(imported.counts).toEqual(predicted);
+  return imported;
 }
 
 export async function importedPair(
