@@ -10,8 +10,9 @@ import {
   type Cuisine,
   type PlaceKind,
 } from "./model/placeKinds";
+import { soleCity } from "./model/passport";
 import type { PlaceSave } from "./model/savePlaces";
-import { uniquePlacePins } from "./model/trip";
+import { cityKey, uniquePlacePins } from "./model/trip";
 
 /** Arrays a function returns hold at most 8192 values; a pin is 30 per save at most. */
 const MAX_MAP_PLACES = 3000;
@@ -44,6 +45,16 @@ type MapPlace = {
   imageUrl?: string;
 };
 
+type SavedPin = MapPlace & { cityFromSave?: string };
+
+function mergeVenue(kept: SavedPin, repeat: SavedPin): SavedPin {
+  const merged = mergeVenueKinds(kept, repeat);
+  const { cityFromSave: city } = kept;
+  const other = repeat.cityFromSave;
+  if (!city || !other || cityKey(city) === cityKey(other)) return merged;
+  return { ...merged, cityFromSave: undefined };
+}
+
 async function saveImages(
   ctx: QueryCtx,
   saves: readonly PlaceSave[],
@@ -69,34 +80,40 @@ export const listMapPlaces = authedQuery({
   returns: v.array(mapPlaceValidator),
   handler: async (ctx) => {
     const saves = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
-    const pins: MapPlace[] = [];
-    for (const item of saves)
-      for (const pin of item.placePins ?? [])
+    const pins: SavedPin[] = [];
+    for (const item of saves) {
+      const only = soleCity(item.cities);
+      for (const pin of item.placePins ?? []) {
         pins.push({
           itemId: item._id,
           name: pin.name,
           lat: pin.lat,
           lng: pin.lng,
           ...(pin.city ? { city: pin.city } : {}),
+          cityFromSave: pin.city || only,
           ...(pin.appleId ? { appleId: pin.appleId } : {}),
           ...(pin.category ? { category: pin.category } : {}),
           ...(pin.cuisine ? { cuisine: pin.cuisine } : {}),
           kinds: placeKinds(pin.category, item.tags, pin.cuisine),
         });
+      }
+    }
     // One venue across saves, by the city page's identity rules: it keeps the newest save and every
     // kind any of its saves gave it, and the first category any of them found.
-    const shown = uniquePlacePins(pins, mergeVenueKinds).slice(
-      0,
-      MAX_MAP_PLACES,
-    );
+    const shown = uniquePlacePins(pins, mergeVenue).slice(0, MAX_MAP_PLACES);
     const images = await saveImages(
       ctx,
       saves,
       new Set(shown.map((pin) => pin.itemId)),
     );
-    return shown.map((pin) => {
+    return shown.map(({ cityFromSave, ...pin }) => {
+      const city = pin.city ?? cityFromSave;
       const imageUrl = images.get(pin.itemId);
-      return imageUrl === undefined ? pin : { ...pin, imageUrl };
+      return {
+        ...pin,
+        ...(city ? { city } : {}),
+        ...(imageUrl === undefined ? {} : { imageUrl }),
+      };
     });
   },
 });

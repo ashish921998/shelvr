@@ -2,12 +2,6 @@ name: Swift iOS
 
 on:
   pull_request:
-    paths:
-      - "apps/ios/**"
-      - "locales/*.json"
-      - "apps/backend/convex/testdata/push/**"
-      - "apps/backend/convex/model/tripCountries.json"
-      - ".github/workflows/swift-ios.yml"
   push:
     branches: [main]
     paths:
@@ -26,8 +20,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  scope:
+    name: Swift scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      swift: ${{ steps.scope.outputs.swift }}
+    steps:
+      - name: Check out the repository
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # HEAD is GitHub's merge of the pull request into its base, so HEAD^1 to
+      # HEAD is what merging changes. GitHub does not run this again when the
+      # base changes, so what the branch (HEAD^2) would carry into main counts too.
+      - name: Match the pull request against the push paths
+        id: scope
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "swift=true" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          paths=$(sed -n 's/^ *- "\(.*\)"$/:(glob)\1/p' .github/workflows/swift-ios.yml)
+          IFS=$'\n'
+          set -f
+          merged=$(git diff --name-only HEAD^1 HEAD -- $paths)
+          carried=$(git diff --name-only origin/main...HEAD^2 -- $paths)
+          if [ -n "$merged$carried" ]; then
+            echo "swift=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "swift=false" >> "$GITHUB_OUTPUT"
+          fi
+
   swift-ios:
     name: Swift tests and simulator build
+    needs: scope
+    if: needs.scope.outputs.swift == 'true'
     runs-on: macos-26
     timeout-minutes: 15
     defaults:
@@ -54,3 +85,24 @@ jobs:
           -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData
           -scmProvider system -packageCachePath "$RUNNER_TEMP/swift-packages"
           CODE_SIGNING_ALLOWED=NO ARCHS=arm64 -quiet build
+
+  swift-gate:
+    name: swift gate
+    needs: [scope, swift-ios]
+    # GitHub counts a skipped required check as passed, so this job never skips.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Follow the Swift job
+        env:
+          OUTCOME: ${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-ios.result }}
+        run: |
+          case "$OUTCOME" in
+            success/true/success) echo "The Swift job passed." ;;
+            success/false/skipped) echo "No Swift path changed, so the Swift job did not run." ;;
+            *)
+              echo "::error::The Swift job did not pass ($OUTCOME)."
+              exit 1
+              ;;
+          esac
