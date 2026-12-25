@@ -277,6 +277,37 @@ const lookupValidator = v.object({
   unanswered: v.array(v.string()),
 });
 
+function underCurrentClues(
+  names: string[],
+  cluesSearched: { name: string; location: string }[] | undefined,
+  item: Doc<"items">,
+): string[] {
+  return dropPinsFoundUnderOldClues(
+    names.map((name) => ({ name })),
+    cluesSearched,
+    item,
+  ).map(({ name }) => name);
+}
+
+async function forgetReasons(
+  ctx: MutationCtx,
+  itemId: Id<"items">,
+  version: string,
+  retrying: string[],
+  cluesSearched: { name: string; location: string }[] | undefined,
+): Promise<void> {
+  const item = await ctx.db.get(itemId);
+  const prior = item?.pinsLookedUp;
+  if (!item || prior?.version !== version) return;
+  const key = (name: string) => savedPlaceKey(name, item.cities);
+  const waiting = new Set(
+    underCurrentClues(retrying, cluesSearched, item).map(key),
+  );
+  const unplaced = prior.unplaced.filter(({ name }) => !waiting.has(key(name)));
+  if (unplaced.length < prior.unplaced.length)
+    await ctx.db.patch(itemId, { pinsLookedUp: { version, unplaced } });
+}
+
 async function recordLookup(
   ctx: MutationCtx,
   itemId: Id<"items">,
@@ -291,11 +322,7 @@ async function recordLookup(
   const item = await ctx.db.get(itemId);
   if (item === null) return;
   const current = (names: string[]) =>
-    dropPinsFoundUnderOldClues(
-      names.map((name) => ({ name })),
-      args.cluesSearched,
-      item,
-    ).map(({ name }) => name);
+    underCurrentClues(names, args.cluesSearched, item);
   const key = (name: string) => savedPlaceKey(name, item.cities);
   const keys = (names: string[]) => new Set(names.map(key));
   const pinned = keys((item.placePins ?? []).map((pin) => pin.name));
@@ -313,12 +340,10 @@ async function recordLookup(
     ]),
   );
   const reasonFor = (placeKey: string): Unplaced["reason"] | undefined => {
-    const known = before.get(placeKey);
     if (dropped.has(placeKey)) return full ? undefined : "farAway";
-    if (!searched.has(placeKey)) return known;
+    if (!searched.has(placeKey)) return before.get(placeKey);
     if (unanswered.has(placeKey)) return "noAnswer";
-    if (far.has(placeKey)) return "farAway";
-    return known === "farAway" ? known : "notFound";
+    return far.has(placeKey) ? "farAway" : "notFound";
   };
   const unplaced = new Map<string, Unplaced>();
   for (const name of item.places ?? []) {
@@ -463,6 +488,7 @@ export const storePins = internalMutation({
     keepPins: v.optional(v.boolean()),
     preserveCoordinates: v.optional(v.boolean()),
     lookup: v.optional(lookupValidator),
+    retrying: v.optional(v.array(v.string())),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -481,6 +507,14 @@ export const storePins = internalMutation({
         stored: item.placePins ?? [],
         cluesSearched: args.cluesSearched,
       });
+    if (args.retrying)
+      await forgetReasons(
+        ctx,
+        item._id,
+        args.version,
+        args.retrying,
+        args.cluesSearched,
+      );
     return null;
   },
 });
@@ -698,7 +732,7 @@ export const locateItem = internalAction({
       keepPins: args.keepPins,
       preserveCoordinates: args.preserveCoordinates,
       ...(willRetry
-        ? {}
+        ? { retrying: todo.names }
         : { lookup: { searched: todo.names, farAway, unanswered } }),
     });
     if (!unavailable) return null;

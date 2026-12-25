@@ -228,6 +228,19 @@ function preferredSavedPlace(
   );
 }
 
+function namesSavedPlace(
+  place: z.infer<typeof placeSchema>,
+  lookup: SavedLookup,
+  filter: string,
+): boolean {
+  return (
+    matchesSavedPlace(place, lookup, filter) ||
+    (filter !== "Address" &&
+      isRankedPoi(place) &&
+      hasExtendedVenueName(place.name, lookup.name))
+  );
+}
+
 export function firstPlace(
   body: unknown,
   near?: LatLng,
@@ -268,12 +281,15 @@ export function firstPlace(
 function noteFarMatch(
   body: unknown,
   near: LatLng | undefined,
-  accepts: ((place: z.infer<typeof placeSchema>) => boolean) | undefined,
+  saved: SavedLookup | null,
+  filter: string,
   onFarMatch: (() => void) | undefined,
 ): void {
-  if (!near || !accepts || !onFarMatch) return;
+  if (!near || !saved || !onFarMatch) return;
   const match = (centre?: LatLng) =>
-    firstPlace(body, centre, false, false, accepts);
+    firstPlace(body, centre, false, false, (place) =>
+      namesSavedPlace(place, saved, filter),
+    );
   if (match(near) === null && match() !== null) onFarMatch();
 }
 
@@ -404,7 +420,7 @@ export async function appleMapsFind(
       ? firstSavedPlace(body, near, includeCity, saved, filter)
       : [firstPlace(body, near, path === "search", includeCity), null];
     if (found) return found;
-    noteFarMatch(body, near, matches, onFarMatch);
+    noteFarMatch(body, near, saved, filter, onFarMatch);
     branch ??= longerName;
     if (saved && mixed && !saved.strict) {
       geographic = firstPlace(body, near, false, includeCity, matches);

@@ -9,6 +9,7 @@ import {
   MAX_ITEM_PLACES,
   normalizeCities,
   normalizePlaceLocations,
+  reasonsStillCurrent,
   savedPlaceKey,
   withoutCitySuffix,
 } from "./model/itemFields";
@@ -317,6 +318,7 @@ export const savePlaces = authedMutation({
     };
     await ctx.db.patch(item._id, {
       ...patch,
+      ...reasonsStillCurrent(item, patch),
       searchText: buildSearchText({ ...item, ...patch }),
     });
     await syncSavePlace(ctx, item._id);

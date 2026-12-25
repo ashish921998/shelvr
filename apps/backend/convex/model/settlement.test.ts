@@ -110,6 +110,41 @@ it("replaces only pins whose branch clue changed and retains them without AI per
   ).not.toHaveProperty("placePins");
 });
 
+it("drops a missing-pin reason in the same run only when that place's clue changed", () => {
+  const unplaced = [
+    { name: "Carette", reason: "notFound" as const },
+    { name: "Louvre", reason: "farAway" as const },
+  ];
+  const item = savedItem({
+    status: "ready",
+    enrichment: "partial",
+    places: ["Carette", "Louvre"],
+    cities: ["Paris"],
+    placeLocations: [{ name: "Louvre", location: "Rue de Rivoli" }],
+    pinsLookedUp: { version: "run", unplaced },
+  });
+  const settle = (placeLocations: { name: string; location: string }[]) =>
+    completionPatch(
+      item,
+      {
+        reading: {},
+        classification: {
+          description: "Paris",
+          tags: [],
+          cities: ["Paris"],
+          places: ["Carette", "Louvre"],
+          placeLocations,
+        },
+      },
+      true,
+    );
+  const kept = { name: "Louvre", location: "Rue de Rivoli" };
+  expect(settle([kept])).not.toHaveProperty("pinsLookedUp");
+  expect(
+    settle([kept, { name: "Carette", location: "Trocadéro" }]).pinsLookedUp,
+  ).toEqual({ version: "run", unplaced: [unplaced[1]] });
+});
+
 it("clears a pin whose name differs from the clue only by accents or punctuation", () => {
   const item = savedItem({
     places: ["Cafe Joe's"],
