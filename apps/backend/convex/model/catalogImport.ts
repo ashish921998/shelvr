@@ -33,11 +33,17 @@ import {
   canonicalPlace,
   type ImportId,
   type ImportRecord,
+  type Match,
   matchIds,
   openReviews,
   recordReview,
   type ReviewDraft,
 } from "./providerRefs";
+import {
+  acceptedPoint,
+  editorsVenue,
+  withoutRejectedVenues,
+} from "./settledIds";
 
 const MAX_ALIASES = 10;
 const MAX_NEWER_RUNS = 500;
@@ -67,6 +73,12 @@ export type RecordResult = {
   unknownCity: boolean;
 };
 
+const CREATE_BLOCKS: ReadonlySet<VenueOutcome> = new Set<CreateBlock>([
+  "closed",
+  "low_confidence",
+  "no_locality",
+]);
+
 type Place = Doc<"places">;
 type Review = Doc<"placeMatchReviews">;
 
@@ -81,6 +93,7 @@ type Settled = {
   outcome: "existing" | "matched" | "created";
   placeId: Id<"places">;
   matchedBy: "import" | "checked_search";
+  ids: ImportId[];
 };
 
 type Decision =
@@ -88,6 +101,7 @@ type Decision =
   | {
       outcome: Exclude<VenueOutcome, Settled["outcome"]>;
       drafts: ReviewDraft[];
+      settledAt?: Id<"places">;
     };
 
 export async function newerCoverages(
@@ -158,7 +172,8 @@ export async function importPlace(
     own.some(
       (row) =>
         row.proposedSource === run.provider &&
-        (row.proposedObservedAt ?? 0) > run.observedAt,
+        Math.max(row.proposedObservedAt ?? 0, row.lastSeenAt ?? 0) >
+          run.observedAt,
     )
   )
     return { outcome: "outdated", ...none };
@@ -167,14 +182,24 @@ export async function importPlace(
     let openedReviews = 0;
     for (const draft of decision.drafts)
       if ((await recordReview(ctx, draft)).opened) openedReviews++;
-    if (decision.outcome !== "outdated") await confirmReviews(ctx, run, own);
+    if (decision.settledAt !== undefined)
+      await settleReviews(ctx, run, [incoming.ids[0]], decision.settledAt);
+    if (decision.outcome !== "outdated")
+      await confirmReviews(
+        ctx,
+        run,
+        own,
+        CREATE_BLOCKS.has(decision.outcome)
+          ? "lastSeenAt"
+          : "proposedObservedAt",
+      );
     return { outcome: decision.outcome, ...none, openedReviews };
   }
-  const { outcome, placeId, matchedBy } = decision;
+  const { outcome, placeId, matchedBy, ids } = decision;
   const { refused, attached, openedReviews } = await attachImportIds(
     ctx,
     placeId,
-    incoming.ids,
+    ids,
     run,
     { matchedBy, record: incoming.record },
   );
@@ -193,7 +218,7 @@ export async function importPlace(
   const city = ours
     ? await reviewCity(ctx, placeId, incoming)
     : { unknown: false, opened: false };
-  await settleReviews(ctx, run, incoming.ids, placeId);
+  await settleReviews(ctx, run, ids, placeId);
   await confirmReviews(ctx, run, own);
   return {
     outcome,
@@ -283,17 +308,23 @@ async function decideVenue(
   run: ImportContext,
   incoming: Incoming,
 ): Promise<Decision> {
-  const { place, ids, record, match } = incoming;
+  const { place, record, match } = incoming;
   const ownDraft = (
     reason: MatchReviewReason,
     placeIds: Id<"places">[],
-  ): ReviewDraft => ({ reason, ...ids[0], placeIds, record });
-  const matches = await matchIds(ctx, ids, record);
+  ): ReviewDraft => ({ reason, ...incoming.ids[0], placeIds, record });
+  const matches = await withoutRejectedVenues(
+    ctx,
+    await matchIds(ctx, incoming.ids, record),
+  );
+  const ids = matches.map(({ provider, ref }) => ({ provider, ref }));
   const target = await releaseTarget(ctx, matches, run, record);
+  if (target.kind === "outdated") return { outcome: "outdated", drafts: [] };
+  const settledAt = retiredByEditor(matches);
+  if (settledAt !== undefined)
+    return { outcome: "retiredRef", drafts: [], settledAt };
   const block = createBlock(run.provider, place);
   switch (target.kind) {
-    case "outdated":
-      return { outcome: "outdated", drafts: [] };
     case "lookup":
       return { outcome: "retiredRef", drafts: [] };
     case "conflict":
@@ -313,13 +344,15 @@ async function decideVenue(
       const own = matches[0].kind === "current";
       if (!own && block !== null) return { outcome: block, drafts: [] };
       const agrees = own
-        ? !(await hasMoved(ctx, run, venue, place))
+        ? !(await hasMoved(ctx, run, venue, place)) ||
+          (await acceptedPoint(ctx, matches[0], place))
         : await sameVenue(ctx, venue, match);
       return agrees
         ? {
             outcome: own ? "existing" : "matched",
             placeId: venue._id,
             matchedBy: "import",
+            ids,
           }
         : {
             outcome: "ambiguous_match",
@@ -339,6 +372,7 @@ async function decideVenue(
         outcome: "matched",
         placeId: found.place._id,
         matchedBy: "checked_search",
+        ids,
       };
     case "review":
       return {
@@ -351,8 +385,20 @@ async function decideVenue(
         outcome: "created",
         placeId: await insertVenue(ctx, run, incoming),
         matchedBy: "import",
+        ids,
       };
   }
+}
+
+function retiredByEditor(matches: readonly Match[]): Id<"places"> | undefined {
+  const [own, ...others] = matches;
+  const venue = editorsVenue(own);
+  const contested = others.some(
+    (match) =>
+      match.kind === "conflict" ||
+      (match.kind !== "free" && match.place._id !== venue),
+  );
+  return own.kind === "retired" && !contested ? venue : undefined;
 }
 
 async function hasMoved(
@@ -554,15 +600,16 @@ async function confirmReviews(
   ctx: MutationCtx,
   { provider, observedAt }: Release,
   open: readonly Review[],
+  seen: "proposedObservedAt" | "lastSeenAt" = "proposedObservedAt",
 ): Promise<void> {
   for (const { _id } of open) {
     const row = await ctx.db.get(_id);
     if (
       row?.status === "open" &&
       row.proposedSource === provider &&
-      (row.proposedObservedAt ?? 0) < observedAt
+      (row[seen] ?? 0) < observedAt
     )
-      await ctx.db.patch(_id, { proposedObservedAt: observedAt });
+      await ctx.db.patch(_id, { [seen]: observedAt });
   }
 }
 

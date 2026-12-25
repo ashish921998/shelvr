@@ -214,7 +214,7 @@ async function isCurrent(
 
 export type IdMatch =
   | { kind: "free" }
-  | { kind: "current" | "retired"; place: Place }
+  | { kind: "current" | "retired"; place: Place; byEditor: boolean }
   | { kind: "conflict"; review: ReviewDraft };
 
 export async function matchId(
@@ -228,7 +228,11 @@ export async function matchId(
   if (own.kind !== "owned")
     return { kind: "conflict", review: reviewOf(provider, ref, own, record) };
   const current = await isCurrent(ctx, own.place, provider, ref);
-  return { kind: current ? "current" : "retired", place: own.place };
+  return {
+    kind: current ? "current" : "retired",
+    place: own.place,
+    byEditor: own.row?.matchedBy === "editor",
+  };
 }
 
 export function matchedPlaces(match: IdMatch): Id<"places">[] {
@@ -583,6 +587,18 @@ export async function setProviderRef(
   request: RefRequest,
 ): Promise<RefOutcome> {
   return await applyRefPlan(ctx, await planProviderRef(ctx, request));
+}
+
+export async function setEditorsRef(
+  ctx: MutationCtx,
+  request: Omit<RefRequest, "matchedBy">,
+  replaced: readonly string[] = [],
+): Promise<void> {
+  const matched = { matchedBy: "editor" as const, matchedAt: Date.now() };
+  await requireProviderRef(ctx, { ...request, matchedBy: "editor" });
+  for (const ref of [request.ref, ...replaced])
+    for (const row of await refRows(ctx, request.provider, ref))
+      await ctx.db.patch(row._id, matched);
 }
 
 export async function requireProviderRef(

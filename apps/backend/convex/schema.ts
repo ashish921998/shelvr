@@ -18,10 +18,18 @@ import {
   postMediaValidator,
 } from "./model/itemFields";
 import {
+  matchedByValidator,
   matchReviewReasonValidator,
   provenanceSourceValidator,
   providerValidator,
+  refStateValidator,
 } from "./model/placeRefFields";
+import {
+  mergeStateValidator,
+  movedIdValidator,
+  providerIdValidator,
+  reviewChoiceValidator,
+} from "./model/placeMergeFields";
 import {
   cancelSurveyOutcomeValidator,
   cancelSurveyReasonValidator,
@@ -226,12 +234,8 @@ export default defineSchema({
     placeId: v.id("places"),
     provider: providerValidator,
     ref: v.string(),
-    state: v.union(v.literal("active"), v.literal("retired")),
-    matchedBy: v.union(
-      v.literal("import"),
-      v.literal("checked_search"),
-      v.literal("editor"),
-    ),
+    state: refStateValidator,
+    matchedBy: matchedByValidator,
     matchedAt: v.number(),
     checkedAt: v.optional(v.number()),
     newestRelease: v.optional(v.number()),
@@ -368,6 +372,50 @@ export default defineSchema({
     placeId: v.id("places"),
     updatedAt: v.number(),
   }).index("by_operation_id_and_place_id", ["operationId", "placeId"]),
+
+  placeReviewDecisions: defineTable({
+    reviewId: v.id("placeMatchReviews"),
+    closedReviewIds: v.array(v.id("placeMatchReviews")),
+    provider: providerValidator,
+    ref: v.string(),
+    choice: reviewChoiceValidator,
+    placeId: v.id("places"),
+    refState: refStateValidator,
+    replacedRefs: v.array(v.string()),
+    consideredIds: v.array(v.id("places")),
+    lat: v.number(),
+    lng: v.number(),
+    observedAt: v.number(),
+    reason: v.string(),
+    confirmation: v.string(),
+    decidedAt: v.number(),
+  })
+    .index("by_provider_and_ref", ["provider", "ref"])
+    .index("by_review_id", ["reviewId"])
+    .index("by_place_id", ["placeId"])
+    .index("by_confirmation", ["confirmation"]),
+
+  placeMerges: defineTable({
+    survivorId: v.id("places"),
+    loserId: v.id("places"),
+    keep: v.array(providerIdValidator),
+    reason: v.string(),
+    confirmation: v.string(),
+    state: mergeStateValidator,
+    moved: v.array(movedIdValidator),
+    replaced: v.array(providerIdValidator),
+    redirects: v.array(v.id("places")),
+    linkSource: v.number(),
+    cursor: v.optional(v.string()),
+    results: v.record(v.string(), v.number()),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_state", ["state"])
+    .index("by_survivor_id", ["survivorId"])
+    .index("by_loser_id", ["loserId"])
+    .index("by_confirmation", ["confirmation"]),
 
   placeRemovals: defineTable({
     userId: v.string(),
