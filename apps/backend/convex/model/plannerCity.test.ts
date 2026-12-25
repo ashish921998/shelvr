@@ -64,6 +64,15 @@ describe("resolvePlannerCity", () => {
       expect(await resolve(t, name)).toBeNull();
   });
 
+  it("does not take a cut-off name for the longer spelling it starts", async () => {
+    const t = newConvexTest();
+    const lisbon = await seed(t, LISBON);
+    await alias(t, lisbon, "a".repeat(81));
+    await alias(t, lisbon, "b".repeat(80));
+    expect(await resolve(t, "a".repeat(79))).toBeNull();
+    expect(await resolve(t, "b".repeat(80))).toBe(lisbon);
+  });
+
   it("refuses namesakes in two countries and in two regions of one", async () => {
     const t = newConvexTest();
     await seed(t, city("Synthville", "FR", 45, "Q900002"));

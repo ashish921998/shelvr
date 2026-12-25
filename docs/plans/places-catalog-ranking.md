@@ -50,7 +50,7 @@ nothing is stale, because the function reads no clock.
 | Hours or time zone | Kept and ranked below a venue known to be open. `visitWindow` says `unknown`, never `open`                                                         |
 | Price              | Kept under a price limit, below a known match. Never worked out from the cost per person                                                           |
 | Visit length       | The usual length for its kind, with `known: false`                                                                                                 |
-| Operating status   | Kept. Nobody said it closed                                                                                                                        |
+| Operating status   | Kept, unless another row for the same venue, with the same name, says it closed                                                                    |
 | Kind               | Read from the type, then Apple's category. Still unknown: kept for a trip, no stop on a date                                                       |
 | Sort of activity   | Kept for a trip that asks for culture, sights or outdoors, below a known match. A match on another word asked for, such as a vibe, counts as known |
 
@@ -100,7 +100,8 @@ The 1.5 km walk stays with the caller: `MAX_WALK_KM` in `model/datePlan.ts`. `pa
 that are both `suggested`, so with zero saves it rejects every catalog evening. 9B has to decide how a catalog pair is allowed.
 
 **A trip.** `startAtMs` only decides what is stale. The ranker hides nothing for its hours, because a venue closed on
-Monday morning may suit Tuesday night. For each slot, call `visitWindow` with the slot's start and end. A window can
+Monday morning may suit Tuesday night. For each slot, call `visitWindow` with the slot's start as `fromMs`
+and its end as `untilMs`. `untilMs` is the latest start, not the latest end, so also check `endAtMs` when the visit must finish inside the slot. A window can
 be up to 16 days long.
 
 **Showing it.** Say a stop is open only when `visitWindow` returned `open`. `unknown` needs its own words, or none. The
@@ -115,19 +116,26 @@ pnpm --filter backend exec vitest run convex/model/catalogRanking.test.ts convex
 ```
 
 Every venue in the tests is invented. `convex-test` runs the city lookup and one path from a typed name to a ranked
-evening. To check the new modules load on a real, isolated backend, use a separate checkout with no `.env.local`:
+evening. To check the new modules load on a real, isolated backend, use a separate checkout with no `.env.local`. A deploy key
+left in the shell would win over the anonymous mode, so clear it first:
 
 ```sh
+unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY
 pnpm install --frozen-lockfile
 cd apps/backend && export CONVEX_AGENT_MODE=anonymous
 pnpm exec convex init
+grep -E '^CONVEX_DEPLOYMENT=(anonymous|local):' .env.local
+```
+
+Stop unless the last line prints an `anonymous:` or `local:` deployment. Then:
+
+```sh
 pnpm exec convex env set GOOGLE_GENERATIVE_AI_API_KEY unused-on-this-backend
 pnpm exec convex dev --once
 git diff --exit-code convex/_generated
-grep CONVEX_DEPLOYMENT .env.local
 ```
 
-The last line must name an `anonymous:` or `local:` deployment. The diff must be empty: it proves the committed
+The diff must be empty: it proves the committed
 `api.d.ts` is what the generator writes. No function is registered here, so there is nothing to `convex run`.
 
 ## Not decided yet

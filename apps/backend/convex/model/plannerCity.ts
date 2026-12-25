@@ -16,7 +16,10 @@ export async function resolvePlannerCity(
     .withIndex("by_folded_and_country_code", (q) => q.eq("folded", folded))
     .take(MAX_CITY_NAME_ROWS + 1);
   if (rows.length > MAX_CITY_NAME_ROWS) return null;
-  const named = [...new Set(rows.map(({ cityId }) => cityId))];
+  const unclipped = rows.filter(
+    (row) => tidyCity(row.name).length <= MAX_CITY_CHARS,
+  );
+  const named = [...new Set(unclipped.map(({ cityId }) => cityId))];
   const survivors = await Promise.all(
     named.map(async (id) => (await survivingCity(ctx, id))?._id ?? null),
   );

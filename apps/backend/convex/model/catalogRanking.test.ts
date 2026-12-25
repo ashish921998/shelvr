@@ -103,6 +103,41 @@ describe("which venues can be suggested", () => {
     ).toEqual(["other"]);
   });
 
+  it("leaves out a twin of the row an excluded one was merged into", () => {
+    const point = { name: "New Synthetic", lat: 20, lng: 20 };
+    const candidates = [
+      venue("excluded", { place: { mergedInto: placeId("target") } }),
+      venue("target", { place: point }),
+      venue("twin", { place: point }),
+    ];
+    expect(
+      ids(rank(candidates, { excludedPlaceIds: [placeId("excluded")] })),
+    ).toEqual([]);
+  });
+
+  it("lets a closure on one row speak for its unchecked twin only", () => {
+    const at = (id: string, place: Partial<Doc<"places">>) =>
+      venue(id, { place: { name: "Museu Cafe", lat: 20, lng: 20, ...place } });
+    const closed = at("closed", { operatingStatus: "temporarily_closed" });
+    expect(ids(rank([closed, at("unchecked", {})]))).toEqual([]);
+    expect(
+      ids(rank([closed, at("reopened", { operatingStatus: "open" })])),
+    ).toEqual(["reopened"]);
+    expect(ids(rank([closed, at("host", { name: "Museu" })]))).toEqual([
+      "host",
+    ]);
+  });
+
+  it("does not let twins crowd another venue out of the pool", () => {
+    const twins = Array.from({ length: 250 }, (_, i) =>
+      venue(`twin-${i}`, {
+        place: { name: "Twin", lat: 20, lng: 20 },
+        isPick: true,
+      }),
+    );
+    expect(ids(rank([...twins, venue("other")]))).toEqual(["twin-0", "other"]);
+  });
+
   it("keeps the better of two rows for one venue, and both real branches", () => {
     const point = { name: "Casa Synthetic", lat: 20, lng: 20 };
     const plain = venue("a-plain", { place: point });

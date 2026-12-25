@@ -113,6 +113,27 @@ describe("visitWindow", () => {
     expect(visit(only, "2026-12-26T10:00Z").hours).toBe("unknown");
   });
 
+  it("says unknown when an unlisted day next door could decide the visit", () => {
+    const listed = (
+      date: string,
+      ranges: { opens: number; closes: number }[],
+    ) => withHours({ weekly: [], exceptions: [{ date, ranges }] });
+    const lateEve = listed("2026-12-24", [{ opens: 1320, closes: 1440 }]);
+    expect(visit(lateEve, "2026-12-24T23:30Z").hours).toBe("unknown");
+    expect(visit(lateEve, "2026-12-24T18:00Z").hours).toBe("closed");
+    const holiday = listed("2026-12-25", []);
+    expect(visit(holiday, "2026-12-25T00:30Z").hours).toBe("unknown");
+    expect(visit(holiday, "2026-12-25T20:00Z").hours).toBe("closed");
+  });
+
+  it("opens at the first of two readings on a night the clock repeats", () => {
+    const early = withHours(daily(90, 240), {
+      place: { timezone: "America/New_York" },
+    });
+    expect(visit(early, "2027-11-07T05:30Z", 30).hours).toBe("open");
+    expect(visit(early, "2027-11-07T05:29Z", 30).hours).toBe("closed");
+  });
+
   it("measures a visit in real time on the nights the clock changes", () => {
     const night = withHours(daily(1320, 1620));
     expect(visit(night, "2027-03-28T00:30Z", 90).hours).toBe("open");

@@ -22,6 +22,7 @@ const USUAL_MINUTES: Record<VenueKind, number> = {
   stay: 60,
 };
 const UNKNOWN_KIND_MINUTES = 60;
+const POSSIBLE_RANGES = [{ opens: 0, closes: 30 * 60 }];
 
 type Venue = {
   place: Doc<"places">;
@@ -91,10 +92,14 @@ function rangesOn({ weekly, exceptions = [] }: Hours, day: number) {
   return weekly.find((entry) => entry.day === weekday)?.ranges ?? [];
 }
 
-function openSpells(hours: Hours, firstDay: number, lastDay: number) {
+function openSpells(
+  hours: Hours,
+  [firstDay, lastDay]: readonly [number, number],
+  whenUnknown: Hours["weekly"][number]["ranges"],
+) {
   const spells: OpenSpell[] = [];
   for (let day = firstDay; day <= lastDay; day++)
-    for (const range of rangesOn(hours, day) ?? []) {
+    for (const range of rangesOn(hours, day) ?? whenUnknown) {
       const opens = day * DAY_MS + range.opens * MINUTE_MS;
       const closes = day * DAY_MS + range.closes * MINUTE_MS;
       const last = spells.at(-1);
@@ -137,21 +142,19 @@ export function visitWindow(venue: Venue, request: VisitRequest): VisitWindow {
   const hours = usableHours(venue, fromMs);
   if (!answerable || !clock || !hours) return { hours: "unknown" };
   const dayOf = (ms: number) => Math.floor(localTimestamp(clock, ms) / DAY_MS);
-  const [firstDay, lastDay] = [dayOf(fromMs), dayOf(untilMs)];
-  for (const { opens, closes } of openSpells(
-    hours,
-    firstDay - 1,
-    lastDay + 2,
-  )) {
-    const startAtMs = Math.max(fromMs, ...instantsAt(clock, opens));
-    const endAtMs = startAtMs + minutes * MINUTE_MS;
-    if (
-      startAtMs <= untilMs &&
-      endAtMs <= Math.min(...instantsAt(clock, closes))
-    )
-      return { hours: "open", startAtMs, endAtMs };
-  }
-  for (let day = firstDay; day <= lastDay; day++)
-    if (rangesOn(hours, day) === null) return { hours: "unknown" };
-  return { hours: "closed" };
+  const days = [dayOf(fromMs) - 1, dayOf(untilMs) + 2] as const;
+  const firstFit = (whenUnknown: typeof POSSIBLE_RANGES) => {
+    for (const { opens, closes } of openSpells(hours, days, whenUnknown)) {
+      const opensAt = Math.min(...instantsAt(clock, opens));
+      const closesAt = Math.min(...instantsAt(clock, closes));
+      const startAtMs = Math.max(fromMs, opensAt);
+      const endAtMs = startAtMs + minutes * MINUTE_MS;
+      if (startAtMs <= untilMs && endAtMs <= closesAt)
+        return { startAtMs, endAtMs };
+    }
+    return null;
+  };
+  const known = firstFit([]);
+  if (known) return { hours: "open", ...known };
+  return { hours: firstFit(POSSIBLE_RANGES) ? "unknown" : "closed" };
 }

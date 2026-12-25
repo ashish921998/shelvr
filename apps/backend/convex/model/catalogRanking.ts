@@ -122,7 +122,7 @@ function usable({ place }: EditorialCandidate, request: CatalogRankRequest) {
     place.status !== "hidden" &&
     place.hiddenBy === undefined &&
     place.mergedInto === undefined &&
-    (place.operatingStatus ?? "open") === "open" &&
+    !isClosed(place) &&
     placeKey(place.name) !== "" &&
     validPoint(place.lat, place.lng) &&
     venueKind(place) !== "stay" &&
@@ -297,25 +297,35 @@ function bestFirst({ ranked: a }: Scored, { ranked: b }: Scored): number {
 const sameCatalogVenue = (a: Doc<"places">, b: Doc<"places">) =>
   a._id === b._id || sameVenue(a, b);
 
-function topOfEachGroup(scored: readonly Scored[]): Scored[] {
-  const seen = new Map<string, number>();
-  return scored.filter(({ group }) => {
-    const count = (seen.get(group) ?? 0) + 1;
-    seen.set(group, count);
-    return count <= MAX_GROUP_POOL;
-  });
-}
-
 function distinct(scored: readonly Scored[]): Scored[] {
   const kept: Scored[] = [];
-  for (const entry of scored)
-    if (
-      !kept.some(({ ranked }) =>
-        sameCatalogVenue(ranked.place, entry.ranked.place),
-      )
-    )
-      kept.push(entry);
+  const sizes = new Map<string, number>();
+  for (const entry of scored) {
+    const size = sizes.get(entry.group) ?? 0;
+    const known = ({ ranked }: Scored) =>
+      sameCatalogVenue(ranked.place, entry.ranked.place);
+    if (size >= MAX_GROUP_POOL || kept.some(known)) continue;
+    kept.push(entry);
+    sizes.set(entry.group, size + 1);
+  }
   return kept;
+}
+
+const isClosed = ({ operatingStatus }: Doc<"places">) =>
+  operatingStatus === "closed" || operatingStatus === "temporarily_closed";
+
+function closedElsewhere(
+  place: Doc<"places">,
+  closed: readonly Doc<"places">[],
+): boolean {
+  return (
+    place.operatingStatus === undefined &&
+    closed.some(
+      (other) =>
+        placeKey(other.name) === placeKey(place.name) &&
+        sameCatalogVenue(other, place),
+    )
+  );
 }
 
 function takeVaried(
@@ -365,18 +375,22 @@ export function rankCatalogCandidates(
   const limit = Math.min(Math.floor(request.limit), MAX_RANKED_VENUES);
   if (!(limit > 0)) return [];
   const excluded = new Set(request.excludedPlaceIds);
-  const barred = candidates.flatMap(({ place }) =>
-    excluded.has(place._id) ? [place] : [],
+  const places = candidates.map(({ place }) => place);
+  for (const { _id, mergedInto } of places)
+    if (mergedInto && excluded.has(_id)) excluded.add(mergedInto);
+  const barred = places.filter(({ _id }) => excluded.has(_id));
+  const closed = places.filter(
+    (place) => isClosed(place) && place.mergedInto === undefined,
   );
-  for (const { mergedInto } of barred) if (mergedInto) excluded.add(mergedInto);
   const asked = askedInterests(request);
   const scored = candidates
     .flatMap((candidate) => {
       const { place } = candidate;
       if (excluded.has(place._id) || !usable(candidate, request)) return [];
       if (barred.some((other) => sameCatalogVenue(other, place))) return [];
+      if (closedElsewhere(place, closed)) return [];
       return score(candidate, request, asked) ?? [];
     })
     .sort(bestFirst);
-  return inTurn(distinct(topOfEachGroup(scored)), limit);
+  return inTurn(distinct(scored), limit);
 }
