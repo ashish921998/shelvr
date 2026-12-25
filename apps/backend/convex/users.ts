@@ -215,6 +215,8 @@ async function deleteUserOwnedDataBatch(
 ): Promise<boolean> {
   if (!(await deleteCaptureTokensBatch(ctx, userId))) return false;
 
+  if (await deletedSavePlaceLinks(ctx, userId)) return false;
+
   const memberships = await ctx.db
     .query("spaceItems")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -381,6 +383,20 @@ async function deleteSavePlacesBatch(
     await ctx.db.delete(row._id);
   }
   return rows.length < DELETE_BATCH && bytes < DELETE_ITEM_READ_BYTES;
+}
+
+async function deletedSavePlaceLinks(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const { rows } = await takeWithinBytes(
+    ctx.db
+      .query("savePlaceLinks")
+      .withIndex("by_user_and_saved_at", (q) => q.eq("userId", userId)),
+    { maxRows: DELETE_BATCH, maxBytes: DELETE_ITEM_READ_BYTES },
+  );
+  for (const row of rows) await ctx.db.delete(row._id);
+  return rows.length > 0;
 }
 
 async function deleteAiConsent(
