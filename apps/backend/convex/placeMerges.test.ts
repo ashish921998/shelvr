@@ -835,6 +835,28 @@ describe("importing after a merge", () => {
     );
   });
 
+  it("asks about a new name at the point of a far merged venue that carries its id", async () => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const far = { ...CASTLE, lat: 38.72 + 1_000 * METRES };
+    const pair = await importedPair(
+      t,
+      { ...CASTELO, foursquareRef: "4".repeat(24) },
+      { ...far, foursquareRef: second },
+    );
+    await merge(t, {
+      ...pair,
+      keep: [...KEEP_A, { provider: "foursquare", ref: "4".repeat(24) }],
+    });
+    const renamed = { ...far, ref: "b3", name: "The Castle" };
+    await importAll(t, [{ ...renamed, foursquareRef: second }]);
+    expect(await venues(t)).toHaveLength(2);
+    expect(await openReviewOf(t, "b3")).toMatchObject({
+      reason: "provider_conflict",
+      placeIds: [pair.survivorId],
+    });
+  });
+
   it("matches a third record by the loser's name and point", async () => {
     const { t, pair, survivorId } = await castles();
     await merge(t, pair);

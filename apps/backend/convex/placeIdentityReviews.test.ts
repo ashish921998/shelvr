@@ -257,6 +257,41 @@ describe("choosing an existing venue", () => {
     await unchangedByRepeat(t, [cafe("a"), record]);
   });
 
+  it.each(["existing", "new"] as const)(
+    "asks once about a renamed record beside it that carries a kept id: %s",
+    async (choice) => {
+      const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
+      const t = newConvexTest();
+      await seedLisbon(t);
+      await importAll(t, [cafe("a", { foursquareRef: f1 })]);
+      await importAll(t, [cafe(f2)], { provider: "foursquare" });
+      const venue = await venueNamed(t, "Cafe");
+      const existing = {
+        choice: "existing" as const,
+        placeId: venue._id,
+        id: "keep" as const,
+      };
+      await settle(t, {
+        ...existing,
+        reviewId: (await openReviewOf(t, f2))._id,
+      });
+      const renamed = named("c", "Coffee House", { foursquareRef: f2 });
+      await importNewer(t, [renamed]);
+      expect(await venues(t)).toHaveLength(1);
+      const asked = await openReviewOf(t, "c", "provider_conflict");
+      expect(asked.placeIds).toEqual([venue._id]);
+      await settle(t, {
+        reviewId: asked._id,
+        ...(choice === "new" ? { choice } : existing),
+      });
+      await importNewer(t, [renamed]);
+      expect(await venues(t)).toHaveLength(choice === "new" ? 2 : 1);
+      expect(await openReasons(t)).toEqual([]);
+      await unchangedByRepeat(t, [renamed]);
+      await expectAuditsClean(t);
+    },
+  );
+
   it("is not asked about a kept id again when another record carries it", async () => {
     const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
     const t = newConvexTest();
@@ -627,6 +662,23 @@ describe("what cannot be settled", () => {
     expect(await blocked(t, { reviewId: review._id, choice: "new" })).toEqual([
       "id_already_held",
     ]);
+  });
+
+  it("replacing an id that a third venue also claims", async () => {
+    const { t, venue, review } = await held(twin());
+    await t.run(async (ctx) => {
+      for (const ref of await ctx.db.query("placeProviderRefs").collect())
+        if (ref.ref === "a") await ctx.db.delete(ref._id);
+    });
+    await insertPlace(t, "Third", { status: "catalog", overtureId: "a" });
+    expect(
+      await blocked(t, {
+        reviewId: review._id,
+        choice: "existing",
+        placeId: venue._id,
+        id: "replace",
+      }),
+    ).toEqual(["shared_id"]);
   });
 
   it("a wrong target", async () => {

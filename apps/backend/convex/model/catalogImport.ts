@@ -43,6 +43,7 @@ import {
 import {
   acceptedPoint,
   editorsVenue,
+  settledNearby,
   withoutRejectedVenues,
 } from "./settledIds";
 
@@ -312,10 +313,8 @@ async function decideVenue(
     reason: MatchReviewReason,
     placeIds: Id<"places">[],
   ): ReviewDraft => ({ reason, ...incoming.ids[0], placeIds, record });
-  const matches = await withoutRejectedVenues(
-    ctx,
-    await matchIds(ctx, incoming.ids, record),
-  );
+  const known = await matchIds(ctx, incoming.ids, record);
+  const matches = await withoutRejectedVenues(ctx, known);
   const ids = matches.map(({ provider, ref }) => ({ provider, ref }));
   const target = await releaseTarget(ctx, matches, run, record);
   if (target.kind === "outdated") return { outcome: "outdated", drafts: [] };
@@ -323,6 +322,22 @@ async function decideVenue(
   if (settledAt !== undefined)
     return { outcome: "retiredRef", drafts: [], settledAt };
   const block = createBlock(run.provider, place);
+  const settled = await settledNearby(ctx, known, place);
+  if (
+    settled.length > 0 &&
+    (target.kind === "insert" || target.kind === "write")
+  )
+    return block !== null
+      ? { outcome: block, drafts: [] }
+      : {
+          outcome: "conflict",
+          drafts: [
+            ownDraft("provider_conflict", [
+              ...settled,
+              ...(target.kind === "write" ? [target.place._id] : []),
+            ]),
+          ],
+        };
   switch (target.kind) {
     case "lookup":
       return { outcome: "retiredRef", drafts: [] };

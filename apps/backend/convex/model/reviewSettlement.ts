@@ -426,6 +426,7 @@ export async function planSettlement(
   const context = await reviewContext(ctx, review);
   const place = placeId === undefined ? null : await ctx.db.get(placeId);
   const target = place === null ? null : await venueState(ctx, place);
+  const { record } = context;
   const blocks = new Set(context.blocks);
   let mode: RefMode = "attach";
   let replaced: string[] = [];
@@ -437,6 +438,12 @@ export async function planSettlement(
     const chosen = idChoice(context, target, id);
     if (chosen.undecided) blocks.add("choose_id");
     ({ mode, replaced } = chosen);
+    if (record !== null)
+      for (const ref of replaced) {
+        const held = await ownership(ctx, record.provider, ref);
+        if (held.kind !== "owned" || held.place._id !== target.place._id)
+          blocks.add("shared_id");
+      }
   }
   const { siblings, candidates, near, own } = context;
   return {

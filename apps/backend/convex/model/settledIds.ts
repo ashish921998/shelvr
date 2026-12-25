@@ -11,6 +11,8 @@ type Decision = Doc<"placeReviewDecisions">;
 const holder = (match: Match) =>
   match.kind === "current" || match.kind === "retired" ? match : undefined;
 
+const isSettled = (match: Match) => match.kind === "retired" && match.byEditor;
+
 export function editorsVenue(own: Match | undefined): Id<"places"> | undefined {
   const held = own && holder(own);
   return held?.byEditor ? held.place._id : undefined;
@@ -59,9 +61,34 @@ export async function withoutRejectedVenues(
   return matches.filter((match) => {
     const held = holder(match);
     if (!held || !elsewhere(match)) return true;
-    const settled = held.kind === "retired" && held.byEditor;
-    return !settled && !rejected.has(held.place._id);
+    return !isSettled(match) && !rejected.has(held.place._id);
   });
+}
+
+const mergedInto = (ctx: QueryCtx, placeId: Id<"places">) =>
+  ctx.db
+    .query("places")
+    .withIndex("by_merged_into", (q) => q.eq("mergedInto", placeId))
+    .take(MAX_REDIRECTS);
+
+export async function settledNearby(
+  ctx: QueryCtx,
+  [own, ...others]: readonly Match[],
+  place: { lat: number; lng: number },
+): Promise<Id<"places">[]> {
+  const near = new Set<Id<"places">>();
+  if (own.kind !== "free") return [];
+  for (const match of others.filter(isSettled)) {
+    const venue = holder(match)?.place;
+    if (
+      venue !== undefined &&
+      [venue, ...(await mergedInto(ctx, venue._id))].some(
+        (row) => !isElsewhere(row, place),
+      )
+    )
+      near.add(venue._id);
+  }
+  return [...near];
 }
 
 export async function acceptedPoint(
@@ -71,10 +98,7 @@ export async function acceptedPoint(
 ): Promise<boolean> {
   const chosen = editorsVenue(own);
   if (chosen === undefined) return false;
-  const merged = await ctx.db
-    .query("places")
-    .withIndex("by_merged_into", (q) => q.eq("mergedInto", chosen))
-    .take(MAX_REDIRECTS);
+  const merged = await mergedInto(ctx, chosen);
   return [...merged, ...(await decisionsFor(ctx, own, chosen))].some(
     (accepted) => !isElsewhere(accepted, place),
   );
