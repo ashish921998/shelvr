@@ -1,2 +1,13 @@
 # Format staged files with Prettier via lint-staged.
-pnpm exec lint-staged
+main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+for root in "$PWD" "$main"; do
+  tools="$root/node_modules/.bin" lint_staged="$root/node_modules/lint-staged/bin/lint-staged.js"
+  if command -v node >/dev/null && [ -f "$lint_staged" ] && [ -x "$tools/prettier" ]; then
+    export PATH="$tools:$PATH" PRETTIER="$tools/prettier"
+    # lint-staged drops its backup from the stash by position, and every worktree
+    # shares one stash, so two at once can drop a stash somebody saved.
+    node --disable-warning=ExperimentalWarning tools/with-format-lock.mjs "$(git rev-parse --git-common-dir)" "$lint_staged"
+    exit
+  fi
+done
+echo "pre-commit: formatting was not checked, because Node, lint-staged or Prettier is missing here and in the main checkout. Run pnpm install to check it." >&2
