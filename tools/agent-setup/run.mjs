@@ -496,8 +496,15 @@ const versions = Object.fromEntries(
     ),
   ]),
 );
-for (const c of picked)
-  c.version = version(join(here, "cases", `${c.name}.mjs`), join(here, "lib"));
+for (const c of picked) {
+  const file = join(here, "cases", `${c.name}.mjs`);
+  const imported = [
+    ...readFileSync(file, "utf8").matchAll(
+      /^import [^;]*?from "\.\/([^"]+)";/gm,
+    ),
+  ].map((found) => join(here, "cases", found[1]));
+  c.version = version(file, ...imported, join(here, "lib"));
+}
 if (!opt.live) envs.forEach(trust);
 // A setup without a plan login still answers when it finds another one, and then the runs cost API credit.
 for (const e of opt.live ? ["live"] : envs) {

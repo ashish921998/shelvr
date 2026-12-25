@@ -51,6 +51,8 @@ first. `android-sdk`, `zsh-search` and `zsh-rev-path` need the settings, and `ni
 3. Copy `setups/next/user-changes/hooks/*` into `~/.claude/hooks`, and merge `user-changes/settings.json` into
    `~/.claude/settings.json`. Never copy `user/settings.json`: its paths point into this folder, and once the folder is gone the
    delete guard would stop working without a word.
+4. Replace the text of `~/.claude/scheduled-tasks/shelvr-nightly-verify/SKILL.md` with `setups/next/tasks/nightly-verify.md`, but
+   keep the block between the `---` lines at its top.
 
 ## Checking for regressions
 
