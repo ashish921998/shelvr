@@ -834,7 +834,7 @@ function referenceSection(venue) {
       "p",
       { class: "quiet" },
       venue.appleId === undefined
-        ? "Saves that carry this ID can then link to the venue."
+        ? "Saves that carry this ID can then link to the venue. It is permanent: the venue can no longer be taken down, hidden or merged away with our tools."
         : `This venue has ${venue.appleId}. It cannot be changed here.`,
     ),
     venue.appleId === undefined

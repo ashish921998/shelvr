@@ -397,6 +397,35 @@ describe("the writers", () => {
     expect(links[0]).toMatchObject({ corrected: true, placeId: right });
   });
 
+  it("lets go of a venue once small moves have carried the pin away", async () => {
+    const t = newConvexTest();
+    const person = await signedInUser(t, { pro: true });
+    await venue(t, "Orchid", "I1");
+    const itemId = await savePlacesOf(t, person.userId, [pin("Orchid", "I1")]);
+    await runLinkJobs(t);
+    const seen: string[] = [];
+    for (const step of [1, 2, 3, 4]) {
+      const { version } = (await person.t.query(
+        api.placeCorrections.getPlaces,
+        { itemId },
+      ))!;
+      const moved = pin("Orchid", "I1", { lat: SPOT.lat + step * 0.0012 });
+      await person.t.mutation(api.placeCorrections.savePlaces, {
+        itemId,
+        version,
+        places: [moved],
+      });
+      await runLinkJobs(t);
+      const fresh = await savePlacesOf(t, person.userId, [moved]);
+      await runLinkJobs(t);
+      const [line] = brief(await linksOfSave(t, itemId));
+      expect(brief(await linksOfSave(t, fresh))).toEqual([line]);
+      seen.push(line);
+    }
+    expect(seen[0]).toBe("orchid matched");
+    expect(seen.at(-1)).toBe("orchid ambiguous point_conflict");
+  });
+
   it("leaves the save and its lightweight copy as they are", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);

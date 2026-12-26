@@ -129,10 +129,10 @@ it("agrees with the saves after any order of changes, late jobs and lost jobs", 
           expect(link.placeId !== undefined).toBe(
             link.resolution === "matched",
           );
-          const venue = await t.run((ctx) =>
-            link.placeId === undefined ? null : ctx.db.get(link.placeId),
-          );
-          if (venue !== null) expect(venue.appleId).toBe(link.appleId);
+          const { placeId } = link;
+          if (placeId === undefined) continue;
+          const venue = await t.run((ctx) => ctx.db.get(placeId));
+          expect(venue?.appleId).toBe(link.appleId);
         }
         for (const { id } of saves) {
           const own = links.filter(({ itemId }) => itemId === id);

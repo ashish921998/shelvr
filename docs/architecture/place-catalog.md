@@ -1267,11 +1267,11 @@ place are a merge and a split, and both move it rather than retire it. Provider 
 deleted except where a provider's terms require it (Google, under "If a provider changes"). So:
 
 1. **A matched link keeps its `placeId`** for as long as the occurrence's own identity is unchanged:
-   the same `matchedRef`, the same name key, the same point within `SAME_PLACE_KM`, the same city and
-   no new correction. The reconciler compares the stored link with the occurrence it derives; when
+   the same `matchedRef`, the same name key, exactly the same point, the same city and
+   no new correction. A distance would let several small moves carry a pin away from its venue. The reconciler compares the stored link with the occurrence it derives; when
    they agree it rewrites nothing, whatever happened to providers in between.
 2. **It changes for three reasons only.** The save changed (the person corrected the place, the pin
-   moved, the name changed), and the occurrence is resolved again from scratch. Its `placeId` now
+   moved, the name changed, the save was read again), and the occurrence is resolved again from scratch. Its `placeId` now
    has `mergedInto`, and the merge job re-points it to the target. Its `matchedRef` now belongs to
    another place, because an editor split the place, and the split's sweep re-resolves it.
 3. **A ref that stops resolving is not one of them.** When a ref is retired (Shelvr leaves Apple, or

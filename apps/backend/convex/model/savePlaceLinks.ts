@@ -16,7 +16,6 @@ import {
   saveCities,
   saveOccurrences,
 } from "./saveVenues";
-import { distanceKm, SAME_PLACE_KM } from "./trip";
 
 type Link = Doc<"savePlaceLinks">;
 export type LinkFields = Omit<WithoutSystemFields<Link>, "resolvedAt">;
@@ -100,12 +99,9 @@ function outcomeOf(resolution: Resolution, ref: string): Outcome {
 }
 
 function isUnchanged(link: Link, occurrence: Occurrence): boolean {
-  const near =
-    link.point !== undefined &&
-    occurrence.point !== undefined &&
-    distanceKm(link.point, occurrence.point) <= SAME_PLACE_KM;
   return (
-    near &&
+    link.point !== undefined &&
+    sameValue(link.point, occurrence.point) &&
     link.mappingVersion === MAPPING_VERSION &&
     link.matchedRef?.ref === occurrence.appleId &&
     baseKey(link.key) === baseKey(occurrence.key) &&
