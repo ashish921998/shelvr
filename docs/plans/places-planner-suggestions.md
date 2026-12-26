@@ -126,7 +126,8 @@ needs cleaning up.
 ## Known limits
 
 - iOS: someone with saves in exactly one city sees the city search from Go out only while `DATE_CATALOG_ENABLED` is on. Their city is
-  listed under it. With the control off they go straight to that city, as before.
+  listed under it. With the control off they go straight to that city once the server has answered. Until then,
+  for example offline, the city is listed and can be tapped.
 - iOS: with saves in two or more cities, Go out from the map still opens the saved city in view. To reach the search, zoom
   the map out first.
 - Android has no start time for a date. It plans for the usual start of the chosen day, and with no day it does not check hours by date.
