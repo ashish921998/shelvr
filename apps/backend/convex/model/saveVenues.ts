@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { isApplePlaceId } from "./applePlaceId";
 import { normalizeCities } from "./itemFields";
 import type { Cuisine } from "./placeKinds";
 import { type Removal, visibleItemPlaces } from "./placeRemovals";
@@ -420,7 +421,7 @@ export function saveOccurrences(
       ...(pin ? { pinName: pin.name } : {}),
       ...(city ? { city } : {}),
       ...(pin ? { point: { lat: pin.lat, lng: pin.lng } } : {}),
-      ...(pin?.appleId ? { appleId: pin.appleId } : {}),
+      ...(isApplePlaceId(pin?.appleId) ? { appleId: pin.appleId } : {}),
       ...(pin?.category ? { category: pin.category } : {}),
       ...(cuisine ? { cuisine } : {}),
       corrected: save.placesEdited === true,
@@ -480,8 +481,10 @@ function exclusion(
   return undefined;
 }
 
+export const baseKey = (key: string) => key.replace(/#\d+$/, "");
+
 function sameVenueReference(a: Occurrence, b: Occurrence): boolean {
-  if (a.key.replace(/#\d+$/, "") !== b.key.replace(/#\d+$/, "")) return false;
+  if (baseKey(a.key) !== baseKey(b.key)) return false;
   if (a.city && b.city && placeKey(a.city) !== placeKey(b.city)) return false;
   return !(a.point && b.point && distanceKm(a.point, b.point) > SAME_PLACE_KM);
 }

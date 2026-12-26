@@ -30,6 +30,11 @@ const PROBLEMS = {
   unknown_word: "A planning word is not on Shelvr's list.",
   duplicate:
     "Shelvr already holds this venue, or a hidden one with this name nearby.",
+  invalid_apple_id: "This is not an Apple Place ID.",
+  apple_id_taken:
+    "Another venue holds this Apple Place ID, or this venue already has a different one.",
+  unverified_facts:
+    "Save the name and the map point from a page you checked first.",
   too_many_namesakes: "Too many venues nearby share this name to compare them.",
   not_added_by_hand: "Only a venue you added by hand can be taken down here.",
   still_selected: "Remove the approval and the Pick first.",

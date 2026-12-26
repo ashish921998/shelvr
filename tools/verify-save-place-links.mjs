@@ -1,0 +1,281 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { promisify } from "node:util";
+import { isMainModule } from "./main-module.mjs";
+import { BACKEND } from "./place-import-run.mjs";
+import { city, convexRows, requireLocal } from "./verify-place-import.mjs";
+
+const TABLES = ["users", "items", "places", "savePlaceLinks"];
+const SPOT = { lat: 38.714, lng: -9.145 };
+const PRIVATE = "Synthetic private wording";
+const WAITS = 60;
+const YEAR = 365 * 24 * 60 * 60_000;
+
+const spot = (name, appleId, north = 0) => ({
+  name,
+  city: "Lisbon",
+  lat: SPOT.lat + north,
+  lng: SPOT.lng,
+  ...(appleId === undefined ? {} : { appleId }),
+});
+
+export async function verifySavePlaceLinks({
+  call,
+  rows,
+  addRows,
+  turn,
+  settle,
+  log,
+}) {
+  for (const table of TABLES)
+    assert.deepEqual(
+      await rows(table),
+      [],
+      `${table} is not empty. Use a new local deployment`,
+    );
+  await turn("false");
+  log("1. The local deployment is empty and links are off");
+
+  await addRows("users", [{ isAnonymous: true }, { isAnonymous: true }]);
+  const [ana, ben] = (await rows("users")).map(({ _id }) => _id);
+  const now = Date.now();
+  await addRows(
+    "subscriptions",
+    [ana, ben].map((userId) => ({
+      userId,
+      status: "pro",
+      expiresAt: now + YEAR,
+      updatedAt: now,
+    })),
+  );
+  let saved = 0;
+  const save = async (person, places) => {
+    const itemId = await call(
+      "items:savePickedPlace",
+      {
+        operationId: `place:00000000-0000-4000-8000-${String(++saved).padStart(12, "0")}`,
+        name: "First name",
+        ...SPOT,
+        city: "Lisbon",
+        address: "Rua Inventada 7",
+      },
+      person,
+    );
+    await correct(person, itemId, places);
+    return itemId;
+  };
+  const correct = async (person, itemId, places) => {
+    const { version } = await call(
+      "placeCorrections:getPlaces",
+      { itemId },
+      person,
+    );
+    await call(
+      "placeCorrections:savePlaces",
+      { itemId, version, places },
+      person,
+    );
+  };
+  const linksOf = async (itemId) =>
+    (await rows("savePlaceLinks"))
+      .filter((link) => link.itemId === itemId)
+      .sort((a, b) => a.order - b.order);
+  const states = async (itemId) =>
+    (await linksOf(itemId)).map(({ key, resolution }) => [key, resolution]);
+  const audit = (args = {}) => call("savePlaceLinks:audit", args);
+
+  await save(ana, [spot("Old bar", "I0")]);
+  assert.deepEqual(await rows("savePlaceLinks"), []);
+  assert.deepEqual(await rows("savePlaceLinkJobs"), []);
+  assert.equal(await audit(), null);
+  log("2. While off, a save queues and links nothing");
+
+  await turn("true");
+  const mine = await save(ana, [
+    spot(PRIVATE, "I1"),
+    spot("Synthetic Chain", "I2", 0.02),
+    spot("Synthetic Chain", "I3", 0.04),
+    spot("No identifier"),
+  ]);
+  const theirs = await save(ben, [spot("Synthetic Tea Room", "I1")]);
+  await settle();
+  assert.deepEqual(await states(mine), [
+    ["syntheticprivatewording", "candidate"],
+    ["syntheticchain", "candidate"],
+    ["noidentifier", "missing_id"],
+    ["syntheticchain#2", "candidate"],
+  ]);
+  assert.deepEqual(await rows("places"), []);
+  log("3. New saves keep each stop and branch private, and add no venue");
+
+  const { cityId } = await call("cityIdentity:seedCity", {
+    ...city("Lisbon", 0, "Q990000001"),
+    ...SPOT,
+  });
+  const draft = {
+    name: "Synthetic Tea Room",
+    ...SPOT,
+    cityId,
+    address: "Rua Inventada 7",
+    neighborhood: null,
+    postalCode: null,
+    kind: "coffee",
+    type: null,
+    cuisine: null,
+    sourceUrl: "https://verification.example/venue",
+    appleId: "I1",
+  };
+  const drafts = [draft, { ...draft, name: "Another Synthetic Name" }];
+  const submissions = [];
+  for (const each of drafts) {
+    const { confirmation } = await call("placeEditor:previewVenue", {
+      draft: each,
+    });
+    submissions.push({ draft: each, confirmation });
+  }
+  const outcomes = await Promise.all(
+    submissions.map((each) => call("placeEditor:createVenue", each)),
+  );
+  assert.deepEqual(outcomes.map(({ kind }) => kind).sort(), [
+    "refused",
+    "saved",
+  ]);
+  const [venue] = await rows("places");
+  assert.equal((await rows("places")).length, 1);
+  log("4. Two editors at once add the verified venue once");
+
+  assert.equal((await audit()).saves.catalogChangedSaves, 2);
+  for (const itemId of [mine, theirs])
+    assert.equal((await linksOf(itemId))[0].placeId, venue._id);
+  assert.equal((await linksOf(mine))[0].name, PRIVATE);
+  log("5. The sweep links both people's saves without a new save");
+
+  const before = await rows("savePlaceLinks");
+  for (const itemId of [mine, mine, theirs])
+    await call("savePlaceLinks:reconcile", { itemId });
+  const clean = await audit();
+  assert.deepEqual(clean.readiness.blocking, []);
+  assert.equal(clean.repairs.repairedSaves, 0);
+  assert.equal(clean.saves.unlinkedSaves, 1);
+  assert.deepEqual(await rows("savePlaceLinks"), before);
+  log("6. A second pass writes nothing, and the audit has no difference");
+
+  await addRows("places", [
+    {
+      ...spot("Hidden Synthetic Bar", "I4"),
+      searchName: "hidden synthetic bar",
+      status: "hidden",
+      addedAt: 0,
+    },
+    {
+      ...spot("Far Synthetic Bar", "I5", 0.1),
+      searchName: "far synthetic bar",
+      status: "catalog",
+      addedAt: 0,
+    },
+  ]);
+  const mixed = await save(ben, [
+    spot("Hidden Synthetic Bar", "I4"),
+    spot("Far Synthetic Bar", "I5"),
+  ]);
+  await settle();
+  const [hidden, far] = await linksOf(mixed);
+  assert.equal(hidden.resolution, "matched");
+  assert.equal(far.reason, "point_conflict");
+  const search = async (text) =>
+    JSON.stringify(await call("places:searchCatalog", { text }, ben));
+  assert.equal(await search("Hidden Synthetic"), "[]");
+  assert.equal(await search(PRIVATE), "[]");
+  log(
+    "7. A hidden venue stays hidden, and conflicting evidence stays unlinked",
+  );
+
+  const raced = await save(ana, [spot("Raced", "I6")]);
+  await Promise.allSettled([
+    correct(ana, raced, [spot("Raced again", "I7")]),
+    call("savePlaceLinks:reconcile", { itemId: raced }),
+    call("items:deleteItem", { id: raced }, ana),
+    call("savePlaceLinks:reconcile", { itemId: raced }),
+  ]);
+  await settle();
+  await call("savePlaceLinks:reconcile", { itemId: raced });
+  assert.deepEqual(await linksOf(raced), []);
+  log("8. A correction, a deletion and late jobs together leave no link");
+
+  await turn("false");
+  await call("users:deleteCurrentUserAccount", {}, ana);
+  for (let i = 0; i < 10; i++)
+    await call("users:processAccountDeletion", { userId: ana });
+  await call("savePlaceLinks:reconcile", { itemId: mine });
+  assert.deepEqual(
+    (await rows("users")).map(({ _id }) => _id),
+    [ben],
+  );
+  assert.ok(
+    (await rows("savePlaceLinks")).every(({ userId }) => userId === ben),
+  );
+  assert.deepEqual(await linksOf(theirs), [
+    before.find(({ itemId }) => itemId === theirs),
+  ]);
+  const last = await audit({ readOnly: true });
+  assert.deepEqual(last.readiness.blocking, []);
+  log("9. Deleting an account removes only its links, even while off");
+}
+
+const run = promisify(execFile);
+
+async function convex(...args) {
+  const { stdout } = await run("pnpm", ["exec", "convex", ...args], {
+    cwd: BACKEND,
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  return stdout;
+}
+
+const local = {
+  rows: convexRows,
+  log: (line) => process.stdout.write(`${line}\n`),
+  turn: (value) => convex("env", "set", "SAVE_PLACE_LINKS_ENABLED", value),
+  async call(name, args, person) {
+    const identity = JSON.stringify({ subject: `${person}|verification` });
+    const output = await convex(
+      "run",
+      name,
+      JSON.stringify(args),
+      ...(person === undefined ? [] : ["--identity", identity]),
+    );
+    return output.trim() === "" ? null : JSON.parse(output);
+  },
+  async addRows(table, added) {
+    const folder = mkdtempSync(join(tmpdir(), "shelvr-links-"));
+    try {
+      const file = join(folder, "rows.jsonl");
+      writeFileSync(file, added.map((row) => JSON.stringify(row)).join("\n"));
+      await convex("import", "--table", table, "--append", "-y", file);
+    } finally {
+      rmSync(folder, { recursive: true });
+    }
+  },
+  async settle() {
+    for (let i = 0; i < WAITS; i++) {
+      if (convexRows("savePlaceLinkJobs").length === 0) return;
+      await sleep(1000);
+    }
+    throw new Error("A link job never finished");
+  },
+};
+
+if (isMainModule(import.meta.url)) {
+  try {
+    requireLocal();
+    await verifySavePlaceLinks(local);
+    process.stdout.write("The save place links workflow passed\n");
+  } catch (error) {
+    process.stderr.write(`FAILED: ${error.message}\n`);
+    process.exitCode = 1;
+  }
+}

@@ -12,6 +12,7 @@ import {
   checkDraft,
   type Outcome,
   outcomeValidator,
+  saveAppleId,
   saveSelection,
   saveVenueFacts,
   summaryOf,
@@ -204,6 +205,13 @@ export const saveFacts = internalMutation({
   returns: outcomeValidator,
   handler: async (ctx, args) =>
     logged("facts", await saveVenueFacts(ctx, args)),
+});
+
+export const saveReference = internalMutation({
+  args: { ...editArgs, appleId: v.string() },
+  returns: outcomeValidator,
+  handler: async (ctx, args) =>
+    logged("reference", await saveAppleId(ctx, args)),
 });
 
 export const savePlanning = internalMutation({
