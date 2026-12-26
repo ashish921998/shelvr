@@ -1,3 +1,4 @@
+import ConvexMobile
 import Foundation
 
 public enum DateAsk: String, CaseIterable, Sendable {
@@ -37,6 +38,26 @@ public enum DateClock {
     guard day == PlanDay.today(timeZone: timeZone, now: now) else { return usual }
     let soonest = (minutes(of: now, in: timeZone) + 59) / 30 * 30
     return min(max(usual, soonest), latestStart)
+  }
+}
+
+public struct DateWhen: Equatable, Sendable {
+  public let date: String
+  public let classic: Int
+  public let lowkey: Int
+
+  public init?(day: PlanDay, chosen: Int?, timeEdited: Bool, now: Date, timeZone: TimeZone = .current) {
+    if timeEdited, chosen == nil { return nil }
+    func start(_ kind: String) -> Int {
+      (timeEdited ? chosen : nil) ?? DateClock.suggestedStart(kind: kind, on: day, now: now, timeZone: timeZone)
+    }
+    date = day.key
+    classic = start("classic")
+    lowkey = start("lowkey")
+  }
+
+  var arguments: [String: ConvexEncodable?] {
+    ["date": date, "classic": Double(classic), "lowkey": Double(lowkey)]
   }
 }
 
@@ -106,13 +127,29 @@ extension CityDate {
     guard pair.count == 2, let first = pair.firstIndex(where: { $0.slot == "first" }),
       let second = pair.firstIndex(where: { $0.slot == "second" }) else { return nil }
     let others = options.filter { option in !pair.contains { $0.slot == option.slot && $0.isSameVenue(as: option) } }
-    return CityDate(status: "ready", city: city, kind: kind, stops: pair + others, evenings: [Evening(first: first, second: second)])
+    return CityDate(status: "ready", city: city, kind: kind, stops: pair + others, evenings: [Evening(first: first, second: second)],
+      dependsOnTime: dependsOnTime)
   }
 
   public static func firstSlot(at position: Int, reversed: Bool) -> Bool { (position == 0) != reversed }
 
+  public func evening(keeping shown: [EveningStop]) -> Evening? {
+    func index(_ slot: String) -> Int? {
+      guard let stop = shown.first(where: { $0.slot == slot }) else { return nil }
+      return stops.firstIndex { $0.slot == slot && $0.isSameVenue(as: stop) }
+    }
+    let first = index("first"), second = index("second")
+    if let first, let second, stops[first].pairs(with: stops[second]) { return Evening(first: first, second: second) }
+    return evenings.first { $0.first == first } ?? evenings.first { $0.second == second }
+  }
+
   public func canReverse(_ evening: Evening) -> Bool {
-    kind == "lowkey" || (stops.indices.contains(evening.second) && stops[evening.second].afterDinner == "drinks")
+    guard !keepsOrder(evening) else { return false }
+    return kind == "lowkey" || (stops.indices.contains(evening.second) && stops[evening.second].afterDinner == "drinks")
+  }
+
+  public func keepsOrder(_ evening: Evening) -> Bool {
+    stops(evening, reversed: false)?.contains { $0.keepsOrder == true } == true
   }
 
   public func look(_ evening: Evening) -> DateLook {

@@ -44,6 +44,8 @@ export type VisitWindow =
   | { hours: "closed" }
   | { hours: "unknown" };
 
+const clocks = new Map<string, Clock>();
+
 const ownDetails = ({ place, details }: Venue) =>
   details?.placeId === place._id ? details : null;
 
@@ -73,10 +75,16 @@ export function venueClock(
   { place }: Pick<Venue, "place">,
   timezone?: string,
 ): Clock | null {
-  const zone = [place.timezone, timezone].find(
-    (name) => name !== undefined && isValidTimezone(name),
-  );
-  return zone === undefined ? null : wallClockFormatter(zone);
+  for (const zone of [place.timezone, timezone]) {
+    if (zone === undefined) continue;
+    const known = clocks.get(zone);
+    if (known) return known;
+    if (!isValidTimezone(zone)) continue;
+    const clock = wallClockFormatter(zone);
+    clocks.set(zone, clock);
+    return clock;
+  }
+  return null;
 }
 
 export const isInstant = (ms: number) =>

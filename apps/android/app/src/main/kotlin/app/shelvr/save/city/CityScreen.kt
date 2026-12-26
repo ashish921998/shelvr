@@ -28,6 +28,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -38,6 +39,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +56,7 @@ import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityCover
 import app.shelvr.kit.city.CityPlace
 import app.shelvr.kit.city.CitySave
+import app.shelvr.kit.city.CuratedCity
 import app.shelvr.kit.library.LibraryCity
 import app.shelvr.kit.map.MapVisit
 import app.shelvr.save.R
@@ -71,6 +74,7 @@ import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
 import com.google.maps.android.compose.rememberCameraPositionState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -324,6 +328,25 @@ fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?
         backend.collect<List<CityRow>>(CityCalls.cities(), attempt)
     }
     val planning = pick != CityRoute.Pick.CITY
+    var query by rememberSaveable { mutableStateOf("") }
+    val name = query.trim()
+    var asked by remember { mutableStateOf(name) }
+    LaunchedEffect(name) {
+        if (name.isNotEmpty()) delay(300)
+        asked = name
+    }
+    val curated = if (listId == null && pick == CityRoute.Pick.GO_OUT) backend.collect<CuratedCity>(CityCalls.curatedCity(asked), asked).value else null
+    val searchable = rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(curated) { if (curated is Loaded.Ready) searchable.value = curated.value.open }
+    val open = { city: String ->
+        navigator.open(
+            when (pick) {
+                CityRoute.Pick.TRIP -> CityRoute.NewTrip(city, listId)
+                CityRoute.Pick.GO_OUT -> CityRoute.DatePlan(city, listId, date).takeIf { listId != null || date != null } ?: CityRoute.GoOut(city)
+                CityRoute.Pick.CITY -> CityRoute.City(city)
+            },
+        )
+    }
     val title = when (pick) {
         CityRoute.Pick.TRIP -> R.string.plan_trip
         CityRoute.Pick.GO_OUT -> R.string.plan_go_out
@@ -338,10 +361,36 @@ fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?
                 contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding()),
             ) {
                 val rows = if (planning && listId == null) loaded.value.filter { it.placeCount != 0.0 } else loaded.value
-                if (rows.isEmpty()) {
+                val shown = if (searchable.value) rows.filter { it.city.contains(name, ignoreCase = true) } else rows
+                val added = if (name.isEmpty()) null else (curated as? Loaded.Ready)?.value?.adds(shown.map { it.city })
+                if (searchable.value) {
+                    item {
+                        OutlinedTextField(
+                            query,
+                            { query = it },
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("cities_search"),
+                            label = { Text(stringResource(R.string.tripSetup_searchCity)) },
+                            singleLine = true,
+                        )
+                    }
+                }
+                added?.let { city ->
+                    item {
+                        ListItem(
+                            leadingContent = { Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary) },
+                            modifier = Modifier.clickable { open(city) }.testTag("cities_curated"),
+                        ) { Text(city) }
+                    }
+                }
+                if (searchable.value && shown.isEmpty() && added == null) {
+                    val searched = name.isNotEmpty() && asked == name && curated is Loaded.Ready
+                    if (searched || name.isEmpty()) {
+                        item { EmptyState(Icons.Filled.LocationOn, stringResource(if (searched) R.string.hybrid_noCity else R.string.plan_empty_title), null) }
+                    }
+                } else if (rows.isEmpty() && !searchable.value) {
                     item { EmptyState(Icons.Filled.LocationOn, stringResource(R.string.plan_empty_title), if (planning) stringResource(R.string.plan_needs_places) else null) }
                 }
-                items(rows, key = { it.city }) { row ->
+                items(shown, key = { it.city }) { row ->
                     ListItem(
                         supportingContent = {
                             if (listId == null) {
@@ -351,15 +400,7 @@ fun CitiesScreen(navigator: CityNavigator, pick: CityRoute.Pick, listId: String?
                             }
                         },
                         leadingContent = { Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable {
-                            navigator.open(
-                                when (pick) {
-                                    CityRoute.Pick.TRIP -> CityRoute.NewTrip(row.city, listId)
-                                    CityRoute.Pick.GO_OUT -> CityRoute.DatePlan(row.city, listId, date).takeIf { listId != null || date != null } ?: CityRoute.GoOut(row.city)
-                                    CityRoute.Pick.CITY -> CityRoute.City(row.city)
-                                },
-                            )
-                        },
+                        modifier = Modifier.clickable { open(row.city) },
                     ) { Text(row.city) }
                 }
             }

@@ -1,6 +1,7 @@
 package app.shelvr.kit.city
 
 import app.shelvr.kit.map.PlaceIdentity
+import java.time.LocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -21,6 +22,23 @@ data class EveningStop(
         if (slot == other.slot || (source == "suggested" && other.source == "suggested") || distance > 1.5) return false
         if (appleId != null && other.appleId != null) return appleId != other.appleId
         return !PlaceIdentity.nearNamesake(name, lat, lng, other.name, other.lat, other.lng)
+    }
+}
+
+@Serializable
+data class CuratedCity(val open: Boolean, val city: String? = null) {
+    fun adds(cities: List<String>): String? = city?.takeIf { open && cities.none { known -> known.trim().equals(it, ignoreCase = true) } }
+}
+
+data class DateWhen(val date: String, val classic: Int, val lowkey: Int) {
+    companion object {
+        private const val LATEST_START = 23 * 60
+
+        fun on(day: PlanDay, now: LocalDateTime = LocalDateTime.now()): DateWhen {
+            val soonest = if (day.date == now.toLocalDate()) (now.hour * 60 + now.minute + 59) / 30 * 30 else 0
+            fun start(usual: Int) = maxOf(usual, soonest).coerceAtMost(LATEST_START)
+            return DateWhen(day.key, classic = start(19 * 60), lowkey = start(10 * 60))
+        }
     }
 }
 

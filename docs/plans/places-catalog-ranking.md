@@ -1,7 +1,7 @@
 # Catalog ranking for dates and trips (Phase 9A)
 
 Phase 9A picks and orders reviewed catalog venues for the date and trip planners. It is a set of server-side
-functions that nothing calls yet, so merging it changes nothing for anyone. The
+functions. [Phase 9B](places-planner-suggestions.md) calls them, behind controls that are off by default. The
 [places design](../architecture/place-catalog.md#recommendations) wins if they disagree.
 
 It adds no table, no index, no public function and no network call. It writes and logs nothing.
@@ -79,7 +79,8 @@ The caller bounds what it passes in: 300, the cap in the places design.
    person's own removals and visits: those match by name and pin, which the ranker never sees.
 6. Rank, then put the person's saves first and use the catalog to fill what is missing.
 
-**A date.** `startAtMs` is when the first stop begins. A first stop must be open for the whole visit from then. A second
+**A date.** `startAtMs` is when the first stop begins. A first stop must be open for the whole visit from then. Pass `minutes` when the
+plan gives the stop a fixed length; otherwise the venue's own usual length is used. A second
 stop is kept when a visit can start 30 minutes to 3 hours later. That is a filter, not a schedule, so check
 the pair again:
 

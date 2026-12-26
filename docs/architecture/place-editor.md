@@ -4,7 +4,7 @@ The venue editor is how Shelvr's staff curate the [global catalog](place-catalog
 one, correct and lock its facts, approve it for date and trip plans, and mark it as a Shelvr Pick (Phase 4A). It is a
 page that runs only on the operator's own computer. Nothing on the public website or in the apps leads to it.
 
-**Nothing uses the approvals yet.** The planner work reads them later, through `readEditorialCandidates`.
+The [date and trip planners](../plans/places-planner-suggestions.md) read the approvals through `readEditorialCandidates`, once their controls are on.
 
 ## Open it
 

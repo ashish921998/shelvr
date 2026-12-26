@@ -73,6 +73,16 @@ public struct TripInclude: Hashable, Sendable {
   }
 }
 
+public struct CuratedCity: Decodable, Equatable, Sendable {
+  public let open: Bool
+  public let city: String?
+
+  public func adds(to cities: [String]) -> String? {
+    guard open, let city, !cities.contains(where: { PassportSection.cityKey($0) == PassportSection.cityKey(city) }) else { return nil }
+    return city
+  }
+}
+
 public enum DateKinds: Equatable, Sendable {
   case loading, only([String]), all
 
@@ -100,6 +110,10 @@ extension Backend {
   }
 
   public func dateKinds(city: String) -> some AsyncSequence<[String], any Error> {
-    query("datePlanData:listDateKinds", with: ["city": city], as: [String].self)
+    query("datePlanData:listDateKinds", with: ["city": city, "curated": true], as: [String].self)
+  }
+
+  public func curatedCity(named name: String) -> some AsyncSequence<CuratedCity, any Error> {
+    query("datePlanData:curatedCity", with: ["name": name], as: CuratedCity.self)
   }
 }
