@@ -189,6 +189,20 @@ test("an unconfirmed, locked or disputed venue is reported and never read", asyn
   assert.deepEqual(ids(staff.settleConflict), ["disputed"]);
 });
 
+test("a long staff list is cut, approved venues first, and still counted", async () => {
+  const problem = "no_website";
+  const { run } = await planned([
+    ...Array.from({ length: 60 }, (_, i) =>
+      venue(`v${i}`, "missing", { problem }),
+    ),
+    venue("approved", "missing", { problem, approved: true }),
+  ]);
+  const { staff } = review(run, NOW);
+  assert.equal(staff.totals.confirmWebsite, 61);
+  assert.equal(staff.confirmWebsite.length, 50);
+  assert.equal(staff.confirmWebsite[0].placeId, "approved");
+});
+
 test("a preview reads at most its limit, with a pause between sites", async () => {
   const { run, options, calls, waits } = await planned(
     ["a", "b", "c"].map((id) => venue(id)),

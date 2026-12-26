@@ -36,6 +36,7 @@ const PAGE = 20;
 const MAX_READS = 20;
 const MAX_ATTEMPTS = 3;
 const MAX_WAITS = 5;
+const MAX_LISTED = 50;
 
 const STOPS = new Set(["disabled", "throttled"]);
 const PASSING = new Set([
@@ -316,7 +317,7 @@ function staffList(run) {
           why: explain(wanted),
         })),
     );
-  return {
+  const lists = {
     confirmWebsite: because(({ problem }) => WEBSITE.has(problem)),
     settleConflict: inState("conflict"),
     recheckLocked: inState("locked"),
@@ -334,6 +335,14 @@ function staffList(run) {
     otherProblems: because(
       ({ problem }) => problem !== undefined && !WEBSITE.has(problem),
     ),
+  };
+  const each = (change) =>
+    Object.fromEntries(
+      Object.entries(lists).map(([name, list]) => [name, change(list)]),
+    );
+  return {
+    totals: each(({ length }) => length),
+    ...each((list) => list.slice(0, MAX_LISTED)),
   };
 }
 

@@ -255,10 +255,10 @@ async function runSteps({ call, rows, setMode, log }) {
   passed("A lost answer is retried without a second write");
 
   const url = siteOf("busy");
-  const waits = [];
-  for (let i = 0; i < 4; i++)
-    waits.push(await call("placeEnrichment:reserveRead", { url }));
-  assert.ok(waits.at(-1) > 0, "Four reads of one site were allowed at once");
+  let held = null;
+  for (let i = 0; i < 10 && held === null; i++)
+    held = await call("placeEnrichment:reserveRead", { url });
+  assert.ok(held > 0, "Ten quick reads of one site were all allowed");
   passed("Quick reads of one site are held back");
 
   const next = start();

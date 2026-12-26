@@ -7,6 +7,8 @@ const EXPLANATIONS = {
   throttled: "Too many reads in a short time. Wait a minute and run it again",
   call_failed: "The call failed before it gave an answer. It can run again",
   not_found: "The venue no longer exists",
+  no_city:
+    "The city does not exist or was merged. Find its id with the cities command",
   merged: "The venue was merged into another one",
   hidden: "The venue is hidden",
   not_operating: "The venue is closed or temporarily closed",
@@ -26,6 +28,14 @@ const EXPLANATIONS = {
     "The site could not be reached. It is tried again, three times at most",
   redirect_limit:
     "The address redirects. Confirm the final address in the venue editor",
+  invalid_url: "The address cannot be read. Correct it in the venue editor",
+  invalid_host: "The address cannot be read. Correct it in the venue editor",
+  invalid_port:
+    "The address names a port. Confirm an address without one in the venue editor",
+  credentials_not_allowed:
+    "The address holds a user name or password. Correct it in the venue editor",
+  unsupported_scheme:
+    "The address is not a web address. Correct it in the venue editor",
   blocked_destination: "The address does not lead to a public site",
   unsupported_content_type: "The address is not a web page",
   response_too_large: "The page is too large to read",

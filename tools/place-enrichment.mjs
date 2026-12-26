@@ -7,7 +7,7 @@ const USAGE = `Usage:
   node tools/place-enrichment.mjs apply <venue id> --confirm=<confirmation>
 
 Reads one venue's approved official website and shows the facts it states, or writes them.
-A preview writes nothing. Both commands fetch the page, and both are off by default:
+A preview writes nothing to the catalog. Both commands fetch the page, and both are off by default:
 PLACE_ENRICHMENT_MODE must be "preview" or "write" on the deployment.
 
 Commands use the deployment that apps/backend is configured for. Production needs --prod

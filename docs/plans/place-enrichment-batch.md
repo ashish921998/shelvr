@@ -71,6 +71,8 @@ The plan reads the approved list first and then the whole city, so its `city` co
 | `checkCategory`  | Look at a venue whose page names another kind of place, such as a museum stored as food       |
 | `otherProblems`  | See `why`. Often the page has no structured data, or describes several branches               |
 
+Each list prints 50 venues at most, approved ones first. `totals` counts all of them, and the run file holds them.
+
 A category is only ever listed. No step writes a kind, a name, a status, an approval or a Pick.
 
 After confirming a website, read that venue with `preview <run file> <venue id>`. The same command reads any venue of the run again.
