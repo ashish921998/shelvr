@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -545,5 +545,27 @@ test("a narrowing made after the move still fails", () => {
   });
   const result = checkMoved("move-then-narrow");
   assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /items:deleteItem/);
+});
+
+test("with no refs, checks the files on disk, and with a base only, the commits", () => {
+  const disk = createRepo("verify-convex-api-disk-");
+  after(() => disk.remove());
+  const run = (...refs) =>
+    spawnSync(process.execPath, [checkScript, ...refs], {
+      cwd: disk.dir,
+      encoding: "utf8",
+    });
+  disk.commit("root", {
+    [path("items")]: items,
+    [path("model/items")]: shared,
+  });
+  disk.git("update-ref", "refs/remotes/origin/main", "main");
+  assert.equal(run().status, 0);
+
+  writeFileSync(join(disk.dir, path("items")), withoutDelete);
+  const result = run();
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(run("origin/main").status, 0);
   assert.match(result.stdout, /items:deleteItem/);
 });

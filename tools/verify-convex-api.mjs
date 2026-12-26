@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Usage: node tools/verify-convex-api.mjs <base-ref> [head-ref]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
@@ -8,6 +7,7 @@ import ts from "typescript";
 
 import { trailerValues } from "./git-trailer.mjs";
 import { isMainModule } from "./main-module.mjs";
+import { workingTree } from "./working-tree.mjs";
 
 const CONVEX_DIR = "apps/backend/convex";
 const CONVEX_DIRS = [CONVEX_DIR, "apps/native/convex"];
@@ -374,28 +374,22 @@ function forkPoint(baseRef, headRef) {
 }
 
 function main(argv) {
-  const [baseRef, headRef = "HEAD"] = argv.filter(
-    (argument) => !argument.startsWith("--"),
-  );
-  if (!baseRef) {
-    process.stderr.write(
-      "usage: verify-convex-api.mjs <base-ref> [head-ref]\n",
-    );
-    return 2;
-  }
-
-  const fork = forkPoint(baseRef, headRef);
+  const refs = argv.filter((argument) => !argument.startsWith("--"));
+  const [baseRef, headRef] =
+    refs.length > 0 ? [...refs, "HEAD"] : ["origin/main"];
+  const history = headRef ?? "HEAD";
+  const fork = forkPoint(baseRef, history);
   const diff = diffSignatures(
     signatures(treeAt(fork)),
-    signatures(treeAt(headRef)),
+    signatures(treeAt(headRef ?? workingTree())),
   );
   const acknowledged = isAcknowledged(
-    trailerValues(".", `${fork}..${headRef}`, TRAILER_KEY),
+    trailerValues(".", `${fork}..${history}`, TRAILER_KEY),
   );
   process.stdout.write(
     `${formatReport({
       baseRef: `${baseRef} (fork ${fork.slice(0, 9)})`,
-      headRef,
+      headRef: headRef ?? "working tree",
       diff,
       acknowledged,
     })}\n`,
