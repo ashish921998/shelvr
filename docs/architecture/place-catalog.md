@@ -2618,8 +2618,8 @@ review.
   changes in one millisecond or a write whose clock is behind. `checking` stores a row in
   `placeVisibilityChecks` for every eligible venue, with its `updatedAt` if it has one, and `running` changes a venue only while that row exists and the two are equal. So no clock time is compared,
   and a write that overlaps the start is seen.
-- **An operation checked before #1325 was deployed** has no rows for venues without an `updatedAt`. It skips them as `changed_since_preview` and they stay visible. Preview again to
-  take them.
+- **An operation checked before #1325 was deployed** has no rows for venues without an `updatedAt`. It skips them as `changed_since_preview`, so they stay
+  visible after a hide and hidden after a restore. Preview again to take them.
 - **Paging cannot skip.** An import's venues are read by `by_import_run_id` and a restore's by the recorded changes. Neither
   key changes when a status does.
 - **One operation at a time** on a deployment, across all targets. A second `preview` or `start` is refused until the first
@@ -2646,7 +2646,7 @@ recorded change. `placeVisibility:audit` blocks on a second open operation, a br
 changes. It reports `lostHides`, a hide undone outside an operation, to look at.
 
 **Cost.** Counted from the code and tested under Convex's transaction limits in `convex-test`, not measured on a real backend. A page is 25 venues, and
-at most 100. For each venue it makes four index reads, and two writes when it hides. One that changed since its import costs one more write and read. An operation reads its target twice after the preview, so central Lisbon's 3,116
+at most 100. For each venue it makes five reads, and two writes when it hides. An eligible one also costs one write while checking and one read while hiding. An operation reads its target twice after the preview, so central Lisbon's 3,116
 venues are 125 pages of checking and 125 of hiding. One call drives 50 pages, and the tool calls until the operation ends. The audits have the same ceiling as the
 import audit, one action of 10 minutes.
 

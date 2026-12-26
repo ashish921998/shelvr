@@ -1134,7 +1134,7 @@ async function start() {
     $("session").textContent = `${target}: ${edit ? "editing" : "read-only"}`;
     state.options = await call("options", {});
     const city = sessionStorage.getItem(CITY_KEY);
-    if (city !== null) await findCity(city);
+    if (city !== null && latestCity === 0) await findCity(city);
   } catch (error) {
     say($("session"), error.message, "bad");
   }
