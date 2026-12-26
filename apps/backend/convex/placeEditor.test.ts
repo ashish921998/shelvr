@@ -930,6 +930,19 @@ describe("the planner's reader", () => {
       expect(await rankedOn(t, cityId, now + 731 * DAY)).toEqual([]);
     });
 
+    it("stays fresh when a ranked Pick is ranked again", async () => {
+      const { t, cityId, now } = await curate(true);
+      const request = {
+        mode: "date" as const,
+        cityId,
+        startAtMs: now + DAY,
+        limit: 10,
+      };
+      const ranked = rankCatalogCandidates(await read(t, cityId), request);
+      expect(ranked).toHaveLength(1);
+      expect(rankCatalogCandidates(ranked, request)).toEqual(ranked);
+    });
+
     it("stays stale when only its words are edited", async () => {
       const { t, cityId, placeId, now } = await curate(false);
       const edit = await plan(t, placeId, { words: WORDS });

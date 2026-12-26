@@ -262,6 +262,7 @@ function score(
   if (visit?.hours === "closed") return null;
   const { place, details, vibes, occasions, groups, dayparts, isPick } =
     candidate;
+  const { selectionPickedAt } = candidate;
   return {
     group: role.group,
     ranked: {
@@ -272,6 +273,7 @@ function score(
       groups,
       dayparts,
       isPick,
+      ...(selectionPickedAt === undefined ? {} : { selectionPickedAt }),
       score:
         qualityScore(candidate, request) +
         wordScore(candidate, role.words) +
