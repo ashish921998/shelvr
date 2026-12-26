@@ -28,6 +28,7 @@ export type CatalogRankRequest = {
   interests?: readonly string[];
   startAtMs?: number;
   timezone?: string;
+  minutes?: number;
   maxPriceLevel?: number;
   excludedPlaceIds?: readonly Id<"places">[];
   limit: number;
@@ -257,8 +258,8 @@ function score(
   const priced = maxPriceLevel !== undefined && price !== undefined;
   if (priced && price > maxPriceLevel) return null;
   const span = visitSpan(request, role.dateSlot);
-  const { timezone } = request;
-  const visit = span && visitWindow(candidate, { ...span, timezone });
+  const { timezone, minutes } = request;
+  const visit = span && visitWindow(candidate, { ...span, timezone, minutes });
   if (visit?.hours === "closed") return null;
   const { place, details, vibes, occasions, groups, dayparts, isPick } =
     candidate;

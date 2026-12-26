@@ -66,6 +66,7 @@ whether it is open for a visit. Hours over a year older than the visit count as 
 
 - Taking back approval, hiding a venue or closing it removes it from the next plan. Saved dates and trips keep it.
 - For a date, the ranker gets the time the date starts for both stops. It works out the later second stop itself.
+  Both check opening hours for the time the plan gives a stop, not for the venue's own shortest or usual visit.
 - Two years without a check makes a venue too old. That is judged at the planned time, so a trip with no start date and
   a date from an app that sends no time leave nothing out for age.
 - Turning a control on shows nothing until a city has approved venues. A date needs a restaurant and a bar or dessert

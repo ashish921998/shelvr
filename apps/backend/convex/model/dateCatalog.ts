@@ -96,7 +96,7 @@ function slotStops(
     visitWindow(candidate, {
       fromMs,
       timezone,
-      minutes: candidate.details?.visitMinutes?.min ?? usual,
+      minutes: usual,
     }).hours;
   const fitting = candidates.filter(
     (candidate) =>
@@ -110,6 +110,7 @@ function slotStops(
     dateKind: kind,
     timezone,
     ...(startMs !== undefined ? { startAtMs: startMs } : {}),
+    minutes: usual,
     limit: MAX_STOPS_PER_SLOT,
   });
   return ranked.flatMap((candidate, i) => {

@@ -301,6 +301,44 @@ describe("venues approved in the editor, for someone with no saves who declined 
     },
   );
 
+  it.each([
+    { hours: "20:50-21:50", fits: true },
+    { hours: "20:50-21:49", fits: false },
+    { hours: "20:51-23:00", fits: false },
+    { hours: "18:00-21:10", min: 15, max: 30, fits: false },
+    { hours: "18:00-21:50", min: 15, max: 30, fits: true },
+  ])(
+    "offer a bar open $hours for a second stop from 20:50 to 21:50: $fits",
+    async ({ hours, min, max, fits }) => {
+      vi.stubEnv("DATE_CATALOG_ENABLED", "true");
+      const { base, t, idOf } = await setup();
+      const [opens, closes] = hours.split("-").map((time) => {
+        const [hour, minute] = time.split(":").map(Number);
+        return hour * 60 + minute;
+      });
+      const placeId = idOf("Copo Imaginado");
+      const { revision } = await open(base, placeId);
+      const saved = await base.mutation(editor.saveFacts, {
+        placeId,
+        revision,
+        sourceUrl: SOURCE,
+        facts: {
+          hours: {
+            weekly: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
+              day,
+              ranges: [{ opens, closes }],
+            })),
+          },
+          ...(min !== undefined ? { visitMinutes: { min, max } } : {}),
+        },
+      });
+      expect(saved.kind).toBe("saved");
+      expect(named((await date(t)).stops).includes("Copo Imaginado")).toBe(
+        fits,
+      );
+    },
+  );
+
   it("answer an installed app as before with dates on", async () => {
     vi.stubEnv("DATE_CATALOG_ENABLED", "true");
     const { t } = await setup();
