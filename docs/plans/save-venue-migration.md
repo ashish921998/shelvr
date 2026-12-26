@@ -246,10 +246,10 @@ deploy starts it.
 - **Checkpoint.** One `savePlaceLinkRuns` row holds the state, the page cursor and the counts of each pass, and nothing about a person. A batch writes its links and
   moves the checkpoint in one transaction, so neither happens without the other. Each batch carries a step number, so a repeated or late one does nothing.
 - **Limits.** The first run uses ten saves a batch, with one batch in flight and a second between batches. A batch over 8 MB of reads, 3,000 queries or 1,000 link writes
-  is planned again at half the size before it writes. A pass covers the saves that existed when it began; the live writer links newer ones.
-- **It pauses** after the first batch, after each pass, on an error, when a control turns off, and after a batch, or a whole pass, with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
+  is planned again at half the size before it writes. A batch of one save is written whatever it costs. A pass covers the saves that existed when it began; the live writer links newer ones.
+- **It pauses** after the first batch, after each pass, on an error while it plans a batch, when a control turns off, and after a batch, or a whole pass, with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
   source that no link or two links claim. From the second pass on, an `unlinkedSaves` pauses it too. A pause for `error` wrote nothing. A pause for `difference` comes
-  after the batch wrote its links.
+  after the batch wrote its links. An error while it writes undoes the whole batch and records no pause, so the run still says `running`: read the backend log, then `resume`.
 - **It finishes** only when a pass after the first one writes nothing and has no blocking count. A new pass does not begin while link jobs are queued. After ten passes it asks for the cause.
 - **`savePlaceBackfill:verify`** scans every save against its links, and every link back to its save, owner and venue. `complete` is true only when the last run
   finished, the scan was complete and no link is wrong, waiting or missing. It does not read `savePlaces` again; the previews do. Candidates and other private places are counted under `links_*` and never as failures.
@@ -264,7 +264,7 @@ These numbers come from one run of a separate load script on one machine, which 
 
 Each step needs approval, and merging starts none of them. Record the dates and counts in [places execution](places-execution.md). Run from `apps/backend`.
 
-1. **Gate.** Phase 5B has run in production for two weeks, and every daily `save_place_links_audit` was explained. There is a recent protected backup, and someone has restored one in isolation.
+1. **Gate.** Phase 5B has run in production for two weeks, and every daily `save_place_links_audit` in that time was `ready`, with each `investigate` count explained. There is a recent protected backup, and someone has restored one in isolation.
 2. **Preview.** Both must report `readiness.ready`, and every count and difference from the last record must be explained. The first resolves venues by `places.appleId`
    alone, and the second as the writer does, so `matched` can differ.
 
@@ -276,7 +276,7 @@ Each step needs approval, and merging starts none of them. Record the dates and 
    pnpm exec convex run --prod savePlaceBackfill:preview '{}'
    ```
 
-3. **First ten.** Start, wait for the pause `first_batch`, and compare its counts with the audit.
+3. **First ten.** Start, wait for the pause `first_batch` (`pass_done` if ten saves or fewer exist), and compare its counts with the audit.
 
    ```bash
    pnpm exec convex env set --prod SAVE_PLACE_BACKFILL_ENABLED true
@@ -300,8 +300,9 @@ Each step needs approval, and merging starts none of them. Record the dates and 
    pnpm exec convex run --prod savePlaceBackfill:resume '{}'
    ```
 
-5. **Second pass.** At `pass_done` the first pass's `inserts` must match the preview, except for saves that changed since. Resume again, until `state` is `finished`.
-6. **Verify.** `complete` must be true. Run both previews again: apart from saves made since, only `inserts` and `unlinkedSaves` may differ, and both must be 0.
+5. **Second pass.** The first pass is over when it has a `finishedAt` in `status`. The pause is then `pass_done`, or `difference` if any batch met one, even one that the run repaired. The first pass's `inserts` must match the preview, except for saves that changed since. Resume again, until `state` is `finished`.
+6. **Verify.** `complete` must be true. Run both previews again. Apart from saves and venues changed since, `saveVenuePreview:preview` must be the same as before. In `savePlaceBackfill:preview`,
+   `inserts`, `updates`, `removes`, `unlinkedSaves`, `pendingSaves`, `catalogChangedSaves`, `olderMappingSaves` and `staleSaves` must all be 0, and every other count the same as before.
 
    ```bash
    pnpm exec convex run --prod savePlaceBackfill:verify '{}'
@@ -312,7 +313,7 @@ Each step needs approval, and merging starts none of them. Record the dates and 
 **To stop**, run `savePlaceBackfill:pause`, or set `SAVE_PLACE_BACKFILL_ENABLED` to `false`. New saves keep linking, and deletion keeps removing links. `resume` also revives a
 run that says `running` but no longer moves. A run that cannot go on is ended with `savePlaceBackfill:cancel`; `start` then begins from zero, which is safe.
 
-**To repair a wrong mapping**, follow [Stop and roll back](#stop-and-roll-back): fix it, raise `MAPPING_VERSION`, deploy, and start a new run. It rewrites older links from each current save.
+**To repair a wrong mapping**, follow [Stop and roll back](#stop-and-roll-back): fix it, raise `MAPPING_VERSION` and deploy. Then set both controls to `true` again, cancel the open run if there is one, and start a new run. It rewrites older links from each current save.
 
 **To rehearse it**, set up an empty local backend as in [the editor's check](../architecture/place-editor.md#check-it-on-a-local-backend) and run `node ../../tools/verify-save-place-backfill.mjs`. It must print
 nine numbered lines and `The save place backfill workflow passed`. `savePlaceBackfill.workflow.test.ts` runs the same steps on `convex-test`.
