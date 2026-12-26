@@ -746,6 +746,9 @@
   "spots.fixPlaces": "¿Algún sitio está mal o falta?",
   "spots.addMissing": "¿Falta algún sitio?",
   "spots.cityNotSet": "Ciudad sin indicar",
+  "spots.noMatch": "No pudimos identificar este lugar con certeza",
+  "spots.mapsUnavailable": "Mapas no está disponible ahora",
+  "spots.lookupSkipped": "La búsqueda de lugares está desactivada porque la IA está desactivada en tu cuenta",
   "spots.notOnMap": "Aún no está en el mapa",
   "spots.placesFailed": "No se pudieron cargar todos los lugares",
   "spots.unmapped": {

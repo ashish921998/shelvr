@@ -21,7 +21,7 @@ import {
 import { splitSavedPlace } from "./model/plan";
 import { buildSearchText } from "./model/searchText";
 import { syncSavePlace } from "./model/savePlaces";
-import { placesFromAnySource } from "./placePins";
+import { placesFromAnySource, unplacedPlaces } from "./placePins";
 import { requireProEntitlement } from "./subscriptions";
 import { rateLimiter } from "./model/rateLimiter";
 
@@ -63,14 +63,29 @@ export const getPlaces = authedQuery({
       places: v.array(editablePlace),
       version: v.string(),
       ready: v.boolean(),
+      unplaced: v.optional(
+        v.array(
+          v.object({
+            name: v.string(),
+            reason: v.union(
+              v.literal("notFound"),
+              v.literal("noAnswer"),
+              v.literal("noLookup"),
+            ),
+          }),
+        ),
+      ),
     }),
   ),
   handler: async (ctx, { itemId }) => {
     const item = await ctx.db.get(itemId);
     if (!item || item.userId !== ctx.userId) return null;
-    const places = currentPlaces(await visibleSave(ctx, item));
+    const visible = await visibleSave(ctx, item);
+    const places = currentPlaces(visible);
+    const unplaced = await unplacedPlaces(ctx, visible);
     return {
       places,
+      ...(unplaced.length ? { unplaced } : {}),
       version: JSON.stringify(places),
       ready: item.status === "ready",
     };
@@ -301,6 +316,7 @@ export const savePlaces = authedMutation({
     };
     await ctx.db.patch(item._id, {
       ...patch,
+      pinsLookedUp: undefined,
       searchText: buildSearchText({ ...item, ...patch }),
     });
     await syncSavePlace(ctx, item._id);

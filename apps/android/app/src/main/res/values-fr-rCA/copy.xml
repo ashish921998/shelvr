@@ -749,6 +749,9 @@
     <string name="spots_fixPlaces" formatted="false">Une adresse erronée ou manquante ?</string>
     <string name="spots_addMissing" formatted="false">Il manque une adresse ?</string>
     <string name="spots_cityNotSet" formatted="false">Ville non renseignée</string>
+    <string name="spots_noMatch" formatted="false">Impossible d\'identifier ce lieu avec certitude</string>
+    <string name="spots_mapsUnavailable" formatted="false">Plans n\'est pas disponible pour le moment</string>
+    <string name="spots_lookupSkipped" formatted="false">La recherche de lieux est désactivée, car l\'IA est désactivée pour votre compte</string>
     <string name="spots_notOnMap" formatted="false">Pas encore sur la carte</string>
     <string name="spots_placesFailed" formatted="false">Impossible de charger tous les lieux</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">

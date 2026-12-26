@@ -177,6 +177,7 @@ export function completionPatch(
       ? { places: words.places, placeCuisines: words.placeCuisines }
       : {}),
     ...replaceCluesAndDropTheirPins(item, words),
+    pinsLookedUp: undefined,
     ...(words.placesHeard !== undefined
       ? { placesHeard: words.placesHeard }
       : {}),

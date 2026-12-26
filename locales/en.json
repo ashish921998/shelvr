@@ -729,6 +729,9 @@
   "spots.fixPlaces": "Wrong or missing a place?",
   "spots.addMissing": "Missing a place?",
   "spots.cityNotSet": "City not set",
+  "spots.noMatch": "Couldn’t confidently match this place",
+  "spots.mapsUnavailable": "Maps isn’t available right now",
+  "spots.lookupSkipped": "Place lookup is off because AI is off for your account",
   "spots.notOnMap": "Not on the map yet",
   "spots.placesFailed": "Couldn’t load every place",
   "spots.unmapped": {

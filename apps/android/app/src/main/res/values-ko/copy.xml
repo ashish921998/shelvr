@@ -715,6 +715,9 @@
     <string name="spots_fixPlaces" formatted="false">장소가 틀리거나 빠졌나요?</string>
     <string name="spots_addMissing" formatted="false">빠진 장소가 있나요?</string>
     <string name="spots_cityNotSet" formatted="false">도시 미설정</string>
+    <string name="spots_noMatch" formatted="false">이 장소를 정확히 찾지 못했어요</string>
+    <string name="spots_mapsUnavailable" formatted="false">지금은 Apple 지도를 쓸 수 없어요</string>
+    <string name="spots_lookupSkipped" formatted="false">계정에서 AI가 꺼져 있어 장소를 검색하지 않아요</string>
     <string name="spots_notOnMap" formatted="false">아직 지도에 없음</string>
     <string name="spots_placesFailed" formatted="false">일부 장소를 불러오지 못했어요</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">

@@ -712,6 +712,9 @@
   "spots.fixPlaces": "장소가 틀리거나 빠졌나요?",
   "spots.addMissing": "빠진 장소가 있나요?",
   "spots.cityNotSet": "도시 미설정",
+  "spots.noMatch": "이 장소를 정확히 찾지 못했어요",
+  "spots.mapsUnavailable": "지금은 Apple 지도를 쓸 수 없어요",
+  "spots.lookupSkipped": "계정에서 AI가 꺼져 있어 장소를 검색하지 않아요",
   "spots.notOnMap": "아직 지도에 없음",
   "spots.placesFailed": "일부 장소를 불러오지 못했어요",
   "spots.unmapped": {

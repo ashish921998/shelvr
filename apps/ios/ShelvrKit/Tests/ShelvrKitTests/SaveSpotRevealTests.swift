@@ -350,3 +350,17 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   #expect(landing.path == ["item", "save-1"])
   #expect(SaveSpotReveal.openedByPerson(from: landing.query.first { $0.name == "from" }?.value))
 }
+
+@Test func unmappedPlaceExplanationsUseTheMatchingPlaceAndKnownReasons() throws {
+  let data = Data(#"""
+    {"version":"1","ready":true,"places":[],"unplaced":[
+      {"name":"A","reason":"notFound"},{"name":"B","reason":"noAnswer"},
+      {"name":"C","reason":"noLookup"},{"name":"D","reason":"future"}]}
+    """#.utf8)
+  let result = try JSONDecoder().decode(SavePlaces.self, from: data)
+  #expect(["A", "B", "C", "D", "E"].map { result.explanation(for: $0) } ==
+    ["spots.noMatch", "spots.mapsUnavailable", "spots.lookupSkipped", "spots.notOnMap", "spots.notOnMap"])
+  #expect(result.explanation(for: "a") == "spots.noMatch")
+  let legacy = try JSONDecoder().decode(SavePlaces.self, from: Data(#"{"version":"1","ready":true,"places":[]}"#.utf8))
+  #expect(legacy.explanation(for: "A") == "spots.notOnMap")
+}

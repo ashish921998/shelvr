@@ -746,6 +746,9 @@
   "spots.fixPlaces": "Une adresse erronée ou manquante ?",
   "spots.addMissing": "Il manque une adresse ?",
   "spots.cityNotSet": "Ville non renseignée",
+  "spots.noMatch": "Impossible d'identifier ce lieu avec certitude",
+  "spots.mapsUnavailable": "Plans n'est pas disponible pour le moment",
+  "spots.lookupSkipped": "La recherche de lieux est désactivée, car l'IA est désactivée pour votre compte",
   "spots.notOnMap": "Pas encore sur la carte",
   "spots.placesFailed": "Impossible de charger tous les lieux",
   "spots.unmapped": {

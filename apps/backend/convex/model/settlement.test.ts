@@ -110,6 +110,19 @@ it("replaces only pins whose branch clue changed and retains them without AI per
   ).not.toHaveProperty("placePins");
 });
 
+it("clears missing-place reasons when a save settles again", () => {
+  const item = savedItem({
+    places: ["Carette"],
+    pinsLookedUp: {
+      version: "run",
+      unplaced: [{ name: "Carette", reason: "notFound" }],
+    },
+  });
+  expect(completionPatch(item, { reading: {} }, true)).toMatchObject({
+    pinsLookedUp: undefined,
+  });
+});
+
 it("clears a pin whose name differs from the clue only by accents or punctuation", () => {
   const item = savedItem({
     places: ["Cafe Joe's"],
