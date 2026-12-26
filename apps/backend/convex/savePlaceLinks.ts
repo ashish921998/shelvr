@@ -8,7 +8,6 @@ import {
 } from "./_generated/server";
 import { isApplePlaceId } from "./model/applePlaceId";
 import {
-  addInto,
   countPage,
   countsValidatorOf,
   cursorArgs,
@@ -19,9 +18,7 @@ import {
   paging,
   readinessOf,
   readinessValidator,
-  scan,
   scanArgs,
-  scanCounts,
   startScan,
   zeroOf,
 } from "./model/countScan";
@@ -30,6 +27,7 @@ import {
   auditLink,
   auditSave,
   LINK_COUNTERS,
+  scanLinks,
 } from "./model/savePlaceLinkAudit";
 import {
   LINK_RETRY_MS,
@@ -206,47 +204,17 @@ export const audit = internalAction({
   args: { ...scanArgs, readOnly: v.optional(v.boolean()) },
   returns: v.union(auditReportValidator, v.null()),
   handler: async (ctx, args): Promise<AuditReport | null> => {
-    const { savePlaceLinks } = internal;
     const repairing = args.readOnly !== true;
     if (repairing && !linksEnabled()) return null;
     const pageSize = pageSizeOf(args.pageSize);
     const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
-    const found = new Set<Id<"items">>();
-    const saves = zeroOf(LINK_COUNTERS.saves);
-    await scan(
-      state,
-      pageSize,
-      (cursor, size) =>
-        ctx.runQuery(savePlaceLinks.auditSavesPage, { cursor, pageSize: size }),
-      (page) => {
-        addInto(saves, page.counts);
-        for (const id of page.repairs) found.add(id);
-      },
-    );
-    const links = zeroOf(LINK_COUNTERS.links);
-    await scan(
-      state,
-      pageSize,
-      (cursor, size) =>
-        ctx.runQuery(savePlaceLinks.auditLinksPage, { cursor, pageSize: size }),
-      (page) => {
-        addInto(links, page.counts);
-        for (const id of page.repairs) found.add(id);
-      },
-    );
-    const jobs = await scanCounts(
-      state,
-      pageSize,
-      LINK_COUNTERS.jobs,
-      (cursor, size) =>
-        ctx.runQuery(savePlaceLinks.auditJobsPage, { cursor, pageSize: size }),
-    );
+    const { saves, links, jobs, found } = await scanLinks(ctx, state, pageSize);
     const repairs = zeroOf(LINK_COUNTERS.repairs);
     const chosen = repairing ? [...found].slice(0, MAX_REPAIRS) : [];
     for (const itemId of chosen) {
       try {
         const reconciled: boolean = await ctx.runMutation(
-          savePlaceLinks.reconcile,
+          internal.savePlaceLinks.reconcile,
           { itemId },
         );
         repairs[reconciled ? "repairedSaves" : "unrepairedSaves"]++;

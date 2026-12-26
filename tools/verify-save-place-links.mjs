@@ -15,7 +15,7 @@ const PRIVATE = "Synthetic private wording";
 const WAITS = 60;
 const YEAR = 365 * 24 * 60 * 60_000;
 
-const spot = (name, appleId, north = 0) => ({
+export const spot = (name, appleId, north = 0) => ({
   name,
   city: "Lisbon",
   lat: SPOT.lat + north,
@@ -236,10 +236,11 @@ async function convex(...args) {
   return stdout;
 }
 
-const local = {
+export const local = {
   rows: convexRows,
   log: (line) => process.stdout.write(`${line}\n`),
-  turn: (value) => convex("env", "set", "SAVE_PLACE_LINKS_ENABLED", value),
+  turn: (value, control = "SAVE_PLACE_LINKS_ENABLED") =>
+    convex("env", "set", control, value),
   async call(name, args, person) {
     const identity = JSON.stringify({ subject: `${person}|verification` });
     const output = await convex(

@@ -89,7 +89,8 @@ What exists on `main` on 20 December 2026:
   normalized name.
 - **Links from saves to venues** are private `savePlaceLinks` rows. `model/savePlaceLinks.ts` keeps them in step with
   each new or changed save, but only while `SAVE_PLACE_LINKS_ENABLED` is `true`, and it ships unset. No reader uses them. See
-  [Phase 5B as built](../plans/save-venue-migration.md#phase-5b-as-built).
+  [Phase 5B as built](../plans/save-venue-migration.md#phase-5b-as-built). Older saves get theirs from a backfill that also ships
+  off: [Phase 6 as built](../plans/save-venue-migration.md#phase-6-as-built).
 - **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five `places`
   indexes, and `cities` and `cityNames`. Phase 2B adds `placeProviderRefs` and `placeMatchReviews`,
   with `setProviderRef` (`model/providerRefs.ts`) as the only writer of refs and of the `appleId`

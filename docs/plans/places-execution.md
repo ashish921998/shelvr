@@ -457,6 +457,18 @@ Link sync for new and changed saves, its recovery, sweep and daily audit. Built,
 - **Not done.** The production preview was not refreshed. The last record has 734 distinct Apple IDs and 0 matches.
 - **Activation.** Not started. Record its date, preview and first audit here.
 
+### Phase 6
+
+The backfill that links older saves, and its audits. Built, not deployed.
+
+- **Built.** See [Phase 6 as built](save-venue-migration.md#phase-6-as-built). The table `savePlaceLinkRuns`, internal functions in `savePlaceBackfill.ts`, and more checks in the daily audit.
+  No cron, public function or client change.
+- **Off.** `SAVE_PLACE_BACKFILL_ENABLED` is not set anywhere. Merging starts nothing.
+- **Checked on a real backend.** All nine steps of `tools/verify-save-place-backfill.mjs`, and Phase 5B's `tools/verify-save-place-links.mjs`, passed on an isolated self-hosted Convex backend.
+- **Not verified.** Anything on production, a restored backup, and save, edit, retry, delete, planning and offline reconnect on a phone.
+- **Rollout.** Not started. It waits for Phase 5B's two weeks of clean audits. Record here the preview, the first ten saves, each pass's counts, the second pass's zero writes and the final `verify`.
+- **Rollback.** Pause, keep every link, and keep the table declared.
+
 ### Phases 3B.4C and 3B.5, proposed
 
 - **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and

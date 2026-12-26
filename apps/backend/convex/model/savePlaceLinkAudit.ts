@@ -1,19 +1,36 @@
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { ActionCtx, QueryCtx } from "../_generated/server";
 import { liveOwner } from "./auth";
-import { type CountsOf, family, type Severity } from "./countScan";
-import { ownership } from "./providerRefs";
+import {
+  addInto,
+  type CountsOf,
+  family,
+  type Scan,
+  scan,
+  scanCounts,
+  type Severity,
+  zeroOf,
+} from "./countScan";
+import { canonicalPlace, ownership } from "./providerRefs";
 import { sameValue } from "./sameValue";
 import {
   type LinkChanges,
-  linkChanges,
   type LinkFields,
   linkFieldsOf,
-  linkJobOf,
-  linksOf,
+  type LinkPlan,
   MAPPING_VERSION,
-  wantedLinks,
+  planLinks,
 } from "./savePlaceLinks";
+
+export const RESOLUTIONS = {
+  matched: "info",
+  candidate: "info",
+  ambiguous: "info",
+  missing_id: "info",
+  name_only: "info",
+  excluded: "info",
+} as const satisfies Record<Doc<"savePlaceLinks">["resolution"], Severity>;
 
 export const LINK_COUNTERS = {
   saves: {
@@ -25,19 +42,17 @@ export const LINK_COUNTERS = {
     olderMappingSaves: "info",
     staleSaves: "blocks",
     matchedWithoutRef: "investigate",
-    ...family("links_", {
-      matched: "info",
-      candidate: "info",
-      ambiguous: "info",
-      missing_id: "info",
-      name_only: "info",
-      excluded: "info",
-    }),
+    ...family("links_", RESOLUTIONS),
   },
   links: {
     links: "info",
     linksOfDeletingAccounts: "info",
     orphanLinks: "blocks",
+    wrongOwnerLinks: "blocks",
+    duplicateLinks: "blocks",
+    inconsistentLinks: "blocks",
+    danglingVenueLinks: "blocks",
+    mergedVenueLinks: "info",
   },
   jobs: { waitingJobs: "info", failedJobs: "blocks" },
   repairs: {
@@ -77,6 +92,23 @@ function differenceOf(
     : "staleSaves";
 }
 
+export type LinkDifference =
+  | "pendingSaves"
+  | "unlinkedSaves"
+  | ReturnType<typeof differenceOf>;
+
+export function linkDifference({
+  stored,
+  changes,
+  job,
+}: LinkPlan): LinkDifference | null {
+  if (job?.nextAttemptAt !== undefined) return "pendingSaves";
+  const { inserts, updates, removes } = changes;
+  if (inserts.length + updates.length + removes.length === 0) return null;
+  if (stored.length === 0 && job === null) return "unlinkedSaves";
+  return differenceOf(changes, stored);
+}
+
 async function countLinks(
   ctx: QueryCtx,
   links: readonly Doc<"savePlaceLinks">[],
@@ -100,37 +132,109 @@ export async function auditSave(
 ): Promise<boolean> {
   if ((await liveOwner(ctx, item.userId)) === null) return false;
   if (item.status === "ready") counts.readySaves++;
-  const stored = await linksOf(ctx, item._id);
-  const job = await linkJobOf(ctx, item._id);
-  if (stored.length > 0) counts.linkedSaves++;
-  await countLinks(ctx, stored, counts);
-  if (job?.nextAttemptAt !== undefined) {
-    counts.pendingSaves++;
-    return false;
-  }
-  const changes = linkChanges(stored, await wantedLinks(ctx, item, stored));
-  const { inserts, updates, removes } = changes;
-  if (inserts.length + updates.length + removes.length === 0)
-    return job !== null;
-  if (stored.length === 0 && job === null) {
-    counts.unlinkedSaves++;
-    return false;
-  }
-  counts[differenceOf(changes, stored)]++;
-  return true;
+  const plan = await planLinks(ctx, item._id, item);
+  if (plan.stored.length > 0) counts.linkedSaves++;
+  await countLinks(ctx, plan.stored, counts);
+  const difference = linkDifference(plan);
+  if (difference === null) return plan.job !== null;
+  counts[difference]++;
+  return difference !== "pendingSaves" && difference !== "unlinkedSaves";
+}
+
+type LinkCounts = CountsOf<typeof LINK_COUNTERS.links>;
+
+const isConsistent = ({
+  resolution,
+  placeId,
+  matchedRef,
+  reason,
+}: Doc<"savePlaceLinks">) =>
+  (placeId !== undefined) === (resolution === "matched") &&
+  (matchedRef !== undefined) === (resolution === "matched") &&
+  (reason !== undefined) ===
+    (resolution === "ambiguous" || resolution === "excluded");
+
+async function linkProblems(
+  ctx: QueryCtx,
+  link: Doc<"savePlaceLinks">,
+  item: Doc<"items">,
+): Promise<(keyof LinkCounts)[]> {
+  const problems: (keyof LinkCounts)[] = [];
+  if (item.userId !== link.userId) problems.push("wrongOwnerLinks");
+  const first = await ctx.db
+    .query("savePlaceLinks")
+    .withIndex("by_item_and_key", (q) =>
+      q.eq("itemId", link.itemId).eq("key", link.key),
+    )
+    .first();
+  if (first?._id !== link._id) problems.push("duplicateLinks");
+  if (!isConsistent(link)) problems.push("inconsistentLinks");
+  if (link.placeId === undefined) return problems;
+  const venue = await canonicalPlace(ctx, link.placeId);
+  if (venue.kind !== "place") problems.push("danglingVenueLinks");
+  else if (venue.place._id !== link.placeId) problems.push("mergedVenueLinks");
+  return problems;
 }
 
 export async function auditLink(
   ctx: QueryCtx,
   link: Doc<"savePlaceLinks">,
-  counts: CountsOf<typeof LINK_COUNTERS.links>,
+  counts: LinkCounts,
 ): Promise<Id<"items"> | null> {
   counts.links++;
-  if ((await liveOwner(ctx, link.userId)) === null) {
+  if ((await ctx.db.get(link.userId))?.deleting === true) {
     counts.linksOfDeletingAccounts++;
     return null;
   }
-  if ((await ctx.db.get(link.itemId)) !== null) return null;
-  counts.orphanLinks++;
-  return link.itemId;
+  const item = await ctx.db.get(link.itemId);
+  const problems: (keyof LinkCounts)[] =
+    item === null ? ["orphanLinks"] : await linkProblems(ctx, link, item);
+  for (const problem of problems) counts[problem]++;
+  return problems.length === 0 ? null : link.itemId;
+}
+
+export type LinkScan = {
+  saves: SaveCounts;
+  links: LinkCounts;
+  jobs: CountsOf<typeof LINK_COUNTERS.jobs>;
+  found: Set<Id<"items">>;
+};
+
+export async function scanLinks(
+  ctx: ActionCtx,
+  state: Scan,
+  pageSize: number,
+): Promise<LinkScan> {
+  const { savePlaceLinks } = internal;
+  const found = new Set<Id<"items">>();
+  const saves = zeroOf(LINK_COUNTERS.saves);
+  await scan(
+    state,
+    pageSize,
+    (cursor, size) =>
+      ctx.runQuery(savePlaceLinks.auditSavesPage, { cursor, pageSize: size }),
+    (page) => {
+      addInto(saves, page.counts);
+      for (const id of page.repairs) found.add(id);
+    },
+  );
+  const links = zeroOf(LINK_COUNTERS.links);
+  await scan(
+    state,
+    pageSize,
+    (cursor, size) =>
+      ctx.runQuery(savePlaceLinks.auditLinksPage, { cursor, pageSize: size }),
+    (page) => {
+      addInto(links, page.counts);
+      for (const id of page.repairs) found.add(id);
+    },
+  );
+  const jobs = await scanCounts(
+    state,
+    pageSize,
+    LINK_COUNTERS.jobs,
+    (cursor, size) =>
+      ctx.runQuery(savePlaceLinks.auditJobsPage, { cursor, pageSize: size }),
+  );
+  return { saves, links, jobs, found };
 }

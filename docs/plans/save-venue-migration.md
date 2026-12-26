@@ -1,6 +1,6 @@
 # Link existing saves to the shared place catalog
 
-Proposed rollout for Shelvr, 19 December 2026, revised 20 December 2026. Reviewed against main at `558108ee1`. No migration has run.
+Proposed rollout for Shelvr, 19 December 2026, revised 26 December 2026. Reviewed against main at `558108ee1`. No migration has run.
 
 This plan covers how saves get linked to the shared catalog: Phase 1 (this PR), Phase 5 (link new and changed saves) and Phase 6 (link history) of the roadmap in the [place catalog design](../architecture/place-catalog.md#roadmap). That design is the authority for the tables, the identity rules for venues and the order of the phases; this plan does not repeat them.
 
@@ -234,6 +234,88 @@ A save that was new or never linked while it was off waits for Phase 6.
 3. Audit the first batch, complete remaining pages, drain queued work and run a second full reconciliation. Unchanged input must produce zero inserts, updates or deletes. Sweep links in reverse to catch deleted items and dangling venue IDs. A missing venue should leave the private occurrence intact and unresolved.
 4. Require zero missing or duplicated occurrences, wrong owners, orphan links, unexpected public results or changes to existing save projections. Count unresolved matches separately. A preserved unresolved name is a valid result.
 5. Compare old and proposed outputs side by side for the same account and filters. Check map pin identity, images, order, edits, removals, city counts, search, visits, Passport, shared lists, trip and date candidates. Compare planner inputs before any external lookup. Include zero saves and offline/reconnect behavior. Check bounded query costs and latency against baseline. Do not log actual user content.
+
+### Phase 6 as built
+
+`savePlaceBackfill.ts` holds the job, and `model/savePlaceBackfill.ts` its planner and counts. It runs only while
+`SAVE_PLACE_LINKS_ENABLED` and `SAVE_PLACE_BACKFILL_ENABLED` are both exactly `true`. Neither is set anywhere, and no cron or
+deploy starts it.
+
+- **One writer.** Each batch plans and writes with `planLinks` and `applyLinks`, the same two steps as `savePlaceLinks:reconcile`. A backfilled link
+  equals the link a new save would get. The job never writes a save, its `savePlaces` row or a venue.
+- **Checkpoint.** One `savePlaceLinkRuns` row holds the state, the page cursor and the counts of each pass, and nothing about a person. A batch writes its links and
+  moves the checkpoint in one transaction, so neither happens without the other. Each batch carries a step number, so a repeated or late one does nothing.
+- **Limits.** The first run uses ten saves a batch, with one batch in flight and a second between batches. A batch over 8 MB of reads, 3,000 queries or 1,000 link writes
+  is planned again at half the size before it writes. A pass covers the saves that existed when it began; the live writer links newer ones.
+- **It pauses** after the first batch, after each pass, on an error, when a control turns off, and after a batch with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
+  source that no link or two links claim. From the second pass on, an `unlinkedSaves` pauses it too. A pause for `error` wrote nothing. A pause for `difference` comes
+  after the batch wrote its links.
+- **It finishes** only when a pass after the first one writes nothing. A new pass does not begin while link jobs are queued. After ten passes it asks for the cause.
+- **`savePlaceBackfill:verify`** scans every save against its links, and every link back to its save, owner and venue. `complete` is true only when the last run
+  finished, the scan was complete and nothing is wrong, waiting or unlinked. Candidates and other private places are counted under `links_*` and never as failures.
+- **Daily audit.** `savePlaceLinks:audit` now has the same reverse checks: `wrongOwnerLinks`, `duplicateLinks`, `inconsistentLinks` and `danglingVenueLinks` block, and it repairs
+  them from the current save. `mergedVenueLinks` is information.
+
+**Checked** on `convex-test` and on an isolated self-hosted backend. `savePlaceBackfill.parity.test.ts` compares every reader of saved places, and the date and trip inputs, before and after.
+On that backend, with 410 saves of about 12 KB, a batch of ten read at most 139 KB with 173 queries and took 118 ms at most. A save took 43 ms at p95 with no run and 41 ms during one.
+These numbers are from one machine. Production will differ.
+
+#### Run it in production
+
+Each step needs approval, and merging starts none of them. Record the dates and counts in [places execution](places-execution.md). Run from `apps/backend`.
+
+1. **Gate.** Phase 5B has run in production for two weeks, and every daily `save_place_links_audit` was explained. There is a recent protected backup, and someone has restored one in isolation.
+2. **Preview.** Both must report `readiness.ready`, and every count and difference from the last record must be explained. The first resolves venues by `places.appleId`
+   alone, and the second as the writer does, so `matched` can differ.
+
+   ```bash
+   pnpm exec convex run --prod saveVenuePreview:preview '{}'
+   ```
+
+   ```bash
+   pnpm exec convex run --prod savePlaceBackfill:preview '{}'
+   ```
+
+3. **First ten.** Start, wait for the pause `first_batch`, and compare its counts with the audit.
+
+   ```bash
+   pnpm exec convex env set --prod SAVE_PLACE_BACKFILL_ENABLED true
+   ```
+
+   ```bash
+   pnpm exec convex run --prod savePlaceBackfill:start '{}'
+   ```
+
+   ```bash
+   pnpm exec convex run --prod savePlaceBackfill:status '{}'
+   ```
+
+   ```bash
+   pnpm exec convex run --prod savePlaceLinks:audit '{"readOnly":true}'
+   ```
+
+4. **Rest of the pass.** Resume, and watch the latency of saves in the Convex dashboard. Nothing measures it for you: pause if it rises.
+
+   ```bash
+   pnpm exec convex run --prod savePlaceBackfill:resume '{}'
+   ```
+
+5. **Second pass.** At `pass_done` the first pass's `inserts` must match the preview, except for saves that changed since. Resume again, until `state` is `finished`.
+6. **Verify.** `complete` must be true. Run both previews again: apart from saves made since, only `inserts` and `unlinkedSaves` may differ, and both must be 0.
+
+   ```bash
+   pnpm exec convex run --prod savePlaceBackfill:verify '{}'
+   ```
+
+7. Set `SAVE_PLACE_BACKFILL_ENABLED` to `false`.
+
+**To stop**, run `savePlaceBackfill:pause`, or set `SAVE_PLACE_BACKFILL_ENABLED` to `false`. New saves keep linking, and deletion keeps removing links. `resume` also revives a
+run that says `running` but no longer moves. A run that cannot go on is ended with `savePlaceBackfill:cancel`; `start` then begins from zero, which is safe.
+
+**To repair a wrong mapping**, follow [Stop and roll back](#stop-and-roll-back): fix it, raise `MAPPING_VERSION`, deploy, and start a new run. It rewrites older links from each current save.
+
+**To rehearse it**, set up an empty local backend as in [the editor's check](../architecture/place-editor.md#check-it-on-a-local-backend) and run `node ../../tools/verify-save-place-backfill.mjs`. It must print
+nine numbered lines and `The save place backfill workflow passed`. `savePlaceBackfill.workflow.test.ts` runs the same steps on `convex-test`.
 
 ## Switch readers only where it helps
 

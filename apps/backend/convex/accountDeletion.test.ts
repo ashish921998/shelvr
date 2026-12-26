@@ -48,6 +48,8 @@ const UNOWNED_TABLES: Record<string, string> = {
     "structured public facts about a catalog venue, such as opening hours, with no owner key, no private contact and no save text",
   placeImportRuns:
     "progress of an operator's catalog import, counts and a dataset checksum only: no owner key, no venue content, nothing of a person",
+  savePlaceLinkRuns:
+    "progress of the backfill that links older saves: counts, times and an opaque page cursor, with no owner key, save or place",
   placeReviewDecisions:
     "an operator's answer to a catalog identity review, with public venue ids and the operator's reason: no owner key, no save, nothing of a person",
   placeMerges:
@@ -1031,9 +1033,9 @@ const RECIPES: Record<string, Recipe> = {
       return await backend.run((ctx) => syncSavePlace(ctx, itemId));
     },
   },
-  "model/savePlaceLinks.ts#reconcileLinks": {
+  "model/savePlaceLinks.ts#applyLinks": {
     fence:
-      "wantedLinks calls liveOwner in the writing mutation, so a queued job adds no link for a draining account",
+      "applyLinks writes a plan from planLinks, whose wantedLinks calls liveOwner in the same mutation, so no job or backfill adds a link for a draining account",
     table: "savePlaceLinks",
     padding: 3 * DELETE_BATCH + 1,
     fillers: {},

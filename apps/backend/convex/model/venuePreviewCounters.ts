@@ -21,14 +21,14 @@ const PLACE_STATUSES: Record<Doc<"places">["status"], Severity> = {
   hidden: "investigate",
 };
 
-const AMBIGUITY: Record<AmbiguityReason, Severity> = {
+export const AMBIGUITY: Record<AmbiguityReason, Severity> = {
   catalog_duplicate: "investigate",
   city_conflict: "info",
   point_conflict: "info",
   save_conflict: "info",
 };
 
-const EXCLUSIONS: Record<ExclusionReason, Severity> = {
+export const EXCLUSIONS: Record<ExclusionReason, Severity> = {
   removed: "info",
   address: "investigate",
   generic: "info",
@@ -43,17 +43,21 @@ const USER_COUNTERS = {
   usersWithEligibleSaves: "info",
 } as const satisfies Record<string, Severity>;
 
-const SAVE_COUNTERS = {
-  saves: "info",
-  ...family("status_", ITEM_STATUSES),
-  eligibleSaves: "info",
-  readySavesWithoutLiveOwner: "investigate",
+export const SAVE_PROJECTION_COUNTERS = {
   projectionMissing: "blocks",
   projectionStale: "blocks",
   projectionDuplicate: "blocks",
   projectionOwnerMismatch: "blocks",
   projectionForNonReady: "blocks",
   projectionWithoutLiveOwner: "investigate",
+} as const satisfies Record<string, Severity>;
+
+const SAVE_COUNTERS = {
+  saves: "info",
+  ...family("status_", ITEM_STATUSES),
+  eligibleSaves: "info",
+  readySavesWithoutLiveOwner: "investigate",
+  ...SAVE_PROJECTION_COUNTERS,
   placeNames: "info",
   pins: "info",
   pinsWithAppleId: "info",
