@@ -117,7 +117,7 @@ export function pickCity(
     : unresolved("ambiguous");
 }
 
-async function survivingCity(ctx: QueryCtx, cityId: Id<"cities">) {
+export async function survivingCity(ctx: QueryCtx, cityId: Id<"cities">) {
   const city = await ctx.db.get(cityId);
   if (!city?.mergedInto) return city;
   const target = await ctx.db.get(city.mergedInto);

@@ -15,6 +15,7 @@ export type EditorialCandidate = PlanningWords & {
   place: Place;
   details: Doc<"placeDetails"> | null;
   isPick: boolean;
+  selectionPickedAt?: number;
 };
 
 export type PlaceProblem =
@@ -126,6 +127,9 @@ const candidateOf = async (
   details: await detailsOf(ctx, place._id),
   ...wordsOf(selection),
   isPick: selection.pickedAt !== undefined,
+  ...(selection.pickedAt === undefined
+    ? {}
+    : { selectionPickedAt: selection.pickedAt }),
 });
 
 export async function readEditorialCandidates(
