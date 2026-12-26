@@ -1,0 +1,101 @@
+"use node";
+
+import { type Infer, v } from "convex/values";
+
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { type ActionCtx, internalAction } from "./_generated/server";
+import { logEvent } from "./model/log";
+import {
+  localDate,
+  openPreview,
+  planValidator,
+  problemValidator,
+  type targetValidator,
+} from "./model/officialEnrichment";
+import { readOfficialFacts } from "./model/officialFacts";
+import { readOfficialPage } from "./model/officialPage";
+
+const args = { placeId: v.id("places") };
+
+const previewValidator = v.union(
+  planValidator.extend({ url: v.string(), unreadable: v.array(v.string()) }),
+  problemValidator,
+);
+const resultValidator = v.union(
+  v.object({ written: v.array(v.string()) }),
+  problemValidator,
+);
+
+async function readVenue(ctx: ActionCtx, placeId: Id<"places">) {
+  const target: Infer<typeof targetValidator> | { problem: string } =
+    await ctx.runQuery(internal.placeEnrichment.target, { placeId });
+  if ("problem" in target) return target;
+  const observedAt = Date.now();
+  const page = await readOfficialPage(target.url);
+  if ("problem" in page) return page;
+  const read = readOfficialFacts(page.blocks, target.venue, {
+    pageUrl: target.url,
+    today: localDate(observedAt, target.timezone),
+  });
+  return "problem" in read ? read : { fetched: target, observedAt, ...read };
+}
+
+function report<T extends object>(event: string, result: T): T {
+  logEvent("info", event, {
+    outcome: "problem" in result ? String(result.problem) : "done",
+  });
+  return result;
+}
+
+export const preview = internalAction({
+  args,
+  returns: previewValidator,
+  handler: async (
+    ctx,
+    { placeId },
+  ): Promise<Infer<typeof previewValidator>> => {
+    const event = "place_enrichment_previewed";
+    const read = await readVenue(ctx, placeId);
+    if ("problem" in read) return report(event, { problem: read.problem });
+    const { fetched, observedAt, facts, unreadable } = read;
+    const plan: Infer<typeof planValidator> | { problem: string } =
+      await ctx.runQuery(internal.placeEnrichment.plan, {
+        placeId,
+        previewedAt: observedAt,
+        observedAt,
+        facts,
+        fetched,
+      });
+    return report(
+      event,
+      "problem" in plan ? plan : { ...plan, url: fetched.url, unreadable },
+    );
+  },
+});
+
+export const apply = internalAction({
+  args: { ...args, confirmation: v.string() },
+  returns: resultValidator,
+  handler: async (
+    ctx,
+    { placeId, confirmation },
+  ): Promise<Infer<typeof resultValidator>> => {
+    const event = "place_enrichment_applied";
+    const opened = openPreview(confirmation, Date.now());
+    if ("problem" in opened) return report(event, opened);
+    const read = await readVenue(ctx, placeId);
+    if ("problem" in read) return report(event, { problem: read.problem });
+    const { fetched, observedAt, facts } = read;
+    return report(
+      event,
+      await ctx.runMutation(internal.placeEnrichment.write, {
+        placeId,
+        confirmation,
+        observedAt,
+        facts,
+        fetched,
+      }),
+    );
+  },
+});
