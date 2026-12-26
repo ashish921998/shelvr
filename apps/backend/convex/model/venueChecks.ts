@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { isSelected } from "./editorialCandidates";
 import { placeRefs } from "./providerRefs";
 import { PROVIDERS } from "./placeRefFields";
 
@@ -110,7 +111,10 @@ export async function venueBlock(
     redirects.length > MAX_REDIRECTS
   )
     return "unverifiable";
-  return isEditorial(state, role) ? "editorial" : null;
+  if (isEditorial(state, role)) return "editorial";
+  return role === "loser" && (await isSelected(ctx, place._id))
+    ? "editorial"
+    : null;
 }
 
 export const isVenueBlock = (reason: string): reason is VenueBlock =>
@@ -126,6 +130,6 @@ export const VENUE_ADVICE: Record<VenueBlock, string> = {
   apple_pending:
     "This compares Apple data with open data. Leave it until the Apple question is answered",
   editorial:
-    "An editor picked, verified, sourced or set a fact on this venue. Merge the other one into it, unless both are editorial",
+    "An editor picked, approved, verified, sourced or set a fact on this venue. Merge the other one into it, unless both are editorial",
   unverifiable: "This venue has more rows than one check reads. Leave it",
 };

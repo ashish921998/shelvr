@@ -124,7 +124,7 @@ async function survivingCity(ctx: QueryCtx, cityId: Id<"cities">) {
   return target && !target.mergedInto ? target : null;
 }
 
-async function namedCities(
+export async function namedCities(
   ctx: QueryCtx,
   folded: string,
   countryCode: string | undefined,

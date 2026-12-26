@@ -375,8 +375,27 @@ export default defineSchema({
   placeVisibilityChecks: defineTable({
     operationId: v.id("placeVisibilityOperations"),
     placeId: v.id("places"),
-    updatedAt: v.number(),
+    updatedAt: v.optional(v.number()),
   }).index("by_operation_id_and_place_id", ["operationId", "placeId"]),
+
+  placeSelections: defineTable({
+    placeId: v.id("places"),
+    cityId: v.id("cities"),
+    approved: v.boolean(),
+    approvedAt: v.optional(v.number()),
+    pickedAt: v.optional(v.number()),
+    vibes: v.array(v.string()),
+    occasions: v.array(v.string()),
+    groups: v.array(v.string()),
+    dayparts: v.array(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_place_id", ["placeId"])
+    .index("by_city_id_and_approved_and_picked_at", [
+      "cityId",
+      "approved",
+      "pickedAt",
+    ]),
 
   placeReviewDecisions: defineTable({
     reviewId: v.id("placeMatchReviews"),

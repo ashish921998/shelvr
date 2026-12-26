@@ -15,6 +15,7 @@
       "entry": [
         "tools/git-trailer.test.mjs",
         "tools/main-module.test.mjs",
+        "tools/place-editor/app.mjs",
         "tools/release-guards.test.mjs",
         "tools/verify-ci.cjs",
         "tools/verify-convex-api.test.mjs",
