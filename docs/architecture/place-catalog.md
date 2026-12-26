@@ -2684,8 +2684,8 @@ Foursquare import, with a complete record: name, city, point, provider id and re
 
 The review also stores the country, region and kind of the record, so settling finds the same city as the import did and warns
 `different_kind` before a hotel joins a cafe. A review from before these fields has none of them, and gives no such warning, until its area is imported again with a newer release. The same release fills them only while the review
-keeps its reason. When several towns of that name still fit, the preview warns
-`several_cities`: a new venue would get the nearest one. Import the area again, or check the town before confirming.
+keeps its reason. When several towns of that name still fit, or the name has more than 50 entries in the record's country (or anywhere, when it has none), the preview warns
+`several_cities`: a new venue would get the nearest one, or none when there are too many to compare. Import the area again, or check the town before confirming.
 There is no warning when the catalog knows only one town of that name and it is the wrong one, so do not settle such an old review as new
 before its area is imported again.
 
