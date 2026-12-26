@@ -68,13 +68,6 @@ private struct AlpineLaunchView: View {
                 .frame(width: bounds.size.width, height: bounds.size.height)
                 .clipped()
             }
-            .overlay(alignment: .bottom) {
-              Text(copy("splash.mapCredit"))
-                .font(.caption2).foregroundStyle(palette.muted)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, ShelvrStyle.Space.inset)
-                .padding(.bottom, 38)
-            }
             .opacity(frame.mapOpacity)
           }
           .onChange(of: frame.phase, initial: true) { _, next in

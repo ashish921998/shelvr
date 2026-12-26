@@ -96,7 +96,7 @@ async function seed(
     await ctx.db.patch(placeId, { [MIRROR[provider]]: ref });
     return;
   }
-  const request = { placeId, provider, matchedBy: "editor" as const };
+  const request = { placeId, provider, matchedBy: "import" as const };
   if (state.kind === "other") {
     await setProviderRef(ctx, { ...request, ref: `${ref}9`, mode: "attach" });
     return;

@@ -43,26 +43,26 @@ the open rows by harm with a suggested check.
 
 ## Coverage
 
-380 invariants: 40 covered, 340 open.
+385 invariants: 41 covered, 344 open.
 
 | Enforced by  | Rows |
 | ------------ | ---- |
 | `TLA+`       | 1    |
 | `exhaustive` | 2    |
-| `property`   | 32   |
+| `property`   | 33   |
 | `type`       | 2    |
 | `lint`       | 1    |
 | `CI`         | 2    |
-| `example`    | 253  |
+| `example`    | 257  |
 | `review`     | 15   |
 | `none`       | 72   |
 
 | Harm      | Rows | Covered | Open |
 | --------- | ---- | ------- | ---- |
-| privacy   | 84   | 9       | 75   |
+| privacy   | 85   | 9       | 76   |
 | security  | 28   | 3       | 25   |
 | money     | 55   | 1       | 54   |
-| data loss | 36   | 10      | 26   |
+| data loss | 39   | 11      | 28   |
 | stuck     | 53   | 3       | 50   |
 | display   | 125  | 14      | 111  |
 
@@ -75,7 +75,7 @@ the open rows by harm with a suggested check.
 | PLAN   | Saved date plans                       | 4    | 1       |
 | TRIP   | Trips                                  | 6    | 0       |
 | VISIT  | Visits and passport                    | 7    | 0       |
-| PLACE  | Places                                 | 29   | 14      |
+| PLACE  | Places                                 | 34   | 15      |
 | ACCT   | Accounts and the API contract          | 21   | 3       |
 | BILL   | Billing and entitlement                | 20   | 1       |
 | INV    | Invites                                | 7    | 0       |
@@ -368,6 +368,11 @@ action was in flight").
 | PLACE-27 | An operation hides only an unmerged `catalog` venue of a known import that no editor, Apple id or other source has touched, and hides a whole import only once that import is final.                                                                                                            | `model/placeVisibility.ts:hideVerdict`, `requireRun`                                                                                                                          | `example` `placeVisibility.test.ts`                                                                                                                                 | data loss |
 | PLACE-28 | A restore changes a venue only while `hiddenBy` names the operation it restores, and only to `catalog`.                                                                                                                                                                                         | `model/placeVisibility.ts:restoreVerdict`, `placeVisibility.ts:advance`                                                                                                       | `property` `placeVisibility.property.test.ts`; `placeImports:audit` (`brokenHides`)                                                                                 | data loss |
 | PLACE-29 | A preview writes nothing, and an operation changes no venue until its whole target matched the preview it was confirmed with, and none whose `updatedAt` is not the one it checked.                                                                                                             | `placeVisibility.ts:previewPage`, `advance` (`checking`)                                                                                                                      | `example` `placeVisibility.test.ts`                                                                                                                                 | data loss |
+| PLACE-30 | An operator's answer stands: no import moves a settled id to another venue, and one asks again only when the record names a venue that was not considered.                                                                                                                                      | `model/settledIds.ts`, `model/reviewSettlement.ts:applySettlement`                                                                                                            | `property` `placeIdentity.property.test.ts`; `placeMerges:audit`                                                                                                    | data loss |
+| PLACE-31 | A merge only joins two unhidden, unmerged `catalog` venues with nothing from Apple, takes no id from a third venue, and leaves every redirect one hop from its survivor.                                                                                                                        | `model/venueChecks.ts:venueBlock`, `model/placeMerge.ts:planMerge`, `applyMerge`                                                                                              | `example` `placeMerges.test.ts`; partial `property` `placeIdentity.property.test.ts` (owners and redirects); `placeMerges:audit`                                    | data loss |
+| PLACE-32 | A decision or merge writes only when every row that decides it is unchanged since the preview, and the same confirmation never writes twice.                                                                                                                                                    | `placeIdentityReviews.ts:settle`, `placeMerges.ts:start`                                                                                                                      | `example` `placeIdentityReviews.test.ts`, `placeMerges.test.ts`                                                                                                     | data loss |
+| PLACE-33 | A merge changes only `placeId` on a private link, moves every link of an active account, and none of an account being deleted.                                                                                                                                                                  | `model/placeMerge.ts:moveLinks`                                                                                                                                               | `example` `placeMerges.test.ts`; `placeMerges:audit` (`strandedLinks`)                                                                                              | privacy   |
+| PLACE-34 | An import, a visibility operation, a decision and a merge never run over an unfinished merge.                                                                                                                                                                                                   | `model/openMerge.ts:requireNoMerge`, `model/catalogGuard.ts`                                                                                                                  | `example` `placeMerges.test.ts`                                                                                                                                     | data loss |
 
 ## Accounts, sign-in and the API contract
 
@@ -774,6 +779,7 @@ between them). The suggested property tests for those rows run random sequences 
 | AND-37   | privacy   | example           | property test: sign-in sequences consume a welcome draft once, by the account that signs in.                                                                                                                                                                                                                                                                        |
 | AND-44   | privacy   | example           | property test: arbitrary push and exception payloads yield no user content in analytics.                                                                                                                                                                                                                                                                            |
 | AND-45   | privacy   | example           | property test: session sequences identify once per account and flush opens only for it.                                                                                                                                                                                                                                                                             |
+| PLACE-33 | privacy   | example           | property test: random links, accounts and deletions around a merge leave each link on the survivor or with its deletion.                                                                                                                                                                                                                                            |
 | IOS-15   | security  | none              | type or schema change: store the session keychain item as `ThisDeviceOnly`.                                                                                                                                                                                                                                                                                         |
 | IOS-57   | security  | none              | property test: a subject change between issue and store always revokes the new share token.                                                                                                                                                                                                                                                                         |
 | AND-08   | security  | none              | property test: the backend refuses an auth code exchanged with any other verifier.                                                                                                                                                                                                                                                                                  |
@@ -878,6 +884,9 @@ between them). The suggested property tests for those rows run random sequences 
 | PLACE-19 | data loss | example           | property test: random venues and one record; it joins only when a separate model of the rules says so.                                                                                                                                                                                                                                                              |
 | PLACE-27 | data loss | example           | property test: random venue fields, references and facts through `hideVerdict` are eligible only when a separate model of the rules says so.                                                                                                                                                                                                                        |
 | PLACE-29 | data loss | example           | property test: a random write between a preview and its start leaves every venue as it was, or changes nothing the preview named.                                                                                                                                                                                                                                   |
+| PLACE-31 | data loss | example           | property test: random venue fields, references and facts through `venueBlock` are mergeable only when a separate model of the rules says so.                                                                                                                                                                                                                        |
+| PLACE-32 | data loss | example           | property test: a random write between a preview and its confirmation makes the write fail, or touches nothing the preview read.                                                                                                                                                                                                                                     |
+| PLACE-34 | data loss | example           | the same property test, with an import, a visibility operation and a merge started in random order.                                                                                                                                                                                                                                                                 |
 
 ### Stuck
 

@@ -38,3 +38,14 @@ export const matchReviewReasonValidator = v.union(
 );
 
 export type MatchReviewReason = Infer<typeof matchReviewReasonValidator>;
+
+export const refStateValidator = v.union(
+  v.literal("active"),
+  v.literal("retired"),
+);
+
+export const matchedByValidator = v.union(
+  v.literal("import"),
+  v.literal("checked_search"),
+  v.literal("editor"),
+);

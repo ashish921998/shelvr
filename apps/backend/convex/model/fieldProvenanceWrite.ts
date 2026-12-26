@@ -6,6 +6,7 @@ import {
   confirmedExpiry,
   decide,
   DETAIL_FIELD_KEYS,
+  FIELD_GROUPS,
   expirationPlan,
   groupKeys,
   holdsDetails,
@@ -213,19 +214,44 @@ export async function carryFieldHistory(
   const dated = sources.filter((row) => row.expiresAt !== undefined);
   for (const row of [...history, ...dated])
     await recordExpiration(ctx, { ...row, placeId: to });
-  for (const { field } of sources) {
-    const open = await openValueConflicts(ctx, from, field);
-    for (const review of open) {
-      const { proposedSource: source, proposedObservedAt: observedAt } = review;
-      if (
-        review.proposedExpiresAt !== undefined &&
-        source !== undefined &&
-        observedAt !== undefined
-      )
-        await recordExpiration(ctx, { placeId: to, field, source, observedAt });
-    }
-    await resolveConflicts(ctx, open, Date.now());
+  await carryValueConflicts(ctx, await openConflictsOf(ctx, from), to);
+}
+
+export async function openConflictsOf(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+): Promise<Doc<"placeMatchReviews">[]> {
+  const sources = await ctx.db
+    .query("placeFieldSources")
+    .withIndex("by_place_and_field", (q) => q.eq("placeId", placeId))
+    .take(MAX_HISTORY);
+  const fields = new Set([...FIELD_GROUPS, ...sources.map((row) => row.field)]);
+  const open: Doc<"placeMatchReviews">[] = [];
+  for (const field of fields)
+    open.push(...(await openValueConflicts(ctx, placeId, field)));
+  return open;
+}
+
+export async function carryValueConflicts(
+  ctx: MutationCtx,
+  open: Doc<"placeMatchReviews">[],
+  to: Id<"places">,
+): Promise<void> {
+  for (const review of open) {
+    const {
+      field,
+      proposedSource: source,
+      proposedObservedAt: observedAt,
+    } = review;
+    if (
+      review.proposedExpiresAt !== undefined &&
+      field !== undefined &&
+      source !== undefined &&
+      observedAt !== undefined
+    )
+      await recordExpiration(ctx, { placeId: to, field, source, observedAt });
   }
+  await resolveConflicts(ctx, open, Date.now());
 }
 
 async function expireProposals(

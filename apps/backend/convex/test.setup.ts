@@ -4,6 +4,7 @@ import { register as registerRateLimiter } from "@convex-dev/rate-limiter/test";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { AI_CONSENT_VERSION } from "./model/aiConsent";
+import { senderOf } from "./model/providerRefs";
 import schema from "./schema";
 import { expect, vi } from "vitest";
 import type { FunctionArgs, WithoutSystemFields } from "convex/server";
@@ -359,11 +360,12 @@ export async function expectProviderRefsConsistent(
     open.map(({ provider, ref, reason }) => `${provider}|${ref}|${reason}`),
   );
   const problems = new Set(
-    open.map(({ provider, ref, reason, placeId, field, proposedSource }) =>
-      reason === "value_conflict"
+    open.map((review) => {
+      const { provider, ref, reason, placeId, field, proposedSource } = review;
+      return reason === "value_conflict"
         ? `${placeId}|${field}|${proposedSource}|${reason}`
-        : `${provider}|${ref}|${proposedSource}|${reason}`,
-    ),
+        : `${provider}|${ref}|${proposedSource}|${senderOf(review)}|${reason}`;
+    }),
   );
   expect(problems.size).toBe(open.length);
   const holders = new Map<RefKey, Set<Id<"places">>>();
