@@ -13,6 +13,7 @@ import {
   readTarget,
   targetValidator,
 } from "./model/officialEnrichment";
+import { requireNoMerge } from "./model/openMerge";
 
 const MAX_READING_AGE_MS = 5 * 60 * 1000;
 
@@ -56,6 +57,7 @@ export const write = internalMutation({
       now - observedAt > MAX_READING_AGE_MS
     )
       return { problem: "stale_reading" };
+    await requireNoMerge(ctx);
     const found = await readTarget(ctx, placeId);
     if ("problem" in found) return found;
     const planned = await planWrite(ctx, found, {

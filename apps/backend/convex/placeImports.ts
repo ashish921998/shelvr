@@ -36,6 +36,7 @@ import {
   progressValidator,
 } from "./model/importRun";
 import { logEvent } from "./model/log";
+import { requireNoMerge } from "./model/openMerge";
 import {
   batchDigest,
   covers,
@@ -104,6 +105,7 @@ export const start = internalMutation({
       throw new Error(
         `Import ${open._id} is still ${open.state}; ${open.state === "finalizing" ? "resume" : "resume or cancel"} it`,
       );
+    await requireNoMerge(ctx);
     const runId = await ctx.db.insert("placeImportRuns", {
       ...header,
       observedAt,

@@ -4,8 +4,8 @@ An operator reads the official website of **one** catalog venue, sees which fact
 separate step, writes them. It follows the [places design](../architecture/place-catalog.md#enrichment-and-provenance)
 and uses the checks of [Phase 3C.1](place-enrichment.md), which win if this page disagrees.
 
-It ships switched off, and **no venue can use it yet**: nothing records an editor's approval of a website
-until [Phase 4A does](#what-phase-4a-must-write). There is no schedule, no crawl, no AI, no new table and no public
+It ships switched off. A venue can use it only after an editor confirms its official website in the
+[venue editor](../architecture/place-editor.md), as [agreed with Phase 4A](#what-phase-4a-must-write). There is no schedule, no crawl, no AI, no new table and no public
 function. It reads and writes nothing about a person.
 
 ## How it works
@@ -186,7 +186,7 @@ For Lisbon, start in `preview` on a handful of venues with approved websites, an
 - Many sites have no structured data, or load it with a script. They return `no_data`.
 - A venue type that is not in the list in `model/officialVenue.ts` returns `no_venue`.
 - A closing time before the opening time is the next day, as schema.org says. A typo such as 11:00 to 10:00 reads as 23 hours, so read the preview.
-- When Phase 3B.4B merges two venues in steps, a write should also stop while that merge is open. Whichever lands second adds the check.
+- A write fails while any venue merge is open. Finish the merge with `tools/place-identity.mjs` first.
 - Nothing limits how often an operator runs it.
 - The facts are what the site says. A site can be out of date.
 

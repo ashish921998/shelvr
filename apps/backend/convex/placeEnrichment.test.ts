@@ -231,6 +231,24 @@ describe("the approved website", () => {
     return "problem" in result ? result.problem : "read";
   };
 
+  it("accepts a website that the venue editor confirmed", async () => {
+    const t = newConvexTest();
+    const other = "https://old.example/";
+    const placeId = await addVenue(t, {}, { website: other, approve: "" });
+    expect(await refused(t, placeId)).toBe("website_not_approved");
+    const venue = await t.query(internal.placeEditor.venue, { placeId });
+    expect(
+      await t.mutation(internal.placeEditor.saveFacts, {
+        placeId,
+        revision: venue!.revision,
+        sourceUrl: SITE,
+        facts: { website: { url: SITE, checkedOfficial: true } },
+      }),
+    ).toMatchObject({ kind: "saved" });
+    servePage();
+    expect(await planned(t, placeId)).toHaveProperty("confirmation");
+  });
+
   it("needs an editor's lock on that exact address", async () => {
     const t = newConvexTest();
     const bare = await t.run(
@@ -491,6 +509,42 @@ describe("a write", () => {
         started,
       );
     }
+  });
+
+  it("waits for an open merge", async () => {
+    const t = newConvexTest();
+    const placeId = await addVenue(t);
+    servePage();
+    const confirmation = await confirmed(t, placeId);
+    const mergeId = await t.run(
+      async (ctx) =>
+        await ctx.db.insert("placeMerges", {
+          survivorId: placeId,
+          loserId: placeId,
+          keep: [],
+          reason: "Same venue",
+          confirmation: "a",
+          state: "links",
+          moved: [],
+          replaced: [],
+          redirects: [],
+          linkSource: 0,
+          results: {},
+          startedAt: 1,
+          updatedAt: 1,
+        }),
+    );
+    const before = await everything(t);
+    servePage();
+    await expect(apply(t, placeId, confirmation)).rejects.toThrow(
+      "has not finished",
+    );
+    expect(await everything(t)).toEqual(before);
+    await t.run(
+      async (ctx) => await ctx.db.patch(mergeId, { state: "completed" }),
+    );
+    servePage();
+    expect(await apply(t, placeId, confirmation)).toHaveProperty("written");
   });
 
   it("refuses a page that changed after the preview", async () => {
