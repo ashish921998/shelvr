@@ -103,6 +103,14 @@ export const selectionOf = (ctx: QueryCtx, placeId: Id<"places">) =>
     .withIndex("by_place_id", (q) => q.eq("placeId", placeId))
     .unique();
 
+export async function isSelected(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+): Promise<boolean> {
+  const selection = await selectionOf(ctx, placeId);
+  return selection?.approved === true || selection?.pickedAt !== undefined;
+}
+
 export const detailsOf = (ctx: QueryCtx, placeId: Id<"places">) =>
   ctx.db
     .query("placeDetails")

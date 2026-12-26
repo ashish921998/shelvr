@@ -118,7 +118,7 @@ cd ../../../shelvr && git worktree remove --force ../shelvr-editor-check
 - An approval that no longer counts, such as one on a hidden venue, still uses one of the city's 300 until it is removed.
 - A venue added by hand can be taken down while it has no provider id. It cannot be brought back here, and its name stays taken at that spot.
 - An imported venue is hidden with `tools/place-visibility.mjs`, not here.
-- When two venues are merged, the approval stays on the one that went away, so neither is in plans until the survivor is approved.
+- An approved venue or a Pick cannot be merged into another one. Merge the other one into it, or remove the approval and the Pick first.
 - There is no record of who made a change.
 
 ## Roll back

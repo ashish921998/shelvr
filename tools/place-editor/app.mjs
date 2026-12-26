@@ -1062,14 +1062,20 @@ async function search(event) {
   });
 }
 
+const cityLabel = (city) =>
+  [city.name, city.region, city.countryCode].filter(Boolean).join(", ");
+
+function showCity() {
+  const { city } = state;
+  $("city-name").value = city?.name ?? "";
+  $("city-status").textContent = city === null ? "" : cityLabel(city);
+}
+
 function chooseCity(city) {
-  if (!mayLeave()) return;
+  if (!mayLeave()) return showCity();
   state.city = city;
   sessionStorage.setItem(CITY_KEY, city.name);
-  $("city-name").value = city.name;
-  $("city-status").replaceChildren(
-    [city.name, city.region, city.countryCode].filter(Boolean).join(", "),
-  );
+  showCity();
   if (state.venue !== null) showVenue(state.venue);
   else if ($("editor").querySelector('form[data-key="add"]')) {
     $("editor").replaceChildren();
@@ -1092,7 +1098,7 @@ async function findCity(name) {
         h(
           "button",
           { type: "button", onclick: () => chooseCity(city) },
-          [city.name, city.region, city.countryCode].filter(Boolean).join(", "),
+          cityLabel(city),
         ),
       ),
     );

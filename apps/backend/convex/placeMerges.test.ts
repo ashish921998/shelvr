@@ -518,6 +518,32 @@ describe("what cannot be merged", () => {
     });
   });
 
+  it.each([{ approved: true }, { approved: false, pickedAt: 1 }])(
+    "a loser that an editor selected: %o",
+    async (chosen) => {
+      const { t, pair, survivorId, loserId } = await castles();
+      await t.run(async (ctx) => {
+        const [city] = await ctx.db.query("cities").collect();
+        await ctx.db.insert("placeSelections", {
+          placeId: loserId,
+          cityId: city._id,
+          vibes: [],
+          occasions: [],
+          groups: [],
+          dayparts: [],
+          updatedAt: 1,
+          ...chosen,
+        });
+      });
+      expect(await blocked(t, pair)).toEqual(["loser editorial"]);
+      await merge(t, {
+        survivorId: loserId,
+        loserId: survivorId,
+        keep: KEEP_B,
+      });
+    },
+  );
+
   it("an id that a third venue also claims, or a broken merge", async () => {
     const { t, pair, loserId } = await castles();
     const third = await insertPlace(t, "Third", {

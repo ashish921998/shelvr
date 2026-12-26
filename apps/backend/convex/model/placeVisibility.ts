@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { paging } from "./countScan";
-import { selectionOf } from "./editorialCandidates";
+import { isSelected } from "./editorialCandidates";
 import { batchDigest, linkDigest } from "./openDataset";
 import { requireNoMerge } from "./openMerge";
 import type { Protection, Verdict } from "./placeVisibilityFields";
@@ -251,9 +251,7 @@ async function hideVerdict(
     place.sources !== undefined
   )
     return "editorial";
-  const selection = await selectionOf(ctx, place._id);
-  if (selection?.approved || selection?.pickedAt !== undefined)
-    return "editorial";
+  if (await isSelected(ctx, place._id)) return "editorial";
   const redirect = await ctx.db
     .query("places")
     .withIndex("by_merged_into", (q) => q.eq("mergedInto", place._id))
