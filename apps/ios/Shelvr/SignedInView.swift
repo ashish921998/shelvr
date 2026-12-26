@@ -14,6 +14,8 @@ struct SignedInView: View {
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
+  @State private var savedCities: [String]?
+  @State private var citySearch: CuratedCity?
   @State private var mapFocus: MapFocus?
   @State private var searchRequestID = UUID()
   @State private var recentSearches = RecentSearches()
@@ -106,7 +108,7 @@ struct SignedInView: View {
 
   private func goOut() {
     librarySearchSeed = nil
-    setPath(path + [.goOut(city: mapCity)])
+    setPath(path + [.goOut(city: GoOutCities.start(inView: mapCity, saved: savedCities, search: citySearch))])
   }
 
   private var readyPersonalRequest: UUID? {
@@ -289,6 +291,15 @@ struct SignedInView: View {
     }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }
+    .task {
+      do { for try await found in backend.curatedCity(named: "") { citySearch = found } }
+      catch { if !Task.isCancelled, citySearch == nil { citySearch = .closed } }
+    }
+    .task(id: citySearch?.open) {
+      guard citySearch?.open == true else { return }
+      do { for try await listed in backend.libraryCities() { savedCities = listed.withPlaces.map(\.city) } }
+      catch {}
+    }
     .task(id: access.plan?.expiresAt) {
       if let expiration = access.plan?.expiresAt, access.pro { await access.expire(at: expiration) }
     }
@@ -363,7 +374,7 @@ struct SignedInView: View {
     case let .dateCities(day):
       PlanCityView(target: { .datePlan(city: $0, date: day) })
     case let .goOutCities(day):
-      PlanCityView(target: { .goOut(city: $0, date: day) }, singleCity: replace)
+      PlanCityView(target: { .goOut(city: $0, date: day) }, search: citySearch, singleCity: replace)
     case nil: ShellDestination()
     }
   }
@@ -441,6 +452,7 @@ private struct ShellDestination: View {
 
 private struct PlanCityView: View {
   let target: (String) -> AppLink
+  var search: CuratedCity?
   var singleCity: ((AppLink) -> Void)?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -451,6 +463,7 @@ private struct PlanCityView: View {
   @State private var query = ""
   @State private var curated: CuratedCity?
   @State private var answered = ""
+  @State private var left = false
 
   private var name: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -459,7 +472,7 @@ private struct PlanCityView: View {
       if failed {
         Button(copy("common.retry")) { attempt += 1 }
       } else if let cities {
-        if curated?.open == true {
+        if (curated ?? search)?.open == true {
           VStack(spacing: 0) {
             TripSearchField(prompt: copy("tripSetup.searchCity"), text: $query, palette: palette)
               .padding(.horizontal, ShelvrStyle.Space.screen).padding(.vertical, ShelvrStyle.Space.related)
@@ -480,12 +493,13 @@ private struct PlanCityView: View {
       failed = false
       do {
         for try await listed in backend.libraryCities() {
-          cities = listed.filter { $0.placeCount != 0 }
+          cities = listed.withPlaces
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
+    .onDisappear { left = true }
     .task(id: onlyTarget) {
-      if let onlyTarget { singleCity?(onlyTarget) }
+      if let onlyTarget, !left { singleCity?(onlyTarget) }
     }
     .task(id: name) {
       do {
@@ -499,8 +513,7 @@ private struct PlanCityView: View {
   }
 
   private var onlyTarget: AppLink? {
-    guard let cities, cities.count == 1, let only = cities.first else { return nil }
-    return target(only.city)
+    GoOutCities.withoutChoosing(saved: cities?.map(\.city) ?? [], search: curated ?? search).map(target)
   }
 
   @ViewBuilder private func list(_ names: [String]) -> some View {

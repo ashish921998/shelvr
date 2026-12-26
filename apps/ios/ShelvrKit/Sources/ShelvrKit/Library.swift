@@ -119,6 +119,10 @@ extension LibraryCity {
   }
 }
 
+extension [LibraryCity] {
+  public var withPlaces: [LibraryCity] { filter { $0.placeCount != 0 } }
+}
+
 public enum LibrarySearchState: Sendable {
   case loading, items(String, [LibrarySave], city: String? = nil), failure(String, city: String? = nil)
 

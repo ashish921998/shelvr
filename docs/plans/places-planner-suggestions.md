@@ -24,7 +24,7 @@ reading them sends nothing to another company. Only counts are logged.
 
 Both are Convex environment variables. Only the exact value `true` turns one on. They are independent.
 
-- `DATE_CATALOG_ENABLED`: dates, and the city search that lets someone with no saves pick a covered city.
+- `DATE_CATALOG_ENABLED`: dates, and the city search that lets someone pick a covered city they have no saves in.
 - `TRIP_CATALOG_ENABLED`: trips.
 
 With a control off, the catalog is not read. A catalog error is logged as `planner_catalog_failed`, and the planner
@@ -125,7 +125,11 @@ needs cleaning up.
 
 ## Known limits
 
-- iOS: someone with saves in exactly one city goes straight to that city from Go out, as today, so they do not see the search there.
+- iOS: someone with saves in exactly one city sees the city search from Go out only while `DATE_CATALOG_ENABLED` is on. Their city is
+  listed under it. With the control off they go straight to that city once the server has answered. Until then,
+  for example offline, the city is listed and can be tapped.
+- iOS: with saves in two or more cities, Go out from the map still opens the saved city in view. To reach the search, zoom
+  the map out first.
 - Android has no start time for a date. It plans for the usual start of the chosen day, and with no day it does not check hours by date.
 - A date uses at most 30 reviewed places for each stop, from the first 300 that the reader returns.
 - The ranker returns at most 100 places for a trip, so a city with more approved venues never shows them all at once.
