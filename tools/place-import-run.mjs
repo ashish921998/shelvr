@@ -63,7 +63,7 @@ export function convexCall(name, args, prod = false, stderr = "inherit") {
       stdio: ["ignore", "pipe", stderr],
     },
   );
-  return JSON.parse(output);
+  return output.trim() === "" ? null : JSON.parse(output);
 }
 
 export async function attempt(action, wait = sleep) {

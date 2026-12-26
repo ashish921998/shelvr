@@ -275,9 +275,7 @@ function settleApply(venue, { problem, written }, wasSent) {
     return "applied";
   }
   venue.problem =
-    problem === "changed_since_preview" && wasSent
-      ? "possibly_written"
-      : problem;
+    OUTDATED.has(problem) && wasSent ? "possibly_written" : problem;
   if (OUTDATED.has(problem)) venue.state = "pending";
   else if (!PASSING.has(problem)) venue.state = "skipped";
   if (!wasSent) delete venue.sent;

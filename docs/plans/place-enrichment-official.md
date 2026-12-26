@@ -53,8 +53,8 @@ the one the browser shows after any redirect.
 ## How the page is read
 
 One `GET` through `safeFetch`, which refuses private addresses. The limits are 10 seconds, 1 MB and HTML only. A page that is too large is refused, not cut,
-because half a page could hold half a schedule. Previews and applies together read one site at most 3 times at once and 6 times a minute, and all sites 10 times at once and 30
-times a minute. A read over that is refused as `throttled` before the site is contacted, with the time to wait. **No redirect is followed**, not even on the same site, so no other address is ever contacted.
+because half a page could hold half a schedule. Previews and applies together read one site 6 times a minute on average after a burst of 3, and all sites 30 times a minute on
+average after a burst of 10. A read over that is refused as `throttled` before the site is contacted, with the time to wait. **No redirect is followed**, not even on the same site, so no other address is ever contacted.
 
 Only `application/ld+json` blocks in the schema.org vocabulary are read. One broken block, one with a repeated key, or one item described in two different places, refuses the page, because it could describe
 another branch. Text, microdata and RDFa are ignored.

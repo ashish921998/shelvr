@@ -362,16 +362,39 @@ test("a stale preview goes back to be read and reviewed again", async () => {
   );
 });
 
-test("a lost apply answer is not called a conflict", async () => {
-  const { run, options, saves } = await planned([venue("a")], {
-    "apply a": [new Error("cut off"), { problem: "changed_since_preview" }],
+for (const problem of ["changed_since_preview", "stale_preview"])
+  test(`a lost apply answer is not called ${problem}`, async () => {
+    const { run, options, saves } = await planned([venue("a")], {
+      "apply a": [new Error("cut off"), { problem }],
+    });
+    await preview(run, options);
+    const request = { ...options, ids: ["a"], confirm: confirm(run) };
+    await assert.rejects(apply(run, request), /cut off/);
+    const resumed = saves.at(-1);
+    assert.deepEqual(outcomes(await apply(resumed, request)), {
+      a: "possibly_written",
+    });
+    assert.deepEqual(queue(resumed), ["a"]);
   });
-  await preview(run, options);
-  const request = { ...options, ids: ["a"], confirm: confirm(run) };
-  await assert.rejects(apply(run, request), /cut off/);
-  assert.deepEqual(outcomes(await apply(saves.at(-1), request)), {
-    a: "possibly_written",
+
+test("a call that returns null prints nothing, and is read as null", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "enrichment-"));
+  t.after(() => rmSync(directory, { recursive: true }));
+  writeFileSync(join(directory, "pnpm"), "#!/bin/sh\nexit 0\n", {
+    mode: 0o755,
   });
+  const source = new URL("./place-import-run.mjs", import.meta.url).href;
+  const { stdout } = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `import { convexCall } from ${JSON.stringify(source)};
+       console.log(convexCall("a:b", {}) === null);`,
+    ],
+    { encoding: "utf8", env: { PATH: `${directory}:/usr/bin:/bin` } },
+  );
+  assert.equal(stdout.trim(), "true");
 });
 
 test("a category is listed for staff and never sent", async () => {

@@ -83,7 +83,7 @@ After confirming a website, read that venue with `preview <run file> <venue id>`
 - **One venue's problem does not stop the others.** A site that is down, slow or returns an error is tried again by the next previews, three times in all. A page that cannot be
   used is not tried again unless you name the venue.
 - **A call that breaks stops the command**, because the cause is usually the deployment or an open merge. It is never repeated by itself, since each repeat would contact the site.
-- **An apply is safe to repeat.** A venue this run wrote is not sent again. If an answer was lost, the server refuses the used confirmation and the venue is reported as
+- **An apply is safe to repeat.** A venue this run wrote is not sent again. If an answer was lost, the server refuses the used or expired confirmation and the venue is reported as
   `possibly_written`. Preview it: a group shown as `confirm` is already stored.
 - **Anything that changed after the review is not written.** The venue is reported as `stale_preview` or `changed_since_preview` and waits for a new preview and review.
 - The review's confirmation covers every preview in the run file, so a new preview needs a new review.
@@ -118,7 +118,7 @@ Expected: ten numbered lines, then `The place enrichment batch workflow passed`,
 
 1. **90 days** before hours are old.
 2. **10 sites a preview**, 20 at most, so a person can review them within the 30 minutes that a preview lasts.
-3. **The read limits**: 6 a minute for one site and 30 a minute for all.
+3. **The read limits**: 6 a minute for one site after a burst of 3, and 30 a minute for all after a burst of 10.
 4. **Hours only** decides who is read, unless `--facts=all` is passed.
 
 The defaults of [Phase 3C.2](place-enrichment-official.md#defaults-to-approve-before-turning-it-on) are still open too, `robots.txt` among them.
