@@ -20,7 +20,8 @@ const read = (...blocks: unknown[]) =>
 const facts = (fields: Record<string, unknown>) => {
   const result = read(restaurant(fields));
   if ("problem" in result) throw new Error(result.problem);
-  return result;
+  const { facts, unreadable } = result;
+  return { facts, unreadable };
 };
 
 const normalized = (fields: Record<string, unknown>) =>
@@ -58,7 +59,7 @@ describe("which venue a page describes", () => {
           },
         ],
       }),
-    ).toEqual({ facts: {}, unreadable: [] });
+    ).toEqual({ facts: {}, unreadable: [], types: ["Restaurant"] });
   });
 
   it("accepts a street and postal code when there is no point", () => {
@@ -245,6 +246,7 @@ describe("which venue a page describes", () => {
     expect(read(whole, whole, reference)).toEqual({
       facts: {},
       unreadable: [],
+      types: ["Restaurant"],
     });
   });
 

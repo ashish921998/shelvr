@@ -2840,7 +2840,8 @@ ordinary rows that older code already follows, with one exception: older code as
 - **PR boundaries:** 3A. provenance and refresh; 3B.1. normalization, vocabulary and preview; 3B.2. the
   matcher, city resolution, the importer and `placeDetails`; 3B.3. the Lisbon pilot; 3B.4A. hiding and restoring
   imported venues; 3B.4B. settling identity reviews and merging catalog venues; 3B.4C. a faster matcher; 3B.5. central
-  Lisbon in production, if approved; then AI drafts; 3D. the Apple-point pass.
+  Lisbon in production, if approved; 3C.1, 3C.2 and 3C.4.
+  [official websites](../plans/place-enrichment-official.md), one venue or [one city](../plans/place-enrichment-batch.md) at a time; then AI drafts; 3D. the Apple-point pass.
 - **User-visible impact:** search finds more places.
 
 ### Phase 4: internal dashboard and editorial curation

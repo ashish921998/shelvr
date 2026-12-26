@@ -1,20 +1,29 @@
+import { paginationOptsValidator } from "convex/server";
 import { type Infer, v } from "convex/values";
 
 import { internalMutation, internalQuery } from "./_generated/server";
+import {
+  surveyArgs,
+  surveyCity,
+  surveyValidator,
+} from "./model/enrichmentCandidates";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
 import { logEvent } from "./model/log";
 import {
   canRead,
   isWritable,
   openPreview,
+  planCategory,
   planValidator,
   planWrite,
   problemValidator,
   readTarget,
+  siteKey,
   targetOf,
   targetValidator,
 } from "./model/officialEnrichment";
 import { requireNoMerge } from "./model/openMerge";
+import { rateLimiter } from "./model/rateLimiter";
 import { stableJson } from "./model/stableJson";
 
 const MAX_READING_AGE_MS = 5 * 60 * 1000;
@@ -40,16 +49,48 @@ export const target = internalQuery({
   },
 });
 
+export const candidates = internalQuery({
+  args: { ...surveyArgs, paginationOpts: paginationOptsValidator },
+  returns: v.union(surveyValidator, problemValidator),
+  handler: async (ctx, { paginationOpts, ...request }) =>
+    canRead()
+      ? await surveyCity(ctx, request, paginationOpts)
+      : { problem: "disabled" },
+});
+
+export const reserveRead = internalMutation({
+  args: { url: v.string() },
+  returns: v.union(v.number(), v.null()),
+  handler: async (ctx, { url }) => {
+    const key = siteKey(url);
+    const site = await rateLimiter.check(ctx, "officialSite", { key });
+    const all = await rateLimiter.check(ctx, "officialSiteGlobal");
+    if (!site.ok || !all.ok)
+      return Math.max(site.retryAfter ?? 0, all.retryAfter ?? 0);
+    await rateLimiter.limit(ctx, "officialSite", { key });
+    await rateLimiter.limit(ctx, "officialSiteGlobal");
+    return null;
+  },
+});
+
 export const plan = internalQuery({
-  args: { placeId: v.id("places"), previewedAt: v.number(), ...observed },
+  args: {
+    placeId: v.id("places"),
+    previewedAt: v.number(),
+    types: v.optional(v.array(v.string())),
+    ...observed,
+  },
   returns: v.union(planValidator, problemValidator),
-  handler: async (ctx, { placeId, fetched, ...request }) => {
+  handler: async (ctx, { placeId, fetched, types = [], ...request }) => {
     if (!canRead()) return { problem: "disabled" };
     const found = await readTarget(ctx, placeId);
     if ("problem" in found) return found;
     if (!isSameTarget(fetched, targetOf(found)))
       return { problem: "changed_during_read" };
-    return await planWrite(ctx, found, request);
+    return {
+      ...(await planWrite(ctx, found, request)),
+      ...(await planCategory(ctx, found, types)),
+    };
   },
 });
 
