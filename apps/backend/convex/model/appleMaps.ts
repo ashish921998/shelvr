@@ -336,6 +336,13 @@ function needsReply(kind: "search" | "geocode" | SavedLookup): boolean {
   return kind === "geocode" || (typeof kind === "object" && !!kind.strict);
 }
 
+function noteUnanswered(
+  body: unknown,
+  onUnanswered: (() => void) | undefined,
+): void {
+  if (!replySchema.safeParse(body).success) onUnanswered?.();
+}
+
 export async function appleMapsFind(
   accessToken: string,
   kind: "search" | "geocode" | SavedLookup,
@@ -370,7 +377,7 @@ export async function appleMapsFind(
       const response = await appleGet(accessToken, path, params, fetchImpl);
       if (!response.ok) {
         reportRefusal(path, response.status);
-        onUnanswered?.();
+        noteUnanswered(null, onUnanswered);
         return (
           geographic ??
           (foundNothing(kind, response.status) ? ranked : UNAVAILABLE)
@@ -392,7 +399,7 @@ export async function appleMapsFind(
     const [found, longerName] = saved
       ? firstSavedPlace(body, near, includeCity, saved, filter)
       : [firstPlace(body, near, path === "search", includeCity), null];
-    if (!replySchema.safeParse(body).success) onUnanswered?.();
+    noteUnanswered(body, onUnanswered);
     if (found) return found;
     branch ??= longerName;
     if (saved && mixed && !saved.strict) {
