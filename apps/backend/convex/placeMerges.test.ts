@@ -94,6 +94,27 @@ const attachRef = (
     matchedAt: 1,
   });
 
+const SELECTIONS = [{ approved: true }, { approved: false, pickedAt: 1 }];
+
+const select = (
+  t: TestBackend,
+  placeId: Id<"places">,
+  chosen: (typeof SELECTIONS)[number],
+) =>
+  t.run(async (ctx) => {
+    const [city] = await ctx.db.query("cities").collect();
+    await ctx.db.insert("placeSelections", {
+      placeId,
+      cityId: city._id,
+      vibes: [],
+      occasions: [],
+      groups: [],
+      dayparts: [],
+      updatedAt: 1,
+      ...chosen,
+    });
+  });
+
 describe("previewing a merge", () => {
   it("shows both venues, needs a choice of id and writes nothing", async () => {
     const { t, pair, survivorId, loserId } = await castles();
@@ -518,31 +539,16 @@ describe("what cannot be merged", () => {
     });
   });
 
-  it.each([{ approved: true }, { approved: false, pickedAt: 1 }])(
-    "a loser that an editor selected: %o",
-    async (chosen) => {
-      const { t, pair, survivorId, loserId } = await castles();
-      await t.run(async (ctx) => {
-        const [city] = await ctx.db.query("cities").collect();
-        await ctx.db.insert("placeSelections", {
-          placeId: loserId,
-          cityId: city._id,
-          vibes: [],
-          occasions: [],
-          groups: [],
-          dayparts: [],
-          updatedAt: 1,
-          ...chosen,
-        });
-      });
-      expect(await blocked(t, pair)).toEqual(["loser editorial"]);
-      await merge(t, {
-        survivorId: loserId,
-        loserId: survivorId,
-        keep: KEEP_B,
-      });
-    },
-  );
+  it.each(SELECTIONS)("a loser that an editor selected: %o", async (chosen) => {
+    const { t, pair, survivorId, loserId } = await castles();
+    await select(t, loserId, chosen);
+    expect(await blocked(t, pair)).toEqual(["loser editorial"]);
+    await merge(t, {
+      survivorId: loserId,
+      loserId: survivorId,
+      keep: KEEP_B,
+    });
+  });
 
   it("an id that a third venue also claims, or a broken merge", async () => {
     const { t, pair, loserId } = await castles();
@@ -756,27 +762,44 @@ describe("the audit", () => {
 });
 
 describe("the older catalog writer", () => {
+  const storeVerified = (t: TestBackend) =>
+    t.mutation(internal.places.storeCatalog, {
+      release: RELEASES.newer,
+      places: [
+        {
+          name: "Castelo Sintetico",
+          city: "Lisbon",
+          lat: 38.72,
+          lng: -9.14,
+          kind: "coffee",
+          overtureId: "a",
+          appleId: "I-1",
+        },
+      ],
+    });
+
+  it.each(SELECTIONS)(
+    "never merges away a venue that an editor selected: %o",
+    async (chosen) => {
+      const { t, survivorId: selected } = await castles();
+      await t.mutation(internal.places.store, {
+        city: "Lisbon",
+        places: [{ name: "Castelo", lat: 38.72, lng: -9.14, appleId: "I-1" }],
+      });
+      await select(t, selected, chosen);
+      const before = await placeById(t, selected);
+      expect(await storeVerified(t)).toMatchObject({ conflicts: 1 });
+      expect(await placeById(t, selected)).toEqual(before);
+    },
+  );
+
   it("waits for a merge and never merges its survivor away", async () => {
     const { t, pair, survivorId, loserId } = await castles();
     await t.mutation(internal.places.store, {
       city: "Lisbon",
       places: [{ name: "Castelo", lat: 38.72, lng: -9.14, appleId: "I-1" }],
     });
-    const send = () =>
-      t.mutation(internal.places.storeCatalog, {
-        release: RELEASES.newer,
-        places: [
-          {
-            name: "Castelo Sintetico",
-            city: "Lisbon",
-            lat: 38.72,
-            lng: -9.14,
-            kind: "coffee",
-            overtureId: "a",
-            appleId: "I-1",
-          },
-        ],
-      });
+    const send = () => storeVerified(t);
     const { mergeId } = await startMerge(t, pair, await pairConfirmed(t, pair));
     await expect(send()).rejects.toThrow("has not finished");
     await finishMerge(t, mergeId);

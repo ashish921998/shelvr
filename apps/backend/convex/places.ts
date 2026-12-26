@@ -45,6 +45,7 @@ import {
 } from "./model/providerRefs";
 import { newerCoverages } from "./model/catalogImport";
 import { attachImportIds, releaseTarget } from "./model/catalogRelease";
+import { isSelected } from "./model/editorialCandidates";
 import { requireNoMerge } from "./model/openMerge";
 import { type Coverage, covers } from "./model/openDataset";
 import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
@@ -350,7 +351,8 @@ async function reconcileVerifiedPair(
     catalog.source !== "overture" ||
     catalog.appleId ||
     (await standsForOthers(ctx, catalog._id)) ||
-    (await isOperators(ctx, catalog._id))
+    (await isOperators(ctx, catalog._id)) ||
+    (await isSelected(ctx, catalog._id))
   )
     return await refusePair(
       ctx,
