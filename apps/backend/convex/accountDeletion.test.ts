@@ -47,6 +47,10 @@ const UNOWNED_TABLES: Record<string, string> = {
     "structured public facts about a catalog venue, such as opening hours, with no owner key, no private contact and no save text",
   placeImportRuns:
     "progress of an operator's catalog import, counts and a dataset checksum only: no owner key, no venue content, nothing of a person",
+  placeReviewDecisions:
+    "an operator's answer to a catalog identity review, with public venue ids and the operator's reason: no owner key, no save, nothing of a person",
+  placeMerges:
+    "an operator's merge of two catalog venues, with provider ids, counts and the operator's reason: no owner key, no save, nothing of a person",
   placeVisibilityOperations:
     "an operator's hiding or restoring of catalog venues, with counts and the operator's reason: no owner key, no save, nothing of a person",
   placeVisibilityChanges:

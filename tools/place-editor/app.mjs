@@ -1071,6 +1071,10 @@ function chooseCity(city) {
     [city.name, city.region, city.countryCode].filter(Boolean).join(", "),
   );
   if (state.venue !== null) showVenue(state.venue);
+  else if ($("editor").querySelector('form[data-key="add"]')) {
+    $("editor").replaceChildren();
+    showAdd();
+  }
   void showView("list");
 }
 

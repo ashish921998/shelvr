@@ -21,7 +21,7 @@ import { distanceKm, SAME_PLACE_KM } from "./trip";
 
 type Place = Doc<"places">;
 
-const MAX_CANDIDATES = 100;
+export const MAX_CANDIDATES = 100;
 const CROWDED_KM = [5, SAME_PLACE_KM];
 
 const EAT_AND_DRINK = new Set(["food", "drinks", "coffee", "dessert"]);
@@ -66,9 +66,9 @@ export async function hasApplePoint(
   );
 }
 
-const namedWithin = (
+export const namedWithin = (
   ctx: QueryCtx,
-  { searchName, lat }: MatchRecord,
+  { searchName, lat }: Pick<MatchRecord, "searchName" | "lat">,
   reach: number,
 ) =>
   ctx.db
@@ -120,10 +120,10 @@ async function namesakes(
   };
 }
 
-async function inSameCity(
+export async function inSameCity(
   ctx: QueryCtx,
   place: Place,
-  { locality, cityId }: MatchRecord,
+  { locality, cityId }: Pick<MatchRecord, "locality" | "cityId">,
 ): Promise<boolean> {
   const folded = placeKey(place.city);
   if (locality !== undefined && folded === placeKey(locality)) return true;

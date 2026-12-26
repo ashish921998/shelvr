@@ -3,6 +3,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { paging } from "./countScan";
 import { selectionOf } from "./editorialCandidates";
 import { batchDigest, linkDigest } from "./openDataset";
+import { requireNoMerge } from "./openMerge";
 import type { Protection, Verdict } from "./placeVisibilityFields";
 import { stableJson } from "./stableJson";
 
@@ -32,7 +33,7 @@ export async function recordChecked(
   judged: readonly Judged[],
 ): Promise<void> {
   for (const { verdict, place } of judged)
-    if (verdict === "eligible" && place?.updatedAt !== undefined)
+    if (verdict === "eligible" && place !== null)
       await ctx.db.insert("placeVisibilityChecks", {
         operationId,
         placeId: place._id,
@@ -45,14 +46,14 @@ export async function stillAsChecked(
   operationId: Id<"placeVisibilityOperations">,
   { verdict, place }: Judged,
 ): Promise<Verdict> {
-  if (verdict !== "eligible" || place?.updatedAt === undefined) return verdict;
+  if (verdict !== "eligible" || place === null) return verdict;
   const checked = await ctx.db
     .query("placeVisibilityChecks")
     .withIndex("by_operation_id_and_place_id", (q) =>
       q.eq("operationId", operationId).eq("placeId", place._id),
     )
     .first();
-  return checked?.updatedAt === place.updatedAt
+  return checked !== null && checked.updatedAt === place.updatedAt
     ? verdict
     : "changed_since_preview";
 }
@@ -64,7 +65,7 @@ export const addTo = (counts: Record<string, number>, key: string) => {
 export const chosen = <Id extends string>(ids: readonly Id[]): Id[] =>
   [...new Set(ids)].sort();
 
-async function openOperation(ctx: QueryCtx): Promise<Operation | null> {
+export async function openOperation(ctx: QueryCtx): Promise<Operation | null> {
   for (const state of ["checking", "running"] as const) {
     const found = await ctx.db
       .query("placeVisibilityOperations")
@@ -103,6 +104,7 @@ export async function requireTarget(
     throw new Error(
       `Visibility operation ${open._id} is still ${open.state}. Resume or cancel it`,
     );
+  await requireNoMerge(ctx);
   if (
     placeIds !== undefined &&
     (placeIds.length === 0 || placeIds.length > MAX_CHOSEN_VENUES)

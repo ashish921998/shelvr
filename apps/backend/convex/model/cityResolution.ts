@@ -87,6 +87,18 @@ function nearest(cities: CityCandidate[], point: LatLng): CityResolution {
   return { cityId: ranked[0].city._id };
 }
 
+function confirmedCities(
+  cities: CityCandidate[],
+  evidence: CityEvidence,
+): CityCandidate[] {
+  const region =
+    evidence.region && placeKey(evidence.region) ? evidence.region : undefined;
+  const known = { ...evidence, region };
+  return cities.filter(
+    (city) => !contradicts(city, known) && confirms(city, known),
+  );
+}
+
 export function pickCity(
   candidates: CityCandidate[],
   evidence: CityEvidence,
@@ -97,16 +109,11 @@ export function pickCity(
   if (evidence.point && !validPoint(evidence.point.lat, evidence.point.lng))
     return unresolved("invalid_point");
   if (!distinct.length) return unresolved("no_candidates");
-  const region =
-    evidence.region && placeKey(evidence.region) ? evidence.region : undefined;
-  const known = { ...evidence, region };
-  const confirmed = distinct.filter(
-    (city) => !contradicts(city, known) && confirms(city, known),
-  );
+  const confirmed = confirmedCities(distinct, evidence);
   if (!confirmed.length) return unresolved("unconfirmed");
   if (confirmed.length === 1) return { cityId: confirmed[0]._id };
-  return known.point
-    ? nearest(confirmed, known.point)
+  return evidence.point
+    ? nearest(confirmed, evidence.point)
     : unresolved("ambiguous");
 }
 
@@ -155,6 +162,17 @@ export async function resolveCity(
   const cities = await namedCities(ctx, folded, countryCode);
   if (cities === null) return unresolved("too_many_names");
   return pickCity(cities, { ...evidence, countryCode });
+}
+
+export async function fitsSeveralCities(
+  ctx: QueryCtx,
+  { name, point, ...evidence }: CityEvidence,
+): Promise<boolean> {
+  const countryCode =
+    evidence.countryCode && normalizeCountryCode(evidence.countryCode);
+  const cities = await namedCities(ctx, placeKey(name), countryCode);
+  const known = { ...evidence, name, point, countryCode };
+  return cities !== null && confirmedCities(cities, known).length > 1;
 }
 
 type Location = { cityId?: Id<"cities">; countryCode?: string };

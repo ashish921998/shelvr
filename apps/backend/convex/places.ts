@@ -45,6 +45,7 @@ import {
 } from "./model/providerRefs";
 import { newerCoverages } from "./model/catalogImport";
 import { attachImportIds, releaseTarget } from "./model/catalogRelease";
+import { requireNoMerge } from "./model/openMerge";
 import { type Coverage, covers } from "./model/openDataset";
 import { carryFieldHistory, proposeGroups } from "./model/fieldProvenanceWrite";
 import { releaseTime } from "./model/openRelease";
@@ -312,6 +313,27 @@ async function heldRefs(
   return held;
 }
 
+async function isOperators(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+): Promise<boolean> {
+  for (const provider of PROVIDERS)
+    for (const { matchedBy } of await placeRefs(ctx, placeId, provider))
+      if (matchedBy === "editor") return true;
+  return false;
+}
+
+async function standsForOthers(
+  ctx: QueryCtx,
+  placeId: Id<"places">,
+): Promise<boolean> {
+  const merged = await ctx.db
+    .query("places")
+    .withIndex("by_merged_into", (q) => q.eq("mergedInto", placeId))
+    .first();
+  return merged !== null;
+}
+
 async function reconcileVerifiedPair(
   ctx: MutationCtx,
   curated: Doc<"places">,
@@ -326,7 +348,9 @@ async function reconcileVerifiedPair(
     curated.overtureId ||
     catalog.status !== "catalog" ||
     catalog.source !== "overture" ||
-    catalog.appleId
+    catalog.appleId ||
+    (await standsForOthers(ctx, catalog._id)) ||
+    (await isOperators(ctx, catalog._id))
   )
     return await refusePair(
       ctx,
@@ -519,6 +543,7 @@ export const storeCatalog = internalMutation({
     const withAppleId = places.filter((place) => place.appleId !== undefined);
     if (places.length + withAppleId.length > MAX_CATALOG_IMPORT)
       throw new Error("Catalog batch is too large");
+    await requireNoMerge(ctx);
     const observedAt = releaseTime("overture", release, Date.now());
     const newer = await newerCoverages(ctx, {
       provider: "overture",
