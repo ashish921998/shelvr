@@ -247,18 +247,18 @@ deploy starts it.
   moves the checkpoint in one transaction, so neither happens without the other. Each batch carries a step number, so a repeated or late one does nothing.
 - **Limits.** The first run uses ten saves a batch, with one batch in flight and a second between batches. A batch over 8 MB of reads, 3,000 queries or 1,000 link writes
   is planned again at half the size before it writes. A pass covers the saves that existed when it began; the live writer links newer ones.
-- **It pauses** after the first batch, after each pass, on an error, when a control turns off, and after a batch with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
+- **It pauses** after the first batch, after each pass, on an error, when a control turns off, and after a batch, or a whole pass, with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
   source that no link or two links claim. From the second pass on, an `unlinkedSaves` pauses it too. A pause for `error` wrote nothing. A pause for `difference` comes
   after the batch wrote its links.
-- **It finishes** only when a pass after the first one writes nothing. A new pass does not begin while link jobs are queued. After ten passes it asks for the cause.
+- **It finishes** only when a pass after the first one writes nothing and has no blocking count. A new pass does not begin while link jobs are queued. After ten passes it asks for the cause.
 - **`savePlaceBackfill:verify`** scans every save against its links, and every link back to its save, owner and venue. `complete` is true only when the last run
-  finished, the scan was complete and nothing is wrong, waiting or unlinked. Candidates and other private places are counted under `links_*` and never as failures.
+  finished, the scan was complete and no link is wrong, waiting or missing. It does not read `savePlaces` again; the previews do. Candidates and other private places are counted under `links_*` and never as failures.
 - **Daily audit.** `savePlaceLinks:audit` now has the same reverse checks: `wrongOwnerLinks`, `duplicateLinks`, `inconsistentLinks` and `danglingVenueLinks` block, and it repairs
   them from the current save. `mergedVenueLinks` is information.
 
 **Checked** on `convex-test` and on an isolated self-hosted backend. `savePlaceBackfill.parity.test.ts` compares every reader of saved places, and the date and trip inputs, before and after.
 On that backend, with 410 saves of about 12 KB, a batch of ten read at most 139 KB with 173 queries and took 118 ms at most. A save took 43 ms at p95 with no run and 41 ms during one.
-These numbers are from one machine. Production will differ.
+These numbers come from one run of a separate load script on one machine, which is not in the repository. Production will differ.
 
 #### Run it in production
 

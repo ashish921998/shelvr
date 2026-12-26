@@ -158,9 +158,11 @@ async function linkProblems(
   ctx: QueryCtx,
   link: Doc<"savePlaceLinks">,
   item: Doc<"items">,
+  owner: Doc<"users"> | null,
 ): Promise<(keyof LinkCounts)[]> {
   const problems: (keyof LinkCounts)[] = [];
-  if (item.userId !== link.userId) problems.push("wrongOwnerLinks");
+  if (owner === null || item.userId !== link.userId)
+    problems.push("wrongOwnerLinks");
   const first = await ctx.db
     .query("savePlaceLinks")
     .withIndex("by_item_and_key", (q) =>
@@ -182,13 +184,16 @@ export async function auditLink(
   counts: LinkCounts,
 ): Promise<Id<"items"> | null> {
   counts.links++;
-  if ((await ctx.db.get(link.userId))?.deleting === true) {
+  const owner = await ctx.db.get(link.userId);
+  if (owner?.deleting === true) {
     counts.linksOfDeletingAccounts++;
     return null;
   }
   const item = await ctx.db.get(link.itemId);
   const problems: (keyof LinkCounts)[] =
-    item === null ? ["orphanLinks"] : await linkProblems(ctx, link, item);
+    item === null
+      ? ["orphanLinks"]
+      : await linkProblems(ctx, link, item, owner);
   for (const problem of problems) counts[problem]++;
   return problems.length === 0 ? null : link.itemId;
 }

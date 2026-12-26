@@ -181,6 +181,15 @@ async function stop(
   );
 }
 
+async function requireNoFailedJob(ctx: QueryCtx): Promise<void> {
+  const failed = await ctx.db
+    .query("savePlaceLinkJobs")
+    .withIndex("by_next_attempt_at", (q) => q.eq("nextAttemptAt", undefined))
+    .first();
+  if (failed !== null)
+    throw new Error("A link job failed. Run savePlaceLinks:audit first");
+}
+
 export const start = internalMutation({
   args: {},
   returns: v.id("savePlaceLinkRuns"),
@@ -188,12 +197,7 @@ export const start = internalMutation({
     requireEnabled();
     if ((await openRun(ctx)) !== null)
       throw new Error("A backfill is already open. Resume or cancel it first");
-    const failed = await ctx.db
-      .query("savePlaceLinkJobs")
-      .withIndex("by_next_attempt_at", (q) => q.eq("nextAttemptAt", undefined))
-      .first();
-    if (failed !== null)
-      throw new Error("A link job failed. Run savePlaceLinks:audit first");
+    await requireNoFailedJob(ctx);
     const now = Date.now();
     const _id = await ctx.db.insert("savePlaceLinkRuns", {
       state: "running",
@@ -236,6 +240,7 @@ export const cancel = internalMutation({
 });
 
 async function nextPass(ctx: QueryCtx, run: Run) {
+  await requireNoFailedJob(ctx);
   if ((await ctx.db.query("savePlaceLinkJobs").first()) !== null)
     throw new Error("Link jobs are still queued. Resume once they are done");
   if (run.passes.length >= MAX_PASSES)
@@ -267,12 +272,12 @@ export const resume = internalMutation({
 
 function pauseAfter(
   pass: LinkRunPass,
-  batch: BackfillCounts,
+  found: BackfillCounts,
   isFirstPass: boolean,
 ): LinkRunPause | null {
   const unexplained =
-    !backfillReadiness(true, batch).ready ||
-    (!isFirstPass && batch.unlinkedSaves > 0);
+    !backfillReadiness(true, found).ready ||
+    (!isFirstPass && found.unlinkedSaves > 0);
   if (unexplained) return "difference";
   if (pass.finishedAt !== undefined) return "pass_done";
   return isFirstPass && pass.batches === 1 ? "first_batch" : null;
@@ -306,7 +311,7 @@ async function writeBatch(
   });
   const fields = { cursor: continueCursor, passes: [...done, pass] };
   const isFirstPass = done.length === 0;
-  const reason = pauseAfter(pass, batch, isFirstPass);
+  const reason = pauseAfter(pass, isDone ? counts : batch, isFirstPass);
   if (reason === null) return await moveOn(ctx, run, fields);
   if (reason !== "pass_done" || isFirstPass || writesOf(counts) > 0)
     return await stop(ctx, run, reason, fields);

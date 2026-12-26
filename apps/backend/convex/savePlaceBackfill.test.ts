@@ -244,6 +244,31 @@ describe("the preview", () => {
     await start(t);
     expect(await runBatches(t)).toMatchObject({ pause: "difference" });
   });
+
+  it.each([2, 24])(
+    "never finishes while the lightweight copy of save %i is wrong",
+    async (at) => {
+      const t = newConvexTest();
+      const { userId } = await signedInUser(t);
+      const ids = await manySaves(t, userId, 25);
+      const copy = await t.run(async (ctx) => {
+        const row = (await ctx.db
+          .query("savePlaces")
+          .withIndex("by_item", (q) => q.eq("itemId", ids[at]))
+          .unique())!;
+        await ctx.db.patch(row._id, { places: [] });
+        return row;
+      });
+      await start(t);
+      for (let i = 0; i < 6; i++) {
+        expect((await runBatches(t)).state).toBe("paused");
+        await resume(t);
+      }
+      expect((await verify(t)).complete).toBe(false);
+      await t.run((ctx) => ctx.db.patch(copy._id, { places: copy.places }));
+      expect((await settleRun(t)).state).toBe("finished");
+    },
+  );
 });
 
 describe("a run", () => {
@@ -466,6 +491,9 @@ describe("an interruption", () => {
     await runBatches(t);
     await savePlacesOf(t, userId, [pin("New")]);
     await expect(resume(t)).rejects.toThrow("still queued");
+    const [job] = await linkJobs(t);
+    await t.run((ctx) => ctx.db.patch(job._id, { nextAttemptAt: undefined }));
+    await expect(resume(t)).rejects.toThrow("link job failed");
     await runLinkJobs(t);
     await resume(t);
     expect(await runBatches(t)).toMatchObject({ state: "finished" });
@@ -705,6 +733,11 @@ describe("the audits in both directions", () => {
       "a wrong owner",
       ["links.wrongOwnerLinks", "saves.staleSaves"],
       ({ change, ben }) => change({ userId: ben.userId }),
+    ],
+    [
+      "an owner who is gone",
+      ["links.wrongOwnerLinks"],
+      ({ t, ana }) => t.run((ctx) => ctx.db.delete(ana.userId)),
     ],
     [
       "a duplicate key",
