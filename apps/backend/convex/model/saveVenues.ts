@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { isApplePlaceId } from "./applePlaceId";
 import { normalizeCities } from "./itemFields";
 import type { Cuisine } from "./placeKinds";
 import { type Removal, visibleItemPlaces } from "./placeRemovals";
@@ -420,7 +421,7 @@ export function saveOccurrences(
       ...(pin ? { pinName: pin.name } : {}),
       ...(city ? { city } : {}),
       ...(pin ? { point: { lat: pin.lat, lng: pin.lng } } : {}),
-      ...(pin?.appleId ? { appleId: pin.appleId } : {}),
+      ...(isApplePlaceId(pin?.appleId) ? { appleId: pin.appleId } : {}),
       ...(pin?.category ? { category: pin.category } : {}),
       ...(cuisine ? { cuisine } : {}),
       corrected: save.placesEdited === true,

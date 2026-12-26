@@ -6,6 +6,7 @@ import {
   internalMutation,
   internalQuery,
 } from "./_generated/server";
+import { isApplePlaceId } from "./model/applePlaceId";
 import {
   addInto,
   countPage,
@@ -35,20 +36,17 @@ import {
   linksEnabled,
   MAX_LINK_ATTEMPTS,
   reconcileLinks,
+  stillWaits,
 } from "./model/savePlaceLinks";
 
 const RECOVER_BATCH = 100;
 const DEFAULT_MAX_PAGES = 2000;
 const MAX_REPAIRS = 1000;
-const CANDIDATE_PAGE = 100;
 
 export const reconcile = internalMutation({
   args: { itemId: v.id("items") },
-  returns: v.null(),
-  handler: async (ctx, { itemId }) => {
-    await reconcileLinks(ctx, itemId);
-    return null;
-  },
+  returns: v.boolean(),
+  handler: (ctx, { itemId }) => reconcileLinks(ctx, itemId),
 });
 
 export const recover = internalMutation({
@@ -84,31 +82,49 @@ export const recover = internalMutation({
   },
 });
 
+const candidateCursor = v.object({
+  cursor: v.union(v.string(), v.null()),
+  listed: v.optional(v.string()),
+  pageSize: v.optional(v.number()),
+});
+
 export const candidates = internalQuery({
-  args: { after: v.optional(v.string()) },
+  args: { after: v.optional(candidateCursor) },
   returns: v.object({
     appleIds: v.array(v.string()),
-    next: v.optional(v.string()),
+    next: v.optional(candidateCursor),
   }),
-  handler: async (ctx, { after = "" }) => {
+  handler: async (ctx, { after = { cursor: null } }) => {
+    const pageSize = pageSizeOf(after.pageSize);
+    const { page, isDone, continueCursor } = await ctx.db
+      .query("savePlaceLinks")
+      .withIndex("by_resolution_and_apple_id", (q) =>
+        q.eq("resolution", "candidate").gt("appleId", ""),
+      )
+      .paginate(paging(after.cursor, pageSize));
     const appleIds: string[] = [];
-    let last = after;
-    for (let read = 0; read < CANDIDATE_PAGE; read++) {
-      const link = await ctx.db
-        .query("savePlaceLinks")
-        .withIndex("by_apple_id_and_resolution", (q) => q.gt("appleId", last))
-        .first();
-      if (link?.appleId === undefined) return { appleIds };
-      last = link.appleId;
-      const waiting = await ctx.db
-        .query("savePlaceLinks")
-        .withIndex("by_apple_id_and_resolution", (q) =>
-          q.eq("appleId", last).eq("resolution", "candidate"),
-        )
-        .first();
-      if (waiting !== null) appleIds.push(last);
+    let { listed } = after;
+    for (const { itemId, appleId } of page) {
+      if (appleId === listed || !isApplePlaceId(appleId)) continue;
+      if (await stillWaits(ctx, itemId, appleId)) {
+        appleIds.push(appleId);
+        listed = appleId;
+      }
+      if (pageSize > 1 && (await overBudget(ctx)))
+        return {
+          appleIds: [],
+          next: { ...after, pageSize: Math.floor(pageSize / 2) },
+        };
     }
-    return { appleIds, next: last };
+    return isDone
+      ? { appleIds }
+      : {
+          appleIds,
+          next: {
+            cursor: continueCursor,
+            ...(listed === undefined ? {} : { listed }),
+          },
+        };
   },
 });
 
@@ -229,8 +245,11 @@ export const audit = internalAction({
     const chosen = repairing ? [...found].slice(0, MAX_REPAIRS) : [];
     for (const itemId of chosen) {
       try {
-        await ctx.runMutation(savePlaceLinks.reconcile, { itemId });
-        repairs.repairedSaves++;
+        const reconciled: boolean = await ctx.runMutation(
+          savePlaceLinks.reconcile,
+          { itemId },
+        );
+        repairs[reconciled ? "repairedSaves" : "unrepairedSaves"]++;
       } catch (error) {
         repairs.failedRepairs++;
         logEvent("error", "save_place_links_repair_failed", {
@@ -238,7 +257,7 @@ export const audit = internalAction({
         });
       }
     }
-    repairs.unrepairedSaves = found.size - chosen.length;
+    repairs.unrepairedSaves += found.size - chosen.length;
     const report = {
       scanComplete: state.complete,
       saves,

@@ -1287,8 +1287,10 @@ deleted except where a provider's terms require it (Google, under "If a provider
    records the one that matched in `matchedRef`. Two ids that name two different places make the
    occurrence `ambiguous` with reason `ref_conflict`.
 5. **Unresolved links are retried; resolved ones are not.** As built, the daily `savePlaceLinks:audit` does this instead of
-   the sweep below. It derives every linked save again, so it also sees a venue whose city or point was corrected and a `matchedRef` that
-   moved, which `by_matched_at` would miss. It can be run by hand after a review. The sweep below is the cheaper design for a larger table. After an import, a merge, an editor's new
+   the sweep below. It derives every linked save again, so for a link that is not matched it also sees a venue whose city or point was
+   corrected, which `by_matched_at` would miss. A `matched` link whose save is unchanged keeps its venue without a new check of the
+   venue's city and point (rule 1), so a clean audit does not prove that older matches fit a corrected venue. A `matchedRef` that moved to
+   another venue is a separate case, and the audit does see it. It can be run by hand after a review. The sweep below is the cheaper design for a larger table. After an import, a merge, an editor's new
    place or a new ref, a sweep reads the refs written since its last run (`by_matched_at`), and for
    each Apple ref reads the `candidate` and `ambiguous` save and visit links with that id
    (`by_apple_id_and_resolution`) and resolves them again. It never scans links, and it never touches

@@ -1,6 +1,7 @@
 import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { isApplePlaceId } from "./applePlaceId";
 import {
   approvedIn,
   detailsOf,
@@ -522,8 +523,6 @@ export const venueDraftValidator = v.object({
 
 export type VenueDraft = Infer<typeof venueDraftValidator>;
 
-const APPLE_ID = /^[\w.-]{1,200}$/;
-
 async function appleIdOwners(
   ctx: QueryCtx,
   draft: VenueDraft,
@@ -562,7 +561,7 @@ export async function checkDraft(ctx: QueryCtx, draft: VenueDraft) {
     ...(typeof source === "string" ? [] : source),
     ...problems,
   ];
-  if (appleId !== undefined && !APPLE_ID.test(appleId))
+  if (appleId !== undefined && !isApplePlaceId(appleId))
     found.push("invalid_apple_id");
   if (found.length > 0 || city === null || typeof source !== "string")
     return { problems: found, twins: [] };
@@ -635,7 +634,7 @@ export async function saveAppleId(
   if (place === null) return STALE;
   if (place.mergedInto !== undefined) return refused("merged");
   if (isHidden(place)) return refused("hidden");
-  if (!APPLE_ID.test(appleId)) return refused("invalid_apple_id");
+  if (!isApplePlaceId(appleId)) return refused("invalid_apple_id");
   for (const field of ["identity", "point"])
     if ((await provenanceRow(ctx, place._id, field)) === null)
       return refused("unverified_facts");

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
+import { isApplePlaceId } from "./applePlaceId";
 import { placeKey } from "./plan";
 import { savePlaceMatches } from "./savePlaces";
 import {
@@ -125,8 +126,16 @@ export function noteSave(
   tally.maxPins = Math.max(tally.maxPins, pins.length);
   bump(counts, "placeNames", names.length);
   bump(counts, "pins", pins.length);
-  bump(counts, "pinsWithAppleId", pins.filter((pin) => pin.appleId).length);
-  bump(counts, "pinsWithoutAppleId", pins.filter((pin) => !pin.appleId).length);
+  bump(
+    counts,
+    "pinsWithAppleId",
+    pins.filter((pin) => isApplePlaceId(pin.appleId)).length,
+  );
+  bump(
+    counts,
+    "pinsWithoutAppleId",
+    pins.filter((pin) => !isApplePlaceId(pin.appleId)).length,
+  );
   bump(
     counts,
     "openMapsIntents",

@@ -65,9 +65,9 @@ One row per place occurrence on a ready save of a live owner. A save with no pla
 | `mappingVersion` | `number`           | The mapping version that wrote the row. Raising it makes the reconciler rewrite older rows, save by save.                                                                                                                       |
 | `resolvedAt`     | `number`           | When the writer last resolved it. The sweep finds unresolved links by `appleId` and `resolution` (`by_apple_id_and_resolution`), not by this time.                                                                              |
 
-Indexes are `by_item_and_key` (`itemId`, `key`), `by_user_and_saved_at` (`userId`, `savedAt`), `by_place_and_user` (`placeId`, `userId`) and `by_apple_id_and_resolution` (`appleId`, `resolution`), which lets the sweep link a `candidate` once its venue arrives. The schema change goes in Phase 5's first pull request, with the account-deletion drain and its tests. There is no separate `hidden` flag: a removed place is stored as `excluded` with reason `removed`, and readers still apply removals when they read. The validators are in the design's [proposed schema](../architecture/place-catalog.md#proposed-schema).
+Indexes are `by_item_and_key` (`itemId`, `key`), `by_user_and_saved_at` (`userId`, `savedAt`), `by_place_and_user` (`placeId`, `userId`) and `by_apple_id_and_resolution` (`appleId`, `resolution`), which lets the sweep link a `candidate` once its venue arrives. Phase 5B adds `by_resolution_and_apple_id` (`resolution`, `appleId`), which lists the IDs that wait. The schema change goes in Phase 5's first pull request, with the account-deletion drain and its tests. There is no separate `hidden` flag: a removed place is stored as `excluded` with reason `removed`, and readers still apply removals when they read. The validators are in the design's [proposed schema](../architecture/place-catalog.md#proposed-schema).
 
-**Phase 5A.** `schema.ts` declares this table and its four indexes, and the account-deletion drain in `users.ts` removes a person's links before their saves, at most 100 rows a pass. A pass that removes links stops there, so links never use the read limit that a person's saves, trips and spaces need. Phase 5B adds the writer, and nothing reads a link yet. The drain queues no recount, because `placeStatsQueue` does not exist: the phase that adds it must add that step.
+**Phase 5A.** `schema.ts` declares this table and its indexes, and the account-deletion drain in `users.ts` removes a person's links before their saves, at most 100 rows a pass. A pass that removes links stops there, so links never use the read limit that a person's saves, trips and spaces need. Phase 5B adds the writer, and nothing reads a link yet. The drain queues no recount, because `placeStatsQueue` does not exist: the phase that adds it must add that step.
 
 The schema checks field types and that `resolution` is one of the six values. It does not check these rules, which the Phase 5B writer must keep:
 
@@ -189,17 +189,18 @@ off unless the backend's `SAVE_PLACE_LINKS_ENABLED` is exactly `true`.
 
 **What the audit's counts mean.** `readiness.ready` is false when a blocking count is not 0.
 
-| Count                                      | Class       | Meaning                                                                                                   |
-| ------------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------- |
-| `staleSaves`, `orphanLinks`                | blocks      | A difference with no known cause. Expected once after links were off while linked saves changed.          |
-| `failedJobs`, `failedRepairs`              | blocks      | A save that cannot be reconciled. The backend log has the error.                                          |
-| `unlinkedSaves`                            | investigate | Saves from before links were on. It must not grow while they are on.                                      |
-| `matchedWithoutRef`                        | investigate | A match whose provider ID was deleted. The link stays.                                                    |
-| `unrepairedSaves`                          | investigate | More than one run could repair, or the run was `readOnly`.                                                |
-| `catalogChangedSaves`, `olderMappingSaves` | info        | Explained: a venue was verified, corrected, merged or given another's ID, or the mapping version went up. |
+| Count                                      | Class       | Meaning                                                                                                                                                                                                    |
+| ------------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staleSaves`, `orphanLinks`                | blocks      | A difference with no known cause. Expected once after links were off while linked saves changed.                                                                                                           |
+| `failedJobs`, `failedRepairs`              | blocks      | A save that cannot be reconciled. The backend log has the error.                                                                                                                                           |
+| `unlinkedSaves`                            | investigate | Saves from before links were on. It must not grow while they are on.                                                                                                                                       |
+| `matchedWithoutRef`                        | investigate | A match whose provider ID was deleted. The link stays.                                                                                                                                                     |
+| `unrepairedSaves`                          | investigate | More than one run could repair, the run was `readOnly`, or links were switched off during it.                                                                                                              |
+| `catalogChangedSaves`, `olderMappingSaves` | info        | Explained: a venue was verified, merged or given another's ID, a corrected venue now fits a waiting link, or the mapping version went up. A matched link is not checked against a corrected city or point. |
 
 **From a private candidate to a verified venue.** A save never adds or changes a venue. `savePlaceLinks:candidates` lists the Apple IDs that wait,
-and nothing about who saved them or in what words. An operator checks the venue and the ID from a page they may use, and then either adds
+and nothing about who saved them or in what words. It checks each one against the current save, its owner and the catalog, so a stale link
+lists nothing. Text that is not shaped like a provider ID is never listed or linked. Pass `next` back as `after` until there is no `next`; a page can be empty. An operator checks the venue and the ID from a page they may use, and then either adds
 the ID in the [venue editor](../architecture/place-editor.md), to the existing venue or to a new one, or runs a reviewed `places:storeCatalog` import that carries it.
 Then the next audit links the saves. Approval for plans stays a separate decision.
 

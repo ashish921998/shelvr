@@ -2,7 +2,9 @@ import type { FunctionArgs } from "convex/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
+import { overBudget } from "./model/countScan";
 import { setProviderRef } from "./model/providerRefs";
+import { auditLink } from "./model/savePlaceLinkAudit";
 import { importedPair, merge } from "./placeIdentity.test.helpers";
 import { seedLisbon } from "./placeImportPreview.test.helpers";
 import { named } from "./placeImports.test.helpers";
@@ -24,6 +26,9 @@ import {
   signedInUser,
   type TestBackend,
 } from "./test.setup";
+
+vi.mock("./model/countScan", { spy: true });
+vi.mock("./model/savePlaceLinkAudit", { spy: true });
 
 const editor = internal.placeEditor;
 const SECRET = "Marta's birthday spot";
@@ -82,6 +87,39 @@ const brief = (links: Doc<"savePlaceLinks">[]) =>
   links.map(({ key, resolution, reason }) =>
     [key, resolution, reason].filter(Boolean).join(" "),
   );
+
+async function candidatePages(t: TestBackend, pageSize?: number) {
+  const pages: string[][] = [];
+  let after: FunctionArgs<typeof internal.savePlaceLinks.candidates>["after"] =
+    pageSize === undefined ? undefined : { cursor: null, pageSize };
+  do {
+    const { appleIds, next } = await t.query(
+      internal.savePlaceLinks.candidates,
+      { after },
+    );
+    pages.push(appleIds);
+    after = next && pageSize !== undefined ? { pageSize, ...next } : next;
+  } while (after !== undefined);
+  return pages;
+}
+
+const waitingIds = async (t: TestBackend, pageSize?: number) =>
+  (await candidatePages(t, pageSize)).flat();
+
+async function correct(
+  person: Awaited<ReturnType<typeof signedInUser>>,
+  itemId: Id<"items">,
+  places: FunctionArgs<typeof api.placeCorrections.savePlaces>["places"],
+) {
+  const { version } = (await person.t.query(api.placeCorrections.getPlaces, {
+    itemId,
+  }))!;
+  await person.t.mutation(api.placeCorrections.savePlaces, {
+    itemId,
+    version,
+    places,
+  });
+}
 
 describe("two accounts and one venue", () => {
   it("links both saves to it and keeps each person's own wording and pin", async () => {
@@ -896,4 +934,172 @@ it("changes no answer of search, Discover or a save", async () => {
   await runLinkJobs(t);
   expect(await reads()).toEqual(before);
   expect(JSON.stringify(before.slice(0, 3))).not.toContain(SECRET);
+});
+
+describe("the ids that wait for a venue", () => {
+  const waitingSave = async (t: TestBackend, appleId = "ID444") => {
+    const person = await signedInUser(t, { pro: true });
+    const itemId = await savePlacesOf(t, person.userId, [
+      pin("Orchid", appleId),
+    ]);
+    await runLinkJobs(t);
+    return { ...person, itemId };
+  };
+  type Waiting = Awaited<ReturnType<typeof waitingSave>>;
+
+  const stale: [string, (t: TestBackend, save: Waiting) => Promise<unknown>][] =
+    [
+      [
+        "an owner who is deleting the account",
+        (t, { userId }) =>
+          t.run((ctx) => ctx.db.patch(userId, { deleting: true })),
+      ],
+      [
+        "a pin removed while links were off",
+        async (_, save) => {
+          vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "false");
+          await correct(save, save.itemId, []);
+          vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+        },
+      ],
+      [
+        "a save that is read again",
+        (t, { itemId }) => patch(t, itemId, { status: "processing" }),
+      ],
+      [
+        "a save that is gone",
+        (t, { itemId }) => t.run((ctx) => ctx.db.delete(itemId)),
+      ],
+      [
+        "a place that is now private",
+        (t, { itemId }) =>
+          patch(t, itemId, {
+            placePins: [pin("Orchid", "ID444", { category: "Hospital" })],
+          }),
+      ],
+      ["a venue that now has the id", (t) => venue(t, "Orchid", "ID444")],
+    ];
+
+  it.each(stale)("leaves out %s", async (_, change) => {
+    const t = newConvexTest();
+    const save = await waitingSave(t);
+    expect(await waitingIds(t)).toEqual(["ID444"]);
+    await change(t, save);
+    expect((await allLinks(t)).map(({ resolution }) => resolution)).toEqual([
+      "candidate",
+    ]);
+    expect(await waitingIds(t)).toEqual([]);
+  });
+
+  it("keeps an id that another save still needs", async () => {
+    const t = newConvexTest();
+    const gone = [];
+    for (let each = 0; each < 4; each++) gone.push(await waitingSave(t));
+    await waitingSave(t);
+    for (const { userId } of gone)
+      await t.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+    expect(await waitingIds(t)).toEqual(["ID444"]);
+    expect(await candidatePages(t, 2)).toEqual([[], [], ["ID444"]]);
+  });
+
+  it("lists each id once, whatever the page size", async () => {
+    const t = newConvexTest();
+    for (const id of ["ID1", "ID2", "ID2", "ID2", "ID3", "ID4", "ID4"])
+      await waitingSave(t, id);
+    const { userId } = await waitingSave(t, "ID5");
+    await t.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+    for (const size of [1, 2, 3, 100])
+      expect(await waitingIds(t, size)).toEqual(["ID1", "ID2", "ID3", "ID4"]);
+  });
+
+  it("reads a page that costs too much again in smaller parts", async () => {
+    const t = newConvexTest();
+    for (const id of ["ID1", "ID2", "ID3"]) await waitingSave(t, id);
+    vi.mocked(overBudget).mockResolvedValueOnce(true);
+    expect(await candidatePages(t)).toEqual([[], ["ID1", "ID2", "ID3"]]);
+  });
+
+  it("takes no words for an id, and changes no answer for the person", async () => {
+    const t = newConvexTest();
+    const person = await signedInUser(t, { pro: true });
+    const itemId = await savePlacesOf(t, person.userId, [pin("Ramiro")]);
+    await correct(person, itemId, [
+      pin("Ramiro"),
+      pin("Orchid", "synthetic private wording"),
+      pin("Lotus", "ID444"),
+    ]);
+    const { placePins } = (await t.run((ctx) => ctx.db.get(itemId)))!;
+    expect(placePins!.map(({ appleId }) => appleId)).toEqual([
+      undefined,
+      undefined,
+      "ID444",
+    ]);
+    await runLinkJobs(t);
+    expect(brief(await linksOfSave(t, itemId))).toEqual([
+      "ramiro missing_id",
+      "orchid missing_id",
+      "lotus candidate",
+    ]);
+    expect(await waitingIds(t)).toEqual(["ID444"]);
+  });
+
+  it("never lists words that are already stored, or links them", async () => {
+    const t = newConvexTest();
+    const words = "synthetic private wording";
+    const { itemId } = await waitingSave(t);
+    await patch(t, itemId, { placePins: [pin("Orchid", words)] });
+    await t.run(async (ctx) => {
+      const link = await ctx.db.query("savePlaceLinks").unique();
+      await ctx.db.patch(link!._id, { appleId: words });
+    });
+    expect(JSON.stringify(await candidatePages(t, 1))).not.toContain("private");
+    await reconcile(t, itemId);
+    const [link] = await allLinks(t);
+    expect(link).toMatchObject({ resolution: "missing_id" });
+    expect(link.appleId).toBeUndefined();
+  });
+
+  it("still lets a free account remove a place beside stored words", async () => {
+    const t = newConvexTest();
+    const person = await signedInUser(t);
+    const kept = pin("Orchid", "synthetic private wording");
+    const itemId = await savePlacesOf(t, person.userId, [kept, pin("Ramiro")]);
+    await correct(person, itemId, [kept]);
+    const places = await person.t.query(api.placeCorrections.getPlaces, {
+      itemId,
+    });
+    expect(places!.places.map(({ name }) => name)).toEqual(["Orchid"]);
+  });
+});
+
+it("counts a repair as undone when links are switched off during the audit", async () => {
+  const t = newConvexTest();
+  const { userId } = await signedInUser(t);
+  const itemId = await savePlacesOf(t, userId, [pin("Orchid", "I1")]);
+  await runLinkJobs(t);
+  await patch(t, itemId, {
+    placePins: [pin("Lotus", "I2")],
+    places: ["Lotus"],
+  });
+  await t.run(async (ctx) => {
+    for (const job of await ctx.db.query("savePlaceLinkJobs").collect())
+      await ctx.db.delete(job._id);
+  });
+  const before = await allLinks(t);
+  vi.mocked(auditLink).mockImplementationOnce(async () => {
+    vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "false");
+    return null;
+  });
+  const report = await audit(t);
+  expect(report.saves.staleSaves).toBe(1);
+  expect(report.repairs).toEqual({
+    repairedSaves: 0,
+    unrepairedSaves: 1,
+    failedRepairs: 0,
+  });
+  expect(report.readiness.investigate).toContain("repairs.unrepairedSaves");
+  expect(await allLinks(t)).toEqual(before);
+  vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+  expect((await audit(t)).repairs.repairedSaves).toBe(1);
+  expect(brief(await allLinks(t))).toEqual(["lotus candidate"]);
 });

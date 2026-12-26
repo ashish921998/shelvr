@@ -160,6 +160,7 @@ export async function wantedLinks(
   ctx: QueryCtx,
   item: Doc<"items"> | null,
   stored: readonly Link[],
+  onlyAppleId?: string,
 ): Promise<LinkFields[]> {
   if (item === null || item.status !== "ready") return [];
   const owner = await liveOwner(ctx, item.userId);
@@ -171,6 +172,8 @@ export async function wantedLinks(
   };
   const links: LinkFields[] = [];
   for (const occurrence of occurrences) {
+    if (onlyAppleId !== undefined && occurrence.appleId !== onlyAppleId)
+      continue;
     const { hidden: _hidden, cityConflict: _conflict, ...fields } = occurrence;
     links.push({
       ...fields,
@@ -182,6 +185,20 @@ export async function wantedLinks(
     });
   }
   return links;
+}
+
+export async function stillWaits(
+  ctx: QueryCtx,
+  itemId: Id<"items">,
+  appleId: string,
+): Promise<boolean> {
+  const wanted = await wantedLinks(
+    ctx,
+    await ctx.db.get(itemId),
+    await linksOf(ctx, itemId),
+    appleId,
+  );
+  return wanted.some(({ resolution }) => resolution === "candidate");
 }
 
 export type LinkChanges = {
@@ -223,8 +240,8 @@ export function linkChanges(
 export async function reconcileLinks(
   ctx: MutationCtx,
   itemId: Id<"items">,
-): Promise<void> {
-  if (!linksEnabled()) return;
+): Promise<boolean> {
+  if (!linksEnabled()) return false;
   const item = await ctx.db.get(itemId);
   const stored = await linksOf(ctx, itemId);
   const { inserts, updates, removes } = linkChanges(
@@ -238,4 +255,5 @@ export async function reconcileLinks(
   for (const fields of inserts)
     await ctx.db.insert("savePlaceLinks", { ...fields, resolvedAt });
   await dropLinkJob(ctx, itemId);
+  return true;
 }

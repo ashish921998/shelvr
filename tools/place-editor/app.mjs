@@ -11,6 +11,8 @@ import {
   parseRange,
 } from "./form.mjs";
 
+const APPLE_ID_IS_PERMANENT =
+  "The Apple Place ID is permanent: the venue can no longer be taken down, hidden or merged away with our tools.";
 const TOKEN_KEY = "place-editor-token";
 const CITY_KEY = "place-editor-city";
 const LOST =
@@ -834,7 +836,7 @@ function referenceSection(venue) {
       "p",
       { class: "quiet" },
       venue.appleId === undefined
-        ? "Saves that carry this ID can then link to the venue. It is permanent: the venue can no longer be taken down, hidden or merged away with our tools."
+        ? `Saves that carry this ID can then link to the venue. ${APPLE_ID_IS_PERMANENT}`
         : `This venue has ${venue.appleId}. It cannot be changed here.`,
     ),
     venue.appleId === undefined
@@ -1020,6 +1022,9 @@ function addPreview(draft, city, { twins, confirmation }) {
       ),
       h("li", {}, "It does not appear on Discover."),
       h("li", {}, "Plans leave it out until you approve it."),
+      draft.appleId === undefined
+        ? null
+        : h("li", {}, `${APPLE_ID_IS_PERMANENT} Its ID is ${draft.appleId}.`),
     ),
     h(
       "p",
