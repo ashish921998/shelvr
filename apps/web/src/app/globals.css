@@ -59,21 +59,17 @@
   --color-dark-2: #241d14;
   --color-dark-3: #2c261c;
   --color-dark-line: #332c20;
-  --color-dark-plank: #3a2f1c;
   --color-dark-plank-2: #4a3c24;
   --color-dark-text: #f4eddd;
   --color-dark-muted: #a2977f;
-  --color-map-water: #dde7ea;
-  --color-map-park: #e6e3c8;
-  --color-map-label: #8b9da2;
 
   --font-display: "Crimson Pro", ui-serif, georgia, serif;
   --font-sans: "Satoshi", ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  --shadow-card: 0 1px 2px rgba(43, 36, 24, 0.05),
-    0 16px 40px -24px rgba(43, 36, 24, 0.2);
-  --shadow-lift: 0 2px 4px rgba(43, 36, 24, 0.06),
-    0 32px 64px -32px rgba(43, 36, 24, 0.32);
+  --shadow-card:
+    0 1px 2px rgba(43, 36, 24, 0.05), 0 16px 40px -24px rgba(43, 36, 24, 0.2);
+  --shadow-lift:
+    0 2px 4px rgba(43, 36, 24, 0.06), 0 32px 64px -32px rgba(43, 36, 24, 0.32);
 }
 
 @utility container {
@@ -139,7 +135,11 @@
 }
 
 .dot-grid {
-  background-image: radial-gradient(circle, var(--color-line-strong) 0.9px, transparent 1.2px);
+  background-image: radial-gradient(
+    circle,
+    var(--color-line-strong) 0.9px,
+    transparent 1.2px
+  );
   background-size: 14px 14px;
   background-position: 7px 7px;
 }
@@ -161,25 +161,4 @@
   font-weight: 400;
   font-style: normal;
   letter-spacing: 0.02em;
-}
-
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0;
-  }
-}
-
-@keyframes stamp {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1.6) rotate(var(--r, 0deg));
-  }
-  100% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(1) rotate(var(--r, 0deg));
-  }
 }

@@ -2,9 +2,6 @@ import { type Infer, v } from "convex/values";
 import { distanceKm } from "./trip";
 import { samePlace } from "./placeIdentity";
 
-// "Plan a date": an evening of two stops near each other in one city. The app imports this
-// module for the result's types and the swap rule, so it stays free of server-only imports.
-
 /** The kinds of date the app offers; "surprise" lets the planner pick one the saves can make. */
 export const dateKindValidator = v.union(
   v.literal("classic"),
@@ -83,7 +80,7 @@ export const datePlanResultValidator = v.object({
   kind: dateKindValidator,
   /** Each slot's stops, best first. */
   stops: v.array(dateStopValidator),
-  /** Evenings best first. Current builds show the first and change stops with `swapStop`. */
+  /** Evenings best first. */
   evenings: v.array(dateEveningValidator),
 });
 export type DatePlanResult = Infer<typeof datePlanResultValidator>;
@@ -107,29 +104,4 @@ export function pairs(a: DateStop, b: DateStop): boolean {
     distanceKm(a, b) <= MAX_WALK_KM &&
     !sameVenue(a, b)
   );
-}
-
-/**
- * The stop that takes `slot`'s place in the evening: the nearest one to the stop kept that
- * still pairs with it and is not in `tried` (the stops already shown against it). Once every
- * one has been tried it starts over from the nearest. Null when no other stop pairs.
- */
-export function swapStop(
-  stops: readonly DateStop[],
-  evening: DateEvening,
-  slot: DateSlot,
-  tried: readonly number[] = [],
-): DateEvening | null {
-  const current = evening[slot];
-  const kept = stops[slot === "first" ? evening.second : evening.first];
-  if (kept === undefined) return null;
-  const line = stops
-    .map((stop, index) => ({ stop, index, km: distanceKm(stop, kept) }))
-    .filter(
-      ({ stop, index }) =>
-        index !== current && stop.slot === slot && pairs(stop, kept),
-    )
-    .sort((a, b) => a.km - b.km || a.index - b.index);
-  const next = line.find(({ index }) => !tried.includes(index)) ?? line[0];
-  return next === undefined ? null : { ...evening, [slot]: next.index };
 }

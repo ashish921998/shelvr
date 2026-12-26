@@ -16,13 +16,10 @@ const UI_PATTERNS = [
 
 const NOT_UI = [/\.test\.(ts|tsx|js|jsx)$/, /license[^/]*$/i];
 
-const backendPath = (path) =>
-  path.replace(/^apps\/native\/convex\//, "apps/backend/convex/");
-
 export function isUiFile(path) {
   return (
     !NOT_UI.some((re) => re.test(path)) &&
-    UI_PATTERNS.some((re) => re.test(backendPath(path)))
+    UI_PATTERNS.some((re) => re.test(path))
   );
 }
 

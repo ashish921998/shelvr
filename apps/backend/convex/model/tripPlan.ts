@@ -1,8 +1,6 @@
 import { type Infer, v } from "convex/values";
 import { tripPaceValidator, tripSlotValidator } from "./trip";
 
-// The app imports this module, so it holds validators and plain data only.
-
 export const TRIP_INTERESTS = [
   "food",
   "coffee",

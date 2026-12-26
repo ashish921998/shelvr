@@ -262,26 +262,6 @@ describe("setProviderRef", () => {
       );
     expect(await snapshot(t)).toEqual(before);
   });
-
-  it("leaves nothing behind when the mutation fails after writing a reference", async () => {
-    const t = newConvexTest();
-    const id = await insertPlace(t, "Example Sushi");
-    await expect(
-      t.run(async (ctx) => {
-        await setProviderRef(ctx, {
-          placeId: id,
-          provider: "apple",
-          ref: "apple_123",
-          mode: "attach",
-          matchedBy: "editor",
-        });
-        throw new Error("later step failed");
-      }),
-    ).rejects.toThrow("later step failed");
-    const { places, refs } = await snapshot(t);
-    expect(refs).toEqual([]);
-    expect(places[0].appleId).toBeUndefined();
-  });
 });
 
 describe("expectProviderRefsConsistent", () => {

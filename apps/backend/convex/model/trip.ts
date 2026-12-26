@@ -1,8 +1,6 @@
 import { type Infer, v } from "convex/values";
 import { placeKey } from "./plan";
 
-// Geometry lives here, not beside the Apple Maps client, because the app
-// imports this module: anything it imports ships in the app bundle.
 const MAX_CITY_DISTANCE_KM = 80;
 
 export type LatLng = { lat: number; lng: number };
