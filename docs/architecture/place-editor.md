@@ -24,7 +24,7 @@ It prints the deployment it is set to and a link with a one-time key. Open the l
 | `node tools/place-editor.mjs --prod --edit --confirm-production` | Edit production                   |
 
 The city must exist first. The command that seeds Lisbon is in the [Lisbon pilot report](../reports/lisbon-catalog-pilot.md). It
-needs no import of open data.
+needs no import of open data. `convex run` seeds the configured deployment. To seed production, check the target first and add `--prod` after `convex run`.
 
 ## Curate a venue
 
@@ -107,7 +107,7 @@ node ../../tools/place-editor.mjs --edit
 Remove the checkout and its backend before trying again:
 
 ```sh
-cd ../../../shelvr && git worktree remove --force ../shelvr-editor-check
+cd ../../.. && git -C shelvr-editor-check worktree remove --force "$PWD/shelvr-editor-check"
 ```
 
 ## Limits
