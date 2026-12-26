@@ -9,6 +9,7 @@ import {
   placeProblems,
   type readEditorialCandidates,
 } from "./editorialCandidates";
+import { sameVenue } from "./datePlan";
 import { errorName, logEvent } from "./log";
 import { placeDetailValidators } from "./placeDetailsFields";
 import { type Removal, isRemovedSuggestion } from "./placeRemovals";
@@ -221,8 +222,12 @@ export function newToPerson(claim: {
     ].map(placeKey),
   );
   const visited = visitAtPin(claim.visitMarks);
+  const visits = claim.visitMarks.flatMap(({ key, name = key, spots = [] }) =>
+    spots.map((spot) => ({ ...spot, name })),
+  );
   return (place) =>
     !known.has(placeKey(place.name)) &&
     !visited(place) &&
+    !visits.some((visit) => sameVenue(visit, place)) &&
     !isRemovedSuggestion(claim.removed, place);
 }

@@ -5,7 +5,7 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { v, type Infer } from "convex/values";
 import { action, env, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { newToPerson, sameCity } from "./model/plannerCatalog";
+import { newToPerson, orNoCatalog, sameCity } from "./model/plannerCatalog";
 import {
   catalogSuggestion,
   type CatalogTripPlace,
@@ -458,13 +458,12 @@ async function readTripCatalog(
   claim: Claim,
 ): Promise<TripCatalog | null> {
   if (claim.interests.length === 0) return null;
-  const catalog: TripCatalog | null = await ctx.runQuery(
-    internal.plannerCatalogData.tripPlaces,
-    {
+  const catalog: TripCatalog | null = await orNoCatalog(() =>
+    ctx.runQuery(internal.plannerCatalogData.tripPlaces, {
       city: claim.city,
       interests: claim.interests,
       ...(claim.startDate !== undefined ? { startDate: claim.startDate } : {}),
-    },
+    }),
   );
   if (catalog === null) return null;
   const isNew = newToPerson(claim);

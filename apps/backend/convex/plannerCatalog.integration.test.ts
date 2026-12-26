@@ -38,7 +38,7 @@ const APPROVED = VENUES.slice(0, 4).map(({ name }) => name);
 const UNAPPROVED = "Cozinha Pendente";
 const FOOD = ["Tasca Inventada", "Grelha Fictícia"];
 const DRINKS = ["Copo Imaginado", "Adega Sonhada"];
-const WHEN = { date: "2027-01-08", classic: 19 * 60, lowkey: 10 * 60 };
+const WHEN = { date: "2027-07-09", classic: 19 * 60, lowkey: 10 * 60 };
 
 async function open(t: TestBackend, placeId: Id<"places">) {
   const venue = await t.query(editor.venue, { placeId });
@@ -60,7 +60,7 @@ async function change(
   if (outcome.kind !== "saved") throw new Error(JSON.stringify(outcome));
 }
 
-async function addVenue(t: TestBackend, draft: Draft) {
+async function addVenue(t: TestBackend, draft: Draft, closes: number) {
   const { confirmation, problems } = await t.query(editor.previewVenue, {
     draft,
   });
@@ -77,7 +77,7 @@ async function addVenue(t: TestBackend, draft: Draft) {
       hours: {
         weekly: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
           day,
-          ranges: [{ opens: 12 * 60, closes: 26 * 60 }],
+          ranges: [{ opens: 12 * 60, closes }],
         })),
       },
     },
@@ -91,19 +91,23 @@ async function setup() {
   const cityId = await seedLisbon(base);
   const ids = new Map<string, Id<"places">>();
   for (const { name, kind, type, steps } of VENUES) {
-    const placeId = await addVenue(base, {
-      name,
-      kind,
-      type,
-      cityId,
-      lat: 38.711 + steps * 0.001,
-      lng: -9.142,
-      address: `Rua Inventada ${steps + 1}`,
-      neighborhood: null,
-      postalCode: null,
-      cuisine: null,
-      sourceUrl: SOURCE,
-    });
+    const placeId = await addVenue(
+      base,
+      {
+        name,
+        kind,
+        type,
+        cityId,
+        lat: 38.711 + steps * 0.001,
+        lng: -9.142,
+        address: `Rua Inventada ${steps + 1}`,
+        neighborhood: null,
+        postalCode: null,
+        cuisine: null,
+        sourceUrl: SOURCE,
+      },
+      name === "Copo Imaginado" ? 22 * 60 + 20 : 26 * 60,
+    );
     ids.set(name, placeId);
     await change(base, placeId, {
       words: WORDS,
@@ -317,6 +321,49 @@ describe("venues approved in the editor, for someone with no saves who declined 
     expect(stops.find(({ name }) => name === own)?.source).toBe("save");
     expect(named(stops)).not.toContain(UNAPPROVED);
   });
+
+  it.each(["Tasca Inventada", "Tasca Inventada Lisboa"])(
+    "leave out a place visited as %s under another pin, even once its save is gone",
+    async (name) => {
+      vi.stubEnv("DATE_CATALOG_ENABLED", "true");
+      vi.stubEnv("TRIP_CATALOG_ENABLED", "true");
+      const { base, t, userId } = await setup();
+      const spot = { lat: 38.7111, lng: -9.142, appleId: "I0000000001" };
+      const itemId = await base.run((ctx) =>
+        insertSave(ctx, {
+          userId,
+          type: "link",
+          status: "ready",
+          title: name,
+          cities: ["Lisbon"],
+          places: [name],
+          placePins: [
+            { ...spot, name, city: "Lisbon", category: "Restaurant" },
+          ],
+          url: "https://example.com/save",
+          tags: [],
+          searchText: name,
+        }),
+      );
+      await t.mutation(api.placeVisits.setVisited, {
+        itemId,
+        name,
+        visited: true,
+        spot,
+      });
+      const check = async () => {
+        const { stops } = await date(t);
+        expect(named(stops)).toContain("Grelha Fictícia");
+        expect(named(stops)).not.toContain("Tasca Inventada");
+        const planned = await trip(t);
+        expect(named(planned.stops)).toContain("Grelha Fictícia");
+        expect(named(planned.stops)).not.toContain("Tasca Inventada");
+      };
+      await check();
+      await t.mutation(api.items.deleteItem, { id: itemId });
+      await check();
+    },
+  );
 
   it("leave out what the person removed", async () => {
     vi.stubEnv("DATE_CATALOG_ENABLED", "true");

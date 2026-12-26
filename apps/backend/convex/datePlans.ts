@@ -40,7 +40,7 @@ import {
   type KindOption,
   rankOwnEvenings,
 } from "./model/dateCatalog";
-import { newToPerson, sameCity } from "./model/plannerCatalog";
+import { newToPerson, orNoCatalog, sameCity } from "./model/plannerCatalog";
 import type { LatLng } from "./model/trip";
 import { logEvent } from "./model/log";
 import { placeKey } from "./model/plan";
@@ -193,11 +193,13 @@ async function catalogStops(
   when: DateWhen | undefined,
 ): Promise<ReadonlyMap<DateKind, ScoredStop[]> | null> {
   const catalog: { centre: LatLng; kinds: CatalogDateStops[] } | null =
-    await ctx.runQuery(internal.plannerCatalogData.dateStops, {
-      city: claim.city,
-      kinds: [...kinds],
-      ...(when !== undefined ? { when } : {}),
-    });
+    await orNoCatalog(() =>
+      ctx.runQuery(internal.plannerCatalogData.dateStops, {
+        city: claim.city,
+        kinds: [...kinds],
+        ...(when !== undefined ? { when } : {}),
+      }),
+    );
   if (catalog === null || !sameCity(catalog.centre, claim.pins)) return null;
   const isNew = newToPerson(claim);
   return new Map(
