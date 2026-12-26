@@ -246,6 +246,10 @@ const MINUTES_PER = new Map<unknown, number>([
   ["HUR", 60],
 ]);
 
+const VISIT_KEYS = new Set(
+  "@type @id name value minValue maxValue unitCode".split(" "),
+);
+
 function readVisit(node: SchemaNode): Read<Interval> {
   const durations = list(node.timeRequired).map((value) => {
     const match =
@@ -261,6 +265,8 @@ function readVisit(node: SchemaNode): Read<Interval> {
   >((property) => {
     if (!isNode(property) || typeof property.name !== "string") return [];
     if (foldedSearchName(property.name) !== "visit duration") return [];
+    if (!Object.keys(property).every((key) => VISIT_KEYS.has(key)))
+      return [UNREADABLE];
     const unit = MINUTES_PER.get(property.unitCode);
     const interval = readInterval(
       property.value,

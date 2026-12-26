@@ -580,6 +580,25 @@ describe("other facts", () => {
     ]);
   });
 
+  it.each([
+    { description: "Only for groups of ten or more" },
+    { validThrough: "2027-01-31" },
+    { valueReference: { name: "Tasting menu" } },
+  ])("refuses a visit length with a condition: %o", (condition) => {
+    const property = {
+      "@type": "PropertyValue",
+      name: "Visit duration",
+      value: 30,
+      unitCode: "MIN",
+    };
+    expect(facts({ additionalProperty: property }).facts).toEqual({
+      visitMinutes: { min: 30, max: 30 },
+    });
+    expect(
+      facts({ additionalProperty: { ...property, ...condition } }),
+    ).toEqual({ facts: {}, unreadable: ["visitMinutes"] });
+  });
+
   it("never throws and never changes what it reads", () => {
     const keys = [
       "openingHours",
