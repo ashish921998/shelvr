@@ -1,5 +1,5 @@
 // @vitest-environment edge-runtime
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -149,12 +149,6 @@ afterEach(() => {
 describe("every accepted place ends pinned or listed as not on the map", () => {
   type Video = { id: string; city: string; places: string[][] };
   const videos = (fixture as { videos: Video[] }).videos;
-  const report: Record<string, unknown>[] = [];
-
-  afterAll(() => {
-    if (process.env.PLACE_OUTCOMES_REPORT)
-      process.stdout.write(`PLACE_OUTCOMES ${JSON.stringify(report)}\n`);
-  });
 
   it.each(videos.map((video) => [video.id, video] as const))(
     "%s",
@@ -175,18 +169,6 @@ describe("every accepted place ends pinned or listed as not on the map", () => {
       expect(result.editor.map((place) => place.name).sort()).toEqual(
         [...places].sort(),
       );
-      report.push({
-        id: video.id,
-        places: places.length,
-        pinned: rows.filter((row) => row.pinned).length,
-        listed: rows
-          .filter((row) => row.listed)
-          .map((row) => [
-            row.name,
-            SCRIPT[row.name]?.kind ?? "in",
-            result.reasons[row.name],
-          ]),
-      });
     },
   );
 });

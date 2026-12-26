@@ -716,7 +716,7 @@
     <string name="spots_addMissing" formatted="false">足りない場所がある場合</string>
     <string name="spots_cityNotSet" formatted="false">都市が未設定</string>
     <string name="spots_noMatch" formatted="false">この場所を確実に特定できませんでした</string>
-    <string name="spots_mapsUnavailable" formatted="false">現在マップを利用できません</string>
+    <string name="spots_mapsUnavailable" formatted="false">現在Apple マップを利用できません</string>
     <string name="spots_lookupSkipped" formatted="false">アカウントでAIがオフのため、場所の検索は行われません</string>
     <string name="spots_notOnMap" formatted="false">まだ地図にありません</string>
     <string name="spots_placesFailed" formatted="false">一部の場所を読み込めませんでした</string>
