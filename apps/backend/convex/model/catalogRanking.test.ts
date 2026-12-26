@@ -7,7 +7,6 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { newConvexTest } from "../test.setup";
 import {
   type CatalogRankRequest,
-  type EditorialCandidate,
   MAX_RANKED_VENUES,
   rankCatalogCandidates,
   type RankedCatalogCandidate,
@@ -20,6 +19,7 @@ import {
   placeId,
   venue,
 } from "./catalogRanking.test.helpers";
+import type { EditorialCandidate } from "./editorialCandidates";
 import { resolvePlannerCity } from "./plannerCity";
 import { catalogDateSlot, venueInterest } from "./venueRoles";
 import { visitWindow } from "./venueTiming";

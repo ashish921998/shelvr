@@ -39,7 +39,8 @@ point, a place to stay, or of a type the import refuses. It drops an excluded id
 into when both are passed in, and any other row for the same venue. It keeps the better of two rows for one venue, by the rule the date
 planner already uses (`sameVenue`), so a bar named after the restaurant next door can be dropped with it.
 
-A row is stale when nobody added, changed, verified or picked it in the two years before `startAtMs`. Hours are
+A row is stale when nobody added, changed, verified or picked it in the two years before `startAtMs`. A
+Pick made in the place editor counts from when it was picked; editing its words does not. Hours are
 stale when their details row is over a year older than the visit; they then count as unknown. Without `startAtMs`
 nothing is stale, because the function reads no clock.
 
@@ -71,8 +72,7 @@ The caller bounds what it passes in: 300, the cap in the places design.
 
 1. Check the control that turns catalog planning on. This code has none of its own: 9B adds it, off by default.
 2. `resolvePlannerCity(ctx, city)`. On `null`, plan from saves only.
-3. `readEditorialCandidates(ctx, cityId, limit)` from Phase 4A. Its `EditorialCandidate` has the same shape as the one
-   exported here. After both merge, keep one and import it in the other place.
+3. `readEditorialCandidates(ctx, cityId, limit)` from Phase 4A. The ranker takes its `EditorialCandidate` as is.
 4. Read the city row and pass its `timezone`. It is used only for a venue with no zone, so never pass the phone's zone.
 5. Pass the ids the person removed or already used as `excludedPlaceIds`. The ranker reads no table, so follow
    `mergedInto` first and pass the surviving ids too: a merged row is hidden and will not be among the candidates. Also run each result through the

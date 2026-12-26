@@ -1,5 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
-import type { EditorialCandidate } from "./catalogRanking";
+import type { EditorialCandidate } from "./editorialCandidates";
 
 type Hours = NonNullable<Doc<"placeDetails">["hours"]>;
 type Fields = {

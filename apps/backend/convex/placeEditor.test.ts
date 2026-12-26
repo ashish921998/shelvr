@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FunctionArgs } from "convex/server";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { rankCatalogCandidates } from "./model/catalogRanking";
 import {
   type EditorialCandidate,
   readEditorialCandidates,
@@ -21,6 +22,7 @@ const WORDS = {
   groups: ["couple"],
   dayparts: ["evening"],
 };
+const DAY = 24 * 60 * 60_000;
 const WHOLE = { pageSize: 100, maxPages: 1000 };
 
 type Draft = FunctionArgs<typeof editor.previewVenue>["draft"];
@@ -876,6 +878,68 @@ describe("the planner's reader", () => {
     expect((await open(t, placeId)).problems).toEqual(["moved_city"]);
     await plan(t, placeId, { approved: true });
     expect(await names(t, sintra)).toEqual(["Cafe"]);
+  });
+
+  describe("a venue imported 731 days ago", () => {
+    const rankedOn = async (
+      t: TestBackend,
+      cityId: Id<"cities">,
+      startAtMs?: number,
+    ) =>
+      rankCatalogCandidates(await read(t, cityId), {
+        mode: "date",
+        cityId,
+        startAtMs,
+        limit: 10,
+      }).map(({ place }) => place.name);
+
+    async function curate(pick: boolean) {
+      const t = newConvexTest();
+      const cityId = await seedLisbon(t);
+      const now = Date.now();
+      const placeId = await catalogVenue(t, "Cafe", cityId, {
+        addedAt: now - 731 * DAY,
+      });
+      const outcome = await plan(t, placeId, {
+        words: {
+          vibes: ["cozy"],
+          occasions: [],
+          groups: ["couple"],
+          dayparts: ["evening"],
+        },
+        approved: true,
+        pick,
+      });
+      expect(outcome.kind).toBe("saved");
+      return { t, cityId, placeId, now };
+    }
+
+    it("ranks for two years after it becomes a Pick", async () => {
+      const { t, cityId, placeId, now } = await curate(true);
+      const stored = await t.run(async (ctx) => ({
+        place: await ctx.db.get(placeId),
+        selection: await ctx.db.query("placeSelections").unique(),
+      }));
+      expect(stored.place?.pickedAt).toBeUndefined();
+      expect(stored.selection?.pickedAt).toBeGreaterThanOrEqual(now);
+      expect(await read(t, cityId)).toMatchObject([
+        { isPick: true, selectionPickedAt: stored.selection?.pickedAt },
+      ]);
+      expect(await rankedOn(t, cityId)).toEqual(["Cafe"]);
+      expect(await rankedOn(t, cityId, now + DAY)).toEqual(["Cafe"]);
+      expect(await rankedOn(t, cityId, now + 731 * DAY)).toEqual([]);
+    });
+
+    it("stays stale when only its words are edited", async () => {
+      const { t, cityId, placeId, now } = await curate(false);
+      const edit = await plan(t, placeId, { words: WORDS });
+      expect(edit.kind).toBe("saved");
+      const [candidate] = await read(t, cityId);
+      expect(candidate.isPick).toBe(false);
+      expect(candidate).not.toHaveProperty("selectionPickedAt");
+      expect(await rankedOn(t, cityId)).toEqual(["Cafe"]);
+      expect(await rankedOn(t, cityId, now + DAY)).toEqual([]);
+    });
   });
 
   it("answers nothing for a merged city", async () => {

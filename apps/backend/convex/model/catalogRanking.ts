@@ -6,6 +6,7 @@ import {
   type DateSlot,
   sameVenue,
 } from "./datePlan";
+import type { EditorialCandidate } from "./editorialCandidates";
 import { localTimestamp } from "./notificationSchedule";
 import { placeKey } from "./plan";
 import { isExcluded, type RECOMMENDATION_WORDS } from "./placeVocab";
@@ -19,16 +20,6 @@ import {
   visitLength,
   visitWindow,
 } from "./venueTiming";
-
-export type EditorialCandidate = {
-  place: Doc<"places">;
-  details: Doc<"placeDetails"> | null;
-  vibes: string[];
-  occasions: string[];
-  groups: string[];
-  dayparts: string[];
-  isPick: boolean;
-};
 
 export type CatalogRankRequest = {
   mode: "date" | "trip";
@@ -109,13 +100,17 @@ const wordKey = (word: string) =>
     .toLowerCase()
     .replace(/[\s-]+/g, "_");
 
-function usable({ place }: EditorialCandidate, request: CatalogRankRequest) {
+function usable(
+  { place, selectionPickedAt }: EditorialCandidate,
+  request: CatalogRankRequest,
+) {
   const { cityId, startAtMs } = request;
   const checkedAt = Math.max(
     place.addedAt,
     place.updatedAt ?? 0,
     place.verifiedAt ?? 0,
     place.pickedAt ?? 0,
+    selectionPickedAt ?? 0,
   );
   return (
     place.cityId === cityId &&
