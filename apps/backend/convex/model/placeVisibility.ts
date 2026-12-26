@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { paging } from "./countScan";
 import { batchDigest, linkDigest } from "./openDataset";
+import { requireNoMerge } from "./openMerge";
 import type { Protection, Verdict } from "./placeVisibilityFields";
 import { stableJson } from "./stableJson";
 
@@ -63,7 +64,7 @@ export const addTo = (counts: Record<string, number>, key: string) => {
 export const chosen = <Id extends string>(ids: readonly Id[]): Id[] =>
   [...new Set(ids)].sort();
 
-async function openOperation(ctx: QueryCtx): Promise<Operation | null> {
+export async function openOperation(ctx: QueryCtx): Promise<Operation | null> {
   for (const state of ["checking", "running"] as const) {
     const found = await ctx.db
       .query("placeVisibilityOperations")
@@ -102,6 +103,7 @@ export async function requireTarget(
     throw new Error(
       `Visibility operation ${open._id} is still ${open.state}. Resume or cancel it`,
     );
+  await requireNoMerge(ctx);
   if (
     placeIds !== undefined &&
     (placeIds.length === 0 || placeIds.length > MAX_CHOSEN_VENUES)
