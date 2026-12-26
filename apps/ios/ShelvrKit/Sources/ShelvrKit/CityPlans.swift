@@ -13,6 +13,7 @@ public struct EveningStop: Decodable, Sendable {
   public let area: String?
   public let why: String?
   public private(set) var category: String? = nil
+  public private(set) var keepsOrder: Bool? = nil
 
   func pairs(with other: Self) -> Bool {
     guard slot != other.slot, source != "suggested" || other.source != "suggested",
@@ -37,6 +38,7 @@ public struct CityDate: Decodable, Sendable {
   public let kind: String
   public let stops: [EveningStop]
   public let evenings: [Evening]
+  public private(set) var dependsOnTime: Bool? = nil
 
   public func nextRound(_ tried: Set<Int>, from current: Int, to next: Int) -> Set<Int> {
     let shown = tried.union([current])
@@ -104,9 +106,14 @@ public struct CityTrip: Decodable, Sendable {
 }
 
 extension Backend {
-  public func planDate(city: String, kind: String, locale: String, listID: String? = nil, firstSpot: DateStart? = nil) async throws -> CityDate {
+  public func planDate(city: String, kind: String, locale: String, listID: String? = nil, firstSpot: DateStart? = nil,
+    when: DateWhen? = nil) async throws -> CityDate {
     var args: [String: ConvexEncodable?] = ["city": city, "kind": kind, "locale": locale]
     if let listID { args["listId"] = listID }
+    else {
+      args["curated"] = true
+      if let when { args["when"] = when.arguments }
+    }
     if let firstSpot { args["firstSpot"] = firstSpot }
     return try await client.action("datePlans:makeDatePlan", with: args)
   }

@@ -103,4 +103,4 @@ The app bundles these [Unsplash](https://unsplash.com/license) photographs for i
 
 ## Alpine Breakfast launch artwork
 
-The day and night scenes in `Shelvr/LaunchPictures` are generated illustrations. The two map backgrounds depict central Paris using [OpenStreetMap contributors’ data](https://www.openstreetmap.org/copyright) from [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://openmaptiles.org/). The dotted line is decorative.
+The day and night scenes in `Shelvr/LaunchPictures` are generated illustrations. The two map backgrounds are original illustrations of a fictional city. The dotted line is decorative.

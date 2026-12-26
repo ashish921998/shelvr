@@ -1,6 +1,7 @@
 package app.shelvr.kit.city
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,6 +30,50 @@ class CityPlansTest {
         assertEquals(setOf(0, 2), date.nextRound(setOf(0), 2, 3))
         assertNull(date.swap(start, false, emptySet()))
         assertFalse(DateWalk(start, firstLocked = true).canChange(date, true))
+    }
+
+    @Test
+    fun aDateWithNoSavesDecodesSwapsAndSavesAsPlainPlaces() {
+        val date = decode<CityDate>(
+            """
+            {"city":"Lisbon","status":"ready","kind":"classic","evenings":[{"first":0,"second":1}],"stops":[
+              {"name":"Tasca","lat":0,"lng":0,"slot":"first","source":"catalog","keepsOrder":true},
+              {"name":"Copo","lat":0,"lng":0.002,"slot":"second","source":"catalog","category":"Nightlife"},
+              {"name":"Adega","lat":0,"lng":0.004,"slot":"second","source":"catalog"},
+              {"name":"Too far","lat":0,"lng":1,"slot":"second","source":"catalog"}]}
+            """,
+        )
+        val walk = DateWalk(date.evenings.first())
+        val swapped = checkNotNull(walk.next(date, false))
+        assertEquals("Adega", date.stops[swapped.evening.second].name)
+        assertEquals("Copo", date.stops[checkNotNull(swapped.next(date, false)).evening.second].name)
+        assertNull(walk.next(date, true))
+        val stops = listOf(date.stops[0], date.stops[swapped.evening.second])
+        val saved = PlanCalendar.saveDatePlan("Lisbon", checkNotNull(PlanDay.parse("2027-01-11")), stops, null).args["stops"] as List<*>
+        assertEquals(listOf("Tasca", "Adega"), saved.map { (it as Map<*, *>)["name"] })
+        assertTrue(saved.none { "itemId" in (it as Map<*, *>) || "source" in it })
+    }
+
+    @Test
+    fun aDateAsksForReviewedPlacesAtTheTimeItWouldStartButAListDateDoesNot() {
+        val day = checkNotNull(PlanDay.parse("2027-01-11"))
+        val before = LocalDateTime.of(2027, 1, 10, 21, 0)
+        assertEquals(DateWhen("2027-01-11", 19 * 60, 10 * 60), DateWhen.on(day, before))
+        assertEquals(DateWhen("2027-01-11", 19 * 60 + 30, 19 * 60 + 30), DateWhen.on(day, LocalDateTime.of(2027, 1, 11, 19, 0)))
+        assertEquals(DateWhen("2027-01-11", 23 * 60, 23 * 60), DateWhen.on(day, LocalDateTime.of(2027, 1, 11, 23, 40)))
+        val own = CityCalls.planDate("Lisbon", "classic", "en", whenPlanned = DateWhen.on(day, before)).args
+        assertEquals(true, own["curated"])
+        assertEquals(mapOf("date" to "2027-01-11", "classic" to 1140.0, "lowkey" to 600.0), own["when"])
+        val list = CityCalls.planDate("Lisbon", "classic", "en", "list", whenPlanned = DateWhen.on(day, before)).args
+        assertFalse("curated" in list || "when" in list)
+    }
+
+    @Test
+    fun aReviewedCityIsAddedOnlyWhenOpenAndNotAlreadyListed() {
+        assertEquals("Lisbon", CuratedCity(true, "Lisbon").adds(listOf("Porto")))
+        assertNull(CuratedCity(true, "Lisbon").adds(listOf("lisbon ")))
+        assertNull(CuratedCity(false, "Lisbon").adds(emptyList()))
+        assertNull(CuratedCity(true).adds(emptyList()))
     }
 
     @Test

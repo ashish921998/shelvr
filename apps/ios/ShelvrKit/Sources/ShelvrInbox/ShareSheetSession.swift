@@ -43,16 +43,21 @@ import Observation
     closed ? nil : state.action.map { Button(action: $0, attempt: attempt) }
   }
 
-  public func dispatch(_ tapped: Button, publish: () -> Void, retryInput: () -> Void) {
+  public func dispatch(_ tapped: Button, publish: () -> Void, retryInput: () -> Void, seePlans: (String) -> Void) {
     guard tapped == button else { return }
     switch tapped.action {
     case .publish: publish()
     case .retryInput: retryInput()
+    case .seePlans(let id): seePlans(id)
     case .checkAgain(let id):
       guard let client else { return }
       check(id, client: client)
     case .done: close()
     }
+  }
+
+  public func plansOpened(_ opened: Bool, for operationID: String) {
+    if opened { close() } else { state = .needsPro(operationID: operationID, openFailed: true) }
   }
 
   public func close() {

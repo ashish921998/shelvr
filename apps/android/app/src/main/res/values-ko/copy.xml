@@ -209,6 +209,8 @@
     <string name="share_savedLinkHelp" formatted="false">Shelvr의 %{library} → %{allSaves}에 링크가 있는지 확인해 주세요.</string>
     <string name="share_savedNoPlaces" formatted="false">링크가 Shelvr의 %{library} → %{allSaves}에 저장되었어요.</string>
     <string name="share_readFailedHelp" formatted="false">Shelvr의 %{library} → %{allSaves}에 링크가 있으면 열어 보세요. ‘%{retry}’ 버튼이 보이면 눌러 주세요.</string>
+    <string name="share_linkWaiting" formatted="false">이 링크는 이 기기에서 저장 대기 중이에요. 다시 공유하지 않아도 돼요.</string>
+    <string name="share_openForPlans" formatted="false">Shelvr를 열어 요금제를 확인하세요.</string>
     <string name="share_queued" formatted="false">추가했어요. Shelvr를 열면 저장이 완료돼요.</string>
     <string name="share_queuedSignIn" formatted="false">추가했어요. Shelvr를 열고 로그인하면 저장이 완료돼요.</string>
     <string name="account_signInTitle" formatted="false">로그인하면 저장한 장소와 여행 계획이 동기화돼요.</string>
@@ -421,7 +423,6 @@
     <string name="onboarding_joinList" formatted="false">참여하기</string>
     <string name="onboarding_noInviteTitle" formatted="false">초대 링크가 없어요</string>
     <string name="onboarding_noInviteBody" formatted="false">받은 초대 링크를 복사한 다음 참여하기를 다시 탭하세요.</string>
-    <string name="splash_mapCredit" formatted="false">© OpenStreetMap 기여자 · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">인트로 건너뛰기</string>
     <string name="refundConsent_title" formatted="false">업데이트된 약관</string>
     <string name="refundConsent_disclosure" formatted="false">Apple 환불 심사에 관한 약관이 업데이트되었습니다. 아래에서 동의하면 업데이트된 약관을 수락하고, 환불 요청 시 Shelvr가 RevenueCat을 통해 구매 및 제공 정보를 Apple과 공유하도록 허용합니다. 최종 결정은 Apple이 내립니다. 저장한 항목과 그 안의 장소는 여기에 포함되지 않습니다.</string>

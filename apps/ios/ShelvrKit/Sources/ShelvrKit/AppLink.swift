@@ -69,6 +69,10 @@ extension AppLink {
     fragment = nil
   }
 
+  public var plansOperation: String? {
+    path == ["plans"] ? query.first { $0.name == "operation" }?.value : nil
+  }
+
   public static let librarySearch = AppLink(path: ["library-search"], query: [])
 
   public static func item(_ id: String, from: String? = nil) -> AppLink {

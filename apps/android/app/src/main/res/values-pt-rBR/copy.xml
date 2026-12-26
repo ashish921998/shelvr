@@ -211,6 +211,8 @@
     <string name="share_savedLinkHelp" formatted="false">Confira se o link aparece no Shelvr em %{library} → %{allSaves}.</string>
     <string name="share_savedNoPlaces" formatted="false">O link está salvo no Shelvr em %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Se o link aparecer no Shelvr em %{library} → %{allSaves}, abra-o e toque em “%{retry}” se essa opção estiver disponível.</string>
+    <string name="share_linkWaiting" formatted="false">Este link está aguardando neste dispositivo. Você não precisa compartilhar de novo.</string>
+    <string name="share_openForPlans" formatted="false">Abra o Shelvr para ver os planos.</string>
     <string name="share_queued" formatted="false">Adicionado. Abra o Shelvr para concluir o salvamento.</string>
     <string name="share_queuedSignIn" formatted="false">Adicionado. Abra o Shelvr e entre para concluir o salvamento.</string>
     <string name="account_signInTitle" formatted="false">Entre para sincronizar seus lugares e viagens.</string>
@@ -441,7 +443,6 @@
     <string name="onboarding_joinList" formatted="false">Entrar</string>
     <string name="onboarding_noInviteTitle" formatted="false">Nenhum link de convite encontrado</string>
     <string name="onboarding_noInviteBody" formatted="false">Copie o link de convite que você recebeu e toque em Entrar de novo.</string>
-    <string name="splash_mapCredit" formatted="false">© colaboradores do OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Pular introdução</string>
     <string name="refundConsent_title" formatted="false">Termos atualizados</string>
     <string name="refundConsent_disclosure" formatted="false">Atualizamos nossos termos sobre análises de reembolso da Apple. Ao concordar abaixo, você aceita os termos atualizados e permite que o Shelvr, por meio do RevenueCat, compartilhe informações de compra e entrega com a Apple quando você solicitar um reembolso. A Apple toma a decisão final. Seus itens salvos e os lugares neles não fazem parte disso.</string>

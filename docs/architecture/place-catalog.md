@@ -13,7 +13,8 @@ under [Today](#today). Phases 1, 2A, 2B, 2C and 3A are merged and deployed: the 
 Phase 3B.1, the ingestion foundation, and Phase 3B.2, the matcher and the importer, are merged and deployed.
 Phase 3B.3 imported real Lisbon data into an isolated local backend: see the
 [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). Phase 3B.4A adds the way back: hiding and restoring
-[what an import created](#hide-and-restore-imported-venues). No import has run against production. The rest of
+[what an import created](#hide-and-restore-imported-venues). Phase 3B.4B lets an operator
+[settle an identity review and merge two catalog venues](#settle-a-review-or-merge-two-venues). No import has run against production. The rest of
 [Proposed schema](#proposed-schema) is still a proposal. Progress and the production steps still to
 run are tracked in [places execution](../plans/places-execution.md).
 
@@ -1240,6 +1241,9 @@ one whose `matchedRef` moved. And `placeStats`, which the next daily run recount
 So the dashboard asks for a merge to be confirmed, with both places' refs, points and photos side by
 side.
 
+[Phase 3B.4B](#phase-3b4b-as-built) builds this merge for catalog venues and private links, with narrower rules where the
+two differ. The other tables named above do not exist yet. Each one adds its own step to that job when it is built.
+
 **The Phase 1 rules still decide new links.** Only a provider id can link a save; today that is an
 Apple id, a second catalog row with that id makes the occurrence ambiguous, and an id with no row is
 a `candidate` that is never inserted. When Phase 5 writes links it resolves an id through
@@ -2444,9 +2448,11 @@ nothing subscribes to the query, and its `now` argument already changes on every
   stored and an `unknown_city` review. No city is ever created.
 
 **Reviews.** Every reason in `placeMatchReviews` is used. One problem has one open review per
-provider that sends it, however often it is sent, dated by the newest release that sent it. A writer that
+provider that sends it, and for a second provider id one per record, however often it is sent, dated by the newest release that sent it. A writer that
 names no source, such as `storeCatalog` or a merge, keeps its own review beside them. A record that
-resolves closes its own reviews of its ids and those with no source, except a `value_conflict`. A
+resolves closes the reviews it opened itself and those with no source, except a `value_conflict`. It
+never closes what another record asked about a shared second id. When its ids belong to two venues, the
+review of that pair replaces its earlier ones about the second id. A
 `provider_conflict` with no source stays open while it names a venue other than the one that now holds
 the id, so two venues that a merge refused stay in review until they are one. A provider never closes, dates or rewrites a review that another provider opened. An
 `unknown_city` review stays open until the venue really holds a `cityId`. Nothing else is removed when a
@@ -2540,7 +2546,7 @@ the times, reads and writes measured on a real local backend, and newer projecti
 - `placeFieldSources` and `placeDetails` of a merged venue stay on the merged row. The audit counts them.
 
 **Rollback of the code.** Revert it and keep the schema: `placeDetails` and `placeImportRuns`
-must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
+must stay declared once they have rows, as must `placeMatchReviews.lastSeenAt`, `proposedRef`, `countryCode`, `region` and `kind`, and the two indexes cost nothing to keep. End open runs first: `cancel` them, or `finish` one that is `finalizing`. Older code
 does not clear expired values from `placeDetails`, so if a `placeDetails` value has an `expiresAt`, keep
 `fieldProvenanceWrite.ts` as it is or clear those values first. Nothing sets one today.
 
@@ -2660,6 +2666,132 @@ and the index declared once a row has them. Older code leaves hidden venues hidd
 `updatedAt` and does not know `hiddenBy`. So restore or finish every operation first. If an import ran while the code was reverted,
 hide its venues by hand or not at all, because they have no owner either. Keep `model/catalogSearch.ts` and its call in
 `searchCatalog` in a revert, or the stale search results come back.
+
+### Phase 3B.4B as built
+
+Phase 3B.4B lets an operator settle an identity review and merge one catalog venue into another. Everything is internal,
+nothing schedules it, nothing chooses for the operator, and no venue is deleted. The commands are in
+[the runbook](#settle-a-review-or-merge-two-venues).
+
+**Which reviews can be settled.** An open `ambiguous_match`, `provider_conflict` or `incomplete_candidates` from an Overture or
+Foursquare import, with a complete record: name, city, point, provider id and release. The operator says one of two things.
+
+- **Existing:** the record is this catalog venue. The venue may be any one, also one the review did not suggest. `placeIds` holds
+  at most five suggestions, so `inspect` adds the namesakes within 300 m, `namesakes` pages through every venue of that name, and
+  `find` searches by part of a name.
+- **New:** the record is a venue that the catalog lacks. It is created as `catalog` from the stored record, with its facts attributed to
+  the provider at the record's own release, never at the time of the decision.
+
+The review also stores the country, region and kind of the record, so settling finds the same city as the import did and warns
+`different_kind` before a hotel joins a cafe. A review from before these fields has none of them, and gives no such warning, until its area is imported again with a newer release. The same release fills them only while the review
+keeps its reason. When several towns of that name still fit, the preview warns
+`several_cities`: a new venue would get the nearest one. Import the area again, or check the town before confirming.
+There is no warning when the catalog knows only one town of that name and it is the wrong one, so do not settle such an old review as new
+before its area is imported again.
+
+A new venue takes the kind of its record. Its street address, other names and exact type come with the next import of its area
+from the same provider. Run that import before one from the other provider: otherwise a second record that agrees can still open a
+`value_conflict` about the missing details, and the venue keeps waiting for them until an editor settles it. The preview
+warns `suggested_elsewhere` when the import suggested a venue that is not a nearby namesake, for example because it holds the
+record's second provider id. Look at `suggested` before answering that the record is new.
+
+Everything else is refused, with a reason and what to do next:
+
+| Reason                                                    | Why                                                                                                     |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `already_resolved`, `dismissed`                           | The review is closed                                                                                    |
+| `unknown_city`, `value_conflict`                          | It asks about a city or one fact, not about a venue                                                     |
+| `possible_duplicate`, `shared_id`                         | Several venues hold the id. Merge them                                                                  |
+| `insufficient_record`                                     | The stored record is not complete                                                                       |
+| `outdated`                                                | A newer completed import covered the point and did not confirm the record                               |
+| `left_out_by_source` (new)                                | The newest release has the record, but the importer leaves it out, for example because it closed        |
+| `older_than_venue`                                        | The venue already has facts from a newer release                                                        |
+| `held_by_another_venue`, `id_already_held` (new)          | A venue holds the id. An id is never taken from a venue here                                            |
+| `secondary_id` (new)                                      | The id only came along with another provider's record                                                   |
+| `choose_id`                                               | The venue has another current id of this provider. The operator keeps it or replaces it                 |
+| `too_many_references`                                     | The venue already holds 50 ids of this provider                                                         |
+| `too_many_namesakes`, `too_far`, `broken_owner`           | It cannot be checked safely, is more than 50 km away, or rests on a broken merge                        |
+| `apple_pending`                                           | A suggested, nearby or chosen venue holds anything from Apple. Both answers wait for the Apple decision |
+| `live`, `merged`, `hidden_...`, `missing`, `unverifiable` | The chosen venue is not an open catalog venue                                                           |
+
+A decision is one mutation. It writes the reference as `editor`, closes every open identity review of the same id and source, and
+stores a row in `placeReviewDecisions`: who was considered, what was chosen, which ids were replaced and why. It changes no
+fact of an existing venue. An unknown city on a new venue opens its own `unknown_city` review.
+
+**What later imports do.** They find the id by its reference, so they do not ask again. With a kept id the record's own id is
+`retired`: it leads to the venue and refreshes nothing. With a replaced or first id, the next import refreshes the venue. A
+decision also covers the point it was made at, and a merge the points of the merged venues, so a record that is far from its chosen venue is not reported as moved until it moves
+again. A second provider id on the record is ignored when it belongs to a venue the operator rejected, or when an operator retired it on another venue. A new record is then judged by its own id, name and point, unless it is within 300 m of that venue, of one merged into it, or of a point where the operator accepted that second id. Then it goes to review once, whatever its name. A venue with a point from Apple is never measured, so such a record always goes to review.
+
+An open review now follows its record. When a newer release changes a record that has several open reviews, each of them takes the new
+name, city and point together with the release. Before, only one did, and the others showed old values under the new release.
+A review about a second provider id also stores the record it came from, in `placeMatchReviews.proposedRef`. Only that record updates, dates or closes it during an import. Another record with the same second id gets its own review, and one answer closes all of them from the same source. When 20 reviews of an id are open, another record only adds its venue to an open one with the same source and reason, and gets its own only if there is none. A second-id review from before this field stays open while any record sends its id, closes when a record resolves with that id, and cannot be settled until its area is imported again, with the same or a newer release.
+
+**Which venues can be merged.** Two unmerged `catalog` venues that nothing hides, at most 50 km apart. The one that goes away is the loser and
+the other the survivor. A venue is refused when it, or a venue merged into it, holds an Apple id, category, reference or fact, even
+a retired one. A picked, verified or sourced venue is refused on both sides. A loser is also refused when an editor set or locked one of
+its facts. When both venues have a current id of one provider, the operator names the one that stays. An id that a third
+venue also claims is refused, or stays an open `possible_duplicate` when no reference was ever written for it.
+
+**What a merge writes.** `start` does this in one mutation, so no reader or import sees half of it:
+
+- `mergedInto` and `status: "hidden"` on the loser, and `mergedInto` on every venue already merged into it. One hop is always enough.
+- The loser's references and mirrors move to the survivor as `active` or `retired`. An id that was already retired stays retired.
+- What the loser's sources already proposed or expired (`placeFieldExpirations`) is carried to the survivor, so an old value cannot come back.
+- A row in `placeMerges`, with each id as it was, the redirects, the reason and the confirmation.
+
+Then `advance` works through pages, and stores its place after each one: every open review (100 a page), then the private links of the
+loser and its redirects (50 a page). Until it ends, search and imports already see the finished venue. Only
+reviews and private links still name the loser, and a link to a merged venue is followed once like any other.
+
+| Review that names the loser                                                     | What happens                                                                                  |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `value_conflict`                                                                | Closed: it was about the loser's facts. One with a deadline is also recorded for the survivor |
+| `possible_duplicate`                                                            | Closed when the two were the only holders of the id, also when it did not name the loser      |
+| `ambiguous_match`, `provider_conflict`, `incomplete_candidates`, `unknown_city` | Stays open and names the survivor                                                             |
+
+**What a merge leaves alone.** Every fact, lock, deadline, name and `importRunId` of both venues. The survivor does not take the loser's address,
+kind, details or other name, so search no longer finds it by the loser's name. The matcher still does.
+
+**Private links.** Only `placeId` changes on a `savePlaceLinks` row. The person's words, pin, correction and `matchedRef` stay. Links of an account that is
+being deleted are not touched and only counted. `linksToCheck` counts links whose `matchedRef` does not lead to the survivor, for the later link sync. No output, log or
+record names a person or a save. No code writes `savePlaceLinks` yet, so in production there are none to move.
+
+**Confirmation.** A preview writes nothing and gives a `confirmation` only when nothing blocks. It is a hash of the choice and of the rows
+that decide it: the chosen venues with their references and facts, the open reviews, and the venue rows of suggestions and namesakes, but not
+the references of those last two. If any of them changed, the write is refused. The same command
+with the same confirmation returns the first result, so a lost answer never decides or merges twice.
+
+**One at a time.** Settling and merging wait for an open import of any provider, an open visibility operation and an unfinished merge. An import and
+a visibility operation cannot start during a merge. Convex runs the checks and the writes in one transaction.
+
+**With hiding and restoring.** A hidden venue is not merged or chosen: restore it first. A merged venue is never restored or hidden again. A
+survivor counts as `redirect_target`, and a venue with an operator's decision as `editorial`, so a rollback of their import leaves both alone.
+A venue made by a decision has no `importRunId`, so it cannot be hidden by an operation at all.
+
+**A merge is permanent.** There is no cancel and no undo. What can be recovered: the loser and its facts are still there, and `placeMerges` says which
+ids came from it. What cannot: which private links pointed to the loser. Splitting a wrong merge is not built. Until it is, a wrong
+merge needs a developer, who must decide by hand where each id belongs.
+
+**Audit.** `placeMerges:audit` blocks on a second open merge, a broken redirect, a merge that is not marked right, a private link left on a merged venue
+and a decision without its venue or review. It reports ids that moved on and answers that were asked again, to look at.
+
+**Limits to know.**
+
+- A question can come back when a record brings a second provider id of a venue that was not considered the first time. Answering it again ends it.
+- An import by code from before this phase moved a review's release forward also when the record had closed. `left_out_by_source` cannot see that. On a
+  catalog imported by older code, import the area again before settling anything as new.
+- Reviews that involve an Apple venue stay open until the Apple decision, also when the answer is obvious.
+- Two venues that are both editorial cannot be merged.
+- A merge with a venue of more than 50 references of one provider, 50 facts, 50 redirects or 200 history rows is refused, and so is one that would leave the survivor above those limits.
+- The review sweep reads every open review once per merge: a hundred per step.
+- `places:storeCatalog`, the older direct writer, waits for an open merge and never merges away a venue that others were merged into or whose id an operator settled. It sends that pair to review.
+- The reason is stored as typed. Do not put a person's name or details in it.
+- The rules were tested on `convex-test`. The first 14 steps of the local check also passed on an isolated real backend. Steps 15 and 16 have not run there.
+
+**Deploy and rollback.** Two new tables and four optional fields on an existing one: `placeMatchReviews.proposedRef`, `countryCode`, `region` and `kind`, which every import fills on the reviews it opens or updates. After a revert, keep the fields and both tables declared once a row has them. Older code can change a review without changing these fields, so after deploying this code again, import those areas with a newer release before settling any review.
+Finish every open merge first, because older code does not know it is open. References, redirects and closed reviews are
+ordinary rows that older code already follows, with one exception: older code asks again about a retired id that an operator settled.
 
 ### Phase 3: ingestion, provider matching and enrichment
 
@@ -3195,6 +3327,110 @@ Exit codes: 0 done, 1 failed or nothing to confirm, 2 wrong usage, 3 stale, canc
 - A wrong hide: restore that operation.
 
 After every hide or restore, run `audit`, and search the app for one venue that should be gone and one that should not.
+
+### Settle a review or merge two venues
+
+Everything here is internal and run by an operator, from the repository root. It uses the deployment that `apps/backend` is configured for, and
+prints it as `target`. Production needs `--prod`, and `settle`, `merge` and `resume` there also need
+`--confirm-production`. [Phase 3B.4B](#phase-3b4b-as-built) explains the rules. **A merge cannot be undone.**
+
+**Settle a review.** List the open ones, 100 at a time. `--reason=ambiguous_match` shows one kind, and `--cursor=` the next page:
+
+```sh
+node tools/place-identity.mjs reviews
+```
+
+```sh
+node tools/place-identity.mjs review <review id>
+```
+
+Read `blocks` first: each has a reason and what to do. Then compare `suggested` and `sameNameNearby` with the record, and its `kind` with theirs. When `mayBePartial` is true, look
+further than the suggestions:
+
+```sh
+node tools/place-identity.mjs namesakes <review id>
+```
+
+```sh
+node tools/place-identity.mjs find "part of a name"
+```
+
+If the record is a venue in the catalog, preview that. Add `--id=keep` or `--id=replace` when the preview asks with `choose_id`. `keep` is the safe answer when
+both ids are still in the source:
+
+```sh
+node tools/place-identity.mjs preview existing <review id> <venue id> --id=keep
+```
+
+```sh
+node tools/place-identity.mjs settle existing <review id> <venue id> --id=keep --confirm=<confirmation> --reason="Same cafe, listed twice"
+```
+
+If it is a different venue that the catalog lacks:
+
+```sh
+node tools/place-identity.mjs preview new <review id>
+```
+
+```sh
+node tools/place-identity.mjs settle new <review id> --confirm=<confirmation> --reason="Second branch of the chain"
+```
+
+**Merge two venues.** The first venue goes away and the second stays:
+
+```sh
+node tools/place-identity.mjs preview merge <venue id> into <venue id>
+```
+
+Read `warnings`: `far_apart`, `different_kind` and `different_city` mean that this may not be one venue. For each row in `collisions`, choose the id that stays and preview
+again with it. Then pass the same choice with the `confirmation`:
+
+```sh
+node tools/place-identity.mjs preview merge <venue id> into <venue id> --keep=overture:<id>
+```
+
+```sh
+node tools/place-identity.mjs merge <venue id> into <venue id> --keep=overture:<id> --confirm=<confirmation> --reason="One castle, two languages"
+```
+
+**Look and recover:**
+
+| Command             | What it does                                                  |
+| ------------------- | ------------------------------------------------------------- |
+| `status [merge id]` | The last ten merges, or one: state, ids, redirects and counts |
+| `venue <venue id>`  | The merges and decisions of one venue, with their reasons     |
+| `resume <merge id>` | Goes on after the tool or the network stopped                 |
+| `audit`             | The identity, visibility, import and reference audits         |
+
+Exit codes: 0 done, 1 failed, stopped, refused or nothing to confirm, 2 wrong usage. After a 1 from `merge` or `resume`, check `status`.
+
+**When something stops.**
+
+- `Preview again`: something that the preview checked has changed. Nothing was written. Read the new preview.
+- `status` says `reviews` or `links`: the merge was interrupted. `resume` it. Imports, hides, decisions and other merges wait until it ends. It cannot be cancelled.
+- The answer was lost: run the same command again with the same confirmation. It returns the first result.
+- A wrong decision: `existing` cannot be taken back here. If a wrong `new` made a duplicate, merge it away.
+- A wrong merge: stop, and do not import the area again. Note the merge id and ask a developer.
+
+After every session, run `audit`, and search the app for one venue that should be gone and the one that replaced it.
+
+### Check reviews and merges on a local backend
+
+`tools/verify-place-identity.mjs` runs the workflow on synthetic venues against a real, empty, local Convex backend: duplicates, a crowded name,
+four live Apple venues and 70 private links. It refuses any deployment that is not local before it writes anything, and one
+that already holds rows. Set up a new checkout and backend as in [Check an import on a local backend](#check-an-import-on-a-local-backend), up to
+and including `export CONVEX_AGENT_MODE=anonymous` in the second terminal. Do not reuse the backend of another check. Clear any deploy key first:
+
+```sh
+unset CONVEX_DEPLOY_KEY CONVEX_DEPLOYMENT_TOKEN CONVEX_DEPLOYMENT CONVEX_SELF_HOSTED_URL CONVEX_SELF_HOSTED_ADMIN_KEY
+```
+
+```sh
+node ../../tools/verify-place-identity.mjs
+```
+
+Expected: sixteen numbered lines, then `The place identity workflow passed`, and exit code 0. It failed if it prints `FAILED:` or
+stops before line 16. CI runs the same steps on `convex-test`, which has no concurrent transactions and no real search index.
 
 ### Check hide and restore on a local backend
 

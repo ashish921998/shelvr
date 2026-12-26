@@ -210,6 +210,8 @@
     <string name="share_savedLinkHelp" formatted="false">Prüfen Sie in Shelvr unter „%{library}“ → „%{allSaves}“, ob der Link dort ist.</string>
     <string name="share_savedNoPlaces" formatted="false">Der Link ist in Shelvr unter „%{library}“ → „%{allSaves}“ gespeichert.</string>
     <string name="share_readFailedHelp" formatted="false">Wenn der Link in Shelvr unter „%{library}“ → „%{allSaves}“ erscheint, öffnen Sie ihn und tippen Sie auf „%{retry}“, falls verfügbar.</string>
+    <string name="share_linkWaiting" formatted="false">Dieser Link wartet auf diesem Gerät. Du musst ihn nicht noch einmal teilen.</string>
+    <string name="share_openForPlans" formatted="false">Öffne Shelvr, um die Abos anzusehen.</string>
     <string name="share_queued" formatted="false">Hinzugefügt. Öffnen Sie Shelvr, um das Speichern abzuschließen.</string>
     <string name="share_queuedSignIn" formatted="false">Hinzugefügt. Öffnen Sie Shelvr und melden Sie sich an, um das Speichern abzuschließen.</string>
     <string name="account_signInTitle" formatted="false">Melde dich an, um deine Orte und Reisen zu synchronisieren.</string>
@@ -431,7 +433,6 @@
     <string name="onboarding_joinList" formatted="false">Beitreten</string>
     <string name="onboarding_noInviteTitle" formatted="false">Kein Einladungslink gefunden</string>
     <string name="onboarding_noInviteBody" formatted="false">Kopiere den Einladungslink, den du bekommen hast, und tippe dann noch einmal auf Beitreten.</string>
-    <string name="splash_mapCredit" formatted="false">© OpenStreetMap-Mitwirkende · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Intro überspringen</string>
     <string name="refundConsent_title" formatted="false">Aktualisierte Bedingungen</string>
     <string name="refundConsent_disclosure" formatted="false">Wir haben unsere Bedingungen für Rückerstattungsprüfungen durch Apple aktualisiert. Wenn du unten zustimmst, akzeptierst du die aktualisierten Bedingungen und erlaubst Shelvr, über RevenueCat Kauf- und Bereitstellungsinformationen an Apple weiterzugeben, wenn du eine Rückerstattung beantragst. Apple trifft die endgültige Entscheidung. Deine Speicherungen und die Orte darin gehören nicht dazu.</string>

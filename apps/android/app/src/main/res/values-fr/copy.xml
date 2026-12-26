@@ -211,6 +211,8 @@
     <string name="share_savedLinkHelp" formatted="false">Vérifiez si le lien apparaît dans Shelvr sous %{library} → %{allSaves}.</string>
     <string name="share_savedNoPlaces" formatted="false">Le lien est enregistré dans Shelvr sous %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Si le lien apparaît dans Shelvr sous %{library} → %{allSaves}, ouvrez-le et touchez « %{retry} » si cette option est disponible.</string>
+    <string name="share_linkWaiting" formatted="false">Ce lien est en attente sur cet appareil. Vous n’avez pas besoin de le partager à nouveau.</string>
+    <string name="share_openForPlans" formatted="false">Ouvrez Shelvr pour voir les offres.</string>
     <string name="share_queued" formatted="false">Ajouté. Ouvrez Shelvr pour terminer l’enregistrement.</string>
     <string name="share_queuedSignIn" formatted="false">Ajouté. Ouvrez Shelvr et connectez-vous pour terminer l’enregistrement.</string>
     <string name="account_signInTitle" formatted="false">Connectez-vous pour synchroniser vos lieux et vos voyages.</string>
@@ -441,7 +443,6 @@
     <string name="onboarding_joinList" formatted="false">Rejoindre</string>
     <string name="onboarding_noInviteTitle" formatted="false">Aucun lien d\'invitation trouvé</string>
     <string name="onboarding_noInviteBody" formatted="false">Copiez le lien d\'invitation que vous avez reçu, puis touchez à nouveau Rejoindre.</string>
-    <string name="splash_mapCredit" formatted="false">© les contributeurs d’OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Passer l’introduction</string>
     <string name="refundConsent_title" formatted="false">Conditions mises à jour</string>
     <string name="refundConsent_disclosure" formatted="false">Nous avons mis à jour nos conditions concernant les demandes de remboursement auprès d’Apple. En acceptant ci-dessous, vous acceptez les nouvelles conditions et autorisez Shelvr, via RevenueCat, à partager des informations d’achat et de fourniture avec Apple lorsque vous demandez un remboursement. Apple prend la décision finale. Vos enregistrements et les lieux qu’ils contiennent n’en font pas partie.</string>

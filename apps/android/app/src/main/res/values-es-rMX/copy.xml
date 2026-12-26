@@ -211,6 +211,8 @@
     <string name="share_savedLinkHelp" formatted="false">Revisa si el enlace aparece en Shelvr en %{library} → %{allSaves}.</string>
     <string name="share_savedNoPlaces" formatted="false">El enlace está guardado en Shelvr en %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Si el enlace aparece en Shelvr en %{library} → %{allSaves}, ábrelo y toca «%{retry}» si está disponible.</string>
+    <string name="share_linkWaiting" formatted="false">Este enlace queda pendiente en este dispositivo. No hace falta que lo compartas otra vez.</string>
+    <string name="share_openForPlans" formatted="false">Abre Shelvr para ver los planes.</string>
     <string name="share_queued" formatted="false">Agregado. Abre Shelvr para terminar de guardarlo.</string>
     <string name="share_queuedSignIn" formatted="false">Agregado. Abre Shelvr e inicia sesión para terminar de guardarlo.</string>
     <string name="account_signInTitle" formatted="false">Inicia sesión para sincronizar tus lugares y viajes.</string>
@@ -441,7 +443,6 @@
     <string name="onboarding_joinList" formatted="false">Unirse</string>
     <string name="onboarding_noInviteTitle" formatted="false">No hay ningún enlace de invitación</string>
     <string name="onboarding_noInviteBody" formatted="false">Copia el enlace de invitación que te enviaron y vuelve a tocar Unirse.</string>
-    <string name="splash_mapCredit" formatted="false">© colaboradores de OpenStreetMap · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Omitir introducción</string>
     <string name="refundConsent_title" formatted="false">Condiciones actualizadas</string>
     <string name="refundConsent_disclosure" formatted="false">Hemos actualizado nuestras condiciones para las revisiones de reembolsos de Apple. Al aceptar abajo, aceptas las condiciones actualizadas y permites que Shelvr, a través de RevenueCat, comparta información de compra y entrega con Apple cuando solicites un reembolso. Apple toma la decisión final. Lo que guardas y los lugares que contiene no forman parte de esto.</string>
