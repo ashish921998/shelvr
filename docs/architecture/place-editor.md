@@ -39,12 +39,12 @@ needs no import of open data.
 
 ## What each decision means
 
-| Decision           | Where it is stored                             | What it changes                               |
-| ------------------ | ---------------------------------------------- | --------------------------------------------- |
-| A fact             | The venue, through `proposeGroups` as `editor` | The venue everywhere. Locks the whole section |
-| Approved for plans | `placeSelections.approved`                     | Only `readEditorialCandidates`                |
-| Shelvr Pick        | `placeSelections.pickedAt`                     | Only `isPick` on an approved venue            |
-| Planning words     | `placeSelections`                              | The words the reader returns                  |
+| Decision           | Where it is stored                             | What it changes                                                         |
+| ------------------ | ---------------------------------------------- | ----------------------------------------------------------------------- |
+| A fact             | The venue, through `proposeGroups` as `editor` | The venue everywhere. Locks the whole section                           |
+| Approved for plans | `placeSelections.approved`                     | Puts the venue in `readEditorialCandidates`. Protects it, as below      |
+| Shelvr Pick        | `placeSelections.pickedAt`                     | Sets `isPick` on an approved venue. Protects the venue, approved or not |
+| Planning words     | `placeSelections`                              | The words the reader returns                                            |
 
 - `places.pickedAt` is never written, because the import audit flags it on a catalog row.
 - Approval and Pick are separate. A Pick that is not approved is not in plans.
@@ -53,7 +53,7 @@ needs no import of open data.
   same name at the same spot as an approved one is refused. A city holds at most 300 approvals.
 - **The reader checks again** each time. A venue that is hidden, merged or closed, or that moved to another city, leaves plans at once. One that is shown again
   or reopened returns. One that moved city needs a new approval there. Moved back, it is approved again, because the approval was given for that city.
-- An approval or a Pick protects an imported venue when its import is rolled back, as other editorial choices do.
+- **An approval or a Pick protects the venue**, as other editorial choices do. Hiding imported venues or undoing their import leaves it alone, and no merge or import can merge it into another venue. Another venue can still be merged into it.
 - An official website is `placeDetails.website` with a locked `contact` source from `editor`. The page asks the editor to confirm that the
   venue runs the site.
 - Locking a section locks all of it. After a visit length is saved, an automated reader can no longer fill seating, access or diet, which share the
@@ -124,5 +124,5 @@ cd ../../../shelvr && git worktree remove --force ../shelvr-editor-check
 ## Roll back
 
 Stop opening the tool. Nothing else calls it, so nothing changes by itself. To take a venue out of plans, remove its approval. After a revert, keep `placeSelections`
-and its indexes declared while it has rows. Keep `placeVisibilityChecks.updatedAt` optional too, because rows can now lack it. Venues added by hand stay in search: take down unwanted ones before the revert. Older code does not count an approval when it
-rolls back an import.
+and its indexes declared while it has rows. Keep `placeVisibilityChecks.updatedAt` optional too, because rows can now lack it. Venues added by hand stay in search: take down unwanted ones before the revert. Older code does not
+protect approved venues or Picks. Until this code is back, do not hide venues or undo an import, merge venues, or import catalog records that carry an Apple id.
