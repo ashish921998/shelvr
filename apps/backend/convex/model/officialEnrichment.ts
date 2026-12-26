@@ -17,6 +17,7 @@ import { openValueConflicts, provenanceRow } from "./fieldProvenanceWrite";
 import { isValidTimezone } from "./notificationSchedule";
 import type { KnownVenue } from "./officialVenue";
 import { stableJson } from "./stableJson";
+import { reviewCategory } from "./venueCategory";
 import { normalizeVenueFacts } from "./venueFacts";
 
 const MAX_PREVIEW_AGE_MS = 30 * 60 * 1000;
@@ -70,7 +71,10 @@ export const targetValidator = venueTarget.extend({
   approvedAt: v.number(),
 });
 
-export const problemValidator = v.object({ problem: v.string() });
+export const problemValidator = v.object({
+  problem: v.string(),
+  retryAfterMs: v.optional(v.number()),
+});
 
 export const plannedGroupValidator = v.object({
   field: v.string(),
@@ -83,6 +87,13 @@ export const planValidator = v.object({
   groups: v.array(plannedGroupValidator),
   rejections: v.array(v.object({ field: v.string(), reason: v.string() })),
   confirmation: v.optional(v.string()),
+  category: v.optional(
+    v.object({
+      stated: v.array(v.string()),
+      current: v.optional(v.string()),
+      suggested: v.optional(v.string()),
+    }),
+  ),
 });
 
 type Values = Record<string, FieldValue>;
@@ -209,6 +220,9 @@ function isOwnSite(website: string): boolean {
   }
 }
 
+export const siteKey = (url: string) =>
+  new URL(url).hostname.replace(/\.+$/, "").replace(/^www\./, "");
+
 async function timezoneOf(
   ctx: QueryCtx,
   place: Doc<"places">,
@@ -284,10 +298,7 @@ async function planGroup(
       q.eq("placeId", place._id).eq("field", field).eq("source", "official"),
     )
     .unique();
-  const stored: Values = {
-    ...known(place, PLACE_FIELD_KEYS),
-    ...known(details, DETAIL_FIELD_KEYS),
-  };
+  const stored = storedValues(place, details);
   const current = known(stored, fieldsFor(field) ?? []);
   const decided = decide(
     { source: "official", field, values, observedAt, sourceUrl: url },
@@ -312,7 +323,29 @@ async function planGroup(
   };
 }
 
-function known(row: Record<string, unknown>, keys: readonly string[]): Values {
+export const storedValues = (
+  place: Doc<"places">,
+  details: Doc<"placeDetails"> | null,
+): Values => ({
+  ...known(place, PLACE_FIELD_KEYS),
+  ...known(details ?? {}, DETAIL_FIELD_KEYS),
+});
+
+export async function planCategory(
+  ctx: QueryCtx,
+  { place }: Target,
+  types: readonly string[],
+): Promise<Pick<Plan, "category">> {
+  const category = reviewCategory(types, place.kind);
+  if (category === undefined) return {};
+  const row = await provenanceRow(ctx, place._id, "type");
+  return row?.locked ? {} : { category };
+}
+
+export function known(
+  row: Record<string, unknown>,
+  keys: readonly string[],
+): Values {
   return Object.fromEntries(
     keys.flatMap((key) =>
       row[key] === undefined ? [] : [[key, row[key] as FieldValue]],

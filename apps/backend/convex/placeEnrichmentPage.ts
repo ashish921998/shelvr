@@ -13,7 +13,7 @@ import {
   problemValidator,
   type targetValidator,
 } from "./model/officialEnrichment";
-import { readOfficialFacts } from "./model/officialFacts";
+import { type OfficialFacts, readOfficialFacts } from "./model/officialFacts";
 import { readOfficialPage } from "./model/officialPage";
 
 const args = { placeId: v.id("places") };
@@ -27,10 +27,25 @@ const resultValidator = v.union(
   problemValidator,
 );
 
-async function readVenue(ctx: ActionCtx, placeId: Id<"places">) {
+type VenueRead =
+  | Infer<typeof problemValidator>
+  | (OfficialFacts & {
+      fetched: Infer<typeof targetValidator>;
+      observedAt: number;
+    });
+
+async function readVenue(
+  ctx: ActionCtx,
+  placeId: Id<"places">,
+): Promise<VenueRead> {
   const target: Infer<typeof targetValidator> | { problem: string } =
     await ctx.runQuery(internal.placeEnrichment.target, { placeId });
   if ("problem" in target) return target;
+  const retryAfterMs: number | null = await ctx.runMutation(
+    internal.placeEnrichment.reserveRead,
+    { url: target.url },
+  );
+  if (retryAfterMs !== null) return { problem: "throttled", retryAfterMs };
   const observedAt = Date.now();
   const page = await readOfficialPage(target.url);
   if ("problem" in page) return page;
@@ -57,8 +72,8 @@ export const preview = internalAction({
   ): Promise<Infer<typeof previewValidator>> => {
     const event = "place_enrichment_previewed";
     const read = await readVenue(ctx, placeId);
-    if ("problem" in read) return report(event, { problem: read.problem });
-    const { fetched, observedAt, facts, unreadable } = read;
+    if ("problem" in read) return report(event, read);
+    const { fetched, observedAt, facts, unreadable, types } = read;
     const plan: Infer<typeof planValidator> | { problem: string } =
       await ctx.runQuery(internal.placeEnrichment.plan, {
         placeId,
@@ -66,6 +81,7 @@ export const preview = internalAction({
         observedAt,
         facts,
         fetched,
+        types,
       });
     return report(
       event,
@@ -85,7 +101,7 @@ export const apply = internalAction({
     const opened = openPreview(confirmation, Date.now());
     if ("problem" in opened) return report(event, opened);
     const read = await readVenue(ctx, placeId);
-    if ("problem" in read) return report(event, { problem: read.problem });
+    if ("problem" in read) return report(event, read);
     const { fetched, observedAt, facts } = read;
     return report(
       event,

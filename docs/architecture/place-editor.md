@@ -55,7 +55,7 @@ needs no import of open data.
   or reopened returns. One that moved city needs a new approval there. Moved back, it is approved again, because the approval was given for that city.
 - **An approval or a Pick protects the venue**, as other editorial choices do. Hiding imported venues or undoing their import leaves it alone, and no merge or import can merge it into another venue. Another venue can still be merged into it.
 - An official website is `placeDetails.website` with a locked `contact` source from `editor`. The page asks the editor to confirm that the
-  venue runs the site.
+  venue runs the site. [City batches](../plans/place-enrichment-batch.md) read only such sites, and list the venues that still need this.
 - Locking a section locks all of it. After a visit length is saved, an automated reader can no longer fill seating, access or diet, which share the
   `attributes` group.
 

@@ -989,3 +989,79 @@ describe("what is already stored", () => {
     });
   });
 });
+
+describe("the category a page names", () => {
+  const museum = { ...DETAILS, "@type": "Museum" };
+
+  it("is shown for review and never written", async () => {
+    const t = newConvexTest();
+    const placeId = await addVenue(t, { kind: "food" });
+    servePage(museum);
+    const { category, confirmation } = await planned(t, placeId);
+    expect(category).toEqual({
+      stated: ["Museum"],
+      current: "food",
+      suggested: "activities",
+    });
+    vi.advanceTimersByTime(MINUTE);
+    servePage(museum);
+    expect(await apply(t, placeId, confirmation!)).toEqual({
+      written: ["hours", "booking"],
+    });
+    const { places, sources } = await everything(t);
+    expect(places[0]).toMatchObject({ kind: "food", status: "catalog" });
+    expect(sources.map(({ field }) => field).sort()).toEqual([
+      "booking",
+      "contact",
+      "hours",
+    ]);
+  });
+
+  it("is not questioned after an editor chose it", async () => {
+    const t = newConvexTest();
+    const placeId = await addVenue(t);
+    await propose(t, placeId, "editor", { field: "type", kind: "food" });
+    servePage(museum);
+    expect(await planned(t, placeId)).not.toHaveProperty("category");
+  });
+});
+
+describe("the read limit", () => {
+  const throttled = {
+    problem: "throttled",
+    retryAfterMs: expect.any(Number),
+  };
+
+  it("holds back a fourth quick read of one site, and recovers", async () => {
+    const t = newConvexTest();
+    const placeId = await addVenue(t);
+    for (let i = 0; i < 3; i++) {
+      servePage();
+      expect(await preview(t, placeId)).toHaveProperty("groups");
+    }
+    const confirmation = `${Date.now()}-${"0".repeat(64)}`;
+    vi.advanceTimersByTime(1);
+    expect(await preview(t, placeId)).toEqual(throttled);
+    expect(await apply(t, placeId, confirmation)).toEqual(throttled);
+    expect(requests).toHaveLength(3);
+    vi.advanceTimersByTime(MINUTE);
+    servePage();
+    expect(await preview(t, placeId)).toHaveProperty("groups");
+  });
+
+  it("counts www and a trailing dot as the same site, and limits all sites together", async () => {
+    const t = newConvexTest();
+    const reserve = (url: string) =>
+      t.mutation(internal.placeEnrichment.reserveRead, { url });
+    for (const url of [
+      "https://a.example/lisbon",
+      "https://www.a.example/porto",
+      "https://A.example./",
+    ])
+      expect(await reserve(url)).toBeNull();
+    expect(await reserve("https://a.example/")).toBeGreaterThan(0);
+    for (let i = 0; i < 7; i++)
+      expect(await reserve(`https://site-${i}.example/`)).toBeNull();
+    expect(await reserve("https://another.example/")).toBeGreaterThan(0);
+  });
+});
