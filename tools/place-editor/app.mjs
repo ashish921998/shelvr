@@ -806,6 +806,58 @@ function overview(venue) {
   return card;
 }
 
+function referenceSection(venue) {
+  const message = messageLine();
+  const form = h(
+    "form",
+    {
+      class: "card",
+      "data-key": "reference",
+      novalidate: true,
+      oninput: () => form.setAttribute("data-dirty", ""),
+      onsubmit: (event) => {
+        event.preventDefault();
+        void during(message, async () => {
+          if (!form.elements.sameVenue.checked)
+            throw new Error("Confirm that the ID names this venue.");
+          const outcome = await call("saveReference", {
+            placeId: state.venue.placeId,
+            revision: state.venue.revision,
+            appleId: valueOf(form, "appleId").trim(),
+          });
+          await finish(outcome, message, "reference", "Saved at");
+        });
+      },
+    },
+    h("h3", {}, "Apple Place ID"),
+    h(
+      "p",
+      { class: "quiet" },
+      venue.appleId === undefined
+        ? "Saves that carry this ID can then link to the venue."
+        : `This venue has ${venue.appleId}. It cannot be changed here.`,
+    ),
+    venue.appleId === undefined
+      ? [
+          h(
+            "div",
+            { class: "fields" },
+            field("Apple Place ID", input("appleId", "", { required: true })),
+          ),
+          h(
+            "label",
+            { class: "check" },
+            h("input", { type: "checkbox", name: "sameVenue" }),
+            "I checked that this ID names this venue, at this branch.",
+          ),
+          h("button", { class: "main", disabled: !state.edit }, "Save the ID"),
+        ]
+      : null,
+    message,
+  );
+  return form;
+}
+
 const SECTIONS = [
   planningSection,
   identitySection,
@@ -817,6 +869,7 @@ const SECTIONS = [
   visitSection,
   priceSection,
   websiteSection,
+  referenceSection,
 ];
 
 function showVenue(venue, { saved, note } = {}) {
@@ -876,7 +929,14 @@ function showAdd() {
   const message = messageLine();
   const result = h("div", {});
   const { city } = state;
-  const readDraft = () => ({
+  const readDraft = () => {
+    const appleId = valueOf(form, "appleId").trim();
+    return {
+      ...readVenue(),
+      ...(appleId === "" ? {} : { appleId }),
+    };
+  };
+  const readVenue = () => ({
     name: valueOf(form, "name"),
     ...parsePoint(valueOf(form, "point")),
     cityId: city.cityId,
@@ -925,6 +985,9 @@ function showAdd() {
       }),
       ...typeFields(),
       ...addressFields(),
+      field("Apple Place ID", input("appleId"), {
+        hint: "Optional. Only if you checked that it names this venue, at this branch.",
+      }),
     ),
     sourceField(),
     h("button", { class: "main" }, "Check"),

@@ -67,7 +67,7 @@ One row per place occurrence on a ready save of a live owner. A save with no pla
 
 Indexes are `by_item_and_key` (`itemId`, `key`), `by_user_and_saved_at` (`userId`, `savedAt`), `by_place_and_user` (`placeId`, `userId`) and `by_apple_id_and_resolution` (`appleId`, `resolution`), which lets the sweep link a `candidate` once its venue arrives. The schema change goes in Phase 5's first pull request, with the account-deletion drain and its tests. There is no separate `hidden` flag: a removed place is stored as `excluded` with reason `removed`, and readers still apply removals when they read. The validators are in the design's [proposed schema](../architecture/place-catalog.md#proposed-schema).
 
-**Phase 5A.** `schema.ts` declares this table and its four indexes, and the account-deletion drain in `users.ts` removes a person's links before their saves, at most 100 rows a pass. A pass that removes links stops there, so links never use the read limit that a person's saves, trips and spaces need. Nothing writes or reads a link yet. The drain queues no recount, because `placeStatsQueue` does not exist: the phase that adds it must add that step.
+**Phase 5A.** `schema.ts` declares this table and its four indexes, and the account-deletion drain in `users.ts` removes a person's links before their saves, at most 100 rows a pass. A pass that removes links stops there, so links never use the read limit that a person's saves, trips and spaces need. Phase 5B adds the writer, and nothing reads a link yet. The drain queues no recount, because `placeStatsQueue` does not exist: the phase that adds it must add that step.
 
 The schema checks field types and that `resolution` is one of the six values. It does not check these rules, which the Phase 5B writer must keep:
 
@@ -75,7 +75,7 @@ The schema checks field types and that `resolution` is one of the six values. It
 - `userId` and `savedAt` come from the item the mutation has just read, never from an argument, and the owner passes `liveOwner` in that same mutation.
 - `placeId` and `matchedRef` are set together, and only on a `matched` link. Every other resolution has neither.
 - `reason` is set only on an `ambiguous` or `excluded` link.
-- Deleting one save removes its links in the same transaction. Today only account deletion removes links.
+- Deleting one save removes its links in the same transaction.
 
 The 20 December revision changed three things here. It added `category` and `cuisine`, which today's map filters and emoji read from a pin. It split the reason out of `resolution`, so a reader can filter by `resolution` with one closed set. It added `resolvedAt`. Nothing else in the mapping changed. A second revision the same day added `matchedRef` and `mappingVersion`, so a link keeps its place across a provider change and a mapping change never needs a delete by range (design: [A link outlives its provider id](../architecture/place-catalog.md#a-link-outlives-its-provider-id)).
 
@@ -166,6 +166,65 @@ Use `model/savePlaces.ts` as the common integration point. Audit every item writ
 For isolation, enqueue small reconciliation jobs transactionally with the existing save write, carrying only item ID. Each worker re-reads current state, checks `liveOwner` inside the mutation and reconciles from scratch. A missing, non-ready or deleting item cannot recreate links. Stale jobs cannot replay an earlier pin or undo a correction. On item deletion remove links in the deletion transaction. Extend the bounded `users.ts` deletion drain and account-deletion tests before enabling any link writes. Preserve trip stops and shared-list snapshots that intentionally outlive deleted saves.
 
 Track failures and reconcile missed jobs with a bounded sweep. Until a reader can verify freshness against the source, it must keep using the existing data. Test scheduling failure, retry, duplicate delivery, out-of-order completion and concurrent deletion. Enable synchronization in development first, then production with all reads unchanged.
+
+### Phase 5B as built
+
+`model/savePlaceLinks.ts` holds the one reconciler. `savePlaceLinks.ts` holds its jobs, and `model/savePlaceLinkAudit.ts` its audit. It is
+off unless the backend's `SAVE_PLACE_LINKS_ENABLED` is exactly `true`.
+
+- **Queue.** Every save writer already goes through `syncSavePlace` or `syncSavePlaceOf`. Those now also put the item ID in
+  `savePlaceLinkJobs` and schedule `savePlaceLinks:reconcile`, in the save's own transaction. The `savePlaces` backfill does not, so
+  running it never starts the historical run by accident.
+- **Reconcile.** It reads the current save, its removals and its owner, derives every occurrence with `saveOccurrences`, and inserts, updates or
+  removes links until they agree. A missing, unready or deleting save ends with none. When nothing changed it writes no link.
+- **Resolve.** An Apple ID resolves through `ownership` in `model/providerRefs.ts`: refs in either state, the mirrors, and one step of `mergedInto`. Two owners give
+  `catalog_duplicate`. A broken merge or a doubled ref gives `catalog_broken`. A matched link keeps its venue as described in
+  [A link outlives its provider id](../architecture/place-catalog.md#a-link-outlives-its-provider-id).
+- **Recover.** Every 10 minutes `savePlaceLinks:recover` schedules the jobs that are still waiting, with a longer wait each time. After five attempts it
+  stops until the next audit or the next edit of that save.
+- **Audit and sweep.** Once a day `savePlaceLinks:audit` compares every save with its links, repairs at most 1,000 saves a run, and logs counts only.
+  This is also what links a waiting `candidate` once its venue is verified. A save with no link and no job is history: it is counted as
+  `unlinkedSaves` and left for Phase 6.
+- **Deletion.** Deleting a save removes its links and its job in the same transaction, and account deletion removes both, whether links are on or off.
+
+**What the audit's counts mean.** `readiness.ready` is false when a blocking count is not 0.
+
+| Count                                      | Class       | Meaning                                                                                                   |
+| ------------------------------------------ | ----------- | --------------------------------------------------------------------------------------------------------- |
+| `staleSaves`, `orphanLinks`                | blocks      | A difference with no known cause. Expected once after links were off while linked saves changed.          |
+| `failedJobs`, `failedRepairs`              | blocks      | A save that cannot be reconciled. The backend log has the error.                                          |
+| `unlinkedSaves`                            | investigate | Saves from before links were on. It must not grow while they are on.                                      |
+| `matchedWithoutRef`                        | investigate | A match whose provider ID was deleted. The link stays.                                                    |
+| `unrepairedSaves`                          | investigate | More than one run could repair, or the run was `readOnly`.                                                |
+| `catalogChangedSaves`, `olderMappingSaves` | info        | Explained: a venue was verified, corrected, merged or given another's ID, or the mapping version went up. |
+
+**From a private candidate to a verified venue.** A save never adds or changes a venue. `savePlaceLinks:candidates` lists the Apple IDs that wait,
+and nothing about who saved them or in what words. An operator checks the venue and the ID from a page they may use, and then either adds
+the ID in the [venue editor](../architecture/place-editor.md), to the existing venue or to a new one, or runs a reviewed `places:storeCatalog` import that carries it.
+Then the next audit links the saves. Approval for plans stays a separate decision.
+
+**Before switching it on in production**, with approval, and recorded in [places execution](places-execution.md) apart from the merge:
+
+1. Run `saveVenuePreview:preview` and `placeRefs:audit` again. Explain every difference from the last record.
+2. `pnpm exec convex env set --prod SAVE_PLACE_LINKS_ENABLED true`
+3. Save, edit and delete one test save. Run `pnpm exec convex run --prod savePlaceLinks:audit '{"readOnly":true}'`.
+4. Read the daily `save_place_links_audit` log line. Phase 6 needs two weeks with no unexplained difference.
+
+**To stop**, set the variable to `false`. Queued jobs then write nothing and wait. The links stay, because nothing reads them, and deletion still
+removes them. Keep the code that removes them deployed while the table has rows. After switching on again, the first audit repairs linked saves that changed in between.
+A save that was new or never linked while it was off waits for Phase 6.
+
+**Why some places do not link.** The preview counts both. They stay private and lose nothing.
+
+- `excluded_address`: a name that starts or ends with a number, or reads as a street address. It catches real venues such as `Studio 54`. The rule stays,
+  because a missed link costs less than treating a home address as a venue.
+- `unpairedNamesWithPin`: a name that shares its venue name with a pin but could mean another one, such as two branches, two cities, or an area
+  the pin does not give. The name and the pin become two occurrences, and the pin can still link by its ID.
+
+**Pairing rule.** Links use the pairing in `saveOccurrences`. The map, the planners and `savePlaces` keep their own until each switches.
+
+`tools/verify-save-place-links.mjs` walks this on an empty local backend, set up as in
+[the editor's check](../architecture/place-editor.md#check-it-on-a-local-backend). `savePlaceLinks.workflow.test.ts` runs the same steps on `convex-test`.
 
 ## Phase 6: backfill and verify history
 

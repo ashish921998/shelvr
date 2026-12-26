@@ -4,6 +4,8 @@ import type { MutationCtx } from "../_generated/server";
 import { liveOwner } from "./auth";
 import { MAX_ITEM_TITLE_CHARS } from "./itemFields";
 import { clipText } from "./clipText";
+import { sameValue } from "./sameValue";
+import { dropLinks, queueLinks } from "./savePlaceLinks";
 
 type SavePlace = WithoutSystemFields<Doc<"savePlaces">>;
 
@@ -66,22 +68,6 @@ function savePlaceOf(item: Doc<"items">): SavePlace {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return (
-      a.length === b.length && a.every((value, i) => sameValue(value, b[i]))
-    );
-  }
-  if (!isRecord(a) || !isRecord(b)) return false;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  return [...keys].every((key) => sameValue(a[key], b[key]));
-}
-
 function matches(row: Doc<"savePlaces">, wanted: SavePlace): boolean {
   const { _id: _id, _creationTime: _creationTime, ...stored } = row;
   return sameValue(stored, wanted);
@@ -98,7 +84,13 @@ export async function syncSavePlace(
   ctx: MutationCtx,
   itemId: Id<"items">,
 ): Promise<void> {
-  await writeSavePlace(ctx, itemId, await ctx.db.get(itemId));
+  const item = await ctx.db.get(itemId);
+  if (item !== null) {
+    await syncSavePlaceOf(ctx, item);
+    return;
+  }
+  await writeSavePlace(ctx, itemId, null);
+  await dropLinks(ctx, itemId);
 }
 
 export async function syncSavePlaceOf(
@@ -106,9 +98,10 @@ export async function syncSavePlaceOf(
   item: Doc<"items">,
 ): Promise<void> {
   await writeSavePlace(ctx, item._id, item);
+  await queueLinks(ctx, item);
 }
 
-async function writeSavePlace(
+export async function writeSavePlace(
   ctx: MutationCtx,
   itemId: Id<"items">,
   item: Doc<"items"> | null,

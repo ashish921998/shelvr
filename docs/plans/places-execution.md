@@ -448,6 +448,15 @@ Identity review resolution and controlled catalog-to-catalog merging. Built, in 
 - **Left for 3B.5.** The pilot's copy was imported by older code, so import it again with this code before settling anything as new. The Apple question, so duplicates of the four live venues can be settled. The decisions on Foursquare rows and attribution. An operator's pass over the
   pilot's duplicates and reviews, on a local copy first. A split for a wrong merge is not built and not planned here.
 
+### Phase 5B
+
+Link sync for new and changed saves, its recovery, sweep and daily audit. Built, in review, not deployed.
+
+- **Built.** See [Phase 5B as built](save-venue-migration.md#phase-5b-as-built). The table `savePlaceLinkJobs`, two crons, and the Apple Place ID in the venue editor.
+- **Off.** `SAVE_PLACE_LINKS_ENABLED` is not set anywhere. Merging links nothing.
+- **Not done.** The production preview was not refreshed. The last record has 734 distinct Apple IDs and 0 matches.
+- **Activation.** Not started. Record its date, preview and first audit here.
+
 ### Phases 3B.4C and 3B.5, proposed
 
 - **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and

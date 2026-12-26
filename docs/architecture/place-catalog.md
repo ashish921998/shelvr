@@ -87,8 +87,9 @@ What exists on `main` on 20 December 2026:
 - **`tripStops`, `sharedListPlaces`, `placeVisits`, `placeRemovals`, `savedDatePlans.stops` and
   `planShares.places`** copy a name and a point into their own rows, and match places by a
   normalized name.
-- **No link** exists between a save and a `places` row. Phase 1 (PR #1249) adds a read-only preview
-  of those links and writes nothing.
+- **Links from saves to venues** are private `savePlaceLinks` rows. `model/savePlaceLinks.ts` keeps them in step with
+  each new or changed save, but only while `SAVE_PLACE_LINKS_ENABLED` is `true`, and it ships unset. No reader uses them. See
+  [Phase 5B as built](../plans/save-venue-migration.md#phase-5b-as-built).
 - **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five `places`
   indexes, and `cities` and `cityNames`. Phase 2B adds `placeProviderRefs` and `placeMatchReviews`,
   with `setProviderRef` (`model/providerRefs.ts`) as the only writer of refs and of the `appleId`
@@ -1285,7 +1286,9 @@ deleted except where a provider's terms require it (Google, under "If a provider
    expand step, like every pin change). The writer tries each id the pin carries, Overture first, and
    records the one that matched in `matchedRef`. Two ids that name two different places make the
    occurrence `ambiguous` with reason `ref_conflict`.
-5. **Unresolved links are retried; resolved ones are not.** After an import, a merge, an editor's new
+5. **Unresolved links are retried; resolved ones are not.** As built, the daily `savePlaceLinks:audit` does this instead of
+   the sweep below. It derives every linked save again, so it also sees a venue whose city or point was corrected and a `matchedRef` that
+   moved, which `by_matched_at` would miss. It can be run by hand after a review. The sweep below is the cheaper design for a larger table. After an import, a merge, an editor's new
    place or a new ref, a sweep reads the refs written since its last run (`by_matched_at`), and for
    each Apple ref reads the `candidate` and `ambiguous` save and visit links with that id
    (`by_apple_id_and_resolution`) and resolves them again. It never scans links, and it never touches
@@ -2755,7 +2758,7 @@ kind, details or other name, so search no longer finds it by the loser's name. T
 
 **Private links.** Only `placeId` changes on a `savePlaceLinks` row. The person's words, pin, correction and `matchedRef` stay. Links of an account that is
 being deleted are not touched and only counted. `linksToCheck` counts links whose `matchedRef` does not lead to the survivor, for the later link sync. No output, log or
-record names a person or a save. No code writes `savePlaceLinks` yet, so in production there are none to move.
+record names a person or a save. Until [link sync](../plans/save-venue-migration.md#phase-5b-as-built) is switched on, there are none to move.
 
 **Confirmation.** A preview writes nothing and gives a `confirmation` only when nothing blocks. It is a hash of the choice and of the rows
 that decide it: the chosen venues with their references and facts, the open reviews, and the venue rows of suggestions and namesakes, but not

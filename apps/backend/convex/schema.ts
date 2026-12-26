@@ -592,6 +592,14 @@ export default defineSchema({
     .index("by_place_and_user", ["placeId", "userId"])
     .index("by_apple_id_and_resolution", ["appleId", "resolution"]),
 
+  savePlaceLinkJobs: defineTable({
+    itemId: v.id("items"),
+    attempts: v.number(),
+    nextAttemptAt: v.optional(v.number()),
+  })
+    .index("by_item", ["itemId"])
+    .index("by_next_attempt_at", ["nextAttemptAt"]),
+
   spaces: defineTable({
     userId: v.string(),
     fixtureKey: v.optional(v.string()),

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id, TableNames } from "./_generated/dataModel";
+import { syncSavePlace } from "./model/savePlaces";
 import schema from "./schema";
 import {
   newConvexTest,
@@ -1014,7 +1015,65 @@ const RECIPES: Record<string, Recipe> = {
       });
     },
   },
+  "model/savePlaceLinks.ts#queueLinks": {
+    fence:
+      "queueLinks calls liveOwner, so a save that settles while its account drains queues no link job",
+    table: "savePlaceLinkJobs",
+    padding: 3 * DELETE_BATCH + 1,
+    fillers: {},
+    env: { SAVE_PLACE_LINKS_ENABLED: "true" },
+    seed: async (backend, userId) => {
+      await backend.run((ctx) => ctx.db.insert("items", placeSave(userId)));
+    },
+    call: async (backend, userId) => {
+      const itemId = await placeSaveId(backend, userId);
+      if (itemId === null) return null;
+      return await backend.run((ctx) => syncSavePlace(ctx, itemId));
+    },
+  },
+  "model/savePlaceLinks.ts#reconcileLinks": {
+    fence:
+      "wantedLinks calls liveOwner in the writing mutation, so a queued job adds no link for a draining account",
+    table: "savePlaceLinks",
+    padding: 3 * DELETE_BATCH + 1,
+    fillers: {},
+    env: { SAVE_PLACE_LINKS_ENABLED: "true" },
+    seed: async (backend, userId) => {
+      await backend.run((ctx) => ctx.db.insert("items", placeSave(userId)));
+    },
+    call: async (backend, userId) => {
+      const itemId = await placeSaveId(backend, userId);
+      if (itemId === null) return null;
+      return await backend.mutation(internal.savePlaceLinks.reconcile, {
+        itemId,
+      });
+    },
+  },
 };
+
+const placeSave = (userId: Id<"users">) => ({
+  userId,
+  type: "link" as const,
+  status: "ready" as const,
+  tags: [],
+  searchText: "",
+  cities: ["Lisbon"],
+  places: ["Orchid"],
+});
+
+const placeSaveId = (backend: TestBackend, userId: Id<"users">) =>
+  backend.run(
+    async (ctx) =>
+      (
+        await ctx.db
+          .query("items")
+          .withIndex("by_user_and_status", (q) =>
+            q.eq("userId", userId).eq("status", "ready"),
+          )
+          .order("desc")
+          .first()
+      )?._id ?? null,
+  );
 
 type Outcome = {
   boundary: number;

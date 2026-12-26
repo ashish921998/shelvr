@@ -69,6 +69,7 @@ type Env = {
   readonly REVENUECAT_ENTITLEMENT_ID: string | undefined;
   readonly REVENUECAT_SECRET_API_KEY: string | undefined;
   readonly REVENUECAT_WEBHOOK_SECRET: string | undefined;
+  readonly SAVE_PLACE_LINKS_ENABLED: string | undefined;
   readonly SAVE_REMINDERS_ENABLED: string | undefined;
   readonly TREG_API_KEY: string | undefined;
   readonly TRIP_CATALOG_ENABLED: string | undefined;

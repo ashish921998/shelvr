@@ -30,6 +30,8 @@ import {
   readSource,
   type VenueFacts,
 } from "./venueEdits";
+import { ownership, planProviderRef, setEditorsRef } from "./providerRefs";
+import { distanceKm } from "./trip";
 import { type Twin, venueTwins } from "./venueTwins";
 
 type Place = Doc<"places">;
@@ -77,6 +79,7 @@ export const venueValidator = v.object({
   visibility: visibilityValidator,
   mergedInto: v.optional(v.id("places")),
   addedByHand: v.boolean(),
+  appleId: v.optional(v.string()),
   appleFacts: v.boolean(),
   name: v.string(),
   aliases: v.array(v.string()),
@@ -125,6 +128,9 @@ export type EditorProblem =
   | "city_full"
   | "unknown_word"
   | "duplicate"
+  | "invalid_apple_id"
+  | "apple_id_taken"
+  | "unverified_facts"
   | "too_many_namesakes"
   | "not_added_by_hand"
   | "still_selected";
@@ -259,6 +265,7 @@ export async function venueOf(ctx: QueryCtx, place: Place): Promise<Venue> {
     visibility: visibilityOf(place),
     mergedInto: place.mergedInto,
     addedByHand: await addedByHand(ctx, place),
+    appleId: place.appleId,
     appleFacts: await holdsAppleFacts(ctx, place),
     name: place.name,
     aliases: place.aliases ?? [],
@@ -510,13 +517,35 @@ export const venueDraftValidator = v.object({
   type: v.union(v.string(), v.null()),
   cuisine: v.union(cuisineValidator, v.null()),
   sourceUrl: v.string(),
+  appleId: v.optional(v.string()),
 });
 
 export type VenueDraft = Infer<typeof venueDraftValidator>;
 
+const APPLE_ID = /^[\w.-]{1,200}$/;
+
+async function appleIdOwners(
+  ctx: QueryCtx,
+  draft: VenueDraft,
+  appleId: string,
+): Promise<{ taken: boolean; twins: Twin[] }> {
+  const own = await ownership(ctx, "apple", appleId);
+  const places =
+    own.kind === "free" ? [] : own.kind === "owned" ? [own.place] : own.places;
+  return {
+    taken: own.kind !== "free",
+    twins: places.map((place) => ({
+      place,
+      km: distanceKm(place, draft),
+      sameName: false,
+      sameSpot: false,
+    })),
+  };
+}
+
 export async function checkDraft(ctx: QueryCtx, draft: VenueDraft) {
   const { name, lat, lng, kind, type, cuisine } = draft;
-  const { cityId, address, neighborhood, postalCode } = draft;
+  const { cityId, address, neighborhood, postalCode, appleId } = draft;
   const city = await cityOf(ctx, cityId);
   const { groups, problems } = await readFacts(
     ctx,
@@ -533,9 +562,18 @@ export async function checkDraft(ctx: QueryCtx, draft: VenueDraft) {
     ...(typeof source === "string" ? [] : source),
     ...problems,
   ];
+  if (appleId !== undefined && !APPLE_ID.test(appleId))
+    found.push("invalid_apple_id");
   if (found.length > 0 || city === null || typeof source !== "string")
     return { problems: found, twins: [] };
   const { twins, complete } = await venueTwins(ctx, draft);
+  if (appleId !== undefined) {
+    const owners = await appleIdOwners(ctx, draft, appleId);
+    if (owners.taken) found.push("apple_id_taken");
+    for (const owner of owners.twins)
+      if (!twins.some(({ place }) => place._id === owner.place._id))
+        twins.unshift(owner);
+  }
   if (!complete) found.push("too_many_namesakes");
   if (twins.some(({ sameSpot }) => sameSpot)) found.push("duplicate");
   if (found.length > 0) return { problems: found, twins };
@@ -549,6 +587,7 @@ export async function checkDraft(ctx: QueryCtx, draft: VenueDraft) {
       source,
       groups.map(({ field, values }) => [field, values ?? {}]),
       twins.map(({ place }) => place._id),
+      appleId ?? null,
     ]),
   };
 }
@@ -578,7 +617,41 @@ export async function addVenue(
   const place = await ctx.db.get(placeId);
   if (place === null) throw new Error("Place not found");
   await applyFacts(ctx, place, source, groups);
+  if (draft.appleId !== undefined)
+    await setEditorsRef(ctx, {
+      placeId,
+      provider: "apple",
+      ref: draft.appleId,
+      mode: "attach",
+    });
   return await saved(ctx, placeId);
+}
+
+export async function saveAppleId(
+  ctx: MutationCtx,
+  { appleId, ...request }: EditRequest & { appleId: string },
+): Promise<Outcome> {
+  const place = await current(ctx, request);
+  if (place === null) return STALE;
+  if (place.mergedInto !== undefined) return refused("merged");
+  if (isHidden(place)) return refused("hidden");
+  if (!APPLE_ID.test(appleId)) return refused("invalid_apple_id");
+  for (const field of ["identity", "point"])
+    if ((await provenanceRow(ctx, place._id, field)) === null)
+      return refused("unverified_facts");
+  const reference = {
+    placeId: place._id,
+    provider: "apple" as const,
+    ref: appleId,
+    mode: "attach" as const,
+  };
+  const plan = await planProviderRef(ctx, {
+    ...reference,
+    matchedBy: "editor",
+  });
+  if (plan.kind === "conflict") return refused("apple_id_taken");
+  await setEditorsRef(ctx, reference);
+  return await saved(ctx, place._id);
 }
 
 async function addedByHand(ctx: QueryCtx, place: Place): Promise<boolean> {

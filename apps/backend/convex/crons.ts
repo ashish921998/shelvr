@@ -122,4 +122,18 @@ crons.interval(
   {},
 );
 
+crons.interval(
+  "recover save place links",
+  { minutes: 10 },
+  internal.savePlaceLinks.recover,
+  {},
+);
+
+crons.interval(
+  "audit save place links",
+  { hours: 24 },
+  internal.savePlaceLinks.audit,
+  {},
+);
+
 export default crons;
