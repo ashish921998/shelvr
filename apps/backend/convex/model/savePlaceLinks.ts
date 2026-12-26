@@ -237,23 +237,46 @@ export function linkChanges(
   return changes;
 }
 
-export async function reconcileLinks(
-  ctx: MutationCtx,
+export type LinkPlan = {
+  stored: Link[];
+  wanted: LinkFields[];
+  changes: LinkChanges;
+  job: Doc<"savePlaceLinkJobs"> | null;
+};
+
+export async function planLinks(
+  ctx: QueryCtx,
   itemId: Id<"items">,
-): Promise<boolean> {
-  if (!linksEnabled()) return false;
-  const item = await ctx.db.get(itemId);
+  item: Doc<"items"> | null,
+): Promise<LinkPlan> {
   const stored = await linksOf(ctx, itemId);
-  const { inserts, updates, removes } = linkChanges(
+  const wanted = await wantedLinks(ctx, item, stored);
+  return {
     stored,
-    await wantedLinks(ctx, item, stored),
-  );
+    wanted,
+    changes: linkChanges(stored, wanted),
+    job: await linkJobOf(ctx, itemId),
+  };
+}
+
+export async function applyLinks(
+  ctx: MutationCtx,
+  { changes: { inserts, updates, removes }, job }: LinkPlan,
+): Promise<void> {
   const resolvedAt = Date.now();
   for (const link of removes) await ctx.db.delete(link._id);
   for (const { link, wanted } of updates)
     await ctx.db.replace(link._id, { ...wanted, resolvedAt });
   for (const fields of inserts)
     await ctx.db.insert("savePlaceLinks", { ...fields, resolvedAt });
-  await dropLinkJob(ctx, itemId);
+  if (job !== null) await ctx.db.delete(job._id);
+}
+
+export async function reconcileLinks(
+  ctx: MutationCtx,
+  itemId: Id<"items">,
+): Promise<boolean> {
+  if (!linksEnabled()) return false;
+  await applyLinks(ctx, await planLinks(ctx, itemId, await ctx.db.get(itemId)));
   return true;
 }

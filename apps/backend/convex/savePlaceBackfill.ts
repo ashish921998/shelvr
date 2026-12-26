@@ -1,0 +1,446 @@
+import { v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import {
+  internalAction,
+  internalMutation,
+  internalQuery,
+  type MutationCtx,
+  type QueryCtx,
+} from "./_generated/server";
+import {
+  addInto,
+  countsValidatorOf,
+  cursorArgs,
+  pageResult,
+  pageSizeOf,
+  readinessOf,
+  readinessValidator,
+  scan,
+  scanArgs,
+  startScan,
+} from "./model/countScan";
+import {
+  type LinkRunPass,
+  linkRunPassValidator,
+  type LinkRunPause,
+  linkRunPauseValidator,
+  linkRunStateValidator,
+} from "./model/linkRunFields";
+import { errorName, logEvent } from "./model/log";
+import {
+  BACKFILL_COUNTERS,
+  backfillEnabled,
+  type BackfillCounts,
+  type BackfillPage,
+  backfillReadiness,
+  planPage,
+  writesOf,
+  zeroBackfillCounts,
+} from "./model/savePlaceBackfill";
+import { LINK_COUNTERS, scanLinks } from "./model/savePlaceLinkAudit";
+import { applyLinks } from "./model/savePlaceLinks";
+
+type Run = Doc<"savePlaceLinkRuns">;
+
+const FIRST_BATCH = 10;
+const BATCH_GAP_MS = 1000;
+const MAX_PASSES = 10;
+const DEFAULT_MAX_PAGES = 2000;
+
+const savesCounts = countsValidatorOf(BACKFILL_COUNTERS.saves);
+
+export const previewPage = internalQuery({
+  args: cursorArgs,
+  returns: pageResult({ counts: savesCounts }),
+  handler: async (ctx, { cursor, pageSize }) => {
+    const planned = await planPage(ctx, {
+      cursor,
+      pageSize: pageSizeOf(pageSize),
+    });
+    if (planned.kind !== "page") return planned;
+    const { plans: _plans, ...page } = planned;
+    return page;
+  },
+});
+
+const previewValidator = v.object({
+  scanComplete: v.boolean(),
+  pages: v.number(),
+  readiness: readinessValidator,
+  saves: savesCounts,
+});
+
+export const preview = internalAction({
+  args: scanArgs,
+  returns: previewValidator,
+  handler: async (ctx, args): Promise<typeof previewValidator.type> => {
+    const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
+    const saves = zeroBackfillCounts();
+    await scan(
+      state,
+      pageSizeOf(args.pageSize),
+      (cursor, pageSize) =>
+        ctx.runQuery(internal.savePlaceBackfill.previewPage, {
+          cursor,
+          pageSize,
+        }),
+      (page) => addInto(saves, page.counts),
+    );
+    const readiness = backfillReadiness(state.complete, saves);
+    logEvent("info", "save_place_backfill_preview", {
+      scanComplete: state.complete,
+      ready: readiness.ready,
+      ...saves,
+    });
+    return {
+      scanComplete: state.complete,
+      pages: state.pages,
+      readiness,
+      saves,
+    };
+  },
+});
+
+async function openRun(ctx: QueryCtx): Promise<Run | null> {
+  for (const state of ["running", "paused"] as const) {
+    const run = await ctx.db
+      .query("savePlaceLinkRuns")
+      .withIndex("by_state", (q) => q.eq("state", state))
+      .first();
+    if (run !== null) return run;
+  }
+  return null;
+}
+
+async function requireOpenRun(ctx: QueryCtx): Promise<Run> {
+  const run = await openRun(ctx);
+  if (run === null) throw new Error("No backfill is open");
+  return run;
+}
+
+function requireEnabled(): void {
+  if (!backfillEnabled())
+    throw new Error(
+      "SAVE_PLACE_LINKS_ENABLED and SAVE_PLACE_BACKFILL_ENABLED must both be true",
+    );
+}
+
+const newPass = (): LinkRunPass => ({
+  batches: 0,
+  counts: zeroBackfillCounts(),
+  startedAt: Date.now(),
+});
+
+async function newestSave(ctx: QueryCtx): Promise<number> {
+  const newest = await ctx.db.query("items").order("desc").first();
+  return newest?._creationTime ?? 0;
+}
+
+const schedule = (ctx: MutationCtx, run: Pick<Run, "_id" | "step">) =>
+  ctx.scheduler.runAfter(BATCH_GAP_MS, internal.savePlaceBackfill.step, {
+    runId: run._id,
+    step: run.step,
+  });
+
+async function moveOn(
+  ctx: MutationCtx,
+  run: Run,
+  fields: Partial<Pick<Run, "batchSize" | "cursor" | "until" | "passes">>,
+): Promise<void> {
+  const step = run.step + 1;
+  await ctx.db.patch(run._id, {
+    ...fields,
+    state: "running",
+    pause: undefined,
+    error: undefined,
+    step,
+    updatedAt: Date.now(),
+  });
+  await schedule(ctx, { _id: run._id, step });
+}
+
+async function stop(
+  ctx: MutationCtx,
+  run: Run,
+  pause: LinkRunPause,
+  fields: Partial<Pick<Run, "cursor" | "error" | "passes">> = {},
+): Promise<void> {
+  await ctx.db.patch(run._id, {
+    error: undefined,
+    ...fields,
+    state: "paused",
+    pause,
+    step: run.step + 1,
+    updatedAt: Date.now(),
+  });
+  logEvent(
+    pause === "error" || pause === "difference" ? "error" : "info",
+    "save_place_backfill_paused",
+    { pause, pass: run.passes.length, error: fields.error },
+  );
+}
+
+async function requireNoFailedJob(ctx: QueryCtx): Promise<void> {
+  const failed = await ctx.db
+    .query("savePlaceLinkJobs")
+    .withIndex("by_next_attempt_at", (q) => q.eq("nextAttemptAt", undefined))
+    .first();
+  if (failed !== null)
+    throw new Error("A link job failed. Run savePlaceLinks:audit first");
+}
+
+export const start = internalMutation({
+  args: {},
+  returns: v.id("savePlaceLinkRuns"),
+  handler: async (ctx) => {
+    requireEnabled();
+    if ((await openRun(ctx)) !== null)
+      throw new Error("A backfill is already open. Resume or cancel it first");
+    await requireNoFailedJob(ctx);
+    const now = Date.now();
+    const _id = await ctx.db.insert("savePlaceLinkRuns", {
+      state: "running",
+      batchSize: FIRST_BATCH,
+      step: 0,
+      until: await newestSave(ctx),
+      passes: [newPass()],
+      startedAt: now,
+      updatedAt: now,
+    });
+    await schedule(ctx, { _id, step: 0 });
+    return _id;
+  },
+});
+
+export const pause = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const run = await requireOpenRun(ctx);
+    if (run.state === "running") await stop(ctx, run, "operator");
+    return null;
+  },
+});
+
+export const cancel = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const run = await requireOpenRun(ctx);
+    const now = Date.now();
+    await ctx.db.patch(run._id, {
+      state: "cancelled",
+      step: run.step + 1,
+      updatedAt: now,
+      finishedAt: now,
+    });
+    return null;
+  },
+});
+
+async function nextPass(ctx: QueryCtx, run: Run) {
+  await requireNoFailedJob(ctx);
+  if ((await ctx.db.query("savePlaceLinkJobs").first()) !== null)
+    throw new Error("Link jobs are still queued. Resume once they are done");
+  if (run.passes.length >= MAX_PASSES)
+    throw new Error(
+      `${MAX_PASSES} passes did not settle. Find the cause, then cancel and start again`,
+    );
+  return {
+    cursor: undefined,
+    until: await newestSave(ctx),
+    passes: [...run.passes, newPass()],
+  };
+}
+
+export const resume = internalMutation({
+  args: { batchSize: v.optional(v.number()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    requireEnabled();
+    const run = await requireOpenRun(ctx);
+    const batchSize = pageSizeOf(args.batchSize ?? run.batchSize);
+    const passDone = run.passes.at(-1)?.finishedAt !== undefined;
+    await moveOn(ctx, run, {
+      batchSize,
+      ...(passDone ? await nextPass(ctx, run) : {}),
+    });
+    return null;
+  },
+});
+
+function pauseAfter(
+  pass: LinkRunPass,
+  found: BackfillCounts,
+  isFirstPass: boolean,
+): LinkRunPause | null {
+  const unexplained =
+    !backfillReadiness(true, found).ready ||
+    (!isFirstPass && found.unlinkedSaves > 0);
+  if (unexplained) return "difference";
+  if (pass.finishedAt !== undefined) return "pass_done";
+  return isFirstPass && pass.batches === 1 ? "first_batch" : null;
+}
+
+async function writeBatch(
+  ctx: MutationCtx,
+  run: Run,
+  { plans, counts: batch, isDone, continueCursor }: BackfillPage,
+): Promise<void> {
+  for (const plan of plans) await applyLinks(ctx, plan);
+  const now = Date.now();
+  const done = run.passes.slice(0, -1);
+  const current = run.passes[done.length];
+  const counts = { ...zeroBackfillCounts(), ...current.counts };
+  addInto(counts, batch);
+  const pass: LinkRunPass = {
+    ...current,
+    counts,
+    batches: current.batches + 1,
+    ...(isDone ? { finishedAt: now } : {}),
+  };
+  const { bytesRead, databaseQueries } = await ctx.meta.getTransactionMetrics();
+  logEvent("info", "save_place_backfill_batch", {
+    pass: run.passes.length,
+    batch: pass.batches,
+    done: isDone,
+    bytesRead: bytesRead.used,
+    databaseQueries: databaseQueries.used,
+    ...batch,
+  });
+  const fields = { cursor: continueCursor, passes: [...done, pass] };
+  const isFirstPass = done.length === 0;
+  const reason = pauseAfter(pass, isDone ? counts : batch, isFirstPass);
+  if (reason === null) return await moveOn(ctx, run, fields);
+  if (reason !== "pass_done" || isFirstPass || writesOf(counts) > 0)
+    return await stop(ctx, run, reason, fields);
+  await ctx.db.patch(run._id, {
+    ...fields,
+    state: "finished",
+    step: run.step + 1,
+    updatedAt: now,
+    finishedAt: now,
+  });
+}
+
+export const step = internalMutation({
+  args: { runId: v.id("savePlaceLinkRuns"), step: v.number() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const run = await ctx.db.get(args.runId);
+    if (run?.state !== "running" || run.step !== args.step) return null;
+    if (!backfillEnabled()) {
+      await stop(ctx, run, "switched_off");
+      return null;
+    }
+    let planned: Awaited<ReturnType<typeof planPage>>;
+    try {
+      planned = await planPage(ctx, {
+        cursor: run.cursor ?? null,
+        pageSize: run.batchSize,
+        until: run.until,
+      });
+    } catch (error) {
+      await stop(ctx, run, "error", { error: errorName(error) });
+      return null;
+    }
+    if (planned.kind === "page") await writeBatch(ctx, run, planned);
+    else await moveOn(ctx, run, { batchSize: Math.floor(run.batchSize / 2) });
+    return null;
+  },
+});
+
+const runValidator = v.object({
+  state: linkRunStateValidator,
+  pause: v.optional(linkRunPauseValidator),
+  error: v.optional(v.string()),
+  batchSize: v.number(),
+  passes: v.array(linkRunPassValidator),
+  startedAt: v.number(),
+  updatedAt: v.number(),
+  finishedAt: v.optional(v.number()),
+});
+
+export const status = internalQuery({
+  args: {},
+  returns: v.union(runValidator, v.null()),
+  handler: async (ctx) => {
+    const run = await ctx.db.query("savePlaceLinkRuns").order("desc").first();
+    if (run === null) return null;
+    const {
+      _id: _id,
+      _creationTime: _creationTime,
+      step: _step,
+      cursor: _cursor,
+      until: _until,
+      ...shown
+    } = run;
+    return shown;
+  },
+});
+
+const VERIFIED = {
+  saves: {
+    ...LINK_COUNTERS.saves,
+    unlinkedSaves: "blocks",
+    pendingSaves: "blocks",
+    catalogChangedSaves: "blocks",
+    olderMappingSaves: "blocks",
+  },
+  links: LINK_COUNTERS.links,
+  jobs: { ...LINK_COUNTERS.jobs, waitingJobs: "blocks" },
+} as const;
+
+const verificationValidator = v.object({
+  complete: v.boolean(),
+  scanComplete: v.boolean(),
+  pages: v.number(),
+  run: v.union(runValidator, v.null()),
+  readiness: readinessValidator,
+  saves: countsValidatorOf(VERIFIED.saves),
+  links: countsValidatorOf(VERIFIED.links),
+  jobs: countsValidatorOf(VERIFIED.jobs),
+});
+
+export const verify = internalAction({
+  args: scanArgs,
+  returns: verificationValidator,
+  handler: async (ctx, args): Promise<typeof verificationValidator.type> => {
+    const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
+    const { saves, links, jobs } = await scanLinks(
+      ctx,
+      state,
+      pageSizeOf(args.pageSize),
+    );
+    const run: typeof runValidator.type | null = await ctx.runQuery(
+      internal.savePlaceBackfill.status,
+      {},
+    );
+    const readiness = readinessOf(VERIFIED, {
+      scanComplete: state.complete,
+      saves,
+      links,
+      jobs,
+    });
+    const complete = run?.state === "finished" && readiness.ready;
+    logEvent(complete ? "info" : "warn", "save_place_backfill_verified", {
+      complete,
+      scanComplete: state.complete,
+      runState: run?.state,
+      ...saves,
+      ...links,
+      ...jobs,
+    });
+    return {
+      complete,
+      scanComplete: state.complete,
+      pages: state.pages,
+      run,
+      readiness,
+      saves,
+      links,
+      jobs,
+    };
+  },
+});

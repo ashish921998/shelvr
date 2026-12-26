@@ -436,7 +436,7 @@ export type SourceAudit = { unclaimed: number; claimedTwice: number };
 
 export function auditSources(
   save: VenueSave,
-  occurrences: readonly Occurrence[],
+  occurrences: readonly Pick<Occurrence, "sources">[],
 ): SourceAudit {
   const counts = new Map<string, number>();
   for (const occurrence of occurrences)

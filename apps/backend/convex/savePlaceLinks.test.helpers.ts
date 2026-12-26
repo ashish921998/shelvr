@@ -1,6 +1,8 @@
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { setProviderRef } from "./model/providerRefs";
+import { insertPlace } from "./placeRefs.test.helpers";
 import { insertSave, type TestBackend } from "./test.setup";
 
 type Save = Partial<WithoutSystemFields<Doc<"items">>>;
@@ -34,6 +36,25 @@ export const savePlacesOf = (
       ...fields,
     }),
   );
+
+export async function venue(
+  t: TestBackend,
+  name: string,
+  appleId: string,
+  fields: Partial<Doc<"places">> = {},
+) {
+  const placeId = await insertPlace(t, name, { ...SPOT, ...fields });
+  await t.run((ctx) =>
+    setProviderRef(ctx, {
+      placeId,
+      provider: "apple",
+      ref: appleId,
+      mode: "attach",
+      matchedBy: "editor",
+    }),
+  );
+  return placeId;
+}
 
 export const allLinks = (t: TestBackend) =>
   t.run((ctx) => ctx.db.query("savePlaceLinks").collect());

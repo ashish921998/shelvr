@@ -18,6 +18,11 @@ import {
   postMediaValidator,
 } from "./model/itemFields";
 import {
+  linkRunPassValidator,
+  linkRunPauseValidator,
+  linkRunStateValidator,
+} from "./model/linkRunFields";
+import {
   matchedByValidator,
   matchReviewReasonValidator,
   provenanceSourceValidator,
@@ -600,6 +605,20 @@ export default defineSchema({
   })
     .index("by_item", ["itemId"])
     .index("by_next_attempt_at", ["nextAttemptAt"]),
+
+  savePlaceLinkRuns: defineTable({
+    state: linkRunStateValidator,
+    pause: v.optional(linkRunPauseValidator),
+    error: v.optional(v.string()),
+    batchSize: v.number(),
+    step: v.number(),
+    cursor: v.optional(v.string()),
+    until: v.number(),
+    passes: v.array(linkRunPassValidator),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  }).index("by_state", ["state"]),
 
   spaces: defineTable({
     userId: v.string(),

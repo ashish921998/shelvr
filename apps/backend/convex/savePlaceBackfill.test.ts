@@ -1,0 +1,791 @@
+import type { WithoutSystemFields } from "convex/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { overBudget } from "./model/countScan";
+import { importedPair, merge } from "./placeIdentity.test.helpers";
+import { seedLisbon } from "./placeImportPreview.test.helpers";
+import { named } from "./placeImports.test.helpers";
+import {
+  asHistory,
+  backfill,
+  controls,
+  latestRun,
+  nextStep,
+  preview,
+  resume,
+  runBatches,
+  settleRun,
+  start,
+  step,
+  verify,
+  writes,
+} from "./savePlaceBackfill.test.helpers";
+import {
+  allLinks,
+  audit,
+  linkJobs,
+  linksOfSave,
+  pin,
+  runLinkJobs,
+  savePlacesOf,
+  SPOT,
+  venue,
+} from "./savePlaceLinks.test.helpers";
+import {
+  newConvexTest,
+  patchSave,
+  signedInUser,
+  type TestBackend,
+} from "./test.setup";
+
+vi.mock("./model/countScan", { spy: true });
+
+type Link = Doc<"savePlaceLinks">;
+
+const SECRET = "Marta's birthday spot";
+const logs: string[] = [];
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 26) });
+  controls("true", "true");
+  logs.length = 0;
+  for (const level of ["log", "warn", "error"] as const)
+    vi.spyOn(console, level).mockImplementation((line) => {
+      logs.push(String(line));
+    });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const tables = (t: TestBackend) =>
+  t.run(async (ctx) => ({
+    items: await ctx.db.query("items").collect(),
+    savePlaces: await ctx.db.query("savePlaces").collect(),
+    places: await ctx.db.query("places").collect(),
+    refs: await ctx.db.query("placeProviderRefs").collect(),
+  }));
+
+const manySaves = (t: TestBackend, userId: Id<"users">, count: number) =>
+  asHistory(async () => {
+    const ids: Id<"items">[] = [];
+    for (let i = 0; i < count; i++)
+      ids.push(await savePlacesOf(t, userId, [pin(`Bar ${"abc"[i % 3]}`)]));
+    return ids;
+  });
+
+async function mixedHistory(t: TestBackend) {
+  const ana = await signedInUser(t);
+  const ben = await signedInUser(t);
+  const far = { lat: SPOT.lat + 0.05 };
+  await venue(t, "Orchid", "I1");
+  await venue(t, "Manteigaria", "I2");
+  await venue(t, "Manteigaria", "I3", far);
+  await venue(t, "Hidden", "I4", { status: "hidden" });
+  await venue(t, "Elsewhere", "I5", { city: "Porto" });
+  const saves = await asHistory(async () => ({
+    many: await savePlacesOf(t, ana.userId, [
+      pin("Manteigaria", "I2"),
+      pin(SECRET),
+      pin("Manteigaria", "I3", far),
+      pin("Rua Augusta 24", "I6"),
+      pin("Waiting", "I7"),
+      pin("Elsewhere", "I5"),
+    ]),
+    shared: await savePlacesOf(t, ana.userId, [pin("Orchid", "I1")]),
+    theirs: await savePlacesOf(t, ben.userId, [pin("Orchid Bar", "I1")]),
+    hidden: await savePlacesOf(t, ben.userId, [pin("Hidden", "I4")]),
+    names: await savePlacesOf(t, ben.userId, [], { places: ["Ramiro"] }),
+    empty: await savePlacesOf(t, ben.userId, []),
+    removed: await savePlacesOf(t, ben.userId, [pin("Gone", "I8")]),
+    processing: await savePlacesOf(t, ben.userId, [pin("Later", "I9")], {
+      status: "processing",
+    }),
+  }));
+  vi.setSystemTime(Date.now() + 60_000);
+  await t.run((ctx) =>
+    ctx.db.insert("placeRemovals", {
+      userId: ben.userId,
+      name: "Gone",
+      city: "Lisbon",
+      ...SPOT,
+      appleId: "I8",
+    }),
+  );
+  return { ana, ben, saves };
+}
+
+describe("the controls", () => {
+  it.each([
+    ["", ""],
+    ["true", ""],
+    ["", "true"],
+    ["true", "1"],
+  ])("starts nothing with links %j and backfill %j", async (links, own) => {
+    const t = newConvexTest();
+    controls(links, own);
+    await expect(start(t)).rejects.toThrow("must both be true");
+    expect(await t.query(internal.savePlaceBackfill.status, {})).toBeNull();
+  });
+
+  it.each([
+    ["true", ""],
+    ["", "true"],
+  ])(
+    "stops without a write when links turn %j and backfill %j",
+    async (links, own) => {
+      const t = newConvexTest();
+      const { userId } = await signedInUser(t);
+      await manySaves(t, userId, 25);
+      await start(t);
+      await runBatches(t);
+      await resume(t);
+      controls(links, own);
+      const before = await allLinks(t);
+      expect(await runBatches(t)).toMatchObject({ pause: "switched_off" });
+      expect(await allLinks(t)).toEqual(before);
+      await expect(resume(t)).rejects.toThrow("must both be true");
+      controls("true", "true");
+      expect(await settleRun(t)).toMatchObject({ state: "finished" });
+    },
+  );
+
+  it("keeps live links working while the backfill is off or paused", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 12);
+    await start(t);
+    await runBatches(t);
+    controls("true", "");
+    const itemId = await savePlacesOf(t, userId, [pin("New")]);
+    await runLinkJobs(t);
+    expect(await linksOfSave(t, itemId)).toHaveLength(1);
+  });
+
+  it("allows one open run, and none while a link job has failed", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const [itemId] = await manySaves(t, userId, 1);
+    const jobId = await t.run((ctx) =>
+      ctx.db.insert("savePlaceLinkJobs", { itemId, attempts: 5 }),
+    );
+    await expect(start(t)).rejects.toThrow("link job failed");
+    await t.run((ctx) => ctx.db.delete(jobId));
+    await start(t);
+    await expect(start(t)).rejects.toThrow("already open");
+    await t.mutation(internal.savePlaceBackfill.pause, {});
+    await expect(start(t)).rejects.toThrow("already open");
+    await t.mutation(internal.savePlaceBackfill.cancel, {});
+    await expect(resume(t)).rejects.toThrow("No backfill is open");
+    await start(t);
+  });
+});
+
+describe("the preview", () => {
+  it("writes nothing and says what the first pass will write", async () => {
+    const t = newConvexTest();
+    await mixedHistory(t);
+    const before = await tables(t);
+    const report = await preview(t);
+    expect(await tables(t)).toEqual(before);
+    expect(await allLinks(t)).toEqual([]);
+    expect(report).toMatchObject({
+      scanComplete: true,
+      readiness: { ready: true, blocking: [] },
+      saves: {
+        saves: 8,
+        eligibleSaves: 7,
+        savesNotReady: 1,
+        savesWithoutPlaces: 1,
+        occurrences: 11,
+        links_matched: 5,
+        links_candidate: 1,
+        links_ambiguous: 1,
+        links_missing_id: 1,
+        links_name_only: 1,
+        links_excluded: 2,
+        ambiguous_city_conflict: 1,
+        excluded_address: 1,
+        excluded_removed: 1,
+        inserts: 11,
+        unlinkedSaves: 6,
+      },
+    });
+    const run = await backfill(t);
+    expect(run.passes[0].counts).toEqual(report.saves);
+  });
+
+  it("gives the same counts for any page size, and none for a cut scan", async () => {
+    const t = newConvexTest();
+    await mixedHistory(t);
+    const { saves } = await preview(t);
+    expect((await preview(t, { pageSize: 1 })).saves).toEqual(saves);
+    expect(await preview(t, { pageSize: 1, maxPages: 3 })).toMatchObject({
+      scanComplete: false,
+      readiness: { ready: false },
+    });
+  });
+
+  it("blocks on a save whose lightweight copy is wrong", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 1);
+    await t.run(async (ctx) => {
+      const row = await ctx.db.query("savePlaces").unique();
+      await ctx.db.patch(row!._id, { places: [] });
+    });
+    expect((await preview(t)).readiness).toMatchObject({
+      ready: false,
+      blocking: ["saves.projectionStale"],
+    });
+    await start(t);
+    expect(await runBatches(t)).toMatchObject({ pause: "difference" });
+  });
+
+  it.each([2, 24])(
+    "never finishes while the lightweight copy of save %i is wrong",
+    async (at) => {
+      const t = newConvexTest();
+      const { userId } = await signedInUser(t);
+      const ids = await manySaves(t, userId, 25);
+      const copy = await t.run(async (ctx) => {
+        const row = (await ctx.db
+          .query("savePlaces")
+          .withIndex("by_item", (q) => q.eq("itemId", ids[at]))
+          .unique())!;
+        await ctx.db.patch(row._id, { places: [] });
+        return row;
+      });
+      await start(t);
+      for (let i = 0; i < 6; i++) {
+        expect((await runBatches(t)).state).toBe("paused");
+        await resume(t);
+      }
+      expect((await verify(t)).complete).toBe(false);
+      await t.run((ctx) => ctx.db.patch(copy._id, { places: copy.places }));
+      expect((await settleRun(t)).state).toBe("finished");
+    },
+  );
+});
+
+describe("a run", () => {
+  it("stops after ten saves, then after the pass, and ends with a pass that writes nothing", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 25);
+    await start(t);
+    expect(await runBatches(t)).toMatchObject({
+      state: "paused",
+      pause: "first_batch",
+    });
+    expect(await allLinks(t)).toHaveLength(10);
+    expect((await verify(t)).complete).toBe(false);
+
+    await resume(t);
+    expect(await runBatches(t)).toMatchObject({
+      state: "paused",
+      pause: "pass_done",
+      passes: [{ batches: 3 }],
+    });
+    const links = await allLinks(t);
+    expect(links).toHaveLength(25);
+    expect((await verify(t)).complete).toBe(false);
+
+    vi.setSystemTime(Date.now() + 60_000);
+    await resume(t, 100);
+    const run = await runBatches(t);
+    expect(run.state).toBe("finished");
+    expect(run.passes.map(writes)).toEqual([25, 0]);
+    expect(await allLinks(t)).toEqual(links);
+    expect(await verify(t)).toMatchObject({
+      complete: true,
+      readiness: { ready: true, blocking: [] },
+    });
+  });
+
+  it("links history as new saves are linked, and changes nothing else", async () => {
+    const t = newConvexTest();
+    const { saves } = await mixedHistory(t);
+    const before = await tables(t);
+    const run = await backfill(t);
+    expect(run.state).toBe("finished");
+    expect(await tables(t)).toEqual(before);
+    const brief = async (itemId: Id<"items">) =>
+      (await linksOfSave(t, itemId)).map(({ key, resolution, reason }) =>
+        [key, resolution, reason].filter(Boolean).join(" "),
+      );
+    expect(await brief(saves.many)).toEqual([
+      "manteigaria matched",
+      "martasbirthdayspot missing_id",
+      "manteigaria#2 matched",
+      "ruaaugusta24 excluded address",
+      "waiting candidate",
+      "elsewhere ambiguous city_conflict",
+    ]);
+    const [[mine], [theirs]] = [
+      await linksOfSave(t, saves.shared),
+      await linksOfSave(t, saves.theirs),
+    ];
+    expect(mine.placeId).toBe(theirs.placeId);
+    expect(mine.userId).not.toBe(theirs.userId);
+    expect(await brief(saves.hidden)).toEqual(["hidden matched"]);
+    expect(await brief(saves.names)).toEqual(["ramiro name_only"]);
+    expect(await brief(saves.removed)).toEqual(["gone excluded removed"]);
+    expect(await brief(saves.empty)).toEqual([]);
+    expect(await brief(saves.processing)).toEqual([]);
+
+    const fields = ({ _id, _creationTime, resolvedAt: _, ...rest }: Link) =>
+      rest;
+    const backfilled = (await allLinks(t)).map(fields);
+    await t.run(async (ctx) => {
+      for (const link of await ctx.db.query("savePlaceLinks").collect())
+        await ctx.db.delete(link._id);
+    });
+    for (const itemId of Object.values(saves))
+      await t.mutation(internal.savePlaceLinks.reconcile, { itemId });
+    const byKey = (a: { key: string; itemId: string }) => a.itemId + a.key;
+    const sorted = (rows: ReturnType<typeof fields>[]) =>
+      rows.sort((a, b) => byKey(a).localeCompare(byKey(b)));
+    expect(sorted((await allLinks(t)).map(fields))).toEqual(sorted(backfilled));
+  });
+
+  it("finishes with no saves at all", async () => {
+    const t = newConvexTest();
+    expect(await backfill(t)).toMatchObject({ state: "finished" });
+    expect((await verify(t)).complete).toBe(true);
+  });
+
+  it("links a waiting place in the daily sweep once its venue is verified", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await asHistory(() => savePlacesOf(t, userId, [pin("Orchid", "I1")]));
+    await backfill(t);
+    expect(await allLinks(t)).toMatchObject([{ resolution: "candidate" }]);
+    const placeId = await venue(t, "Orchid", "I1");
+    expect((await verify(t)).readiness.blocking).toEqual([
+      "saves.catalogChangedSaves",
+    ]);
+    await audit(t);
+    expect(await allLinks(t)).toMatchObject([{ placeId }]);
+    expect((await verify(t)).complete).toBe(true);
+  });
+
+  it("logs and reports counts only", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const itemId = await asHistory(() =>
+      savePlacesOf(t, userId, [pin(SECRET, "I-PRIVATE")]),
+    );
+    const reports = [await preview(t)];
+    await backfill(t);
+    const text = [
+      ...logs,
+      JSON.stringify([
+        ...reports,
+        await verify(t),
+        await t.query(internal.savePlaceBackfill.status, {}),
+      ]),
+    ].join("\n");
+    expect(text).toContain("save_place_backfill_batch");
+    for (const value of [SECRET, "I-PRIVATE", String(itemId), String(userId)])
+      expect(text).not.toContain(value);
+  });
+});
+
+describe("an interruption", () => {
+  it("before the checkpoint leaves no link and no progress", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const ids = await manySaves(t, userId, 25);
+    await start(t);
+    await runBatches(t);
+    const { cursor } = await latestRun(t);
+    const links = await allLinks(t);
+    const twins = await t.run((ctx) =>
+      Promise.all(
+        [0, 1].map(() =>
+          ctx.db.insert("savePlaceLinkJobs", {
+            itemId: ids[15],
+            attempts: 1,
+            nextAttemptAt: 0,
+          }),
+        ),
+      ),
+    );
+    await resume(t);
+    expect(await runBatches(t)).toMatchObject({
+      state: "paused",
+      pause: "error",
+      error: "Error",
+      cursor,
+    });
+    expect(await allLinks(t)).toEqual(links);
+    await t.run((ctx) => ctx.db.delete(twins[1]));
+    await resume(t);
+    const run = await settleRun(t);
+    expect(run.state).toBe("finished");
+    expect(run.passes[0].counts.saves).toBe(25);
+    expect(await allLinks(t)).toHaveLength(25);
+  });
+
+  it("after the checkpoint does no batch twice", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 35);
+    await start(t);
+    await runBatches(t);
+    await resume(t);
+    const late = await nextStep(t);
+    await step(t, late);
+    const after = await latestRun(t);
+    const links = await allLinks(t);
+    await step(t, late);
+    expect(await latestRun(t)).toEqual(after);
+    expect(await allLinks(t)).toEqual(links);
+
+    await resume(t);
+    await step(t, { ...late, step: after.step });
+    expect(await allLinks(t)).toEqual(links);
+    const run = await settleRun(t);
+    expect(run.passes.map(({ counts }) => counts.saves)).toEqual([35, 35]);
+    expect(writes(run.passes[1])).toBe(0);
+  });
+
+  it("can start again from zero", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 25);
+    await start(t);
+    await runBatches(t);
+    const links = await allLinks(t);
+    await t.mutation(internal.savePlaceBackfill.cancel, {});
+    const run = await backfill(t);
+    expect(run.passes.map(writes)).toEqual([15, 0]);
+    expect((await allLinks(t)).slice(0, 10)).toEqual(links);
+  });
+
+  it("reads a batch that costs too much again in smaller parts", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 7);
+    vi.mocked(overBudget).mockResolvedValueOnce(true);
+    await start(t);
+    await step(t, await nextStep(t));
+    expect(await allLinks(t)).toEqual([]);
+    expect(await latestRun(t)).toMatchObject({
+      state: "running",
+      batchSize: 5,
+    });
+    const run = await settleRun(t);
+    expect(run.passes.map(({ counts }) => counts.saves)).toEqual([7, 7]);
+  });
+
+  it("waits for queued links before the second pass", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 3);
+    await start(t);
+    await runBatches(t);
+    await savePlacesOf(t, userId, [pin("New")]);
+    await expect(resume(t)).rejects.toThrow("still queued");
+    const [job] = await linkJobs(t);
+    await t.run((ctx) => ctx.db.patch(job._id, { nextAttemptAt: undefined }));
+    await expect(resume(t)).rejects.toThrow("link job failed");
+    await runLinkJobs(t);
+    await resume(t);
+    expect(await runBatches(t)).toMatchObject({ state: "finished" });
+  });
+
+  it("stops when a later pass finds a save that nothing explains", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 3);
+    await start(t);
+    await runBatches(t);
+    await manySaves(t, userId, 1);
+    await resume(t);
+    const run = await runBatches(t);
+    expect(run).toMatchObject({ state: "paused", pause: "difference" });
+    expect((await settleRun(t)).passes.map(writes)).toEqual([3, 1, 0]);
+  });
+});
+
+describe("changes during a run", () => {
+  async function halfway(count = 25) {
+    const t = newConvexTest();
+    const person = await signedInUser(t, { pro: true });
+    const ids = await manySaves(t, person.userId, count);
+    await start(t);
+    await runBatches(t);
+    return { t, person, ids };
+  }
+
+  it("keeps an edit, a correction, a retry and a deletion on both sides of the checkpoint", async () => {
+    const { t, person, ids } = await halfway();
+    for (const at of [0, 20]) {
+      await t.run((ctx) =>
+        patchSave(ctx, ids[at], {
+          places: ["Edited"],
+          placePins: [pin("Edited")],
+        }),
+      );
+      const lookup = await person.t.query(api.placeCorrections.getPlaces, {
+        itemId: ids[at + 1],
+      });
+      await person.t.mutation(api.placeCorrections.savePlaces, {
+        itemId: ids[at + 1],
+        version: lookup!.version,
+        places: [pin("Corrected")],
+      });
+      await t.run((ctx) =>
+        patchSave(ctx, ids[at + 2], { status: "processing" }),
+      );
+      await person.t.mutation(api.items.deleteItem, { id: ids[at + 3] });
+    }
+    await resume(t);
+    expect((await settleRun(t)).state).toBe("finished");
+    for (const at of [0, 20]) {
+      expect(await linksOfSave(t, ids[at])).toMatchObject([
+        { name: "Edited", corrected: false },
+      ]);
+      expect(await linksOfSave(t, ids[at + 1])).toMatchObject([
+        { name: "Corrected", corrected: true },
+      ]);
+      expect(await linksOfSave(t, ids[at + 2])).toEqual([]);
+      expect(await linksOfSave(t, ids[at + 3])).toEqual([]);
+    }
+    expect(await linkJobs(t)).toEqual([]);
+    expect((await verify(t)).complete).toBe(true);
+  });
+
+  it("ends a pass at the newest save it started with", async () => {
+    const { t, person } = await halfway(12);
+    const added = [];
+    for (let i = 0; i < 15; i++)
+      added.push(await savePlacesOf(t, person.userId, [pin("New")]));
+    await runLinkJobs(t);
+    await resume(t);
+    const run = await runBatches(t);
+    expect(run).toMatchObject({ pause: "pass_done" });
+    expect(run.passes[0].counts.saves).toBe(12);
+    for (const itemId of added)
+      expect(await linksOfSave(t, itemId)).toHaveLength(1);
+    expect((await settleRun(t)).passes[1].counts.saves).toBe(27);
+    expect((await verify(t)).complete).toBe(true);
+  });
+
+  it("adds nothing for an account that starts deleting", async () => {
+    const { t, person, ids } = await halfway();
+    const other = await signedInUser(t);
+    const [kept] = await manySaves(t, other.userId, 1);
+    await person.t.mutation(api.users.deleteCurrentUserAccount, {});
+    const count = (await allLinks(t)).length;
+    await resume(t);
+    await runBatches(t);
+    expect((await allLinks(t)).length).toBeLessThanOrEqual(count + 1);
+    expect(await linksOfSave(t, ids[20])).toEqual([]);
+    for (let pass = 0; pass < 10; pass++)
+      await t.mutation(internal.users.processAccountDeletion, {
+        userId: person.userId,
+      });
+    expect((await settleRun(t)).state).toBe("finished");
+    expect((await allLinks(t)).map(({ itemId }) => itemId)).toEqual([kept]);
+    expect((await verify(t)).complete).toBe(true);
+  });
+
+  it("follows a merge that finishes between two passes", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await seedLisbon(t);
+    const pair = await importedPair(
+      t,
+      named("a", "Castelo Sintetico"),
+      named("b", "Synthetic Castle", { lat: SPOT.lat + 0.001 }),
+    );
+    const itemId = await asHistory(() =>
+      savePlacesOf(t, userId, [pin("Castle", "I1")]),
+    );
+    await start(t);
+    await runBatches(t);
+    await t.run(async (ctx) => {
+      const [link] = await ctx.db.query("savePlaceLinks").collect();
+      await ctx.db.patch(link._id, {
+        resolution: "matched",
+        placeId: pair.loserId,
+        matchedRef: { provider: "apple", ref: "I1" },
+      });
+    });
+    await merge(t, { ...pair, keep: [{ provider: "overture", ref: "a" }] });
+    await resume(t);
+    expect((await settleRun(t)).state).toBe("finished");
+    expect(await linksOfSave(t, itemId)).toMatchObject([
+      { placeId: pair.survivorId },
+    ]);
+  });
+
+  it("keeps the place private when its venue is missing", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const placeId = await venue(t, "Orchid", "I1");
+    await asHistory(() => savePlacesOf(t, userId, [pin(SECRET, "I1")]));
+    await start(t);
+    await runBatches(t);
+    await t.run((ctx) => ctx.db.delete(placeId));
+    expect((await verify(t)).links.danglingVenueLinks).toBe(1);
+    await resume(t);
+    expect((await settleRun(t)).state).toBe("finished");
+    const [link] = await allLinks(t);
+    expect(link).toMatchObject({
+      name: SECRET,
+      resolution: "ambiguous",
+      reason: "catalog_broken",
+    });
+    expect(link.placeId).toBeUndefined();
+  });
+
+  it("repairs an older mapping by replay and keeps newer saves", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const ids = await manySaves(t, userId, 12);
+    await backfill(t);
+    const right = await allLinks(t);
+    await t.run(async (ctx) => {
+      for (const { _id } of right)
+        await ctx.db.patch(_id, { mappingVersion: 0, name: "Wrong" });
+      await patchSave(ctx, ids[0], {
+        places: ["Newer"],
+        placePins: [pin("Newer")],
+      });
+    });
+    expect((await verify(t)).complete).toBe(false);
+    const run = await backfill(t);
+    expect(run.passes[0].counts).toMatchObject({
+      olderMappingSaves: 11,
+      staleSaves: 0,
+    });
+    expect(await linksOfSave(t, ids[0])).toMatchObject([{ name: "Newer" }]);
+    const names = (links: Link[]) => links.slice(-11).map(({ name }) => name);
+    expect(names(await allLinks(t))).not.toContain("Wrong");
+    expect((await verify(t)).complete).toBe(true);
+  });
+});
+
+describe("the audits in both directions", () => {
+  async function verified() {
+    const t = newConvexTest();
+    const { ana, ben, saves } = await mixedHistory(t);
+    await backfill(t);
+    const report = await verify(t);
+    expect(report.complete).toBe(true);
+    expect(report.saves.links_candidate).toBe(1);
+    const [first] = await linksOfSave(t, saves.many);
+    const change = (fields: Partial<WithoutSystemFields<Link>>) =>
+      t.run((ctx) => ctx.db.patch(first._id, fields));
+    return { t, ana, ben, saves, first, change };
+  }
+
+  type Setup = Awaited<ReturnType<typeof verified>>;
+
+  const errors: [string, string[], (setup: Setup) => Promise<unknown>][] = [
+    [
+      "a missing occurrence",
+      ["saves.staleSaves"],
+      ({ t, first }) => t.run((ctx) => ctx.db.delete(first._id)),
+    ],
+    [
+      "a save with none of its links",
+      ["saves.unlinkedSaves"],
+      ({ t, saves }) =>
+        t.run(async (ctx) => {
+          for (const link of await ctx.db.query("savePlaceLinks").collect())
+            if (link.itemId === saves.theirs) await ctx.db.delete(link._id);
+        }),
+    ],
+    [
+      "a wrong order",
+      ["saves.staleSaves"],
+      ({ change }) => change({ order: 9 }),
+    ],
+    [
+      "a wrong source position",
+      ["saves.staleSaves"],
+      ({ change }) => change({ sources: [{ kind: "name", index: 9 }] }),
+    ],
+    [
+      "a wrong resolution",
+      ["saves.catalogChangedSaves"],
+      ({ change }) =>
+        change({
+          resolution: "candidate",
+          placeId: undefined,
+          matchedRef: undefined,
+        }),
+    ],
+    [
+      "a venue on a link that is not matched",
+      ["links.inconsistentLinks", "saves.catalogChangedSaves"],
+      ({ change }) => change({ resolution: "candidate" }),
+    ],
+    [
+      "a wrong owner",
+      ["links.wrongOwnerLinks", "saves.staleSaves"],
+      ({ change, ben }) => change({ userId: ben.userId }),
+    ],
+    [
+      "an owner who is gone",
+      ["links.wrongOwnerLinks"],
+      ({ t, ana }) => t.run((ctx) => ctx.db.delete(ana.userId)),
+    ],
+    [
+      "a duplicate key",
+      ["links.duplicateLinks", "saves.staleSaves"],
+      ({ t, first: { _id, _creationTime, ...fields } }) =>
+        t.run((ctx) => ctx.db.insert("savePlaceLinks", fields)),
+    ],
+    [
+      "a link whose save is gone",
+      ["links.orphanLinks"],
+      ({ t, saves }) => t.run((ctx) => ctx.db.delete(saves.shared)),
+    ],
+    [
+      "a venue that is gone",
+      ["links.danglingVenueLinks", "saves.catalogChangedSaves"],
+      ({ t, first }) => t.run((ctx) => ctx.db.delete(first.placeId!)),
+    ],
+  ];
+
+  it.each(errors)(
+    "catch %s, and the sweep or a new run repairs it",
+    async (_name, blocking, introduce) => {
+      const setup = await verified();
+      const { t } = setup;
+      await introduce(setup);
+      const report = await verify(t);
+      expect(report.complete).toBe(false);
+      expect([...report.readiness.blocking].sort()).toEqual(blocking);
+      await audit(t);
+      if (blocking.includes("saves.unlinkedSaves")) await backfill(t);
+      expect((await verify(t)).complete).toBe(true);
+    },
+  );
+
+  it("never call a cut scan, a paused run or a queued save complete", async () => {
+    const { t, ana } = await verified();
+    expect(await verify(t, { pageSize: 1, maxPages: 5 })).toMatchObject({
+      complete: false,
+      scanComplete: false,
+    });
+    await savePlacesOf(t, ana.userId, [pin("New")]);
+    expect((await verify(t)).readiness.blocking).toEqual([
+      "saves.pendingSaves",
+      "jobs.waitingJobs",
+    ]);
+    await runLinkJobs(t);
+    expect((await verify(t)).complete).toBe(true);
+    await start(t);
+    expect((await verify(t)).complete).toBe(false);
+  });
+});
