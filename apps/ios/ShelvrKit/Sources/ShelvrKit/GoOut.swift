@@ -74,12 +74,27 @@ public struct TripInclude: Hashable, Sendable {
 }
 
 public struct CuratedCity: Decodable, Equatable, Sendable {
+  public static let closed = CuratedCity(open: false, city: nil)
+
   public let open: Bool
   public let city: String?
 
   public func adds(to cities: [String]) -> String? {
     guard open, let city, !cities.contains(where: { PassportSection.cityKey($0) == PassportSection.cityKey(city) }) else { return nil }
     return city
+  }
+}
+
+public enum GoOutCities {
+  public static func withoutChoosing(saved: [String], search: CuratedCity?) -> String? {
+    guard let search, !search.open, saved.count == 1 else { return nil }
+    return saved.first
+  }
+
+  public static func start(inView: String?, saved: [String]?, search: CuratedCity?) -> String? {
+    guard let inView, search?.open == true, let saved, saved.count == 1,
+      PassportSection.cityKey(inView) == PassportSection.cityKey(saved[0]) else { return inView }
+    return nil
   }
 }
 
