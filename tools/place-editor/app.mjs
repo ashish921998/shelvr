@@ -1084,11 +1084,14 @@ function chooseCity(city) {
   void showView("list");
 }
 
+let latestCity = 0;
 async function findCity(name) {
+  const request = ++latestCity;
   const status = $("city-status");
   status.textContent = "Looking…";
   try {
     const cities = await call("cities", { name });
+    if (request !== latestCity) return;
     if (cities.length === 1) return chooseCity(cities[0]);
     status.replaceChildren(
       cities.length === 0
@@ -1103,7 +1106,7 @@ async function findCity(name) {
       ),
     );
   } catch (error) {
-    status.textContent = error.message;
+    if (request === latestCity) status.textContent = error.message;
   }
 }
 
