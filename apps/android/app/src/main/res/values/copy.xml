@@ -433,7 +433,6 @@
     <string name="onboarding_joinList" formatted="false">Join it</string>
     <string name="onboarding_noInviteTitle" formatted="false">No invite link found</string>
     <string name="onboarding_noInviteBody" formatted="false">Copy the invite link you were sent, then tap Join it again.</string>
-    <string name="splash_mapCredit" formatted="false">© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Skip intro</string>
     <string name="refundConsent_title" formatted="false">Updated terms</string>
     <string name="refundConsent_disclosure" formatted="false">We have updated our terms to cover Apple refund reviews. By agreeing below, you accept the updated terms and allow Shelvr, through RevenueCat, to share purchase and delivery information with Apple when you request a refund. Apple makes the final decision. Your saves and the places in them are not part of this.</string>
