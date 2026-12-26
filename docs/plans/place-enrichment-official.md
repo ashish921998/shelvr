@@ -19,6 +19,7 @@ function. It reads and writes nothing about a person.
 A preview returns a `confirmation` when there is something to write. It is a time and a digest of the venue, the approved
 address, its approval, the timezone, the stored values, their sources and the proposed values. The write computes it again.
 Any difference refuses the write with `changed_since_preview`. A finished write changes the sources, so a confirmation works once.
+If the venue, its website, its approval or its timezone changes while the page is being read, the preview or the write stops with `changed_during_read`.
 
 Apply takes only the venue and the confirmation: it reads the page itself and uses the server's clock. The internal
 functions `placeEnrichment:plan` and `placeEnrichment:write` do take facts from their caller, so somebody with deploy access who calls them directly

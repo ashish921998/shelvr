@@ -121,6 +121,41 @@ async function propose(
   });
 }
 
+async function confirmWebsite(
+  t: Backend,
+  placeId: Id<"places">,
+  website: string,
+) {
+  const venue = await t.query(internal.placeEditor.venue, { placeId });
+  return await t.mutation(internal.placeEditor.saveFacts, {
+    placeId,
+    revision: venue!.revision,
+    sourceUrl: website,
+    facts: { website: { url: website, checkedOfficial: true } },
+  });
+}
+
+function serveLater() {
+  let arrived = () => {};
+  let release = () => {};
+  const arrival = new Promise<void>((resolve) => (arrived = resolve));
+  const body = new Promise<string>((resolve) => {
+    release = () => resolve(htmlOf(restaurant(DETAILS)));
+  });
+  agent
+    .get(new URL(SITE).origin)
+    .intercept({ method: "GET", path: "/" })
+    .reply(
+      200,
+      () => {
+        arrived();
+        return body as unknown as string;
+      },
+      { headers: { "content-type": "text/html; charset=utf-8" } },
+    );
+  return { arrival, release };
+}
+
 const preview = async (t: Backend, placeId: Id<"places">) =>
   await t.action(internal.placeEnrichmentPage.preview, { placeId });
 
@@ -236,15 +271,9 @@ describe("the approved website", () => {
     const other = "https://old.example/";
     const placeId = await addVenue(t, {}, { website: other, approve: "" });
     expect(await refused(t, placeId)).toBe("website_not_approved");
-    const venue = await t.query(internal.placeEditor.venue, { placeId });
-    expect(
-      await t.mutation(internal.placeEditor.saveFacts, {
-        placeId,
-        revision: venue!.revision,
-        sourceUrl: SITE,
-        facts: { website: { url: SITE, checkedOfficial: true } },
-      }),
-    ).toMatchObject({ kind: "saved" });
+    expect(await confirmWebsite(t, placeId, SITE)).toMatchObject({
+      kind: "saved",
+    });
     servePage();
     expect(await planned(t, placeId)).toHaveProperty("confirmation");
   });
@@ -509,6 +538,56 @@ describe("a write", () => {
         started,
       );
     }
+  });
+
+  it.each(["preview", "apply"])(
+    "stops when the approved website changes while a %s reads the old one",
+    async (step) => {
+      const t = newConvexTest();
+      const placeId = await addVenue(t);
+      servePage();
+      const confirmation = await confirmed(t, placeId);
+      const { arrival, release } = serveLater();
+      const reading =
+        step === "preview"
+          ? preview(t, placeId)
+          : apply(t, placeId, confirmation);
+      await arrival;
+      expect(
+        await confirmWebsite(t, placeId, "https://new.example/"),
+      ).toMatchObject({ kind: "saved" });
+      const before = await everything(t);
+      release();
+      expect(await reading).toEqual({ problem: "changed_during_read" });
+      expect(await everything(t)).toEqual(before);
+    },
+  );
+
+  it.each([
+    { acceptsReservations: [false, "https://book.example/casa"] },
+    {
+      acceptsReservations: [true, false],
+      potentialAction: {
+        "@type": "ReserveAction",
+        target: "https://book.example/casa",
+      },
+    },
+  ])("never stores a link the page contradicts: %o", async (fields) => {
+    const t = newConvexTest();
+    const placeId = await addVenue(t);
+    const before = await everything(t);
+    servePage(fields);
+    const shown = await planned(t, placeId);
+    expect(shown).toMatchObject({
+      groups: [],
+      unreadable: ["booking", "reservations"],
+    });
+    expect(shown).not.toHaveProperty("confirmation");
+    servePage(fields);
+    expect(await apply(t, placeId, `${NOW}-${"0".repeat(64)}`)).toEqual({
+      problem: "changed_since_preview",
+    });
+    expect(await everything(t)).toEqual(before);
   });
 
   it("waits for an open merge", async () => {

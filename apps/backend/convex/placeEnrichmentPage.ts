@@ -38,7 +38,7 @@ async function readVenue(ctx: ActionCtx, placeId: Id<"places">) {
     pageUrl: target.url,
     today: localDate(observedAt, target.timezone),
   });
-  return "problem" in read ? read : { url: target.url, observedAt, ...read };
+  return "problem" in read ? read : { fetched: target, observedAt, ...read };
 }
 
 function report<T extends object>(event: string, result: T): T {
@@ -58,17 +58,18 @@ export const preview = internalAction({
     const event = "place_enrichment_previewed";
     const read = await readVenue(ctx, placeId);
     if ("problem" in read) return report(event, { problem: read.problem });
-    const { url, observedAt, facts, unreadable } = read;
+    const { fetched, observedAt, facts, unreadable } = read;
     const plan: Infer<typeof planValidator> | { problem: string } =
       await ctx.runQuery(internal.placeEnrichment.plan, {
         placeId,
         previewedAt: observedAt,
         observedAt,
         facts,
+        fetched,
       });
     return report(
       event,
-      "problem" in plan ? plan : { ...plan, url, unreadable },
+      "problem" in plan ? plan : { ...plan, url: fetched.url, unreadable },
     );
   },
 });
@@ -85,7 +86,7 @@ export const apply = internalAction({
     if ("problem" in opened) return report(event, opened);
     const read = await readVenue(ctx, placeId);
     if ("problem" in read) return report(event, { problem: read.problem });
-    const { observedAt, facts } = read;
+    const { fetched, observedAt, facts } = read;
     return report(
       event,
       await ctx.runMutation(internal.placeEnrichment.write, {
@@ -93,6 +94,7 @@ export const apply = internalAction({
         confirmation,
         observedAt,
         facts,
+        fetched,
       }),
     );
   },

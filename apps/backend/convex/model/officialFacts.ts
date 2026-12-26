@@ -149,7 +149,8 @@ function readBooking(node: SchemaNode, pageUrl: string) {
     ),
   ]);
   const accepts = agreed(answers.map((answer) => answer.accepts));
-  const contradicts = accepts === false && link !== undefined;
+  const contradicts =
+    link !== undefined && answers.some((answer) => !answer.accepts);
   const unread = answers.some((answer) => answer.link === UNREADABLE);
   return {
     booking:

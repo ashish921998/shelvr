@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 
 import { internalMutation, internalQuery } from "./_generated/server";
 import { proposeGroups } from "./model/fieldProvenanceWrite";
@@ -11,13 +11,24 @@ import {
   planWrite,
   problemValidator,
   readTarget,
+  targetOf,
   targetValidator,
 } from "./model/officialEnrichment";
 import { requireNoMerge } from "./model/openMerge";
+import { stableJson } from "./model/stableJson";
 
 const MAX_READING_AGE_MS = 5 * 60 * 1000;
 
-const observed = { observedAt: v.number(), facts: v.any() };
+const observed = {
+  observedAt: v.number(),
+  facts: v.any(),
+  fetched: v.optional(targetValidator),
+};
+
+const isSameTarget = (
+  fetched: Infer<typeof targetValidator> | undefined,
+  current: Infer<typeof targetValidator>,
+) => fetched === undefined || stableJson(fetched) === stableJson(current);
 
 export const target = internalQuery({
   args: { placeId: v.id("places") },
@@ -25,19 +36,20 @@ export const target = internalQuery({
   handler: async (ctx, { placeId }) => {
     if (!canRead()) return { problem: "disabled" };
     const found = await readTarget(ctx, placeId);
-    if ("problem" in found) return found;
-    const { url, timezone, venue } = found;
-    return { url, venue, ...(timezone === undefined ? {} : { timezone }) };
+    return "problem" in found ? found : targetOf(found);
   },
 });
 
 export const plan = internalQuery({
   args: { placeId: v.id("places"), previewedAt: v.number(), ...observed },
   returns: v.union(planValidator, problemValidator),
-  handler: async (ctx, { placeId, ...request }) => {
+  handler: async (ctx, { placeId, fetched, ...request }) => {
     if (!canRead()) return { problem: "disabled" };
     const found = await readTarget(ctx, placeId);
-    return "problem" in found ? found : await planWrite(ctx, found, request);
+    if ("problem" in found) return found;
+    if (!isSameTarget(fetched, targetOf(found)))
+      return { problem: "changed_during_read" };
+    return await planWrite(ctx, found, request);
   },
 });
 
@@ -47,7 +59,10 @@ export const write = internalMutation({
     v.object({ written: v.array(v.string()) }),
     problemValidator,
   ),
-  handler: async (ctx, { placeId, confirmation, observedAt, facts }) => {
+  handler: async (
+    ctx,
+    { placeId, confirmation, observedAt, facts, fetched },
+  ) => {
     const now = Date.now();
     const preview = openPreview(confirmation, now);
     if ("problem" in preview) return preview;
@@ -60,6 +75,8 @@ export const write = internalMutation({
     await requireNoMerge(ctx);
     const found = await readTarget(ctx, placeId);
     if ("problem" in found) return found;
+    if (!isSameTarget(fetched, targetOf(found)))
+      return { problem: "changed_during_read" };
     const planned = await planWrite(ctx, found, {
       observedAt,
       facts,

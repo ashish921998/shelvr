@@ -50,7 +50,7 @@ const SHARED_HOSTS = [
   "youtu.be",
 ];
 
-export const targetValidator = v.object({
+const venueTarget = v.object({
   url: v.string(),
   timezone: v.optional(v.string()),
   venue: v.object({
@@ -63,6 +63,11 @@ export const targetValidator = v.object({
     postalCode: v.optional(v.string()),
     countryCode: v.optional(v.string()),
   }),
+});
+
+export const targetValidator = venueTarget.extend({
+  approvalId: v.id("placeFieldSources"),
+  approvedAt: v.number(),
 });
 
 export const problemValidator = v.object({ problem: v.string() });
@@ -90,7 +95,7 @@ export type Plan = Omit<Infer<typeof planValidator>, "groups"> & {
   groups: PlannedGroup[];
 };
 
-type Target = Infer<typeof targetValidator> & {
+type Target = Infer<typeof venueTarget> & {
   place: Doc<"places">;
   details: Doc<"placeDetails">;
   approval: Doc<"placeFieldSources">;
@@ -160,6 +165,21 @@ export async function readTarget(
     url: details.website,
     ...(timezone === undefined ? {} : { timezone }),
     venue: venueOf(place),
+  };
+}
+
+export function targetOf({
+  url,
+  venue,
+  timezone,
+  approval,
+}: Target): Infer<typeof targetValidator> {
+  return {
+    url,
+    venue,
+    ...(timezone === undefined ? {} : { timezone }),
+    approvalId: approval._id,
+    approvedAt: approval.observedAt,
   };
 }
 
