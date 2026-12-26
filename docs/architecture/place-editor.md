@@ -124,5 +124,5 @@ cd ../../../shelvr && git worktree remove --force ../shelvr-editor-check
 ## Roll back
 
 Stop opening the tool. Nothing else calls it, so nothing changes by itself. To take a venue out of plans, remove its approval. After a revert, keep `placeSelections`
-and its indexes declared while it has rows. Venues added by hand stay in search: take down unwanted ones before the revert. Older code does not count an approval when it
+and its indexes declared while it has rows. Keep `placeVisibilityChecks.updatedAt` optional too, because rows can now lack it. Venues added by hand stay in search: take down unwanted ones before the revert. Older code does not count an approval when it
 rolls back an import.
