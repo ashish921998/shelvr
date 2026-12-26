@@ -38,6 +38,7 @@ const app = defineApp({
     RESEND_FEEDBACK_INBOX_EMAIL: v.optional(v.string()),
     RESEND_FEEDBACK_FROM_EMAIL: v.optional(v.string()),
     SAVE_REMINDERS_ENABLED: v.optional(v.string()),
+    PLACE_ENRICHMENT_MODE: v.optional(v.string()),
     PLAN_VOTE_PUSH_ENABLED: v.optional(v.string()),
     FCM_SERVICE_ACCOUNT: v.optional(v.string()),
     FREE_SAVES_ENABLED: v.optional(v.string()),

@@ -1337,3 +1337,48 @@ describe("the audits", () => {
     ]);
   });
 });
+
+it.each(["approved", "pick"] as const)(
+  "does not hide an extra venue when an editor removes %s after confirmation",
+  async (key) => {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    const { runId } = await importAll(t, [
+      named("one", "Selected"),
+      named("two", "Plain", { lat: 38.73 }),
+    ]);
+    const { _id: placeId } = await venueNamed(t, "Selected");
+    const change = async (on: boolean) => {
+      const venue = await t.query(internal.placeEditor.venue, { placeId });
+      if (venue === null) throw new Error("Missing venue");
+      const result = await t.mutation(internal.placeEditor.savePlanning, {
+        placeId,
+        revision: venue.revision,
+        [key]: on,
+        words: on
+          ? {
+              vibes: ["cozy"],
+              occasions: [],
+              groups: ["couple"],
+              dayparts: ["evening"],
+            }
+          : undefined,
+      });
+      expect(result.kind).toBe("saved");
+    };
+    await change(true);
+    const target = hideRun(runId);
+    const preview = await previewOf(t, target);
+    expect(preview.eligible).toBe(1);
+    if (preview.confirmation === undefined)
+      throw new Error("Missing confirmation");
+    const { operationId } = await startOf(t, target, preview.confirmation);
+    expect((await advance(t, operationId)).state).toBe("running");
+    await change(false);
+    const result = await finishOperation(t, operationId);
+    expect(result.changed).toBe(1);
+    expect(result.results).toEqual({ hidden: 1, changed_since_preview: 1 });
+    expect((await venueNamed(t, "Selected")).status).toBe("catalog");
+    expect((await venueNamed(t, "Plain")).status).toBe("hidden");
+  },
+);

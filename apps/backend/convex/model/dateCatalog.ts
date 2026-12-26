@@ -3,7 +3,6 @@ import {
   catalogPlace,
   type CatalogCity,
   type CatalogPlace,
-  type EditorialCandidate,
 } from "./plannerCatalog";
 import {
   type DateKind,
@@ -14,12 +13,15 @@ import {
   pairs,
   sameVenue,
 } from "./datePlan";
-import { dateSlotOf, rankEvenings, type ScoredStop } from "./dateRank";
+import { rankEvenings, type ScoredStop } from "./dateRank";
 import { localHourOnDayAt } from "./notificationSchedule";
-import { openDuring } from "./openHours";
 import { calendarDay } from "./trip";
+import type { EditorialCandidate } from "./editorialCandidates";
+import { catalogDateSlot } from "./venueRoles";
+import { visitWindow } from "./venueTiming";
 
 const DAY_MINUTES = 24 * 60;
+const MINUTE_MS = 60_000;
 const WALK_MINUTES = 20;
 const MAX_STOPS_PER_SLOT = 30;
 const UNKNOWN_HOURS_PENALTY = 3;
@@ -53,36 +55,19 @@ function startOf(kind: DateKind, when: DateWhen | undefined) {
 
 type Start = NonNullable<ReturnType<typeof startOf>>;
 
-function instantOf({ date, minute }: Start, timezone: string): number {
-  const hour = Math.floor(minute / 60);
-  return (
-    localHourOnDayAt(date, Math.floor(hour / 24), hour % 24, timezone) +
-    (minute % 60) * 60_000
-  );
-}
+const instantOf = ({ date, minute }: Start, timezone: string): number =>
+  localHourOnDayAt(date, 0, Math.floor(minute / 60), timezone) +
+  (minute % 60) * MINUTE_MS;
 
-function after(start: Start, kind: DateKind, slot: DateSlot): Start {
-  return {
-    ...start,
-    minute: start.minute + STAY_MINUTES[kind][slot] + WALK_MINUTES,
-  };
-}
-
-function openAt(place: CatalogPlace, at: Start, usual: number): boolean | null {
-  return openDuring(
-    place.hours,
-    at.date,
-    at.minute,
-    place.visitMinutes?.min ?? usual,
-  );
-}
+const after = (startMs: number, kind: DateKind, slot: DateSlot): number =>
+  startMs + (STAY_MINUTES[kind][slot] + WALK_MINUTES) * MINUTE_MS;
 
 function catalogStop(
   place: CatalogPlace,
   slot: DateSlot,
   keepsOrder: boolean,
 ): DateStop {
-  const { tags: _tags, hours: _hours, visitMinutes: _visit, ...fields } = place;
+  const { hours: _hours, visitMinutes: _visit, ...fields } = place;
   return {
     ...fields,
     slot,
@@ -92,39 +77,47 @@ function catalogStop(
 }
 
 function slotStops(
-  { city, rank }: CatalogCity,
-  candidates: readonly EditorialCandidate[],
+  { city, candidates, rank }: CatalogCity,
   kind: DateKind,
   slot: DateSlot,
-  start: Start | undefined,
+  startMs: number | undefined,
 ): ScoredStop[] {
-  const at = start && (slot === "first" ? start : after(start, kind, "first"));
-  const swapped =
-    start && (slot === "second" ? start : after(start, kind, "second"));
+  const { timezone } = city;
   const usual = STAY_MINUTES[kind][slot];
-  const fitting = candidates.filter((candidate) => {
-    const place = catalogPlace(candidate);
-    return (
-      place !== null &&
-      dateSlotOf(kind, place.category, place.tags, true) === slot &&
-      (place.visitMinutes?.min ?? 0) <= usual &&
-      !(at && openAt(place, at, usual) === false)
-    );
-  });
+  const at =
+    startMs === undefined || slot === "first"
+      ? startMs
+      : after(startMs, kind, "first");
+  const swapped =
+    startMs === undefined || slot === "second"
+      ? startMs
+      : after(startMs, kind, "second");
+  const hoursAt = (candidate: EditorialCandidate, fromMs: number) =>
+    visitWindow(candidate, {
+      fromMs,
+      timezone,
+      minutes: candidate.details?.visitMinutes?.min ?? usual,
+    }).hours;
+  const fitting = candidates.filter(
+    (candidate) =>
+      catalogDateSlot(kind, candidate.place) === slot &&
+      (candidate.details?.visitMinutes?.min ?? 0) <= usual &&
+      !(at !== undefined && hoursAt(candidate, at) === "closed"),
+  );
   const ranked = rank(fitting, {
     mode: "date",
     cityId: city._id,
     dateKind: kind,
-    timezone: city.timezone,
-    ...(at ? { startAtMs: instantOf(at, city.timezone) } : {}),
+    timezone,
+    ...(startMs !== undefined ? { startAtMs: startMs } : {}),
     limit: MAX_STOPS_PER_SLOT,
-  }).slice(0, MAX_STOPS_PER_SLOT);
+  });
   return ranked.flatMap((candidate, i) => {
     const place = catalogPlace(candidate);
     if (place === null) return [];
-    const known = !at || openAt(place, at, usual) === true;
+    const known = at === undefined || hoursAt(candidate, at) === "open";
     const keepsOrder =
-      swapped !== undefined && openAt(place, swapped, usual) === false;
+      swapped !== undefined && hoursAt(candidate, swapped) === "closed";
     return [
       {
         stop: catalogStop(place, slot, keepsOrder),
@@ -140,15 +133,10 @@ export function catalogDateStops(
   when: DateWhen | undefined,
 ): ScoredStop[] {
   const start = startOf(kind, when);
+  const startMs = start && instantOf(start, catalog.city.timezone);
   const stops: ScoredStop[] = [];
   for (const slot of ["first", "second"] as const)
-    for (const entry of slotStops(
-      catalog,
-      catalog.candidates,
-      kind,
-      slot,
-      start,
-    ))
+    for (const entry of slotStops(catalog, kind, slot, startMs))
       if (!stops.some(({ stop }) => sameVenue(stop, entry.stop)))
         stops.push(entry);
   return stops;

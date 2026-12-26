@@ -1,8 +1,14 @@
 import { type Infer, v } from "convex/values";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import { env, type QueryCtx } from "../_generated/server";
 import { CITY_CONFIRM_KM } from "./cityResolution";
-import type { DateAsk } from "./datePlan";
+import type { rankCatalogCandidates } from "./catalogRanking";
+import {
+  type EditorialCandidate,
+  MAX_EDITORIAL_CANDIDATES,
+  placeProblems,
+  type readEditorialCandidates,
+} from "./editorialCandidates";
 import { errorName, logEvent } from "./log";
 import { placeDetailValidators } from "./placeDetailsFields";
 import { type Removal, isRemovedSuggestion } from "./placeRemovals";
@@ -11,50 +17,19 @@ import type { Placed } from "./placeIdentity";
 import { classify, type PlaceCategory } from "./placeVocab";
 import { placeKey, splitSavedPlace } from "./plan";
 import { distanceKm, type LatLng, middleOf } from "./trip";
-import { tidyPlace, validPoint } from "./tripPlace";
+import { tidyPlace } from "./tripPlace";
 import { plannerCatalogSource } from "./plannerCatalogSource";
-
-export type EditorialCandidate = {
-  place: Doc<"places">;
-  details: Doc<"placeDetails"> | null;
-  vibes: string[];
-  occasions: string[];
-  groups: string[];
-  dayparts: string[];
-  isPick: boolean;
-};
-
-export type CatalogRankRequest = {
-  mode: "date" | "trip";
-  cityId: Id<"cities">;
-  dateKind?: DateAsk;
-  interests?: readonly string[];
-  startAtMs?: number;
-  timezone?: string;
-  maxPriceLevel?: number;
-  excludedPlaceIds?: readonly Id<"places">[];
-  limit: number;
-};
-
-export type RankedCatalogCandidate = EditorialCandidate & { score: number };
+import type { resolvePlannerCity } from "./plannerCity";
+import type { TripInterest } from "./tripPlan";
+import { interestOfCategory } from "./tripSuggest";
+import { venueInterest, venueKind } from "./venueRoles";
+import { usableHours } from "./venueTiming";
 
 export type PlannerCatalogSource = {
-  resolvePlannerCity: (
-    ctx: QueryCtx,
-    city: string,
-  ) => Promise<Id<"cities"> | null>;
-  readEditorialCandidates: (
-    ctx: QueryCtx,
-    cityId: Id<"cities">,
-    limit: number,
-  ) => Promise<EditorialCandidate[]>;
-  rankCatalogCandidates: (
-    candidates: readonly EditorialCandidate[],
-    request: CatalogRankRequest,
-  ) => RankedCatalogCandidate[];
+  resolvePlannerCity: typeof resolvePlannerCity;
+  readEditorialCandidates: typeof readEditorialCandidates;
+  rankCatalogCandidates: typeof rankCatalogCandidates;
 };
-
-export const MAX_CATALOG_CANDIDATES = 300;
 
 export function dateCatalogOpen(): boolean {
   return env.DATE_CATALOG_ENABLED === "true" && plannerCatalogSource !== null;
@@ -71,7 +46,6 @@ export const catalogPlaceValidator = v.object({
   lng: v.number(),
   appleId: v.optional(v.string()),
   category: v.string(),
-  tags: v.array(v.string()),
   hours: v.optional(placeDetailValidators.hours),
   visitMinutes: v.optional(placeDetailValidators.visitMinutes),
 });
@@ -128,46 +102,38 @@ const KIND_CATEGORY: Partial<
   shopping: "Store",
 };
 
-const KIND_TAG: Partial<Record<NonNullable<Doc<"places">["kind"]>, string>> = {
-  food: "food",
-  coffee: "coffee",
-  dessert: "dessert",
-  drinks: "bar",
+const INTEREST_CATEGORY: Partial<Record<TripInterest, string>> = {
+  culture: "Museum",
+  sights: "Landmark",
+  outdoors: "Park",
 };
 
 function categoryOf(place: Doc<"places">): string | null {
-  if (place.category !== undefined) return place.category;
-  const type = place.type ?? place.sourceType;
-  if (type !== undefined) {
-    const known = classify([type]);
-    const named = TYPE_CATEGORY[type] ?? (known && CATEGORY[known.category]);
-    if (named) return named;
-  }
-  return place.kind === undefined ? null : (KIND_CATEGORY[place.kind] ?? null);
-}
-
-export function usablePlace(
-  place: Doc<"places">,
-  cityId: Id<"cities">,
-): boolean {
+  const kind = venueKind(place);
+  const interest = venueInterest(place);
+  const known = place.type === undefined ? null : classify([place.type]);
+  const named = [
+    place.category,
+    place.type && TYPE_CATEGORY[place.type],
+    known && CATEGORY[known.category],
+    kind && KIND_CATEGORY[kind],
+    interest && INTEREST_CATEGORY[interest],
+  ].flatMap((category) => category || []);
   return (
-    place.cityId === cityId &&
-    place.status !== "hidden" &&
-    place.mergedInto === undefined &&
-    place.kind !== "stay" &&
-    (place.operatingStatus ?? "open") === "open" &&
-    validPoint(place.lat, place.lng) &&
-    placeKey(place.name) !== ""
+    named.find((category) => interestOfCategory(category) === interest) ??
+    named.at(0) ??
+    null
   );
 }
 
-export function catalogPlace({
-  place,
-  details,
-}: EditorialCandidate): CatalogPlace | null {
+export function catalogPlace(
+  candidate: EditorialCandidate,
+  atMs?: number,
+): CatalogPlace | null {
+  const { place, details } = candidate;
   const category = categoryOf(place);
   if (category === null) return null;
-  const tag = place.kind === undefined ? undefined : KIND_TAG[place.kind];
+  const hours = usableHours(candidate, atMs);
   return {
     ...tidyPlace({
       name: place.name,
@@ -178,8 +144,7 @@ export function catalogPlace({
       area: place.neighborhood,
     }),
     category,
-    tags: tag === undefined ? [] : [tag],
-    ...(details?.hours !== undefined ? { hours: details.hours } : {}),
+    ...(hours !== null ? { hours } : {}),
     ...(details?.visitMinutes !== undefined
       ? { visitMinutes: details.visitMinutes }
       : {}),
@@ -212,13 +177,13 @@ export async function readCatalogCity(
   const candidates = await source.readEditorialCandidates(
     ctx,
     city._id,
-    MAX_CATALOG_CANDIDATES,
+    MAX_EDITORIAL_CANDIDATES,
   );
   return {
     city,
     candidates: candidates
-      .slice(0, MAX_CATALOG_CANDIDATES)
-      .filter(({ place }) => usablePlace(place, city._id)),
+      .slice(0, MAX_EDITORIAL_CANDIDATES)
+      .filter(({ place }) => placeProblems(place, city).length === 0),
     rank: source.rankCatalogCandidates,
   };
 }

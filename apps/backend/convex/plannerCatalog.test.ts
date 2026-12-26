@@ -5,10 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatePlanResult } from "./model/datePlan";
-import type {
-  EditorialCandidate,
-  PlannerCatalogSource,
-} from "./model/plannerCatalog";
+import type { EditorialCandidate } from "./model/editorialCandidates";
+import type { PlannerCatalogSource } from "./model/plannerCatalog";
 import { distanceKm } from "./model/trip";
 import {
   insertSave,
@@ -57,7 +55,7 @@ function testSource(): PlannerCatalogSource {
       async (ctx, name) => {
         const rows = await ctx.db.query("cities").take(10);
         const city = rows.find(
-          (row) => row.name.toLowerCase() === name.toLowerCase(),
+          (row) => row.name.toLowerCase() === name.trim().toLowerCase(),
         );
         return city?._id ?? null;
       },
@@ -126,7 +124,11 @@ async function setup(
         ...venue,
       });
       if (hours)
-        await ctx.db.insert("placeDetails", { placeId, hours, updatedAt: 1 });
+        await ctx.db.insert("placeDetails", {
+          placeId,
+          hours,
+          updatedAt: Date.UTC(2026, 11, 1),
+        });
     }
     for (const pin of options.saves ?? [])
       await insertSave(ctx, {

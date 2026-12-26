@@ -22,7 +22,6 @@ const museum = (
   name,
   ...spot(steps),
   category: "Museum",
-  tags: [],
   interest: "culture",
   ...(open ? { hours: open } : {}),
 });

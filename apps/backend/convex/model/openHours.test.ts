@@ -32,6 +32,13 @@ describe("openDuring", () => {
     expect(openDuring(bar, "2027-01-25", at(19), 60)).toBe(true);
   });
 
+  it("knows nothing about a usual week it was not given", () => {
+    const only: OpenHours = { weekly: [], exceptions: bar.exceptions };
+    expect(openDuring(only, MONDAY, at(19), 60)).toBeNull();
+    expect(openDuring(only, undefined, at(19), 60)).toBeNull();
+    expect(openDuring(only, "2027-01-18", at(19), 60)).toBe(false);
+  });
+
   it("joins ranges that touch and not ones with a gap", () => {
     const split = (gap: number): OpenHours => ({
       weekly: [

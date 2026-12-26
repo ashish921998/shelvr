@@ -47,19 +47,23 @@ export const dateStops = internalQuery({
 });
 
 export const tripPlaces = internalQuery({
-  args: { city: v.string(), interests: v.array(tripInterestValidator) },
+  args: {
+    city: v.string(),
+    interests: v.array(tripInterestValidator),
+    startDate: v.optional(v.string()),
+  },
   returns: v.union(
     v.null(),
     v.object({ centre: centreValidator, places: catalogTripValidator }),
   ),
-  handler: async (ctx, { city, interests }) => {
+  handler: async (ctx, { city, interests, startDate }) => {
     if (!tripCatalogOpen() || interests.length === 0) return null;
     return await orNoCatalog(async () => {
       const catalog = await readCatalogCity(ctx, city);
       if (catalog === null) return null;
       return {
         centre: { lat: catalog.city.lat, lng: catalog.city.lng },
-        places: catalogTripPlaces(catalog, interests),
+        places: catalogTripPlaces(catalog, interests, startDate),
       };
     });
   },

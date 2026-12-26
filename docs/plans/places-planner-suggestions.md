@@ -1,8 +1,8 @@
 # Catalog suggestions in the date and trip planners (Phase 9B)
 
 The existing planners can suggest reviewed places from our own catalog. Someone with no saves can plan a date in a covered
-city, and a trip prefers reviewed places before it asks Apple Maps. Everything is off by default, and nothing real is
-connected yet: see [Finish the connection](#finish-the-connection).
+city, and a trip prefers reviewed places before it asks Apple Maps. The planners read the venues an editor approved,
+and everything is off by default: see [The connection](#the-connection).
 
 ## What a person gets
 
@@ -51,39 +51,29 @@ continues without the catalog.
 - Unknown hours rank lower for a date with a known time and are never described as open. A trip with no start date moves
   only a place that is closed at that hour every day of the week.
 
-## Finish the connection
+## The connection
 
-`apps/backend/convex/model/plannerCatalogSource.ts` is the only connection point. It is `null`, so both planners behave as
-today even with a control on. These modules belong to other phases and were not on `main` when this was written:
+`apps/backend/convex/model/plannerCatalogSource.ts` is the only connection point. It holds three functions:
 
-- Phase 4A: `model/editorialCandidates.ts`, `readEditorialCandidates`
-- Phase 9A: `model/catalogRanking.ts`, `rankCatalogCandidates`
-- Phase 9A: `model/plannerCity.ts`, `resolvePlannerCity`
+| Function                                                    | Phase | What the planners rely on                                                                        |
+| ----------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------ |
+| `resolvePlannerCity` in `model/plannerCity.ts`              | 9A    | One city for a name, or `null`. On `null` the planner goes on without the catalog                |
+| `readEditorialCandidates` in `model/editorialCandidates.ts` | 4A    | Only venues approved in the [venue editor](../architecture/place-editor.md) and fit to plan with |
+| `rankCatalogCandidates` in `model/catalogRanking.ts`        | 9A    | The order, and what is too old. A Pick made in the editor counts from when it was made           |
 
-Once all three are on `main`, the whole file becomes:
+The planners also use 9A's own answers for which stop of a date a venue can be, which trip interest it serves, and
+whether it is open for a visit. Hours over a year older than the visit count as unknown.
 
-```ts
-import { rankCatalogCandidates } from "./catalogRanking";
-import { readEditorialCandidates } from "./editorialCandidates";
-import type { PlannerCatalogSource } from "./plannerCatalog";
-import { resolvePlannerCity } from "./plannerCity";
+- Taking back approval, hiding a venue or closing it removes it from the next plan. Saved dates and trips keep it.
+- For a date, the ranker gets the time the date starts for both stops. It works out the later second stop itself.
+- Two years without a check makes a venue too old. That is judged at the planned time, so a trip with no start date and
+  a date from an app that sends no time leave nothing out for age.
+- Turning a control on shows nothing until a city has approved venues. A date needs a restaurant and a bar or dessert
+  place, or a cafe and a park, beach or viewpoint, within 1.5 km of each other.
 
-export const plannerCatalogSource: PlannerCatalogSource | null = {
-  rankCatalogCandidates,
-  readEditorialCandidates,
-  resolvePlannerCity,
-};
-```
-
-Then:
-
-1. Run typecheck. It fails if either phase changed the agreed shape. If 9A exports `CatalogRankRequest` or 4A exports
-   `EditorialCandidate`, import those types in `model/plannerCatalog.ts` instead of the copies there.
-2. Run `pnpm run verify:codegen`. This file is already listed there, so connecting it generates nothing new.
-3. Run `convex/plannerCatalog.test.ts`. Its test double replaces only this file.
-4. Check that `readEditorialCandidates` returns approved places only. The planner removes hidden, merged and closed places,
-   but approval belongs to 4A.
-5. Check a covered city with at least two reviewed restaurants and two bars within 1.5 km of each other.
+`convex/plannerCatalog.integration.test.ts` runs all of this with nothing replaced: it adds and approves invented Lisbon
+venues with the editor's functions, then plans as a person with no saves who declined AI. `convex/plannerCatalog.test.ts` covers
+the planners' own rules with a stand-in for this one file.
 
 ## Check it on a computer
 
@@ -91,7 +81,7 @@ The logic, with no backend, account or network:
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter backend exec vitest run convex/plannerCatalog.test.ts convex/model/openHours.test.ts convex/model/tripCatalog.test.ts convex/datePlans.test.ts convex/tripPlanner.test.ts
+pnpm --filter backend exec vitest run convex/plannerCatalog.test.ts convex/plannerCatalog.integration.test.ts convex/model/openHours.test.ts convex/model/tripCatalog.test.ts convex/datePlans.test.ts convex/tripPlanner.test.ts
 (cd apps/android && ./gradlew :kit:test)
 ```
 
@@ -110,7 +100,8 @@ git diff --exit-code convex/_generated
 ```
 
 `.env.local` must name an `anonymous:` or `local:` deployment before you set anything. The last two commands must succeed:
-the functions deploy, and the committed generated files match. Suggestions stay empty there until the connection is made.
+the functions deploy, and the committed generated files match. Suggestions stay empty there until a venue is approved.
+To see some, add the city and approve invented venues on that same backend with the [venue editor](../architecture/place-editor.md#open-it). Never do this on a shared backend.
 
 The iOS code, on a Mac, without booting a simulator:
 
@@ -136,3 +127,5 @@ needs cleaning up.
 - iOS: someone with saves in exactly one city goes straight to that city from Go out, as today, so they do not see the search there.
 - Android has no start time for a date. It plans for the usual start of the chosen day, and with no day it does not check hours by date.
 - A date uses at most 30 reviewed places for each stop, from the first 300 that the reader returns.
+- The ranker returns at most 100 places for a trip, so a city with more approved venues never shows them all at once.
+- The planners cut a city name at 80 characters before looking it up. A longer name could in theory match a shorter one.

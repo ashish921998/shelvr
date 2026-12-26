@@ -6,18 +6,20 @@ import {
   type CatalogCity,
   type CatalogPlace,
 } from "./plannerCatalog";
+import { localHourOnDayAt } from "./notificationSchedule";
 import { openDuring } from "./openHours";
 import { samePlace, type Placed } from "./placeIdentity";
 import { calendarDay, distanceKm, type LatLng, type TripSlot } from "./trip";
 import { type TripInterest, tripInterestValidator } from "./tripPlan";
 import {
   alreadyTaken,
-  interestOfCategory,
   kindOf,
   type PlannedStop,
   type Suggestion,
 } from "./tripSuggest";
+import { venueInterest } from "./venueRoles";
 
+const DAY_START = 9 * 60;
 const MAX_PER_INTEREST = 60;
 const NEAR_SAVES_KM = 3;
 const REPLACE_WITHIN_KM = 3;
@@ -30,10 +32,15 @@ export type CatalogTripPlace = Infer<typeof catalogTripValidator>[number];
 export function catalogTripPlaces(
   { city, candidates, rank }: CatalogCity,
   interests: readonly TripInterest[],
+  startDate?: string,
 ): CatalogTripPlace[] {
+  const startAtMs =
+    startDate === undefined || calendarDay(startDate) === undefined
+      ? undefined
+      : localHourOnDayAt(startDate, 0, DAY_START / 60, city.timezone);
   const fitting = candidates.flatMap((candidate) => {
-    const place = catalogPlace(candidate);
-    const interest = interestOfCategory(place?.category);
+    const place = catalogPlace(candidate, startAtMs);
+    const interest = venueInterest(candidate.place);
     return place !== null && interest && interests.includes(interest)
       ? [{ candidate, interest, place }]
       : [];
@@ -52,6 +59,7 @@ export function catalogTripPlaces(
       cityId: city._id,
       interests,
       timezone: city.timezone,
+      ...(startAtMs !== undefined ? { startAtMs } : {}),
       limit: fitting.length,
     },
   );
@@ -68,7 +76,7 @@ export function catalogTripPlaces(
 }
 
 export function catalogSuggestion(place: CatalogTripPlace): Suggestion {
-  const { tags: _tags, hours: _hours, visitMinutes: _visit, ...poi } = place;
+  const { hours: _hours, visitMinutes: _visit, ...poi } = place;
   return poi;
 }
 
@@ -86,7 +94,6 @@ export function nearSaves(
     : [...close, ...places.filter((place) => !near(place))];
 }
 
-const DAY_START = 9 * 60;
 const SLOT_OPENS: Partial<Record<TripSlot, number>> = {
   lunch: 12 * 60,
   dinner: 19 * 60,

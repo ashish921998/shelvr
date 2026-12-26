@@ -55,6 +55,7 @@ type Env = {
   readonly MONID_API_KEY: string | undefined;
   readonly MONID_ENABLED: string | undefined;
   readonly OBSERVABILITY_ENV: string | undefined;
+  readonly PLACE_ENRICHMENT_MODE: string | undefined;
   readonly PLAN_VOTE_PUSH_ENABLED: string | undefined;
   readonly POSTHOG_HOST: string | undefined;
   readonly POSTHOG_PROJECT_TOKEN: string | undefined;

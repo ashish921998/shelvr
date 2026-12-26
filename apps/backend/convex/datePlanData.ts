@@ -166,9 +166,7 @@ export const curatedCity = authedQuery({
   }),
   handler: async (ctx, args) => {
     if (!dateCatalogOpen()) return { open: false, city: null };
-    const name = clipText(tidyCity(args.name), MAX_CITY_CHARS);
-    const city =
-      name === "" ? null : await orNoCatalog(() => catalogCityNamed(ctx, name));
+    const city = await orNoCatalog(() => catalogCityNamed(ctx, args.name));
     return { open: true, city: city?.name ?? null };
   },
 });

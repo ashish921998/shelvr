@@ -6,6 +6,7 @@ const DEFAULT_PAGE = 25;
 const MAX_PAGE = 100;
 const PAGE_BYTES = 4 * 1024 * 1024;
 const READ_BUDGET = 8 * 1024 * 1024;
+const QUERY_BUDGET = 3_000;
 
 export type Severity = "blocks" | "investigate" | "info";
 
@@ -139,8 +140,8 @@ export function pageResult<Fields extends PropertyValidators>(fields: Fields) {
 }
 
 export async function overBudget(ctx: QueryCtx): Promise<boolean> {
-  const { bytesRead } = await ctx.meta.getTransactionMetrics();
-  return bytesRead.used > READ_BUDGET;
+  const { bytesRead, databaseQueries } = await ctx.meta.getTransactionMetrics();
+  return bytesRead.used > READ_BUDGET || databaseQueries.used > QUERY_BUDGET;
 }
 
 export type CountPage<S extends Record<string, Severity>> =

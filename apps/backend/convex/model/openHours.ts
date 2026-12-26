@@ -47,12 +47,15 @@ export function openDuring(
   const day = date === undefined ? undefined : calendarDay(date);
   if (day !== undefined) {
     const start = day + Math.floor(from / DAY_MINUTES);
+    const dated = hours.exceptions?.some((row) => row.date === dateOf(start));
+    if (hours.weekly.length === 0 && !dated) return null;
     const minute = from % DAY_MINUTES;
     const rangesOn = (offset: number) =>
       hours.exceptions?.find((row) => row.date === dateOf(start + offset))
         ?.ranges ?? usual(start + offset);
     return covers(rangesOn, minute, minute + minutes);
   }
+  if (hours.weekly.length === 0) return null;
   const minute = from % DAY_MINUTES;
   const open = WEEK.filter((start) =>
     covers((offset) => usual(start + offset + 7), minute, minute + minutes),

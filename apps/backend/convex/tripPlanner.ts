@@ -460,7 +460,11 @@ async function readTripCatalog(
   if (claim.interests.length === 0) return null;
   const catalog: TripCatalog | null = await ctx.runQuery(
     internal.plannerCatalogData.tripPlaces,
-    { city: claim.city, interests: claim.interests },
+    {
+      city: claim.city,
+      interests: claim.interests,
+      ...(claim.startDate !== undefined ? { startDate: claim.startDate } : {}),
+    },
   );
   if (catalog === null) return null;
   const isNew = newToPerson(claim);
