@@ -60,7 +60,18 @@ async function change(
   if (outcome.kind !== "saved") throw new Error(JSON.stringify(outcome));
 }
 
-async function addVenue(t: TestBackend, draft: Draft, closes: number) {
+async function addVenue(
+  t: TestBackend,
+  draft: Draft,
+  closes: number,
+  {
+    opens = 12 * 60,
+    ...facts
+  }: {
+    opens?: number;
+    visitMinutes?: { min: number; max: number };
+  } = {},
+) {
   const { confirmation, problems } = await t.query(editor.previewVenue, {
     draft,
   });
@@ -77,9 +88,10 @@ async function addVenue(t: TestBackend, draft: Draft, closes: number) {
       hours: {
         weekly: [1, 2, 3, 4, 5, 6, 7].map((day) => ({
           day,
-          ranges: [{ opens: 12 * 60, closes }],
+          ranges: [{ opens, closes }],
         })),
       },
+      ...facts,
     },
   });
   if (saved.kind !== "saved") throw new Error(JSON.stringify(saved));
@@ -237,6 +249,57 @@ describe("venues approved in the editor, for someone with no saves who declined 
     expect(await kinds(t)).toEqual([]);
     expect((await date(t)).status).toBe("no_anchor");
   });
+
+  it.each([
+    { closes: "09:30", min: 15, max: 30, fits: false },
+    { closes: "10:59", min: 15, max: 30, fits: false },
+    { closes: "11:00", min: 15, max: 30, fits: true },
+    { closes: "11:29", min: 150, max: 180, fits: false },
+    { closes: "11:30", min: 150, max: 180, fits: true },
+  ])(
+    "plan a museum closing at $closes with a $min minute minimum: $fits",
+    async ({ closes, min, max, fits }) => {
+      vi.stubEnv("TRIP_CATALOG_ENABLED", "true");
+      const base = newConvexTest();
+      const name = "Museu Inventado";
+      const [hour, minute] = closes.split(":").map(Number);
+      const placeId = await addVenue(
+        base,
+        {
+          name,
+          kind: "activities",
+          type: "museum",
+          cityId: await seedLisbon(base),
+          lat: 38.711,
+          lng: -9.142,
+          address: "Rua Inventada 1",
+          neighborhood: null,
+          postalCode: null,
+          cuisine: null,
+          sourceUrl: SOURCE,
+        },
+        hour * 60 + minute,
+        { opens: 9 * 60, visitMinutes: { min, max } },
+      );
+      await change(base, placeId, { words: WORDS, approved: true });
+      const { t, userId } = await signedInUser(base, {
+        email: "person@example.com",
+        pro: true,
+      });
+      await base.run((ctx) => setTestConsent(ctx, userId, "declined"));
+      const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "easy",
+        interests: ["culture"],
+        startDate: "2027-01-11",
+      });
+      if (tripId === null) throw new Error("No trip");
+      const plan = await t.query(api.tripPlannerData.getTripPlan, { tripId });
+      expect(named(plan?.days.flat() ?? [])).toEqual(fits ? [name] : []);
+      expect(named(plan?.unplanned ?? [])).toEqual(fits ? [] : [name]);
+    },
+  );
 
   it("answer an installed app as before with dates on", async () => {
     vi.stubEnv("DATE_CATALOG_ENABLED", "true");

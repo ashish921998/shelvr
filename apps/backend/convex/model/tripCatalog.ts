@@ -189,7 +189,7 @@ export function keepOpenStops(
         facts.hours,
         dateOf(day),
         shownStarts(placed, options.stay)[at],
-        facts.visitMinutes?.min ?? usualMinutes(placed[at]),
+        Math.max(usualMinutes(placed[at]), facts.visitMinutes?.min ?? 0),
       ) === false
     );
   };
