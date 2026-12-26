@@ -463,6 +463,7 @@ private struct PlanCityView: View {
   @State private var query = ""
   @State private var curated: CuratedCity?
   @State private var answered = ""
+  @State private var left = false
 
   private var name: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -471,7 +472,7 @@ private struct PlanCityView: View {
       if failed {
         Button(copy("common.retry")) { attempt += 1 }
       } else if let cities {
-        if curated?.open == true {
+        if (curated ?? search)?.open == true {
           VStack(spacing: 0) {
             TripSearchField(prompt: copy("tripSetup.searchCity"), text: $query, palette: palette)
               .padding(.horizontal, ShelvrStyle.Space.screen).padding(.vertical, ShelvrStyle.Space.related)
@@ -496,8 +497,9 @@ private struct PlanCityView: View {
         }
       } catch { if !Task.isCancelled { failed = true } }
     }
+    .onDisappear { left = true }
     .task(id: onlyTarget) {
-      if let onlyTarget { singleCity?(onlyTarget) }
+      if let onlyTarget, !left { singleCity?(onlyTarget) }
     }
     .task(id: name) {
       do {
