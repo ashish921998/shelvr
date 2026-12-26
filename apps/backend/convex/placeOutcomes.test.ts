@@ -292,7 +292,7 @@ describe("not on the map, by save and place state", () => {
       itemId: saved.itemId,
       version: todo!.version,
       found: [],
-      lookup: { searched: todo!.names, farAway: [], unanswered: [] },
+      lookup: { searched: todo!.names, unanswered: [], willRetry: false },
     });
     expect((await outcome(saved)).reasons).toEqual({
       "Marandina da Arco Benderra": "notFound",
@@ -319,7 +319,7 @@ describe("not on the map, by save and place state", () => {
     expect((await outcome(saved)).unplaced).toEqual([]);
   });
 
-  it("says whether Apple found nothing or found the place too far from the save's city", async () => {
+  it("says it could not match a place Apple cannot find or finds too far from the save's city", async () => {
     await withMaps("Paris");
     const saved = await save("Paris", [
       "PNY",
@@ -332,7 +332,7 @@ describe("not on the map, by save and place state", () => {
       itemId: saved.itemId,
     });
     expect((await outcome(saved)).reasons).toEqual({
-      Micho: "farAway",
+      Micho: "notFound",
       "Marandina da Arco Benderra": "notFound",
     });
     await saved.t.action(internal.placePins.locateItem, {
@@ -340,7 +340,7 @@ describe("not on the map, by save and place state", () => {
       keepPins: true,
     });
     expect((await outcome(saved)).reasons).toEqual({
-      Micho: "farAway",
+      Micho: "notFound",
       "Marandina da Arco Benderra": "notFound",
     });
     await saved.t.run((ctx) =>
@@ -351,7 +351,7 @@ describe("not on the map, by save and place state", () => {
       refresh: true,
     });
     expect((await outcome(saved)).reasons).toEqual({
-      Micho: "farAway",
+      Micho: "notFound",
       "Marandina da Arco Benderra": "notFound",
     });
   });
@@ -385,12 +385,12 @@ describe("not on the map, by save and place state", () => {
       itemId: saved.itemId,
       version: old!.version,
       found: [],
-      lookup: { searched: old!.names, farAway: [], unanswered: [] },
+      lookup: { searched: old!.names, unanswered: [], willRetry: false },
     });
     expect((await outcome(saved)).unplaced).toEqual([]);
   });
 
-  it("says a distant match is too far when the save already has nearby pins", async () => {
+  it("leaves a distant match off the map when the save already has nearby pins", async () => {
     await withMaps("Paris");
     const saved = await save("Paris", ["PNY", "Blend", "Bomaye"]);
     await saved.t.action(internal.placePins.locateItem, {
@@ -406,18 +406,20 @@ describe("not on the map, by save and place state", () => {
       places: [...current!.places, { name: "Micho", city: "Paris" }],
     });
     await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect((await outcome(saved)).reasons).toEqual({ Micho: "farAway" });
+    const result = await outcome(saved);
+    expect(result.onMap).not.toContain("micho");
+    expect(result.reasons).toEqual({ Micho: "notFound" });
   });
 
   it.each([
     [
-      "too far when the branch is distant",
+      "left off the map when the branch is distant",
       [43.7858, -85.5028],
-      { Micho: "farAway" },
+      { Micho: "notFound" },
     ],
-    ["nothing when the branch is nearby", [48.86, 2.35], {}],
+    ["pinned when the branch is nearby", [48.86, 2.35], {}],
   ])(
-    "says a longer branch name beside nearby pins is %s",
+    "a longer branch name beside nearby pins is %s",
     async (_case, [latitude, longitude], reasons) => {
       await withMaps("Paris");
       const saved = await save("Paris", ["PNY", "Blend", "Micho"]);
@@ -462,7 +464,7 @@ describe("not on the map, by save and place state", () => {
     await saved.t.action(internal.placePins.locateItem, {
       itemId: saved.itemId,
     });
-    expect((await outcome(saved)).reasons).toEqual({ Micho: "farAway" });
+    expect((await outcome(saved)).reasons).toEqual({ Micho: "notFound" });
     vi.useFakeTimers();
     const edit = async (places: { name: string; city?: string }[]) => {
       const current = await saved.owner.query(api.placeCorrections.getPlaces, {
@@ -479,31 +481,29 @@ describe("not on the map, by save and place state", () => {
     await edit([{ name: "Micho", city: "Paris" }]);
     expect((await outcome(saved)).reasons).toEqual({});
     await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect((await outcome(saved)).reasons).toEqual({ Micho: "farAway" });
+    expect((await outcome(saved)).reasons).toEqual({ Micho: "notFound" });
   });
 
-  it("says too far when only the first, wider search finds the place", async () => {
-    await withMaps("Paris");
-    const nearby = apple("Paris");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string) => {
-        const url = new URL(input);
-        return url.searchParams.has("searchLocation") &&
-          url.searchParams.get("q")?.startsWith("Micho")
-          ? Response.json({ results: [] })
-          : nearby(input);
-      }),
-    );
-    const saved = await save("Paris", ["PNY", "Blend", "Bomaye", "Micho"]);
+  it("goes back to pending after an edit, then gives the reason again", async () => {
+    await withMaps("Lisbon");
+    const saved = await save("Lisbon", ["Marandina da Arco Benderra"]);
+    const reasons = { "Marandina da Arco Benderra": "notFound" };
     await saved.t.action(internal.placePins.locateItem, {
       itemId: saved.itemId,
     });
-    expect((await outcome(saved)).reasons).toEqual({ Micho: "farAway" });
-    await saved.t.action(internal.placePins.locateItem, {
+    expect((await outcome(saved)).reasons).toEqual(reasons);
+    const current = await saved.owner.query(api.placeCorrections.getPlaces, {
       itemId: saved.itemId,
     });
-    expect((await outcome(saved)).reasons).toEqual({ Micho: "notFound" });
+    vi.useFakeTimers();
+    await saved.owner.mutation(api.placeCorrections.savePlaces, {
+      itemId: saved.itemId,
+      version: current!.version,
+      places: [...current!.places, { name: "Picapau", city: "Lisbon" }],
+    });
+    expect((await outcome(saved)).reasons).toEqual({});
+    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect((await outcome(saved)).reasons).toEqual(reasons);
   });
 
   it("drops an earlier reason while a retry is pending, then gives the retry's own", async () => {
@@ -514,7 +514,7 @@ describe("not on the map, by save and place state", () => {
     await saved.t.action(internal.placePins.locateItem, {
       itemId: saved.itemId,
     });
-    expect((await outcome(saved)).reasons).toEqual({ Micho: "farAway" });
+    expect((await outcome(saved)).reasons).toEqual({ Micho: "notFound" });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string) =>
@@ -549,7 +549,7 @@ describe("not on the map, by save and place state", () => {
         version: JSON.stringify([run, ["Lisbon"]]),
         found: [],
         cluesSearched,
-        retrying: [name],
+        lookup: { searched: [name], unanswered: [], willRetry: true },
       });
     await wait("run-1", [{ name, location: "Chiado" }]);
     await wait("run-0", []);
@@ -581,7 +581,7 @@ describe("not on the map, by save and place state", () => {
         version: old!.version,
         found: late ? [{ name: "Micho", lat: 43.7858, lng: -85.5028 }] : [],
         cluesSearched,
-        lookup: { searched: ["Micho"], farAway: [], unanswered: [] },
+        lookup: { searched: ["Micho"], unanswered: [], willRetry: false },
       });
     await settle(old!.locations, true);
     expect((await outcome(saved)).reasons).toEqual({});
@@ -590,64 +590,36 @@ describe("not on the map, by save and place state", () => {
     expect((await outcome(saved)).reasons).toEqual({ Micho: "notFound" });
   });
 
-  it.each(["Marandina da Arco Benderra", "Micho"])(
-    "reports an outage while reprocessing instead of the earlier reason for %s",
-    async (name) => {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      await withMaps("Paris");
-      const saved = await save("Paris", ["PNY", "Blend", "Bomaye", name]);
-      await saved.t.action(internal.placePins.locateItem, {
-        itemId: saved.itemId,
-      });
-      expect((await outcome(saved)).unplaced).toEqual([name]);
-      await saved.t.run((ctx) =>
-        ctx.db.patch(saved.itemId as Id<"items">, { processingRunId: "run-2" }),
-      );
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async (input: string) =>
-          new URL(input).pathname === "/v1/token"
-            ? Response.json({ accessToken: "maps", expiresInSeconds: 1800 })
-            : new Response("", { status: 503 }),
-        ),
-      );
-      vi.useFakeTimers();
-      await saved.t.action(internal.placePins.locateItem, {
-        itemId: saved.itemId,
-      });
-      await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-      expect((await outcome(saved)).reasons).toEqual({ [name]: "noAnswer" });
-    },
-  );
+  it("reports an outage while reprocessing instead of the earlier reason", async () => {
+    const name = "Micho";
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await withMaps("Paris");
+    const saved = await save("Paris", ["PNY", "Blend", "Bomaye", name]);
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    expect((await outcome(saved)).unplaced).toEqual([name]);
+    await saved.t.run((ctx) =>
+      ctx.db.patch(saved.itemId as Id<"items">, { processingRunId: "run-2" }),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) =>
+        new URL(input).pathname === "/v1/token"
+          ? Response.json({ accessToken: "maps", expiresInSeconds: 1800 })
+          : new Response("", { status: 503 }),
+      ),
+    );
+    vi.useFakeTimers();
+    await saved.t.action(internal.placePins.locateItem, {
+      itemId: saved.itemId,
+    });
+    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect((await outcome(saved)).reasons).toEqual({ [name]: "noAnswer" });
+  });
 
-  it.each([
-    ["the same run", "run-1"],
-    ["a new run", "run-2"],
-  ])(
-    "does not carry a distant match into %s that finds nothing for a new location",
-    async (_case, processingRunId) => {
-      await withMaps("Paris");
-      const saved = await save("Paris", ["PNY", "Blend", "Bomaye", "Micho"]);
-      await saved.t.action(internal.placePins.locateItem, {
-        itemId: saved.itemId,
-      });
-      expect((await outcome(saved)).reasons).toEqual({ Micho: "farAway" });
-      await saved.t.run((ctx) =>
-        ctx.db.patch(saved.itemId as Id<"items">, {
-          processingRunId,
-          placeLocations: [{ name: "Micho", location: "Pigalle" }],
-        }),
-      );
-      vi.stubGlobal("fetch", apple("Paris", { Micho: { kind: "unknown" } }));
-      await saved.t.action(internal.placePins.locateItem, {
-        itemId: saved.itemId,
-      });
-      expect((await outcome(saved)).reasons).toEqual({ Micho: "notFound" });
-    },
-  );
-
-  it("does not call a nearby match too far when the save has no room for its pin", async () => {
+  it("gives no reason when the save has no room for another pin", async () => {
     await withMaps("Lisbon");
     const names = Array.from(
       { length: 30 },
@@ -666,13 +638,6 @@ describe("not on the map, by save and place state", () => {
     const result = await outcome(saved);
     expect(result.item?.placePins).toHaveLength(30);
     expect(result.reasons).toEqual({});
-    await saved.t.mutation(internal.placePins.storePins, {
-      itemId: saved.itemId,
-      version: JSON.stringify(["run-1", ["Lisbon"]]),
-      found: [{ name: names[29], ...CENTRES.Lisbon }],
-      lookup: { searched: names, farAway: [names[29]], unanswered: [] },
-    });
-    expect((await outcome(saved)).reasons).toEqual({});
   });
 
   it("keeps a stored pin outside the named cities when a save in several cities is looked up again", async () => {
@@ -759,7 +724,7 @@ describe("not on the map, by save and place state", () => {
     },
   );
 
-  it("gives no reason for a stored pin a later lookup removes without searching it", async () => {
+  it("says it could not match a stored pin a later lookup removes", async () => {
     await withMaps("Lisbon", {
       Evora: { kind: "far", at: [38.5687, -7.9087] },
     });
@@ -779,7 +744,7 @@ describe("not on the map, by save and place state", () => {
     const result = await outcome(saved);
     expect(result.onMap).not.toContain("evora");
     expect(result.editor.map(({ name }) => name)).toContain("Evora");
-    expect(result.reasons).toEqual({});
+    expect(result.reasons).toEqual({ Evora: "notFound" });
   });
 
   it("pins a distant match and clears its reason once an edit gives the save a second city", async () => {
@@ -794,7 +759,7 @@ describe("not on the map, by save and place state", () => {
       itemId: saved.itemId,
     });
     expect((await outcome(saved)).reasons).toEqual({
-      "Grutas Tolantongo": "farAway",
+      "Grutas Tolantongo": "notFound",
     });
     const current = await saved.owner.query(api.placeCorrections.getPlaces, {
       itemId: saved.itemId,
@@ -904,23 +869,13 @@ describe("not on the map, by save and place state", () => {
       },
     );
 
-    it("does not call another venue's distance the reason a place is missing", async () => {
-      const { look } = await withReply(
-        "Micho",
-        far("Angelina"),
-        others,
-        pinned,
-      );
-      const result = await look();
-      expect(result.onMap).not.toContain("micho");
-      expect(result.reasons).toEqual({ Micho: "notFound" });
-    });
-
-    it.each(["Micho", "Micho Opera"])(
-      "still says a distant %s is too far",
-      async (name) => {
-        const { look } = await withReply("Micho", far(name), others, pinned);
-        expect((await look()).reasons).toEqual({ Micho: "farAway" });
+    it.each(["Angelina", "Micho", "Micho Opera"])(
+      "leaves a distant %s off the map",
+      async (venue) => {
+        const { look } = await withReply("Micho", far(venue), others, pinned);
+        const result = await look();
+        expect(result.onMap).not.toContain("micho");
+        expect(result.reasons).toEqual({ Micho: "notFound" });
       },
     );
   });
@@ -953,57 +908,30 @@ describe("not on the map, by save and place state", () => {
     expect(result.jobs).toEqual([]);
   });
 
-  describe.each(["Angelina", "Micho"])(
-    "when a later lookup removes the distant %s pinned as Micho",
-    (venue) => {
-      async function firstLookup(places: string[], failing?: string) {
-        const setup = await withReply("Micho", far(venue), places, 0);
-        const reply = globalThis.fetch;
-        let down = failing !== undefined;
-        vi.stubGlobal("fetch", async (input: string) =>
-          down && new URL(input).searchParams.get("q")?.startsWith(failing!)
-            ? new Response("", { status: 503 })
-            : reply(input),
-        );
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-        const first = await setup.look();
-        expect(first.item?.placePins?.map(({ name }) => name)).toContain(
-          "Micho",
-        );
-        expect(first.reasons).toEqual({});
-        return { ...setup, recover: () => (down = false) };
-      }
-
-      const settled = venue === "Micho" ? "farAway" : "notFound";
-
-      it("gives no reason until it is searched again: places arriving later", async () => {
-        const { saved, look } = await firstLookup(["Rocco"]);
-        await saved.t.run((ctx) =>
-          ctx.db.patch(saved.itemId, {
-            places: ["Rocco", "Micho", "Picapau", "Alba"],
-          }),
-        );
-        const after = await look();
-        expect(after.onMap).toEqual(new Set(["rocco", "picapau", "alba"]));
-        expect(after.editor.map(({ name }) => name)).toContain("Micho");
-        expect(after.reasons).toEqual({});
-        expect((await look()).reasons).toEqual({ Micho: settled });
-      });
-
-      it("gives no reason until it is searched again: another place's retry", async () => {
-        vi.useFakeTimers();
-        const { saved, look, recover } = await firstLookup(
-          ["Rocco", "Picapau"],
-          "Picapau",
-        );
-        recover();
-        await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-        const after = await outcome(saved);
-        expect(after.onMap).toEqual(new Set(["rocco", "picapau"]));
-        expect(after.editor.map(({ name }) => name)).toContain("Micho");
-        expect(after.reasons).toEqual({});
-        expect((await look()).reasons).toEqual({ Micho: settled });
-      });
-    },
-  );
+  it("says it could not match a pin that another place's retry removes", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { saved, look } = await withReply(
+      "Micho",
+      far("Micho"),
+      ["Rocco", "Picapau"],
+      0,
+    );
+    const reply = globalThis.fetch;
+    let down = true;
+    vi.stubGlobal("fetch", async (input: string) =>
+      down && new URL(input).searchParams.get("q")?.startsWith("Picapau")
+        ? new Response("", { status: 503 })
+        : reply(input),
+    );
+    vi.useFakeTimers();
+    const first = await look();
+    expect(first.item?.placePins?.map(({ name }) => name)).toContain("Micho");
+    expect(first.reasons).toEqual({});
+    down = false;
+    await saved.t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    const after = await outcome(saved);
+    expect(after.onMap).toEqual(new Set(["rocco", "picapau"]));
+    expect(after.editor.map(({ name }) => name)).toContain("Micho");
+    expect(after.reasons).toEqual({ Micho: "notFound" });
+  });
 });

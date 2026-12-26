@@ -404,11 +404,7 @@ export default defineSchema({
         unplaced: v.array(
           v.object({
             name: v.string(),
-            reason: v.union(
-              v.literal("notFound"),
-              v.literal("farAway"),
-              v.literal("noAnswer"),
-            ),
+            reason: v.union(v.literal("notFound"), v.literal("noAnswer")),
           }),
         ),
       }),

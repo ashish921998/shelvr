@@ -748,10 +748,9 @@
     <string name="spots_fixPlaces" formatted="false">¿Hay algún lugar incorrecto o falta alguno?</string>
     <string name="spots_addMissing" formatted="false">¿Falta algún lugar?</string>
     <string name="spots_cityNotSet" formatted="false">Ciudad sin indicar</string>
-    <string name="spots_noMatch" formatted="false">Sin resultados</string>
-    <string name="spots_tooFar" formatted="false">Resultado demasiado lejos</string>
-    <string name="spots_mapsUnavailable" formatted="false">Mapas no disponible</string>
-    <string name="spots_lookupSkipped" formatted="false">Búsqueda omitida</string>
+    <string name="spots_noMatch" formatted="false">No pudimos identificar este lugar con certeza</string>
+    <string name="spots_mapsUnavailable" formatted="false">Mapas no está disponible ahora</string>
+    <string name="spots_lookupSkipped" formatted="false">La búsqueda de lugares está desactivada porque la IA está desactivada en tu cuenta</string>
     <string name="spots_notOnMap" formatted="false">Todavía no está en el mapa</string>
     <string name="spots_placesFailed" formatted="false">No se pudieron cargar todos los lugares</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">

@@ -731,10 +731,9 @@
     <string name="spots_fixPlaces" formatted="false">Ort falsch oder fehlt einer?</string>
     <string name="spots_addMissing" formatted="false">Fehlt ein Ort?</string>
     <string name="spots_cityNotSet" formatted="false">Stadt nicht angegeben</string>
-    <string name="spots_noMatch" formatted="false">Kein Treffer</string>
-    <string name="spots_tooFar" formatted="false">Treffer zu weit entfernt</string>
-    <string name="spots_mapsUnavailable" formatted="false">Karten nicht verfügbar</string>
-    <string name="spots_lookupSkipped" formatted="false">Suche übersprungen</string>
+    <string name="spots_noMatch" formatted="false">Dieser Ort ließ sich nicht sicher zuordnen</string>
+    <string name="spots_mapsUnavailable" formatted="false">Karten ist gerade nicht verfügbar</string>
+    <string name="spots_lookupSkipped" formatted="false">Die Ortssuche ist aus, weil KI für dein Konto aus ist</string>
     <string name="spots_notOnMap" formatted="false">Noch nicht auf der Karte</string>
     <string name="spots_placesFailed" formatted="false">Nicht alle Orte konnten geladen werden</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">

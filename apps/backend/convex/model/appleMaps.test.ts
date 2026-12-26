@@ -395,67 +395,6 @@ describe("appleMapsFind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it.each([
-    [
-      "a branch of a place with a clue",
-      "place",
-      "Carette",
-      "Carette Trocadéro",
-      true,
-      true,
-    ],
-    ["a numbered venue", "address", "Joe's 24", "Joe's 24 Diner", false, true],
-    [
-      "a longer name without a clue",
-      "place",
-      "Carette",
-      "Carette Trocadéro",
-      false,
-      true,
-    ],
-    ["another venue", "place", "Carette", "Angelina", true, false],
-  ] as const)(
-    "reports a distant match only when it carries the saved name: %s",
-    async (_case, target, name, venue, hasBranchClue, matches) => {
-      const paris = { lat: 48.8566, lng: 2.3522 };
-      const find = async (latitude: number) => {
-        const onEvidence = vi.fn();
-        const found = await appleMapsFind(
-          "t",
-          { target, name, hasBranchClue },
-          name,
-          paris,
-          vi.fn(async (input: Parameters<typeof fetch>[0]) =>
-            Response.json({
-              results: String(input).includes("Poi")
-                ? [
-                    {
-                      name: venue,
-                      id: "venue",
-                      poiCategory: "Bakery",
-                      coordinate: { latitude, longitude: 2.3522 },
-                    },
-                  ]
-                : [],
-            }),
-          ),
-          false,
-          onEvidence,
-        );
-        return { found, evidence: [...new Set(onEvidence.mock.calls.flat())] };
-      };
-      expect(await find(45)).toEqual({
-        found: null,
-        evidence: matches ? ["farAway"] : [],
-      });
-      const near = await find(48.86);
-      expect(near).toMatchObject({
-        found: { appleId: "venue" },
-        evidence: matches ? ["named"] : [],
-      });
-    },
-  );
-
   it("is no match for a strict lookup when Apple only offers another venue", async () => {
     const fetchImpl = vi.fn(async () =>
       Response.json({

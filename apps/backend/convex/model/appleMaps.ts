@@ -228,19 +228,6 @@ function preferredSavedPlace(
   );
 }
 
-function namesSavedPlace(
-  place: z.infer<typeof placeSchema>,
-  lookup: SavedLookup,
-  filter: string,
-): boolean {
-  return (
-    matchesSavedPlace(place, lookup, filter) ||
-    (filter !== "Address" &&
-      isRankedPoi(place) &&
-      hasExtendedVenueName(place.name, lookup.name))
-  );
-}
-
 export function firstPlace(
   body: unknown,
   near?: LatLng,
@@ -276,24 +263,6 @@ export function firstPlace(
     }
   }
   return null;
-}
-
-type Evidence = "named" | "farAway" | "noAnswer";
-
-function noteEvidence(
-  body: unknown,
-  near: LatLng | undefined,
-  saved: SavedLookup | null,
-  filter: string,
-  onEvidence: ((evidence: Evidence) => void) | undefined,
-): void {
-  if (!saved || !onEvidence) return;
-  if (!replySchema.safeParse(body).success) return onEvidence("noAnswer");
-  const match = (centre?: LatLng) =>
-    firstPlace(body, centre, false, false, (place) =>
-      namesSavedPlace(place, saved, filter),
-    );
-  if (match() !== null) onEvidence(match(near) ? "named" : "farAway");
 }
 
 function firstSavedPlace(
@@ -374,7 +343,7 @@ export async function appleMapsFind(
   near?: LatLng,
   fetchImpl: typeof fetch = fetch,
   includeCity = false,
-  onEvidence?: (evidence: Evidence) => void,
+  onUnanswered?: () => void,
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const params = new URLSearchParams({ q: query.slice(0, 200) });
   if (near !== undefined) {
@@ -401,7 +370,7 @@ export async function appleMapsFind(
       const response = await appleGet(accessToken, path, params, fetchImpl);
       if (!response.ok) {
         reportRefusal(path, response.status);
-        noteEvidence(null, near, saved, filter, onEvidence);
+        onUnanswered?.();
         return (
           geographic ??
           (foundNothing(kind, response.status) ? ranked : UNAVAILABLE)
@@ -423,7 +392,7 @@ export async function appleMapsFind(
     const [found, longerName] = saved
       ? firstSavedPlace(body, near, includeCity, saved, filter)
       : [firstPlace(body, near, path === "search", includeCity), null];
-    noteEvidence(body, near, saved, filter, onEvidence);
+    if (!replySchema.safeParse(body).success) onUnanswered?.();
     if (found) return found;
     branch ??= longerName;
     if (saved && mixed && !saved.strict) {

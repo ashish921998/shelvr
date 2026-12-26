@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -251,7 +251,7 @@ export async function unplacedPlaces(ctx: QueryCtx, item: Doc<"items">) {
   const pinned = new Set((item.placePins ?? []).map((pin) => key(pin.name)));
   const unplaced = new Map<
     string,
-    { name: string; reason: Unplaced["reason"] | "noLookup" }
+    { name: string; reason: "notFound" | "noAnswer" | "noLookup" }
   >();
   for (const name of item.places ?? []) {
     const placeKey = key(name);
@@ -267,114 +267,50 @@ export async function unplacedPlaces(ctx: QueryCtx, item: Doc<"items">) {
   return [...unplaced.values()];
 }
 
-type Unplaced = NonNullable<Doc<"items">["pinsLookedUp"]>["unplaced"][number];
-
-type Lookup = {
-  searched: string[];
-  farAway: string[];
-  unanswered: string[];
-  otherVenue?: string[];
-};
-
 const lookupValidator = v.object({
   searched: v.array(v.string()),
-  farAway: v.array(v.string()),
   unanswered: v.array(v.string()),
-  otherVenue: v.optional(v.array(v.string())),
+  willRetry: v.boolean(),
 });
-
-function underCurrentClues(
-  names: string[],
-  cluesSearched: { name: string; location: string }[] | undefined,
-  item: Doc<"items">,
-): string[] {
-  return dropPinsFoundUnderOldClues(
-    names.map((name) => ({ name })),
-    cluesSearched,
-    item,
-  ).map(({ name }) => name);
-}
-
-async function forgetReasons(
-  ctx: MutationCtx,
-  itemId: Id<"items">,
-  version: string,
-  retrying: string[],
-  cluesSearched: { name: string; location: string }[] | undefined,
-): Promise<void> {
-  const item = await ctx.db.get(itemId);
-  const prior = item?.pinsLookedUp;
-  if (!item || prior?.version !== version) return;
-  const key = (name: string) => savedPlaceKey(name, item.cities);
-  const waiting = new Set(
-    underCurrentClues(retrying, cluesSearched, item).map(key),
-  );
-  const unplaced = prior.unplaced.filter(({ name }) => !waiting.has(key(name)));
-  if (unplaced.length < prior.unplaced.length)
-    await ctx.db.patch(itemId, { pinsLookedUp: { version, unplaced } });
-}
 
 async function recordLookup(
   ctx: MutationCtx,
-  itemId: Id<"items">,
+  before: Doc<"items">,
   version: string,
-  lookup: Lookup,
-  args: {
-    found: Pin[];
+  lookup: Infer<typeof lookupValidator> & {
     cluesSearched?: { name: string; location: string }[];
   },
 ): Promise<void> {
-  const item = await ctx.db.get(itemId);
+  const item = await ctx.db.get(before._id);
   if (item === null) return;
-  const current = (names: string[]) =>
-    underCurrentClues(names, args.cluesSearched, item);
-  const key = (name: string) => savedPlaceKey(name, item.cities);
-  const keys = (names: string[]) => new Set(names.map(key));
-  const pinned = keys((item.placePins ?? []).map((pin) => pin.name));
-  const names = (pins: Pin[]) => pins.map((pin) => pin.name);
-  const searched = keys(current(lookup.searched));
-  const full = (item.placePins?.length ?? 0) >= MAX_PINS;
-  const dropped = keys(current(names(args.found)));
-  const far = keys(lookup.farAway);
-  const unanswered = keys(lookup.unanswered);
-  const otherVenue = keys(lookup.otherVenue ?? []);
-  const prior = item.pinsLookedUp;
-  const before = new Map(
-    (prior?.version === version ? prior.unplaced : []).map((entry) => [
-      key(entry.name),
-      entry.reason,
-    ]),
+  const keys = (places: { name: string }[]) =>
+    new Set(places.map(({ name }) => savedPlaceKey(name, item.cities)));
+  const pins = item.placePins ?? [];
+  const pinned = keys(pins);
+  const settled = keys([
+    ...dropPinsFoundUnderOldClues(
+      lookup.searched.map((name) => ({ name })),
+      lookup.cluesSearched,
+      item,
+    ),
+    ...(before.placePins ?? []),
+  ]);
+  const unanswered = keys(lookup.unanswered.map((name) => ({ name })));
+  const prior =
+    item.pinsLookedUp?.version === version ? item.pinsLookedUp : null;
+  const unplaced = (prior?.unplaced ?? []).filter(
+    ({ name }) => !settled.has(savedPlaceKey(name, item.cities)),
   );
-  const reasonFor = (placeKey: string): Unplaced["reason"] | undefined => {
-    if (dropped.has(placeKey)) {
-      if (full) return undefined;
-      if (!otherVenue.has(placeKey)) return "farAway";
+  if (!lookup.willRetry && pins.length < MAX_PINS)
+    for (const name of item.places ?? []) {
+      const key = savedPlaceKey(name, item.cities);
+      if (settled.has(key) && !pinned.has(key))
+        unplaced.push({
+          name,
+          reason: unanswered.has(key) ? "noAnswer" : "notFound",
+        });
     }
-    if (!searched.has(placeKey)) return before.get(placeKey);
-    if (unanswered.has(placeKey)) return "noAnswer";
-    return far.has(placeKey) ? "farAway" : "notFound";
-  };
-  const unplaced = new Map<string, Unplaced>();
-  for (const name of item.places ?? []) {
-    const placeKey = key(name);
-    if (placeKey === "" || pinned.has(placeKey) || unplaced.has(placeKey))
-      continue;
-    const reason = reasonFor(placeKey);
-    if (reason) unplaced.set(placeKey, { name, reason });
-  }
-  const pinsLookedUp = { version, unplaced: [...unplaced.values()] };
-  const reasons = pinsLookedUp.unplaced.map((entry) => entry.reason);
-  const count = (reason: Unplaced["reason"]) =>
-    reasons.filter((value) => value === reason).length;
-  logEvent("info", "place_pins_settled", {
-    searched: searched.size,
-    pinned: pinned.size,
-    not_found: count("notFound"),
-    far_away: count("farAway"),
-    no_answer: count("noAnswer"),
-  });
-  if (JSON.stringify(prior) !== JSON.stringify(pinsLookedUp))
-    await ctx.db.patch(itemId, { pinsLookedUp });
+  await ctx.db.patch(item._id, { pinsLookedUp: { version, unplaced } });
 }
 
 /** A lookup that finds the same spot without an id or category keeps the stored one; a moved pin does not. */
@@ -497,7 +433,6 @@ export const storePins = internalMutation({
     keepPins: v.optional(v.boolean()),
     preserveCoordinates: v.optional(v.boolean()),
     lookup: v.optional(lookupValidator),
-    retrying: v.optional(v.array(v.string())),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -511,18 +446,10 @@ export const storePins = internalMutation({
       return null;
     await applyFound(ctx, item, args);
     if (args.lookup)
-      await recordLookup(ctx, item._id, args.version, args.lookup, {
-        found: args.found,
+      await recordLookup(ctx, item, args.version, {
+        ...args.lookup,
         cluesSearched: args.cluesSearched,
       });
-    if (args.retrying)
-      await forgetReasons(
-        ctx,
-        item._id,
-        args.version,
-        args.retrying,
-        args.cluesSearched,
-      );
     return null;
   },
 });
@@ -606,16 +533,16 @@ async function lookUp(
   cities: string[],
   centre: LatLng | null,
   locations: { name: string; location: string }[],
-): Promise<{ pins: Pin[]; unavailable: boolean } & Omit<Lookup, "searched">> {
+): Promise<{ pins: Pin[]; unavailable: boolean; unanswered: string[] }> {
   const config = appleMapsConfig(env);
   if (config === null) {
     logEvent("info", "place_pins_unconfigured", {});
-    return { pins: [], unavailable: false, farAway: [], unanswered: names };
+    return { pins: [], unavailable: false, unanswered: names };
   }
   const token = await appleMapsAccessToken(config);
   if (token === null) {
     logEvent("warn", "place_pins_token_failed", {});
-    return { pins: [], unavailable: true, farAway: [], unanswered: names };
+    return { pins: [], unavailable: true, unanswered: names };
   }
   const queries = new Map(
     locations.map(({ name, location }) => [name, `${name}, ${location}`]),
@@ -624,12 +551,7 @@ async function lookUp(
     cities.map((source) => placeKey(splitSavedPlace(source).name)),
   );
   const unavailable = new Set<string>();
-  const evidence = {
-    named: new Set<string>(),
-    farAway: new Set<string>(),
-    noAnswer: new Set<string>(),
-  };
-  const { named, farAway, noAnswer } = evidence;
+  const noAnswer = new Set<string>();
   const find = async (name: string, near: LatLng | undefined) => {
     noAnswer.delete(name);
     const query = lookupQuery(queries.get(name) ?? name, city);
@@ -640,7 +562,7 @@ async function lookUp(
       near,
       undefined,
       true,
-      (kind) => evidence[kind].add(name),
+      () => noAnswer.add(name),
     );
     if (at !== UNAVAILABLE) return at;
     unavailable.add(name);
@@ -661,10 +583,7 @@ async function lookUp(
     await Promise.all(
       looked.map(async (place) => {
         if (place.at && keepNearby([place.at], anchor)[0] !== null) return;
-        const first = place.at;
         place.at = await find(place.name, anchor);
-        if (first && place.at === null && named.has(place.name))
-          farAway.add(place.name);
       }),
     );
   }
@@ -685,11 +604,7 @@ async function lookUp(
   return {
     pins,
     unavailable: unavailable.size > 0,
-    farAway: [...farAway],
     unanswered: [...unavailable, ...noAnswer],
-    otherVenue: looked.flatMap(({ name, at }) =>
-      at && !named.has(name) ? [name] : [],
-    ),
   };
 }
 
@@ -729,17 +644,19 @@ export const locateItem = internalAction({
       refresh: args.refresh,
     });
     if (todo === null) return null;
-    const { pins: found, ...result } =
-      todo.names.length === 0
-        ? { pins: [], unavailable: false, farAway: [], unanswered: [] }
-        : await lookUp(
-            todo.names,
-            todo.city,
-            todo.cities,
-            todo.centre,
-            todo.locations,
-          );
-    const { unavailable, ...lookup } = result;
+    const {
+      pins: found,
+      unavailable,
+      unanswered,
+    } = todo.names.length === 0
+      ? { pins: [], unavailable: false, unanswered: [] }
+      : await lookUp(
+          todo.names,
+          todo.city,
+          todo.cities,
+          todo.centre,
+          todo.locations,
+        );
     const attempt = args.attempt ?? 1;
     const willRetry = unavailable && attempt < MAX_LOOKUP_ATTEMPTS;
     await ctx.runMutation(internal.placePins.storePins, {
@@ -749,9 +666,7 @@ export const locateItem = internalAction({
       cluesSearched: todo.locations,
       keepPins: args.keepPins,
       preserveCoordinates: args.preserveCoordinates,
-      ...(willRetry
-        ? { retrying: todo.names }
-        : { lookup: { searched: todo.names, ...lookup } }),
+      lookup: { searched: todo.names, unanswered, willRetry },
     });
     if (!unavailable) return null;
     logEvent(willRetry ? "warn" : "error", "place_pins_lookup_unavailable", {

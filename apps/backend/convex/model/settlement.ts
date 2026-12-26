@@ -12,7 +12,6 @@ import {
   placeCuisinesValidator,
   placeLocationsValidator,
   postMediaValidator,
-  reasonsStillCurrent,
 } from "./itemFields";
 import { buildSearchText } from "./searchText";
 
@@ -178,11 +177,7 @@ export function completionPatch(
       ? { places: words.places, placeCuisines: words.placeCuisines }
       : {}),
     ...replaceCluesAndDropTheirPins(item, words),
-    ...reasonsStillCurrent(item, {
-      cities: words.cities ?? item.cities,
-      places: words.places ?? item.places,
-      placeLocations: words.placeLocations ?? item.placeLocations,
-    }),
+    pinsLookedUp: undefined,
     ...(words.placesHeard !== undefined
       ? { placesHeard: words.placesHeard }
       : {}),

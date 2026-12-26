@@ -9,7 +9,6 @@ import {
   MAX_ITEM_PLACES,
   normalizeCities,
   normalizePlaceLocations,
-  reasonsStillCurrent,
   savedPlaceKey,
   withoutCitySuffix,
 } from "./model/itemFields";
@@ -70,7 +69,6 @@ export const getPlaces = authedQuery({
             name: v.string(),
             reason: v.union(
               v.literal("notFound"),
-              v.literal("farAway"),
               v.literal("noAnswer"),
               v.literal("noLookup"),
             ),
@@ -318,7 +316,7 @@ export const savePlaces = authedMutation({
     };
     await ctx.db.patch(item._id, {
       ...patch,
-      ...reasonsStillCurrent(item, patch),
+      pinsLookedUp: undefined,
       searchText: buildSearchText({ ...item, ...patch }),
     });
     await syncSavePlace(ctx, item._id);

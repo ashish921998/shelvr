@@ -711,10 +711,9 @@
   "spots.fixPlaces": "場所が違う・足りない場合",
   "spots.addMissing": "足りない場所がある場合",
   "spots.cityNotSet": "都市が未設定",
-  "spots.noMatch": "一致する場所がありません",
-  "spots.tooFar": "検索結果が遠すぎます",
-  "spots.mapsUnavailable": "マップを利用できません",
-  "spots.lookupSkipped": "検索をスキップしました",
+  "spots.noMatch": "この場所を確実に特定できませんでした",
+  "spots.mapsUnavailable": "現在マップを利用できません",
+  "spots.lookupSkipped": "アカウントでAIがオフのため、場所の検索は行われません",
   "spots.notOnMap": "まだ地図にありません",
   "spots.placesFailed": "一部の場所を読み込めませんでした",
   "spots.unmapped": {

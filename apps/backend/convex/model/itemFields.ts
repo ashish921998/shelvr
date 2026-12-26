@@ -1,5 +1,4 @@
 import { type Infer, v } from "convex/values";
-import type { Doc } from "../_generated/dataModel";
 
 import { CURATED_KINDS, CUISINES, PLACE_FEATURES } from "./placeKinds";
 import { placeKey } from "./plan";
@@ -95,31 +94,6 @@ export function normalizePlaceLocations(
     }
   }
   return [...locations.values()];
-}
-
-export function reasonsStillCurrent(
-  item: Doc<"items">,
-  next: Pick<Doc<"items">, "places" | "cities" | "placeLocations">,
-): Pick<Doc<"items">, "pinsLookedUp"> {
-  const record = item.pinsLookedUp;
-  if (record === undefined) return {};
-  const clueOf = (
-    { cities, placeLocations }: Pick<Doc<"items">, "cities" | "placeLocations">,
-    name: string,
-  ) =>
-    placeLocations?.find(
-      (clue) =>
-        savedPlaceKey(clue.name, cities) === savedPlaceKey(name, cities),
-    )?.location;
-  const named = placeNamesByKey(next.places, next.cities ?? []);
-  const unplaced = record.unplaced.filter(
-    ({ name }) =>
-      named.has(savedPlaceKey(name, next.cities)) &&
-      clueOf(item, name) === clueOf(next, name),
-  );
-  return unplaced.length === record.unplaced.length
-    ? {}
-    : { pinsLookedUp: { ...record, unplaced } };
 }
 
 export function normalizePlaceCuisines(

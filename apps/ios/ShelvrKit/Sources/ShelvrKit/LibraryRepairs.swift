@@ -34,7 +34,6 @@ public struct SavePlaces: Decodable, Sendable {
   public func explanation(for name: String) -> String {
     switch unplaced?.first(where: { SpotName.key($0.name) == SpotName.key(name) })?.reason {
     case "notFound": "spots.noMatch"
-    case "farAway": "spots.tooFar"
     case "noAnswer": "spots.mapsUnavailable"
     case "noLookup": "spots.lookupSkipped"
     default: "spots.notOnMap"
