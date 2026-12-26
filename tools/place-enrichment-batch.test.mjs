@@ -418,7 +418,7 @@ test("a category is listed for staff and never sent", async () => {
 test("a run file is private, whole, and tied to its deployment", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "enrichment-"));
   t.after(() => rmSync(directory, { recursive: true }));
-  const file = join(directory, "run.json");
+  const file = join(directory, "new", "run.json");
   const { run } = setUp([]);
   saveRun(file, run);
   assert.equal(statSync(file).mode & 0o777, 0o600);

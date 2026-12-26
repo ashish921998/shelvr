@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { isMainModule } from "./main-module.mjs";
@@ -394,6 +401,7 @@ const minutesLeft = (confirmation, now) =>
   );
 
 export function saveRun(file, run) {
+  mkdirSync(dirname(file), { recursive: true });
   const next = `${file}.next`;
   writeFileSync(next, `${JSON.stringify(run, null, 2)}\n`, { mode: 0o600 });
   renameSync(next, file);
