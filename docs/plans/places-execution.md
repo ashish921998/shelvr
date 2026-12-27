@@ -450,24 +450,25 @@ Identity review resolution and controlled catalog-to-catalog merging. Built, in 
 
 ### Phase 5B
 
-Link sync for new and changed saves, its recovery, sweep and daily audit. Built, in review, not deployed.
+Link sync for new and changed saves, its recovery, sweep and daily audit. Built and on in production.
 
 - **Built.** See [Phase 5B as built](save-venue-migration.md#phase-5b-as-built). The table `savePlaceLinkJobs`, two crons, and the Apple Place ID in the venue editor.
-- **Off.** `SAVE_PLACE_LINKS_ENABLED` is not set anywhere. Merging links nothing.
+- **On.** The owner reported on 27 December 2026 that `SAVE_PLACE_LINKS_ENABLED` is `true` in production.
 - **Not done.** The production preview was not refreshed. The last record has 734 distinct Apple IDs and 0 matches.
-- **Activation.** Not started. Record its date, preview and first audit here.
+- **Activation.** Its date, preview and first audit are not recorded yet. Record them here: the Phase 6 backfill waits for two weeks of clean audits from that date.
 
 ### Phase 6
 
-The backfill that links older saves, and its audits. Built, not deployed.
+The backfill that links older saves, its audits, and one shared restricted record for each eligible ID with no verified venue. Built, not deployed.
 
-- **Built.** See [Phase 6 as built](save-venue-migration.md#phase-6-as-built). The table `savePlaceLinkRuns`, internal functions in `savePlaceBackfill.ts`, and more checks in the daily audit.
-  No cron, public function or client change.
-- **Off.** `SAVE_PLACE_BACKFILL_ENABLED` is not set anywhere. Merging starts nothing.
-- **Checked on a real backend.** All nine steps of `tools/verify-save-place-backfill.mjs`, and Phase 5B's `tools/verify-save-place-links.mjs`, passed on an isolated self-hosted Convex backend.
-- **Not verified.** Anything on production, a restored backup, and save, edit, retry, delete, planning and offline reconnect on a phone.
-- **Rollout.** Not started. It waits for Phase 5B's two weeks of clean audits. Record here the preview, the first ten saves, each pass's counts, the second pass's zero writes and the final `verify`.
-- **Rollback.** Pause, keep every link, and keep the table declared.
+- **Built.** See [Phase 6 as built](save-venue-migration.md#phase-6-as-built). The tables `savePlaceLinkRuns` and `restrictedVenues`, a daily sweep of unused records, internal functions in `savePlaceBackfill.ts`, and more checks in the daily audit.
+  No public function or client change, and no cron starts the backfill.
+- **Decision, 27 December 2026.** A private candidate for each save is not enough. New, edited and older saves share one restricted record for each eligible ID. See [the shared record](save-venue-migration.md#the-shared-record-of-an-unverified-id).
+- **Off.** `SAVE_PLACE_VENUES_ENABLED` and `SAVE_PLACE_BACKFILL_ENABLED` are not set anywhere. Merging creates no record and starts no backfill.
+- **Checked on a real backend.** All nine steps of `tools/verify-save-place-backfill.mjs`, and all eleven of `tools/verify-save-place-links.mjs`, passed on an isolated self-hosted Convex backend.
+- **Not verified.** Anything on production, a restored backup, and save, edit, retry, delete, planning and offline reconnect on an iPhone and an Android phone.
+- **Rollout.** Not started. First the shared records, for current saves, with a clean audit. Then the backfill, which waits for Phase 5B's two weeks of clean audits. Record here the preview, the first ten saves, each pass's counts, the second pass's zero writes and the final `verify`.
+- **Rollback.** Turn both controls off, keep every link and record, and keep the tables and the field declared.
 
 ### Phases 3B.4C and 3B.5, proposed
 

@@ -48,6 +48,8 @@ const UNOWNED_TABLES: Record<string, string> = {
     "structured public facts about a catalog venue, such as opening hours, with no owner key, no private contact and no save text",
   placeImportRuns:
     "progress of an operator's catalog import, counts and a dataset checksum only: no owner key, no venue content, nothing of a person",
+  restrictedVenues:
+    "a provider's place id and the provider's name only: no owner key, no save, name, point or link back to a person, and the daily sweep removes a row that no link uses",
   savePlaceLinkRuns:
     "progress of the backfill that links older saves: counts, times and an opaque page cursor, with no owner key, save or place",
   placeReviewDecisions:

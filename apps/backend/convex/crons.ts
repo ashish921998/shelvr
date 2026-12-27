@@ -130,6 +130,13 @@ crons.interval(
 );
 
 crons.interval(
+  "sweep restricted venues",
+  { hours: 24 },
+  internal.savePlaceLinks.sweepVenues,
+  {},
+);
+
+crons.interval(
   "audit save place links",
   { hours: 24 },
   internal.savePlaceLinks.audit,

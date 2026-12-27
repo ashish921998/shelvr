@@ -6,6 +6,11 @@ import { liveOwner } from "./auth";
 import { removalsForSave } from "./placeRemovals";
 import { placeKey } from "./plan";
 import { canonicalPlace, type Ownership, ownership } from "./providerRefs";
+import {
+  ensureRestrictedVenue,
+  restrictedVenueOf,
+  venuesEnabled,
+} from "./restrictedVenues";
 import { sameValue } from "./sameValue";
 import {
   baseKey,
@@ -21,7 +26,7 @@ type Link = Doc<"savePlaceLinks">;
 export type LinkFields = Omit<WithoutSystemFields<Link>, "resolvedAt">;
 type Outcome = Pick<
   LinkFields,
-  "resolution" | "reason" | "placeId" | "matchedRef"
+  "resolution" | "reason" | "placeId" | "matchedRef" | "restrictedVenueId"
 >;
 
 export const MAPPING_VERSION = 1;
@@ -149,11 +154,16 @@ async function resolveLink(
     return { resolution: "ambiguous", reason: "catalog_duplicate" };
   if (owner.kind === "broken")
     return { resolution: "ambiguous", reason: "catalog_broken" };
-  const catalog = owner.kind === "owned" ? [owner.place] : [];
-  return outcomeOf(
-    resolveOccurrence(occurrence, { ...save, catalog }),
-    appleId,
-  );
+  if (owner.kind === "owned")
+    return outcomeOf(
+      resolveOccurrence(occurrence, { ...save, catalog: [owner.place] }),
+      appleId,
+    );
+  const venue = await restrictedVenueOf(ctx, appleId);
+  return {
+    resolution: "candidate",
+    ...(venue === null ? {} : { restrictedVenueId: venue._id }),
+  };
 }
 
 export async function wantedLinks(
@@ -217,9 +227,13 @@ export function linkFieldsOf(link: Link): LinkFields {
   return fields;
 }
 
+const needsVenue = ({ resolution, restrictedVenueId }: LinkFields) =>
+  resolution === "candidate" && restrictedVenueId === undefined;
+
 export function linkChanges(
   stored: readonly Link[],
   wanted: readonly LinkFields[],
+  createVenues: boolean,
 ): LinkChanges {
   const left = new Map(stored.map((link) => [link._id, link]));
   const changes: LinkChanges = { inserts: [], updates: [], removes: [] };
@@ -230,7 +244,10 @@ export function linkChanges(
       continue;
     }
     left.delete(link._id);
-    if (!sameValue(linkFieldsOf(link), fields))
+    if (
+      (createVenues && needsVenue(fields)) ||
+      !sameValue(linkFieldsOf(link), fields)
+    )
       changes.updates.push({ link, wanted: fields });
   }
   changes.removes.push(...left.values());
@@ -241,6 +258,7 @@ export type LinkPlan = {
   stored: Link[];
   wanted: LinkFields[];
   changes: LinkChanges;
+  newVenues: string[];
   job: Doc<"savePlaceLinkJobs"> | null;
 };
 
@@ -248,27 +266,47 @@ export async function planLinks(
   ctx: QueryCtx,
   itemId: Id<"items">,
   item: Doc<"items"> | null,
+  createVenues: boolean,
 ): Promise<LinkPlan> {
   const stored = await linksOf(ctx, itemId);
   const wanted = await wantedLinks(ctx, item, stored);
+  const refs = wanted.flatMap((link) =>
+    createVenues && needsVenue(link) && link.appleId !== undefined
+      ? [link.appleId]
+      : [],
+  );
   return {
     stored,
     wanted,
-    changes: linkChanges(stored, wanted),
+    changes: linkChanges(stored, wanted, createVenues),
+    newVenues: [...new Set(refs)],
     job: await linkJobOf(ctx, itemId),
   };
 }
 
 export async function applyLinks(
   ctx: MutationCtx,
-  { changes: { inserts, updates, removes }, job }: LinkPlan,
+  { changes: { inserts, updates, removes }, newVenues, job }: LinkPlan,
 ): Promise<void> {
   const resolvedAt = Date.now();
+  const venues = new Map<string, Id<"restrictedVenues">>();
+  for (const ref of newVenues)
+    venues.set(ref, await ensureRestrictedVenue(ctx, ref));
+  const ready = (fields: LinkFields) => {
+    const restrictedVenueId = needsVenue(fields)
+      ? venues.get(fields.appleId ?? "")
+      : undefined;
+    return {
+      ...fields,
+      ...(restrictedVenueId === undefined ? {} : { restrictedVenueId }),
+      resolvedAt,
+    };
+  };
   for (const link of removes) await ctx.db.delete(link._id);
   for (const { link, wanted } of updates)
-    await ctx.db.replace(link._id, { ...wanted, resolvedAt });
+    await ctx.db.replace(link._id, ready(wanted));
   for (const fields of inserts)
-    await ctx.db.insert("savePlaceLinks", { ...fields, resolvedAt });
+    await ctx.db.insert("savePlaceLinks", ready(fields));
   if (job !== null) await ctx.db.delete(job._id);
 }
 
@@ -277,6 +315,7 @@ export async function reconcileLinks(
   itemId: Id<"items">,
 ): Promise<boolean> {
   if (!linksEnabled()) return false;
-  await applyLinks(ctx, await planLinks(ctx, itemId, await ctx.db.get(itemId)));
+  const item = await ctx.db.get(itemId);
+  await applyLinks(ctx, await planLinks(ctx, itemId, item, venuesEnabled()));
   return true;
 }

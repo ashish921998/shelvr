@@ -127,7 +127,7 @@ describe("the controls", () => {
   ])("starts nothing with links %j and backfill %j", async (links, own) => {
     const t = newConvexTest();
     controls(links, own);
-    await expect(start(t)).rejects.toThrow("must both be true");
+    await expect(start(t)).rejects.toThrow("must all be true");
     expect(await t.query(internal.savePlaceBackfill.status, {})).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe("the controls", () => {
       const before = await allLinks(t);
       expect(await runBatches(t)).toMatchObject({ pause: "switched_off" });
       expect(await allLinks(t)).toEqual(before);
-      await expect(resume(t)).rejects.toThrow("must both be true");
+      await expect(resume(t)).rejects.toThrow("must all be true");
       controls("true", "true");
       expect(await settleRun(t)).toMatchObject({ state: "finished" });
     },

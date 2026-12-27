@@ -158,6 +158,7 @@ import type * as model_readers_youtube from "../model/readers/youtube.js";
 import type * as model_recommend from "../model/recommend.js";
 import type * as model_reelPlaces from "../model/reelPlaces.js";
 import type * as model_resend from "../model/resend.js";
+import type * as model_restrictedVenues from "../model/restrictedVenues.js";
 import type * as model_retentionMessaging from "../model/retentionMessaging.js";
 import type * as model_revenuecat from "../model/revenuecat.js";
 import type * as model_revenuecatApi from "../model/revenuecatApi.js";
@@ -409,6 +410,7 @@ declare const fullApi: ApiFromModules<{
   "model/recommend": typeof model_recommend;
   "model/reelPlaces": typeof model_reelPlaces;
   "model/resend": typeof model_resend;
+  "model/restrictedVenues": typeof model_restrictedVenues;
   "model/retentionMessaging": typeof model_retentionMessaging;
   "model/revenuecat": typeof model_revenuecat;
   "model/revenuecatApi": typeof model_revenuecatApi;

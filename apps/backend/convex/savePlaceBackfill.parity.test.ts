@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { restrictedVenues, sweepVenues } from "./restrictedVenues.test.helpers";
 import {
   asHistory,
   backfill,
@@ -197,5 +198,12 @@ it("changes no answer an app or a planner gets, for the owner or anyone else", a
 
   expect((await backfill(all.t)).state).toBe("finished");
   expect((await allLinks(all.t)).length).toBe(8);
+  const shared = await restrictedVenues(all.t);
+  expect(shared.map(({ ref }) => ref)).toEqual(["I3", "I4"]);
+  const after = await answers(all);
+  expect(after).toEqual(before);
+  for (const { _id } of shared)
+    expect(JSON.stringify(after)).not.toContain(_id);
+  await sweepVenues(all.t);
   expect(await answers(all)).toEqual(before);
 });

@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { isMainModule } from "./main-module.mjs";
 import { requireLocal } from "./verify-place-import.mjs";
-import { local, spot } from "./verify-save-place-links.mjs";
+import {
+  addWithJobs,
+  assertShared,
+  letter,
+  local,
+  savedItem as save,
+  spot,
+  VENUES,
+} from "./verify-save-place-links.mjs";
 
 const TABLES = [
   "users",
@@ -10,25 +18,15 @@ const TABLES = [
   "places",
   "savePlaceLinks",
   "savePlaceLinkRuns",
+  "restrictedVenues",
 ];
 const BACKFILL = "SAVE_PLACE_BACKFILL_ENABLED";
 const PRIVATE = "Synthetic private wording";
 const FILLERS = 22;
+const SHARED_IDS = 4;
+const RACERS = 12;
 const YEAR = 365 * 24 * 60 * 60_000;
 const WAITS = 120;
-
-const save = (userId, title, places, fields = {}) => ({
-  userId,
-  type: "link",
-  status: "ready",
-  tags: [],
-  searchText: title,
-  title,
-  cities: ["Lisbon"],
-  places: places.map(({ name }) => name),
-  placePins: places.filter(({ lat }) => lat !== undefined),
-  ...fields,
-});
 
 const venue = (name, appleId, status, north = 0) => ({
   ...spot(name, appleId, north),
@@ -59,8 +57,13 @@ export async function verifySavePlaceBackfill({
   const run = (name, args = {}) => call(`savePlaceBackfill:${name}`, args);
   const verify = () => run("verify");
   await turn("true");
+  await turn("true", VENUES);
   await turn("false", BACKFILL);
   await assert.rejects(run("start"));
+  await turn("false", VENUES);
+  await turn("true", BACKFILL);
+  await assert.rejects(run("start"));
+  await turn("false", BACKFILL);
   assert.deepEqual(await rows("savePlaceLinkRuns"), []);
   log("1. The local deployment is empty, and the backfill does not start");
 
@@ -97,7 +100,9 @@ export async function verifySavePlaceBackfill({
     save(ben, "hidden", [spot("Hidden Synthetic Bar", "I4")]),
     save(ben, "removed", [spot("Gone", "I7")]),
     ...Array.from({ length: FILLERS }, (_, index) =>
-      save(index % 2 ? ana : ben, `filler ${index}`, [spot(`Bar ${index}`)]),
+      save(index % 2 ? ana : ben, `filler ${index}`, [
+        spot(`Bar ${letter(index)}`, `F${index % SHARED_IDS}`),
+      ]),
     ),
   ]);
   await addRows("placeRemovals", [
@@ -113,9 +118,12 @@ export async function verifySavePlaceBackfill({
   assert.equal(report.readiness.ready, true);
   assert.equal(report.saves.unlinkedSaves, FILLERS + 5);
   assert.equal(report.saves.inserts, FILLERS + 10);
+  assert.equal(report.saves.newVenues, SHARED_IDS + 1);
   assert.deepEqual(await rows("savePlaceLinks"), []);
+  assert.deepEqual(await rows("restrictedVenues"), []);
   log("2. The preview counts every older save and writes nothing");
 
+  await turn("true", VENUES);
   await turn("true", BACKFILL);
   await run("start");
   const first = await rest();
@@ -139,10 +147,21 @@ export async function verifySavePlaceBackfill({
   };
   const [{ _id: runId, step }] = await rows("savePlaceLinkRuns");
   const late = { runId, step: step + 1 };
+  await addWithJobs(
+    { rows, addRows },
+    Array.from({ length: RACERS }, (_, index) =>
+      save(index % 2 ? ana : ben, `racer ${index}`, [
+        spot(`Racer ${letter(index)}`, `F${index % SHARED_IDS}`),
+        spot("New", "I50"),
+      ]),
+    ),
+  );
+  await call("savePlaces:backfillPage", { cursor: null });
   await run("resume");
   const together = await Promise.allSettled([
     run("step", late),
     run("step", late),
+    call("savePlaceLinks:recover", {}),
     correct(ana, idOf["filler 1"], "Corrected early"),
     correct(ana, idOf["filler 21"], "Corrected late"),
     call("items:deleteItem", { id: idOf["filler 0"] }, ben),
@@ -169,7 +188,11 @@ export async function verifySavePlaceBackfill({
     );
   for (const title of ["filler 0", "filler 20", "none"])
     assert.deepEqual(await linksOf(title), []);
-  log("4. Corrections, deletions and repeated batches during the run hold");
+  assertShared(await rows("restrictedVenues"), await rows("savePlaceLinks"));
+  assert.equal((await rows("restrictedVenues")).length, SHARED_IDS + 2);
+  log(
+    "4. Corrections, deletions, new saves and repeated batches together hold",
+  );
 
   await run("resume");
   const done = await rest();
@@ -215,12 +238,15 @@ export async function verifySavePlaceBackfill({
     { ...stored(extra), key: "wrongowner", userId: ben, resolvedAt: 0 },
     { ...stored(mine), itemId: idOf["filler 0"], userId: ben, resolvedAt: 0 },
   ]);
+  await addRows("restrictedVenues", [{ provider: "apple", ref: "I50" }]);
   const broken = await verify();
   assert.equal(broken.complete, false);
   assert.equal(broken.links.duplicateLinks, 1);
   assert.equal(broken.links.wrongOwnerLinks, 1);
   assert.equal(broken.links.orphanLinks, 1);
+  assert.equal(broken.venues.duplicateRestrictedVenues, 1);
   await call("savePlaceLinks:audit", {});
+  await call("savePlaceLinks:sweepVenues", {});
   assert.equal((await verify()).complete, true);
   log("7. The reverse audit finds planted errors, and the sweep removes them");
 
@@ -265,8 +291,11 @@ export async function verifySavePlaceBackfill({
   assert.ok(
     (await rows("savePlaceLinks")).every(({ userId }) => userId === ben),
   );
-  assert.equal((await verify()).complete, true);
-  log("9. An account deleted during a run leaves no link behind");
+  await call("savePlaceLinks:sweepVenues", {});
+  const final = await verify();
+  assert.equal(final.complete, true);
+  assert.equal(final.venues.unlinkedRestrictedVenues, 0);
+  log("9. An account deleted during a run leaves no link or record behind");
 }
 
 export const localRun = {

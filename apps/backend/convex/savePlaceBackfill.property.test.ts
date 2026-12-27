@@ -4,6 +4,10 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { insertPlace } from "./placeRefs.test.helpers";
 import {
+  expectOneForEachRef,
+  sweepVenues,
+} from "./restrictedVenues.test.helpers";
+import {
   asHistory,
   controls,
   latestRun,
@@ -61,6 +65,7 @@ const action = fc.oneof(
   fc.record({ kind: fc.constant("delete" as const), at }),
   fc.record({ kind: fc.constant("job" as const), at }),
   fc.record({ kind: fc.constant("deleteAccount" as const) }),
+  fc.record({ kind: fc.constant("sweep" as const) }),
   fc.record({
     kind: fc.constant("venue" as const),
     appleId: fc.constantFrom("I1", "I2"),
@@ -104,6 +109,8 @@ it("ends with every save linked once, whatever happens between its batches", asy
               .mutation(internal.savePlaceBackfill.cancel, {})
               .catch(() => {});
             await start(t);
+          } else if (next.kind === "sweep") {
+            await sweepVenues(t);
           } else if (next.kind === "venue") {
             await insertPlace(t, "Orchid", { ...SPOT, appleId: next.appleId });
           } else if (next.kind === "deleteAccount") {
@@ -157,6 +164,7 @@ it("ends with every save linked once, whatever happens between its batches", asy
         expect(await linkJobs(t)).toEqual([]);
         expect((await verify(t)).readiness.blocking).toEqual([]);
         expect((await verify(t)).complete).toBe(true);
+        await expectOneForEachRef(t);
         const links = await allLinks(t);
         for (const { id } of saves) {
           const item = await t.run((ctx) => ctx.db.get(id));

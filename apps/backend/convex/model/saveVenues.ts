@@ -476,14 +476,17 @@ function exclusion(
     )
   )
     return "locality";
-  if (occurrence.category && SENSITIVE_CATEGORIES.has(occurrence.category))
-    return "sensitive";
+  if (isSensitive(occurrence)) return "sensitive";
   return undefined;
 }
 
 export const baseKey = (key: string) => key.replace(/#\d+$/, "");
 
+const isSensitive = ({ category }: Occurrence) =>
+  category !== undefined && SENSITIVE_CATEGORIES.has(category);
+
 function sameVenueReference(a: Occurrence, b: Occurrence): boolean {
+  if (isSensitive(a) !== isSensitive(b)) return false;
   if (baseKey(a.key) !== baseKey(b.key)) return false;
   if (a.city && b.city && placeKey(a.city) !== placeKey(b.city)) return false;
   return !(a.point && b.point && distanceKm(a.point, b.point) > SAME_PLACE_KM);

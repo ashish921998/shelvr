@@ -9,7 +9,15 @@ import { isMainModule } from "./main-module.mjs";
 import { BACKEND } from "./place-import-run.mjs";
 import { city, convexRows, requireLocal } from "./verify-place-import.mjs";
 
-const TABLES = ["users", "items", "places", "savePlaceLinks"];
+const TABLES = [
+  "users",
+  "items",
+  "places",
+  "savePlaceLinks",
+  "restrictedVenues",
+];
+const RACERS = 20;
+export const VENUES = "SAVE_PLACE_VENUES_ENABLED";
 const SPOT = { lat: 38.714, lng: -9.145 };
 const PRIVATE = "Synthetic private wording";
 const WAITS = 60;
@@ -22,6 +30,45 @@ export const spot = (name, appleId, north = 0) => ({
   lng: SPOT.lng,
   ...(appleId === undefined ? {} : { appleId }),
 });
+
+export const letter = (index) => String.fromCharCode(65 + index);
+
+export const savedItem = (userId, title, places, fields = {}) => ({
+  userId,
+  type: "link",
+  status: "ready",
+  tags: [],
+  searchText: title,
+  title,
+  cities: ["Lisbon"],
+  places: places.map(({ name }) => name),
+  placePins: places.filter(({ lat }) => lat !== undefined),
+  ...fields,
+});
+
+export async function addWithJobs({ rows, addRows }, items) {
+  const known = new Set((await rows("items")).map(({ _id }) => _id));
+  await addRows("items", items);
+  const added = (await rows("items")).filter(({ _id }) => !known.has(_id));
+  await addRows(
+    "savePlaceLinkJobs",
+    added.map(({ _id }) => ({ itemId: _id, attempts: 1, nextAttemptAt: 0 })),
+  );
+  return added.map(({ _id }) => _id);
+}
+
+export function assertShared(venues, links) {
+  const refs = venues.map(({ ref }) => ref);
+  assert.equal(new Set(refs).size, refs.length);
+  for (const { _id, _creationTime, ...fields } of venues)
+    assert.deepEqual(Object.keys(fields).sort(), ["provider", "ref"]);
+  const refOf = new Map(venues.map(({ _id, ref }) => [_id, ref]));
+  for (const { resolution, appleId, restrictedVenueId } of links)
+    assert.equal(
+      refOf.get(restrictedVenueId),
+      resolution === "candidate" ? appleId : undefined,
+    );
+}
 
 export async function verifySavePlaceLinks({
   call,
@@ -38,6 +85,7 @@ export async function verifySavePlaceLinks({
       `${table} is not empty. Use a new local deployment`,
     );
   await turn("false");
+  await turn("false", VENUES);
   log("1. The local deployment is empty and links are off");
 
   await addRows("users", [{ isAnonymous: true }, { isAnonymous: true }]);
@@ -110,7 +158,35 @@ export async function verifySavePlaceLinks({
     ["syntheticchain#2", "candidate"],
   ]);
   assert.deepEqual(await rows("places"), []);
+  assert.deepEqual(await rows("restrictedVenues"), []);
   log("3. New saves keep each stop and branch private, and add no venue");
+
+  await turn("true", VENUES);
+  assert.equal((await audit()).repairs.repairedSaves, 2);
+  assertShared(await rows("restrictedVenues"), await rows("savePlaceLinks"));
+  assert.equal((await rows("restrictedVenues")).length, 3);
+  assert.equal((await audit()).repairs.repairedSaves, 0);
+  log("4. Waiting places join one shared record for each id, and only once");
+
+  const racers = await addWithJobs(
+    { rows, addRows },
+    Array.from({ length: RACERS }, (_, index) =>
+      savedItem(index % 2 ? ana : ben, `racer ${index}`, [
+        spot(`Racer ${letter(index)}`, "I50"),
+        spot("Rua Inventada 9", "I51"),
+      ]),
+    ),
+  );
+  await call("savePlaceLinks:recover", {});
+  await settle();
+  const racedLinks = (await rows("savePlaceLinks")).filter(({ itemId }) =>
+    racers.includes(itemId),
+  );
+  assert.equal(racedLinks.length, 2 * RACERS);
+  assertShared(await rows("restrictedVenues"), await rows("savePlaceLinks"));
+  const racedRefs = (await rows("restrictedVenues")).map(({ ref }) => ref);
+  assert.deepEqual(racedRefs.sort(), ["I1", "I2", "I3", "I50"]);
+  log("5. Two accounts saving one id at once share one record");
 
   const { cityId } = await call("cityIdentity:seedCity", {
     ...city("Lisbon", 0, "Q990000001"),
@@ -146,13 +222,16 @@ export async function verifySavePlaceLinks({
   ]);
   const [venue] = await rows("places");
   assert.equal((await rows("places")).length, 1);
-  log("4. Two editors at once add the verified venue once");
+  log("6. Two editors at once add the verified venue once");
 
   assert.equal((await audit()).saves.catalogChangedSaves, 2);
   for (const itemId of [mine, theirs])
     assert.equal((await linksOf(itemId))[0].placeId, venue._id);
   assert.equal((await linksOf(mine))[0].name, PRIVATE);
-  log("5. The sweep links both people's saves without a new save");
+  await call("savePlaceLinks:sweepVenues", {});
+  assertShared(await rows("restrictedVenues"), await rows("savePlaceLinks"));
+  assert.ok((await rows("restrictedVenues")).every(({ ref }) => ref !== "I1"));
+  log("7. Both people's links move to the venue, and its record goes");
 
   const before = await rows("savePlaceLinks");
   for (const itemId of [mine, mine, theirs])
@@ -162,7 +241,7 @@ export async function verifySavePlaceLinks({
   assert.equal(clean.repairs.repairedSaves, 0);
   assert.equal(clean.saves.unlinkedSaves, 1);
   assert.deepEqual(await rows("savePlaceLinks"), before);
-  log("6. A second pass writes nothing, and the audit has no difference");
+  log("8. A second pass writes nothing, and the audit has no difference");
 
   await addRows("places", [
     {
@@ -191,7 +270,7 @@ export async function verifySavePlaceLinks({
   assert.equal(await search("Hidden Synthetic"), "[]");
   assert.equal(await search(PRIVATE), "[]");
   log(
-    "7. A hidden venue stays hidden, and conflicting evidence stays unlinked",
+    "9. A hidden venue stays hidden, and conflicting evidence stays unlinked",
   );
 
   const raced = await save(ana, [spot("Raced", "I6")]);
@@ -204,9 +283,10 @@ export async function verifySavePlaceLinks({
   await settle();
   await call("savePlaceLinks:reconcile", { itemId: raced });
   assert.deepEqual(await linksOf(raced), []);
-  log("8. A correction, a deletion and late jobs together leave no link");
+  log("10. A correction, a deletion and late jobs together leave no link");
 
   await turn("false");
+  await turn("false", VENUES);
   await call("users:deleteCurrentUserAccount", {}, ana);
   for (let i = 0; i < 10; i++)
     await call("users:processAccountDeletion", { userId: ana });
@@ -221,9 +301,13 @@ export async function verifySavePlaceLinks({
   assert.deepEqual(await linksOf(theirs), [
     before.find(({ itemId }) => itemId === theirs),
   ]);
+  await call("savePlaceLinks:sweepVenues", {});
+  assertShared(await rows("restrictedVenues"), await rows("savePlaceLinks"));
+  const left = (await rows("restrictedVenues")).map(({ ref }) => ref);
+  assert.deepEqual(left, ["I50"]);
   const last = await audit({ readOnly: true });
   assert.deepEqual(last.readiness.blocking, []);
-  log("9. Deleting an account removes only its links, even while off");
+  log("11. Deleting an account removes only what was its own, even while off");
 }
 
 const run = promisify(execFile);

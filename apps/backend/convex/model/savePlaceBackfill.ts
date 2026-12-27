@@ -11,6 +11,7 @@ import {
   type Severity,
   zeroOf,
 } from "./countScan";
+import { venuesEnabled } from "./restrictedVenues";
 import { linkDifference, RESOLUTIONS } from "./savePlaceLinkAudit";
 import { type LinkPlan, linksEnabled, planLinks } from "./savePlaceLinks";
 import { auditSources } from "./saveVenues";
@@ -38,6 +39,7 @@ export const BACKFILL_COUNTERS = {
     inserts: "info",
     updates: "info",
     removes: "info",
+    newVenues: "info",
     unlinkedSaves: "info",
     pendingSaves: "info",
     catalogChangedSaves: "info",
@@ -54,7 +56,9 @@ export type BackfillCounts = CountsOf<typeof BACKFILL_COUNTERS.saves>;
 export const zeroBackfillCounts = () => zeroOf(BACKFILL_COUNTERS.saves);
 
 export const backfillEnabled = () =>
-  linksEnabled() && env.SAVE_PLACE_BACKFILL_ENABLED === "true";
+  linksEnabled() &&
+  venuesEnabled() &&
+  env.SAVE_PLACE_BACKFILL_ENABLED === "true";
 
 export const backfillReadiness = (
   scanComplete: boolean,
@@ -114,6 +118,7 @@ async function countSave(
 export type BackfillPage = {
   kind: "page";
   plans: LinkPlan[];
+  newVenues: string[];
   counts: BackfillCounts;
   isDone: boolean;
   continueCursor: string;
@@ -133,13 +138,24 @@ export async function planPage(
     .paginate(paging(cursor, pageSize));
   const counts = zeroBackfillCounts();
   const plans: LinkPlan[] = [];
+  const newVenues = new Set<string>();
   for (const item of page) {
-    const plan = await planLinks(ctx, item._id, item);
+    const plan = await planLinks(ctx, item._id, item, true);
+    for (const ref of plan.newVenues) newVenues.add(ref);
     await countSave(ctx, item, plan, counts);
     plans.push(plan);
+    counts.newVenues = newVenues.size;
     const tooMuch =
-      writesOf(counts) > MAX_BATCH_WRITES || (await overBudget(ctx));
+      writesOf(counts) + newVenues.size > MAX_BATCH_WRITES ||
+      (await overBudget(ctx));
     if (tooMuch && pageSize > 1) return OVER_BUDGET;
   }
-  return { kind: "page", plans, counts, isDone, continueCursor };
+  return {
+    kind: "page",
+    plans,
+    newVenues: [...newVenues],
+    counts,
+    isDone,
+    continueCursor,
+  };
 }

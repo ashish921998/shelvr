@@ -36,7 +36,14 @@ import {
   reconcileLinks,
   stillWaits,
 } from "./model/savePlaceLinks";
+import {
+  auditVenue,
+  deleteUnlinked,
+  VENUE_COUNTERS,
+  venuesEnabled,
+} from "./model/restrictedVenues";
 
+const SWEEP_BATCH = 100;
 const RECOVER_BATCH = 100;
 const DEFAULT_MAX_PAGES = 2000;
 const MAX_REPAIRS = 1000;
@@ -76,6 +83,24 @@ export const recover = internalMutation({
       logEvent("warn", "save_place_links_recovered", { count: jobs.length });
     if (jobs.length === RECOVER_BATCH)
       await ctx.scheduler.runAfter(0, internal.savePlaceLinks.recover, {});
+    return null;
+  },
+});
+
+export const sweepVenues = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, { cursor }) => {
+    const { page, isDone, continueCursor } = await ctx.db
+      .query("restrictedVenues")
+      .paginate(paging(cursor ?? null, SWEEP_BATCH));
+    const deleted = await deleteUnlinked(ctx, page);
+    if (deleted > 0)
+      logEvent("info", "restricted_venues_swept", { count: deleted });
+    if (!isDone)
+      await ctx.scheduler.runAfter(0, internal.savePlaceLinks.sweepVenues, {
+        cursor: continueCursor,
+      });
     return null;
   },
 });
@@ -127,7 +152,7 @@ export const candidates = internalQuery({
 });
 
 export const auditSavesPage = internalQuery({
-  args: cursorArgs,
+  args: { ...cursorArgs, createVenues: v.boolean() },
   returns: pageResult({
     counts: countsValidatorOf(LINK_COUNTERS.saves),
     repairs: v.array(v.id("items")),
@@ -139,7 +164,8 @@ export const auditSavesPage = internalQuery({
     const counts = zeroOf(LINK_COUNTERS.saves);
     const repairs: Id<"items">[] = [];
     for (const item of page) {
-      if (await auditSave(ctx, item, counts)) repairs.push(item._id);
+      if (await auditSave(ctx, item, counts, args.createVenues))
+        repairs.push(item._id);
       if (await overBudget(ctx)) return OVER_BUDGET;
     }
     return { kind: "page" as const, counts, repairs, isDone, continueCursor };
@@ -173,6 +199,19 @@ export const auditLinksPage = internalQuery({
   },
 });
 
+export const auditVenuesPage = internalQuery({
+  args: cursorArgs,
+  returns: pageResult({ counts: countsValidatorOf(VENUE_COUNTERS) }),
+  handler: (ctx, args) =>
+    countPage(
+      ctx,
+      (options) => ctx.db.query("restrictedVenues").paginate(options),
+      args,
+      VENUE_COUNTERS,
+      (venue, counts) => auditVenue(ctx, venue, counts),
+    ),
+});
+
 export const auditJobsPage = internalQuery({
   args: cursorArgs,
   returns: pageResult({ counts: countsValidatorOf(LINK_COUNTERS.jobs) }),
@@ -194,6 +233,7 @@ const auditReportValidator = v.object({
   readiness: readinessValidator,
   saves: countsValidatorOf(LINK_COUNTERS.saves),
   links: countsValidatorOf(LINK_COUNTERS.links),
+  venues: countsValidatorOf(LINK_COUNTERS.venues),
   jobs: countsValidatorOf(LINK_COUNTERS.jobs),
   repairs: countsValidatorOf(LINK_COUNTERS.repairs),
 });
@@ -208,7 +248,12 @@ export const audit = internalAction({
     if (repairing && !linksEnabled()) return null;
     const pageSize = pageSizeOf(args.pageSize);
     const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
-    const { saves, links, jobs, found } = await scanLinks(ctx, state, pageSize);
+    const { saves, links, venues, jobs, found } = await scanLinks(
+      ctx,
+      state,
+      pageSize,
+      venuesEnabled(),
+    );
     const repairs = zeroOf(LINK_COUNTERS.repairs);
     const chosen = repairing ? [...found].slice(0, MAX_REPAIRS) : [];
     for (const itemId of chosen) {
@@ -230,6 +275,7 @@ export const audit = internalAction({
       scanComplete: state.complete,
       saves,
       links,
+      venues,
       jobs,
       repairs,
     };
@@ -239,6 +285,7 @@ export const audit = internalAction({
       ready: readiness.ready,
       ...saves,
       ...links,
+      ...venues,
       ...jobs,
       ...repairs,
     });

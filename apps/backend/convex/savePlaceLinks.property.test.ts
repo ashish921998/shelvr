@@ -4,6 +4,11 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { insertPlace } from "./placeRefs.test.helpers";
 import {
+  expectOneForEachRef,
+  sweepVenues,
+} from "./restrictedVenues.test.helpers";
+import { controls } from "./savePlaceBackfill.test.helpers";
+import {
   allLinks,
   audit,
   linkJobs,
@@ -16,7 +21,7 @@ import {
 import { newConvexTest, patchSave, signedInUser } from "./test.setup";
 
 beforeEach(() => {
-  vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+  vi.stubEnv(LINKS, "true");
   for (const level of ["log", "warn"] as const)
     vi.spyOn(console, level).mockImplementation(() => {});
 });
@@ -38,6 +43,8 @@ const pins = fc.array(
   { maxLength: 4 },
 );
 
+const LINKS = "SAVE_PLACE_LINKS_ENABLED";
+const VENUES = "SAVE_PLACE_VENUES_ENABLED";
 const which = fc.nat({ max: 3 });
 const step = fc.oneof(
   fc.record({ kind: fc.constant("save" as const), pins, owner: which }),
@@ -46,7 +53,12 @@ const step = fc.oneof(
   fc.record({ kind: fc.constant("delete" as const), at: which }),
   fc.record({ kind: fc.constant("job" as const), at: which }),
   fc.record({ kind: fc.constant("lose" as const) }),
-  fc.record({ kind: fc.constant("switch" as const), on: fc.boolean() }),
+  fc.record({
+    kind: fc.constant("switch" as const),
+    control: fc.constantFrom(LINKS, VENUES),
+    on: fc.boolean(),
+  }),
+  fc.record({ kind: fc.constant("sweep" as const) }),
   fc.record({
     kind: fc.constant("venue" as const),
     appleId: fc.constantFrom("I1", "I2", "I3"),
@@ -59,7 +71,7 @@ it("agrees with the saves after any order of changes, late jobs and lost jobs", 
       fc.array(step, { minLength: 8, maxLength: 20 }),
       async (steps) => {
         const t = newConvexTest();
-        vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+        vi.stubEnv(LINKS, "true");
         const people = [await signedInUser(t), await signedInUser(t)];
         const saves: { id: Id<"items">; owner: number }[] = [];
         for (const [owner, person] of people.entries()) {
@@ -77,7 +89,9 @@ it("agrees with the saves after any order of changes, late jobs and lost jobs", 
           } else if (next.kind === "venue") {
             await insertPlace(t, "Orchid", { ...SPOT, appleId: next.appleId });
           } else if (next.kind === "switch") {
-            vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", String(next.on));
+            vi.stubEnv(next.control, String(next.on));
+          } else if (next.kind === "sweep") {
+            await sweepVenues(t);
           } else if (next.kind === "lose") {
             await t.run(async (ctx) => {
               for (const job of await ctx.db
@@ -113,13 +127,14 @@ it("agrees with the saves after any order of changes, late jobs and lost jobs", 
               );
           }
         }
-        vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+        controls("true", "", "true");
         await runLinkJobs(t);
         await audit(t);
         const report = await audit(t);
         expect(report.readiness.blocking).toEqual([]);
         expect(report.saves.catalogChangedSaves).toBe(0);
         expect(await linkJobs(t)).toEqual([]);
+        await expectOneForEachRef(t);
         const links = await allLinks(t);
         const keys = links.map(({ itemId, key }) => `${itemId} ${key}`);
         expect(new Set(keys).size).toBe(keys.length);

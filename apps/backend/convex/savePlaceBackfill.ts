@@ -52,7 +52,10 @@ const savesCounts = countsValidatorOf(BACKFILL_COUNTERS.saves);
 
 export const previewPage = internalQuery({
   args: cursorArgs,
-  returns: pageResult({ counts: savesCounts }),
+  returns: pageResult({
+    counts: savesCounts,
+    newVenues: v.array(v.string()),
+  }),
   handler: async (ctx, { cursor, pageSize }) => {
     const planned = await planPage(ctx, {
       cursor,
@@ -77,6 +80,7 @@ export const preview = internalAction({
   handler: async (ctx, args): Promise<typeof previewValidator.type> => {
     const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
     const saves = zeroBackfillCounts();
+    const newVenues = new Set<string>();
     await scan(
       state,
       pageSizeOf(args.pageSize),
@@ -85,8 +89,12 @@ export const preview = internalAction({
           cursor,
           pageSize,
         }),
-      (page) => addInto(saves, page.counts),
+      (page) => {
+        addInto(saves, page.counts);
+        for (const ref of page.newVenues) newVenues.add(ref);
+      },
     );
+    saves.newVenues = newVenues.size;
     const readiness = backfillReadiness(state.complete, saves);
     logEvent("info", "save_place_backfill_preview", {
       scanComplete: state.complete,
@@ -122,7 +130,7 @@ async function requireOpenRun(ctx: QueryCtx): Promise<Run> {
 function requireEnabled(): void {
   if (!backfillEnabled())
     throw new Error(
-      "SAVE_PLACE_LINKS_ENABLED and SAVE_PLACE_BACKFILL_ENABLED must both be true",
+      "SAVE_PLACE_LINKS_ENABLED, SAVE_PLACE_VENUES_ENABLED and SAVE_PLACE_BACKFILL_ENABLED must all be true",
     );
 }
 
@@ -389,6 +397,7 @@ const VERIFIED = {
     olderMappingSaves: "blocks",
   },
   links: LINK_COUNTERS.links,
+  venues: LINK_COUNTERS.venues,
   jobs: { ...LINK_COUNTERS.jobs, waitingJobs: "blocks" },
 } as const;
 
@@ -400,6 +409,7 @@ const verificationValidator = v.object({
   readiness: readinessValidator,
   saves: countsValidatorOf(VERIFIED.saves),
   links: countsValidatorOf(VERIFIED.links),
+  venues: countsValidatorOf(VERIFIED.venues),
   jobs: countsValidatorOf(VERIFIED.jobs),
 });
 
@@ -408,10 +418,11 @@ export const verify = internalAction({
   returns: verificationValidator,
   handler: async (ctx, args): Promise<typeof verificationValidator.type> => {
     const state = startScan(args.maxPages ?? DEFAULT_MAX_PAGES);
-    const { saves, links, jobs } = await scanLinks(
+    const { saves, links, venues, jobs } = await scanLinks(
       ctx,
       state,
       pageSizeOf(args.pageSize),
+      true,
     );
     const run: typeof runValidator.type | null = await ctx.runQuery(
       internal.savePlaceBackfill.status,
@@ -421,6 +432,7 @@ export const verify = internalAction({
       scanComplete: state.complete,
       saves,
       links,
+      venues,
       jobs,
     });
     const complete = run?.state === "finished" && readiness.ready;
@@ -430,6 +442,7 @@ export const verify = internalAction({
       runState: run?.state,
       ...saves,
       ...links,
+      ...venues,
       ...jobs,
     });
     return {
@@ -440,6 +453,7 @@ export const verify = internalAction({
       readiness,
       saves,
       links,
+      venues,
       jobs,
     };
   },

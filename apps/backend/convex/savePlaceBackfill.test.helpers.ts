@@ -6,9 +6,10 @@ import type { TestBackend } from "./test.setup";
 
 const { savePlaceBackfill } = internal;
 
-export function controls(links: string, backfill: string) {
+export function controls(links: string, backfill: string, venues = "true") {
   vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", links);
   vi.stubEnv("SAVE_PLACE_BACKFILL_ENABLED", backfill);
+  vi.stubEnv("SAVE_PLACE_VENUES_ENABLED", venues);
 }
 
 export async function asHistory<T>(write: () => Promise<T>): Promise<T> {

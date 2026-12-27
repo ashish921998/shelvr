@@ -577,6 +577,7 @@ export default defineSchema({
       }),
     ),
     placeId: v.optional(v.id("places")),
+    restrictedVenueId: v.optional(v.id("restrictedVenues")),
     matchedRef: v.optional(
       v.object({ provider: providerValidator, ref: v.string() }),
     ),
@@ -595,8 +596,14 @@ export default defineSchema({
     .index("by_item_and_key", ["itemId", "key"])
     .index("by_user_and_saved_at", ["userId", "savedAt"])
     .index("by_place_and_user", ["placeId", "userId"])
+    .index("by_restricted_venue", ["restrictedVenueId"])
     .index("by_apple_id_and_resolution", ["appleId", "resolution"])
     .index("by_resolution_and_apple_id", ["resolution", "appleId"]),
+
+  restrictedVenues: defineTable({
+    provider: providerValidator,
+    ref: v.string(),
+  }).index("by_provider_and_ref", ["provider", "ref"]),
 
   savePlaceLinkJobs: defineTable({
     itemId: v.id("items"),

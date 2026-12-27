@@ -13,6 +13,7 @@ import {
   zeroOf,
 } from "./countScan";
 import { canonicalPlace, ownership } from "./providerRefs";
+import { VENUE_COUNTERS } from "./restrictedVenues";
 import { sameValue } from "./sameValue";
 import {
   type LinkChanges,
@@ -53,7 +54,9 @@ export const LINK_COUNTERS = {
     inconsistentLinks: "blocks",
     danglingVenueLinks: "blocks",
     mergedVenueLinks: "info",
+    restrictedVenueLinks: "info",
   },
+  venues: VENUE_COUNTERS,
   jobs: { waitingJobs: "info", failedJobs: "blocks" },
   repairs: {
     repairedSaves: "info",
@@ -70,6 +73,7 @@ function saveOnly(fields: LinkFields) {
     reason: _reason,
     placeId: _placeId,
     matchedRef: _matchedRef,
+    restrictedVenueId: _restrictedVenueId,
     ...rest
   } = fields;
   return rest;
@@ -129,10 +133,11 @@ export async function auditSave(
   ctx: QueryCtx,
   item: Doc<"items">,
   counts: SaveCounts,
+  createVenues: boolean,
 ): Promise<boolean> {
   if ((await liveOwner(ctx, item.userId)) === null) return false;
   if (item.status === "ready") counts.readySaves++;
-  const plan = await planLinks(ctx, item._id, item);
+  const plan = await planLinks(ctx, item._id, item, createVenues);
   if (plan.stored.length > 0) counts.linkedSaves++;
   await countLinks(ctx, plan.stored, counts);
   const difference = linkDifference(plan);
@@ -147,12 +152,29 @@ const isConsistent = ({
   resolution,
   placeId,
   matchedRef,
+  restrictedVenueId,
   reason,
 }: Doc<"savePlaceLinks">) =>
   (placeId !== undefined) === (resolution === "matched") &&
   (matchedRef !== undefined) === (resolution === "matched") &&
+  (restrictedVenueId === undefined || resolution === "candidate") &&
   (reason !== undefined) ===
     (resolution === "ambiguous" || resolution === "excluded");
+
+async function venueProblem(
+  ctx: QueryCtx,
+  { placeId, restrictedVenueId, appleId }: Doc<"savePlaceLinks">,
+): Promise<keyof LinkCounts | null> {
+  if (restrictedVenueId !== undefined) {
+    const venue = await ctx.db.get(restrictedVenueId);
+    if (venue === null) return "danglingVenueLinks";
+    return venue.ref === appleId ? null : "inconsistentLinks";
+  }
+  if (placeId === undefined) return null;
+  const venue = await canonicalPlace(ctx, placeId);
+  if (venue.kind !== "place") return "danglingVenueLinks";
+  return venue.place._id === placeId ? null : "mergedVenueLinks";
+}
 
 async function linkProblems(
   ctx: QueryCtx,
@@ -170,12 +192,9 @@ async function linkProblems(
     )
     .first();
   if (first?._id !== link._id) problems.push("duplicateLinks");
-  if (!isConsistent(link)) problems.push("inconsistentLinks");
-  if (link.placeId === undefined) return problems;
-  const venue = await canonicalPlace(ctx, link.placeId);
-  if (venue.kind !== "place") problems.push("danglingVenueLinks");
-  else if (venue.place._id !== link.placeId) problems.push("mergedVenueLinks");
-  return problems;
+  if (!isConsistent(link)) return [...problems, "inconsistentLinks"];
+  const problem = await venueProblem(ctx, link);
+  return problem === null ? problems : [...problems, problem];
 }
 
 export async function auditLink(
@@ -184,6 +203,7 @@ export async function auditLink(
   counts: LinkCounts,
 ): Promise<Id<"items"> | null> {
   counts.links++;
+  if (link.restrictedVenueId !== undefined) counts.restrictedVenueLinks++;
   const owner = await ctx.db.get(link.userId);
   if (owner?.deleting === true) {
     counts.linksOfDeletingAccounts++;
@@ -201,6 +221,7 @@ export async function auditLink(
 export type LinkScan = {
   saves: SaveCounts;
   links: LinkCounts;
+  venues: CountsOf<typeof VENUE_COUNTERS>;
   jobs: CountsOf<typeof LINK_COUNTERS.jobs>;
   found: Set<Id<"items">>;
 };
@@ -209,6 +230,7 @@ export async function scanLinks(
   ctx: ActionCtx,
   state: Scan,
   pageSize: number,
+  createVenues: boolean,
 ): Promise<LinkScan> {
   const { savePlaceLinks } = internal;
   const found = new Set<Id<"items">>();
@@ -217,7 +239,11 @@ export async function scanLinks(
     state,
     pageSize,
     (cursor, size) =>
-      ctx.runQuery(savePlaceLinks.auditSavesPage, { cursor, pageSize: size }),
+      ctx.runQuery(savePlaceLinks.auditSavesPage, {
+        cursor,
+        pageSize: size,
+        createVenues,
+      }),
     (page) => {
       addInto(saves, page.counts);
       for (const id of page.repairs) found.add(id);
@@ -234,6 +260,13 @@ export async function scanLinks(
       for (const id of page.repairs) found.add(id);
     },
   );
+  const venues = await scanCounts(
+    state,
+    pageSize,
+    VENUE_COUNTERS,
+    (cursor, size) =>
+      ctx.runQuery(savePlaceLinks.auditVenuesPage, { cursor, pageSize: size }),
+  );
   const jobs = await scanCounts(
     state,
     pageSize,
@@ -241,5 +274,5 @@ export async function scanLinks(
     (cursor, size) =>
       ctx.runQuery(savePlaceLinks.auditJobsPage, { cursor, pageSize: size }),
   );
-  return { saves, links, jobs, found };
+  return { saves, links, venues, jobs, found };
 }
