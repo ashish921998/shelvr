@@ -1,4 +1,9 @@
-import type { WithoutSystemFields } from "convex/server";
+import {
+  defineSchema,
+  defineTable,
+  type WithoutSystemFields,
+} from "convex/server";
+import { v } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -33,6 +38,7 @@ import {
   SPOT,
   venue,
 } from "./savePlaceLinks.test.helpers";
+import schema from "./schema";
 import {
   newConvexTest,
   patchSave,
@@ -45,6 +51,13 @@ vi.mock("./model/countScan", { spy: true });
 type Link = Doc<"savePlaceLinks">;
 
 const SECRET = "Marta's birthday spot";
+const brokenLatencies = defineSchema({
+  ...schema.tables,
+  saveLatencies: defineTable({ stage: v.string(), ms: v.string() }).index(
+    "by_stage",
+    ["stage"],
+  ),
+}) as unknown as typeof schema;
 const logs: string[] = [];
 
 beforeEach(() => {
@@ -61,6 +74,38 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
+
+function breakLatencyQueue() {
+  type Syscall = (op: string, args: string) => Promise<unknown>;
+  const { Convex } = globalThis as unknown as {
+    Convex: { asyncSyscall: object };
+  };
+  const { get } = Object.getOwnPropertyDescriptor(Convex, "asyncSyscall")!;
+  let failed = 0;
+  vi.spyOn(Convex, "asyncSyscall", "get").mockImplementation(() => {
+    const syscall: Syscall = get!.call(Convex);
+    return async (op: string, args: string) => {
+      const isSample = op === "1.0/schedule" && args.includes('"stage"');
+      if (!isSample) return await syscall(op, args);
+      failed++;
+      throw new Error("The queue is unavailable");
+    };
+  });
+  return () => failed;
+}
+
+const sampleJobs = (t: TestBackend) =>
+  vi.waitFor(async () => {
+    const jobs = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    const states = jobs
+      .filter(({ name }) => name === "savePlaceBackfill:storeLatency")
+      .map(({ state }) => state.kind);
+    expect(states).not.toContain("pending");
+    expect(states).not.toContain("inProgress");
+    return states;
+  });
 
 const tables = (t: TestBackend) =>
   t.run(async (ctx) => ({
@@ -525,6 +570,7 @@ describe("the latency of ordinary saves", () => {
       await t.mutation(internal.items.finalizeItem, { itemId, reading: {} });
       later(700);
       await runLinkJobs(t);
+      await sampleJobs(t);
     };
     controls("true", "");
     await process("link");
@@ -547,6 +593,54 @@ describe("the latency of ordinary saves", () => {
     expect(await ready()).toBe(1);
     await process("note");
     expect(await ready()).toBe(1);
+  });
+
+  it.each<[string, "ready" | "linked", boolean]>([
+    ["a processed save when its sample cannot be stored", "ready", false],
+    ["a processed save when its sample cannot be queued", "ready", true],
+    ["a save's links when their sample cannot be stored", "linked", false],
+    ["a save's links when their sample cannot be queued", "linked", true],
+  ])("keeps %s", async (_name, stage, isQueueBroken) => {
+    const t = newConvexTest(isQueueBroken ? {} : { schema: brokenLatencies });
+    const { userId } = await signedInUser(t);
+    const isReady = stage === "ready";
+    const itemId = await savePlacesOf(t, userId, [pin("Orchid", "I1")], {
+      status: isReady ? "processing" : "ready",
+    });
+    const queued = isQueueBroken ? breakLatencyQueue() : () => 0;
+    if (isReady)
+      await t.mutation(internal.items.finalizeItem, {
+        itemId,
+        reading: { title: "Done" },
+      });
+    else await runLinkJobs(t);
+    const jobs = await sampleJobs(t);
+    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
+      status: "ready",
+      ...(isReady ? { title: "Done" } : {}),
+    });
+    if (!isReady) {
+      expect(await linksOfSave(t, itemId)).toHaveLength(1);
+      expect(await linkJobs(t)).toEqual([]);
+    }
+    expect(queued() > 0).toBe(isQueueBroken);
+    expect(new Set(jobs)).toEqual(new Set(isQueueBroken ? [] : ["failed"]));
+    expect(
+      await t.run((ctx) => ctx.db.query("saveLatencies").collect()),
+    ).toEqual([]);
+    expect(logs.join()).not.toContain(itemId);
+  });
+
+  it("pauses a run whose saves go on while their samples are lost", async () => {
+    const { t, userId } = await resumed();
+    const queued = breakLatencyQueue();
+    for (let i = 0; i < 25; i++)
+      await savePlacesOf(t, userId, [pin("Orchid", "I1")]);
+    await runLinkJobs(t);
+    later(MINUTE);
+    expect(await linkJobs(t)).toEqual([]);
+    expect(queued()).toBe(25);
+    expect(await runBatches(t)).toMatchObject({ pause: "latency_unknown" });
   });
 
   it("sweeps only old samples", async () => {

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { signEs256Jwt } from "./appleSigning";
 import { logEvent } from "./log";
 import type { AppleVenue } from "./itemFields";
-import { placeKey } from "./plan";
+import { placeKey, squash } from "./plan";
 import { sameValue } from "./sameValue";
 import { keepNearby, MAX_CITY_CHARS, tidyCity, type LatLng } from "./trip";
 import { clipText } from "./clipText";
@@ -167,16 +167,14 @@ const ADDRESS_ABBREVIATIONS = new Map([
   ["st", "street"],
 ]);
 
-export function streetKey(value: string): string {
-  return placeKey(
-    value
-      .toLowerCase()
-      .replace(
-        /\b\p{L}+\b/gu,
-        (word) => ADDRESS_ABBREVIATIONS.get(word) ?? word,
-      ),
-  );
-}
+const spellStreet = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/\b\p{L}+\b/gu, (word) => ADDRESS_ABBREVIATIONS.get(word) ?? word);
+
+const streetKey = (value: string) => placeKey(spellStreet(value));
+
+export const fullStreetKey = (value: string) => squash(spellStreet(value));
 
 function matchesSavedPlace(
   place: z.infer<typeof placeSchema>,
@@ -384,7 +382,7 @@ function venueNamed(
   const labels = z.array(labelSchema).safeParse(reply.data.results);
   if (!labels.success) return null;
   const about = labels.data.flatMap(({ name, id }, at) => {
-    const hasName = placeKey(name) === key;
+    const hasName = squash(name) === key;
     return hasName || id === appleId
       ? [{ at, isBoth: hasName && id === appleId }]
       : [];
@@ -400,7 +398,7 @@ function onlyVenueNamed(
   appleId: string,
   replies: unknown[],
 ): AppleVenue | undefined {
-  const key = placeKey(name);
+  const key = squash(name);
   if (key === "") return undefined;
   const venues = replies.map((body) => venueNamed(key, appleId, body));
   const [first, ...others] = venues.flat();

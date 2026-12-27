@@ -146,7 +146,7 @@ async function resolveLink(
   save: {
     cities: readonly string[];
     conflicts: ReadonlySet<string>;
-    evidence: EvidenceSave;
+    evidence: EvidenceSave | null;
   },
   stored: readonly Link[],
 ): Promise<Outcome> {
@@ -166,6 +166,7 @@ async function resolveLink(
       appleId,
     );
   const venue =
+    save.evidence !== null &&
     venueEvidence(save.evidence, occurrence) === "confirmed"
       ? await restrictedVenueOf(ctx, appleId)
       : null;
@@ -175,16 +176,19 @@ async function resolveLink(
   };
 }
 
-const evidenceOf = async (
+async function evidenceOf(
   ctx: QueryCtx,
-  item: Doc<"items">,
-): Promise<EvidenceSave> =>
-  item.confirmedPlaces?.length ? await withSpaceLabels(ctx, item) : item;
+  item: Doc<"items"> | null,
+): Promise<EvidenceSave | null> {
+  if (item?.status !== "ready") return null;
+  return item.confirmedPlaces?.length ? await withSpaceLabels(ctx, item) : item;
+}
 
-export async function wantedLinks(
+async function wantedLinks(
   ctx: QueryCtx,
   item: Doc<"items"> | null,
   stored: readonly Link[],
+  evidence: EvidenceSave | null,
   onlyAppleId?: string,
 ): Promise<LinkFields[]> {
   if (item === null || item.status !== "ready") return [];
@@ -194,7 +198,7 @@ export async function wantedLinks(
   const save = {
     cities: saveCities(item),
     conflicts: conflictingAppleIds(occurrences),
-    evidence: await evidenceOf(ctx, item),
+    evidence,
   };
   const links: LinkFields[] = [];
   for (const occurrence of occurrences) {
@@ -222,6 +226,7 @@ export async function stillWaits(
     ctx,
     await ctx.db.get(itemId),
     await linksOf(ctx, itemId),
+    null,
     appleId,
   );
   return wanted.some(({ resolution }) => resolution === "candidate");
@@ -286,8 +291,8 @@ export async function planLinks(
   createVenues: boolean,
 ): Promise<LinkPlan> {
   const stored = await linksOf(ctx, itemId);
-  const wanted = await wantedLinks(ctx, item, stored);
-  const evidence = item && (await evidenceOf(ctx, item));
+  const evidence = await evidenceOf(ctx, item);
+  const wanted = await wantedLinks(ctx, item, stored, evidence);
   const sharing = new Set(
     createVenues && evidence !== null
       ? wanted.filter((link) => needsVenue(evidence, link))

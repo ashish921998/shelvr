@@ -1,7 +1,7 @@
 import { type Infer, v } from "convex/values";
 
 import { CURATED_KINDS, CUISINES, PLACE_FEATURES } from "./placeKinds";
-import { placeKey } from "./plan";
+import { placeKey, squash } from "./plan";
 
 export const INTENT_KINDS = [
   "open_url",
@@ -91,6 +91,10 @@ export function savedPlaceKey(
   cities?: readonly string[],
 ): string {
   return placeKey(normalizePlaceName(name, cities));
+}
+
+export function fullPlaceKey(name: string, cities?: readonly string[]): string {
+  return squash(normalizePlaceName(name, cities));
 }
 
 function placeNamesByKey(

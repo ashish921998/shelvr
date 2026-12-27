@@ -1,9 +1,11 @@
+import { internal } from "../_generated/api";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type {
   latencyStageValidator,
   latencyValidator,
   LatencyWatch,
 } from "./linkRunFields";
+import { errorName, logEvent } from "./log";
 import { backfillEnabled } from "./savePlaceBackfill";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -29,7 +31,17 @@ export async function recordLatency(
 ): Promise<void> {
   if (!backfillEnabled()) return;
   const ms = Math.max(0, Math.round(Date.now() - startedAt));
-  await ctx.db.insert("saveLatencies", { stage, ms });
+  try {
+    await ctx.scheduler.runAfter(0, internal.savePlaceBackfill.storeLatency, {
+      stage,
+      ms,
+    });
+  } catch (error) {
+    logEvent("warn", "save_latency_not_queued", {
+      stage,
+      error: errorName(error),
+    });
+  }
 }
 
 async function readStage(

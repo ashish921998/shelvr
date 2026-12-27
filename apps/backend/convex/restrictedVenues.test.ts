@@ -352,6 +352,8 @@ describe("eligibility is decided for each place first", () => {
   );
 
   const cottage = cafe("Rose Cottage", "I77");
+  const LONG = "The Blue Garden ".repeat(5);
+  const longHotel = pin(`${LONG}Hotel`, "I77", { category: "Hotel" });
   const near = { lat: SPOT.lat + 0.001 };
   const beyond = { lat: SPOT.lat + 0.005 };
   const clue = (location: string) => ({
@@ -431,6 +433,30 @@ describe("eligibility is decided for each place first", () => {
     ["a clue with another street", cottage, clue("Elm Street, Lisbon")],
     ["a clue with another number", cottage, clue("12 Mill Lane")],
     ["a clue with another city", cottage, clue("Mill Lane, Porto")],
+    [
+      "a second label that differs after the first 80 characters",
+      longHotel,
+      { places: [`${LONG}Hotel`, `${LONG}Residence`] },
+    ],
+    [
+      "a map label that differs after the first 80 characters",
+      longHotel,
+      {
+        intents: [
+          { kind: "open_maps", label: "Map", value: `${LONG}Residence` },
+        ],
+      },
+    ],
+    [
+      "a street that differs after the first 80 characters",
+      cottage,
+      {
+        ...clue(`${"Old ".repeat(21)}North Road`),
+        confirmedPlaces: confirmation(cottage, {
+          streets: [`${"Old ".repeat(21)}South Road`],
+        }),
+      },
+    ],
     [
       "a venue in another city whose district has the name of this one",
       cottage,

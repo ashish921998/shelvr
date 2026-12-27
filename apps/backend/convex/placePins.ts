@@ -31,9 +31,11 @@ import {
 import { logEvent } from "./model/log";
 import {
   type Confirmation,
+  type Membership,
   provenPlaces,
   withSpaceLabels,
 } from "./model/placeEvidence";
+import { takeWithinBytes } from "./model/readBudget";
 import { sameValue } from "./model/sameValue";
 import { buildSearchText } from "./model/searchText";
 import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
@@ -137,14 +139,20 @@ function mapsNames(intents: Doc<"items">["intents"]): string[] {
     .map((intent) => intent.value.trim());
 }
 
-export async function placesFromAnySource(
-  ctx: QueryCtx,
-  item: Doc<"items">,
-): Promise<string[]> {
-  const joins = await ctx.db
+const MAX_LOOKUP_READ = { maxRows: 1_000, maxBytes: 8 * 1024 * 1024 };
+
+const membershipsOf = (ctx: QueryCtx, item: Doc<"items">) =>
+  ctx.db
     .query("spaceItems")
-    .withIndex("by_item", (q) => q.eq("itemId", item._id))
-    .collect();
+    .withIndex("by_item", (q) => q.eq("itemId", item._id));
+
+export const placesFromAnySource = async (ctx: QueryCtx, item: Doc<"items">) =>
+  placesNamedBy(item, await membershipsOf(ctx, item).collect());
+
+function placesNamedBy(
+  item: Doc<"items">,
+  joins: readonly Membership[],
+): string[] {
   return [
     ...(item.places ?? []),
     ...mapsNames(item.intents),
@@ -158,17 +166,22 @@ export async function placesFromAnySource(
 async function wantedPlaces(
   ctx: QueryCtx,
   item: Doc<"items">,
-): Promise<Map<string, string>> {
-  const names = item.placesEdited
-    ? (item.places ?? [])
-    : await placesFromAnySource(ctx, item);
+): Promise<{
+  wanted: Map<string, string>;
+  memberships?: Membership[];
+  isCut: boolean;
+}> {
+  const read = item.placesEdited
+    ? undefined
+    : await takeWithinBytes(membershipsOf(ctx, item), MAX_LOOKUP_READ);
+  const names = read ? placesNamedBy(item, read.rows) : (item.places ?? []);
   const wanted = new Map<string, string>();
   for (const raw of names) {
     const name = normalizePlaceName(raw, item.cities);
     const key = placeKey(name);
     if (key !== "" && !wanted.has(key)) wanted.set(key, name);
   }
-  return wanted;
+  return { wanted, memberships: read?.rows, isCut: read?.isCut ?? false };
 }
 
 /** Like lookupQuery in model/trip.ts: the city narrows a bare name, unless the name already says it. */
@@ -193,7 +206,7 @@ async function namesToLocate(
   const pinned = new Set(
     (item.placePins ?? []).map((p) => savedPlaceKey(p.name, item.cities)),
   );
-  const wanted = [...(await wantedPlaces(ctx, item))];
+  const wanted = [...(await wantedPlaces(ctx, item)).wanted];
   const kept = wanted.filter(([key]) => pinned.has(key)).length;
   return (
     wanted
@@ -326,14 +339,19 @@ function dropPinsFoundUnderOldClues<P extends { name: string }>(
   });
 }
 
-type Answer = { found: Pin[]; confirmed: Confirmation[] };
+type Answer = {
+  found: Pin[];
+  confirmed: Confirmation[];
+  memberships?: Membership[];
+};
 
 async function newlyConfirmed(
   ctx: QueryCtx,
   item: Doc<"items">,
-  { found, confirmed }: Answer,
+  { found, confirmed, memberships }: Answer,
 ): Promise<Pick<Doc<"items">, "confirmedPlaces"> | undefined> {
-  const save = await withSpaceLabels(ctx, item);
+  if (confirmed.length === 0 && !item.confirmedPlaces?.length) return undefined;
+  const save = await withSpaceLabels(ctx, item, memberships);
   const kept = provenPlaces(save, found, confirmed);
   return sameValue(kept, item.confirmedPlaces ?? [])
     ? undefined
@@ -415,7 +433,7 @@ export const storePins = internalMutation({
       !(await aiAllowed(ctx, item.userId))
     )
       return null;
-    const wanted = await wantedPlaces(ctx, item);
+    const { wanted, memberships, isCut } = await wantedPlaces(ctx, item);
     const found = dropPinsFoundUnderOldClues(
       args.found,
       args.cluesSearched,
@@ -424,9 +442,11 @@ export const storePins = internalMutation({
     const isCorrected =
       item.placesEdited && args.pinsVersion !== pinsVersion(item);
     const answer = isCorrected
-      ? { found: [], confirmed: [] }
-      : { found, confirmed: args.confirmed ?? [] };
-    if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
+      ? { found: [], confirmed: [], memberships }
+      : { found, confirmed: args.confirmed ?? [], memberships };
+    const keepsPins =
+      item.placesEdited || args.keepPins || args.preserveCoordinates || isCut;
+    if (keepsPins) {
       await addPinsBesideOwnerPins(
         ctx,
         item,

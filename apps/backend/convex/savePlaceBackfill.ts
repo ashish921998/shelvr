@@ -21,6 +21,7 @@ import {
   startScan,
 } from "./model/countScan";
 import {
+  latencyStageValidator,
   latencyValidator,
   latencyWatchValidator,
   type LinkRunPass,
@@ -419,6 +420,15 @@ export const status = internalQuery({
       ...shown
     } = run;
     return { ...shown, recentLatency: await recentLatency(ctx, run.watch) };
+  },
+});
+
+export const storeLatency = internalMutation({
+  args: { stage: latencyStageValidator, ms: v.number() },
+  returns: v.null(),
+  handler: async (ctx, sample) => {
+    await ctx.db.insert("saveLatencies", sample);
+    return null;
   },
 });
 
