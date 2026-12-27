@@ -216,6 +216,10 @@ describe("eligibility is decided for each place first", () => {
     "The Old Rectory, Church Lane",
     "Casa Flor, Rua do Sol",
     "Haus Linde, Gartenstraße",
+    "Haus Linde, Gartenstr.",
+    "The Old Rectory, Church Lane Oxford",
+    "Casa Flor, R. do Sol",
+    "Casa Sol, C/ Mayor",
   ])("keeps %s private when Apple does not call it a venue", async (name) => {
     const t = newConvexTest();
     const ana = await signedInUser(t);
@@ -243,9 +247,11 @@ describe("eligibility is decided for each place first", () => {
       pin("Ramiro, Av. Almirante Reis 1", "I1", { category: "Restaurant" }),
       pin("Orchid, Alfama", "I2"),
       pin("Orchid, St. Louis", "I3"),
+      pin("Avó Gina", "I4"),
+      pin("Street Food Market", "I5"),
     ]);
     await runLinkJobs(t);
-    expect((await refs(t)).sort()).toEqual(["I1", "I2", "I3"]);
+    expect((await refs(t)).sort()).toEqual(["I1", "I2", "I3", "I4", "I5"]);
   });
 
   it("lets go of a record when a link starts to read like an address", async () => {

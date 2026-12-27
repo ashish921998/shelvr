@@ -6,8 +6,17 @@ import { ownership } from "./providerRefs";
 
 const PROVIDER = "apple";
 
-const STREET =
-  /^(?:rua|avenida|av|travessa|calle|carrer|corso|viale|vicolo|rue|impasse|via|avenue)\b|(?:stra(?:ß|ss)e|gasse|weg)$/i;
+const LEADING =
+  "rua|avenida|av|travessa|calle|carrer|corso|viale|vicolo|rue|impasse|via|avenue";
+const TRAILING = "ave|street|road|rd|lane|ln|boulevard|blvd";
+const STREET_FIRST = new RegExp(
+  `^(?:(?:${LEADING})(?![\\p{L}\\p{N}])|r\\.|c/)|(?:stra(?:ß|ss)e|str\\.|gasse|weg)$`,
+  "iu",
+);
+const STREET_WITHIN = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${LEADING}|${TRAILING})(?![\\p{L}\\p{N}])`,
+  "iu",
+);
 
 export const VENUE_COUNTERS = {
   restrictedVenues: "info",
@@ -22,7 +31,13 @@ const mayBeAddress = (label: string) =>
   /\p{N}/u.test(label) ||
   label
     .split(",")
-    .some((part) => isAddressPart(part) || STREET.test(part.trim()));
+    .map((part) => part.trim())
+    .some(
+      (part, at) =>
+        isAddressPart(part) ||
+        STREET_FIRST.test(part) ||
+        (at > 0 && STREET_WITHIN.test(part)),
+    );
 
 export const isShareable = ({
   name,

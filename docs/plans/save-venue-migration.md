@@ -213,9 +213,10 @@ shared identity for each valid provider ID, even with no verified venue. `model/
   city name, a conflict, a missing or malformed ID and a name with no pin never do, even when another place or person has the same ID. An ID is malformed when it has a
   character other than letters, digits, `_`, `.` and `-`, or is over 200 characters. That is not a check that Apple issued it.
 - **A stricter address check.** The rules above read only the part of a label before its first comma, so `Flat B, 12 Elm Road` is a private `candidate`. When Apple gives the pin no category, a
-  number or a street word in any part of any of its labels keeps it out of the shared table (`isShareable`). A pin with an Apple category is a venue, so `Ramiro, Av. Almirante Reis 1` still qualifies.
+  number anywhere in a label keeps it out of the shared table, and so does a street word that starts or ends the name or appears after a comma (`isShareable`). A pin with an Apple category is a venue, so `Ramiro, Av. Almirante Reis 1` still qualifies.
   Such a place keeps its private link, and can still link to a verified venue. `links_candidate` minus `restrictedVenueLinks` in the audit counts them, once the control is on and the audit has caught up.
-  Known miss: a named house with no number, street or category, such as `The Old Rectory`. Its record would hold only the ID.
+  Known misses have no number and no category: a named house such as `The Old Rectory`, a street in the middle of a name, and street words the list lacks, such as `Close` or `Largo`.
+  Such a record would hold only the ID. Any Apple category is taken as proof of a venue.
 - **When a verified venue has the ID**, in any status, the link goes to it, and no record is created.
 - **One writer.** `planLinks` and `applyLinks` do this for live jobs, for candidates that already exist (through the daily audit), for repairs and for older saves. Creating looks the ID up in
   an index and inserts in the same transaction, so of two saves at once Convex runs one again, and it finds the first one's record.
