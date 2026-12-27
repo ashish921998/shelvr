@@ -324,8 +324,8 @@ export async function verifySavePlaceBackfill({
 
   await begin();
   await rest();
-  let slowed;
-  for (let i = 0; i < 3 && slowed !== "latency"; i++) {
+  let slowed = "latency_unknown";
+  for (let i = 0; i < 3 && slowed === "latency_unknown"; i++) {
     await run("resume", { batchSize: 1 });
     await measure(10 * USUAL_MS);
     await later(3000);
