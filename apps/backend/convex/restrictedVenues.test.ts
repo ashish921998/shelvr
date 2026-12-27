@@ -1402,6 +1402,7 @@ describe("nothing public", () => {
   const PRIVATE_READERS = [
     "model/restrictedVenues.ts",
     "model/savePlaceLinks.ts",
+    "model/savePlaceReverify.ts",
     "model/savePlaceLinkAudit.ts",
     "model/savePlaceBackfill.ts",
     "savePlaceLinks.ts",

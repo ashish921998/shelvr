@@ -12,12 +12,14 @@ import {
   addInto,
   countsValidatorOf,
   cursorArgs,
+  isLimitError,
   pageResult,
   pageSizeOf,
   readinessOf,
   readinessValidator,
   scan,
   scanArgs,
+  scanStopValidator,
   startScan,
 } from "./model/countScan";
 import {
@@ -44,12 +46,14 @@ import {
   type BackfillCounts,
   type BackfillPage,
   backfillReadiness,
+  openBackfill,
   planPage,
   writesOf,
   zeroBackfillCounts,
 } from "./model/savePlaceBackfill";
 import { LINK_COUNTERS, scanLinks } from "./model/savePlaceLinkAudit";
 import { applyLinks } from "./model/savePlaceLinks";
+import { openReverify } from "./model/savePlaceReverify";
 
 type Run = Doc<"savePlaceLinkRuns">;
 
@@ -81,6 +85,7 @@ export const previewPage = internalQuery({
 
 const previewValidator = v.object({
   scanComplete: v.boolean(),
+  scanStopped: v.optional(scanStopValidator),
   pages: v.number(),
   readiness: readinessValidator,
   saves: savesCounts,
@@ -108,13 +113,15 @@ export const preview = internalAction({
     );
     saves.newVenues = newVenues.size;
     const readiness = backfillReadiness(state.complete, saves);
-    logEvent("info", "save_place_backfill_preview", {
+    logEvent(state.complete ? "info" : "warn", "save_place_backfill_preview", {
       scanComplete: state.complete,
+      scanStopped: state.stopped,
       ready: readiness.ready,
       ...saves,
     });
     return {
       scanComplete: state.complete,
+      ...(state.stopped ? { scanStopped: state.stopped } : {}),
       pages: state.pages,
       readiness,
       saves,
@@ -122,22 +129,11 @@ export const preview = internalAction({
   },
 });
 
-async function openRun(ctx: QueryCtx): Promise<Run | null> {
-  for (const state of ["running", "paused"] as const) {
-    const run = await ctx.db
-      .query("savePlaceLinkRuns")
-      .withIndex("by_state", (q) => q.eq("state", state))
-      .first();
-    if (run !== null) return run;
-  }
-  return null;
-}
-
 const newestRun = (ctx: QueryCtx) =>
   ctx.db.query("savePlaceLinkRuns").order("desc").first();
 
 async function requireOpenRun(ctx: QueryCtx): Promise<Run> {
-  const run = await openRun(ctx);
+  const run = await openBackfill(ctx);
   if (run === null) throw new Error("No backfill is open");
   return run;
 }
@@ -161,7 +157,7 @@ async function newestSave(ctx: QueryCtx): Promise<number> {
 }
 
 const schedule = (ctx: MutationCtx, run: Pick<Run, "_id" | "step">) =>
-  ctx.scheduler.runAfter(BATCH_GAP_MS, internal.savePlaceBackfill.step, {
+  ctx.scheduler.runAfter(BATCH_GAP_MS, internal.savePlaceBackfill.runStep, {
     runId: run._id,
     step: run.step,
   });
@@ -220,8 +216,10 @@ export const start = internalMutation({
   returns: v.id("savePlaceLinkRuns"),
   handler: async (ctx) => {
     requireEnabled();
-    if ((await openRun(ctx)) !== null)
+    if ((await openBackfill(ctx)) !== null)
       throw new Error("A backfill is already open. Resume or cancel it first");
+    if ((await openReverify(ctx)) !== null)
+      throw new Error("A re-verification is open. Finish or cancel it first");
     await requireNoFailedJob(ctx);
     const last = await newestRun(ctx);
     const watch = await startWatch(ctx, last?.finishedAt ?? 0);
@@ -359,8 +357,10 @@ async function writeBatch(
   });
 }
 
+const stepArgs = { runId: v.id("savePlaceLinkRuns"), step: v.number() };
+
 export const step = internalMutation({
-  args: { runId: v.id("savePlaceLinkRuns"), step: v.number() },
+  args: stepArgs,
   returns: v.null(),
   handler: async (ctx, args) => {
     const run = await ctx.db.get(args.runId);
@@ -382,12 +382,44 @@ export const step = internalMutation({
         until: run.until,
       });
     } catch (error) {
+      if (isLimitError(error)) throw error;
       await stop(ctx, run, "error", { error: errorName(error) });
       return null;
     }
     if (planned.kind === "page")
       await writeBatch(ctx, { ...run, watch }, planned);
     else await moveOn(ctx, run, { batchSize: Math.floor(run.batchSize / 2) });
+    return null;
+  },
+});
+
+export const stepFailed = internalMutation({
+  args: { ...stepArgs, error: v.string(), isLimit: v.boolean() },
+  returns: v.null(),
+  handler: async (ctx, { runId, step, error, isLimit }) => {
+    const run = await ctx.db.get(runId);
+    if (run?.state !== "running" || run.step !== step) return null;
+    if (isLimit && run.batchSize > 1)
+      await moveOn(ctx, run, { batchSize: Math.floor(run.batchSize / 2) });
+    else await stop(ctx, run, "error", { error });
+    return null;
+  },
+});
+
+export const runStep = internalAction({
+  args: stepArgs,
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    try {
+      await ctx.runMutation(internal.savePlaceBackfill.step, args);
+    } catch (error) {
+      const isLimit = isLimitError(error);
+      await ctx.runMutation(internal.savePlaceBackfill.stepFailed, {
+        ...args,
+        error: isLimit ? "limit" : errorName(error),
+        isLimit,
+      });
+    }
     return null;
   },
 });
@@ -508,6 +540,7 @@ export const verify = internalAction({
     logEvent(complete ? "info" : "warn", "save_place_backfill_verified", {
       complete,
       scanComplete: state.complete,
+      scanStopped: state.stopped,
       runState: run?.state,
       ...saves,
       ...links,

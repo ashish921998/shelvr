@@ -61,6 +61,19 @@ export const backfillEnabled = () =>
   venuesEnabled() &&
   env.SAVE_PLACE_BACKFILL_ENABLED === "true";
 
+export async function openBackfill(
+  ctx: QueryCtx,
+): Promise<Doc<"savePlaceLinkRuns"> | null> {
+  for (const state of ["running", "paused"] as const) {
+    const run = await ctx.db
+      .query("savePlaceLinkRuns")
+      .withIndex("by_state", (q) => q.eq("state", state))
+      .first();
+    if (run !== null) return run;
+  }
+  return null;
+}
+
 export const backfillReadiness = (
   scanComplete: boolean,
   saves: BackfillCounts,

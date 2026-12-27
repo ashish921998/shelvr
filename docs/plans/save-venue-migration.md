@@ -98,7 +98,7 @@ The house-number rule is conservative. A name such as `Studio 54` is excluded as
 
 ### Running the preview
 
-`saveVenuePreview:preview` is an internal action. It pages through `users`, `items` and `savePlaces` with internal queries of at most 100 rows and 4 MB each. The users pass reads no saves; it takes its save counts from the saves pass. The saves and `savePlaces` pages check `ctx.meta.getTransactionMetrics()` after each save or row, while they read a save's removals, and before each catalog lookup. That count comes from the runtime, so every document read is included, a deleting owner's too. Each owner is read once per page. A page that has read more than 8 MB returns `{ kind: "overBudget" }` and is read again at half the page size, down to one row. This keeps each query well under Convex's 16 MiB read limit. A single save that passes the budget on its own stops that pass: the saves or `savePlaces` after it are not counted, and the report is incomplete. The action folds the counts in memory and returns one report. It reads the catalog only by `by_apple_id`, makes no provider call, writes nothing and schedules nothing. It logs one `save_venue_preview` line with counts only. The report holds counts, the largest save's sizes and, for each city with at least five saves, that city's `placeKey` and counts, so two spellings of one city share a row. Smaller cities are added up into one `smallCities` entry. It holds no names, Apple IDs, user IDs or item IDs. Every counter is reported, with 0 when it never fired. `pageSize` sets the rows per page (1 to 100, default 25). `maxPages` sets one page budget for all three passes together (default 2,000). A report with `scanComplete: false` ran out of page budget, met a save whose reads alone passed the byte budget, or cut off a save's removals. The counts do not depend on the page size, so a rerun on unchanged data gives the same report.
+`saveVenuePreview:preview` is an internal action. It pages through `users`, `items` and `savePlaces` with internal queries of at most 100 rows and 4 MB each. The users pass reads no saves; it takes its save counts from the saves pass. The saves and `savePlaces` pages check `ctx.meta.getTransactionMetrics()` after each save or row, while they read a save's removals, and before each catalog lookup. That count comes from the runtime, so every document read is included, a deleting owner's too. Each owner is read once per page. A page that has read more than 8 MB returns `{ kind: "overBudget" }` and is read again at half the page size, down to one row. This keeps each query well under Convex's 16 MiB read limit. A single save that passes the budget on its own stops that pass: the saves or `savePlaces` after it are not counted, and the report is incomplete. The action folds the counts in memory and returns one report. It reads the catalog only by `by_apple_id`, makes no provider call, writes nothing and schedules nothing. It logs one `save_venue_preview` line with counts only. The report holds counts, the largest save's sizes and, for each city with at least five saves, that city's `placeKey` and counts, so two spellings of one city share a row. Smaller cities are added up into one `smallCities` entry. It holds no names, Apple IDs, user IDs or item IDs. Every counter is reported, with 0 when it never fired. `pageSize` sets the rows per page (1 to 100, default 25). `maxPages` sets one page budget for all three passes together (default 2,000). A page that Convex stops at its one-second limit is read again in the same way: half the size, from the same place, with every try counted in `maxPages`. After twenty good pages in a row the size doubles again, up to the size asked for. A report with `scanComplete: false` ran out of page budget or time, met a save whose reads alone passed the byte budget, or cut off a save's removals. The counts do not depend on the page size, so a rerun on unchanged data gives the same report.
 
 The function is not deployed. After the deploy that carries it, run it from `apps/backend`:
 
@@ -304,7 +304,7 @@ deploy starts the job.
 - **Checkpoint.** One `savePlaceLinkRuns` row holds the state, the page cursor and the counts of each pass, and nothing about a person. A batch writes its links and
   moves the checkpoint in one transaction, so neither happens without the other. Each batch carries a step number, so a repeated or late one does nothing.
 - **Limits.** The first run uses ten saves a batch, with one batch in flight and a second between batches. A batch over 8 MB of reads, 3,000 queries or 1,000 link and record writes
-  is planned again at half the size before it writes. A batch of one save is written whatever it costs. A pass covers the saves that existed when it began; the live writer links newer ones.
+  is planned again at half the size before it writes. So is one that Convex stops at its one-second limit: an action runs each batch, and a small mutation of its own then halves the size at the same checkpoint. The stopped batch wrote nothing. When one save alone takes too long the run pauses with `error` and says `limit`. A batch of one save is written whatever it costs. A pass covers the saves that existed when it began; the live writer links newer ones.
 - **The first batch is always ten saves or fewer.** Until it is written, `resume` ignores a larger `batchSize`, whatever paused the run.
 - **It pauses when saves slow down.** While all three controls are on, `saveLatencies` gets two numbers for ordinary saves: `ready`, from the start of processing a link to the end, and `linked`, from when its link job was added until the link was written. A row is a stage, milliseconds and the time of measuring, and nothing about a person or a save. Old rows go after two weeks. A small job of its own writes each row, and the checks go by the time of measuring, so a late row cannot count for another run. Because the job is separate, a measurement that cannot be stored or queued never undoes a save or its links. It only leaves the sample out.
   - `start` needs a baseline: at least 20 samples of each stage from the last seven days and after the last run ended. Without it nothing starts.
@@ -313,7 +313,7 @@ deploy starts the job.
   - Neither pause ends by itself. An operator looks at `watch` and `recentLatency` in `savePlaceBackfill:status`, and `resume` begins a new check against the same baseline.
 - **It pauses** also after the first batch, after each pass, on an error while it plans a batch, when a control turns off, and after a batch, or a whole pass, with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
   source that no link or two links claim. From the second pass on, an `unlinkedSaves` pauses it too. A pause for `error` wrote nothing. A pause for `difference` comes
-  after the batch wrote its links. An error while it writes undoes the whole batch and records no pause, so the run still says `running`: read the backend log, then `resume`.
+  after the batch wrote its links. An error while it writes undoes the whole batch and pauses with `error` too. If the backend stops between two batches, the run still says `running` with an old `updatedAt`: `pause`, then `resume`.
 - **It finishes** only when a pass after the first one writes nothing and has no blocking count. A new pass does not begin while link jobs are queued. After ten passes it asks for the cause.
 - **`savePlaceBackfill:verify`** scans every save against its links, and every link back to its save, owner and venue. `complete` is true only when the last run
   finished, the scan was complete and no link is wrong, waiting or missing. It does not read `savePlaces` again; the previews do. Candidates and other private places are counted under `links_*` and never as failures, but a confirmed candidate without its shared record keeps `complete` false.
@@ -383,8 +383,66 @@ run that says `running` but no longer moves. A run that cannot go on is ended wi
 
 **To repair a wrong mapping**, follow [Stop and roll back](#stop-and-roll-back): fix it, raise `MAPPING_VERSION` and deploy. Then set all three controls to `true` again, cancel the open run if there is one, wait for 20 new samples of each stage, and start a new run. It rewrites older links from each current save.
 
+**If a preview is incomplete**, `scanStopped` says why: `limit` (one save alone is too much), `pages` (raise `maxPages`), `time` (eight minutes passed) or `error` (read the backend log). Its counts are partial and `ready` is false. The daily audit and `verify` stop in the same way and log `scanStopped`.
+
 **To rehearse it**, set up an empty local backend as in [the editor's check](../architecture/place-editor.md#check-it-on-a-local-backend) and run `node ../../tools/verify-save-place-backfill.mjs`. It must print
 ten numbered lines and `The save place backfill workflow passed`. `savePlaceBackfill.workflow.test.ts` runs the same steps on `convex-test`.
+
+### Check older saves against Apple
+
+A save gets evidence only when our server looks its places up, so saves from before that have none and stay private. This job asks Apple again about those. It adds private
+evidence to a save and does nothing else: no pin, name, link, record or search text changes, and nothing is published. `savePlaceReverify.ts` holds it, and
+`model/savePlaceReverify.ts` its rules. It runs only while `SAVE_PLACE_REVERIFY_ENABLED` is exactly `true`. That ships unset, no cron or deploy starts the job, and starting it needs the owner's approval.
+
+- **What it may ask about.** A place in a ready save that is a `candidate`, has an Apple ID and a category on the short public list, has no evidence yet, and whose every label in the save gives one plain name. The person must be a live account that has not turned AI off, and must not have corrected the save's places. Everything else is skipped and counted, without a call.
+- **A place with no category is always skipped.** The rule needs the pin's category to match Apple's, and this job never changes a pin. Those saves stay private until an ordinary lookup or the person changes them.
+- **What it sends.** First only the Apple ID, to Apple's place lookup. That answer has a name, a point and a city, but no category, so one more lookup is needed: it searches with Apple's own name, city and point from the first answer. If Apple's name is not the pin's name, the second lookup does not happen. No label, pin, link or text of a person is sent.
+- **When it counts as proof.** Apple must return the same ID both times, agree with itself on the city and the point, and be the only result with that name or ID. Then the same rules as for a new save decide, with the current save: name, branch, street, city, distance, category and one category for each ID.
+- **It checks again** before the first lookup, before the second and in the write: the switch, the run, AI permission, the account, the save's version and whether the place is still eligible. Any change means it stores nothing.
+- **Limits.** One save at a time, one call at a time, and a second between saves with calls. A place costs at most three calls and each save one more for a token. `maxCalls` is from 16 to 10,000, and Apple allows 25,000 a day for the whole team, the app included. The calls of a save are reserved before the first one, and what was not used is given back. A step that dies keeps its reservation, so the count can only be too high.
+- **It pauses** with `canary` after five places, with `call_limit` before a save it cannot afford, with `refused` at once when Apple rejects the key, with `unavailable` after three tries a minute or two apart, with `switched_off`, `operator` or `error`. It continues at the save where it stopped, and asks again only about places of that save with no evidence.
+- **One at a time.** It does not start while a backfill is open, and a backfill does not start while it is open.
+- **What it keeps.** One `savePlaceReverifyRuns` row with counts, times and an opaque cursor. Status and logs show counts only.
+
+#### Run it in production
+
+Each step needs approval, and merging starts none of them. Record the dates and counts in [places execution](places-execution.md). Run from `apps/backend`.
+
+1. **Estimate.** This works while the switch is off and calls nobody. `places_eligible` is what it would ask about, `mostCalls` the most calls that could take, and `venues` the different Apple IDs. `scanComplete` must be true.
+
+   ```bash
+   pnpm exec convex run --prod savePlaceReverify:preview '{}'
+   ```
+
+2. **First five.** Keep `SAVE_PLACE_BACKFILL_ENABLED` and `SAVE_PLACE_VENUES_ENABLED` off, so new evidence has no effect yet. `approved` says that the owner agreed to real calls.
+
+   ```bash
+   pnpm exec convex env set --prod SAVE_PLACE_REVERIFY_ENABLED true
+   ```
+
+   ```bash
+   pnpm exec convex run --prod savePlaceReverify:start '{"approved":true,"maxCalls":100}'
+   ```
+
+   ```bash
+   pnpm exec convex run --prod savePlaceReverify:status '{}'
+   ```
+
+   Wait for the pause `canary` and read `counts`. `confirmed` and each reason for skipping should be believable before anything goes on.
+
+3. **The rest.** Give it a limit from the estimate.
+
+   ```bash
+   pnpm exec convex run --prod savePlaceReverify:resume '{"approved":true,"maxCalls":4000}'
+   ```
+
+4. When `state` is `finished`, set the switch to `false` and run the estimate again. `places_already_confirmed` should have grown by about `confirmed`. A place that Apple did not confirm stays eligible, so a second run would ask again.
+
+**To stop**, run `savePlaceReverify:pause` or set the switch to `false`. No call starts after that, and at most the one in flight ends. `savePlaceReverify:cancel` ends the run for good. If it says `running` with an old `updatedAt`, `pause` and then `resume`.
+
+**To roll back**, keep `SAVE_PLACE_VENUES_ENABLED` and the backfill off. Without them the evidence is read by nobody and shown to nobody. There is no bulk undo: evidence from this job looks the same as evidence from an ordinary lookup, so it cannot be picked out later. That is why the first five are checked before the rest. If the rule itself was wrong, fix it and raise `MAPPING_VERSION`, because the rule is applied again each time a link is planned.
+
+**To rehearse it**, use an empty local backend and run `node ../../tools/verify-save-place-reverify.mjs`. It pushes a copy of the backend whose Apple address is a fake server on this machine, with made-up keys, and puts the real code back at the end. No request leaves the machine. It must print seven numbered lines and `The save place re-verification workflow passed`. Its last step reads more than 600 saves, 31 of them dense, through both previews.
 
 ## Switch readers only where it helps
 

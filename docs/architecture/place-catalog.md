@@ -91,7 +91,8 @@ What exists on `main` on 20 December 2026:
   each new or changed save, but only while `SAVE_PLACE_LINKS_ENABLED` is `true`. No reader uses them. An eligible Apple id with no
   venue gets one shared `restrictedVenues` row, once `SAVE_PLACE_VENUES_ENABLED` is `true`, and that ships unset. See
   [Phase 5B as built](../plans/save-venue-migration.md#phase-5b-as-built). Older saves get theirs from a backfill that also ships
-  off: [Phase 6 as built](../plans/save-venue-migration.md#phase-6-as-built).
+  off: [Phase 6 as built](../plans/save-venue-migration.md#phase-6-as-built). Older saves have no evidence for a shared record until
+  [a job that also ships off](../plans/save-venue-migration.md#check-older-saves-against-apple) asks Apple about them.
 - **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five `places`
   indexes, and `cities` and `cityNames`. Phase 2B adds `placeProviderRefs` and `placeMatchReviews`,
   with `setProviderRef` (`model/providerRefs.ts`) as the only writer of refs and of the `appleId`

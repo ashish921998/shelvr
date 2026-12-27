@@ -25,6 +25,7 @@ import {
   linkRunPauseValidator,
   linkRunStateValidator,
 } from "./model/linkRunFields";
+import { reverifyRunFields } from "./model/reverifyRunFields";
 import {
   matchedByValidator,
   matchReviewReasonValidator,
@@ -630,6 +631,13 @@ export default defineSchema({
     startedAt: v.number(),
     updatedAt: v.number(),
     finishedAt: v.optional(v.number()),
+  }).index("by_state", ["state"]),
+
+  savePlaceReverifyRuns: defineTable({
+    ...reverifyRunFields,
+    step: v.number(),
+    until: v.number(),
+    cursor: v.optional(v.string()),
   }).index("by_state", ["state"]),
 
   saveLatencies: defineTable({

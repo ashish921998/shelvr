@@ -829,6 +829,108 @@ describe("an interruption", () => {
     expect(run.passes.map(({ counts }) => counts.saves)).toEqual([7, 7]);
   });
 
+  const TIMED_OUT = new Error(
+    "Function execution timed out (maximum duration: 1s)",
+  );
+  const act = async (t: TestBackend) =>
+    t.action(internal.savePlaceBackfill.runStep, await nextStep(t));
+
+  it("reads a batch that ran out of time again in smaller parts", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 12);
+    await start(t);
+    const sizes: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      vi.mocked(overBudget).mockRejectedValueOnce(TIMED_OUT);
+      await act(t);
+      expect(await allLinks(t)).toEqual([]);
+      expect(await latestRun(t)).toMatchObject({ state: "running" });
+      sizes.push((await latestRun(t)).batchSize);
+    }
+    expect(sizes).toEqual([5, 2, 1]);
+    await act(t);
+    expect(await latestRun(t)).toMatchObject({
+      state: "paused",
+      pause: "first_batch",
+    });
+    expect(await allLinks(t)).toHaveLength(1);
+    const run = await settleRun(t);
+    expect(run.passes.map(({ counts }) => counts.saves)).toEqual([12, 12]);
+    expect(await allLinks(t)).toHaveLength(12);
+  });
+
+  it("pauses when one save alone runs out of time", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 3);
+    await start(t);
+    await t.mutation(internal.savePlaceBackfill.pause, {});
+    await resume(t, 1);
+    vi.mocked(overBudget).mockRejectedValueOnce(TIMED_OUT);
+    await act(t);
+    expect(await latestRun(t)).toMatchObject({
+      state: "paused",
+      pause: "error",
+      error: "limit",
+    });
+    expect(await allLinks(t)).toEqual([]);
+  });
+
+  it("ignores a late failure once the run was paused", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, 3);
+    await start(t);
+    const at = await nextStep(t);
+    await t.mutation(internal.savePlaceBackfill.pause, {});
+    const paused = await latestRun(t);
+    await t.mutation(internal.savePlaceBackfill.stepFailed, {
+      ...at,
+      error: "limit",
+      isLimit: true,
+    });
+    expect(await latestRun(t)).toEqual(paused);
+  });
+
+  it("previews the same counts after a page runs out of time", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await asHistory(() => manySaves(t, userId, 30));
+    const { pages: _pages, ...whole } = await preview(t);
+    expect(whole).toMatchObject({ scanComplete: true, saves: { saves: 30 } });
+    vi.mocked(overBudget)
+      .mockRejectedValueOnce(TIMED_OUT)
+      .mockRejectedValueOnce(TIMED_OUT);
+    const { pages, ...retried } = await preview(t, { pageSize: 100 });
+    expect(retried).toEqual(whole);
+    expect(pages).toBe(4);
+  });
+
+  it("reports a preview that cannot go on as incomplete", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await asHistory(() => manySaves(t, userId, 5));
+    vi.mocked(overBudget).mockRejectedValue(TIMED_OUT);
+    const stuck = await preview(t);
+    vi.mocked(overBudget).mockRejectedValue(new Error("Synthetic"));
+    const broken = await preview(t);
+    vi.mocked(overBudget).mockReset();
+    expect(stuck).toMatchObject({
+      scanComplete: false,
+      scanStopped: "limit",
+      pages: 6,
+      readiness: { ready: false },
+      saves: { saves: 0 },
+    });
+    expect(broken).toMatchObject({
+      scanComplete: false,
+      scanStopped: "error",
+      pages: 1,
+      readiness: { ready: false },
+    });
+  });
+
   it("waits for queued links before the second pass", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);

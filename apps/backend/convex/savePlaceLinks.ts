@@ -290,6 +290,7 @@ export const audit = internalAction({
     const readiness = readinessOf(LINK_COUNTERS, report);
     logEvent(readiness.ready ? "info" : "warn", "save_place_links_audit", {
       scanComplete: state.complete,
+      scanStopped: state.stopped,
       ready: readiness.ready,
       ...saves,
       ...links,

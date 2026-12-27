@@ -96,43 +96,92 @@ function sharesWord(label: string, name: string): boolean {
   return wordsOf(label).some((word) => words.has(word));
 }
 
-function labelsAbout(save: EvidenceSave, { city }: Place, pin: Pin): string[] {
+type Reading = {
+  labels: {
+    label: string;
+    key: string;
+    matchKey: string;
+    text: string;
+    cities: ReadonlySet<string>;
+    hasDetails: boolean;
+    isAddress: boolean;
+  }[];
+  confirmed: { appleId: string; key: string }[];
+  cityKeys: ReadonlySet<string>;
+};
+
+const readings = new WeakMap<EvidenceSave, Reading>();
+
+function readingOf(save: EvidenceSave): Reading {
+  const known = readings.get(save);
+  if (known !== undefined) return known;
   const cities = save.cities ?? [];
   const pins = save.placePins ?? [];
-  const name = nameOf(pin.name, cities);
-  const matchKey = (label: string) =>
-    savedPlaceKey(partsOf(label)[0] ?? "", cities);
-  const cityKeys = new Set(cities.map(squash));
-  const otherVenues = new Set(
-    (save.confirmedPlaces ?? [])
-      .filter(
-        (evidence) =>
-          evidence.venue.appleId !== pin.appleId &&
-          isStillPinned(evidence, pins),
-      )
-      .map((evidence) => nameOf(evidence.pin.name, cities)),
-  );
-  const others = [
+  const labels = [
     ...(save.places ?? []),
     ...pins.map((each) => each.name),
     ...mapLabels(save.intents ?? []),
     ...(save.spaceLabels ?? []),
-  ].filter((label) => {
-    const key = nameOf(label, cities);
-    if (key !== name && otherVenues.has(key)) return false;
-    const { named } = readLabel(label, cities);
-    if (named.size > 0 && !named.has(placeKey(city ?? ""))) return false;
+  ].map((label) => ({
+    label,
+    key: nameOf(label, cities),
+    matchKey: savedPlaceKey(partsOf(label)[0] ?? "", cities),
+    text: squash(label),
+    cities: new Set(readLabel(label, cities).named.keys()),
+    hasDetails: partsOf(label).length > 1,
+    isAddress: isAddressLabel(label),
+  }));
+  const reading = {
+    labels,
+    confirmed: (save.confirmedPlaces ?? [])
+      .filter((evidence) => isStillPinned(evidence, pins))
+      .map(({ pin, venue }) => ({
+        appleId: venue.appleId,
+        key: nameOf(pin.name, cities),
+      })),
+    cityKeys: new Set(cities.map(squash)),
+  };
+  readings.set(save, reading);
+  return reading;
+}
+
+function labelsAbout(save: EvidenceSave, { city }: Place, pin: Pin): string[] {
+  const { labels, confirmed, cityKeys } = readingOf(save);
+  const name = nameOf(pin.name, save.cities ?? []);
+  const pinKey = savedPlaceKey(partsOf(pin.name)[0] ?? "", save.cities ?? []);
+  const cityKey = placeKey(city ?? "");
+  const otherVenues = new Set(
+    confirmed
+      .filter(({ appleId }) => appleId !== pin.appleId)
+      .map(({ key }) => key),
+  );
+  const others = labels.filter((each) => {
+    if (each.key !== name && otherVenues.has(each.key)) return false;
+    if (each.cities.size > 0 && !each.cities.has(cityKey)) return false;
     const isShorterName =
-      partsOf(label).length > 1 &&
-      !cityKeys.has(key) &&
-      [key, matchKey(label)].some((each) => name.includes(each));
+      each.hasDetails &&
+      !cityKeys.has(each.key) &&
+      [each.key, each.matchKey].some((key) => name.includes(key));
     return (
       isShorterName ||
-      squash(label).includes(matchKey(pin.name)) ||
-      (isAddressLabel(label) && sharesWord(label, pin.name))
+      each.text.includes(pinKey) ||
+      (each.isAddress && sharesWord(each.label, pin.name))
     );
   });
-  return [pin.name, ...others];
+  return [pin.name, ...others.map(({ label }) => label)];
+}
+
+function agreesOnName(
+  { cities = [] }: EvidenceSave,
+  pin: Pin,
+  labels: readonly string[],
+): boolean {
+  const name = nameOf(pin.name, cities);
+  return (
+    labels.every((label) => !/\p{N}/u.test(label)) &&
+    !isAddressPart(partsOf(pin.name)[0] ?? "") &&
+    labels.every((label) => nameOf(label, cities) === name)
+  );
 }
 
 function supportsWording(
@@ -146,16 +195,12 @@ function supportsWording(
       ? partsOf(location)
       : [],
   );
-  const cities = save.cities ?? [];
-  const name = nameOf(pin.name, cities);
   const named = labels.map(partsOf);
   const areas = [venue.city, venue.district ?? "", ...venue.regions];
   const areaKeys = new Set(areas.map(squash));
   const roads = new Set(venue.streets.map(roadKey));
   return (
-    labels.every((label) => !/\p{N}/u.test(label)) &&
-    !isAddressPart(partsOf(pin.name)[0] ?? "") &&
-    labels.every((label) => nameOf(label, cities) === name) &&
+    agreesOnName(save, pin, labels) &&
     [...named.flatMap(([, ...details]) => details), ...clues].every(
       (detail) => areaKeys.has(squash(detail)) || roads.has(roadKey(detail)),
     )
@@ -174,19 +219,36 @@ function isInCity(
   );
 }
 
-function proofsOf(save: EvidenceSave, place: Place): ConfirmedPlace[] {
-  const source = place.sources.find(({ kind }) => kind === "pin");
+function pinnedPlace(save: EvidenceSave, { sources, city }: Place) {
+  const source = sources.find(({ kind }) => kind === "pin");
   const pin = source && save.placePins?.[source.index];
-  const { city } = place;
-  if (pin === undefined || city === undefined || save.spaceLabels === null)
-    return [];
-  const labels = labelsAbout(save, place, pin);
-  return (save.confirmedPlaces ?? []).filter(
+  return pin === undefined || city === undefined || save.spaceLabels === null
+    ? null
+    : { pin, city };
+}
+
+function proofsOf(save: EvidenceSave, place: Place): ConfirmedPlace[] {
+  const pinned = pinnedPlace(save, place);
+  if (pinned === null) return [];
+  const { pin, city } = pinned;
+  const nearby = (save.confirmedPlaces ?? []).filter(
     (evidence) =>
       isStillPinned(evidence, [pin]) &&
       distanceKm(pin, evidence.venue) <= SAME_PLACE_KM &&
-      isInCity(save.cities ?? [], city, evidence.venue) &&
-      supportsWording(save, pin, labels, evidence.venue),
+      isInCity(save.cities ?? [], city, evidence.venue),
+  );
+  if (nearby.length === 0) return [];
+  const labels = labelsAbout(save, place, pin);
+  return nearby.filter(({ venue }) =>
+    supportsWording(save, pin, labels, venue),
+  );
+}
+
+export function couldBeProven(save: EvidenceSave, place: Place): boolean {
+  const pinned = pinnedPlace(save, place);
+  return (
+    pinned !== null &&
+    agreesOnName(save, pinned.pin, labelsAbout(save, place, pinned.pin))
   );
 }
 

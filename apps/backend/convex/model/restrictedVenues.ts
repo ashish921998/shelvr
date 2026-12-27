@@ -35,6 +35,9 @@ const PUBLIC_CATEGORIES = new Set([
   "Zoo",
 ]);
 
+export const isPublicCategory = (category: string) =>
+  PUBLIC_CATEGORIES.has(category);
+
 export const EVIDENCE = {
   confirmed: "info",
   category_missing: "info",
@@ -67,7 +70,7 @@ export function venueEvidence(
   );
   if (sharesId.some(({ category }) => category !== venue.category))
     return "category_conflict";
-  return PUBLIC_CATEGORIES.has(venue.category)
+  return isPublicCategory(venue.category)
     ? "confirmed"
     : "category_not_eligible";
 }
