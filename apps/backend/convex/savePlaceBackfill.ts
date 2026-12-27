@@ -268,7 +268,9 @@ export const resume = internalMutation({
   handler: async (ctx, args) => {
     requireEnabled();
     const run = await requireOpenRun(ctx);
-    const batchSize = pageSizeOf(args.batchSize ?? run.batchSize);
+    const asked = pageSizeOf(args.batchSize ?? run.batchSize);
+    const isFirstBatch = run.passes.length === 1 && run.passes[0].batches === 0;
+    const batchSize = isFirstBatch ? Math.min(asked, FIRST_BATCH) : asked;
     const passDone = run.passes.at(-1)?.finishedAt !== undefined;
     await moveOn(ctx, run, {
       batchSize,

@@ -21,6 +21,7 @@ import {
 } from "./savePlaceBackfill.test.helpers";
 import {
   allLinks,
+  confirmed,
   linkJobs,
   pin,
   reconcile,
@@ -40,15 +41,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const categories = fc.constantFrom("Cafe", "Cafe", "Museum", undefined);
+const cafesOf = (all: (ReturnType<typeof pin> & { category?: string })[]) =>
+  confirmed(...all.filter(({ category }) => category === "Cafe"));
 const pins = fc.array(
   fc
     .tuple(
       fc.constantFrom("Orchid", "Ramiro", "Rua Augusta 24"),
       fc.option(fc.constantFrom("I1", "I2"), { nil: undefined }),
       fc.constantFrom(0, 0.05),
+      categories,
     )
-    .map(([name, appleId, north]) =>
-      pin(name, appleId, { lat: SPOT.lat + north }),
+    .map(([name, appleId, north, category]) =>
+      pin(name, appleId, { lat: SPOT.lat + north, category }),
     ),
   { maxLength: 3 },
 );
@@ -85,7 +90,12 @@ it("ends with every save linked once, whatever happens between its batches", asy
         await asHistory(async () => {
           for (const [index, each] of history.entries()) {
             const owner = index % 2;
-            const id = await savePlacesOf(t, people[owner].userId, each);
+            const id = await savePlacesOf(
+              t,
+              people[owner].userId,
+              each,
+              cafesOf(each),
+            );
             saves.push({ id, owner });
           }
         });
@@ -121,7 +131,12 @@ it("ends with every save linked once, whatever happens between its batches", asy
               );
             deleting = true;
           } else if (next.kind === "save") {
-            const id = await savePlacesOf(t, people[0].userId, next.pins);
+            const id = await savePlacesOf(
+              t,
+              people[0].userId,
+              next.pins,
+              cafesOf(next.pins),
+            );
             saves.push({ id, owner: 0 });
           } else {
             const save = saves[next.at % saves.length];
@@ -146,6 +161,7 @@ it("ends with every save linked once, whatever happens between its batches", asy
                         status: "ready",
                         placePins: next.pins,
                         places: next.pins.map(({ name }) => name),
+                        ...cafesOf(next.pins),
                       },
                 ),
               );

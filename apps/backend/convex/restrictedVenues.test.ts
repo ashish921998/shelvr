@@ -5,6 +5,7 @@ import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { seedLisbon } from "./placeImportPreview.test.helpers";
 import { insertPlace } from "./placeRefs.test.helpers";
+import type { EVIDENCE } from "./model/restrictedVenues";
 import { restrictedVenues, sweepVenues } from "./restrictedVenues.test.helpers";
 import {
   asHistory,
@@ -21,10 +22,13 @@ import {
 import {
   allLinks,
   audit,
+  cafe,
+  confirmed,
   linksOfSave,
   pin,
   reconcile,
   runLinkJobs,
+  saveConfirmed,
   savePlacesOf,
   SPOT,
   venue,
@@ -74,14 +78,15 @@ const holding = (...placePins: ReturnType<typeof pin>[]) => ({
   status: "ready" as const,
   placePins,
   places: placePins.map(({ name }) => name),
+  ...confirmed(...placePins),
 });
 
 async function twoSaves() {
   const t = newConvexTest();
   const ana = await signedInUser(t);
   const ben = await signedInUser(t);
-  const mine = await savePlacesOf(t, ana.userId, [pin(SECRET, "I77")]);
-  const theirs = await savePlacesOf(t, ben.userId, [pin("Orchid", "I77")]);
+  const mine = await saveConfirmed(t, ana.userId, [cafe(SECRET, "I77")]);
+  const theirs = await saveConfirmed(t, ben.userId, [cafe("Orchid", "I77")]);
   await runLinkJobs(t);
   return { t, ana, ben, mine, theirs };
 }
@@ -120,7 +125,10 @@ describe("one shared record for an eligible id", () => {
     const { userId } = await signedInUser(t);
     await venue(t, "Orchid", "I1");
     await venue(t, "Hidden", "I2", { status: "hidden" });
-    await savePlacesOf(t, userId, [pin("Orchid", "I1"), pin("Hidden", "I2")]);
+    await saveConfirmed(t, userId, [
+      cafe("Orchid", "I1"),
+      cafe("Hidden", "I2"),
+    ]);
     await runLinkJobs(t);
     expect(brief(await allLinks(t))).toEqual(["matched", "matched"]);
     expect(await restrictedVenues(t)).toEqual([]);
@@ -137,7 +145,7 @@ describe("one shared record for an eligible id", () => {
     await edit(t, mine, { status: "ready" });
     await runLinkJobs(t);
     expect(await restrictedVenues(t)).toEqual(before);
-    await edit(t, mine, holding(pin("Lotus", "I78")));
+    await edit(t, mine, holding(cafe("Lotus", "I78")));
     await runLinkJobs(t);
     expect(await refs(t)).toEqual(["I77", "I78"]);
     await sweepVenues(t);
@@ -147,7 +155,10 @@ describe("one shared record for an eligible id", () => {
   it("shares a record between two repeats in one save", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);
-    await savePlacesOf(t, userId, [pin("Orchid", "I1"), pin("Orchid", "I1")]);
+    await saveConfirmed(t, userId, [
+      cafe("Orchid", "I1"),
+      cafe("Orchid", "I1"),
+    ]);
     await runLinkJobs(t);
     expect(brief(await allLinks(t))).toEqual([
       "candidate shared",
@@ -160,33 +171,33 @@ describe("one shared record for an eligible id", () => {
 describe("eligibility is decided for each place first", () => {
   const far = { lat: SPOT.lat + 0.05 };
   const ineligible: [string, ReturnType<typeof pin>[], string[]][] = [
-    ["an address", [pin("Rua Augusta 24", "I77")], ["excluded address"]],
+    ["an address", [cafe("Rua Augusta 24", "I77")], ["excluded address"]],
     [
       "a sensitive place",
       [pin("Clinic", "I77", { category: "Hospital" })],
       ["excluded sensitive"],
     ],
-    ["a city", [pin("Lisbon", "I77")], ["excluded locality"]],
-    ["a malformed id", [pin("Orchid", "I77 or so")], ["missing_id"]],
+    ["a city", [cafe("Lisbon", "I77")], ["excluded locality"]],
+    ["a malformed id", [cafe("Orchid", "I77 or so")], ["missing_id"]],
     ["no id", [pin("Orchid")], ["missing_id"]],
     [
       "one id for two names",
-      [pin("Orchid", "I77"), pin("Lotus", "I77")],
+      [cafe("Orchid", "I77"), cafe("Lotus", "I77")],
       ["ambiguous save_conflict", "ambiguous save_conflict"],
     ],
     [
       "one id for two branches",
-      [pin("Orchid", "I77"), pin("Orchid", "I77", far)],
+      [cafe("Orchid", "I77"), cafe("Orchid", "I77", far)],
       ["ambiguous save_conflict", "ambiguous save_conflict"],
     ],
     [
       "one id that is sensitive under the same name",
-      [pin("Orchid", "I77"), pin("Orchid", "I77", { category: "School" })],
+      [cafe("Orchid", "I77"), pin("Orchid", "I77", { category: "School" })],
       ["ambiguous save_conflict", "excluded sensitive"],
     ],
     [
       "one id that is also an address",
-      [pin("Orchid", "I77"), pin("Rua Augusta 24", "I77")],
+      [cafe("Orchid", "I77"), cafe("Rua Augusta 24", "I77")],
       ["ambiguous save_conflict", "excluded address"],
     ],
   ];
@@ -197,11 +208,11 @@ describe("eligibility is decided for each place first", () => {
       const t = newConvexTest();
       const ana = await signedInUser(t);
       const ben = await signedInUser(t);
-      const itemId = await savePlacesOf(t, ana.userId, placePins);
+      const itemId = await saveConfirmed(t, ana.userId, placePins);
       await runLinkJobs(t);
       expect(brief(await linksOfSave(t, itemId))).toEqual(expected);
       expect(await restrictedVenues(t)).toEqual([]);
-      const other = await savePlacesOf(t, ben.userId, [pin("Orchid", "I77")]);
+      const other = await saveConfirmed(t, ben.userId, [cafe("Orchid", "I77")]);
       await runLinkJobs(t);
       await audit(t);
       expect(brief(await linksOfSave(t, other))).toEqual(["candidate shared"]);
@@ -209,63 +220,240 @@ describe("eligibility is decided for each place first", () => {
     },
   );
 
-  it.each([
-    "Flat B, 12 Elm Road",
-    "Rua Augusta 24 r/c",
-    "1-2-3 Shibuya",
-    "The Old Rectory, Church Lane",
-    "Casa Flor, Rua do Sol",
-    "Haus Linde, Gartenstraße",
-    "Haus Linde, Gartenstr.",
-    "The Old Rectory, Church Lane Oxford",
-    "Casa Flor, R. do Sol",
-    "Casa Sol, C/ Mayor",
-  ])("keeps %s private when Apple does not call it a venue", async (name) => {
+  const orchid = cafe("Orchid", "I77");
+  const hotel = pin("Orchid", "I77", { category: "Hotel" });
+  const evidence: [
+    string,
+    ReturnType<typeof pin>,
+    ReturnType<typeof pin>[],
+    keyof typeof EVIDENCE,
+  ][] = [
+    ["a named home", pin("Rose Cottage", "I77"), [], "category_missing"],
+    [
+      "a home that Apple's nearest venue was offered for",
+      pin("Rose Cottage", "I77"),
+      [orchid],
+      "category_missing",
+    ],
+    [
+      "a venue without a category",
+      pin("Orchid", "I77"),
+      [],
+      "category_missing",
+    ],
+    [
+      "a blank category",
+      pin("Orchid", "I77", { category: "  " }),
+      [],
+      "category_missing",
+    ],
+    ["a category nobody confirmed", orchid, [], "category_untrusted"],
+    [
+      "a home that a client calls a restaurant",
+      pin("The Old Rectory", "I77", { category: "Restaurant" }),
+      [],
+      "category_untrusted",
+    ],
+    [
+      "a category that a correction changed",
+      pin("Orchid", "I77", { category: "Museum" }),
+      [orchid],
+      "category_untrusted",
+    ],
+    [
+      "a category confirmed for the id before a correction",
+      orchid,
+      [cafe("Orchid", "I76")],
+      "category_untrusted",
+    ],
+    [
+      "an address written over a confirmed venue",
+      cafe("Flat B, 12 Elm Road", "I77"),
+      [orchid],
+      "category_untrusted",
+    ],
+    [
+      "a home written over a confirmed venue",
+      cafe("Rose Cottage", "I77"),
+      [orchid],
+      "category_untrusted",
+    ],
+    [
+      "a confirmed venue moved elsewhere",
+      cafe("Orchid", "I77", far),
+      [orchid],
+      "category_untrusted",
+    ],
+    [
+      "a hospital that a client calls a cafe",
+      orchid,
+      [pin("Orchid", "I77", { category: "Hospital" })],
+      "category_untrusted",
+    ],
+    ["a confirmed hotel", hotel, [hotel], "category_not_eligible"],
+    [
+      "a note as an id",
+      cafe("Orchid", "private_note"),
+      [],
+      "category_untrusted",
+    ],
+    ["dots as an id", cafe("Orchid", "..."), [], "category_untrusted"],
+  ];
+
+  it.each(evidence)(
+    "keeps %s private on every path",
+    async (_name, place, known, counter) => {
+      const t = newConvexTest();
+      const ana = await signedInUser(t);
+      const ben = await signedInUser(t);
+      const fields = confirmed(...known);
+      const older = await asHistory(() =>
+        savePlacesOf(t, ana.userId, [place], fields),
+      );
+      const { saves } = await preview(t);
+      expect(saves).toMatchObject({
+        [`candidates_${counter}`]: 1,
+        links_candidate: 1,
+        candidates_confirmed: 0,
+        newVenues: 0,
+      });
+      expect((await backfill(t)).state).toBe("finished");
+      const live = await savePlacesOf(t, ana.userId, [place], fields);
+      await runLinkJobs(t);
+      expect((await audit(t)).repairs.repairedSaves).toBe(0);
+      expect(await restrictedVenues(t)).toEqual([]);
+      await saveConfirmed(t, ben.userId, [
+        cafe("Orchid", place.appleId ?? "I77"),
+      ]);
+      await runLinkJobs(t);
+      expect((await audit(t)).repairs.repairedSaves).toBe(0);
+      expect(await refs(t)).toEqual([place.appleId]);
+      for (const itemId of [older, live])
+        expect(brief(await linksOfSave(t, itemId))).toEqual(["candidate"]);
+      expect((await verify(t)).complete).toBe(true);
+    },
+  );
+
+  it.each(["...", "private_note"])(
+    "keeps the id %j from a correction private, whatever category it claims",
+    async (appleId) => {
+      const t = newConvexTest();
+      const ana = await signedInUser(t, { pro: true });
+      const itemId = await saveConfirmed(t, ana.userId, [
+        cafe("Orchid", "I77"),
+      ]);
+      await runLinkJobs(t);
+      const { version } = (await ana.t.query(api.placeCorrections.getPlaces, {
+        itemId,
+      }))!;
+      await ana.t.mutation(api.placeCorrections.savePlaces, {
+        itemId,
+        version,
+        places: [cafe("Orchid", appleId)],
+      });
+      expect(
+        (await t.run((ctx) => ctx.db.get(itemId)))?.confirmedPlaces,
+      ).toEqual([]);
+      await runLinkJobs(t);
+      await audit(t);
+      await sweepVenues(t);
+      expect(await linksOfSave(t, itemId)).toMatchObject([
+        { appleId, corrected: true, resolution: "candidate" },
+      ]);
+      expect(await restrictedVenues(t)).toEqual([]);
+      expect((await backfill(t)).state).toBe("finished");
+      expect(await restrictedVenues(t)).toEqual([]);
+      expect((await verify(t)).complete).toBe(true);
+    },
+  );
+
+  it("keeps sharing a confirmed place that a correction leaves alone", async () => {
     const t = newConvexTest();
-    const ana = await signedInUser(t);
-    const ben = await signedInUser(t);
-    const home = await savePlacesOf(t, ana.userId, [pin(name, "I77")]);
-    const paired = await savePlacesOf(t, ana.userId, [pin(name, "I77")], {
-      places: [name.split(",")[0]],
+    const ana = await signedInUser(t, { pro: true });
+    const kept = cafe("Orchid", "I77");
+    const itemId = await saveConfirmed(t, ana.userId, [
+      kept,
+      cafe("Lotus", "I78"),
+    ]);
+    await runLinkJobs(t);
+    const { version } = (await ana.t.query(api.placeCorrections.getPlaces, {
+      itemId,
+    }))!;
+    await ana.t.mutation(api.placeCorrections.savePlaces, {
+      itemId,
+      version,
+      places: [kept, cafe("Lily", "I79")],
     });
     await runLinkJobs(t);
-    expect((await preview(t)).saves.newVenues).toBe(0);
-    expect(await restrictedVenues(t)).toEqual([]);
-    await savePlacesOf(t, ben.userId, [pin("Orchid", "I77")]);
-    await runLinkJobs(t);
-    expect((await audit(t)).repairs.repairedSaves).toBe(0);
-    for (const itemId of [home, paired])
-      for (const link of await linksOfSave(t, itemId))
-        expect(link.restrictedVenueId).toBeUndefined();
+    expect(brief(await linksOfSave(t, itemId))).toEqual([
+      "candidate shared",
+      "candidate",
+    ]);
+    await sweepVenues(t);
     expect(await refs(t)).toEqual(["I77"]);
   });
 
-  it("shares a venue that Apple names, whatever its label holds", async () => {
-    const t = newConvexTest();
-    const { userId } = await signedInUser(t);
-    await savePlacesOf(t, userId, [
-      pin("Ramiro, Av. Almirante Reis 1", "I1", { category: "Restaurant" }),
-      pin("Orchid, Alfama", "I2"),
-      pin("Orchid, St. Louis", "I3"),
-      pin("Avó Gina", "I4"),
-      pin("Street Food Market", "I5"),
-    ]);
-    await runLinkJobs(t);
-    expect((await refs(t)).sort()).toEqual(["I1", "I2", "I3", "I4", "I5"]);
-  });
-
-  it("lets go of a record when a link starts to read like an address", async () => {
-    const { t, mine } = await twoSaves();
-    await edit(t, mine, holding(pin("Orchid, 12 Elm Road", "I77")));
-    await runLinkJobs(t);
+  it("lets go of a record once its evidence is gone", async () => {
+    const { t, mine, theirs } = await twoSaves();
+    await t.run((ctx) => ctx.db.patch(mine, { confirmedPlaces: [] }));
+    expect((await verify(t)).saves.catalogChangedSaves).toBe(1);
+    expect((await audit(t)).repairs.repairedSaves).toBe(1);
     expect(brief(await linksOfSave(t, mine))).toEqual(["candidate"]);
+    expect(brief(await linksOfSave(t, theirs))).toEqual(["candidate shared"]);
     expect((await audit(t)).readiness.ready).toBe(true);
   });
+
+  const HOSPITALS = [
+    "Hospital",
+    "hospital",
+    " Hospital ",
+    "HOSPITAL\u200b",
+    "MKPOICategoryHospital",
+  ];
+
+  it.each(HOSPITALS)(
+    "treats %j as sensitive on every path",
+    async (category) => {
+      const t = newConvexTest();
+      const { userId } = await signedInUser(t);
+      const clinic = pin("Orchid", "I1", { category });
+      const alone = [clinic];
+      const mixed = [clinic, cafe("Orchid", "I1")];
+      const older = await asHistory(async () => [
+        await saveConfirmed(t, userId, alone),
+        await saveConfirmed(t, userId, mixed),
+      ]);
+      expect((await preview(t)).saves).toMatchObject({
+        excluded_sensitive: 2,
+        ambiguous_save_conflict: 1,
+        links_candidate: 0,
+        newVenues: 0,
+      });
+      await backfill(t);
+      const live = [
+        await saveConfirmed(t, userId, alone),
+        await saveConfirmed(t, userId, mixed),
+      ];
+      await runLinkJobs(t);
+      expect((await audit(t)).repairs.repairedSaves).toBe(0);
+      for (const [first, second] of [older, live]) {
+        expect(brief(await linksOfSave(t, first))).toEqual([
+          "excluded sensitive",
+        ]);
+        expect(brief(await linksOfSave(t, second))).toEqual([
+          "excluded sensitive",
+          "ambiguous save_conflict",
+        ]);
+      }
+      expect(await restrictedVenues(t)).toEqual([]);
+      expect((await verify(t)).complete).toBe(true);
+    },
+  );
 
   it("keeps a name and a removed place private", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);
-    const itemId = await savePlacesOf(t, userId, [pin("Gone", "I8")], {
+    const itemId = await saveConfirmed(t, userId, [cafe("Gone", "I8")], {
       places: ["Gone", "Name only"],
     });
     vi.setSystemTime(Date.now() + 1000);
@@ -292,13 +480,13 @@ describe("eligibility is decided for each place first", () => {
     await venue(t, "Elsewhere", "I5", { city: "Porto" });
     await insertPlace(t, "Twin", { ...SPOT, appleId: "I6" });
     await insertPlace(t, "Twin", { ...SPOT, appleId: "I6" });
-    const itemId = await savePlacesOf(t, userId, [
-      pin("Orchid", "I1"),
-      pin("Rua Augusta 24", "I2"),
+    const itemId = await saveConfirmed(t, userId, [
+      cafe("Orchid", "I1"),
+      cafe("Rua Augusta 24", "I2"),
       pin("Clinic", "I3", { category: "Hospital" }),
-      pin("Lotus", "I4"),
-      pin("Elsewhere", "I5"),
-      pin("Twin", "I6"),
+      cafe("Lotus", "I4"),
+      cafe("Elsewhere", "I5"),
+      cafe("Twin", "I6"),
       pin("No id"),
     ]);
     await runLinkJobs(t);
@@ -399,7 +587,7 @@ describe("a verified venue takes over", () => {
   it("never shares again once a new save finds the verified venue", async () => {
     const { t, ana } = await twoSaves();
     const placeId = await venue(t, "Orchid", "I77");
-    const late = await savePlacesOf(t, ana.userId, [pin("Orchid", "I77")]);
+    const late = await saveConfirmed(t, ana.userId, [cafe("Orchid", "I77")]);
     await runLinkJobs(t);
     expect(await linksOfSave(t, late)).toMatchObject([{ placeId }]);
     expect(await refs(t)).toEqual(["I77"]);
@@ -415,6 +603,19 @@ describe("a verified venue takes over", () => {
       "ambiguous point_conflict",
     ]);
     expect(await restrictedVenues(t)).toEqual([]);
+  });
+
+  it("counts a record as verified only when one venue owns its id", async () => {
+    const { t } = await twoSaves();
+    const placeId = await insertPlace(t, "Orchid", { ...SPOT, appleId: "I77" });
+    const other = await insertPlace(t, "Orchid", { ...SPOT, appleId: "I77" });
+    const verified = async () =>
+      (await audit(t, { readOnly: true })).venues.verifiedRestrictedVenues;
+    expect(await verified()).toBe(0);
+    await t.run((ctx) => ctx.db.delete(other));
+    expect(await verified()).toBe(1);
+    await t.run((ctx) => ctx.db.delete(placeId));
+    expect(await verified()).toBe(0);
   });
 
   it("shares a record again when the venue and its id are gone", async () => {
@@ -495,8 +696,8 @@ describe("the control turns off again", () => {
     const before = await allLinks(t);
     controls("true", "true", "");
     await expect(start(t)).rejects.toThrow("must all be true");
-    const known = await savePlacesOf(t, ana.userId, [pin("Again", "I77")]);
-    const fresh = await savePlacesOf(t, ana.userId, [pin("Lotus", "I78")]);
+    const known = await saveConfirmed(t, ana.userId, [cafe("Again", "I77")]);
+    const fresh = await saveConfirmed(t, ana.userId, [cafe("Lotus", "I78")]);
     await runLinkJobs(t);
     await reconcile(t, mine);
     const report = await audit(t);
@@ -543,9 +744,9 @@ describe("older saves", () => {
     const people = [await signedInUser(t), await signedInUser(t)];
     await asHistory(async () => {
       for (let i = 0; i < 24; i++)
-        await savePlacesOf(t, people[i % 2].userId, [
-          pin("Orchid", `I${i % 5}`),
-          pin("Rua Augusta 24", "I99"),
+        await saveConfirmed(t, people[i % 2].userId, [
+          cafe("Orchid", `I${i % 5}`),
+          cafe("Rua Augusta 24", "I99"),
         ]);
     });
     return { t, people };
@@ -586,7 +787,10 @@ describe("older saves", () => {
     const { t, people } = await history();
     await start(t);
     await runBatches(t);
-    await savePlacesOf(t, people[0].userId, [pin("New", "I4"), pin("B", "I7")]);
+    await saveConfirmed(t, people[0].userId, [
+      cafe("New", "I4"),
+      cafe("B", "I7"),
+    ]);
     await runLinkJobs(t);
     await sweepVenues(t);
     await resume(t);
@@ -676,7 +880,9 @@ describe("the audits", () => {
   it("log and report counts only", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);
-    await asHistory(() => savePlacesOf(t, userId, [pin(SECRET, "I-PRIVATE")]));
+    await asHistory(() =>
+      saveConfirmed(t, userId, [cafe(SECRET, "I-PRIVATE")]),
+    );
     const reports = [await preview(t), await backfill(t), await verify(t)];
     const [shared] = await restrictedVenues(t);
     await t.run(async (ctx) => {

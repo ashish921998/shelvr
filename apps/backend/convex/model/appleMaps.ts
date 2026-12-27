@@ -127,6 +127,7 @@ type FoundPlace = LatLng & {
   city?: string;
   appleId?: string;
   category?: string;
+  venueName?: string;
 };
 
 type SavedLookup = {
@@ -259,6 +260,9 @@ export function firstPlace(
           : {}),
         ...(place.data.id ? { appleId: place.data.id } : {}),
         ...(place.data.poiCategory ? { category: place.data.poiCategory } : {}),
+        ...(place.data.id && place.data.poiCategory && name
+          ? { venueName: name }
+          : {}),
       };
     }
   }

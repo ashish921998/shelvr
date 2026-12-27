@@ -51,6 +51,18 @@ export const placePinsValidator = v.array(
   }),
 );
 
+export const confirmedPlacesValidator = v.array(
+  v.object({
+    name: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+    appleId: v.string(),
+    category: v.string(),
+  }),
+);
+
+export type ConfirmedPlace = Infer<typeof confirmedPlacesValidator>[number];
+
 export const placeLocationsValidator = v.array(
   v.object({ name: v.string(), location: v.string() }),
 );

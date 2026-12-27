@@ -17,6 +17,19 @@ export const pin = (name: string, appleId?: string, fields = {}) => ({
   ...fields,
 });
 
+export const cafe = (name: string, appleId: string, fields = {}) =>
+  pin(name, appleId, { category: "Cafe", ...fields });
+
+export const confirmed = (
+  ...pins: (ReturnType<typeof pin> & { category?: string })[]
+) => ({
+  confirmedPlaces: pins.flatMap(({ name, lat, lng, appleId, category }) =>
+    appleId === undefined || category === undefined
+      ? []
+      : [{ name, lat, lng, appleId, category }],
+  ),
+});
+
 export const savePlacesOf = (
   t: TestBackend,
   userId: Id<"users">,
@@ -36,6 +49,14 @@ export const savePlacesOf = (
       ...fields,
     }),
   );
+
+export const saveConfirmed = (
+  t: TestBackend,
+  userId: Id<"users">,
+  placePins: ReturnType<typeof pin>[],
+  fields: Save = {},
+) =>
+  savePlacesOf(t, userId, placePins, { ...confirmed(...placePins), ...fields });
 
 export async function venue(
   t: TestBackend,

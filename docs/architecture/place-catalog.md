@@ -544,7 +544,7 @@ savePlaceLinks: defineTable({
   .index("by_restricted_venue", ["restrictedVenueId"]) // whether a shared record is in use
   .index("by_apple_id_and_resolution", ["appleId", "resolution"]), // the sweep finds unresolved links
 
-// restrictedVenues: one row per provider id that eligible saves hold and no venue has (Phase 6).
+// restrictedVenues: one row per provider id that a confirmed save holds and no venue has (Phase 6).
 restrictedVenues: defineTable({ provider: providerValidator, ref: v.string() })
   .index("by_provider_and_ref", ["provider", "ref"]),
 
@@ -1256,7 +1256,7 @@ two differ. The other tables named above do not exist yet. Each one adds its own
 
 **The Phase 1 rules still decide new links.** Only a provider id can link a save; today that is an
 Apple id, a second catalog row with that id makes the occurrence ambiguous, and an id with no row is
-a `candidate` that never becomes a `places` row. It points at the one `restrictedVenues` row of that id, which holds the provider and the id only
+a `candidate` that never becomes a `places` row. Once our server has evidence that it is a public venue, it points at the one `restrictedVenues` row of that id, which holds the provider and the id only
 ([the shared record](../plans/save-venue-migration.md#the-shared-record-of-an-unverified-id)). When Phase 5 writes links it resolves an id through
 `placeProviderRefs` by `by_provider_and_ref`, **in either state**, and follows `mergedInto` once.
 For an Apple id held by one `places` row, that is the same answer `places.by_apple_id` gives today.

@@ -10,6 +10,8 @@ import {
 import { controls } from "./savePlaceBackfill.test.helpers";
 import {
   allLinks,
+  cafe,
+  confirmed,
   audit,
   linkJobs,
   pin,
@@ -30,15 +32,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const categories = fc.constantFrom("Cafe", "Cafe", "Museum", undefined);
+const cafesOf = (all: (ReturnType<typeof pin> & { category?: string })[]) =>
+  confirmed(...all.filter(({ category }) => category === "Cafe"));
 const pins = fc.array(
   fc
     .tuple(
       fc.constantFrom("Orchid", "Ramiro", "Rua Augusta 24"),
       fc.option(fc.constantFrom("I1", "I2", "I3"), { nil: undefined }),
       fc.constantFrom(0, 0.001, 0.05),
+      categories,
     )
-    .map(([name, appleId, north]) =>
-      pin(name, appleId, { lat: SPOT.lat + north }),
+    .map(([name, appleId, north, category]) =>
+      pin(name, appleId, { lat: SPOT.lat + north, category }),
     ),
   { maxLength: 4 },
 );
@@ -75,16 +81,21 @@ it("agrees with the saves after any order of changes, late jobs and lost jobs", 
         const people = [await signedInUser(t), await signedInUser(t)];
         const saves: { id: Id<"items">; owner: number }[] = [];
         for (const [owner, person] of people.entries()) {
-          const first = [pin("Orchid", "I1"), pin("Ramiro", "I2")];
+          const first = [cafe("Orchid", "I1"), cafe("Ramiro", "I2")];
           saves.push({
-            id: await savePlacesOf(t, person.userId, first),
+            id: await savePlacesOf(t, person.userId, first, cafesOf(first)),
             owner,
           });
         }
         for (const next of steps) {
           if (next.kind === "save") {
             const owner = next.owner % 2;
-            const id = await savePlacesOf(t, people[owner].userId, next.pins);
+            const id = await savePlacesOf(
+              t,
+              people[owner].userId,
+              next.pins,
+              cafesOf(next.pins),
+            );
             saves.push({ id, owner });
           } else if (next.kind === "venue") {
             await insertPlace(t, "Orchid", { ...SPOT, appleId: next.appleId });
@@ -122,6 +133,7 @@ it("agrees with the saves after any order of changes, late jobs and lost jobs", 
                         status: "ready",
                         placePins: next.pins,
                         places: next.pins.map(({ name }) => name),
+                        ...cafesOf(next.pins),
                       },
                 ),
               );

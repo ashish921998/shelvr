@@ -1950,6 +1950,71 @@ describe("pin cuisines", () => {
   });
 });
 
+describe("confirmed places", () => {
+  const confirmedOf = async (
+    t: ReturnType<typeof newConvexTest>,
+    itemId: Id<"items">,
+  ) => (await t.run((ctx) => ctx.db.get(itemId)))?.confirmedPlaces;
+
+  it("keeps the id and category that one Apple reply gave for the name", async () => {
+    await withMaps(true);
+    const { t, itemId, pins } = await setup(["Ramiro"]);
+    await t.action(internal.placePins.locateItem, { itemId });
+    const [{ city: _city, ...pin }] = (await pins())!;
+    expect(await confirmedOf(t, itemId)).toEqual([pin]);
+    expect(pin).toMatchObject({ name: "Ramiro", category: "Cafe" });
+  });
+
+  it("does not confirm a ranked venue with another name", async () => {
+    await withMaps(true, "The Bakery Next Door");
+    const { t, itemId, pins } = await setup(["Rose Cottage"]);
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await pins()).toMatchObject([
+      { name: "Rose Cottage", category: "Cafe" },
+    ]);
+    expect(await confirmedOf(t, itemId)).toBeUndefined();
+  });
+
+  const found = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
+  const cafe = { ...found, category: "Cafe" };
+
+  it("forgets a category that a later reply no longer gives", async () => {
+    const { t, itemId, pins } = await setup(["Ramiro"]);
+    await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
+    expect(await confirmedOf(t, itemId)).toEqual([cafe]);
+    await storeCurrentPins(t, { itemId, found: [found] });
+    expect(await pins()).toMatchObject([{ appleId: "I1", category: "Cafe" }]);
+    expect(await confirmedOf(t, itemId)).toEqual([]);
+  });
+
+  it("confirms an unchanged pin and queues its links once", async () => {
+    vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+    const { t, itemId, pins } = await setup(["Ramiro"]);
+    await storeCurrentPins(t, { itemId, found: [cafe] });
+    const before = await pins();
+    const jobs = () =>
+      t.run(async (ctx) =>
+        (await ctx.db.system.query("_scheduled_functions").collect()).filter(
+          ({ name }) => name === "savePlaceLinks:reconcile",
+        ),
+      );
+    expect(await jobs()).toHaveLength(1);
+    for (let i = 0; i < 2; i++)
+      await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
+    expect(await pins()).toEqual(before);
+    expect(await confirmedOf(t, itemId)).toEqual([cafe]);
+    expect(await jobs()).toHaveLength(2);
+  });
+
+  it("keeps the evidence of the places it did not look up again", async () => {
+    const { t, itemId } = await setup(["Ramiro", "Belcanto"]);
+    const other = { ...cafe, name: "Belcanto", appleId: "I2" };
+    await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
+    await storeCurrentPins(t, { itemId, found: [other], confirmed: [other] });
+    expect(await confirmedOf(t, itemId)).toEqual([cafe, other]);
+  });
+});
+
 describe("identifyPins", () => {
   async function appleAnswers(at: Record<string, [number, number]>) {
     vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
@@ -1969,6 +2034,7 @@ describe("identifyPins", () => {
             ? [
                 {
                   id: `ID-${q}`,
+                  name: q,
                   poiCategory: "Restaurant",
                   coordinate: { latitude: point[0], longitude: point[1] },
                 },
@@ -2001,6 +2067,10 @@ describe("identifyPins", () => {
       },
       listed[1],
     ]);
+    const { city: _city, ...savoy } = listed[0];
+    expect((await t.run((ctx) => ctx.db.get(itemId)))?.confirmedPlaces).toEqual(
+      [{ ...savoy, appleId: "ID-Savoy", category: "Restaurant" }],
+    );
   });
 });
 

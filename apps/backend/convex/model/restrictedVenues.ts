@@ -1,22 +1,45 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 import type { CountsOf, Severity } from "./countScan";
-import { isAddressPart } from "./plan";
+import { savedPlaceKey } from "./itemFields";
 import { ownership } from "./providerRefs";
+import { distanceKm, SAME_PLACE_KM } from "./trip";
 
 const PROVIDER = "apple";
 
-const LEADING =
-  "rua|avenida|av|travessa|calle|carrer|corso|viale|vicolo|rue|impasse|via|avenue";
-const TRAILING = "ave|street|road|rd|lane|ln|boulevard|blvd";
-const STREET_FIRST = new RegExp(
-  `^(?:(?:${LEADING})(?![\\p{L}\\p{N}])|r\\.|c/)|(?:stra(?:ß|ss)e|str\\.|gasse|weg)$`,
-  "iu",
-);
-const STREET_WITHIN = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${LEADING}|${TRAILING})(?![\\p{L}\\p{N}])`,
-  "iu",
-);
+const PUBLIC_CATEGORIES = new Set([
+  "AmusementPark",
+  "Aquarium",
+  "Bakery",
+  "Beach",
+  "Brewery",
+  "Cafe",
+  "Castle",
+  "Distillery",
+  "FoodMarket",
+  "Fortress",
+  "Landmark",
+  "MovieTheater",
+  "Museum",
+  "MusicVenue",
+  "NationalMonument",
+  "NationalPark",
+  "Nightlife",
+  "Park",
+  "Planetarium",
+  "Restaurant",
+  "Stadium",
+  "Theater",
+  "Winery",
+  "Zoo",
+]);
+
+export const EVIDENCE = {
+  confirmed: "info",
+  category_missing: "info",
+  category_untrusted: "info",
+  category_not_eligible: "info",
+} as const satisfies Record<string, Severity>;
 
 export const VENUE_COUNTERS = {
   restrictedVenues: "info",
@@ -27,25 +50,29 @@ export const VENUE_COUNTERS = {
 
 export const venuesEnabled = () => env.SAVE_PLACE_VENUES_ENABLED === "true";
 
-const mayBeAddress = (label: string) =>
-  /\p{N}/u.test(label) ||
-  label
-    .split(",")
-    .map((part) => part.trim())
-    .some(
-      (part, at) =>
-        isAddressPart(part) ||
-        STREET_FIRST.test(part) ||
-        (at > 0 && STREET_WITHIN.test(part)),
-    );
-
-export const isShareable = ({
-  name,
-  aliases = [],
-  pinName = "",
-  category,
-}: Pick<Doc<"savePlaceLinks">, "name" | "aliases" | "pinName" | "category">) =>
-  category !== undefined || ![name, ...aliases, pinName].some(mayBeAddress);
+export function venueEvidence(
+  save: Pick<Doc<"items">, "confirmedPlaces" | "cities">,
+  link: Pick<
+    Doc<"savePlaceLinks">,
+    "appleId" | "category" | "pinName" | "point"
+  >,
+): keyof typeof EVIDENCE {
+  const { appleId, category, pinName, point } = link;
+  if (!category?.trim()) return "category_missing";
+  const nameKey = savedPlaceKey(pinName ?? "", save.cities);
+  const isConfirmed = (save.confirmedPlaces ?? []).some(
+    (place) =>
+      place.appleId === appleId &&
+      place.category === category &&
+      savedPlaceKey(place.name, save.cities) === nameKey &&
+      point !== undefined &&
+      distanceKm(place, point) <= SAME_PLACE_KM,
+  );
+  if (!isConfirmed) return "category_untrusted";
+  return PUBLIC_CATEGORIES.has(category)
+    ? "confirmed"
+    : "category_not_eligible";
+}
 
 export const restrictedVenueOf = (ctx: QueryCtx, ref: string) =>
   ctx.db
@@ -99,6 +126,6 @@ export async function auditVenue(
   if ((await restrictedVenueOf(ctx, ref))?._id !== _id)
     counts.duplicateRestrictedVenues++;
   if (!(await isLinked(ctx, _id))) counts.unlinkedRestrictedVenues++;
-  if ((await ownership(ctx, provider, ref)).kind !== "free")
+  if ((await ownership(ctx, provider, ref)).kind === "owned")
     counts.verifiedRestrictedVenues++;
 }

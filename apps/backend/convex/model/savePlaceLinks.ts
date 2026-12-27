@@ -8,8 +8,8 @@ import { placeKey } from "./plan";
 import { canonicalPlace, type Ownership, ownership } from "./providerRefs";
 import {
   ensureRestrictedVenue,
-  isShareable,
   restrictedVenueOf,
+  venueEvidence,
   venuesEnabled,
 } from "./restrictedVenues";
 import { sameValue } from "./sameValue";
@@ -141,6 +141,7 @@ async function keptPlace(
 
 async function resolveLink(
   ctx: QueryCtx,
+  item: Doc<"items">,
   occurrence: Occurrence,
   save: { cities: readonly string[]; conflicts: ReadonlySet<string> },
   stored: readonly Link[],
@@ -160,9 +161,10 @@ async function resolveLink(
       resolveOccurrence(occurrence, { ...save, catalog: [owner.place] }),
       appleId,
     );
-  const venue = isShareable(occurrence)
-    ? await restrictedVenueOf(ctx, appleId)
-    : null;
+  const venue =
+    venueEvidence(item, occurrence) === "confirmed"
+      ? await restrictedVenueOf(ctx, appleId)
+      : null;
   return {
     resolution: "candidate",
     ...(venue === null ? {} : { restrictedVenueId: venue._id }),
@@ -193,7 +195,7 @@ export async function wantedLinks(
       userId: owner._id,
       itemId: item._id,
       savedAt: item._creationTime,
-      ...(await resolveLink(ctx, occurrence, save, stored)),
+      ...(await resolveLink(ctx, item, occurrence, save, stored)),
       mappingVersion: MAPPING_VERSION,
     });
   }
@@ -230,15 +232,15 @@ export function linkFieldsOf(link: Link): LinkFields {
   return fields;
 }
 
-const needsVenue = (link: LinkFields) =>
+const needsVenue = (item: Doc<"items">, link: LinkFields) =>
   link.resolution === "candidate" &&
   link.restrictedVenueId === undefined &&
-  isShareable(link);
+  venueEvidence(item, link) === "confirmed";
 
 export function linkChanges(
   stored: readonly Link[],
   wanted: readonly LinkFields[],
-  createVenues: boolean,
+  sharing: ReadonlySet<LinkFields>,
 ): LinkChanges {
   const left = new Map(stored.map((link) => [link._id, link]));
   const changes: LinkChanges = { inserts: [], updates: [], removes: [] };
@@ -249,10 +251,7 @@ export function linkChanges(
       continue;
     }
     left.delete(link._id);
-    if (
-      (createVenues && needsVenue(fields)) ||
-      !sameValue(linkFieldsOf(link), fields)
-    )
+    if (sharing.has(fields) || !sameValue(linkFieldsOf(link), fields))
       changes.updates.push({ link, wanted: fields });
   }
   changes.removes.push(...left.values());
@@ -263,6 +262,7 @@ export type LinkPlan = {
   stored: Link[];
   wanted: LinkFields[];
   changes: LinkChanges;
+  sharing: ReadonlySet<LinkFields>;
   newVenues: string[];
   job: Doc<"savePlaceLinkJobs"> | null;
 };
@@ -275,15 +275,17 @@ export async function planLinks(
 ): Promise<LinkPlan> {
   const stored = await linksOf(ctx, itemId);
   const wanted = await wantedLinks(ctx, item, stored);
-  const refs = wanted.flatMap((link) =>
-    createVenues && needsVenue(link) && link.appleId !== undefined
-      ? [link.appleId]
+  const sharing = new Set(
+    createVenues && item !== null
+      ? wanted.filter((link) => needsVenue(item, link))
       : [],
   );
+  const refs = [...sharing].flatMap(({ appleId }) => appleId ?? []);
   return {
     stored,
     wanted,
-    changes: linkChanges(stored, wanted, createVenues),
+    changes: linkChanges(stored, wanted, sharing),
+    sharing,
     newVenues: [...new Set(refs)],
     job: await linkJobOf(ctx, itemId),
   };
@@ -291,14 +293,14 @@ export async function planLinks(
 
 export async function applyLinks(
   ctx: MutationCtx,
-  { changes: { inserts, updates, removes }, newVenues, job }: LinkPlan,
+  { changes: { inserts, updates, removes }, sharing, newVenues, job }: LinkPlan,
 ): Promise<void> {
   const resolvedAt = Date.now();
   const venues = new Map<string, Id<"restrictedVenues">>();
   for (const ref of newVenues)
     venues.set(ref, await ensureRestrictedVenue(ctx, ref));
   const ready = (fields: LinkFields) => {
-    const restrictedVenueId = needsVenue(fields)
+    const restrictedVenueId = sharing.has(fields)
       ? venues.get(fields.appleId ?? "")
       : undefined;
     return {

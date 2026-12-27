@@ -463,7 +463,8 @@ The backfill that links older saves, its audits, and one shared restricted recor
 
 - **Built.** See [Phase 6 as built](save-venue-migration.md#phase-6-as-built). The tables `savePlaceLinkRuns` and `restrictedVenues`, a daily sweep of unused records, internal functions in `savePlaceBackfill.ts`, and more checks in the daily audit.
   No public function or client change, and no cron starts the backfill.
-- **Decision, 27 December 2026.** A private candidate for each save is not enough. New, edited and older saves share one restricted record for each eligible ID. See [the shared record](save-venue-migration.md#the-shared-record-of-an-unverified-id).
+- **Decision, 27 December 2026.** A private candidate for each save is not enough. New, edited and older saves share one restricted record for each eligible ID. Later that day: only a place that one Apple reply to our server confirmed, by name, ID and a category on a short list, is eligible. Everything else stays private. See [the shared record](save-venue-migration.md#the-shared-record-of-an-unverified-id).
+- **Not behind a control.** Each lookup that already runs also keeps its evidence in `items.confirmedPlaces`, from the merge on. No app can read it.
 - **Off.** `SAVE_PLACE_VENUES_ENABLED` and `SAVE_PLACE_BACKFILL_ENABLED` are not set anywhere. Merging creates no record and starts no backfill.
 - **Checked on a real backend.** All nine steps of `tools/verify-save-place-backfill.mjs`, and all eleven of `tools/verify-save-place-links.mjs`, passed on an isolated self-hosted Convex backend.
 - **Not verified.** Anything on production, a restored backup, and save, edit, retry, delete, planning and offline reconnect on an iPhone and an Android phone.

@@ -11,7 +11,7 @@ import {
   type Severity,
   zeroOf,
 } from "./countScan";
-import { venuesEnabled } from "./restrictedVenues";
+import { EVIDENCE, venueEvidence, venuesEnabled } from "./restrictedVenues";
 import { linkDifference, RESOLUTIONS } from "./savePlaceLinkAudit";
 import { type LinkPlan, linksEnabled, planLinks } from "./savePlaceLinks";
 import { auditSources } from "./saveVenues";
@@ -36,6 +36,7 @@ export const BACKFILL_COUNTERS = {
     ...family("links_", RESOLUTIONS),
     ...family("ambiguous_", { ...AMBIGUITY, catalog_broken: "investigate" }),
     ...family("excluded_", EXCLUSIONS),
+    ...family("candidates_", EVIDENCE),
     inserts: "info",
     updates: "info",
     removes: "info",
@@ -78,8 +79,11 @@ function countOccurrences(
 ): void {
   if (wanted.length === 0) counts.savesWithoutPlaces++;
   counts.occurrences += wanted.length;
-  for (const { resolution, reason } of wanted) {
+  for (const link of wanted) {
+    const { resolution, reason } = link;
     counts[`links_${resolution}`]++;
+    if (resolution === "candidate")
+      counts[`candidates_${venueEvidence(item, link)}`]++;
     if (reason !== undefined)
       counts[`${resolution}_${reason}` as keyof BackfillCounts]++;
   }

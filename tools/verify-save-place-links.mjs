@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -31,6 +31,20 @@ export const spot = (name, appleId, north = 0) => ({
   ...(appleId === undefined ? {} : { appleId }),
 });
 
+export const UNPROVEN = "private_note";
+
+export const cafe = (name, appleId, north) => ({
+  ...spot(name, appleId, north),
+  category: "Cafe",
+});
+
+const confirmed = (places) =>
+  places.flatMap(({ name, lat, lng, appleId, category }) =>
+    category === undefined || appleId === UNPROVEN
+      ? []
+      : [{ name, lat, lng, appleId, category }],
+  );
+
 export const letter = (index) => String.fromCharCode(65 + index);
 
 export const savedItem = (userId, title, places, fields = {}) => ({
@@ -43,6 +57,7 @@ export const savedItem = (userId, title, places, fields = {}) => ({
   cities: ["Lisbon"],
   places: places.map(({ name }) => name),
   placePins: places.filter(({ lat }) => lat !== undefined),
+  confirmedPlaces: confirmed(places),
   ...fields,
 });
 
@@ -63,11 +78,11 @@ export function assertShared(venues, links) {
   for (const { _id, _creationTime, ...fields } of venues)
     assert.deepEqual(Object.keys(fields).sort(), ["provider", "ref"]);
   const refOf = new Map(venues.map(({ _id, ref }) => [_id, ref]));
-  for (const { resolution, appleId, restrictedVenueId } of links)
-    assert.equal(
-      refOf.get(restrictedVenueId),
-      resolution === "candidate" ? appleId : undefined,
-    );
+  for (const { resolution, appleId, category, restrictedVenueId } of links) {
+    const isShared =
+      resolution === "candidate" && category === "Cafe" && appleId !== UNPROVEN;
+    assert.equal(refOf.get(restrictedVenueId), isShared ? appleId : undefined);
+  }
 }
 
 export async function verifySavePlaceLinks({
@@ -143,13 +158,16 @@ export async function verifySavePlaceLinks({
   log("2. While off, a save queues and links nothing");
 
   await turn("true");
-  const mine = await save(ana, [
-    spot(PRIVATE, "I1"),
-    spot("Synthetic Chain", "I2", 0.02),
-    spot("Synthetic Chain", "I3", 0.04),
+  const own = [
+    cafe(PRIVATE, "I1"),
+    cafe("Synthetic Chain", "I2", 0.02),
+    cafe("Synthetic Chain", "I3", 0.04),
     spot("No identifier"),
-  ]);
-  const theirs = await save(ben, [spot("Synthetic Tea Room", "I1")]);
+  ];
+  const tea = [cafe("Synthetic Tea Room", "I1")];
+  const mine = await save(ana, own);
+  const theirs = await save(ben, tea);
+  await save(ben, [cafe("Rose Cottage", UNPROVEN)]);
   await settle();
   assert.deepEqual(await states(mine), [
     ["syntheticprivatewording", "candidate"],
@@ -162,17 +180,33 @@ export async function verifySavePlaceLinks({
   log("3. New saves keep each stop and branch private, and add no venue");
 
   await turn("true", VENUES);
+  assert.equal((await audit()).repairs.repairedSaves, 0);
+  assert.deepEqual(await rows("restrictedVenues"), []);
+  await turn("false", VENUES);
+  for (const [itemId, places] of [
+    [mine, own],
+    [theirs, tea],
+  ])
+    await call("placePins:storePins", {
+      itemId,
+      version: JSON.stringify([null, ["Lisbon"]]),
+      found: places.filter(({ appleId }) => appleId !== undefined),
+      confirmed: confirmed(places),
+    });
+  await settle();
+  assert.deepEqual(await rows("restrictedVenues"), []);
+  await turn("true", VENUES);
   assert.equal((await audit()).repairs.repairedSaves, 2);
   assertShared(await rows("restrictedVenues"), await rows("savePlaceLinks"));
   assert.equal((await rows("restrictedVenues")).length, 3);
   assert.equal((await audit()).repairs.repairedSaves, 0);
-  log("4. Waiting places join one shared record for each id, and only once");
+  log("4. Only places that the server confirmed join one record for each id");
 
   const racers = await addWithJobs(
     { rows, addRows },
     Array.from({ length: RACERS }, (_, index) =>
       savedItem(index % 2 ? ana : ben, `racer ${index}`, [
-        spot(`Racer ${letter(index)}`, "I50"),
+        cafe(`Racer ${letter(index)}`, "I50"),
         spot("Rua Inventada 9", "I51"),
       ]),
     ),
@@ -320,21 +354,44 @@ async function convex(...args) {
   return stdout;
 }
 
+export const callAt =
+  ({ url, adminKey }) =>
+  async (path, args, person) => {
+    const identity = {
+      subject: `${person}|verification`,
+      issuer: "https://convex.test",
+      tokenIdentifier: `https://convex.test|${person}`,
+    };
+    const as =
+      person === undefined
+        ? adminKey
+        : `${adminKey}:${Buffer.from(JSON.stringify(identity)).toString("base64")}`;
+    const response = await fetch(`${url}/api/function`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Convex ${as}`,
+      },
+      body: JSON.stringify({ path, args, format: "json" }),
+    });
+    const { status, value, errorMessage } = await response.json();
+    if (status !== "success")
+      throw new Error(`${path}: ${errorMessage ?? response.status}`);
+    return value;
+  };
+
+function localDeployment() {
+  const file = join(BACKEND, ".convex/local/default/config.json");
+  const { ports, adminKey } = JSON.parse(readFileSync(file, "utf8"));
+  return { url: `http://127.0.0.1:${ports.cloud}`, adminKey };
+}
+
 export const local = {
   rows: convexRows,
   log: (line) => process.stdout.write(`${line}\n`),
   turn: (value, control = "SAVE_PLACE_LINKS_ENABLED") =>
     convex("env", "set", control, value),
-  async call(name, args, person) {
-    const identity = JSON.stringify({ subject: `${person}|verification` });
-    const output = await convex(
-      "run",
-      name,
-      JSON.stringify(args),
-      ...(person === undefined ? [] : ["--identity", identity]),
-    );
-    return output.trim() === "" ? null : JSON.parse(output);
-  },
+  call: (...args) => callAt(localDeployment())(...args),
   async addRows(table, added) {
     const folder = mkdtempSync(join(tmpdir(), "shelvr-links-"));
     try {

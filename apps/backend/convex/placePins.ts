@@ -18,6 +18,8 @@ import {
   UNAVAILABLE,
 } from "./model/appleMaps";
 import {
+  type ConfirmedPlace,
+  confirmedPlacesValidator,
   MAX_ITEM_PLACES,
   normalizePlaceName,
   savedPlaceKey,
@@ -28,6 +30,7 @@ import {
   withoutCitySuffix,
 } from "./model/itemFields";
 import { logEvent } from "./model/log";
+import { sameValue } from "./model/sameValue";
 import { buildSearchText } from "./model/searchText";
 import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
 import { effectiveStatus } from "./model/memberships";
@@ -302,12 +305,46 @@ function dropPinsFoundUnderOldClues<P extends { name: string }>(
   });
 }
 
+function confirmedBy(
+  place: { appleId?: string; category?: string; venueName?: string },
+  searched: string,
+  pin: { name: string; lat: number; lng: number },
+): ConfirmedPlace[] {
+  const { appleId, category, venueName } = place;
+  if (!appleId || !category || !venueName) return [];
+  if (placeKey(venueName) !== placeKey(searched)) return [];
+  const { name, lat, lng } = pin;
+  return [{ name, lat, lng, appleId, category }];
+}
+
+function confirmedPlaces(
+  item: Doc<"items">,
+  found: Pin[],
+  confirmed: ConfirmedPlace[],
+): ConfirmedPlace[] {
+  const keyOf = ({ name }: { name: string }) =>
+    savedPlaceKey(name, item.cities);
+  const again = new Set(found.map(keyOf));
+  const pinned = new Set((item.placePins ?? []).map(({ appleId }) => appleId));
+  return [
+    ...(item.confirmedPlaces ?? []).filter(
+      (place) => pinned.has(place.appleId) && !again.has(keyOf(place)),
+    ),
+    ...confirmed.filter((place) =>
+      found.some(
+        (pin) => pin.name === place.name && pin.appleId === place.appleId,
+      ),
+    ),
+  ];
+}
+
 async function addPinsBesideOwnerPins(
   ctx: MutationCtx,
   item: Doc<"items">,
   wanted: Map<string, string>,
   found: Pin[],
-  enrich = false,
+  enrich: boolean,
+  isNewlyConfirmed: boolean,
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
@@ -338,6 +375,7 @@ async function addPinsBesideOwnerPins(
     .slice(0, Math.max(0, MAX_PINS - stored.length));
   const placePins = withCuisines(item, [...stored, ...added]);
   if (
+    !isNewlyConfirmed &&
     added.length === 0 &&
     stored.every((pin, index) => pin === ownerPins[index]) &&
     sameCuisines(placePins, ownerPins)
@@ -355,6 +393,7 @@ export const storePins = internalMutation({
     itemId: v.id("items"),
     version: v.string(),
     found: placePinsValidator,
+    confirmed: v.optional(confirmedPlacesValidator),
     cluesSearched: v.optional(placeLocationsValidator),
     keepPins: v.optional(v.boolean()),
     preserveCoordinates: v.optional(v.boolean()),
@@ -375,13 +414,18 @@ export const storePins = internalMutation({
       args.cluesSearched,
       item,
     );
+    const confirmed = confirmedPlaces(item, found, args.confirmed ?? []);
+    const isNewlyConfirmed = !sameValue(confirmed, item.confirmedPlaces ?? []);
+    if (isNewlyConfirmed)
+      await ctx.db.patch(item._id, { confirmedPlaces: confirmed });
     if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
       await addPinsBesideOwnerPins(
         ctx,
         item,
         wanted,
         found,
-        args.preserveCoordinates,
+        args.preserveCoordinates ?? false,
+        isNewlyConfirmed,
       );
       return null;
     }
@@ -419,6 +463,7 @@ export const storePins = internalMutation({
     const samePlaces = JSON.stringify(places) === JSON.stringify(item.places);
     const searchText = buildSearchText({ ...item, places, placePins: pins });
     if (
+      isNewlyConfirmed ||
       !same ||
       !samePlaces ||
       (pins.length > 0 && searchText !== item.searchText)
@@ -440,16 +485,20 @@ async function lookUp(
   cities: string[],
   centre: LatLng | null,
   locations: { name: string; location: string }[],
-): Promise<{ pins: Pin[]; unavailable: boolean }> {
+): Promise<{
+  pins: Pin[];
+  confirmed: ConfirmedPlace[];
+  unavailable: boolean;
+}> {
   const config = appleMapsConfig(env);
   if (config === null) {
     logEvent("info", "place_pins_unconfigured", {});
-    return { pins: [], unavailable: false };
+    return { pins: [], confirmed: [], unavailable: false };
   }
   const token = await appleMapsAccessToken(config);
   if (token === null) {
     logEvent("warn", "place_pins_token_failed", {});
-    return { pins: [], unavailable: true };
+    return { pins: [], confirmed: [], unavailable: true };
   }
   const queries = new Map(
     locations.map(({ name, location }) => [name, `${name}, ${location}`]),
@@ -458,11 +507,13 @@ async function lookUp(
     cities.map((source) => placeKey(splitSavedPlace(source).name)),
   );
   const unavailable = new Set<string>();
+  const lookupOf = (name: string) =>
+    savedLookup(name, cities, cityKeys, queries.has(name));
   const find = async (name: string, near: LatLng | undefined) => {
     const query = lookupQuery(queries.get(name) ?? name, city);
     const at = await appleMapsFind(
       token,
-      savedLookup(name, cities, cityKeys, queries.has(name)),
+      lookupOf(name),
       query,
       near,
       undefined,
@@ -505,7 +556,13 @@ async function lookUp(
           },
         ],
   );
-  return { pins, unavailable: unavailable.size > 0 };
+  const confirmed = looked.flatMap(({ name, at }) => {
+    const lookup = lookupOf(name);
+    return at === null || lookup.target !== "place"
+      ? []
+      : confirmedBy(at, lookup.name, { ...at, name });
+  });
+  return { pins, confirmed, unavailable: unavailable.size > 0 };
 }
 
 function savedLookup(
@@ -544,20 +601,24 @@ export const locateItem = internalAction({
       refresh: args.refresh,
     });
     if (todo === null) return null;
-    const { pins: found, unavailable } =
-      todo.names.length === 0
-        ? { pins: [], unavailable: false }
-        : await lookUp(
-            todo.names,
-            todo.city,
-            todo.cities,
-            todo.centre,
-            todo.locations,
-          );
+    const {
+      pins: found,
+      confirmed,
+      unavailable,
+    } = todo.names.length === 0
+      ? { pins: [], confirmed: [], unavailable: false }
+      : await lookUp(
+          todo.names,
+          todo.city,
+          todo.cities,
+          todo.centre,
+          todo.locations,
+        );
     await ctx.runMutation(internal.placePins.storePins, {
       itemId: args.itemId,
       version: todo.version,
       found,
+      confirmed,
       cluesSearched: todo.locations,
       keepPins: args.keepPins,
       preserveCoordinates: args.preserveCoordinates,
@@ -638,9 +699,12 @@ export const identifyPins = internalAction({
         return at?.appleId !== undefined && distanceKm(at, pin) <= SAME_SPOT_KM
           ? [
               {
-                ...pin,
-                appleId: at.appleId,
-                ...(at.category ? { category: at.category } : {}),
+                pin: {
+                  ...pin,
+                  appleId: at.appleId,
+                  ...(at.category ? { category: at.category } : {}),
+                },
+                confirmed: confirmedBy(at, pin.name, pin),
               },
             ]
           : [];
@@ -653,7 +717,8 @@ export const identifyPins = internalAction({
     });
     await ctx.runMutation(internal.placePins.storePins, {
       itemId: args.itemId,
-      found: found.flat(),
+      found: found.flat().map(({ pin }) => pin),
+      confirmed: found.flat().flatMap(({ confirmed }) => confirmed),
       version,
       preserveCoordinates: true,
     });

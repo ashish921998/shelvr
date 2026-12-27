@@ -299,6 +299,9 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
+      confirmedPlaces: item.confirmedPlaces?.filter(({ appleId }) =>
+        placePins.some((pin) => pin.appleId === appleId),
+      ),
       placeLocations: normalizePlaceLocations(
         item.placeLocations,
         [...unpinned.map(({ name }) => name), ...hiddenLabels],

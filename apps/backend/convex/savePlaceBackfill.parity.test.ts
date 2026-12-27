@@ -10,7 +10,7 @@ import {
 import {
   allLinks,
   pin,
-  savePlacesOf,
+  saveConfirmed,
   SPOT,
   venue,
 } from "./savePlaceLinks.test.helpers";
@@ -50,7 +50,7 @@ async function account() {
   });
   const image = await t.run((ctx) => ctx.storage.store(new Blob(["image"])));
   const [reel, corrected] = await asHistory(async () => {
-    const reel = await savePlacesOf(
+    const reel = await saveConfirmed(
       t,
       person.userId,
       [
@@ -69,18 +69,18 @@ async function account() {
         url: "https://example.com/reel",
       },
     );
-    const corrected = await savePlacesOf(
+    const corrected = await saveConfirmed(
       t,
       person.userId,
       [pin("Ramiro", "I1", { ...near(1), ...food })],
       { title: "Second save", placesEdited: true, searchText: "Second" },
     );
-    await savePlacesOf(t, person.userId, [], {
+    await saveConfirmed(t, person.userId, [], {
       title: "Names",
       places: ["Belcanto"],
       cities: ["Lisbon", "Porto"],
     });
-    await savePlacesOf(t, person.userId, [], { title: "Empty", cities: [] });
+    await saveConfirmed(t, person.userId, [], { title: "Empty", cities: [] });
     return [reel, corrected];
   });
   vi.setSystemTime(Date.now() + 60_000);

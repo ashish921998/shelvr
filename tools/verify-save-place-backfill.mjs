@@ -5,10 +5,12 @@ import { requireLocal } from "./verify-place-import.mjs";
 import {
   addWithJobs,
   assertShared,
+  cafe,
   letter,
   local,
   savedItem as save,
   spot,
+  UNPROVEN,
   VENUES,
 } from "./verify-save-place-links.mjs";
 
@@ -24,9 +26,18 @@ const BACKFILL = "SAVE_PLACE_BACKFILL_ENABLED";
 const PRIVATE = "Synthetic private wording";
 const FILLERS = 22;
 const SHARED_IDS = 4;
-const RACERS = 12;
+const NEXT_BATCH = { from: 3, to: 12 };
 const YEAR = 365 * 24 * 60 * 60_000;
 const WAITS = 120;
+
+const isRaced = (index) => index >= NEXT_BATCH.from && index <= NEXT_BATCH.to;
+
+const refOfFiller = (index) =>
+  isRaced(index) ? `N${index}` : `F${index % SHARED_IDS}`;
+
+const raced = Array.from({ length: FILLERS }, (_, index) => index).filter(
+  isRaced,
+);
 
 const venue = (name, appleId, status, north = 0) => ({
   ...spot(name, appleId, north),
@@ -92,16 +103,17 @@ export async function verifySavePlaceBackfill({
       spot("Synthetic Chain", "I2", 0.02),
       spot("Synthetic Chain", "I3", 0.04),
       spot("No identifier"),
-      spot("Waiting", "I9"),
+      cafe("Waiting", "I9"),
       spot("Rua Inventada 7", "I8"),
       { name: "Name only" },
     ]),
     save(ben, "shared", [spot("Synthetic Tea Room", "I1")]),
     save(ben, "hidden", [spot("Hidden Synthetic Bar", "I4")]),
-    save(ben, "removed", [spot("Gone", "I7")]),
+    save(ben, "removed", [cafe("Gone", "I7")]),
+    save(ben, "unproven", [cafe("Rose Cottage", UNPROVEN)]),
     ...Array.from({ length: FILLERS }, (_, index) =>
       save(index % 2 ? ana : ben, `filler ${index}`, [
-        spot(`Bar ${letter(index)}`, `F${index % SHARED_IDS}`),
+        cafe(`Bar ${letter(index)}`, refOfFiller(index)),
       ]),
     ),
   ]);
@@ -116,9 +128,11 @@ export async function verifySavePlaceBackfill({
   const copies = await rows("savePlaces");
   const report = await run("preview");
   assert.equal(report.readiness.ready, true);
-  assert.equal(report.saves.unlinkedSaves, FILLERS + 5);
-  assert.equal(report.saves.inserts, FILLERS + 10);
-  assert.equal(report.saves.newVenues, SHARED_IDS + 1);
+  assert.equal(report.saves.unlinkedSaves, FILLERS + 6);
+  assert.equal(report.saves.inserts, FILLERS + 11);
+  assert.equal(report.saves.newVenues, SHARED_IDS + raced.length + 1);
+  assert.equal(report.saves.candidates_confirmed, FILLERS + 1);
+  assert.equal(report.saves.candidates_category_untrusted, 1);
   assert.deepEqual(await rows("savePlaceLinks"), []);
   assert.deepEqual(await rows("restrictedVenues"), []);
   log("2. The preview counts every older save and writes nothing");
@@ -126,6 +140,8 @@ export async function verifySavePlaceBackfill({
   await turn("true", VENUES);
   await turn("true", BACKFILL);
   await run("start");
+  await run("pause");
+  await run("resume", { batchSize: 100 });
   const first = await rest();
   assert.equal(first.pause, "first_batch");
   assert.equal(first.passes[0].counts.saves, 10);
@@ -147,19 +163,22 @@ export async function verifySavePlaceBackfill({
   };
   const [{ _id: runId, step }] = await rows("savePlaceLinkRuns");
   const late = { runId, step: step + 1 };
-  await addWithJobs(
+  const racers = await addWithJobs(
     { rows, addRows },
-    Array.from({ length: RACERS }, (_, index) =>
-      save(index % 2 ? ana : ben, `racer ${index}`, [
-        spot(`Racer ${letter(index)}`, `F${index % SHARED_IDS}`),
-        spot("New", "I50"),
+    raced.map((index) =>
+      save(index % 2 ? ben : ana, `racer ${index}`, [
+        cafe(`Racer ${letter(index)}`, refOfFiller(index)),
+        cafe("New", "I50"),
       ]),
     ),
   );
+  const isRacedRef = ({ ref }) => /^(N|I50$)/.test(ref);
+  assert.ok(!(await rows("restrictedVenues")).some(isRacedRef));
   await call("savePlaces:backfillPage", { cursor: null });
   await run("resume");
   const together = await Promise.allSettled([
     run("step", late),
+    ...racers.map((itemId) => call("savePlaceLinks:reconcile", { itemId })),
     run("step", late),
     call("savePlaceLinks:recover", {}),
     correct(ana, idOf["filler 1"], "Corrected early"),
@@ -189,9 +208,26 @@ export async function verifySavePlaceBackfill({
   for (const title of ["filler 0", "filler 20", "none"])
     assert.deepEqual(await linksOf(title), []);
   assertShared(await rows("restrictedVenues"), await rows("savePlaceLinks"));
-  assert.equal((await rows("restrictedVenues")).length, SHARED_IDS + 2);
+  assert.equal(
+    (await rows("restrictedVenues")).length,
+    SHARED_IDS + raced.length + 2,
+  );
+  for (const index of raced) {
+    const ref = refOfFiller(index);
+    const identities = (await rows("restrictedVenues")).filter(
+      (each) => each.ref === ref,
+    );
+    assert.equal(identities.length, 1);
+    const [older] = await linksOf(`filler ${index}`);
+    const [newer] = (await rows("savePlaceLinks")).filter(
+      ({ appleId, itemId }) => appleId === ref && racers.includes(itemId),
+    );
+    assert.notEqual(older.userId, newer.userId);
+    for (const { restrictedVenueId } of [older, newer])
+      assert.equal(restrictedVenueId, identities[0]._id);
+  }
   log(
-    "4. Corrections, deletions, new saves and repeated batches together hold",
+    "4. A live save and the backfill racing to add an absent id share one record",
   );
 
   await run("resume");

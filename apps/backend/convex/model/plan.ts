@@ -247,7 +247,7 @@ const STREET_SUFFIXES = new Set([
 ]);
 const STREET_PREFIXES = new Set(["calle", "rue", "via", "strasse"]);
 
-export function isAddressPart(part: string): boolean {
+function isAddressPart(part: string): boolean {
   if (/^\s*\p{N}/u.test(part)) return true;
   const words = wordsOf(part);
   if (words.length < 2) return false;

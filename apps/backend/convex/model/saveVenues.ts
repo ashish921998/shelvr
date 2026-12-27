@@ -83,11 +83,18 @@ export type Resolution =
 const HOUSE_NUMBER = /^(?:#?\d+[a-z]?\s)|(?:\s\d+[a-z]?$)/i;
 
 const SENSITIVE_CATEGORIES = new Set([
-  "Hospital",
-  "Pharmacy",
-  "Police",
-  "School",
+  "hospital",
+  "pharmacy",
+  "police",
+  "school",
 ]);
+
+const categoryKey = (category: string) =>
+  category
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\P{L}/gu, "")
+    .replace(/^mkpoicategory/, "");
 
 function openMapsIntents(save: VenueSave): { value: string; index: number }[] {
   return (save.intents ?? []).flatMap((intent, index) =>
@@ -483,7 +490,7 @@ function exclusion(
 export const baseKey = (key: string) => key.replace(/#\d+$/, "");
 
 const isSensitive = ({ category }: Occurrence) =>
-  category !== undefined && SENSITIVE_CATEGORIES.has(category);
+  category !== undefined && SENSITIVE_CATEGORIES.has(categoryKey(category));
 
 function sameVenueReference(a: Occurrence, b: Occurrence): boolean {
   if (isSensitive(a) !== isSensitive(b)) return false;

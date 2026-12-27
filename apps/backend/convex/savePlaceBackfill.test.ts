@@ -454,6 +454,63 @@ describe("an interruption", () => {
     expect(writes(run.passes[1])).toBe(0);
   });
 
+  it.each([
+    [
+      "an operator's pause",
+      async (t: TestBackend) => {
+        await t.mutation(internal.savePlaceBackfill.pause, {});
+      },
+      "operator",
+    ],
+    [
+      "a control that was off",
+      async (t: TestBackend) => {
+        controls("true", "");
+        await runBatches(t);
+        controls("true", "true");
+      },
+      "switched_off",
+    ],
+    [
+      "an error",
+      async (t: TestBackend) => {
+        vi.mocked(overBudget).mockRejectedValueOnce(new Error("Synthetic"));
+        await runBatches(t);
+      },
+      "error",
+    ],
+  ])(
+    "still stops after ten saves when %s comes before the first batch",
+    async (_name, interrupt, pause) => {
+      const t = newConvexTest();
+      const { userId } = await signedInUser(t);
+      await manySaves(t, userId, 25);
+      await start(t);
+      const { runId } = await nextStep(t);
+      for (let i = 0; i < 2; i++) {
+        await interrupt(t);
+        expect(await latestRun(t)).toMatchObject({ state: "paused", pause });
+        expect(await allLinks(t)).toEqual([]);
+        await resume(t, 100);
+      }
+      await step(t, { runId, step: 0 });
+      expect(await allLinks(t)).toEqual([]);
+      expect(await runBatches(t)).toMatchObject({
+        state: "paused",
+        pause: "first_batch",
+        batchSize: 10,
+      });
+      expect(await allLinks(t)).toHaveLength(10);
+      await resume(t, 100);
+      expect(await runBatches(t)).toMatchObject({
+        pause: "pass_done",
+        batchSize: 100,
+        passes: [{ batches: 2 }],
+      });
+      expect(await allLinks(t)).toHaveLength(25);
+    },
+  );
+
   it("can start again from zero", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);
