@@ -2353,6 +2353,61 @@ describe("confirmed places", () => {
     },
   );
 
+  it.each<[string, Partial<typeof cafe>, number]>([
+    ["accepts an answer for the corrected pin", {}, 1],
+    ["ignores an answer from before the pin moved", { lat: 38.701 }, 0],
+  ])("%s", async (_name, change, count) => {
+    const { t, itemId } = await setup(["Ramiro"]);
+    await storeCurrentPins(t, { itemId, found: [cafe] });
+    const lookup = (await t.query(internal.placePins.toLocate, { itemId }))!;
+    const { city } = (await t.run((ctx) => ctx.db.get(itemId)))!.placePins![0];
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, {
+        placesEdited: true,
+        placePins: [{ ...cafe, city, ...change }],
+      }),
+    );
+    await t.mutation(internal.placePins.storePins, {
+      itemId,
+      version: lookup.version,
+      pinsVersion: lookup.pinsVersion,
+      found: [cafe],
+      confirmed: [naming(proof(cafe))],
+      preserveCoordinates: true,
+    });
+    expect((await confirmedOf(t, itemId)) ?? []).toHaveLength(count);
+  });
+
+  it("forgets the evidence once a space's label for the place has an address", async () => {
+    const { t, itemId } = await setup(["Ramiro"]);
+    const answer = {
+      itemId,
+      found: [cafe],
+      confirmed: [naming(proof(cafe))],
+    };
+    await storeCurrentPins(t, answer);
+    expect(await confirmedOf(t, itemId)).toEqual([proof(cafe)]);
+    await t.run(async (ctx) => {
+      const { userId } = (await ctx.db.get(itemId))!;
+      const spaceId = await ctx.db.insert("spaces", {
+        userId,
+        name: "Trip",
+        dynamic: false,
+      });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId,
+        itemId,
+        status: "saved",
+        intents: [maps("Ramiro, 12 Elm Street, Lisbon")],
+      });
+    });
+    await storeCurrentPins(t, { itemId, found: [] });
+    expect(await confirmedOf(t, itemId)).toEqual([]);
+    await storeCurrentPins(t, answer);
+    expect(await confirmedOf(t, itemId)).toEqual([]);
+  });
+
   it("keeps the evidence of the places it did not look up again", async () => {
     const { t, itemId } = await setup(["Ramiro", "Belcanto"]);
     const other = { ...cafe, name: "Belcanto", appleId: "I2" };

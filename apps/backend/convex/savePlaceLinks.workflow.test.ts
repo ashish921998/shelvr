@@ -16,6 +16,7 @@ type Verify = (options: {
 const QUERIES = new Set([
   "placeCorrections:getPlaces",
   "placeEditor:previewVenue",
+  "placePins:toLocate",
   "places:searchCatalog",
 ]);
 

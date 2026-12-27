@@ -1,11 +1,12 @@
 import type { Doc } from "../_generated/dataModel";
+import type { QueryCtx } from "../_generated/server";
 import { streetKey } from "./appleMaps";
 import {
   type AppleVenue,
   type ConfirmedPlace,
   savedPlaceKey,
 } from "./itemFields";
-import { isAddressPart, placeKey } from "./plan";
+import { isAddressPart, placeKey, squash, wordsOf } from "./plan";
 import { sameValue } from "./sameValue";
 import { type Occurrence, saveOccurrences } from "./saveVenues";
 import { SAME_SPOT_KM } from "./placeList";
@@ -21,13 +22,16 @@ export type EvidenceSave = Pick<
   | "intents"
   | "placeLocations"
   | "confirmedPlaces"
->;
+> & { spaceLabels?: string[] };
 type Place = Pick<Occurrence, "city" | "sources">;
 
 const PART = /[,;()|–—\n]|\s-\s/;
 
 const partsOf = (text: string) =>
   text.split(PART).flatMap((part) => part.trim() || []);
+
+const roadKey = (road: string) =>
+  [streetKey(road), ...(road.match(/\p{N}+/gu) ?? [])].join(" ");
 
 export function isStillPinned(
   {
@@ -42,35 +46,68 @@ export function isStillPinned(
   );
 }
 
-function labelsOf(
-  save: EvidenceSave,
-  { city, sources }: Place,
-  pin: Pin,
-): string[] {
+export async function withSpaceLabels<Save extends Doc<"items">>(
+  ctx: QueryCtx,
+  save: Save,
+): Promise<Save & Pick<EvidenceSave, "spaceLabels">> {
+  const memberships = await ctx.db
+    .query("spaceItems")
+    .withIndex("by_item", (q) => q.eq("itemId", save._id))
+    .collect();
+  const spaceLabels = memberships.flatMap(({ intents = [] }) =>
+    mapLabels(intents),
+  );
+  return { ...save, spaceLabels };
+}
+
+function mapLabels(intents: NonNullable<EvidenceSave["intents"]>): string[] {
+  return intents.flatMap(({ kind, value }) =>
+    kind === "open_maps" ? [value] : [],
+  );
+}
+
+const nameOf = (label: string, cities: readonly string[]) =>
+  savedPlaceKey(partsOf(label)[0] ?? "", cities);
+
+function isAddressLabel(label: string): boolean {
+  return /\p{N}/u.test(label) || partsOf(label).some(isAddressPart);
+}
+
+function sharesWord(label: string, name: string): boolean {
+  const words = new Set(wordsOf(name));
+  return wordsOf(label).some((word) => words.has(word));
+}
+
+function labelsAbout(save: EvidenceSave, { city }: Place, pin: Pin): string[] {
   const cities = save.cities ?? [];
-  const texts = {
-    name: save.places ?? [],
-    pin: (save.placePins ?? []).map(({ name }) => name),
-    intent: (save.intents ?? []).map(({ kind, value }) =>
-      kind === "open_maps" ? value : "",
-    ),
-  };
-  const nameKey = savedPlaceKey(partsOf(pin.name)[0] ?? "", cities);
-  const isAboutPin = (text: string) => {
-    const { named } = readLabel(text, cities);
+  const pins = save.placePins ?? [];
+  const name = nameOf(pin.name, cities);
+  const otherVenues = new Set(
+    pins
+      .filter(({ appleId, category }) => category && appleId !== pin.appleId)
+      .map((other) => nameOf(other.name, cities)),
+  );
+  const others = [
+    ...(save.places ?? []),
+    ...pins.map((each) => each.name),
+    ...mapLabels(save.intents ?? []),
+    ...(save.spaceLabels ?? []),
+  ].filter((label) => {
+    const key = nameOf(label, cities);
+    if (key !== name && otherVenues.has(key)) return false;
+    const { named } = readLabel(label, cities);
+    if (named.size > 0 && !named.has(placeKey(city ?? ""))) return false;
     return (
-      placeKey(text).includes(nameKey) &&
-      (named.size === 0 || named.has(placeKey(city ?? "")))
+      squash(label).includes(name) ||
+      (isAddressLabel(label) && sharesWord(label, pin.name))
     );
-  };
-  return [
-    ...sources.map(({ kind, index }) => texts[kind][index]),
-    ...Object.values(texts).flat().filter(isAboutPin),
-  ];
+  });
+  return [pin.name, ...others];
 }
 
 function supportsWording(
   save: EvidenceSave,
+  pin: Pin,
   labels: readonly string[],
   venue: AppleVenue,
 ): boolean {
@@ -78,16 +115,18 @@ function supportsWording(
   const clues = (save.placeLocations ?? []).flatMap(({ name, location }) =>
     keys.has(savedPlaceKey(name, save.cities)) ? partsOf(location) : [],
   );
+  const cities = save.cities ?? [];
+  const name = nameOf(pin.name, cities);
   const named = labels.map(partsOf);
   const areas = [venue.city, venue.district ?? "", ...venue.regions];
   const areaKeys = new Set(areas.map(placeKey));
-  const streetKeys = new Set(venue.streets.map(streetKey));
+  const roads = new Set(venue.streets.map(roadKey));
   return (
     labels.every((label) => !/\p{N}/u.test(label)) &&
-    named.every(([name]) => name !== undefined && !isAddressPart(name)) &&
+    !isAddressPart(partsOf(pin.name)[0] ?? "") &&
+    labels.every((label) => nameOf(label, cities) === name) &&
     [...named.flatMap(([, ...details]) => details), ...clues].every(
-      (detail) =>
-        areaKeys.has(placeKey(detail)) || streetKeys.has(streetKey(detail)),
+      (detail) => areaKeys.has(placeKey(detail)) || roads.has(roadKey(detail)),
     )
   );
 }
@@ -112,20 +151,20 @@ export function provenVenue(
   const pin = source && save.placePins?.[source.index];
   const { city } = place;
   if (pin === undefined || city === undefined) return undefined;
-  const labels = labelsOf(save, place, pin);
+  const labels = labelsAbout(save, place, pin);
   return save.confirmedPlaces?.find(
     (evidence) =>
       isStillPinned(evidence, [pin]) &&
       distanceKm(pin, evidence.venue) <= SAME_PLACE_KM &&
       isInCity(save.cities ?? [], city, evidence.venue) &&
-      supportsWording(save, labels, evidence.venue),
+      supportsWording(save, pin, labels, evidence.venue),
   )?.venue;
 }
 
 export type Confirmation = { name: string; venue: AppleVenue };
 
 export function provenPlaces(
-  item: Doc<"items">,
+  item: Doc<"items"> & EvidenceSave,
   found: readonly Pin[],
   confirmed: readonly Confirmation[],
 ): ConfirmedPlace[] {

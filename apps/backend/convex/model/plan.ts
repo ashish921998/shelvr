@@ -58,7 +58,7 @@ export function clip(text: string, max: number): string {
   return trimmed.length <= max ? trimmed : `${clipText(trimmed, max - 1)}…`;
 }
 
-function squash(text: string): string {
+export function squash(text: string): string {
   return text
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
@@ -113,7 +113,7 @@ function splitWords(text: string): string[] {
 
 const APOSTROPHES = /['\u2019\u02bc]/g;
 
-function wordsOf(text: string): string[] {
+export function wordsOf(text: string): string[] {
   return splitWords(text.replace(APOSTROPHES, ""));
 }
 

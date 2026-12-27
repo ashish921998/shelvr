@@ -6,6 +6,7 @@ import { liveOwner } from "./auth";
 import { removalsForSave } from "./placeRemovals";
 import { placeKey } from "./plan";
 import { canonicalPlace, type Ownership, ownership } from "./providerRefs";
+import { type EvidenceSave, withSpaceLabels } from "./placeEvidence";
 import {
   ensureRestrictedVenue,
   restrictedVenueOf,
@@ -141,9 +142,12 @@ async function keptPlace(
 
 async function resolveLink(
   ctx: QueryCtx,
-  item: Doc<"items">,
   occurrence: Occurrence,
-  save: { cities: readonly string[]; conflicts: ReadonlySet<string> },
+  save: {
+    cities: readonly string[];
+    conflicts: ReadonlySet<string>;
+    evidence: EvidenceSave;
+  },
   stored: readonly Link[],
 ): Promise<Outcome> {
   const alone = resolveOccurrence(occurrence, { ...save, catalog: [] });
@@ -162,7 +166,7 @@ async function resolveLink(
       appleId,
     );
   const venue =
-    venueEvidence(item, occurrence) === "confirmed"
+    venueEvidence(save.evidence, occurrence) === "confirmed"
       ? await restrictedVenueOf(ctx, appleId)
       : null;
   return {
@@ -170,6 +174,12 @@ async function resolveLink(
     ...(venue === null ? {} : { restrictedVenueId: venue._id }),
   };
 }
+
+const evidenceOf = async (
+  ctx: QueryCtx,
+  item: Doc<"items">,
+): Promise<EvidenceSave> =>
+  item.confirmedPlaces?.length ? await withSpaceLabels(ctx, item) : item;
 
 export async function wantedLinks(
   ctx: QueryCtx,
@@ -184,6 +194,7 @@ export async function wantedLinks(
   const save = {
     cities: saveCities(item),
     conflicts: conflictingAppleIds(occurrences),
+    evidence: await evidenceOf(ctx, item),
   };
   const links: LinkFields[] = [];
   for (const occurrence of occurrences) {
@@ -195,7 +206,7 @@ export async function wantedLinks(
       userId: owner._id,
       itemId: item._id,
       savedAt: item._creationTime,
-      ...(await resolveLink(ctx, item, occurrence, save, stored)),
+      ...(await resolveLink(ctx, occurrence, save, stored)),
       mappingVersion: MAPPING_VERSION,
     });
   }
@@ -232,10 +243,10 @@ export function linkFieldsOf(link: Link): LinkFields {
   return fields;
 }
 
-const needsVenue = (item: Doc<"items">, link: LinkFields) =>
+const needsVenue = (evidence: EvidenceSave, link: LinkFields) =>
   link.resolution === "candidate" &&
   link.restrictedVenueId === undefined &&
-  venueEvidence(item, link) === "confirmed";
+  venueEvidence(evidence, link) === "confirmed";
 
 export function linkChanges(
   stored: readonly Link[],
@@ -259,6 +270,7 @@ export function linkChanges(
 }
 
 export type LinkPlan = {
+  evidence: EvidenceSave | null;
   stored: Link[];
   wanted: LinkFields[];
   changes: LinkChanges;
@@ -275,13 +287,15 @@ export async function planLinks(
 ): Promise<LinkPlan> {
   const stored = await linksOf(ctx, itemId);
   const wanted = await wantedLinks(ctx, item, stored);
+  const evidence = item && (await evidenceOf(ctx, item));
   const sharing = new Set(
-    createVenues && item !== null
-      ? wanted.filter((link) => needsVenue(item, link))
+    createVenues && evidence !== null
+      ? wanted.filter((link) => needsVenue(evidence, link))
       : [],
   );
   const refs = [...sharing].flatMap(({ appleId }) => appleId ?? []);
   return {
+    evidence,
     stored,
     wanted,
     changes: linkChanges(stored, wanted, sharing),

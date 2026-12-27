@@ -74,7 +74,7 @@ export const writesOf = ({
 
 function countOccurrences(
   item: Doc<"items">,
-  { wanted }: LinkPlan,
+  { wanted, evidence }: LinkPlan,
   counts: BackfillCounts,
 ): void {
   if (wanted.length === 0) counts.savesWithoutPlaces++;
@@ -82,8 +82,8 @@ function countOccurrences(
   for (const link of wanted) {
     const { resolution, reason } = link;
     counts[`links_${resolution}`]++;
-    if (resolution === "candidate")
-      counts[`candidates_${venueEvidence(item, link)}`]++;
+    if (resolution === "candidate" && evidence !== null)
+      counts[`candidates_${venueEvidence(evidence, link)}`]++;
     if (reason !== undefined)
       counts[`${resolution}_${reason}` as keyof BackfillCounts]++;
   }

@@ -42,6 +42,7 @@ export async function storeCurrentPins(
   return t.mutation(internal.placePins.storePins, {
     ...args,
     version: lookup.version,
+    pinsVersion: lookup.pinsVersion,
   });
 }
 

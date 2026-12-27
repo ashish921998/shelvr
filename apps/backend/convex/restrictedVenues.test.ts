@@ -396,6 +396,36 @@ describe("eligibility is decided for each place first", () => {
       cottage,
       { places: ["Rose Cottage", "Rose Cottage (12 Elm Street)"] },
     ],
+    [
+      "a label with an address too long to compare whole",
+      cottage,
+      { places: [`${"Lovely ".repeat(12)}Rose Cottage Rua das Flores`] },
+    ],
+    ...[
+      "Rose Cottage Elm Street Lisbon",
+      "Rose Cottage Rua das Flores, Lisbon",
+      "Rose Cottage / Elm Street / Lisbon",
+      "Rose Cottage · Rua das Flores · Lisbon",
+      "Rose Cottage @ Rua das Flores",
+      "Rose Cottage Porto",
+      "Rose Cottage，花通り",
+      "Rose Cottage، شارع الورد",
+      "Rose Cottage 三丁目",
+      "Rose Kottage, 12 Elm Street",
+    ].map((label): (typeof contradicted)[number] => [
+      `a second label ${label}`,
+      cottage,
+      { places: ["Rose Cottage", label] },
+    ]),
+    [
+      "a street number written another way",
+      cottage,
+      {
+        placeLocations: [{ name: "Rose Cottage", location: "7-1 Mill Lane" }],
+        confirmedPlaces: confirmation(cottage, { streets: ["71 Mill Lane"] }),
+      },
+    ],
+    ["a street name before a city", cafe("Elm Street, Lisbon", "I77"), {}],
     ["a name that is only a street", cafe("Elm Street", "I77"), {}],
     ["a name that starts with a flat", cafe("14-B Rose Lodge", "I77"), {}],
     ["a clue with another street", cottage, clue("Elm Street, Lisbon")],
@@ -467,6 +497,64 @@ describe("eligibility is decided for each place first", () => {
       );
     },
   );
+
+  it.each(["saved", "suggested", "dismissed"] as const)(
+    "reads the full label that a %s place in a space keeps",
+    async (status) => {
+      const t = newConvexTest();
+      const { userId } = await signedInUser(t);
+      const join = (itemId: Id<"items">) =>
+        t.run(async (ctx) => {
+          const spaceId = await ctx.db.insert("spaces", {
+            userId,
+            name: "Trip",
+            dynamic: false,
+          });
+          await ctx.db.insert("spaceItems", {
+            userId,
+            spaceId,
+            itemId,
+            status,
+            intents: [
+              {
+                kind: "open_maps",
+                value: "Rose Cottage, 12 Elm Street, Lisbon",
+                label: "Map",
+              },
+            ],
+          });
+        });
+      const older = await asHistory(() => saveConfirmed(t, userId, [cottage]));
+      await join(older);
+      expect((await preview(t)).saves).toMatchObject({
+        candidates_category_untrusted: 1,
+        newVenues: 0,
+      });
+      await backfill(t);
+      const live = await saveConfirmed(t, userId, [cottage]);
+      await join(live);
+      await runLinkJobs(t);
+      await audit(t);
+      expect(await restrictedVenues(t)).toEqual([]);
+    },
+  );
+
+  it("shares a place beside another venue with a longer name and an address", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const itemId = await saveConfirmed(
+      t,
+      userId,
+      [cafe("Orchid", "I1"), cafe("Orchid Garden", "I2")],
+      { places: ["Orchid", "Orchid Garden", "12 Elm Street"] },
+    );
+    await runLinkJobs(t);
+    expect(brief(await linksOfSave(t, itemId))).toEqual([
+      "candidate shared",
+      "candidate shared",
+      "excluded address",
+    ]);
+  });
 
   it("counts the category of a removed pin with the same id", async () => {
     const t = newConvexTest();

@@ -203,16 +203,21 @@ export async function verifySavePlaceLinks({
   for (const [itemId, places] of [
     [mine, own],
     [theirs, tea],
-  ])
+  ]) {
+    const { version, pinsVersion } = await call("placePins:toLocate", {
+      itemId,
+    });
     await call("placePins:storePins", {
       itemId,
-      version: JSON.stringify([null, ["Lisbon"]]),
+      version,
+      pinsVersion,
       found: places.filter(({ appleId }) => appleId !== undefined),
       confirmed: confirmed(places).map(({ pin, venue }) => ({
         name: pin.name,
         venue,
       })),
     });
+  }
   await settle();
   assert.deepEqual(await rows("restrictedVenues"), []);
   await turn("true", VENUES);
