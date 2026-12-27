@@ -56,7 +56,7 @@ const found = (each: Venue) => ({
 });
 
 type Replies = {
-  token?: () => Response;
+  token?: () => Response | Promise<Response>;
   place?: (id: string) => Response | Promise<Response>;
   search?: (query: string) => Response | Promise<Response>;
 };
@@ -219,7 +219,7 @@ describe("the estimate", () => {
       saves: {
         saves: 8,
         eligibleSaves: 2,
-        mostCalls: 11,
+        mostCalls: 12,
         saves_corrected: 1,
         saves_not_ready: 1,
         places_eligible: 3,
@@ -268,7 +268,7 @@ describe("the estimate", () => {
     expect(whole).toEqual(single);
     expect(whole).toMatchObject({
       scanComplete: true,
-      saves: { saves: 5, places_eligible: 150, mostCalls: 455 },
+      saves: { saves: 5, places_eligible: 150, mostCalls: 600 },
     });
   });
 });
@@ -751,4 +751,64 @@ describe("the run", () => {
       expect(text).not.toContain(value);
     expect(logs.length).toBeGreaterThan(2);
   });
+});
+
+it.each(["token", "search"])(
+  "checks withdrawal during %s before sending another request",
+  async (phase) => {
+    const { t, userId } = await oneSave();
+    const withdraw = () =>
+      t.run((ctx) => setTestConsent(ctx, userId, "declined"));
+    const { paths } = apple([ROSE], {
+      token: async () => {
+        if (phase === "token") await withdraw();
+        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+      },
+      search: async () => {
+        await withdraw();
+        return Response.json({ results: [] });
+      },
+    });
+    await start(t);
+    await step(t);
+    expect(paths()).toEqual(
+      phase === "token"
+        ? ["/v1/token"]
+        : ["/v1/token", "/v1/place/R1", "/v1/search"],
+    );
+    expect((await latest(t)).counts).toEqual({ changed: 1 });
+  },
+);
+
+it.each([
+  { poiCategory: "Hospital" },
+  {
+    structuredAddress: {
+      locality: ROSE.locality,
+      fullThoroughfare: "Other Street",
+    },
+  },
+])("rejects contradictory identity facts %j", async (fields) => {
+  const { t, itemId } = await oneSave();
+  apple([ROSE], {
+    place: () => Response.json({ ...placeReply(ROSE), ...fields }),
+  });
+  await start(t);
+  expect((await runToStop(t)).counts).toEqual({ answers_differ: 1 });
+  expect(await evidenceOf(t, itemId)).toBeUndefined();
+});
+
+it("resumes a split save after negative matches within the estimate", async () => {
+  const { t, venues } = await threeSaves();
+  const { paths } = apple(venues, {
+    search: () => Response.json({ results: [] }),
+  });
+  const estimate = await preview(t);
+  await start(t, estimate.saves.mostCalls);
+  expect((await runToStop(t)).places).toBe(5);
+  await resume(t);
+  expect(await runToStop(t)).toMatchObject({ state: "finished", places: 12 });
+  expect(paths().filter((path) => path.startsWith("/v1/place/"))).toHaveLength(
+    12,
+  );
 });

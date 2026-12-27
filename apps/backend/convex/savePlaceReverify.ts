@@ -55,7 +55,7 @@ import {
 type Run = Doc<"savePlaceReverifyRuns">;
 
 const CANARY_PLACES = 5;
-const MIN_CALLS = callsFor(CANARY_PLACES);
+const MIN_CALLS = callsFor(1) * CANARY_PLACES;
 const MAX_CALLS = 10_000;
 const MAX_ATTEMPTS = 3;
 const RETRY_MS = 60_000;
@@ -227,6 +227,7 @@ async function end(
     state,
     pause: undefined,
     cursor: undefined,
+    partial: undefined,
     step: run.step + 1,
     updatedAt: now,
     finishedAt: now,
@@ -317,6 +318,7 @@ const claimValidator = v.object({
   step: v.number(),
   reserved: v.number(),
   claims: v.array(v.object(claimedArgs)),
+  partial: v.optional(v.object({ created: v.number(), position: v.number() })),
   next: v.union(
     v.object({ cursor: v.string(), isDone: v.boolean() }),
     v.null(),
@@ -340,11 +342,23 @@ export const claim = internalMutation({
       run.until,
     );
     const item = page.at(0);
+    const position =
+      run.partial && run.partial.created === item?._creationTime
+        ? run.partial.position
+        : 0;
     const targets =
-      item === undefined ? [] : (await checkSave(ctx, item)).targets;
+      item === undefined
+        ? []
+        : (await checkSave(ctx, item)).targets.filter(
+            (target) => target.position >= position,
+          );
     if (item === undefined || targets.length === 0) {
       if (isDone) await end(ctx, run, "finished");
-      else await moveOn(ctx, run, 0, { cursor: continueCursor });
+      else
+        await moveOn(ctx, run, 0, {
+          cursor: continueCursor,
+          partial: undefined,
+        });
       return null;
     }
     const asked = run.canary
@@ -370,6 +384,12 @@ export const claim = internalMutation({
         version,
         appleId,
       })),
+      partial: targets[asked.length]
+        ? {
+            created: item._creationTime,
+            position: targets[asked.length].position,
+          }
+        : undefined,
       next:
         asked.length === targets.length
           ? { cursor: continueCursor, isDone }
@@ -448,6 +468,7 @@ export const settle = internalMutation({
     const moved = {
       ...fields,
       attempts: 0,
+      partial: args.partial,
       ...(args.next ? { cursor: args.next.cursor } : {}),
     };
     if (args.next?.isDone) await end(ctx, run, "finished", moved);
@@ -566,6 +587,7 @@ export const status = internalQuery({
       step: _step,
       cursor: _cursor,
       until: _until,
+      partial: _partial,
       ...shown
     } = run;
     return shown;

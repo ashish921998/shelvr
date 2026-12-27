@@ -635,6 +635,9 @@ export default defineSchema({
 
   savePlaceReverifyRuns: defineTable({
     ...reverifyRunFields,
+    partial: v.optional(
+      v.object({ created: v.number(), position: v.number() }),
+    ),
     step: v.number(),
     until: v.number(),
     cursor: v.optional(v.string()),

@@ -64,7 +64,12 @@ export async function openReverify(
 }
 
 type LabelledSave = Doc<"items"> & Pick<EvidenceSave, "spaceLabels">;
-type Target = { appleId: string; nameKey: string; link: LinkFields };
+type Target = {
+  position: number;
+  appleId: string;
+  nameKey: string;
+  link: LinkFields;
+};
 type CheckedSave = {
   save: LabelledSave;
   skipped: keyof typeof SKIPS | null;
@@ -111,13 +116,13 @@ export async function checkSave(
   const save = await withSpaceLabels(ctx, item);
   const targets: Target[] = [];
   const seen = new Set<string>();
-  const checks = wanted.map((link) => {
+  const checks = wanted.map((link, position) => {
     const check = checkPlace(save, link, seen);
     const { appleId, pinName = link.name } = link;
     if (check === "eligible" && appleId !== undefined) {
       seen.add(appleId);
       const nameKey = fullPlaceKey(pinName, item.cities);
-      targets.push({ appleId, nameKey, link });
+      targets.push({ position, appleId, nameKey, link });
     }
     return check;
   });
@@ -132,7 +137,7 @@ export function countCheckedSave(
   if (skipped !== null) counts[`saves_${skipped}`]++;
   if (targets.length > 0) {
     counts.eligibleSaves++;
-    counts.mostCalls += callsFor(targets.length);
+    counts.mostCalls += callsFor(1) * targets.length;
   }
   for (const check of checks) counts[`places_${check}`]++;
 }

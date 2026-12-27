@@ -537,7 +537,8 @@ const identitySchema = z.object({
   id: text,
   name: text,
   coordinate: placeSchema.shape.coordinate,
-  structuredAddress: z.object({ locality: text }),
+  poiCategory: text.optional(),
+  structuredAddress: venueSchema.shape.structuredAddress,
 });
 
 export const ID_CALLS = 3;
@@ -590,15 +591,20 @@ export async function appleMapsConfirmId(
   mayGoOn: () => Promise<boolean>,
   fetchImpl: typeof fetch,
 ): Promise<IdAnswer | IdFailure> {
+  if (!(await mayGoOn())) return "changed";
   const known = await identityOf(accessToken, appleId, fetchImpl);
   if (typeof known === "string") return known;
   if (known.id !== appleId) return "id_changed";
   if (squash(known.name) !== nameKey) return "name_differs";
-  if (!(await mayGoOn())) return "changed";
+  let changed = false;
   const { name, structuredAddress, coordinate } = known;
   const point = { lat: coordinate.latitude, lng: coordinate.longitude };
   let trouble: "refused" | "unavailable" | null = null;
   const watched = async (...args: Parameters<typeof fetch>) => {
+    if (!(await mayGoOn())) {
+      changed = true;
+      return Response.json({ results: [] });
+    }
     const response = await fetchImpl(...args);
     trouble ??= troubleOf(response.status);
     return response;
@@ -610,10 +616,23 @@ export async function appleMapsConfirmId(
     point,
     watched,
   );
+  if (changed) return "changed";
   if (trouble !== null) return trouble;
   if (found === UNAVAILABLE) return "unavailable";
   const venue = found?.onlyVenue;
   if (venue?.appleId !== appleId) return "not_unique";
+  if (known.poiCategory !== undefined && known.poiCategory !== venue.category)
+    return "answers_differ";
+  for (const street of [
+    structuredAddress.thoroughfare,
+    structuredAddress.fullThoroughfare,
+  ]) {
+    if (
+      street?.trim() &&
+      !venue.streets.some((value) => streetKey(value) === streetKey(street))
+    )
+      return "answers_differ";
+  }
   return squash(venue.city) === squash(structuredAddress.locality) &&
     distanceKm(point, venue) <= SAME_SPOT_KM
     ? { name, venue }
