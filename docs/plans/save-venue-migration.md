@@ -255,7 +255,9 @@ Then the next audit links the saves. Approval for plans stays a separate decisio
 4. The next daily audit gives existing candidates their record, for at most 1,000 saves a run. It counts those saves under `catalogChangedSaves`. Later audits must report 0 for them.
    `duplicateRestrictedVenues`, `danglingVenueLinks` and `inconsistentLinks` must be 0.
 
-One count can appear once after the merge, with every control as it is: a stored link whose category is `hospital` or `Hospital` becomes `excluded`, and the audit repairs it and reports it under `staleSaves`. Apple and the apps send `Hospital`, so expect none.
+One count can appear after the merge, with every control as it is. A stored link whose category is another spelling of `Hospital`, `Pharmacy`, `Police` or `School`, such as `hospital` or `Hospital `, becomes `excluded`, and the audit repairs it and reports it under `staleSaves`. Apple and the apps send the exact names, so expect none.
+If there are more than the 1,000 saves that one run repairs, `unrepairedSaves` is above 0 and later audits report the rest. Check each audit until both are 0.
+A save with two pins for one ID, of which only one has such a category, becomes `ambiguous` and is counted once under `catalogChangedSaves`. This is rare.
 
 To stop creating records, set it to `false`. Records and links stay, matched links and deletion keep working, and a running backfill pauses.
 

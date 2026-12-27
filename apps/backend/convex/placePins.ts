@@ -332,11 +332,8 @@ function confirmedPlaces(
         (pin.appleId === place.appleId ||
           distanceKm(pin, place) <= SAME_SPOT_KM),
     );
-  const pinned = new Set((item.placePins ?? []).map(({ appleId }) => appleId));
   return [
-    ...(item.confirmedPlaces ?? []).filter(
-      (place) => pinned.has(place.appleId) && !isAnswered(place),
-    ),
+    ...(item.confirmedPlaces ?? []).filter((place) => !isAnswered(place)),
     ...confirmed.filter((place) =>
       found.some(
         (pin) => pin.name === place.name && pin.appleId === place.appleId,
@@ -345,13 +342,25 @@ function confirmedPlaces(
   ];
 }
 
+function newlyConfirmed(
+  item: Doc<"items">,
+  confirmed: ConfirmedPlace[],
+  pins: Pin[],
+): Pick<Doc<"items">, "confirmedPlaces"> | undefined {
+  const pinned = new Set(pins.map(({ appleId }) => appleId));
+  const kept = confirmed.filter(({ appleId }) => pinned.has(appleId));
+  return sameValue(kept, item.confirmedPlaces ?? [])
+    ? undefined
+    : { confirmedPlaces: kept };
+}
+
 async function addPinsBesideOwnerPins(
   ctx: MutationCtx,
   item: Doc<"items">,
   wanted: Map<string, string>,
   found: Pin[],
   enrich: boolean,
-  isNewlyConfirmed: boolean,
+  confirmed: ConfirmedPlace[],
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
@@ -381,8 +390,9 @@ async function addPinsBesideOwnerPins(
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));
   const placePins = withCuisines(item, [...stored, ...added]);
+  const evidence = newlyConfirmed(item, confirmed, placePins);
   if (
-    !isNewlyConfirmed &&
+    !evidence &&
     added.length === 0 &&
     stored.every((pin, index) => pin === ownerPins[index]) &&
     sameCuisines(placePins, ownerPins)
@@ -391,6 +401,7 @@ async function addPinsBesideOwnerPins(
   await ctx.db.patch(item._id, {
     placePins,
     searchText: buildSearchText({ ...item, placePins }),
+    ...evidence,
   });
   await syncSavePlace(ctx, item._id);
 }
@@ -422,9 +433,6 @@ export const storePins = internalMutation({
       item,
     );
     const confirmed = confirmedPlaces(item, found, args.confirmed ?? []);
-    const isNewlyConfirmed = !sameValue(confirmed, item.confirmedPlaces ?? []);
-    if (isNewlyConfirmed)
-      await ctx.db.patch(item._id, { confirmedPlaces: confirmed });
     if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
       await addPinsBesideOwnerPins(
         ctx,
@@ -432,7 +440,7 @@ export const storePins = internalMutation({
         wanted,
         found,
         args.preserveCoordinates ?? false,
-        isNewlyConfirmed,
+        confirmed,
       );
       return null;
     }
@@ -450,6 +458,7 @@ export const storePins = internalMutation({
     const pins = nearEachOther([...next.values()], city)
       .slice(0, MAX_PINS)
       .map((pin) => withCuisine(pin, cuisines, item.cities));
+    const evidence = newlyConfirmed(item, confirmed, pins);
     const before = item.placePins ?? [];
     const same =
       pins.length === before.length &&
@@ -470,7 +479,7 @@ export const storePins = internalMutation({
     const samePlaces = JSON.stringify(places) === JSON.stringify(item.places);
     const searchText = buildSearchText({ ...item, places, placePins: pins });
     if (
-      isNewlyConfirmed ||
+      evidence ||
       !same ||
       !samePlaces ||
       (pins.length > 0 && searchText !== item.searchText)
@@ -479,6 +488,7 @@ export const storePins = internalMutation({
         placePins: pins,
         searchText,
         ...(places === undefined ? {} : { places }),
+        ...evidence,
       });
       await syncSavePlace(ctx, item._id);
     }

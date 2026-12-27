@@ -2070,6 +2070,46 @@ describe("confirmed places", () => {
     expect(confirmed?.map(({ name }) => name)).toEqual(others);
   });
 
+  it("drops the evidence of a branch that another branch replaced", async () => {
+    const { t, itemId, pins } = await setup(["Ramiro"]);
+    const old = {
+      name: "Ramiro",
+      lat: 38.7,
+      lng: -9.1,
+      appleId: "I1",
+      category: "Cafe",
+    };
+    const next = { ...old, lat: 38.74, appleId: "I2" };
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, { placePins: [old], confirmedPlaces: [old] }),
+    );
+    await storeCurrentPins(t, { itemId, found: [next], confirmed: [next] });
+    expect((await pins())?.map(({ appleId }) => appleId)).toEqual(["I2"]);
+    expect(await confirmedOf(t, itemId)).toEqual([next]);
+  });
+
+  it("keeps only the owner's branch and its evidence when Apple names another", async () => {
+    const { t, itemId, pins } = await setup(["Ramiro"]);
+    const own = {
+      name: "Ramiro",
+      lat: 38.7,
+      lng: -9.1,
+      appleId: "I1",
+      category: "Cafe",
+    };
+    const other = { ...own, lat: 38.74, appleId: "I2" };
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, {
+        placesEdited: true,
+        placePins: [own],
+        confirmedPlaces: [own],
+      }),
+    );
+    await storeCurrentPins(t, { itemId, found: [other], confirmed: [other] });
+    expect((await pins())?.map(({ appleId }) => appleId)).toEqual(["I1"]);
+    expect(await confirmedOf(t, itemId)).toEqual([own]);
+  });
+
   it("drops the evidence of only the branch that Apple answered for", async () => {
     const { t, itemId } = await setup(["Ramiro"]);
     const here = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
