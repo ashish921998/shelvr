@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
-import { fullStreetKey } from "./appleMaps";
+import { roadKey } from "./appleMaps";
 import {
   type AppleVenue,
   type ConfirmedPlace,
@@ -36,9 +36,6 @@ const PART = /[,;()|–—\n]|\s-\s/;
 
 const partsOf = (text: string) =>
   text.split(PART).flatMap((part) => part.trim() || []);
-
-const roadKey = (road: string) =>
-  [fullStreetKey(road), ...(road.match(/\p{N}+/gu) ?? [])].join(" ");
 
 export function isStillPinned(
   {

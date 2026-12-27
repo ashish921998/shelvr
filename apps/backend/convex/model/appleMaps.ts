@@ -186,7 +186,10 @@ const spellStreet = (value: string) =>
 
 const streetKey = (value: string) => placeKey(spellStreet(value));
 
-export const fullStreetKey = (value: string) => squash(spellStreet(value));
+const fullStreetKey = (value: string) => squash(spellStreet(value));
+
+export const roadKey = (road: string) =>
+  [fullStreetKey(road), ...(road.match(/\p{N}+/gu) ?? [])].join(" ");
 
 function matchesSavedPlace(
   place: z.infer<typeof placeSchema>,
@@ -629,7 +632,7 @@ export async function appleMapsConfirmId(
   ]) {
     if (
       street?.trim() &&
-      !venue.streets.some((value) => streetKey(value) === streetKey(street))
+      !venue.streets.some((value) => roadKey(value) === roadKey(street))
     )
       return "answers_differ";
   }

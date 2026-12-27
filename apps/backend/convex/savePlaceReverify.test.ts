@@ -812,3 +812,12 @@ it("resumes a split save after negative matches within the estimate", async () =
     12,
   );
 });
+
+it("keeps street and house numbers separate across replies", async () => {
+  const { t } = await oneSave();
+  apple([{ ...ROSE, street: "12 3rd St" }], {
+    place: () => Response.json(placeReply({ ...ROSE, street: "1 23rd St" })),
+  });
+  await start(t);
+  expect((await runToStop(t)).counts).toEqual({ answers_differ: 1 });
+});
