@@ -2021,6 +2021,55 @@ describe("confirmed places", () => {
     expect(await confirmedOf(t, itemId)).toBeUndefined();
   });
 
+  it.each([
+    ["Porto", undefined],
+    ["Lisbon", "I1"],
+  ])(
+    "with a clue that names %s, confirms %s in Lisbon",
+    async (clue, appleId) => {
+      await answering([cottage]);
+      const { t, itemId } = await setup([], { read: ["Rose Cottage"] });
+      await t.run((ctx) =>
+        ctx.db.patch(itemId, {
+          cities: ["Lisbon", "Porto"],
+          placeLocations: [
+            { name: "Rose Cottage", location: `Mill Lane, ${clue}` },
+          ],
+        }),
+      );
+      await t.action(internal.placePins.locateItem, { itemId });
+      expect((await confirmedOf(t, itemId))?.[0]?.appleId).toBe(appleId);
+    },
+  );
+
+  it("does not confirm a name that a second search near the others settled", async () => {
+    const others = ["Belcanto", "Ramiro", "Manteigaria"];
+    await withMaps();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = new URL(input);
+        if (url.pathname === "/v1/token")
+          return Response.json({ accessToken: "maps" });
+        const name = url.searchParams.get("q")!.split(",")[0];
+        const found = answer(name, `I-${name}`, "Lisbon");
+        const isFar =
+          name === "Rose Cottage" && !url.searchParams.has("searchLocation");
+        const coordinate = { latitude: 41.1, longitude: -8.6 };
+        return Response.json({
+          results: [isFar ? { ...found, coordinate } : found],
+        });
+      }),
+    );
+    const { t, itemId, pins } = await setup([], {
+      read: [...others, "Rose Cottage"],
+    });
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await pins()).toHaveLength(4);
+    const confirmed = await confirmedOf(t, itemId);
+    expect(confirmed?.map(({ name }) => name)).toEqual(others);
+  });
+
   it("drops the evidence of only the branch that Apple answered for", async () => {
     const { t, itemId } = await setup(["Ramiro"]);
     const here = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };

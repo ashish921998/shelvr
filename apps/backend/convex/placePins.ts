@@ -541,10 +541,12 @@ async function lookUp(
   const kept = dropStrays(points).filter((point) => point !== null);
   const anchor =
     centre ?? (city && kept.length >= 3 ? lookupCentre(kept) : null);
+  const lookedTwice = new Set<string>();
   if (anchor && !centre && unavailable.size === 0) {
     await Promise.all(
       looked.map(async (place) => {
         if (place.at && keepNearby([place.at], anchor)[0] !== null) return;
+        lookedTwice.add(place.name);
         place.at = await find(place.name, anchor);
       }),
     );
@@ -563,11 +565,18 @@ async function lookUp(
           },
         ],
   );
+  const clueOf = new Map(locations.map((clue) => [clue.name, clue.location]));
   const confirmed = looked.flatMap(({ name, at }) => {
+    const clue = (clueOf.get(name) ?? "").split(",").map(placeKey);
+    const named = cities.filter((source) => clue.includes(placeKey(source)));
+    const allowed = named.length > 0 ? named : cities;
     const isInCity = at?.onlyVenue?.areas.some((area) =>
-      cities.some((source) => placeKey(source) === placeKey(area)),
+      allowed.some((source) => placeKey(source) === placeKey(area)),
     );
-    return at && isInCity && lookupOf(name).target === "place"
+    return at &&
+      isInCity &&
+      !lookedTwice.has(name) &&
+      lookupOf(name).target === "place"
       ? confirmedBy(at, { ...at, name })
       : [];
   });
