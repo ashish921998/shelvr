@@ -300,7 +300,8 @@ Each step needs approval, and merging starts none of them. Record the dates and 
    pnpm exec convex run --prod savePlaceBackfill:resume '{}'
    ```
 
-5. **Second pass.** The first pass is over when it has a `finishedAt` in `status`. The pause is then `pass_done`, or `difference` if any batch met one, even one that the run repaired. The first pass's `inserts` must match the preview, except for saves that changed since. Resume again, until `state` is `finished`.
+5. **Second pass.** The first pass is over when it has a `finishedAt` in `status`. The pause is then `pass_done`, or `difference` if any batch met one, even one that the run repaired. The first pass's `inserts` must match the preview, except for saves that changed since, and for links that a queued link job or the daily audit added first.
+   At every `difference`, find the cause and record it before you resume, even when the run repaired it. Resume again, until `state` is `finished`.
 6. **Verify.** `complete` must be true. Run both previews again. Apart from saves and venues changed since, `saveVenuePreview:preview` must be the same as before. In `savePlaceBackfill:preview`,
    `inserts`, `updates`, `removes`, `unlinkedSaves`, `pendingSaves`, `catalogChangedSaves`, `olderMappingSaves` and `staleSaves` must all be 0, and every other count the same as before.
 
@@ -309,6 +310,7 @@ Each step needs approval, and merging starts none of them. Record the dates and 
    ```
 
 7. Set `SAVE_PLACE_BACKFILL_ENABLED` to `false`.
+8. **Phone.** On a phone, check save, edit, retry, delete, planning and offline reconnect. Phase 6 is complete only when each result is in [places execution](places-execution.md).
 
 **To stop**, run `savePlaceBackfill:pause`, or set `SAVE_PLACE_BACKFILL_ENABLED` to `false`. New saves keep linking, and deletion keeps removing links. `resume` also revives a
 run that says `running` but no longer moves. A run that cannot go on is ended with `savePlaceBackfill:cancel`; `start` then begins from zero, which is safe.
