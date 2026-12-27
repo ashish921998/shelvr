@@ -82,10 +82,15 @@ function labelsAbout(save: EvidenceSave, { city }: Place, pin: Pin): string[] {
   const cities = save.cities ?? [];
   const pins = save.placePins ?? [];
   const name = nameOf(pin.name, cities);
+  const cityKeys = new Set(cities.map(placeKey));
   const otherVenues = new Set(
-    pins
-      .filter(({ appleId, category }) => category && appleId !== pin.appleId)
-      .map((other) => nameOf(other.name, cities)),
+    (save.confirmedPlaces ?? [])
+      .filter(
+        (evidence) =>
+          evidence.venue.appleId !== pin.appleId &&
+          isStillPinned(evidence, pins),
+      )
+      .map((evidence) => nameOf(evidence.pin.name, cities)),
   );
   const others = [
     ...(save.places ?? []),
@@ -97,7 +102,10 @@ function labelsAbout(save: EvidenceSave, { city }: Place, pin: Pin): string[] {
     if (key !== name && otherVenues.has(key)) return false;
     const { named } = readLabel(label, cities);
     if (named.size > 0 && !named.has(placeKey(city ?? ""))) return false;
+    const isShorterName =
+      partsOf(label).length > 1 && !cityKeys.has(key) && name.includes(key);
     return (
+      isShorterName ||
       squash(label).includes(name) ||
       (isAddressLabel(label) && sharesWord(label, pin.name))
     );
@@ -143,23 +151,25 @@ function isInCity(
   );
 }
 
-export function provenVenue(
-  save: EvidenceSave,
-  place: Place,
-): AppleVenue | undefined {
+function proofsOf(save: EvidenceSave, place: Place): ConfirmedPlace[] {
   const source = place.sources.find(({ kind }) => kind === "pin");
   const pin = source && save.placePins?.[source.index];
   const { city } = place;
-  if (pin === undefined || city === undefined) return undefined;
+  if (pin === undefined || city === undefined) return [];
   const labels = labelsAbout(save, place, pin);
-  return save.confirmedPlaces?.find(
+  return (save.confirmedPlaces ?? []).filter(
     (evidence) =>
       isStillPinned(evidence, [pin]) &&
       distanceKm(pin, evidence.venue) <= SAME_PLACE_KM &&
       isInCity(save.cities ?? [], city, evidence.venue) &&
       supportsWording(save, pin, labels, evidence.venue),
-  )?.venue;
+  );
 }
+
+export const provenVenue = (
+  save: EvidenceSave,
+  place: Place,
+): AppleVenue | undefined => proofsOf(save, place)[0]?.venue;
 
 export type Confirmation = { name: string; venue: AppleVenue };
 
@@ -193,10 +203,10 @@ export function provenPlaces(
   const known = (item.confirmedPlaces ?? []).filter(
     (evidence) => !isAnswered(evidence),
   );
-  const places = saveOccurrences(item);
-  return [...known, ...fresh].filter((evidence) =>
-    places.some((place) =>
-      provenVenue({ ...item, confirmedPlaces: [evidence] }, place),
-    ),
+  const confirmedPlaces = [...known, ...fresh];
+  const save = { ...item, confirmedPlaces };
+  const proofs = new Set(
+    saveOccurrences(item).flatMap((place) => proofsOf(save, place)),
   );
+  return confirmedPlaces.filter((evidence) => proofs.has(evidence));
 }

@@ -2378,6 +2378,19 @@ describe("confirmed places", () => {
     expect((await confirmedOf(t, itemId)) ?? []).toHaveLength(count);
   });
 
+  it("confirms two venues when one name starts with the other", async () => {
+    const { t, itemId } = await setup(["Ramiro", "Ramiro Garden"]);
+    const garden = { ...cafe, name: "Ramiro Garden", appleId: "I2" };
+    await storeCurrentPins(t, {
+      itemId,
+      found: [cafe, garden],
+      confirmed: [naming(proof(cafe)), naming(proof(garden))],
+    });
+    expect(await confirmedOf(t, itemId)).toEqual([proof(cafe), proof(garden)]);
+    await storeCurrentPins(t, { itemId, found: [garden] });
+    expect(await confirmedOf(t, itemId)).toEqual([]);
+  });
+
   it("forgets the evidence once a space's label for the place has an address", async () => {
     const { t, itemId } = await setup(["Ramiro"]);
     const answer = {

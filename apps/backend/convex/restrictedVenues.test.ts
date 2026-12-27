@@ -539,6 +539,55 @@ describe("eligibility is decided for each place first", () => {
     },
   );
 
+  it.each([
+    "Rose Cottage 12 Elm Street",
+    "Rose Cottage Rua das Flores",
+    "Rose Cottage / Elm Street",
+  ])(
+    "does not take %s for another venue when Apple found a neighbour",
+    async (name) => {
+      const neighbour = pin(name, "I2", { category: "Bakery" });
+      const known = confirmed(cottage, { ...neighbour, category: "Cafe" });
+      const t = newConvexTest();
+      const { userId } = await signedInUser(t);
+      const older = await asHistory(() =>
+        saveConfirmed(t, userId, [cottage, neighbour], known),
+      );
+      expect((await preview(t)).saves).toMatchObject({
+        candidates_confirmed: 0,
+        newVenues: 0,
+      });
+      await backfill(t);
+      await saveConfirmed(t, userId, [cottage, neighbour], confirmed(cottage));
+      await runLinkJobs(t);
+      await audit(t);
+      expect(await restrictedVenues(t)).toEqual([]);
+      expect(await linksOfSave(t, older)).toHaveLength(2);
+    },
+  );
+
+  it.each(["The Rose Cottage", "Rose Cottage Cafe"])(
+    "keeps %s private when a label gives its shorter name another street",
+    async (name) => {
+      const place = cafe(name, "I77");
+      await staysPrivate(
+        [place],
+        { ...confirmed(place), places: [name, "Rose Cottage, Rua das Flores"] },
+        "category_untrusted",
+      );
+    },
+  );
+
+  it("shares a venue named after its city beside a label for the city", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await saveConfirmed(t, userId, [cafe("Lisbon Aquarium", "I77")], {
+      places: ["Lisbon Aquarium", "Lisbon, Portugal"],
+    });
+    await runLinkJobs(t);
+    expect(await refs(t)).toEqual(["I77"]);
+  });
+
   it("shares a place beside another venue with a longer name and an address", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);
