@@ -2356,6 +2356,12 @@ describe("confirmed places", () => {
   it.each<[string, Partial<typeof cafe>, number]>([
     ["accepts an answer for the corrected pin", {}, 1],
     ["ignores an answer from before the pin moved", { lat: 38.701 }, 0],
+    ["ignores one from before the ID was removed", { appleId: undefined }, 0],
+    [
+      "ignores one from before the category was removed",
+      { category: undefined },
+      0,
+    ],
   ])("%s", async (_name, change, count) => {
     const { t, itemId } = await setup(["Ramiro"]);
     await storeCurrentPins(t, { itemId, found: [cafe] });
@@ -2376,6 +2382,34 @@ describe("confirmed places", () => {
       preserveCoordinates: true,
     });
     expect((await confirmedOf(t, itemId)) ?? []).toHaveLength(count);
+  });
+
+  it("keeps the evidence of a place when an answer from before a correction is ignored", async () => {
+    const { t, itemId } = await setup(["Ramiro", "Belcanto"]);
+    const other = { ...cafe, name: "Belcanto", appleId: "I2" };
+    await storeCurrentPins(t, {
+      itemId,
+      found: [cafe, other],
+      confirmed: [naming(proof(cafe))],
+    });
+    const lookup = (await t.query(internal.placePins.toLocate, { itemId }))!;
+    await t.run(async (ctx) => {
+      const { placePins = [] } = (await ctx.db.get(itemId))!;
+      await ctx.db.patch(itemId, {
+        placesEdited: true,
+        places: ["Ramiro"],
+        placePins: placePins.slice(0, 1),
+      });
+    });
+    await t.mutation(internal.placePins.storePins, {
+      itemId,
+      version: lookup.version,
+      pinsVersion: lookup.pinsVersion,
+      found: [cafe, other],
+      confirmed: [],
+      preserveCoordinates: true,
+    });
+    expect(await confirmedOf(t, itemId)).toEqual([proof(cafe)]);
   });
 
   it("confirms two venues when one name starts with the other", async () => {

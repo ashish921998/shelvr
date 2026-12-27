@@ -210,12 +210,16 @@ function lookupVersion(item: Doc<"items">): string {
 
 function pinsVersion(item: Doc<"items">): string {
   return JSON.stringify(
-    (item.placePins ?? []).map(({ name, lat, lng, city }) => [
-      name,
-      lat,
-      lng,
-      city ?? null,
-    ]),
+    (item.placePins ?? []).map(
+      ({ name, lat, lng, city, appleId, category }) => [
+        name,
+        lat,
+        lng,
+        city ?? null,
+        appleId ?? null,
+        category ?? null,
+      ],
+    ),
   );
 }
 
@@ -322,11 +326,12 @@ function dropPinsFoundUnderOldClues<P extends { name: string }>(
   });
 }
 
+type Answer = { found: Pin[]; confirmed: Confirmation[] };
+
 async function newlyConfirmed(
   ctx: QueryCtx,
   item: Doc<"items">,
-  found: Pin[],
-  confirmed: Confirmation[],
+  { found, confirmed }: Answer,
 ): Promise<Pick<Doc<"items">, "confirmedPlaces"> | undefined> {
   const save = await withSpaceLabels(ctx, item);
   const kept = provenPlaces(save, found, confirmed);
@@ -341,7 +346,7 @@ async function addPinsBesideOwnerPins(
   wanted: Map<string, string>,
   found: Pin[],
   enrich: boolean,
-  confirmed: Confirmation[],
+  answer: Answer,
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
@@ -371,12 +376,7 @@ async function addPinsBesideOwnerPins(
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));
   const placePins = withCuisines(item, [...stored, ...added]);
-  const evidence = await newlyConfirmed(
-    ctx,
-    { ...item, placePins },
-    found,
-    confirmed,
-  );
+  const evidence = await newlyConfirmed(ctx, { ...item, placePins }, answer);
   if (
     !evidence &&
     added.length === 0 &&
@@ -423,7 +423,9 @@ export const storePins = internalMutation({
     );
     const isCorrected =
       item.placesEdited && args.pinsVersion !== pinsVersion(item);
-    const confirmed = isCorrected ? [] : (args.confirmed ?? []);
+    const answer = isCorrected
+      ? { found: [], confirmed: [] }
+      : { found, confirmed: args.confirmed ?? [] };
     if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
       await addPinsBesideOwnerPins(
         ctx,
@@ -431,7 +433,7 @@ export const storePins = internalMutation({
         wanted,
         found,
         args.preserveCoordinates ?? false,
-        confirmed,
+        answer,
       );
       return null;
     }
@@ -469,8 +471,7 @@ export const storePins = internalMutation({
     const evidence = await newlyConfirmed(
       ctx,
       { ...item, places, placePins: pins },
-      found,
-      confirmed,
+      answer,
     );
     const samePlaces = JSON.stringify(places) === JSON.stringify(item.places);
     const searchText = buildSearchText({ ...item, places, placePins: pins });
