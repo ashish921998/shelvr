@@ -38,11 +38,26 @@ export const cafe = (name, appleId, north) => ({
   category: "Cafe",
 });
 
+const SHARED_CATEGORIES = new Set(["Cafe", "Hotel", "Store"]);
+
 const confirmed = (places) =>
-  places.flatMap(({ name, lat, lng, appleId, category }) =>
+  places.flatMap(({ name, lat, lng, city: area, appleId, category }) =>
     category === undefined || appleId === UNPROVEN
       ? []
-      : [{ name, lat, lng, appleId, category }],
+      : [
+          {
+            pin: { name, lat, lng, city: area },
+            venue: {
+              appleId,
+              category,
+              lat,
+              lng,
+              city: area,
+              regions: [],
+              streets: [],
+            },
+          },
+        ],
   );
 
 export const letter = (index) => String.fromCharCode(65 + index);
@@ -80,7 +95,9 @@ export function assertShared(venues, links) {
   const refOf = new Map(venues.map(({ _id, ref }) => [_id, ref]));
   for (const { resolution, appleId, category, restrictedVenueId } of links) {
     const isShared =
-      resolution === "candidate" && category === "Cafe" && appleId !== UNPROVEN;
+      resolution === "candidate" &&
+      SHARED_CATEGORIES.has(category) &&
+      appleId !== UNPROVEN;
     assert.equal(refOf.get(restrictedVenueId), isShared ? appleId : undefined);
   }
 }
@@ -160,8 +177,8 @@ export async function verifySavePlaceLinks({
   await turn("true");
   const own = [
     cafe(PRIVATE, "I1"),
-    cafe("Synthetic Chain", "I2", 0.02),
-    cafe("Synthetic Chain", "I3", 0.04),
+    { ...cafe("Synthetic Chain", "I2", 0.02), category: "Hotel" },
+    { ...cafe("Synthetic Chain", "I3", 0.04), category: "Store" },
     spot("No identifier"),
   ];
   const tea = [cafe("Synthetic Tea Room", "I1")];
@@ -191,7 +208,10 @@ export async function verifySavePlaceLinks({
       itemId,
       version: JSON.stringify([null, ["Lisbon"]]),
       found: places.filter(({ appleId }) => appleId !== undefined),
-      confirmed: confirmed(places),
+      confirmed: confirmed(places).map(({ pin, venue }) => ({
+        name: pin.name,
+        venue,
+      })),
     });
   await settle();
   assert.deepEqual(await rows("restrictedVenues"), []);

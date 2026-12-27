@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { signEs256Jwt } from "./appleSigning";
 import { logEvent } from "./log";
+import type { AppleVenue } from "./itemFields";
 import { placeKey } from "./plan";
+import { sameValue } from "./sameValue";
 import { keepNearby, MAX_CITY_CHARS, tidyCity, type LatLng } from "./trip";
 import { clipText } from "./clipText";
 
@@ -122,12 +124,27 @@ const placeSchema = z.object({
   }),
 });
 
+const text = z.string().regex(/\S/);
+const labelSchema = z.object({ name: text, id: z.unknown() });
+const venueSchema = placeSchema.extend({
+  id: text,
+  poiCategory: text,
+  country: z.string().optional(),
+  structuredAddress: z.object({
+    locality: text,
+    subLocality: z.string().optional(),
+    administrativeArea: z.string().optional(),
+    thoroughfare: z.string().optional(),
+    fullThoroughfare: z.string().optional(),
+  }),
+});
+
 /** Apple's `poiCategory` (Restaurant, Cafe, Bakery...) rides along when the result is a point of interest. */
 type FoundPlace = LatLng & {
   city?: string;
   appleId?: string;
   category?: string;
-  onlyVenue?: { areas: string[] };
+  onlyVenue?: AppleVenue;
 };
 
 type SavedLookup = {
@@ -150,7 +167,7 @@ const ADDRESS_ABBREVIATIONS = new Map([
   ["st", "street"],
 ]);
 
-function streetKey(value: string): string {
+export function streetKey(value: string): string {
   return placeKey(
     value
       .toLowerCase()
@@ -337,25 +354,59 @@ function needsReply(kind: "search" | "geocode" | SavedLookup): boolean {
   return kind === "geocode" || (typeof kind === "object" && !!kind.strict);
 }
 
+function readVenue(result: unknown): AppleVenue | null {
+  const { data } = venueSchema.safeParse(result);
+  if (data === undefined) return null;
+  const { id, poiCategory, coordinate, country, structuredAddress } = data;
+  const { locality, subLocality, administrativeArea } = structuredAddress;
+  const { thoroughfare, fullThoroughfare } = structuredAddress;
+  const known = (values: (string | undefined)[]) =>
+    values.flatMap((value) => (value?.trim() ? [value] : []));
+  return {
+    appleId: id,
+    category: poiCategory,
+    lat: coordinate.latitude,
+    lng: coordinate.longitude,
+    city: locality,
+    ...(subLocality?.trim() ? { district: subLocality } : {}),
+    regions: known([administrativeArea, country]),
+    streets: known([thoroughfare, fullThoroughfare]),
+  };
+}
+
+function venueNamed(
+  key: string,
+  appleId: string,
+  body: unknown,
+): AppleVenue[] | null {
+  const reply = replySchema.safeParse(body);
+  if (!reply.success) return null;
+  const labels = z.array(labelSchema).safeParse(reply.data.results);
+  if (!labels.success) return null;
+  const about = labels.data.flatMap(({ name, id }, at) => {
+    const hasName = placeKey(name) === key;
+    return hasName || id === appleId
+      ? [{ at, isBoth: hasName && id === appleId }]
+      : [];
+  });
+  if (about.length === 0) return [];
+  const [{ at, isBoth }] = about;
+  const venue = readVenue(reply.data.results[at]);
+  return about.length === 1 && isBoth && venue ? [venue] : null;
+}
+
 function onlyVenueNamed(
   name: string,
   appleId: string,
   replies: unknown[],
-): FoundPlace["onlyVenue"] {
-  const named = replies.flatMap((body) => {
-    const reply = replySchema.safeParse(body);
-    if (!reply.success) return [];
-    return reply.data.results.flatMap((result) => {
-      const { data } = placeSchema.safeParse(result);
-      return data?.name && placeKey(data.name) === placeKey(name) ? [data] : [];
-    });
-  });
-  const isOnly =
-    named.length > 0 &&
-    named.every(({ id, poiCategory }) => id === appleId && poiCategory);
-  if (!isOnly) return undefined;
-  const { locality, subLocality } = named[0].structuredAddress ?? {};
-  return { areas: [locality, subLocality].flatMap((area) => area ?? []) };
+): AppleVenue | undefined {
+  const key = placeKey(name);
+  if (key === "") return undefined;
+  const venues = replies.map((body) => venueNamed(key, appleId, body));
+  const [first, ...others] = venues.flat();
+  return first && others.every((other) => sameValue(other, first))
+    ? first
+    : undefined;
 }
 
 export async function appleMapsFind(

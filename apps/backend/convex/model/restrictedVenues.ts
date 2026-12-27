@@ -1,9 +1,8 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 import type { CountsOf, Severity } from "./countScan";
-import { savedPlaceKey } from "./itemFields";
+import { type EvidenceSave, provenVenue } from "./placeEvidence";
 import { ownership } from "./providerRefs";
-import { distanceKm, SAME_PLACE_KM } from "./trip";
 
 const PROVIDER = "apple";
 
@@ -18,6 +17,7 @@ const PUBLIC_CATEGORIES = new Set([
   "Distillery",
   "FoodMarket",
   "Fortress",
+  "Hotel",
   "Landmark",
   "MovieTheater",
   "Museum",
@@ -29,6 +29,7 @@ const PUBLIC_CATEGORIES = new Set([
   "Planetarium",
   "Restaurant",
   "Stadium",
+  "Store",
   "Theater",
   "Winery",
   "Zoo",
@@ -38,6 +39,7 @@ export const EVIDENCE = {
   confirmed: "info",
   category_missing: "info",
   category_untrusted: "info",
+  category_conflict: "info",
   category_not_eligible: "info",
 } as const satisfies Record<string, Severity>;
 
@@ -51,25 +53,21 @@ export const VENUE_COUNTERS = {
 export const venuesEnabled = () => env.SAVE_PLACE_VENUES_ENABLED === "true";
 
 export function venueEvidence(
-  save: Pick<Doc<"items">, "confirmedPlaces" | "cities">,
+  save: EvidenceSave,
   link: Pick<
     Doc<"savePlaceLinks">,
-    "appleId" | "category" | "pinName" | "point"
+    "appleId" | "category" | "city" | "sources"
   >,
 ): keyof typeof EVIDENCE {
-  const { appleId, category, pinName, point } = link;
-  if (!category?.trim()) return "category_missing";
-  const nameKey = savedPlaceKey(pinName ?? "", save.cities);
-  const isConfirmed = (save.confirmedPlaces ?? []).some(
-    (place) =>
-      place.appleId === appleId &&
-      place.category === category &&
-      savedPlaceKey(place.name, save.cities) === nameKey &&
-      point !== undefined &&
-      distanceKm(place, point) <= SAME_PLACE_KM,
+  if (!link.category?.trim()) return "category_missing";
+  const venue = provenVenue(save, link);
+  if (venue === undefined) return "category_untrusted";
+  const sharesId = (save.placePins ?? []).filter(
+    ({ appleId }) => appleId === venue.appleId,
   );
-  if (!isConfirmed) return "category_untrusted";
-  return PUBLIC_CATEGORIES.has(category)
+  if (sharesId.some(({ category }) => category !== venue.category))
+    return "category_conflict";
+  return PUBLIC_CATEGORIES.has(venue.category)
     ? "confirmed"
     : "category_not_eligible";
 }

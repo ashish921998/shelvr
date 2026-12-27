@@ -12,6 +12,7 @@ type Verify = (options: {
   turn: (value: string, control?: string) => Promise<void>;
   settle: () => Promise<void>;
   rest: () => Promise<unknown>;
+  later: (ms: number) => Promise<void>;
   log: (line: string) => void;
 }) => Promise<void>;
 
@@ -23,7 +24,7 @@ const ACTIONS = new Set([
 ]);
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
   for (const level of ["log", "warn", "error"] as const)
     vi.spyOn(console, level).mockImplementation(() => {});
 });
@@ -63,7 +64,10 @@ it("passes the local verification workflow", async () => {
     },
     settle: () => runLinkJobs(t),
     rest: () => runBatches(t),
+    later: async (ms) => {
+      vi.setSystemTime(Date.now() + ms);
+    },
     log: (line) => steps.push(line),
   });
-  expect(steps).toHaveLength(9);
+  expect(steps).toHaveLength(10);
 });

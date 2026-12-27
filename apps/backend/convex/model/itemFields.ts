@@ -51,13 +51,28 @@ export const placePinsValidator = v.array(
   }),
 );
 
+export const appleVenueValidator = v.object({
+  appleId: v.string(),
+  category: v.string(),
+  lat: v.number(),
+  lng: v.number(),
+  city: v.string(),
+  district: v.optional(v.string()),
+  regions: v.array(v.string()),
+  streets: v.array(v.string()),
+});
+
+export type AppleVenue = Infer<typeof appleVenueValidator>;
+
 export const confirmedPlacesValidator = v.array(
   v.object({
-    name: v.string(),
-    lat: v.number(),
-    lng: v.number(),
-    appleId: v.string(),
-    category: v.string(),
+    pin: v.object({
+      name: v.string(),
+      lat: v.number(),
+      lng: v.number(),
+      city: v.optional(v.string()),
+    }),
+    venue: appleVenueValidator,
   }),
 );
 

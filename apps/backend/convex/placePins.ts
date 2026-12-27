@@ -18,8 +18,7 @@ import {
   UNAVAILABLE,
 } from "./model/appleMaps";
 import {
-  type ConfirmedPlace,
-  confirmedPlacesValidator,
+  appleVenueValidator,
   MAX_ITEM_PLACES,
   normalizePlaceName,
   savedPlaceKey,
@@ -30,6 +29,7 @@ import {
   withoutCitySuffix,
 } from "./model/itemFields";
 import { logEvent } from "./model/log";
+import { type Confirmation, provenPlaces } from "./model/placeEvidence";
 import { sameValue } from "./model/sameValue";
 import { buildSearchText } from "./model/searchText";
 import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
@@ -305,50 +305,12 @@ function dropPinsFoundUnderOldClues<P extends { name: string }>(
   });
 }
 
-function confirmedBy(
-  place: {
-    appleId?: string;
-    category?: string;
-    onlyVenue?: { areas: string[] };
-  },
-  pin: { name: string; lat: number; lng: number },
-): ConfirmedPlace[] {
-  const { appleId, category, onlyVenue } = place;
-  if (!appleId || !category || !onlyVenue) return [];
-  const { name, lat, lng } = pin;
-  return [{ name, lat, lng, appleId, category }];
-}
-
-function confirmedPlaces(
-  item: Doc<"items">,
-  found: Pin[],
-  confirmed: ConfirmedPlace[],
-): ConfirmedPlace[] {
-  const isAnswered = (place: ConfirmedPlace) =>
-    found.some(
-      (pin) =>
-        savedPlaceKey(pin.name, item.cities) ===
-          savedPlaceKey(place.name, item.cities) &&
-        (pin.appleId === place.appleId ||
-          distanceKm(pin, place) <= SAME_SPOT_KM),
-    );
-  return [
-    ...(item.confirmedPlaces ?? []).filter((place) => !isAnswered(place)),
-    ...confirmed.filter((place) =>
-      found.some(
-        (pin) => pin.name === place.name && pin.appleId === place.appleId,
-      ),
-    ),
-  ];
-}
-
 function newlyConfirmed(
   item: Doc<"items">,
-  confirmed: ConfirmedPlace[],
-  pins: Pin[],
+  found: Pin[],
+  confirmed: Confirmation[],
 ): Pick<Doc<"items">, "confirmedPlaces"> | undefined {
-  const pinned = new Set(pins.map(({ appleId }) => appleId));
-  const kept = confirmed.filter(({ appleId }) => pinned.has(appleId));
+  const kept = provenPlaces(item, found, confirmed);
   return sameValue(kept, item.confirmedPlaces ?? [])
     ? undefined
     : { confirmedPlaces: kept };
@@ -360,7 +322,7 @@ async function addPinsBesideOwnerPins(
   wanted: Map<string, string>,
   found: Pin[],
   enrich: boolean,
-  confirmed: ConfirmedPlace[],
+  confirmed: Confirmation[],
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
@@ -390,7 +352,7 @@ async function addPinsBesideOwnerPins(
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));
   const placePins = withCuisines(item, [...stored, ...added]);
-  const evidence = newlyConfirmed(item, confirmed, placePins);
+  const evidence = newlyConfirmed({ ...item, placePins }, found, confirmed);
   if (
     !evidence &&
     added.length === 0 &&
@@ -411,7 +373,9 @@ export const storePins = internalMutation({
     itemId: v.id("items"),
     version: v.string(),
     found: placePinsValidator,
-    confirmed: v.optional(confirmedPlacesValidator),
+    confirmed: v.optional(
+      v.array(v.object({ name: v.string(), venue: appleVenueValidator })),
+    ),
     cluesSearched: v.optional(placeLocationsValidator),
     keepPins: v.optional(v.boolean()),
     preserveCoordinates: v.optional(v.boolean()),
@@ -432,7 +396,7 @@ export const storePins = internalMutation({
       args.cluesSearched,
       item,
     );
-    const confirmed = confirmedPlaces(item, found, args.confirmed ?? []);
+    const confirmed = args.confirmed ?? [];
     if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
       await addPinsBesideOwnerPins(
         ctx,
@@ -458,7 +422,6 @@ export const storePins = internalMutation({
     const pins = nearEachOther([...next.values()], city)
       .slice(0, MAX_PINS)
       .map((pin) => withCuisine(pin, cuisines, item.cities));
-    const evidence = newlyConfirmed(item, confirmed, pins);
     const before = item.placePins ?? [];
     const same =
       pins.length === before.length &&
@@ -476,6 +439,11 @@ export const storePins = internalMutation({
       item.places === undefined
         ? undefined
         : normalizePlaces(item.places, item.cities);
+    const evidence = newlyConfirmed(
+      { ...item, places, placePins: pins },
+      found,
+      confirmed,
+    );
     const samePlaces = JSON.stringify(places) === JSON.stringify(item.places);
     const searchText = buildSearchText({ ...item, places, placePins: pins });
     if (
@@ -504,7 +472,7 @@ async function lookUp(
   locations: { name: string; location: string }[],
 ): Promise<{
   pins: Pin[];
-  confirmed: ConfirmedPlace[];
+  confirmed: Confirmation[];
   unavailable: boolean;
 }> {
   const config = appleMapsConfig(env);
@@ -575,21 +543,11 @@ async function lookUp(
           },
         ],
   );
-  const clueOf = new Map(locations.map((clue) => [clue.name, clue.location]));
-  const confirmed = looked.flatMap(({ name, at }) => {
-    const clue = (clueOf.get(name) ?? "").split(",").map(placeKey);
-    const named = cities.filter((source) => clue.includes(placeKey(source)));
-    const allowed = named.length > 0 ? named : cities;
-    const isInCity = at?.onlyVenue?.areas.some((area) =>
-      allowed.some((source) => placeKey(source) === placeKey(area)),
-    );
-    return at &&
-      isInCity &&
-      !lookedTwice.has(name) &&
-      lookupOf(name).target === "place"
-      ? confirmedBy(at, { ...at, name })
-      : [];
-  });
+  const confirmed = looked.flatMap(({ name, at }) =>
+    at?.onlyVenue && !lookedTwice.has(name) && lookupOf(name).target === "place"
+      ? [{ name, venue: at.onlyVenue }]
+      : [],
+  );
   return { pins, confirmed, unavailable: unavailable.size > 0 };
 }
 
@@ -732,7 +690,9 @@ export const identifyPins = internalAction({
                   appleId: at.appleId,
                   ...(at.category ? { category: at.category } : {}),
                 },
-                confirmed: confirmedBy(at, pin),
+                confirmed: at.onlyVenue
+                  ? [{ name: pin.name, venue: at.onlyVenue }]
+                  : [],
               },
             ]
           : [];

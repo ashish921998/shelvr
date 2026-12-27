@@ -21,6 +21,8 @@ import {
   startScan,
 } from "./model/countScan";
 import {
+  latencyValidator,
+  latencyWatchValidator,
   type LinkRunPass,
   linkRunPassValidator,
   type LinkRunPause,
@@ -28,6 +30,13 @@ import {
   linkRunStateValidator,
 } from "./model/linkRunFields";
 import { errorName, logEvent } from "./model/log";
+import {
+  checkLatency,
+  LATENCY_RETENTION_MS,
+  recentLatency,
+  restartWatch,
+  startWatch,
+} from "./model/saveLatency";
 import {
   BACKFILL_COUNTERS,
   backfillEnabled,
@@ -47,6 +56,8 @@ const FIRST_BATCH = 10;
 const BATCH_GAP_MS = 1000;
 const MAX_PASSES = 10;
 const DEFAULT_MAX_PAGES = 2000;
+const SWEEP_BATCH = 500;
+const ALARMS = new Set<LinkRunPause>(["error", "difference", "latency"]);
 
 const savesCounts = countsValidatorOf(BACKFILL_COUNTERS.saves);
 
@@ -121,6 +132,9 @@ async function openRun(ctx: QueryCtx): Promise<Run | null> {
   return null;
 }
 
+const newestRun = (ctx: QueryCtx) =>
+  ctx.db.query("savePlaceLinkRuns").order("desc").first();
+
 async function requireOpenRun(ctx: QueryCtx): Promise<Run> {
   const run = await openRun(ctx);
   if (run === null) throw new Error("No backfill is open");
@@ -154,7 +168,9 @@ const schedule = (ctx: MutationCtx, run: Pick<Run, "_id" | "step">) =>
 async function moveOn(
   ctx: MutationCtx,
   run: Run,
-  fields: Partial<Pick<Run, "batchSize" | "cursor" | "until" | "passes">>,
+  fields: Partial<
+    Pick<Run, "batchSize" | "cursor" | "until" | "passes" | "watch">
+  >,
 ): Promise<void> {
   const step = run.step + 1;
   await ctx.db.patch(run._id, {
@@ -172,7 +188,7 @@ async function stop(
   ctx: MutationCtx,
   run: Run,
   pause: LinkRunPause,
-  fields: Partial<Pick<Run, "cursor" | "error" | "passes">> = {},
+  fields: Partial<Pick<Run, "cursor" | "error" | "passes" | "watch">> = {},
 ): Promise<void> {
   await ctx.db.patch(run._id, {
     error: undefined,
@@ -182,11 +198,11 @@ async function stop(
     step: run.step + 1,
     updatedAt: Date.now(),
   });
-  logEvent(
-    pause === "error" || pause === "difference" ? "error" : "info",
-    "save_place_backfill_paused",
-    { pause, pass: run.passes.length, error: fields.error },
-  );
+  logEvent(ALARMS.has(pause) ? "error" : "info", "save_place_backfill_paused", {
+    pause,
+    pass: run.passes.length,
+    error: fields.error,
+  });
 }
 
 async function requireNoFailedJob(ctx: QueryCtx): Promise<void> {
@@ -206,6 +222,8 @@ export const start = internalMutation({
     if ((await openRun(ctx)) !== null)
       throw new Error("A backfill is already open. Resume or cancel it first");
     await requireNoFailedJob(ctx);
+    const last = await newestRun(ctx);
+    const watch = await startWatch(ctx, last?.finishedAt ?? 0);
     const now = Date.now();
     const _id = await ctx.db.insert("savePlaceLinkRuns", {
       state: "running",
@@ -213,6 +231,7 @@ export const start = internalMutation({
       step: 0,
       until: await newestSave(ctx),
       passes: [newPass()],
+      watch,
       startedAt: now,
       updatedAt: now,
     });
@@ -274,6 +293,7 @@ export const resume = internalMutation({
     const passDone = run.passes.at(-1)?.finishedAt !== undefined;
     await moveOn(ctx, run, {
       batchSize,
+      watch: restartWatch(run.watch),
       ...(passDone ? await nextPass(ctx, run) : {}),
     });
     return null;
@@ -319,7 +339,11 @@ async function writeBatch(
     databaseQueries: databaseQueries.used,
     ...batch,
   });
-  const fields = { cursor: continueCursor, passes: [...done, pass] };
+  const fields = {
+    cursor: continueCursor,
+    passes: [...done, pass],
+    watch: run.watch,
+  };
   const isFirstPass = done.length === 0;
   const reason = pauseAfter(pass, isDone ? counts : batch, isFirstPass);
   if (reason === null) return await moveOn(ctx, run, fields);
@@ -344,6 +368,11 @@ export const step = internalMutation({
       await stop(ctx, run, "switched_off");
       return null;
     }
+    const watch = await checkLatency(ctx, run.watch);
+    if (typeof watch === "string") {
+      await stop(ctx, run, watch);
+      return null;
+    }
     let planned: Awaited<ReturnType<typeof planPage>>;
     try {
       planned = await planPage(ctx, {
@@ -355,7 +384,8 @@ export const step = internalMutation({
       await stop(ctx, run, "error", { error: errorName(error) });
       return null;
     }
-    if (planned.kind === "page") await writeBatch(ctx, run, planned);
+    if (planned.kind === "page")
+      await writeBatch(ctx, { ...run, watch }, planned);
     else await moveOn(ctx, run, { batchSize: Math.floor(run.batchSize / 2) });
     return null;
   },
@@ -367,6 +397,8 @@ const runValidator = v.object({
   error: v.optional(v.string()),
   batchSize: v.number(),
   passes: v.array(linkRunPassValidator),
+  watch: latencyWatchValidator,
+  recentLatency: latencyValidator,
   startedAt: v.number(),
   updatedAt: v.number(),
   finishedAt: v.optional(v.number()),
@@ -376,7 +408,7 @@ export const status = internalQuery({
   args: {},
   returns: v.union(runValidator, v.null()),
   handler: async (ctx) => {
-    const run = await ctx.db.query("savePlaceLinkRuns").order("desc").first();
+    const run = await newestRun(ctx);
     if (run === null) return null;
     const {
       _id: _id,
@@ -386,7 +418,28 @@ export const status = internalQuery({
       until: _until,
       ...shown
     } = run;
-    return shown;
+    return { ...shown, recentLatency: await recentLatency(ctx, run.watch) };
+  },
+});
+
+export const sweepLatencies = internalMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const old = await ctx.db
+      .query("saveLatencies")
+      .withIndex("by_creation_time", (q) =>
+        q.lt("_creationTime", Date.now() - LATENCY_RETENTION_MS),
+      )
+      .take(SWEEP_BATCH);
+    for (const { _id } of old) await ctx.db.delete(_id);
+    if (old.length === SWEEP_BATCH)
+      await ctx.scheduler.runAfter(
+        0,
+        internal.savePlaceBackfill.sweepLatencies,
+        {},
+      );
+    return null;
   },
 });
 

@@ -23,7 +23,9 @@ import {
   allLinks,
   audit,
   cafe,
+  confirmation,
   confirmed,
+  linkJobs,
   linksOfSave,
   pin,
   reconcile,
@@ -221,7 +223,7 @@ describe("eligibility is decided for each place first", () => {
   );
 
   const orchid = cafe("Orchid", "I77");
-  const hotel = pin("Orchid", "I77", { category: "Hotel" });
+  const machine = pin("Orchid", "I77", { category: "ATM" });
   const evidence: [
     string,
     ReturnType<typeof pin>,
@@ -290,7 +292,12 @@ describe("eligibility is decided for each place first", () => {
       [pin("Orchid", "I77", { category: "Hospital" })],
       "category_untrusted",
     ],
-    ["a confirmed hotel", hotel, [hotel], "category_not_eligible"],
+    [
+      "a confirmed category that is not on the list",
+      machine,
+      [machine],
+      "category_not_eligible",
+    ],
     [
       "a note as an id",
       cafe("Orchid", "private_note"),
@@ -300,39 +307,327 @@ describe("eligibility is decided for each place first", () => {
     ["dots as an id", cafe("Orchid", "..."), [], "category_untrusted"],
   ];
 
+  async function staysPrivate(
+    placePins: ReturnType<typeof pin>[],
+    fields: Partial<Doc<"items">>,
+    counter: keyof typeof EVIDENCE,
+  ) {
+    const t = newConvexTest();
+    const ana = await signedInUser(t);
+    const ben = await signedInUser(t);
+    const appleId = placePins[0].appleId ?? "I77";
+    const older = await asHistory(() =>
+      savePlacesOf(t, ana.userId, placePins, fields),
+    );
+    const { saves } = await preview(t);
+    expect(saves).toMatchObject({
+      links_candidate: placePins.length,
+      candidates_confirmed: 0,
+      newVenues: 0,
+    });
+    expect(saves[`candidates_${counter}`]).toBeGreaterThan(0);
+    expect((await backfill(t)).state).toBe("finished");
+    const live = await savePlacesOf(t, ana.userId, placePins, fields);
+    await runLinkJobs(t);
+    expect((await audit(t)).repairs.repairedSaves).toBe(0);
+    expect(await restrictedVenues(t)).toEqual([]);
+    await saveConfirmed(t, ben.userId, [cafe("Orchid", appleId)]);
+    await runLinkJobs(t);
+    expect((await audit(t)).repairs.repairedSaves).toBe(0);
+    expect(await refs(t)).toEqual([appleId]);
+    for (const itemId of [older, live])
+      expect(
+        (await linksOfSave(t, itemId))
+          .filter((link) => link.appleId !== undefined)
+          .map((link) => [link.resolution, link.restrictedVenueId]),
+      ).toEqual(placePins.map(() => ["candidate", undefined]));
+    expect((await verify(t)).complete).toBe(true);
+  }
+
   it.each(evidence)(
     "keeps %s private on every path",
     async (_name, place, known, counter) => {
+      await staysPrivate([place], confirmed(...known), counter);
+    },
+  );
+
+  const cottage = cafe("Rose Cottage", "I77");
+  const near = { lat: SPOT.lat + 0.001 };
+  const beyond = { lat: SPOT.lat + 0.005 };
+  const clue = (location: string) => ({
+    placeLocations: [{ name: "Rose Cottage", location }],
+    confirmedPlaces: confirmation(cottage, { streets: ["Mill Lane"] }),
+  });
+  const contradicted: [
+    string,
+    ReturnType<typeof pin>,
+    Partial<Doc<"items">>,
+  ][] = [
+    [
+      "a label with an address after the name",
+      cottage,
+      { places: ["Rose Cottage, 12 Elm Street"] },
+    ],
+    [
+      "a label with a street after the name",
+      cottage,
+      { places: ["Rose Cottage, Elm Street"] },
+    ],
+    [
+      "a map label with an address",
+      cottage,
+      {
+        intents: [
+          {
+            kind: "open_maps",
+            value: "Rose Cottage, 12 Elm Street",
+            label: "",
+          },
+        ],
+      },
+    ],
+    [
+      "a label with an address that has no comma",
+      cottage,
+      { places: ["12 Elm Street Rose Cottage"] },
+    ],
+    [
+      "a second label with an address",
+      cottage,
+      { places: ["Rose Cottage", "Rose Cottage (12 Elm Street)"] },
+    ],
+    ["a name that is only a street", cafe("Elm Street", "I77"), {}],
+    ["a name that starts with a flat", cafe("14-B Rose Lodge", "I77"), {}],
+    ["a clue with another street", cottage, clue("Elm Street, Lisbon")],
+    ["a clue with another number", cottage, clue("12 Mill Lane")],
+    ["a clue with another city", cottage, clue("Mill Lane, Porto")],
+    [
+      "a venue in another city whose district has the name of this one",
+      cottage,
+      {
+        confirmedPlaces: confirmation(cottage, {
+          city: "Porto",
+          district: "Lisbon",
+        }),
+      },
+    ],
+    [
+      "a venue whose district is another city of the save",
+      cottage,
+      {
+        cities: ["Lisbon", "Porto"],
+        confirmedPlaces: confirmation(cottage, { district: "Porto" }),
+      },
+    ],
+    [
+      "a pin moved a little",
+      cafe("Rose Cottage", "I77", near),
+      confirmed(cottage),
+    ],
+    [
+      "a pin moved away from what Apple found",
+      cafe("Rose Cottage", "I77", beyond),
+      {
+        confirmedPlaces: confirmation(
+          cafe("Rose Cottage", "I77", beyond),
+          SPOT,
+        ),
+      },
+    ],
+    [
+      "a pin in another city now",
+      cafe("Rose Cottage", "I77", { city: "Porto" }),
+      { cities: ["Porto"], ...confirmed(cottage) },
+    ],
+    ["a pin with another name", cafe("Rose House", "I77"), confirmed(cottage)],
+  ];
+
+  it.each(contradicted)(
+    "keeps %s private on every path",
+    async (_name, place, fields) => {
+      await staysPrivate(
+        [place],
+        { ...confirmed(place), ...fields },
+        "category_untrusted",
+      );
+    },
+  );
+
+  it.each(["Hôspital", "Hospital Emergency", "Museum", " Cafe", undefined])(
+    "keeps an id private when another pin calls it %j",
+    async (category) => {
+      const placePins = [
+        cafe("Orchid", "I77"),
+        pin("Orchid", "I77", { category }),
+      ];
+      await staysPrivate(
+        placePins,
+        confirmed(placePins[0]),
+        "category_conflict",
+      );
+    },
+  );
+
+  it("counts the category of a removed pin with the same id", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const other = pin("Orchid Bar", "I77", { category: "Hôspital" });
+    const itemId = await saveConfirmed(t, userId, [
+      cafe("Orchid", "I77"),
+      other,
+    ]);
+    vi.setSystemTime(Date.now() + 1000);
+    await t.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        userId,
+        name: other.name,
+        city: "Lisbon",
+        ...SPOT,
+      }),
+    );
+    await runLinkJobs(t);
+    await audit(t);
+    expect(await restrictedVenues(t)).toEqual([]);
+    expect(
+      (await linksOfSave(t, itemId)).map((link) => link.restrictedVenueId),
+    ).toEqual([undefined, undefined]);
+  });
+
+  it("lets go of a shared record once another pin contradicts its category", async () => {
+    const { t, mine, theirs } = await twoSaves();
+    const { placePins = [] } = (await t.run((ctx) => ctx.db.get(mine)))!;
+    await edit(t, mine, {
+      placePins: [...placePins, pin(SECRET, "I77", { category: "Hôspital" })],
+    });
+    await runLinkJobs(t);
+    expect(brief(await linksOfSave(t, mine))).toEqual([
+      "candidate",
+      "candidate",
+    ]);
+    expect(brief(await linksOfSave(t, theirs))).toEqual(["candidate shared"]);
+  });
+
+  it.each<[string, Partial<ReturnType<typeof cafe>>]>([
+    ["moves the pin 556 m", { lat: SPOT.lat + 0.005 }],
+    ["moves the pin a little", { lat: SPOT.lat + 0.0001 }],
+    ["changes the city", { city: "Porto" }],
+    ["changes the name", { name: "Orchid House" }],
+  ])("forgets a confirmation when a correction %s", async (_name, change) => {
+    const t = newConvexTest();
+    const ana = await signedInUser(t, { pro: true });
+    const original = cafe("Orchid", "I77");
+    const itemId = await saveConfirmed(t, ana.userId, [original]);
+    await runLinkJobs(t);
+    expect(brief(await linksOfSave(t, itemId))).toEqual(["candidate shared"]);
+    for (const place of [{ ...original, ...change }, original]) {
+      const { version } = (await ana.t.query(api.placeCorrections.getPlaces, {
+        itemId,
+      }))!;
+      await ana.t.mutation(api.placeCorrections.savePlaces, {
+        itemId,
+        version,
+        places: [place],
+      });
+      const item = await t.run((ctx) => ctx.db.get(itemId));
+      expect(item?.placePins).toMatchObject([place]);
+      expect(item?.confirmedPlaces).toEqual([]);
+      await runLinkJobs(t);
+      expect(brief(await linksOfSave(t, itemId))).toEqual(["candidate"]);
+      await sweepVenues(t);
+      await audit(t);
+      expect((await backfill(t)).state).toBe("finished");
+      expect(brief(await linksOfSave(t, itemId))).toEqual(["candidate"]);
+      expect(await restrictedVenues(t)).toEqual([]);
+    }
+  });
+
+  it.each(["Hotel", "Store", "Restaurant"])(
+    "shares one record for a confirmed %s across people and paths",
+    async (category) => {
       const t = newConvexTest();
       const ana = await signedInUser(t);
       const ben = await signedInUser(t);
-      const fields = confirmed(...known);
+      const place = pin("Orchid", "I77", { category });
       const older = await asHistory(() =>
-        savePlacesOf(t, ana.userId, [place], fields),
+        saveConfirmed(t, ana.userId, [place]),
       );
-      const { saves } = await preview(t);
-      expect(saves).toMatchObject({
-        [`candidates_${counter}`]: 1,
-        links_candidate: 1,
-        candidates_confirmed: 0,
-        newVenues: 0,
+      expect((await preview(t)).saves).toMatchObject({
+        candidates_confirmed: 1,
+        newVenues: 1,
       });
       expect((await backfill(t)).state).toBe("finished");
-      const live = await savePlacesOf(t, ana.userId, [place], fields);
+      const live = await saveConfirmed(t, ben.userId, [place]);
+      const again = await saveConfirmed(t, ana.userId, [place]);
       await runLinkJobs(t);
       expect((await audit(t)).repairs.repairedSaves).toBe(0);
-      expect(await restrictedVenues(t)).toEqual([]);
-      await saveConfirmed(t, ben.userId, [
-        cafe("Orchid", place.appleId ?? "I77"),
-      ]);
-      await runLinkJobs(t);
-      expect((await audit(t)).repairs.repairedSaves).toBe(0);
-      expect(await refs(t)).toEqual([place.appleId]);
-      for (const itemId of [older, live])
-        expect(brief(await linksOfSave(t, itemId))).toEqual(["candidate"]);
-      expect((await verify(t)).complete).toBe(true);
+      const [shared, ...more] = await restrictedVenues(t);
+      expect(more).toEqual([]);
+      for (const itemId of [older, live, again])
+        expect(await linksOfSave(t, itemId)).toMatchObject([
+          { restrictedVenueId: shared._id },
+        ]);
+      expect(await t.run((ctx) => ctx.db.query("places").collect())).toEqual(
+        [],
+      );
     },
   );
+
+  it("keeps two branches with one name as two records", async () => {
+    const t = newConvexTest();
+    const ana = await signedInUser(t);
+    const ben = await signedInUser(t);
+    const store = { category: "Store" };
+    const branches = [
+      pin("Orchid", "I1", store),
+      pin("Orchid", "I2", { ...store, ...far }),
+    ];
+    const mine = await saveConfirmed(t, ana.userId, branches);
+    const theirs = await saveConfirmed(t, ben.userId, [branches[1]]);
+    await runLinkJobs(t);
+    expect((await refs(t)).sort()).toEqual(["I1", "I2"]);
+    const [first, second] = await linksOfSave(t, mine);
+    const [other] = await linksOfSave(t, theirs);
+    expect(first.restrictedVenueId).not.toBe(second.restrictedVenueId);
+    expect(other.restrictedVenueId).toBe(second.restrictedVenueId);
+  });
+
+  it("reads a label that names another saved city as another branch", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const itemId = await saveConfirmed(t, userId, [cafe("Orchid", "I1")], {
+      cities: ["Lisbon", "Porto"],
+      places: ["Orchid, Lisbon", "Orchid, Porto"],
+    });
+    await runLinkJobs(t);
+    expect(brief(await linksOfSave(t, itemId))).toEqual([
+      "candidate shared",
+      "name_only",
+    ]);
+  });
+
+  it("leaves the hotel that a person set for a trip in that trip", async () => {
+    const t = newConvexTest();
+    const ana = await signedInUser(t, { pro: true });
+    const stay = { name: SECRET, ...SPOT };
+    const tripId = await t.run((ctx) =>
+      ctx.db.insert("tripPlans", {
+        userId: ana.userId,
+        city: "Lisbon",
+        dayCount: 1,
+        pace: "balanced",
+        interests: [],
+        stopCount: 0,
+        savedCount: 0,
+      }),
+    );
+    await ana.t.mutation(api.tripPlannerData.setTripStay, { tripId, stay });
+    expect(await linkJobs(t)).toEqual([]);
+    await audit(t);
+    expect((await backfill(t)).state).toBe("finished");
+    expect(await allLinks(t)).toEqual([]);
+    expect(await restrictedVenues(t)).toEqual([]);
+    expect((await t.run((ctx) => ctx.db.get(tripId)))?.stay).toEqual(stay);
+  });
 
   it.each(["...", "private_note"])(
     "keeps the id %j from a correction private, whatever category it claims",
@@ -583,6 +878,24 @@ describe("a verified venue takes over", () => {
       });
     },
   );
+
+  it("is searchable only once a public source lists the venue, and never as a pick", async () => {
+    const { t, ben } = await twoSaves();
+    const search = (text: string) =>
+      ben.t.query(api.places.searchCatalog, { text });
+    expect(await search("Orchid")).toEqual([]);
+    expect(await search(SECRET)).toEqual([]);
+    await byImport(t);
+    await audit(t);
+    expect(await search("Orchid")).toMatchObject([
+      { name: "Orchid Tea Room", appleId: "I77" },
+    ]);
+    expect(JSON.stringify(await search("Orchid"))).not.toContain(SECRET);
+    expect(await search(SECRET)).toEqual([]);
+    expect(
+      await t.run((ctx) => ctx.db.query("places").collect()),
+    ).toMatchObject([{ status: "catalog" }]);
+  });
 
   it("never shares again once a new save finds the verified venue", async () => {
     const { t, ana } = await twoSaves();

@@ -11,6 +11,7 @@ import {
   backfill,
   controls,
   latestRun,
+  measure,
   nextStep,
   preview,
   resume,
@@ -392,6 +393,172 @@ describe("a run", () => {
     expect(text).toContain("save_place_backfill_batch");
     for (const value of [SECRET, "I-PRIVATE", String(itemId), String(userId)])
       expect(text).not.toContain(value);
+  });
+});
+
+describe("the latency of ordinary saves", () => {
+  const MINUTE = 60_000;
+  const { savePlaceBackfill } = internal;
+  const begin = (t: TestBackend) => t.mutation(savePlaceBackfill.start, {});
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+  async function resumed(count = 60, batchSize = 1) {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await manySaves(t, userId, count);
+    await start(t);
+    await runBatches(t);
+    later(MINUTE);
+    await resume(t, batchSize);
+    return { t, userId };
+  }
+
+  it.each<[string, (t: TestBackend) => Promise<unknown>]>([
+    ["nothing is measured", async () => {}],
+    ["one sample is missing", (t) => measure(t, 1000, undefined, 19)],
+    ["only processing is measured", (t) => measure(t, 1000, ["ready"])],
+    ["only linking is measured", (t) => measure(t, 1000, ["linked"])],
+    [
+      "the samples are old",
+      async (t) => {
+        await measure(t, 1000);
+        later(8 * 24 * 60 * MINUTE);
+      },
+    ],
+    [
+      "the samples come from the last run",
+      async (t) => {
+        await start(t);
+        later(MINUTE);
+        await measure(t, 1000);
+        later(MINUTE);
+        await t.mutation(savePlaceBackfill.cancel, {});
+      },
+    ],
+  ])("has no baseline when %s, so nothing starts", async (_name, given) => {
+    const t = newConvexTest();
+    await given(t);
+    await expect(begin(t)).rejects.toThrow("A baseline needs 20");
+    expect((await t.query(savePlaceBackfill.status, {}))?.state).not.toBe(
+      "running",
+    );
+  });
+
+  it.each(["ready", "linked"] as const)(
+    "pauses the run when %s gets slower, until an operator resumes it",
+    async (stage) => {
+      const { t } = await resumed();
+      const before = await allLinks(t);
+      const late = await nextStep(t);
+      await measure(t, 2001, [stage], 20);
+      later(MINUTE);
+      const run = await runBatches(t);
+      expect(run).toMatchObject({ state: "paused", pause: "latency" });
+      expect(await allLinks(t)).toEqual(before);
+      expect(await t.query(savePlaceBackfill.status, {})).toMatchObject({
+        watch: { baseline: { [stage]: { p75Ms: 1000 } } },
+        recentLatency: { [stage]: { samples: 20, p75Ms: 2001 } },
+      });
+      later(24 * 60 * MINUTE);
+      await step(t, late);
+      await step(t, await nextStep(t));
+      expect(await latestRun(t)).toEqual(run);
+      expect(await allLinks(t)).toEqual(before);
+      await resume(t);
+      await step(t, await nextStep(t));
+      expect(await allLinks(t)).toHaveLength(before.length + 1);
+    },
+  );
+
+  it("goes on while saves are no slower than the margin", async () => {
+    const { t } = await resumed();
+    await measure(t, 2000);
+    later(MINUTE);
+    await step(t, await nextStep(t));
+    expect((await latestRun(t)).state).toBe("running");
+  });
+
+  it("does not judge fewer than 20 samples, and then pauses for want of them", async () => {
+    const { t } = await resumed();
+    await measure(t, MINUTE, undefined, 19);
+    later(MINUTE);
+    expect(await runBatches(t)).toMatchObject({
+      state: "paused",
+      pause: "latency_unknown",
+    });
+    expect(await allLinks(t)).toHaveLength(20);
+  });
+
+  it("pauses when one stage stops being measured", async () => {
+    const { t } = await resumed();
+    await measure(t, 1000, ["linked"]);
+    later(MINUTE);
+    expect(await runBatches(t)).toMatchObject({ pause: "latency_unknown" });
+  });
+
+  it("goes on for as long as each window is measured", async () => {
+    const { t } = await resumed();
+    for (let i = 0; i < 25; i++) {
+      if (i % 5 === 0) {
+        await measure(t, 1000);
+        later(MINUTE);
+      }
+      await step(t, await nextStep(t));
+    }
+    expect((await latestRun(t)).state).toBe("running");
+    expect(await allLinks(t)).toHaveLength(35);
+  });
+
+  it("measures a processed link and its first link job, as numbers only", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const samples = () =>
+      t.run((ctx) => ctx.db.query("saveLatencies").collect());
+    const process = async (type: "link" | "note") => {
+      const itemId = await savePlacesOf(t, userId, [pin(SECRET, "I-PRIVATE")], {
+        type,
+        status: "processing",
+        processingStartedAt: Date.now(),
+      });
+      await runLinkJobs(t);
+      later(4000);
+      await t.mutation(internal.items.finalizeItem, { itemId, reading: {} });
+      later(700);
+      await runLinkJobs(t);
+    };
+    controls("true", "");
+    await process("link");
+    expect(await samples()).toEqual([]);
+    controls("true", "true");
+    const known = (await samples()).length;
+    await process("link");
+    expect(
+      (await samples())
+        .slice(known)
+        .map(({ _id, _creationTime, ...fields }) => fields),
+    ).toEqual(
+      expect.arrayContaining([
+        { stage: "ready", ms: 4000 },
+        { stage: "linked", ms: 700 },
+      ]),
+    );
+    const ready = async () =>
+      (await samples()).filter(({ stage }) => stage === "ready").length;
+    expect(await ready()).toBe(1);
+    await process("note");
+    expect(await ready()).toBe(1);
+  });
+
+  it("sweeps only old samples", async () => {
+    const t = newConvexTest();
+    await measure(t, 1, ["ready"], 501);
+    later(15 * 24 * 60 * MINUTE);
+    await measure(t, 2, ["ready"], 1);
+    for (let i = 0; i < 2; i++)
+      await t.mutation(savePlaceBackfill.sweepLatencies, {});
+    expect(
+      await t.run((ctx) => ctx.db.query("saveLatencies").collect()),
+    ).toMatchObject([{ ms: 2 }]);
   });
 });
 

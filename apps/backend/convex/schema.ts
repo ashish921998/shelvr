@@ -19,6 +19,8 @@ import {
   postMediaValidator,
 } from "./model/itemFields";
 import {
+  latencyStageValidator,
+  latencyWatchValidator,
   linkRunPassValidator,
   linkRunPauseValidator,
   linkRunStateValidator,
@@ -624,10 +626,16 @@ export default defineSchema({
     cursor: v.optional(v.string()),
     until: v.number(),
     passes: v.array(linkRunPassValidator),
+    watch: latencyWatchValidator,
     startedAt: v.number(),
     updatedAt: v.number(),
     finishedAt: v.optional(v.number()),
   }).index("by_state", ["state"]),
+
+  saveLatencies: defineTable({
+    stage: latencyStageValidator,
+    ms: v.number(),
+  }).index("by_stage", ["stage"]),
 
   spaces: defineTable({
     userId: v.string(),

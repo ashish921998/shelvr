@@ -14,8 +14,17 @@ export async function expectOneForEachRef(t: TestBackend) {
   const venues = await restrictedVenues(t);
   const refOf = new Map(venues.map(({ _id, ref }) => [_id, ref]));
   const links = await allLinks(t);
-  const wanted = links.map(({ resolution, appleId, category }) =>
-    resolution === "candidate" && category === "Cafe" ? appleId : undefined,
+  const wanted = links.map(({ itemId, resolution, appleId, category }) =>
+    resolution === "candidate" &&
+    category === "Cafe" &&
+    !links.some(
+      (other) =>
+        other.itemId === itemId &&
+        other.appleId === appleId &&
+        other.category !== category,
+    )
+      ? appleId
+      : undefined,
   );
   expect(links.map(({ restrictedVenueId: id }) => id && refOf.get(id))).toEqual(
     wanted,

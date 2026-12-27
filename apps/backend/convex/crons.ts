@@ -137,6 +137,13 @@ crons.interval(
 );
 
 crons.interval(
+  "sweep save latencies",
+  { hours: 24 },
+  internal.savePlaceBackfill.sweepLatencies,
+  {},
+);
+
+crons.interval(
   "audit save place links",
   { hours: 24 },
   internal.savePlaceLinks.audit,

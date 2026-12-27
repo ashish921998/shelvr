@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { deleteMembership } from "./model/memberships";
+import { appleVenue } from "./savePlaceLinks.test.helpers";
 import {
   newConvexTest,
   insertConsentingUser,
@@ -1960,22 +1961,50 @@ describe("confirmed places", () => {
     await answering([answer("Ramiro", "I1", "Lisbon")]);
     const { t, itemId, pins } = await setup(["Ramiro"]);
     await t.action(internal.placePins.locateItem, { itemId });
-    const [{ city: _city, ...pin }] = (await pins())!;
-    expect(await confirmedOf(t, itemId)).toEqual([pin]);
-    expect(pin).toMatchObject({ name: "Ramiro", category: "Cafe" });
+    const [{ appleId, category, ...pin }] = (await pins())!;
+    expect(pin).toEqual({
+      name: "Ramiro",
+      city: "Lisbon",
+      lat: 38.7,
+      lng: -9.1,
+    });
+    expect(await confirmedOf(t, itemId)).toEqual([
+      {
+        pin,
+        venue: {
+          appleId,
+          category,
+          lat: 38.7,
+          lng: -9.1,
+          city: "Lisbon",
+          regions: ["Portugal"],
+          streets: ["Mill Lane"],
+        },
+      },
+    ]);
+    expect([appleId, category]).toEqual(["I1", "Cafe"]);
   });
 
-  const answer = (name: string, id: string | undefined, locality?: string) => ({
+  const answer = (
+    name: string,
+    id: string | undefined,
+    locality?: string,
+    fields = {},
+    address = {},
+  ) => ({
     name,
+    country: "Portugal",
     ...(id === undefined ? {} : { id, poiCategory: "Cafe" }),
     structuredAddress: {
       ...(locality === undefined ? {} : { locality }),
-      ...(id === undefined ? { thoroughfare: "Mill Lane" } : {}),
+      thoroughfare: "Mill Lane",
+      ...address,
     },
     coordinate: { latitude: 38.7, longitude: -9.1 },
+    ...fields,
   });
   const cottage = answer("Rose Cottage", "I1", "Lisbon");
-  type Answers = ReturnType<typeof answer>[];
+  type Answers = object[];
 
   async function answering(mixed: Answers, poi: Answers = mixed) {
     await withMaps();
@@ -2011,6 +2040,40 @@ describe("confirmed places", () => {
     ],
     ["a venue in another city", [answer("Rose Cottage", "I1", "Porto")]],
     ["a venue with no city", [answer("Rose Cottage", "I1")]],
+    [
+      "a venue in another city whose district has the city's name",
+      [answer("Rose Cottage", "I1", "Porto", {}, { subLocality: "Lisbon" })],
+    ],
+    [
+      "one id with two categories",
+      [cottage, { ...cottage, poiCategory: "School" }],
+    ],
+    ["one id twice", [cottage, cottage]],
+    ["one id under two names", [cottage, answer("Rose House", "I1", "Lisbon")]],
+    [
+      "a venue whose twin has an invalid point",
+      [cottage, { ...cottage, coordinate: { latitude: 95, longitude: -9.1 } }],
+    ],
+    [
+      "a venue whose twin has no category",
+      [cottage, { ...cottage, poiCategory: undefined }],
+    ],
+    [
+      "a venue whose twin has another id and an invalid point",
+      [cottage, { ...cottage, id: "I2", coordinate: null }],
+    ],
+    ["a venue beside a result that has no name", [cottage, { id: "I2" }]],
+    ["a venue beside a result that cannot be read", [cottage, null as never]],
+    ["a venue with a blank city", [answer("Rose Cottage", "I1", " ")]],
+    [
+      "a venue that an earlier search gave another category",
+      [
+        answer("Rose House", "I1", "Lisbon", {
+          poiCategory: "School",
+        }),
+      ],
+      [cottage],
+    ],
   ])("pins %s, but does not confirm it", async (_name, mixed, poi) => {
     await answering(mixed, poi);
     const { t, itemId, pins } = await setup(["Rose Cottage"]);
@@ -2022,25 +2085,108 @@ describe("confirmed places", () => {
   });
 
   it.each([
-    ["Porto", undefined],
-    ["Lisbon", "I1"],
-  ])(
-    "with a clue that names %s, confirms %s in Lisbon",
-    async (clue, appleId) => {
-      await answering([cottage]);
-      const { t, itemId } = await setup([], { read: ["Rose Cottage"] });
-      await t.run((ctx) =>
-        ctx.db.patch(itemId, {
-          cities: ["Lisbon", "Porto"],
-          placeLocations: [
-            { name: "Rose Cottage", location: `Mill Lane, ${clue}` },
-          ],
-        }),
-      );
-      await t.action(internal.placePins.locateItem, { itemId });
-      expect((await confirmedOf(t, itemId))?.[0]?.appleId).toBe(appleId);
-    },
-  );
+    ["Mill Lane, Porto", undefined],
+    ["Mill Lane Porto", undefined],
+    ["Elm Street, Lisbon", undefined],
+    ["12 Mill Lane, Lisbon", undefined],
+    ["Near the station", undefined],
+    ["Mill Ln, Lisbon", "I1"],
+    ["7 Mill Lane, Lisbon, Portugal", "I1"],
+    ["Alfama", "I1"],
+  ])("with the clue %j, confirms %s", async (location, appleId) => {
+    await answering([
+      answer(
+        "Rose Cottage",
+        "I1",
+        "Lisbon",
+        {},
+        { subLocality: "Alfama", fullThoroughfare: "7 Mill Lane" },
+      ),
+    ]);
+    const { t, itemId, pins } = await setup([], { read: ["Rose Cottage"] });
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, {
+        cities: ["Lisbon", "Porto"],
+        placeLocations: [{ name: "Rose Cottage", location }],
+      }),
+    );
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await pins()).toMatchObject([{ appleId: "I1" }]);
+    expect((await confirmedOf(t, itemId))?.[0]?.venue.appleId).toBe(appleId);
+  });
+
+  it.each([
+    ["Hotel", 1],
+    ["Store", 1],
+    ["School", 0],
+  ])("a live save of a %s ends with %i shared records", async (type, count) => {
+    for (const control of [
+      "SAVE_PLACE_LINKS_ENABLED",
+      "SAVE_PLACE_VENUES_ENABLED",
+    ])
+      vi.stubEnv(control, "true");
+    await answering([
+      answer("Rose Cottage", "I1", "Lisbon", { poiCategory: type }),
+    ]);
+    const { t, itemId } = await setup([], { read: ["Rose Cottage"] });
+    await t.action(internal.placePins.locateItem, { itemId });
+    await t.mutation(internal.savePlaceLinks.reconcile, { itemId });
+    expect(
+      await t.run((ctx) => ctx.db.query("restrictedVenues").collect()),
+    ).toHaveLength(count);
+  });
+
+  it("does not confirm a venue whose district is another city of the save", async () => {
+    await answering([
+      answer("Rose Cottage", "I1", "Lisbon", {}, { subLocality: "Porto" }),
+    ]);
+    const { t, itemId } = await setup([], { read: ["Rose Cottage"] });
+    await t.run((ctx) => ctx.db.patch(itemId, { cities: ["Lisbon", "Porto"] }));
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await confirmedOf(t, itemId)).toBeUndefined();
+  });
+
+  it.each([
+    "Rose Cottage, 12 Elm Street",
+    "Rose Cottage, Elm Street",
+    "Elm Street - Rose Cottage",
+    "Rose Cottage (Rua das Flores)",
+    "14-B Rose Lodge",
+    "Rose Lodge 14-B",
+    "Elm Street",
+    "Rose Lodge",
+  ])("reads the whole label %j before it confirms", async (label) => {
+    const name = label.split(",")[0];
+    await answering([answer(label, "I1", "Lisbon")]);
+    const { t, itemId } = await setup([label], { read: [label] });
+    await t.action(internal.placePins.locateItem, { itemId });
+    const evidence = await confirmedOf(t, itemId);
+    expect((evidence ?? []).map(({ pin }) => pin.name)).toEqual(
+      label === "Rose Lodge" ? [name] : [],
+    );
+  });
+
+  it.each([
+    ["the search is refused", () => new Response(null, { status: 404 })],
+    ["the reply is not readable", () => new Response("<html>")],
+    ["the reply has another shape", () => Response.json({ places: [] })],
+  ])("confirms nothing when %s once", async (_name, broken) => {
+    await withMaps();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = new URL(input);
+        if (url.pathname === "/v1/token")
+          return Response.json({ accessToken: "maps" });
+        return url.searchParams.get("resultTypeFilter") === "Poi"
+          ? Response.json({ results: [cottage] })
+          : broken();
+      }),
+    );
+    const { t, itemId } = await setup(["Rose Cottage"]);
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect((await confirmedOf(t, itemId)) ?? []).toEqual([]);
+  });
 
   it("does not confirm a name that a second search near the others settled", async () => {
     const others = ["Belcanto", "Ramiro", "Manteigaria"];
@@ -2067,7 +2213,21 @@ describe("confirmed places", () => {
     await t.action(internal.placePins.locateItem, { itemId });
     expect(await pins()).toHaveLength(4);
     const confirmed = await confirmedOf(t, itemId);
-    expect(confirmed?.map(({ name }) => name)).toEqual(others);
+    expect(confirmed?.map(({ pin }) => pin.name)).toEqual(others);
+  });
+
+  const proof = (
+    pin: Parameters<typeof appleVenue>[0] & {
+      name: string;
+      appleId: string;
+    },
+  ) => ({
+    pin: { name: pin.name, lat: pin.lat, lng: pin.lng, city: "Lisbon" },
+    venue: appleVenue(pin, pin.appleId),
+  });
+  const naming = ({ pin: { name }, venue }: ReturnType<typeof proof>) => ({
+    name,
+    venue,
   });
 
   it("drops the evidence of a branch that another branch replaced", async () => {
@@ -2081,11 +2241,18 @@ describe("confirmed places", () => {
     };
     const next = { ...old, lat: 38.74, appleId: "I2" };
     await t.run((ctx) =>
-      ctx.db.patch(itemId, { placePins: [old], confirmedPlaces: [old] }),
+      ctx.db.patch(itemId, {
+        placePins: [old],
+        confirmedPlaces: [proof(old)],
+      }),
     );
-    await storeCurrentPins(t, { itemId, found: [next], confirmed: [next] });
+    await storeCurrentPins(t, {
+      itemId,
+      found: [next],
+      confirmed: [naming(proof(next))],
+    });
     expect((await pins())?.map(({ appleId }) => appleId)).toEqual(["I2"]);
-    expect(await confirmedOf(t, itemId)).toEqual([next]);
+    expect(await confirmedOf(t, itemId)).toEqual([proof(next)]);
   });
 
   it("keeps only the owner's branch and its evidence when Apple names another", async () => {
@@ -2096,34 +2263,48 @@ describe("confirmed places", () => {
       lng: -9.1,
       appleId: "I1",
       category: "Cafe",
+      city: "Lisbon",
     };
     const other = { ...own, lat: 38.74, appleId: "I2" };
     await t.run((ctx) =>
       ctx.db.patch(itemId, {
         placesEdited: true,
         placePins: [own],
-        confirmedPlaces: [own],
+        confirmedPlaces: [proof(own)],
       }),
     );
-    await storeCurrentPins(t, { itemId, found: [other], confirmed: [other] });
+    await storeCurrentPins(t, {
+      itemId,
+      found: [other],
+      confirmed: [naming(proof(other))],
+    });
     expect((await pins())?.map(({ appleId }) => appleId)).toEqual(["I1"]);
-    expect(await confirmedOf(t, itemId)).toEqual([own]);
+    expect(await confirmedOf(t, itemId)).toEqual([proof(own)]);
   });
 
   it("drops the evidence of only the branch that Apple answered for", async () => {
     const { t, itemId } = await setup(["Ramiro"]);
-    const here = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
+    const here = {
+      name: "Ramiro",
+      lat: 38.7,
+      lng: -9.1,
+      appleId: "I1",
+      city: "Lisbon",
+    };
     const there = { ...here, lat: 38.74, appleId: "I2", category: "Cafe" };
     const both = [{ ...here, category: "Cafe" }, there];
     await t.run((ctx) =>
-      ctx.db.patch(itemId, { placePins: both, confirmedPlaces: both }),
+      ctx.db.patch(itemId, {
+        placePins: both,
+        confirmedPlaces: both.map(proof),
+      }),
     );
     await storeCurrentPins(t, {
       itemId,
       found: [here],
       preserveCoordinates: true,
     });
-    expect(await confirmedOf(t, itemId)).toEqual([there]);
+    expect(await confirmedOf(t, itemId)).toEqual([proof(there)]);
   });
 
   const found = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
@@ -2131,8 +2312,12 @@ describe("confirmed places", () => {
 
   it("forgets a category that a later reply no longer gives", async () => {
     const { t, itemId, pins } = await setup(["Ramiro"]);
-    await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
-    expect(await confirmedOf(t, itemId)).toEqual([cafe]);
+    await storeCurrentPins(t, {
+      itemId,
+      found: [cafe],
+      confirmed: [naming(proof(cafe))],
+    });
+    expect(await confirmedOf(t, itemId)).toEqual([proof(cafe)]);
     await storeCurrentPins(t, { itemId, found: [found] });
     expect(await pins()).toMatchObject([{ appleId: "I1", category: "Cafe" }]);
     expect(await confirmedOf(t, itemId)).toEqual([]);
@@ -2157,9 +2342,13 @@ describe("confirmed places", () => {
         );
       expect(await jobs()).toHaveLength(1);
       for (let i = 0; i < 2; i++)
-        await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
+        await storeCurrentPins(t, {
+          itemId,
+          found: [cafe],
+          confirmed: [naming(proof(cafe))],
+        });
       expect(await pins()).toEqual(before);
-      expect(await confirmedOf(t, itemId)).toEqual([cafe]);
+      expect(await confirmedOf(t, itemId)).toEqual([proof(cafe)]);
       expect(await jobs()).toHaveLength(2);
     },
   );
@@ -2167,9 +2356,17 @@ describe("confirmed places", () => {
   it("keeps the evidence of the places it did not look up again", async () => {
     const { t, itemId } = await setup(["Ramiro", "Belcanto"]);
     const other = { ...cafe, name: "Belcanto", appleId: "I2" };
-    await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
-    await storeCurrentPins(t, { itemId, found: [other], confirmed: [other] });
-    expect(await confirmedOf(t, itemId)).toEqual([cafe, other]);
+    await storeCurrentPins(t, {
+      itemId,
+      found: [cafe],
+      confirmed: [naming(proof(cafe))],
+    });
+    await storeCurrentPins(t, {
+      itemId,
+      found: [other],
+      confirmed: [naming(proof(other))],
+    });
+    expect(await confirmedOf(t, itemId)).toEqual([proof(cafe), proof(other)]);
   });
 });
 
@@ -2194,6 +2391,7 @@ describe("identifyPins", () => {
                   id: `ID-${q}`,
                   name: q,
                   poiCategory: "Restaurant",
+                  structuredAddress: { locality: "Minato" },
                   coordinate: { latitude: point[0], longitude: point[1] },
                 },
               ]
@@ -2212,10 +2410,12 @@ describe("identifyPins", () => {
       read: ["Savoy", "Marcy Land"],
     });
     const listed = [
-      { name: "Savoy", lat: 35.6548, lng: 139.7364, city: "Lisbon" },
-      { name: "Marcy Land", lat: 35.6655, lng: 139.7088, city: "Lisbon" },
+      { name: "Savoy", lat: 35.6548, lng: 139.7364, city: "Minato" },
+      { name: "Marcy Land", lat: 35.6655, lng: 139.7088, city: "Minato" },
     ];
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: listed }));
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, { cities: ["Minato"], placePins: listed }),
+    );
     await t.action(internal.placePins.identifyPins, { itemId });
     expect(await pins()).toEqual([
       {
@@ -2225,9 +2425,21 @@ describe("identifyPins", () => {
       },
       listed[1],
     ]);
-    const { city: _city, ...savoy } = listed[0];
     expect((await t.run((ctx) => ctx.db.get(itemId)))?.confirmedPlaces).toEqual(
-      [{ ...savoy, appleId: "ID-Savoy", category: "Restaurant" }],
+      [
+        {
+          pin: listed[0],
+          venue: {
+            appleId: "ID-Savoy",
+            category: "Restaurant",
+            lat: 35.65492,
+            lng: 139.73661,
+            city: "Minato",
+            regions: [],
+            streets: [],
+          },
+        },
+      ],
     );
   });
 });

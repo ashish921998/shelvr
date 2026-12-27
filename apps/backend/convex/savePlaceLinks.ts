@@ -23,6 +23,7 @@ import {
   zeroOf,
 } from "./model/countScan";
 import { errorName, logEvent } from "./model/log";
+import { recordLatency } from "./model/saveLatency";
 import {
   auditLink,
   auditSave,
@@ -31,6 +32,7 @@ import {
 } from "./model/savePlaceLinkAudit";
 import {
   LINK_RETRY_MS,
+  linkJobOf,
   linksEnabled,
   MAX_LINK_ATTEMPTS,
   reconcileLinks,
@@ -51,7 +53,13 @@ const MAX_REPAIRS = 1000;
 export const reconcile = internalMutation({
   args: { itemId: v.id("items") },
   returns: v.boolean(),
-  handler: (ctx, { itemId }) => reconcileLinks(ctx, itemId),
+  handler: async (ctx, { itemId }) => {
+    const job = await linkJobOf(ctx, itemId);
+    const reconciled = await reconcileLinks(ctx, itemId);
+    if (reconciled && job !== null)
+      await recordLatency(ctx, "linked", job._creationTime);
+    return reconciled;
+  },
 });
 
 export const recover = internalMutation({

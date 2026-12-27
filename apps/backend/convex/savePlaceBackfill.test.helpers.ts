@@ -27,8 +27,22 @@ export async function latestRun(t: TestBackend) {
   return run;
 }
 
-export const start = (t: TestBackend) =>
-  t.mutation(savePlaceBackfill.start, {});
+export const measure = (
+  t: TestBackend,
+  ms: number,
+  stages: readonly ("ready" | "linked")[] = ["ready", "linked"],
+  count = 30,
+) =>
+  t.run(async (ctx) => {
+    for (const stage of stages)
+      for (let i = 0; i < count; i++)
+        await ctx.db.insert("saveLatencies", { stage, ms });
+  });
+
+export async function start(t: TestBackend) {
+  await measure(t, 1000);
+  return await t.mutation(savePlaceBackfill.start, {});
+}
 
 export const resume = (t: TestBackend, batchSize?: number) =>
   t.mutation(savePlaceBackfill.resume, { batchSize });

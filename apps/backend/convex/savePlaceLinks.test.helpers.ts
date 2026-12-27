@@ -1,6 +1,7 @@
 import type { WithoutSystemFields } from "convex/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import type { AppleVenue, ConfirmedPlace } from "./model/itemFields";
 import { setProviderRef } from "./model/providerRefs";
 import { insertPlace } from "./placeRefs.test.helpers";
 import { insertSave, type TestBackend } from "./test.setup";
@@ -20,15 +21,39 @@ export const pin = (name: string, appleId?: string, fields = {}) => ({
 export const cafe = (name: string, appleId: string, fields = {}) =>
   pin(name, appleId, { category: "Cafe", ...fields });
 
+export const appleVenue = (
+  { lat, lng }: { lat: number; lng: number },
+  appleId: string,
+  category = "Cafe",
+  fields: Partial<AppleVenue> = {},
+): AppleVenue => ({
+  appleId,
+  category,
+  lat,
+  lng,
+  city: "Lisbon",
+  regions: ["Portugal"],
+  streets: [],
+  ...fields,
+});
+
+export const confirmation = (
+  placed: ReturnType<typeof pin> & { category?: string },
+  fields: Partial<AppleVenue> = {},
+): ConfirmedPlace[] => {
+  const { appleId, category, name, lat, lng, city } = placed;
+  if (appleId === undefined || category === undefined) return [];
+  return [
+    {
+      pin: { name, lat, lng, city },
+      venue: appleVenue(placed, appleId, category, fields),
+    },
+  ];
+};
+
 export const confirmed = (
   ...pins: (ReturnType<typeof pin> & { category?: string })[]
-) => ({
-  confirmedPlaces: pins.flatMap(({ name, lat, lng, appleId, category }) =>
-    appleId === undefined || category === undefined
-      ? []
-      : [{ name, lat, lng, appleId, category }],
-  ),
-});
+) => ({ confirmedPlaces: pins.flatMap((each) => confirmation(each)) });
 
 export const savePlacesOf = (
   t: TestBackend,

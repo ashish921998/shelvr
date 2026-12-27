@@ -212,16 +212,22 @@ shared identity for each valid provider ID, even with no verified venue. `model/
 - **Which places.** Each occurrence is judged first, by the rules above, and only a `candidate` can get a record. An address, a sensitive, generic, removed or
   city name, a conflict, a missing ID and a name with no pin never do, even when another place or person has the same ID.
 - **What it takes.** The owner decided on 27 December 2026 that a record also needs evidence that the place is a public venue. `venueEvidence` asks for all of these:
-  - One Apple lookup gave our server both the ID and the category, for the only result with the name we asked for. A street address or a second venue with that name makes it ambiguous. The result is in the save's city, or in the city that the source names for that place when the save has several, or at the pin's own point. A name that needed a second search near the other places does not count. `items.confirmedPlaces` holds that reply's ID and category with the pin's name and point.
-  - The pin still says the same: the same ID, category and name, within `SAME_PLACE_KM`.
-  - The category is on a short list: `AmusementPark`, `Aquarium`, `Bakery`, `Beach`, `Brewery`, `Cafe`, `Castle`, `Distillery`, `FoodMarket`, `Fortress`, `Landmark`, `MovieTheater`, `Museum`,
-    `MusicVenue`, `NationalMonument`, `NationalPark`, `Nightlife`, `Park`, `Planetarium`, `Restaurant`, `Stadium`, `Theater`, `Winery` and `Zoo`.
+  - **One valid result.** In one Apple lookup by our server, exactly one result has the name we asked for or the ID, and it has both, with a category, a valid point and a city. A second result with that name or ID, one that cannot be read, or the same ID with other facts in the second search makes it ambiguous, and nothing is recorded. A name that needed a second search near the other places does not count either.
+  - **The wording agrees.** Every full label in the save about that place is read, not only the part before a comma. A digit anywhere, or a name that is a street, is an address. Each other part of a label, and each part of the source's location clue, must be the result's city, district, region, country or street. A clue such as `near the station` is therefore not enough.
+  - **The city agrees.** The result's city is the pin's city. A district counts for nothing on its own, and a district that is another city of the save is a conflict.
+  - **Nothing changed.** `items.confirmedPlaces` holds Apple's result (ID, category, point, city, district, region, country and street) beside the pin it confirmed (name, point and city). The pin must still be exactly that, within `SAME_PLACE_KM` of Apple's point. A correction that changes its position, city, name, ID or category removes the evidence, and changing it back does not restore it.
+  - **No pin disagrees.** Every pin in the save with that ID, even a removed one, has exactly the same category. Another spelling, an unknown category or none blocks sharing. Existing links to a verified venue are not affected.
+  - The category is on a short list: `AmusementPark`, `Aquarium`, `Bakery`, `Beach`, `Brewery`, `Cafe`, `Castle`, `Distillery`, `FoodMarket`, `Fortress`, `Hotel`, `Landmark`, `MovieTheater`, `Museum`,
+    `MusicVenue`, `NationalMonument`, `NationalPark`, `Nightlife`, `Park`, `Planetarium`, `Restaurant`, `Stadium`, `Store`, `Theater`, `Winery` and `Zoo`.
+- **Hotels and shops.** The owner settled this on 27 December 2026: hotels, resorts, hostels and retail shops follow the same rules as every other public venue. Apple gives the first three the category `Hotel`. The place a person stays at on a trip is `tripPlans.stay`. It is not part of a save, so nothing here reads it.
+- **One function decides.** `model/placeEvidence.ts` answers both when the evidence is recorded and each time a link is planned, so live saves, the audit and the backfill cannot disagree, and evidence recorded while the controls were off is checked again before it is used.
 - **What is not evidence.** A category from an app, a correction or a model, one kept from an older pin, and an ID of any shape. An app can send any text as an ID, and no pattern tells a private note from an ID that Apple might issue,
   so the ID's format proves nothing here. A lookup can also return the best ranked venue with another name, such as the bakery next to a named home. Its ID and category go on the pin as before, but they are not evidence.
-- **Who writes the evidence.** Only `placePins:storePins`, from the lookups that already run. A new answer for the same ID or spot replaces its evidence, or removes it when that answer does not confirm it. A correction drops the evidence of an ID that is no longer on the save.
+- **Who writes the evidence.** Only `placePins:storePins`, from the lookups that already run. A new answer for the same ID or spot replaces its evidence, or removes it when that answer does not confirm it.
   It is written whatever the controls say, so that the preview can show the coverage before anything is switched on. It is private to the save, no app reads it, and it goes when the save does.
 - **Everything else waits.** It stays a private `candidate`, loses nothing, and still links to a verified venue once one has its ID. That includes every save made before the evidence was kept,
-  a place that a person picked in a correction or in the app's own search, a chain or other venue whose name Apple returns twice, one that Apple puts in a suburb or under a translated city, one with no category or a translated name, and hotels and shops. Hotels can be homes, and a shop can be run from one.
+  a place that a person picked in a correction or in the app's own search, a chain or other venue whose name Apple returns twice, one that Apple puts in a suburb or under a translated city, one with a digit in its name, one whose clue has words that Apple does not use, and one with no category or a translated name.
+- **What becomes searchable.** A shared record never does: it has nothing to show. A venue appears in search only when `places` has it from a source we may display, through an import or the editor, with the same ID. Search eligibility (`catalog`) and approval as a pick for Discover and plans (`live`) stay separate, and neither follows from a save.
 - **When a verified venue has the ID**, in any status, the link goes to it, and no record is created.
 - **One writer.** `planLinks` and `applyLinks` do this for live jobs, for candidates that already exist (through the daily audit), for repairs and for older saves. Creating looks the ID up in
   an index and inserts in the same transaction, so of two saves at once Convex runs one again, and it finds the first one's record.
@@ -248,8 +254,8 @@ Then the next audit links the saves. Approval for plans stays a separate decisio
 
 1. Every daily audit since links went on is `ready`, or its difference is explained.
 2. `pnpm exec convex run --prod savePlaceBackfill:preview '{}'`. It writes nothing. `newVenues` is the number of records that current and older saves need together.
-   Every `candidate` is in one of four counts: `candidates_confirmed` can share a record, `candidates_category_missing` has no category, `candidates_category_untrusted` has one that
-   our server did not confirm, and `candidates_category_not_eligible` has a confirmed one that is not on the list. `excluded_*` counts the places that no evidence can share.
+   Every `candidate` is in one of five counts: `candidates_confirmed` can share a record, `candidates_category_missing` has no category, `candidates_category_untrusted` has one that
+   our server did not confirm or no longer can, `candidates_category_conflict` has another pin with its ID that disagrees, and `candidates_category_not_eligible` has a confirmed one that is not on the list. `excluded_*` counts the places that no evidence can share.
    Saves from before the evidence was kept count as missing or untrusted, so give new saves some days before you judge the coverage.
 3. `pnpm exec convex env set --prod SAVE_PLACE_VENUES_ENABLED true`
 4. The next daily audit gives existing candidates their record, for at most 1,000 saves a run. It counts those saves under `catalogChangedSaves`. Later audits must report 0 for them.
@@ -298,7 +304,12 @@ deploy starts the job.
 - **Limits.** The first run uses ten saves a batch, with one batch in flight and a second between batches. A batch over 8 MB of reads, 3,000 queries or 1,000 link and record writes
   is planned again at half the size before it writes. A batch of one save is written whatever it costs. A pass covers the saves that existed when it began; the live writer links newer ones.
 - **The first batch is always ten saves or fewer.** Until it is written, `resume` ignores a larger `batchSize`, whatever paused the run.
-- **It pauses** after the first batch, after each pass, on an error while it plans a batch, when a control turns off, and after a batch, or a whole pass, with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
+- **It pauses when saves slow down.** While all three controls are on, `saveLatencies` gets two numbers for ordinary saves: `ready`, from the start of processing a link to the end, and `linked`, from when its link job was added until the link was written. A row is a stage and milliseconds, and nothing about a person or a save. Old rows go after two weeks.
+  - `start` needs a baseline: at least 20 samples of each stage from the last seven days and after the last run ended. Without it nothing starts.
+  - Before each batch the job reads the samples since its last check. If the 75th percentile of a stage with at least 20 samples is over 1.5 times its baseline plus 500 ms, it pauses with `latency`.
+  - After ten batches without 20 samples of each stage it pauses with `latency_unknown`.
+  - Neither pause ends by itself. An operator looks at `watch` and `recentLatency` in `savePlaceBackfill:status`, and `resume` begins a new check against the same baseline.
+- **It pauses** also after the first batch, after each pass, on an error while it plans a batch, when a control turns off, and after a batch, or a whole pass, with a blocking count: `staleSaves`, a wrong `savePlaces` row, or a
   source that no link or two links claim. From the second pass on, an `unlinkedSaves` pauses it too. A pause for `error` wrote nothing. A pause for `difference` comes
   after the batch wrote its links. An error while it writes undoes the whole batch and records no pause, so the run still says `running`: read the backend log, then `resume`.
 - **It finishes** only when a pass after the first one writes nothing and has no blocking count. A new pass does not begin while link jobs are queued. After ten passes it asks for the cause.
@@ -328,7 +339,7 @@ Each step needs approval, and merging starts none of them. Record the dates and 
    pnpm exec convex run --prod savePlaceBackfill:preview '{}'
    ```
 
-3. **First ten.** Start, wait for the pause `first_batch` (`pass_done` if ten saves or fewer exist), and compare its counts with the audit. It wrote ten saves at most, even if the run was paused before it.
+3. **First ten.** Turn the control on, which starts the measuring, and wait for 20 ordinary saves. Until then `start` says how many samples it has. Then start, wait for the pause `first_batch` (`pass_done` if ten saves or fewer exist), and compare its counts with the audit. It wrote ten saves at most, even if the run was paused before it.
 
    ```bash
    pnpm exec convex env set --prod SAVE_PLACE_BACKFILL_ENABLED true
@@ -346,7 +357,8 @@ Each step needs approval, and merging starts none of them. Record the dates and 
    pnpm exec convex run --prod savePlaceLinks:audit '{"readOnly":true}'
    ```
 
-4. **Rest of the pass.** Resume, and watch the latency of saves in the Convex dashboard. Nothing measures it for you: pause if it rises.
+4. **Rest of the pass.** Resume. At a pause for `latency`, find the cause before you resume. If saves stay slower for another reason, cancel, wait for 20 new samples of each stage and start again for a new baseline.
+   At `latency_unknown`, wait until `recentLatency` has 20 samples of each stage and compare them with the baseline yourself. With few saves a day this pause comes every ten batches, so a `batchSize` up to 100 means fewer of them, and each step then writes more before anyone looks.
 
    ```bash
    pnpm exec convex run --prod savePlaceBackfill:resume '{}'
@@ -370,7 +382,7 @@ run that says `running` but no longer moves. A run that cannot go on is ended wi
 **To repair a wrong mapping**, follow [Stop and roll back](#stop-and-roll-back): fix it, raise `MAPPING_VERSION` and deploy. Then set all three controls to `true` again, cancel the open run if there is one, and start a new run. It rewrites older links from each current save.
 
 **To rehearse it**, set up an empty local backend as in [the editor's check](../architecture/place-editor.md#check-it-on-a-local-backend) and run `node ../../tools/verify-save-place-backfill.mjs`. It must print
-nine numbered lines and `The save place backfill workflow passed`. `savePlaceBackfill.workflow.test.ts` runs the same steps on `convex-test`.
+ten numbered lines and `The save place backfill workflow passed`. `savePlaceBackfill.workflow.test.ts` runs the same steps on `convex-test`.
 
 ## Switch readers only where it helps
 

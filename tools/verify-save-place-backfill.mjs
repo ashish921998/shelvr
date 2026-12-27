@@ -29,6 +29,8 @@ const SHARED_IDS = 4;
 const NEXT_BATCH = { from: 3, to: 12 };
 const YEAR = 365 * 24 * 60 * 60_000;
 const WAITS = 120;
+const SAMPLES = 20;
+const USUAL_MS = 60_000;
 
 const isRaced = (index) => index >= NEXT_BATCH.from && index <= NEXT_BATCH.to;
 
@@ -57,6 +59,7 @@ export async function verifySavePlaceBackfill({
   turn,
   settle,
   rest,
+  later,
   log,
 }) {
   for (const table of TABLES)
@@ -67,6 +70,18 @@ export async function verifySavePlaceBackfill({
     );
   const run = (name, args = {}) => call(`savePlaceBackfill:${name}`, args);
   const verify = () => run("verify");
+  const measure = (ms) =>
+    addRows(
+      "saveLatencies",
+      ["ready", "linked"].flatMap((stage) =>
+        Array.from({ length: SAMPLES }, () => ({ stage, ms })),
+      ),
+    );
+  const begin = async () => {
+    await measure(USUAL_MS);
+    await later(1000);
+    await run("start");
+  };
   await turn("true");
   await turn("true", VENUES);
   await turn("false", BACKFILL);
@@ -139,7 +154,8 @@ export async function verifySavePlaceBackfill({
 
   await turn("true", VENUES);
   await turn("true", BACKFILL);
-  await run("start");
+  await assert.rejects(run("start"), /baseline/);
+  await begin();
   await run("pause");
   await run("resume", { batchSize: 100 });
   const first = await rest();
@@ -286,7 +302,7 @@ export async function verifySavePlaceBackfill({
   assert.equal((await verify()).complete, true);
   log("7. The reverse audit finds planted errors, and the sweep removes them");
 
-  await run("start");
+  await begin();
   await rest();
   await turn("false", BACKFILL);
   await assert.rejects(run("resume"));
@@ -295,7 +311,7 @@ export async function verifySavePlaceBackfill({
   assert.equal((await linksOf("filler 2"))[0].name, "Changed while stopped");
   await turn("true", BACKFILL);
   await run("cancel");
-  await run("start");
+  await begin();
   await rest();
   await run("resume");
   await rest();
@@ -306,7 +322,18 @@ export async function verifySavePlaceBackfill({
   assert.equal((await linksOf("filler 2"))[0].name, "Changed while stopped");
   log("8. The run stops alone, live links go on, and a restart undoes nothing");
 
-  await run("start");
+  await begin();
+  await rest();
+  await run("resume", { batchSize: 1 });
+  await measure(10 * USUAL_MS);
+  await later(3000);
+  assert.equal((await rest()).pause, "latency");
+  await run("resume");
+  assert.equal((await rest()).pause, "latency_unknown");
+  await run("cancel");
+  log("9. The run pauses when saves slow down, and when nothing measures them");
+
+  await begin();
   await rest();
   await Promise.all([
     call("users:deleteCurrentUserAccount", {}, ana),
@@ -331,11 +358,12 @@ export async function verifySavePlaceBackfill({
   const final = await verify();
   assert.equal(final.complete, true);
   assert.equal(final.venues.unlinkedRestrictedVenues, 0);
-  log("9. An account deleted during a run leaves no link or record behind");
+  log("10. An account deleted during a run leaves no link or record behind");
 }
 
 export const localRun = {
   ...local,
+  later: (ms) => sleep(ms),
   async rest() {
     for (let i = 0; i < WAITS; i++) {
       const run = await local.call("savePlaceBackfill:status", {});
