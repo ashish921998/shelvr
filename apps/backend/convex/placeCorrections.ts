@@ -19,6 +19,7 @@ import {
   removalsSince,
   visibleSave,
 } from "./model/placeRemovals";
+import { isStillPinned } from "./model/placeEvidence";
 import { splitSavedPlace } from "./model/plan";
 import { buildSearchText } from "./model/searchText";
 import { syncSavePlace } from "./model/savePlaces";
@@ -299,6 +300,9 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
+      confirmedPlaces: item.confirmedPlaces?.filter((evidence) =>
+        isStillPinned(evidence, placePins),
+      ),
       placeLocations: normalizePlaceLocations(
         item.placeLocations,
         [...unpinned.map(({ name }) => name), ...hiddenLabels],

@@ -19,6 +19,7 @@ import {
   runLinkJobs,
   savePlacesOf,
   SPOT,
+  venue,
 } from "./savePlaceLinks.test.helpers";
 import {
   newConvexTest,
@@ -50,25 +51,6 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
-
-async function venue(
-  t: TestBackend,
-  name: string,
-  appleId: string,
-  fields: Partial<Doc<"places">> = {},
-) {
-  const placeId = await insertPlace(t, name, { ...SPOT, ...fields });
-  await t.run((ctx) =>
-    setProviderRef(ctx, {
-      placeId,
-      provider: "apple",
-      ref: appleId,
-      mode: "attach",
-      matchedBy: "editor",
-    }),
-  );
-  return placeId;
-}
 
 const patch = (
   t: TestBackend,

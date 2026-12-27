@@ -10,8 +10,13 @@ import {
   saveCities,
   unpairedNamesWithPin,
 } from "./saveVenues";
-import { addInto, zeroOf } from "./countScan";
-import { bump, COUNTERS, type Counts } from "./venuePreviewCounters";
+import { addInto, type CountsOf, zeroOf } from "./countScan";
+import {
+  bump,
+  COUNTERS,
+  type Counts,
+  type SAVE_PROJECTION_COUNTERS,
+} from "./venuePreviewCounters";
 
 const MIN_CITY_SAVES = 5;
 
@@ -163,7 +168,7 @@ async function projectionIssue(
 }
 
 export async function noteProjection(
-  counts: Counts<"saves">,
+  counts: CountsOf<typeof SAVE_PROJECTION_COUNTERS>,
   item: Doc<"items">,
   live: boolean,
   rows: readonly Doc<"savePlaces">[],

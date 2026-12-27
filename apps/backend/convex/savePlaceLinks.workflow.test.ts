@@ -8,7 +8,7 @@ type Verify = (options: {
   call: (name: string, args: object, person?: string) => Promise<unknown>;
   rows: (table: TableNames) => Promise<unknown[]>;
   addRows: (table: TableNames, rows: object[]) => Promise<void>;
-  turn: (value: string) => Promise<void>;
+  turn: (value: string, control?: string) => Promise<void>;
   settle: () => Promise<void>;
   log: (line: string) => void;
 }) => Promise<void>;
@@ -16,6 +16,7 @@ type Verify = (options: {
 const QUERIES = new Set([
   "placeCorrections:getPlaces",
   "placeEditor:previewVenue",
+  "placePins:toLocate",
   "places:searchCatalog",
 ]);
 
@@ -54,11 +55,11 @@ it("passes the local verification workflow", async () => {
       t.run(async (ctx) => {
         for (const row of rows) await ctx.db.insert(table, row as never);
       }),
-    turn: async (value) => {
-      vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", value);
+    turn: async (value, control = "SAVE_PLACE_LINKS_ENABLED") => {
+      vi.stubEnv(control, value);
     },
     settle: () => runLinkJobs(t),
     log: (line) => steps.push(line),
   });
-  expect(steps).toHaveLength(9);
+  expect(steps).toHaveLength(11);
 });

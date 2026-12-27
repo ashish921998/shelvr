@@ -3,20 +3,21 @@ export function approximateDocBytes(doc: unknown): number {
 }
 
 export async function takeWithinBytes<Row>(
-  rows: AsyncIterable<Row>,
+  rows: AsyncIterable<Row> | Iterable<Row>,
   {
     maxRows,
     maxBytes,
     sizeOf = approximateDocBytes,
   }: { maxRows: number; maxBytes: number; sizeOf?: (row: Row) => number },
-): Promise<{ rows: Row[]; bytes: number }> {
+): Promise<{ rows: Row[]; bytes: number; isCut: boolean }> {
   const taken: Row[] = [];
   let bytes = 0;
-  if (maxRows <= 0 || maxBytes <= 0) return { rows: taken, bytes };
+  const isFull = () => taken.length >= maxRows || bytes >= maxBytes;
+  if (isFull()) return { rows: taken, bytes, isCut: true };
   for await (const row of rows) {
     taken.push(row);
     bytes += sizeOf(row);
-    if (taken.length >= maxRows || bytes >= maxBytes) break;
+    if (isFull()) break;
   }
-  return { rows: taken, bytes };
+  return { rows: taken, bytes, isCut: isFull() };
 }

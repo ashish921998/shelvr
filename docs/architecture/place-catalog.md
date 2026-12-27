@@ -88,8 +88,10 @@ What exists on `main` on 20 December 2026:
   `planShares.places`** copy a name and a point into their own rows, and match places by a
   normalized name.
 - **Links from saves to venues** are private `savePlaceLinks` rows. `model/savePlaceLinks.ts` keeps them in step with
-  each new or changed save, but only while `SAVE_PLACE_LINKS_ENABLED` is `true`, and it ships unset. No reader uses them. See
-  [Phase 5B as built](../plans/save-venue-migration.md#phase-5b-as-built).
+  each new or changed save, but only while `SAVE_PLACE_LINKS_ENABLED` is `true`. No reader uses them. An eligible Apple id with no
+  venue gets one shared `restrictedVenues` row, once `SAVE_PLACE_VENUES_ENABLED` is `true`, and that ships unset. See
+  [Phase 5B as built](../plans/save-venue-migration.md#phase-5b-as-built). Older saves get theirs from a backfill that also ships
+  off: [Phase 6 as built](../plans/save-venue-migration.md#phase-6-as-built).
 - **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five `places`
   indexes, and `cities` and `cityNames`. Phase 2B adds `placeProviderRefs` and `placeMatchReviews`,
   with `setProviderRef` (`model/providerRefs.ts`) as the only writer of refs and of the `appleId`
@@ -132,24 +134,25 @@ Convex fact: a query reads whole documents, and a patch re-runs every query that
 document. So the row that map pins read stays small and changes rarely, and the heavy or busy parts
 live beside it.
 
-| Table               | One row per                                      | Public?              | Ships in | Why it is separate                                                             |
-| ------------------- | ------------------------------------------------ | -------------------- | -------- | ------------------------------------------------------------------------------ |
-| `places`            | venue (one per physical branch)                  | when `status` allows | exists   | The map projection: small, read hundreds at a time                             |
-| `cities`            | city or town                                     | yes                  | 2        | Two cities can share a name; a chart, a guide and a page need one identity     |
-| `cityNames`         | (city, spelling)                                 | no                   | 2        | Lookup by any spelling in one index                                            |
-| `placeProviderRefs` | (venue, provider id)                             | no                   | 2        | Several ids per provider, merges, history, new providers with no schema change |
-| `placeFieldSources` | (venue, field group)                             | no                   | 3        | Provenance and refresh dates without a copy per field                          |
-| `placeMatchReviews` | identity question for a person to decide         | no                   | 2        | Ambiguous matches wait for an editor instead of guessing                       |
-| `placeDetails`      | venue                                            | yes                  | 3        | Structured facts for the place page and ranking; too heavy for pins            |
-| `placeTexts`        | (venue, language)                                | yes, once reviewed   | 4        | Written descriptions, one row per language                                     |
-| `placeMedia`        | photo or video of a venue                        | yes, once approved   | 4        | A gallery per place, with rights and moderation on each item                   |
-| `savePlaceLinks`    | place on a person's save                         | no                   | 5        | The private relationship; designed in Phase 1                                  |
-| `placeVisitLinks`   | visited branch on a person's "We went" mark      | no                   | 7        | One visit row can name several branches                                        |
-| `placeStatsQueue`   | change to recount                                | no                   | 7        | Append-only, so a save never contends on a popular row                         |
-| `placeStats`        | venue with enough savers                         | bucketed only        | 7        | Written by one job, read by charts                                             |
-| `guides`            | editorial guide, per language                    | yes, once published  | 10       | Reusable lists by city and occasion                                            |
-| `guidePlaces`       | place in a guide                                 | with its guide       | 10       | The same venue in many guides, with a blurb per guide                          |
-| `placeReviews`      | tip, review or recommendation a person published | yes, once approved   | 10       | Explicitly published content, never derived from saves                         |
+| Table               | One row per                                           | Public?              | Ships in | Why it is separate                                                             |
+| ------------------- | ----------------------------------------------------- | -------------------- | -------- | ------------------------------------------------------------------------------ |
+| `places`            | venue (one per physical branch)                       | when `status` allows | exists   | The map projection: small, read hundreds at a time                             |
+| `cities`            | city or town                                          | yes                  | 2        | Two cities can share a name; a chart, a guide and a page need one identity     |
+| `cityNames`         | (city, spelling)                                      | no                   | 2        | Lookup by any spelling in one index                                            |
+| `placeProviderRefs` | (venue, provider id)                                  | no                   | 2        | Several ids per provider, merges, history, new providers with no schema change |
+| `placeFieldSources` | (venue, field group)                                  | no                   | 3        | Provenance and refresh dates without a copy per field                          |
+| `placeMatchReviews` | identity question for a person to decide              | no                   | 2        | Ambiguous matches wait for an editor instead of guessing                       |
+| `placeDetails`      | venue                                                 | yes                  | 3        | Structured facts for the place page and ranking; too heavy for pins            |
+| `placeTexts`        | (venue, language)                                     | yes, once reviewed   | 4        | Written descriptions, one row per language                                     |
+| `placeMedia`        | photo or video of a venue                             | yes, once approved   | 4        | A gallery per place, with rights and moderation on each item                   |
+| `savePlaceLinks`    | place on a person's save                              | no                   | 5        | The private relationship; designed in Phase 1                                  |
+| `restrictedVenues`  | provider ID that eligible saves hold and no venue has | no                   | 6        | One shared identity before a venue is verified, with nothing to show or leak   |
+| `placeVisitLinks`   | visited branch on a person's "We went" mark           | no                   | 7        | One visit row can name several branches                                        |
+| `placeStatsQueue`   | change to recount                                     | no                   | 7        | Append-only, so a save never contends on a popular row                         |
+| `placeStats`        | venue with enough savers                              | bucketed only        | 7        | Written by one job, read by charts                                             |
+| `guides`            | editorial guide, per language                         | yes, once published  | 10       | Reusable lists by city and occasion                                            |
+| `guidePlaces`       | place in a guide                                      | with its guide       | 10       | The same venue in many guides, with a blurb per guide                          |
+| `placeReviews`      | tip, review or recommendation a person published      | yes, once approved   | 10       | Explicitly published content, never derived from saves                         |
 
 Tables and fields considered and not added: a separate `brands` table (a `brandKey` string
 groups branches until a brand needs its own page), a `tags` field (search reads the labels of the
@@ -522,6 +525,7 @@ savePlaceLinks: defineTable({
   ),
   placeId: v.optional(v.id("places")),
   matchedRef: v.optional(v.object({ provider: providerValidator, ref: v.string() })), // the ref that matched
+  restrictedVenueId: v.optional(v.id("restrictedVenues")), // the id's shared record, on a candidate only
   resolution: v.union(
     v.literal("matched"),
     v.literal("candidate"),
@@ -537,7 +541,12 @@ savePlaceLinks: defineTable({
   .index("by_item_and_key", ["itemId", "key"])
   .index("by_user_and_saved_at", ["userId", "savedAt"])
   .index("by_place_and_user", ["placeId", "userId"])
+  .index("by_restricted_venue", ["restrictedVenueId"]) // whether a shared record is in use
   .index("by_apple_id_and_resolution", ["appleId", "resolution"]), // the sweep finds unresolved links
+
+// restrictedVenues: one row per provider id that a confirmed save holds and no venue has (Phase 6).
+restrictedVenues: defineTable({ provider: providerValidator, ref: v.string() })
+  .index("by_provider_and_ref", ["provider", "ref"]),
 
 // placeVisitLinks: one row per visited branch on a "We went" mark (Phase 7).
 placeVisitLinks: defineTable({
@@ -1247,7 +1256,8 @@ two differ. The other tables named above do not exist yet. Each one adds its own
 
 **The Phase 1 rules still decide new links.** Only a provider id can link a save; today that is an
 Apple id, a second catalog row with that id makes the occurrence ambiguous, and an id with no row is
-a `candidate` that is never inserted. When Phase 5 writes links it resolves an id through
+a `candidate` that never becomes a `places` row. Once our server has evidence that it is a public venue, it points at the one `restrictedVenues` row of that id, which holds the provider and the id only
+([the shared record](../plans/save-venue-migration.md#the-shared-record-of-an-unverified-id)). When Phase 5 writes links it resolves an id through
 `placeProviderRefs` by `by_provider_and_ref`, **in either state**, and follows `mergedInto` once.
 For an Apple id held by one `places` row, that is the same answer `places.by_apple_id` gives today.
 An Apple id held by two rows (`by_apple_id` is not unique; `places.store` reads it with `.first()`)
@@ -1467,15 +1477,15 @@ What stays as it is:
 
 ## Private and public data
 
-| Data                                                                                                    | Class    | Who can read it                                      |
-| ------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------- |
-| `items`, `savePlaces`, `savePlaceLinks`, `placeVisits`, `placeVisitLinks`, `placeRemovals`, corrections | private  | the owner                                            |
-| `tripStops`, `savedDatePlans`, `sharedListPlaces`                                                       | private  | the owner, or the list's members under today's rules |
-| `placeProviderRefs`, `placeFieldSources`, `placeMatchReviews`, `placeStatsQueue`, `cityNames`           | internal | backend and editors                                  |
-| `places` with `status: "live"` or `"catalog"`, `placeDetails`, `cities`                                 | public   | anyone signed in; later, the web                     |
-| `placeTexts` with `reviewedAt`, `placeMedia` with `moderation: "approved"`                              | public   | anyone signed in; later, the web                     |
-| `placeStats`                                                                                            | public   | bucketed counts and ranks only                       |
-| `placeReviews` with `moderation: "approved"`, `guides` with `status: "published"`                       | public   | as their `visibility` says                           |
+| Data                                                                                                              | Class    | Who can read it                                      |
+| ----------------------------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------- |
+| `items`, `savePlaces`, `savePlaceLinks`, `placeVisits`, `placeVisitLinks`, `placeRemovals`, corrections           | private  | the owner                                            |
+| `tripStops`, `savedDatePlans`, `sharedListPlaces`                                                                 | private  | the owner, or the list's members under today's rules |
+| `restrictedVenues`, `placeProviderRefs`, `placeFieldSources`, `placeMatchReviews`, `placeStatsQueue`, `cityNames` | internal | backend and editors                                  |
+| `places` with `status: "live"` or `"catalog"`, `placeDetails`, `cities`                                           | public   | anyone signed in; later, the web                     |
+| `placeTexts` with `reviewedAt`, `placeMedia` with `moderation: "approved"`                                        | public   | anyone signed in; later, the web                     |
+| `placeStats`                                                                                                      | public   | bucketed counts and ranks only                       |
+| `placeReviews` with `moderation: "approved"`, `guides` with `status: "published"`                                 | public   | as their `visibility` says                           |
 
 Private data reaches public tables only through three bridges, each one way:
 
@@ -1488,7 +1498,7 @@ Private data reaches public tables only through three bridges, each one way:
    never copied into `placeMedia` or `placeTexts`.
 
 A person's private point is never written to the catalog, and a candidate Apple id from a save never
-creates a `places` row. The privacy rules in `invariants.md` still hold, notably that public item reads
+creates a `places` row. The id alone goes to `restrictedVenues`, which no public function reads. The privacy rules in `invariants.md` still hold, notably that public item reads
 strip `places` and `placeLocations`, and that a shared list's place search sends Apple only the city
 name.
 

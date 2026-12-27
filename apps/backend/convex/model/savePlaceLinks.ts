@@ -6,6 +6,13 @@ import { liveOwner } from "./auth";
 import { removalsForSave } from "./placeRemovals";
 import { placeKey } from "./plan";
 import { canonicalPlace, type Ownership, ownership } from "./providerRefs";
+import { type EvidenceSave, withSpaceLabels } from "./placeEvidence";
+import {
+  ensureRestrictedVenue,
+  restrictedVenueOf,
+  venueEvidence,
+  venuesEnabled,
+} from "./restrictedVenues";
 import { sameValue } from "./sameValue";
 import {
   baseKey,
@@ -21,7 +28,7 @@ type Link = Doc<"savePlaceLinks">;
 export type LinkFields = Omit<WithoutSystemFields<Link>, "resolvedAt">;
 type Outcome = Pick<
   LinkFields,
-  "resolution" | "reason" | "placeId" | "matchedRef"
+  "resolution" | "reason" | "placeId" | "matchedRef" | "restrictedVenueId"
 >;
 
 export const MAPPING_VERSION = 1;
@@ -136,7 +143,11 @@ async function keptPlace(
 async function resolveLink(
   ctx: QueryCtx,
   occurrence: Occurrence,
-  save: { cities: readonly string[]; conflicts: ReadonlySet<string> },
+  save: {
+    cities: readonly string[];
+    conflicts: ReadonlySet<string>;
+    evidence: EvidenceSave | null;
+  },
   stored: readonly Link[],
 ): Promise<Outcome> {
   const alone = resolveOccurrence(occurrence, { ...save, catalog: [] });
@@ -149,17 +160,35 @@ async function resolveLink(
     return { resolution: "ambiguous", reason: "catalog_duplicate" };
   if (owner.kind === "broken")
     return { resolution: "ambiguous", reason: "catalog_broken" };
-  const catalog = owner.kind === "owned" ? [owner.place] : [];
-  return outcomeOf(
-    resolveOccurrence(occurrence, { ...save, catalog }),
-    appleId,
-  );
+  if (owner.kind === "owned")
+    return outcomeOf(
+      resolveOccurrence(occurrence, { ...save, catalog: [owner.place] }),
+      appleId,
+    );
+  const venue =
+    save.evidence !== null &&
+    venueEvidence(save.evidence, occurrence) === "confirmed"
+      ? await restrictedVenueOf(ctx, appleId)
+      : null;
+  return {
+    resolution: "candidate",
+    ...(venue === null ? {} : { restrictedVenueId: venue._id }),
+  };
 }
 
-export async function wantedLinks(
+async function evidenceOf(
+  ctx: QueryCtx,
+  item: Doc<"items"> | null,
+): Promise<EvidenceSave | null> {
+  if (item?.status !== "ready") return null;
+  return item.confirmedPlaces?.length ? await withSpaceLabels(ctx, item) : item;
+}
+
+async function wantedLinks(
   ctx: QueryCtx,
   item: Doc<"items"> | null,
   stored: readonly Link[],
+  evidence: EvidenceSave | null,
   onlyAppleId?: string,
 ): Promise<LinkFields[]> {
   if (item === null || item.status !== "ready") return [];
@@ -169,6 +198,7 @@ export async function wantedLinks(
   const save = {
     cities: saveCities(item),
     conflicts: conflictingAppleIds(occurrences),
+    evidence,
   };
   const links: LinkFields[] = [];
   for (const occurrence of occurrences) {
@@ -196,6 +226,7 @@ export async function stillWaits(
     ctx,
     await ctx.db.get(itemId),
     await linksOf(ctx, itemId),
+    null,
     appleId,
   );
   return wanted.some(({ resolution }) => resolution === "candidate");
@@ -217,9 +248,15 @@ export function linkFieldsOf(link: Link): LinkFields {
   return fields;
 }
 
+const needsVenue = (evidence: EvidenceSave, link: LinkFields) =>
+  link.resolution === "candidate" &&
+  link.restrictedVenueId === undefined &&
+  venueEvidence(evidence, link) === "confirmed";
+
 export function linkChanges(
   stored: readonly Link[],
   wanted: readonly LinkFields[],
+  sharing: ReadonlySet<LinkFields>,
 ): LinkChanges {
   const left = new Map(stored.map((link) => [link._id, link]));
   const changes: LinkChanges = { inserts: [], updates: [], removes: [] };
@@ -230,11 +267,73 @@ export function linkChanges(
       continue;
     }
     left.delete(link._id);
-    if (!sameValue(linkFieldsOf(link), fields))
+    if (sharing.has(fields) || !sameValue(linkFieldsOf(link), fields))
       changes.updates.push({ link, wanted: fields });
   }
   changes.removes.push(...left.values());
   return changes;
+}
+
+export type LinkPlan = {
+  evidence: EvidenceSave | null;
+  stored: Link[];
+  wanted: LinkFields[];
+  changes: LinkChanges;
+  sharing: ReadonlySet<LinkFields>;
+  newVenues: string[];
+  job: Doc<"savePlaceLinkJobs"> | null;
+};
+
+export async function planLinks(
+  ctx: QueryCtx,
+  itemId: Id<"items">,
+  item: Doc<"items"> | null,
+  createVenues: boolean,
+): Promise<LinkPlan> {
+  const stored = await linksOf(ctx, itemId);
+  const evidence = await evidenceOf(ctx, item);
+  const wanted = await wantedLinks(ctx, item, stored, evidence);
+  const sharing = new Set(
+    createVenues && evidence !== null
+      ? wanted.filter((link) => needsVenue(evidence, link))
+      : [],
+  );
+  const refs = [...sharing].flatMap(({ appleId }) => appleId ?? []);
+  return {
+    evidence,
+    stored,
+    wanted,
+    changes: linkChanges(stored, wanted, sharing),
+    sharing,
+    newVenues: [...new Set(refs)],
+    job: await linkJobOf(ctx, itemId),
+  };
+}
+
+export async function applyLinks(
+  ctx: MutationCtx,
+  { changes: { inserts, updates, removes }, sharing, newVenues, job }: LinkPlan,
+): Promise<void> {
+  const resolvedAt = Date.now();
+  const venues = new Map<string, Id<"restrictedVenues">>();
+  for (const ref of newVenues)
+    venues.set(ref, await ensureRestrictedVenue(ctx, ref));
+  const ready = (fields: LinkFields) => {
+    const restrictedVenueId = sharing.has(fields)
+      ? venues.get(fields.appleId ?? "")
+      : undefined;
+    return {
+      ...fields,
+      ...(restrictedVenueId === undefined ? {} : { restrictedVenueId }),
+      resolvedAt,
+    };
+  };
+  for (const link of removes) await ctx.db.delete(link._id);
+  for (const { link, wanted } of updates)
+    await ctx.db.replace(link._id, ready(wanted));
+  for (const fields of inserts)
+    await ctx.db.insert("savePlaceLinks", ready(fields));
+  if (job !== null) await ctx.db.delete(job._id);
 }
 
 export async function reconcileLinks(
@@ -243,17 +342,6 @@ export async function reconcileLinks(
 ): Promise<boolean> {
   if (!linksEnabled()) return false;
   const item = await ctx.db.get(itemId);
-  const stored = await linksOf(ctx, itemId);
-  const { inserts, updates, removes } = linkChanges(
-    stored,
-    await wantedLinks(ctx, item, stored),
-  );
-  const resolvedAt = Date.now();
-  for (const link of removes) await ctx.db.delete(link._id);
-  for (const { link, wanted } of updates)
-    await ctx.db.replace(link._id, { ...wanted, resolvedAt });
-  for (const fields of inserts)
-    await ctx.db.insert("savePlaceLinks", { ...fields, resolvedAt });
-  await dropLinkJob(ctx, itemId);
+  await applyLinks(ctx, await planLinks(ctx, itemId, item, venuesEnabled()));
   return true;
 }

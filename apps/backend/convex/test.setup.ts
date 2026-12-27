@@ -42,6 +42,7 @@ export async function storeCurrentPins(
   return t.mutation(internal.placePins.storePins, {
     ...args,
     version: lookup.version,
+    pinsVersion: lookup.pinsVersion,
   });
 }
 
@@ -93,7 +94,12 @@ export function stubRevenueCatFetch(body: unknown) {
 
 const modules = import.meta.glob("./**/*.ts");
 
-export function newConvexTest(options: { transactionLimits?: boolean } = {}) {
+export function newConvexTest(
+  options: {
+    transactionLimits?: boolean | { bytesRead: number };
+    schema?: typeof schema;
+  } = {},
+) {
   const t = convexTest({ schema, modules, ...options });
   registerRateLimiter(t);
   registerGeospatial(t);
