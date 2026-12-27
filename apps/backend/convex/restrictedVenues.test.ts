@@ -209,6 +209,53 @@ describe("eligibility is decided for each place first", () => {
     },
   );
 
+  it.each([
+    "Flat B, 12 Elm Road",
+    "Rua Augusta 24 r/c",
+    "1-2-3 Shibuya",
+    "The Old Rectory, Church Lane",
+    "Casa Flor, Rua do Sol",
+    "Haus Linde, Gartenstraße",
+  ])("keeps %s private when Apple does not call it a venue", async (name) => {
+    const t = newConvexTest();
+    const ana = await signedInUser(t);
+    const ben = await signedInUser(t);
+    const home = await savePlacesOf(t, ana.userId, [pin(name, "I77")]);
+    const paired = await savePlacesOf(t, ana.userId, [pin(name, "I77")], {
+      places: [name.split(",")[0]],
+    });
+    await runLinkJobs(t);
+    expect((await preview(t)).saves.newVenues).toBe(0);
+    expect(await restrictedVenues(t)).toEqual([]);
+    await savePlacesOf(t, ben.userId, [pin("Orchid", "I77")]);
+    await runLinkJobs(t);
+    expect((await audit(t)).repairs.repairedSaves).toBe(0);
+    for (const itemId of [home, paired])
+      for (const link of await linksOfSave(t, itemId))
+        expect(link.restrictedVenueId).toBeUndefined();
+    expect(await refs(t)).toEqual(["I77"]);
+  });
+
+  it("shares a venue that Apple names, whatever its label holds", async () => {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    await savePlacesOf(t, userId, [
+      pin("Ramiro, Av. Almirante Reis 1", "I1", { category: "Restaurant" }),
+      pin("Orchid, Alfama", "I2"),
+      pin("Orchid, St. Louis", "I3"),
+    ]);
+    await runLinkJobs(t);
+    expect((await refs(t)).sort()).toEqual(["I1", "I2", "I3"]);
+  });
+
+  it("lets go of a record when a link starts to read like an address", async () => {
+    const { t, mine } = await twoSaves();
+    await edit(t, mine, holding(pin("Orchid, 12 Elm Road", "I77")));
+    await runLinkJobs(t);
+    expect(brief(await linksOfSave(t, mine))).toEqual(["candidate"]);
+    expect((await audit(t)).readiness.ready).toBe(true);
+  });
+
   it("keeps a name and a removed place private", async () => {
     const t = newConvexTest();
     const { userId } = await signedInUser(t);

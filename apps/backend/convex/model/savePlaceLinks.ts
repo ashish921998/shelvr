@@ -8,6 +8,7 @@ import { placeKey } from "./plan";
 import { canonicalPlace, type Ownership, ownership } from "./providerRefs";
 import {
   ensureRestrictedVenue,
+  isShareable,
   restrictedVenueOf,
   venuesEnabled,
 } from "./restrictedVenues";
@@ -159,7 +160,9 @@ async function resolveLink(
       resolveOccurrence(occurrence, { ...save, catalog: [owner.place] }),
       appleId,
     );
-  const venue = await restrictedVenueOf(ctx, appleId);
+  const venue = isShareable(occurrence)
+    ? await restrictedVenueOf(ctx, appleId)
+    : null;
   return {
     resolution: "candidate",
     ...(venue === null ? {} : { restrictedVenueId: venue._id }),
@@ -227,8 +230,10 @@ export function linkFieldsOf(link: Link): LinkFields {
   return fields;
 }
 
-const needsVenue = ({ resolution, restrictedVenueId }: LinkFields) =>
-  resolution === "candidate" && restrictedVenueId === undefined;
+const needsVenue = (link: LinkFields) =>
+  link.resolution === "candidate" &&
+  link.restrictedVenueId === undefined &&
+  isShareable(link);
 
 export function linkChanges(
   stored: readonly Link[],

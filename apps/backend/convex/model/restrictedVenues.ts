@@ -1,9 +1,13 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import { env, type MutationCtx, type QueryCtx } from "../_generated/server";
 import type { CountsOf, Severity } from "./countScan";
+import { isAddressPart } from "./plan";
 import { ownership } from "./providerRefs";
 
 const PROVIDER = "apple";
+
+const STREET =
+  /^(?:rua|avenida|av|travessa|calle|carrer|corso|viale|vicolo|rue|impasse|via|avenue)\b|(?:stra(?:ß|ss)e|gasse|weg)$/i;
 
 export const VENUE_COUNTERS = {
   restrictedVenues: "info",
@@ -13,6 +17,20 @@ export const VENUE_COUNTERS = {
 } as const satisfies Record<string, Severity>;
 
 export const venuesEnabled = () => env.SAVE_PLACE_VENUES_ENABLED === "true";
+
+const mayBeAddress = (label: string) =>
+  /\p{N}/u.test(label) ||
+  label
+    .split(",")
+    .some((part) => isAddressPart(part) || STREET.test(part.trim()));
+
+export const isShareable = ({
+  name,
+  aliases = [],
+  pinName = "",
+  category,
+}: Pick<Doc<"savePlaceLinks">, "name" | "aliases" | "pinName" | "category">) =>
+  category !== undefined || ![name, ...aliases, pinName].some(mayBeAddress);
 
 export const restrictedVenueOf = (ctx: QueryCtx, ref: string) =>
   ctx.db

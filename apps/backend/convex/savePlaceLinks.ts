@@ -152,7 +152,7 @@ export const candidates = internalQuery({
 });
 
 export const auditSavesPage = internalQuery({
-  args: { ...cursorArgs, createVenues: v.boolean() },
+  args: { ...cursorArgs, createVenues: v.optional(v.boolean()) },
   returns: pageResult({
     counts: countsValidatorOf(LINK_COUNTERS.saves),
     repairs: v.array(v.id("items")),
@@ -164,7 +164,7 @@ export const auditSavesPage = internalQuery({
     const counts = zeroOf(LINK_COUNTERS.saves);
     const repairs: Id<"items">[] = [];
     for (const item of page) {
-      if (await auditSave(ctx, item, counts, args.createVenues))
+      if (await auditSave(ctx, item, counts, args.createVenues ?? false))
         repairs.push(item._id);
       if (await overBudget(ctx)) return OVER_BUDGET;
     }
