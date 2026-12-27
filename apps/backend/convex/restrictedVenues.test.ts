@@ -448,6 +448,28 @@ describe("eligibility is decided for each place first", () => {
       },
     ],
     [
+      "a label whose shortened name is part of the venue's",
+      cafe(`${"The Blue Garden ".repeat(4)}Hotel Annex`, "I77"),
+      { places: [`${"The. Blue. Garden. ".repeat(4)}Hotel Residence, Lisbon`] },
+    ],
+    [
+      "a clue for a name that differs after the first 80 characters",
+      longHotel,
+      {
+        placeLocations: [{ name: `${LONG}Residence`, location: "Elm Street" }],
+      },
+    ],
+    [
+      "a region that differs after the first 80 characters",
+      cottage,
+      {
+        ...clue(`${"Old ".repeat(21)}North`),
+        confirmedPlaces: confirmation(cottage, {
+          regions: [`${"Old ".repeat(21)}South`],
+        }),
+      },
+    ],
+    [
       "a street that differs after the first 80 characters",
       cottage,
       {

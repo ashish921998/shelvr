@@ -147,6 +147,48 @@ describe("a name that is longer than the app's matching key", () => {
   });
 });
 
+describe("an answer for a name that differs after the first 80 characters", () => {
+  const LONG = "The Blue Garden ".repeat(5);
+  const hotel = pin(`${LONG}Hotel`, "I77", { category: "Hotel" });
+  const home = { ...hotel, name: `${LONG}Residence` };
+  const [{ venue }] = confirmation(hotel);
+  const confirming = (name: string) => [{ name, venue }];
+
+  async function saved(name: string) {
+    const t = newConvexTest();
+    const { userId } = await signedInUser(t);
+    const itemId = await savePlacesOf(t, userId, [], { places: [name] });
+    return { t, itemId };
+  }
+
+  it("does not confirm the pin that keeps its own name", async () => {
+    const { t, itemId } = await saved(home.name);
+    await storeCurrentPins(t, { itemId, found: [home] });
+    await t.run((ctx) => ctx.db.patch(itemId, { placesEdited: true }));
+    await storeCurrentPins(t, {
+      itemId,
+      found: [hotel],
+      confirmed: confirming(hotel.name),
+    });
+    const { placePins, confirmedPlaces = [] } = await itemOf(t, itemId);
+    expect(placePins).toMatchObject([{ name: home.name }]);
+    expect(confirmedPlaces).toEqual([]);
+  });
+
+  it("removes the evidence it no longer confirms", async () => {
+    const { t, itemId } = await saved(hotel.name);
+    await storeCurrentPins(t, {
+      itemId,
+      found: [hotel],
+      confirmed: confirming(hotel.name),
+    });
+    await t.run((ctx) => ctx.db.patch(itemId, { placesEdited: true }));
+    expect((await itemOf(t, itemId)).confirmedPlaces).toHaveLength(1);
+    await storeCurrentPins(t, { itemId, found: [home] });
+    expect((await itemOf(t, itemId)).confirmedPlaces).toEqual([]);
+  });
+});
+
 describe("a save in many spaces", () => {
   const orchid = cafe("Orchid", "I77");
   const HUGE = 104_000;
@@ -292,7 +334,9 @@ describe("a save in many spaces", () => {
   ])(
     "stores the pin of a lookup and no proof because %s (edited: %s)",
     async (_name, placesEdited, labels) => {
-      const t = newConvexTest({ transactionLimits: true });
+      const t = newConvexTest({
+        transactionLimits: { bytesRead: 9_000_000 },
+      });
       const { userId } = await signedInUser(t);
       const itemId = await savePlacesOf(t, userId, [], {
         places: ["Orchid"],

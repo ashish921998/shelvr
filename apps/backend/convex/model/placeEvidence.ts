@@ -100,7 +100,8 @@ function labelsAbout(save: EvidenceSave, { city }: Place, pin: Pin): string[] {
   const cities = save.cities ?? [];
   const pins = save.placePins ?? [];
   const name = nameOf(pin.name, cities);
-  const matchedName = savedPlaceKey(partsOf(pin.name)[0] ?? "", cities);
+  const matchKey = (label: string) =>
+    savedPlaceKey(partsOf(label)[0] ?? "", cities);
   const cityKeys = new Set(cities.map(squash));
   const otherVenues = new Set(
     (save.confirmedPlaces ?? [])
@@ -122,10 +123,12 @@ function labelsAbout(save: EvidenceSave, { city }: Place, pin: Pin): string[] {
     const { named } = readLabel(label, cities);
     if (named.size > 0 && !named.has(placeKey(city ?? ""))) return false;
     const isShorterName =
-      partsOf(label).length > 1 && !cityKeys.has(key) && name.includes(key);
+      partsOf(label).length > 1 &&
+      !cityKeys.has(key) &&
+      [key, matchKey(label)].some((each) => name.includes(each));
     return (
       isShorterName ||
-      squash(label).includes(matchedName) ||
+      squash(label).includes(matchKey(pin.name)) ||
       (isAddressLabel(label) && sharesWord(label, pin.name))
     );
   });
