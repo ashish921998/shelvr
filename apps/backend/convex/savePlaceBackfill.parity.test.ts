@@ -11,6 +11,7 @@ import {
   allLinks,
   pin,
   savePlacesOf,
+  SPOT,
   venue,
 } from "./savePlaceLinks.test.helpers";
 import { near } from "./sharedLists.test.helpers";
@@ -29,6 +30,12 @@ afterEach(() => {
 });
 
 const food = { category: "Restaurant" };
+const AROUND = {
+  west: SPOT.lng - 0.5,
+  south: SPOT.lat - 0.5,
+  east: SPOT.lng + 0.5,
+  north: SPOT.lat + 0.5,
+};
 const page = { numItems: 50, cursor: null };
 
 async function account() {
@@ -37,6 +44,10 @@ async function account() {
   const reader = await signedInUser(t);
   await venue(t, "Ramiro", "I1", near(1));
   await venue(t, "Hidden", "I2", { ...near(2), status: "hidden" });
+  await t.mutation(internal.places.reindexPage, {
+    cursor: null,
+    status: "live",
+  });
   const image = await t.run((ctx) => ctx.storage.store(new Blob(["image"])));
   const [reel, corrected] = await asHistory(async () => {
     const reel = await savePlacesOf(
@@ -128,7 +139,9 @@ async function answers(all: Account) {
       city,
       paginationOpts: page,
     }),
-    catalog: await as.query(api.places.searchCatalog, { text: "Manteigaria" }),
+    waiting: await as.query(api.places.searchCatalog, { text: "Manteigaria" }),
+    catalog: await as.query(api.places.searchCatalog, { text: "Ramiro" }),
+    discover: await as.query(api.places.inArea, { box: AROUND }),
     visits: await as.query(api.placeVisits.listVisits, {}),
     stamps: await as.query(api.placeVisits.listPassportStamps, {}),
     badges: await as.query(api.placeVisits.listBadgeStamps, {}),
@@ -202,6 +215,11 @@ it("changes no answer an app or a planner gets, for the owner or anyone else", a
   expect(shared.map(({ ref }) => ref)).toEqual(["I3", "I4"]);
   const after = await answers(all);
   expect(after).toEqual(before);
+  for (const { waiting, catalog, discover } of [after.mine, after.theirs]) {
+    expect(waiting).toEqual([]);
+    expect(catalog.map(({ name }) => name)).toEqual(["Ramiro"]);
+    expect(discover.places.map(({ name }) => name)).toEqual(["Ramiro"]);
+  }
   for (const { _id } of shared)
     expect(JSON.stringify(after)).not.toContain(_id);
   await sweepVenues(all.t);
