@@ -74,10 +74,15 @@ export async function verifySavePlaceBackfill({
     addRows(
       "saveLatencies",
       ["ready", "linked"].flatMap((stage) =>
-        Array.from({ length: SAMPLES }, () => ({ stage, ms })),
+        Array.from({ length: SAMPLES }, () => ({
+          stage,
+          ms,
+          measuredAt: Date.now(),
+        })),
       ),
     );
   const begin = async () => {
+    await later(100);
     await measure(USUAL_MS);
     await later(1000);
     await run("start");
@@ -327,6 +332,7 @@ export async function verifySavePlaceBackfill({
   let slowed = "latency_unknown";
   for (let i = 0; i < 3 && slowed === "latency_unknown"; i++) {
     await run("resume", { batchSize: 1 });
+    await later(100);
     await measure(10 * USUAL_MS);
     await later(3000);
     slowed = (await rest()).pause;

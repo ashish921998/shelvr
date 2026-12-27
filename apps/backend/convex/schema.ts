@@ -635,7 +635,8 @@ export default defineSchema({
   saveLatencies: defineTable({
     stage: latencyStageValidator,
     ms: v.number(),
-  }).index("by_stage", ["stage"]),
+    measuredAt: v.number(),
+  }).index("by_stage_and_measured_at", ["stage", "measuredAt"]),
 
   spaces: defineTable({
     userId: v.string(),

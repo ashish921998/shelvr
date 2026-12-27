@@ -30,11 +30,13 @@ export async function recordLatency(
   startedAt: number,
 ): Promise<void> {
   if (!backfillEnabled()) return;
-  const ms = Math.max(0, Math.round(Date.now() - startedAt));
+  const measuredAt = Date.now();
+  const ms = Math.max(0, Math.round(measuredAt - startedAt));
   try {
     await ctx.scheduler.runAfter(0, internal.savePlaceBackfill.storeLatency, {
       stage,
       ms,
+      measuredAt,
     });
   } catch (error) {
     logEvent("warn", "save_latency_not_queued", {
@@ -52,11 +54,8 @@ async function readStage(
 ): Promise<Latency[Stage]> {
   const rows = await ctx.db
     .query("saveLatencies")
-    .withIndex("by_stage", (q) =>
-      q
-        .eq("stage", stage)
-        .gt("_creationTime", after)
-        .lte("_creationTime", before),
+    .withIndex("by_stage_and_measured_at", (q) =>
+      q.eq("stage", stage).gt("measuredAt", after).lte("measuredAt", before),
     )
     .order("desc")
     .take(MAX_READ);

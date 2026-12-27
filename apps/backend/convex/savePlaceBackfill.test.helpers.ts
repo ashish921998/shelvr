@@ -36,10 +36,15 @@ export const measure = (
   t.run(async (ctx) => {
     for (const stage of stages)
       for (let i = 0; i < count; i++)
-        await ctx.db.insert("saveLatencies", { stage, ms });
+        await ctx.db.insert("saveLatencies", {
+          stage,
+          ms,
+          measuredAt: Date.now(),
+        });
   });
 
 export async function start(t: TestBackend) {
+  vi.setSystemTime(Date.now() + 100);
   await measure(t, 1000);
   return await t.mutation(savePlaceBackfill.start, {});
 }

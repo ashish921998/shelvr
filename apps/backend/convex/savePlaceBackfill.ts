@@ -424,7 +424,11 @@ export const status = internalQuery({
 });
 
 export const storeLatency = internalMutation({
-  args: { stage: latencyStageValidator, ms: v.number() },
+  args: {
+    stage: latencyStageValidator,
+    ms: v.number(),
+    measuredAt: v.number(),
+  },
   returns: v.null(),
   handler: async (ctx, sample) => {
     await ctx.db.insert("saveLatencies", sample);

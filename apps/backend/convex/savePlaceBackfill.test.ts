@@ -53,10 +53,11 @@ type Link = Doc<"savePlaceLinks">;
 const SECRET = "Marta's birthday spot";
 const brokenLatencies = defineSchema({
   ...schema.tables,
-  saveLatencies: defineTable({ stage: v.string(), ms: v.string() }).index(
-    "by_stage",
-    ["stage"],
-  ),
+  saveLatencies: defineTable({
+    stage: v.string(),
+    ms: v.string(),
+    measuredAt: v.number(),
+  }).index("by_stage_and_measured_at", ["stage", "measuredAt"]),
 }) as unknown as typeof schema;
 const logs: string[] = [];
 
@@ -570,22 +571,24 @@ describe("the latency of ordinary saves", () => {
       await t.mutation(internal.items.finalizeItem, { itemId, reading: {} });
       later(700);
       await runLinkJobs(t);
+      const linkedAt = Date.now();
       await sampleJobs(t);
+      return linkedAt;
     };
     controls("true", "");
     await process("link");
     expect(await samples()).toEqual([]);
     controls("true", "true");
     const known = (await samples()).length;
-    await process("link");
+    const linkedAt = await process("link");
     expect(
       (await samples())
         .slice(known)
         .map(({ _id, _creationTime, ...fields }) => fields),
     ).toEqual(
       expect.arrayContaining([
-        { stage: "ready", ms: 4000 },
-        { stage: "linked", ms: 700 },
+        { stage: "ready", ms: 4000, measuredAt: linkedAt - 700 },
+        { stage: "linked", ms: 700, measuredAt: linkedAt },
       ]),
     );
     const ready = async () =>
@@ -641,6 +644,31 @@ describe("the latency of ordinary saves", () => {
     expect(await linkJobs(t)).toEqual([]);
     expect(queued()).toBe(25);
     expect(await runBatches(t)).toMatchObject({ pause: "latency_unknown" });
+  });
+
+  it("counts a sample when it was measured, however late it is stored", async () => {
+    const { t } = await resumed();
+    const store = async (measuredAt: number) => {
+      for (const stage of ["ready", "linked"] as const)
+        for (let i = 0; i < 20; i++)
+          await t.mutation(savePlaceBackfill.storeLatency, {
+            stage,
+            ms: 9000,
+            measuredAt,
+          });
+    };
+    const ofLastRun = Date.now() - 1;
+    later(MINUTE);
+    await store(ofLastRun);
+    later(MINUTE);
+    expect(await t.query(savePlaceBackfill.status, {})).toMatchObject({
+      recentLatency: { ready: { samples: 0 }, linked: { samples: 0 } },
+    });
+    await t.mutation(savePlaceBackfill.cancel, {});
+    const beforeCancel = Date.now() - 1;
+    later(MINUTE);
+    await store(beforeCancel);
+    await expect(begin(t)).rejects.toThrow("A baseline needs 20");
   });
 
   it("sweeps only old samples", async () => {
