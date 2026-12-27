@@ -467,6 +467,8 @@ The backfill that links older saves, its audits, and one shared restricted recor
 - **Not behind a control.** Each lookup that already runs also keeps its evidence in `items.confirmedPlaces`, from the merge on. No app can read it.
 - **Off.** `SAVE_PLACE_VENUES_ENABLED` and `SAVE_PLACE_BACKFILL_ENABLED` are not set anywhere. Merging creates no record and starts no backfill.
 - **Checked on a real backend.** All ten steps of `tools/verify-save-place-backfill.mjs`, and all eleven of `tools/verify-save-place-links.mjs`, passed on an isolated self-hosted Convex backend.
+- **Preview, 27 December 2026.** The owner reported 576 saves and 1,124 candidate places, none confirmed: 1,016 with no evidence and 108 with no category. It only finished at one save a page, so previews and batches now read smaller pages by themselves after a timeout.
+- **Older saves.** [A separate job](save-venue-migration.md#check-older-saves-against-apple) can ask Apple about the 1,016. It is built and off: `SAVE_PLACE_REVERIFY_ENABLED` is not set anywhere, and it has never called Apple. Record its estimate, first five and final counts here.
 - **Not verified.** Anything on production, a restored backup, and save, edit, retry, delete, planning and offline reconnect on an iPhone and an Android phone.
 - **Rollout.** Not started. First the shared records, for current saves, with a clean audit. Then the backfill, which waits for Phase 5B's two weeks of clean audits. Record here the preview, the first ten saves, each pass's counts, the second pass's zero writes and the final `verify`.
 - **Rollback.** Turn both controls off, keep every link and record, and keep the tables and both fields (`savePlaceLinks.restrictedVenueId` and `items.confirmedPlaces`) declared.

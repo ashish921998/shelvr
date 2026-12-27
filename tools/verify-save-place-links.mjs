@@ -405,7 +405,7 @@ export const callAt =
     return value;
   };
 
-function localDeployment() {
+export function localDeployment() {
   const file = join(BACKEND, ".convex/local/default/config.json");
   const { ports, adminKey } = JSON.parse(readFileSync(file, "utf8"));
   return { url: `http://127.0.0.1:${ports.cloud}`, adminKey };

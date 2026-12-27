@@ -39,6 +39,7 @@ const app = defineApp({
     RESEND_FEEDBACK_FROM_EMAIL: v.optional(v.string()),
     SAVE_PLACE_BACKFILL_ENABLED: v.optional(v.string()),
     SAVE_PLACE_LINKS_ENABLED: v.optional(v.string()),
+    SAVE_PLACE_REVERIFY_ENABLED: v.optional(v.string()),
     SAVE_PLACE_VENUES_ENABLED: v.optional(v.string()),
     SAVE_REMINDERS_ENABLED: v.optional(v.string()),
     PLACE_ENRICHMENT_MODE: v.optional(v.string()),

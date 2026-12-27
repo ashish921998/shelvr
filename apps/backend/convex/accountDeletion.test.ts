@@ -52,6 +52,8 @@ const UNOWNED_TABLES: Record<string, string> = {
     "a provider's place id and the provider's name only: no owner key, no save, name, point or link back to a person, and the daily sweep removes a row that no link uses",
   savePlaceLinkRuns:
     "progress of the backfill that links older saves: counts, times and an opaque page cursor, with no owner key, save or place",
+  savePlaceReverifyRuns:
+    "progress of an operator's check of older saves against Apple: counts, times and an opaque page cursor, with no owner key, save or place",
   saveLatencies:
     "how long a save took to process or to link while the backfill control is on: a stage and milliseconds, with no owner key, save or place, and a daily sweep removes old rows",
   placeReviewDecisions:

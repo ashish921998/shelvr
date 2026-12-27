@@ -4,7 +4,14 @@ import { logEvent } from "./log";
 import type { AppleVenue } from "./itemFields";
 import { placeKey, squash } from "./plan";
 import { sameValue } from "./sameValue";
-import { keepNearby, MAX_CITY_CHARS, tidyCity, type LatLng } from "./trip";
+import {
+  distanceKm,
+  keepNearby,
+  MAX_CITY_CHARS,
+  tidyCity,
+  type LatLng,
+} from "./trip";
+import { SAME_SPOT_KM } from "./placeList";
 import { clipText } from "./clipText";
 
 const API = "https://maps-api.apple.com/v1";
@@ -17,7 +24,12 @@ function isTemporary(status: number): boolean {
   return status === 429 || status >= 500;
 }
 
-type ApplePath = "token" | "search" | "geocode" | "searchAutocomplete";
+type ApplePath =
+  | "token"
+  | "search"
+  | "geocode"
+  | "searchAutocomplete"
+  | "place";
 
 function reportRefusal(path: ApplePath, status: number): void {
   if (isTemporary(status)) reportUnavailable(path, { status });
@@ -174,7 +186,10 @@ const spellStreet = (value: string) =>
 
 const streetKey = (value: string) => placeKey(spellStreet(value));
 
-export const fullStreetKey = (value: string) => squash(spellStreet(value));
+const fullStreetKey = (value: string) => squash(spellStreet(value));
+
+export const roadKey = (road: string) =>
+  [fullStreetKey(road), ...(road.match(/\p{N}+/gu) ?? [])].join(" ");
 
 function matchesSavedPlace(
   place: z.infer<typeof placeSchema>,
@@ -331,7 +346,12 @@ export async function appleMapsCountry(
 
 function appleGet(
   accessToken: string,
-  path: "search" | "geocode" | "searchAutocomplete" | "reverseGeocode",
+  path:
+    | "search"
+    | "geocode"
+    | "searchAutocomplete"
+    | "reverseGeocode"
+    | `place/${string}`,
   params: URLSearchParams,
   fetchImpl: typeof fetch,
 ): Promise<Response> {
@@ -514,6 +534,112 @@ export async function appleMapsLookup(
 ): Promise<FoundPlace | null> {
   const found = await appleMapsFind(...args);
   return found === UNAVAILABLE ? null : found;
+}
+
+const identitySchema = z.object({
+  id: text,
+  name: text,
+  coordinate: placeSchema.shape.coordinate,
+  poiCategory: text.optional(),
+  structuredAddress: venueSchema.shape.structuredAddress,
+});
+
+export const ID_CALLS = 3;
+
+export type IdFailure =
+  | "refused"
+  | "unavailable"
+  | "id_not_found"
+  | "id_changed"
+  | "answer_incomplete"
+  | "name_differs"
+  | "answers_differ"
+  | "not_unique"
+  | "changed";
+
+export type IdAnswer = { name: string; venue: AppleVenue };
+
+function troubleOf(status: number): "refused" | "unavailable" | null {
+  if (isTemporary(status)) return "unavailable";
+  return status === 401 || status === 403 ? "refused" : null;
+}
+
+async function identityOf(
+  accessToken: string,
+  appleId: string,
+  fetchImpl: typeof fetch,
+): Promise<z.infer<typeof identitySchema> | IdFailure> {
+  try {
+    const response = await appleGet(
+      accessToken,
+      `place/${encodeURIComponent(appleId)}`,
+      new URLSearchParams(),
+      fetchImpl,
+    );
+    if (!response.ok) {
+      reportRefusal("place", response.status);
+      return troubleOf(response.status) ?? "id_not_found";
+    }
+    const reply = identitySchema.safeParse(await response.json());
+    return reply.success ? reply.data : "answer_incomplete";
+  } catch (error) {
+    reportUnavailable("place", { error });
+    return "unavailable";
+  }
+}
+
+export async function appleMapsConfirmId(
+  accessToken: string,
+  { appleId, nameKey }: { appleId: string; nameKey: string },
+  mayGoOn: () => Promise<boolean>,
+  fetchImpl: typeof fetch,
+): Promise<IdAnswer | IdFailure> {
+  if (!(await mayGoOn())) return "changed";
+  const known = await identityOf(accessToken, appleId, fetchImpl);
+  if (typeof known === "string") return known;
+  if (known.id !== appleId) return "id_changed";
+  if (squash(known.name) !== nameKey) return "name_differs";
+  let changed = false;
+  const { name, structuredAddress, coordinate } = known;
+  const point = { lat: coordinate.latitude, lng: coordinate.longitude };
+  let trouble: "refused" | "unavailable" | null = null;
+  const watched = async (...args: Parameters<typeof fetch>) => {
+    if (!(await mayGoOn())) {
+      changed = true;
+      return Response.json({ results: [] });
+    }
+    const response = await fetchImpl(...args);
+    trouble ??= troubleOf(response.status);
+    return response;
+  };
+  const found = await appleMapsFind(
+    accessToken,
+    { target: "place", name },
+    `${name}, ${structuredAddress.locality}`,
+    point,
+    watched,
+  );
+  if (changed) return "changed";
+  if (trouble !== null) return trouble;
+  if (found === UNAVAILABLE) return "unavailable";
+  const venue = found?.onlyVenue;
+  if (venue?.appleId !== appleId) return "not_unique";
+  if (known.poiCategory !== undefined && known.poiCategory !== venue.category)
+    return "answers_differ";
+  for (const street of [
+    structuredAddress.thoroughfare,
+    structuredAddress.fullThoroughfare,
+  ]) {
+    if (
+      street?.trim() &&
+      !venue.streets.some((value) => roadKey(value) === roadKey(street))
+    )
+      return "answers_differ";
+  }
+  return squash(venue.city) === squash(structuredAddress.locality) &&
+    distanceKm(point, venue) <= SAME_SPOT_KM
+    ? { name, venue }
+    : "answers_differ";
 }
 
 const cityCompletionSchema = z.object({
