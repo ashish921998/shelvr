@@ -3543,7 +3543,7 @@ Order: deploy the Phase 2B backend through the normal pipeline, then from `apps/
 
 1. Dry run. It writes nothing and returns `{scanComplete, pages, counts}`:
    `pnpm exec convex run --prod placeRefs:dryRun '{}'`
-2. Stop if `scanComplete` is false (raise `maxPages`) or `brokenOwners` or `conflicts` is not
+2. Stop if `scanComplete` is false (its log line's `scanStopped` says why, and only `pages` means raise `maxPages`) or `brokenOwners` or `conflicts` is not
    zero: those need an editor, not a backfill. `invalidIds` counts mirrors that are empty, padded
    with spaces or over 200 characters; they never get a ref, and an editor corrects them. Otherwise `refsActive + refsRetired` is the number
    of refs the backfill will write and `reviewsNew` the number of reviews.

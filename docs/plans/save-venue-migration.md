@@ -383,7 +383,7 @@ run that says `running` but no longer moves. A run that cannot go on is ended wi
 
 **To repair a wrong mapping**, follow [Stop and roll back](#stop-and-roll-back): fix it, raise `MAPPING_VERSION` and deploy. Then set all three controls to `true` again, cancel the open run if there is one, wait for 20 new samples of each stage, and start a new run. It rewrites older links from each current save.
 
-**If a preview is incomplete**, `scanStopped` says why: `limit` (one save alone is too much), `pages` (raise `maxPages`), `time` (eight minutes passed) or `error` (read the backend log). Its counts are partial and `ready` is false. The daily audit and `verify` stop in the same way and log `scanStopped`.
+**If a preview is incomplete**, `scanStopped` says why: `limit` (one save alone is too much), `pages` (raise `maxPages`), `time` (eight minutes passed) or `error` (read the backend log). Its counts are partial and `ready` is false. The audits, `saveVenuePreview:preview` and `verify` stop in the same way and log `scanStopped`.
 
 **To rehearse it**, set up an empty local backend as in [the editor's check](../architecture/place-editor.md#check-it-on-a-local-backend) and run `node ../../tools/verify-save-place-backfill.mjs`. It must print
 ten numbered lines and `The save place backfill workflow passed`. `savePlaceBackfill.workflow.test.ts` runs the same steps on `convex-test`.
@@ -400,9 +400,9 @@ evidence to a save and does nothing else: no pin, name, link, record or search t
 - **When it counts as proof.** Apple must return the same ID both times, agree with itself on the city and the point, and be the only result with that name or ID. Then the same rules as for a new save decide, with the current save: name, branch, street, city, distance, category and one category for each ID.
 - **It checks again** after token retrieval and before every Apple lookup, including fallback searches and in the write: the switch, the run, AI permission, the account, the save's version and whether the place is still eligible. Any change means it stores nothing.
 - **Limits.** One save at a time, one call at a time, and a second between saves with calls. A place costs at most three calls and each save one more for a token. `maxCalls` is from 20 to 10,000, and Apple allows 25,000 a day for the whole team, the app included. The calls of a save are reserved before the first one, and what was not used is given back. A step that dies keeps its reservation, so the count can only be too high.
-- **It pauses** with `canary` after five places, with `call_limit` before a save it cannot afford, with `refused` at once when Apple rejects the key, with `unavailable` after three tries a minute or two apart, with `switched_off`, `operator` or `error`. If the pilot splits a save it resumes at the next place, including when earlier matches failed. After an interruption it continues at the save where it stopped, and asks again only about places of that save with no evidence.
+- **It pauses** with `canary` after five answers (a few more if someone pauses and resumes it during a lookup), with `call_limit` before a save it cannot afford, with `refused` at once when Apple rejects the key, with `unavailable` after three tries a minute or two apart, with `switched_off`, `operator` or `error`. If the pilot splits a save it resumes at the next place, including when earlier matches failed. After an interruption it continues at the save where it stopped, and asks again only about places of that save with no evidence.
 - **One at a time.** It does not start while a backfill is open, and a backfill does not start while it is open.
-- **What it keeps.** One `savePlaceReverifyRuns` row with counts, times and an opaque cursor. Status and logs show counts only.
+- **What it keeps.** One `savePlaceReverifyRuns` row with counts, times and an opaque cursor. While a save is only partly done, the row also holds when that save was made and the position of its next place. Status and logs show counts only.
 
 #### Run it in production
 

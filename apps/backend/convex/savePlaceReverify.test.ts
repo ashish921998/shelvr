@@ -69,7 +69,7 @@ function apple(venues: Venue[], replies: Replies = {}) {
     calls.push(url);
     if (url.pathname === "/v1/token")
       return (
-        replies.token?.() ??
+        (await replies.token?.()) ??
         Response.json({ accessToken: "maps", expiresInSeconds: 1800 })
       );
     if (url.pathname === "/v1/search") {
@@ -574,6 +574,34 @@ describe("a save that changes during the lookup", () => {
     expect(item?.confirmedPlaces).toBeUndefined();
   });
 
+  it.each(changes)("asks nothing after the token and %s", async (_, change) => {
+    const { t, userId, itemId } = await oneSave();
+    const { paths } = apple([ROSE], {
+      token: async () => {
+        await change(t, { itemId, userId });
+        return Response.json({ accessToken: "maps" });
+      },
+    });
+    await start(t);
+    await step(t);
+    expect(paths()).toEqual(["/v1/token"]);
+    expect((await latest(t)).counts).toEqual({ changed: 1 });
+  });
+
+  it.each(changes)("searches no further after %s", async (_name, change) => {
+    const { t, userId, itemId } = await oneSave();
+    const { paths } = apple([ROSE], {
+      search: async () => {
+        await change(t, { itemId, userId });
+        return Response.json({ results: [] });
+      },
+    });
+    await start(t);
+    await step(t);
+    expect(paths()).toEqual(["/v1/token", "/v1/place/R1", "/v1/search"]);
+    expect((await latest(t)).counts).toEqual({ changed: 1 });
+  });
+
   it.each(changes)("stores nothing after %s", async (_name, change) => {
     const { t, userId, itemId } = await oneSave();
     apple([ROSE], {
@@ -704,17 +732,20 @@ describe("the run", () => {
     expect(await evidenceOf(t, itemId)).toEqual(["R1"]);
   });
 
-  it("pauses at once when Apple refuses the key", async () => {
+  it.each<[string, Replies, number]>([
+    ["the token", { token: () => new Response("", { status: 401 }) }, 1],
+    ["the ID lookup", { place: () => new Response("", { status: 403 }) }, 2],
+    ["the search", { search: () => new Response("", { status: 403 }) }, 3],
+  ])("pauses at once when Apple refuses %s", async (_name, replies, asked) => {
     const { t } = await oneSave();
-    const { calls } = apple([ROSE], {
-      place: () => new Response("", { status: 403 }),
-    });
+    const { calls } = apple([ROSE], replies);
     await start(t);
     expect(await runToStop(t)).toMatchObject({
       state: "paused",
       pause: "refused",
+      calls: asked,
     });
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(asked);
   });
 
   it("goes on past deleted saves and leaves out newer ones", async () => {
