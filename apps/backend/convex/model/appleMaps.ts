@@ -127,7 +127,7 @@ type FoundPlace = LatLng & {
   city?: string;
   appleId?: string;
   category?: string;
-  venueName?: string;
+  onlyVenue?: { areas: string[] };
 };
 
 type SavedLookup = {
@@ -260,9 +260,6 @@ export function firstPlace(
           : {}),
         ...(place.data.id ? { appleId: place.data.id } : {}),
         ...(place.data.poiCategory ? { category: place.data.poiCategory } : {}),
-        ...(place.data.id && place.data.poiCategory && name
-          ? { venueName: name }
-          : {}),
       };
     }
   }
@@ -340,6 +337,27 @@ function needsReply(kind: "search" | "geocode" | SavedLookup): boolean {
   return kind === "geocode" || (typeof kind === "object" && !!kind.strict);
 }
 
+function onlyVenueNamed(
+  name: string,
+  appleId: string,
+  replies: unknown[],
+): FoundPlace["onlyVenue"] {
+  const named = replies.flatMap((body) => {
+    const reply = replySchema.safeParse(body);
+    if (!reply.success) return [];
+    return reply.data.results.flatMap((result) => {
+      const { data } = placeSchema.safeParse(result);
+      return data?.name && placeKey(data.name) === placeKey(name) ? [data] : [];
+    });
+  });
+  const isOnly =
+    named.length > 0 &&
+    named.every(({ id, poiCategory }) => id === appleId && poiCategory);
+  if (!isOnly) return undefined;
+  const { locality, subLocality } = named[0].structuredAddress ?? {};
+  return { areas: [locality, subLocality].flatMap((area) => area ?? []) };
+}
+
 export async function appleMapsFind(
   accessToken: string,
   kind: "search" | "geocode" | SavedLookup,
@@ -347,6 +365,31 @@ export async function appleMapsFind(
   near?: LatLng,
   fetchImpl: typeof fetch = fetch,
   includeCity = false,
+): Promise<FoundPlace | null | typeof UNAVAILABLE> {
+  const replies: unknown[] = [];
+  const found = await findPlace(
+    accessToken,
+    kind,
+    query,
+    near,
+    fetchImpl,
+    includeCity,
+    replies,
+  );
+  if (found === null || found === UNAVAILABLE || !found.appleId) return found;
+  const name = typeof kind === "object" ? kind.name : query;
+  const onlyVenue = onlyVenueNamed(name, found.appleId, replies);
+  return onlyVenue ? { ...found, onlyVenue } : found;
+}
+
+async function findPlace(
+  accessToken: string,
+  kind: "search" | "geocode" | SavedLookup,
+  query: string,
+  near: LatLng | undefined,
+  fetchImpl: typeof fetch,
+  includeCity: boolean,
+  replies: unknown[],
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const params = new URLSearchParams({ q: query.slice(0, 200) });
   if (near !== undefined) {
@@ -386,6 +429,7 @@ export async function appleMapsFind(
       reportUnavailable(path, { error });
       return geographic ?? UNAVAILABLE;
     }
+    replies.push(body);
     const mixed = filter === "Poi,Address";
     const matches = saved
       ? (place: z.infer<typeof placeSchema>) =>

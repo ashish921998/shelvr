@@ -306,13 +306,15 @@ function dropPinsFoundUnderOldClues<P extends { name: string }>(
 }
 
 function confirmedBy(
-  place: { appleId?: string; category?: string; venueName?: string },
-  searched: string,
+  place: {
+    appleId?: string;
+    category?: string;
+    onlyVenue?: { areas: string[] };
+  },
   pin: { name: string; lat: number; lng: number },
 ): ConfirmedPlace[] {
-  const { appleId, category, venueName } = place;
-  if (!appleId || !category || !venueName) return [];
-  if (placeKey(venueName) !== placeKey(searched)) return [];
+  const { appleId, category, onlyVenue } = place;
+  if (!appleId || !category || !onlyVenue) return [];
   const { name, lat, lng } = pin;
   return [{ name, lat, lng, appleId, category }];
 }
@@ -322,13 +324,18 @@ function confirmedPlaces(
   found: Pin[],
   confirmed: ConfirmedPlace[],
 ): ConfirmedPlace[] {
-  const keyOf = ({ name }: { name: string }) =>
-    savedPlaceKey(name, item.cities);
-  const again = new Set(found.map(keyOf));
+  const isAnswered = (place: ConfirmedPlace) =>
+    found.some(
+      (pin) =>
+        savedPlaceKey(pin.name, item.cities) ===
+          savedPlaceKey(place.name, item.cities) &&
+        (pin.appleId === place.appleId ||
+          distanceKm(pin, place) <= SAME_SPOT_KM),
+    );
   const pinned = new Set((item.placePins ?? []).map(({ appleId }) => appleId));
   return [
     ...(item.confirmedPlaces ?? []).filter(
-      (place) => pinned.has(place.appleId) && !again.has(keyOf(place)),
+      (place) => pinned.has(place.appleId) && !isAnswered(place),
     ),
     ...confirmed.filter((place) =>
       found.some(
@@ -557,10 +564,12 @@ async function lookUp(
         ],
   );
   const confirmed = looked.flatMap(({ name, at }) => {
-    const lookup = lookupOf(name);
-    return at === null || lookup.target !== "place"
-      ? []
-      : confirmedBy(at, lookup.name, { ...at, name });
+    const isInCity = at?.onlyVenue?.areas.some((area) =>
+      cities.some((source) => placeKey(source) === placeKey(area)),
+    );
+    return at && isInCity && lookupOf(name).target === "place"
+      ? confirmedBy(at, { ...at, name })
+      : [];
   });
   return { pins, confirmed, unavailable: unavailable.size > 0 };
 }
@@ -704,7 +713,7 @@ export const identifyPins = internalAction({
                   appleId: at.appleId,
                   ...(at.category ? { category: at.category } : {}),
                 },
-                confirmed: confirmedBy(at, pin.name, pin),
+                confirmed: confirmedBy(at, pin),
               },
             ]
           : [];

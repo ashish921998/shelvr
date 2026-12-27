@@ -1957,7 +1957,7 @@ describe("confirmed places", () => {
   ) => (await t.run((ctx) => ctx.db.get(itemId)))?.confirmedPlaces;
 
   it("keeps the id and category that one Apple reply gave for the name", async () => {
-    await withMaps(true);
+    await answering([answer("Ramiro", "I1", "Lisbon")]);
     const { t, itemId, pins } = await setup(["Ramiro"]);
     await t.action(internal.placePins.locateItem, { itemId });
     const [{ city: _city, ...pin }] = (await pins())!;
@@ -1965,14 +1965,76 @@ describe("confirmed places", () => {
     expect(pin).toMatchObject({ name: "Ramiro", category: "Cafe" });
   });
 
-  it("does not confirm a ranked venue with another name", async () => {
-    await withMaps(true, "The Bakery Next Door");
+  const answer = (name: string, id: string | undefined, locality?: string) => ({
+    name,
+    ...(id === undefined ? {} : { id, poiCategory: "Cafe" }),
+    structuredAddress: {
+      ...(locality === undefined ? {} : { locality }),
+      ...(id === undefined ? { thoroughfare: "Mill Lane" } : {}),
+    },
+    coordinate: { latitude: 38.7, longitude: -9.1 },
+  });
+  const cottage = answer("Rose Cottage", "I1", "Lisbon");
+  type Answers = ReturnType<typeof answer>[];
+
+  async function answering(mixed: Answers, poi: Answers = mixed) {
+    await withMaps();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = new URL(input);
+        if (url.pathname === "/v1/token")
+          return Response.json({ accessToken: "maps" });
+        const isPoi = url.searchParams.get("resultTypeFilter") === "Poi";
+        return Response.json({ results: isPoi ? poi : mixed });
+      }),
+    );
+  }
+
+  it.each<[string, Answers, Answers?]>([
+    [
+      "a ranked venue with another name",
+      [answer("The Bakery Next Door", "I1", "Lisbon")],
+    ],
+    [
+      "a venue when a street address has the name too",
+      [answer("Rose Cottage", undefined, "Lisbon"), cottage],
+    ],
+    [
+      "a venue that only a second search finds, after such an address",
+      [answer("Rose Cottage", undefined, "Lisbon")],
+      [cottage],
+    ],
+    [
+      "one of two venues with the name",
+      [cottage, answer("Rose Cottage", "I2", "Lisbon")],
+    ],
+    ["a venue in another city", [answer("Rose Cottage", "I1", "Porto")]],
+    ["a venue with no city", [answer("Rose Cottage", "I1")]],
+  ])("pins %s, but does not confirm it", async (_name, mixed, poi) => {
+    await answering(mixed, poi);
     const { t, itemId, pins } = await setup(["Rose Cottage"]);
     await t.action(internal.placePins.locateItem, { itemId });
     expect(await pins()).toMatchObject([
-      { name: "Rose Cottage", category: "Cafe" },
+      { name: "Rose Cottage", appleId: "I1", category: "Cafe" },
     ]);
     expect(await confirmedOf(t, itemId)).toBeUndefined();
+  });
+
+  it("drops the evidence of only the branch that Apple answered for", async () => {
+    const { t, itemId } = await setup(["Ramiro"]);
+    const here = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
+    const there = { ...here, lat: 38.74, appleId: "I2", category: "Cafe" };
+    const both = [{ ...here, category: "Cafe" }, there];
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, { placePins: both, confirmedPlaces: both }),
+    );
+    await storeCurrentPins(t, {
+      itemId,
+      found: [here],
+      preserveCoordinates: true,
+    });
+    expect(await confirmedOf(t, itemId)).toEqual([there]);
   });
 
   const found = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
@@ -1987,24 +2049,31 @@ describe("confirmed places", () => {
     expect(await confirmedOf(t, itemId)).toEqual([]);
   });
 
-  it("confirms an unchanged pin and queues its links once", async () => {
-    vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
-    const { t, itemId, pins } = await setup(["Ramiro"]);
-    await storeCurrentPins(t, { itemId, found: [cafe] });
-    const before = await pins();
-    const jobs = () =>
-      t.run(async (ctx) =>
-        (await ctx.db.system.query("_scheduled_functions").collect()).filter(
-          ({ name }) => name === "savePlaceLinks:reconcile",
-        ),
-      );
-    expect(await jobs()).toHaveLength(1);
-    for (let i = 0; i < 2; i++)
-      await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
-    expect(await pins()).toEqual(before);
-    expect(await confirmedOf(t, itemId)).toEqual([cafe]);
-    expect(await jobs()).toHaveLength(2);
-  });
+  it.each([
+    ["of a save", {}],
+    ["that the person edited", { placesEdited: true }],
+  ])(
+    "confirms an unchanged pin %s and queues its links once",
+    async (_name, fields) => {
+      vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+      const { t, itemId, pins } = await setup([], { read: ["Ramiro"] });
+      await storeCurrentPins(t, { itemId, found: [cafe] });
+      await t.run((ctx) => ctx.db.patch(itemId, fields));
+      const before = await pins();
+      const jobs = () =>
+        t.run(async (ctx) =>
+          (await ctx.db.system.query("_scheduled_functions").collect()).filter(
+            ({ name }) => name === "savePlaceLinks:reconcile",
+          ),
+        );
+      expect(await jobs()).toHaveLength(1);
+      for (let i = 0; i < 2; i++)
+        await storeCurrentPins(t, { itemId, found: [cafe], confirmed: [cafe] });
+      expect(await pins()).toEqual(before);
+      expect(await confirmedOf(t, itemId)).toEqual([cafe]);
+      expect(await jobs()).toHaveLength(2);
+    },
+  );
 
   it("keeps the evidence of the places it did not look up again", async () => {
     const { t, itemId } = await setup(["Ramiro", "Belcanto"]);

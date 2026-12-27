@@ -212,7 +212,7 @@ shared identity for each valid provider ID, even with no verified venue. `model/
 - **Which places.** Each occurrence is judged first, by the rules above, and only a `candidate` can get a record. An address, a sensitive, generic, removed or
   city name, a conflict, a missing ID and a name with no pin never do, even when another place or person has the same ID.
 - **What it takes.** The owner decided on 27 December 2026 that a record also needs evidence that the place is a public venue. `venueEvidence` asks for all of these:
-  - One Apple reply gave our server both the ID and the category, for a venue whose name is the place we asked for. `items.confirmedPlaces` holds that reply's ID and category with the pin's name and point.
+  - One Apple lookup gave our server both the ID and the category, for the only result with the name we asked for. A street address or a second venue with that name makes it ambiguous. The result is in one of the save's cities, or at the pin's own point. `items.confirmedPlaces` holds that reply's ID and category with the pin's name and point.
   - The pin still says the same: the same ID, category and name, within `SAME_PLACE_KM`.
   - The category is on a short list: `AmusementPark`, `Aquarium`, `Bakery`, `Beach`, `Brewery`, `Cafe`, `Castle`, `Distillery`, `FoodMarket`, `Fortress`, `Landmark`, `MovieTheater`, `Museum`,
     `MusicVenue`, `NationalMonument`, `NationalPark`, `Nightlife`, `Park`, `Planetarium`, `Restaurant`, `Stadium`, `Theater`, `Winery` and `Zoo`.
@@ -221,7 +221,7 @@ shared identity for each valid provider ID, even with no verified venue. `model/
 - **Who writes the evidence.** Only `placePins:storePins`, from the lookups that already run. A new lookup of a place replaces its evidence, or removes it when Apple's new answer does not confirm it. A correction drops the evidence of an ID that is no longer on the save.
   It is written whatever the controls say, so that the preview can show the coverage before anything is switched on. It is private to the save, no app reads it, and it goes when the save does.
 - **Everything else waits.** It stays a private `candidate`, loses nothing, and still links to a verified venue once one has its ID. That includes every save made before the evidence was kept,
-  a place that a person picked in a correction or in the app's own search, a venue that Apple gives no category or calls by a translated name, and hotels and shops. Hotels can be homes, and a shop can be run from one.
+  a place that a person picked in a correction or in the app's own search, a chain or other venue whose name Apple returns twice, one that Apple puts in a suburb or under a translated city, one with no category or a translated name, and hotels and shops. Hotels can be homes, and a shop can be run from one.
 - **When a verified venue has the ID**, in any status, the link goes to it, and no record is created.
 - **One writer.** `planLinks` and `applyLinks` do this for live jobs, for candidates that already exist (through the daily audit), for repairs and for older saves. Creating looks the ID up in
   an index and inserts in the same transaction, so of two saves at once Convex runs one again, and it finds the first one's record.
