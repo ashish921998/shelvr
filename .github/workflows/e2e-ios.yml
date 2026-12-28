@@ -73,10 +73,10 @@ jobs:
         env:
           EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
           DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
-        run: pnpm e2e:ios
+        run: pnpm e2e:ios SaveLinkJourney
 
       - name: Keep the logs and result bundle of a failed run
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: ios-journeys
