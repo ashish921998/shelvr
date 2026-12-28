@@ -8,13 +8,7 @@ import passportSections from "../../../ios/TestData/passport-sections.json";
 import placeIdentity from "../../../ios/TestData/place-identity.json";
 import sharedListPlaces from "../../../ios/TestData/shared-list-place-identity.json";
 import { cityStampCounts } from "./cityStamps";
-import {
-  pairs,
-  swapStop,
-  type DateEvening,
-  type DateSlot,
-  type DateStop,
-} from "./datePlan";
+import { pairs, type DateStop } from "./datePlan";
 import { isStaleProcessing } from "./itemFields";
 import { placeKey } from "./plan";
 import { nameWords, samePlace, sameTripPlace } from "./placeIdentity";
@@ -70,27 +64,6 @@ it("pairs date stops as the apps' recorded rules do", () => {
   ).toEqual(cityPlanRules.expected.pairs);
 });
 
-it("walks date swaps as the apps' recorded taps do", () => {
-  const stops = dateStops(cityPlanRules.date.stops);
-  let evening: DateEvening = cityPlanRules.date.evenings[0]!;
-  let tried: Record<DateSlot, number[]> = { first: [], second: [] };
-  const walk = cityPlanRules.taps.map((tap) => {
-    const slot: DateSlot = tap === "first" ? "first" : "second";
-    const shown = [...tried[slot], evening[slot]];
-    const next = swapStop(stops, evening, slot, shown);
-    if (next !== null) {
-      const round = shown.includes(next[slot]) ? [] : shown;
-      evening = next;
-      tried =
-        slot === "first"
-          ? { first: round, second: [] }
-          : { first: [], second: round };
-    }
-    return evening;
-  });
-  expect(walk).toEqual(cityPlanRules.expected.walk);
-});
-
 it("stamps the city pins the apps mark as visited", () => {
   const { pins, visits } = cityPlanRules.stamps;
   const visited = visitMatcher(visits, pins);
@@ -99,17 +72,10 @@ it("stamps the city pins the apps mark as visited", () => {
   );
 });
 
-it("keys places and swaps date stops as the apps' recorded rules do", () => {
-  const stops = dateStops(cityRules.date.stops);
+it("keys places as the apps' recorded rules do", () => {
   expect(cityRules.pins.map((pin) => placeKey(pin.name))).toEqual(
     cityRules.expected.keys,
   );
-  expect(
-    cityRules.rounds.map(
-      (tried) =>
-        swapStop(stops, { first: 0, second: 1 }, "first", tried)?.first ?? null,
-    ),
-  ).toEqual(cityRules.expected.swaps);
 });
 
 it("counts Passport cities and countries as the apps do", () => {

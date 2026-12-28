@@ -16,28 +16,6 @@ type City = WithoutSystemFields<Doc<"cities">>;
 type Place = WithoutSystemFields<Doc<"places">>;
 
 const exampleCities: Record<string, City> = {
-  pdx: {
-    name: "Portland",
-    region: "Oregon",
-    regionCode: "US-OR",
-    countryCode: "US",
-    lat: 45.5152,
-    lng: -122.6784,
-    timezone: "America/Los_Angeles",
-    slug: "portland-oregon",
-    addedAt: ADDED,
-  },
-  pwm: {
-    name: "Portland",
-    region: "Maine",
-    regionCode: "US-ME",
-    countryCode: "US",
-    lat: 43.6591,
-    lng: -70.2568,
-    timezone: "America/New_York",
-    slug: "portland-maine",
-    addedAt: ADDED,
-  },
   lax: {
     name: "Los Angeles",
     region: "California",
@@ -157,13 +135,6 @@ async function seedExamples(t: ReturnType<typeof newConvexTest>) {
     const ids = {} as CityIds;
     for (const [key, city] of Object.entries(exampleCities))
       ids[key] = await ctx.db.insert("cities", city);
-    for (const key of ["pdx", "pwm", "lax"])
-      await ctx.db.insert("cityNames", {
-        cityId: ids[key],
-        name: exampleCities[key].name,
-        folded: exampleCities[key].name.toLowerCase().replace(/\s/g, ""),
-        countryCode: "US",
-      });
     const places: Record<string, Id<"places">> = {};
     for (const [key, place] of Object.entries(examplePlaces(ids)))
       places[key] = await insertPlace(ctx, place);
@@ -177,47 +148,6 @@ async function signedIn(t: ReturnType<typeof newConvexTest>) {
 }
 
 describe("places and cities schema", () => {
-  it("stores every example record from the architecture", async () => {
-    const t = newConvexTest();
-    const { cities, places } = await seedExamples(t);
-    const stored = await t.run(async (ctx) => ({
-      nami: await ctx.db.get(places.nami),
-      names: await ctx.db
-        .query("cityNames")
-        .withIndex("by_folded_and_country_code", (q) =>
-          q.eq("folded", "portland").eq("countryCode", "US"),
-        )
-        .collect(),
-    }));
-    expect(stored.nami).toMatchObject({
-      cityId: cities.lax,
-      features: ["counter seating"],
-      operatingStatus: "open",
-    });
-    expect(stored.names.map((row) => row.cityId).sort()).toEqual(
-      [cities.pdx, cities.pwm].sort(),
-    );
-  });
-
-  it("keeps a place written before the new fields valid", async () => {
-    const t = newConvexTest();
-    const legacy: Place = {
-      name: "Old Spot",
-      searchName: "old spot",
-      city: "Lisbon",
-      lat: 38.7,
-      lng: -9.1,
-      appleId: "legacy",
-      category: "Cafe",
-      features: ["rooftop"],
-      sources: [{ url: "https://example.com/guide" }],
-      status: "hidden",
-      addedAt: ADDED,
-    };
-    const id = await t.run((ctx) => ctx.db.insert("places", legacy));
-    expect(await t.run((ctx) => ctx.db.get(id))).toMatchObject(legacy);
-  });
-
   it.each([
     ["operatingStatus", "gone"],
     ["verification", "ai"],

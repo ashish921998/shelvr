@@ -16,7 +16,7 @@ import {
   type DateCandidate,
   type ScoredStop,
 } from "./dateRank";
-import { type DateStop, MAX_WALK_KM, pairs, swapStop } from "./datePlan";
+import { type DateStop, MAX_WALK_KM, pairs } from "./datePlan";
 import { placeKey } from "./plan";
 import { distanceKm } from "./trip";
 
@@ -208,42 +208,7 @@ describe("rankEvenings", () => {
   });
 });
 
-describe("swapStop", () => {
-  const dinner = stop({ name: "Uchi", slot: "first" });
-  const bar = stop({ name: "Small Victory", slot: "second", ...north(1) });
-  const otherBar = stop({
-    name: "Roosevelt Room",
-    slot: "second",
-    ...north(2),
-  });
-  const farBar = stop({ name: "Far Bar", slot: "second", ...north(30) });
-
-  it("swaps in the nearest stop not yet tried, then starts over from the nearest", () => {
-    const wideBar = stop({ name: "Wide Bar", slot: "second", ...north(12) });
-    const stops = [dinner, otherBar, wideBar, bar];
-    // Shown first: Roosevelt Room (2 steps); Small Victory (1 step) is nearer and untried.
-    const shown = { first: 0, second: 1 };
-    expect(swapStop(stops, shown, "second", [1])?.second).toBe(3);
-    expect(
-      swapStop(stops, { first: 0, second: 3 }, "second", [1, 3])?.second,
-    ).toBe(2);
-    expect(
-      swapStop(stops, { first: 0, second: 2 }, "second", [1, 3, 2])?.second,
-    ).toBe(3);
-  });
-
-  it("swaps in the next stop that still makes an evening with the one kept", () => {
-    const stops = [dinner, bar, farBar, otherBar];
-    expect(swapStop(stops, { first: 0, second: 1 }, "second")).toEqual({
-      first: 0,
-      second: 3,
-    });
-    expect(swapStop(stops, { first: 0, second: 3 }, "second")).toEqual({
-      first: 0,
-      second: 1,
-    });
-  });
-
+describe("pairs", () => {
   it("pairs a café and the park named after it when Apple says they differ", () => {
     const cafe = stop({ name: "Garden", slot: "first", appleId: "A" });
     const park = stop({ name: "Garden Park", slot: "second", appleId: "B" });
@@ -251,37 +216,11 @@ describe("swapStop", () => {
     expect(pairs(cafe, { ...park, appleId: "A" })).toBe(false);
   });
 
-  it("never swaps in the same venue as the stop kept", () => {
-    const sameVenue = { ...dinner, name: "Uchi", slot: "second" as const };
-    expect(
-      swapStop([dinner, bar, sameVenue], { first: 0, second: 1 }, "second"),
-    ).toBeNull();
-  });
-
-  it("has nothing to swap when no other stop pairs", () => {
-    expect(
-      swapStop([dinner, bar, farBar], { first: 0, second: 1 }, "second"),
-    ).toBeNull();
-    expect(
-      swapStop([dinner, bar], { first: 0, second: 1 }, "first"),
-    ).toBeNull();
-  });
-
   it("keeps at least one saved stop in the evening", () => {
-    const suggestedBar = { ...bar, source: "suggested" as const };
-    const suggestedDinner = {
-      ...dinner,
-      name: "Suggested dinner",
-      source: "suggested" as const,
-    };
-    expect(pairs(suggestedDinner, suggestedBar)).toBe(false);
-    expect(
-      swapStop(
-        [dinner, suggestedBar, suggestedDinner],
-        { first: 0, second: 1 },
-        "first",
-      ),
-    ).toBeNull();
+    const dinner = stop({ name: "Uchi", slot: "first", source: "suggested" });
+    const bar = stop({ name: "Small Victory", slot: "second", ...north(1) });
+    expect(pairs(dinner, bar)).toBe(true);
+    expect(pairs(dinner, { ...bar, source: "suggested" })).toBe(false);
   });
 });
 

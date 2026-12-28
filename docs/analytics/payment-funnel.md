@@ -142,25 +142,12 @@ recording indicator first.
 
 Website identities remain separate from app identities. Do not interpret these charts as a stitched landing-page-to-App-Store-install funnel.
 
-## Release and verification
-
-September 8 implementation verification: production Convex telemetry deployed to `amiable-setter-120`; the receipt index was added with no index deletions. Production observability environment and the existing PostHog token were verified. Native lint/typecheck and 384 tests passed, followed by an additional passing authenticated webhook integration test (385 tests total). The iOS development build succeeded and launched on iPhone 17 Pro Max; the debugger confirmed the native replay plugin initialized and recording active. Customer distribution, visual masking verification in the replay viewer, and the privacy-page rollout remain release steps.
-
-1. Deploy Convex with the payment receipt table, enqueue mutation, webhook hook, and delivery action. Verify POSTHOG_PROJECT_TOKEN, POSTHOG_HOST, and OBSERVABILITY_ENV in the target deployment.
-2. Ship a rebuilt native binary containing `@posthog/react-native-plugin` and the new JavaScript instrumentation. Publish the updated privacy disclosure with the rollout.
-3. Exercise onboarding, cancellation, restore, and a sandbox purchase. Confirm matching IDs and distinct trial/payment semantics. Sandbox checks must remain excluded from production insights.
-4. Verify text/image masking in a real replay from the rebuilt app before broad release. SDK configuration alone is not proof of rendered masking.
-5. Check event arrival after release before interpreting empty charts as zero conversion. No historical payment or onboarding events have been fabricated or backfilled.
+## Delivery, retries and sandbox charges
 
 Payment deliveries retry five times after the initial attempt (six HTTP attempts total) for network failures, HTTP 429, and server errors. Other HTTP 4xx responses fail visibly without automatic retry. Missing analytics configuration also uses the bounded retry schedule, allowing configuration to be restored without another webhook. Exhausted deliveries surface as failed Convex actions; retry the failed scheduled action with its recorded arguments to retain its delivery UUID. The receipt deduplicates webhook ingestion, not successful PostHog delivery; it contains only the opaque RevenueCat event ID. Replaying the webhook is not a delivery-recovery mechanism.
 
 Sandbox charges retain their amount for development diagnostics, but carry `environment=sandbox` on the production backend (or `development` on a development backend). Production reports must filter `environment=production`; an unfiltered sum of `revenue_usd` is not production revenue.
 
-## Review verification, 9 September 2026
-
-- The native dependency is `@posthog/react-native-plugin` 2.5.2. [PostHog's installation guide](https://posthog.com/docs/session-replay/installation/react-native) identifies it as the renamed session-replay module. It is autolinked; it is not an Expo config plugin and must not be added to the Expo `plugins` array. The prior native build/runtime checks confirmed it loaded.
-- The installed iOS PostHog implementation explicitly checks both `RCTTextView` and Fabric `RCTParagraphComponentView` under `maskAllTextInputs`, so the claim that this setting only covers editable controls is incorrect for this build. Visual masking verification remains a release requirement; this source check does not replace it.
-- The HTTP action calls `reconcileRevenueCatCustomers` in `model/revenuecatReconcile.ts` with an `ActionCtx`: its owner query, RevenueCat requests, and final mutation do not share a transaction. The final `internal.subscriptions.applySnapshots` mutation starts one write transaction for all snapshots; its nested `upsertSubscription` calls share that transaction. An uncaught failure within this mutation rolls back all snapshot writes, but does not roll back the earlier owner query or external requests. A failure in the HTTP action after the mutation commits would not undo those writes. See the [Convex transaction documentation](https://docs.convex.dev/understanding/best-practices#use-ctxrunquery-and-ctxrunmutation-sparingly-in-queries-and-mutations).
-- The legacy waitlist regression test inserts a row without `resendAttempts` and reads it through the actual indexed retry query. The `< maximum` range includes that missing value; the returned count is normalized to zero. No backfill is needed for this query.
+The HTTP action calls `reconcileRevenueCatCustomers` in `model/revenuecatReconcile.ts` with an `ActionCtx`: its owner query, RevenueCat requests, and final mutation do not share a transaction. The final `internal.subscriptions.applySnapshots` mutation starts one write transaction for all snapshots; its nested `upsertSubscription` calls share that transaction. An uncaught failure within this mutation rolls back all snapshot writes, but does not roll back the earlier owner query or external requests. A failure in the HTTP action after the mutation commits would not undo those writes. See the [Convex transaction documentation](https://docs.convex.dev/understanding/best-practices#use-ctxrunquery-and-ctxrunmutation-sparingly-in-queries-and-mutations).
 
 References: [RevenueCat webhook fields](https://www.revenuecat.com/docs/integrations/webhooks/event-types-and-fields), [PostHog native replay](https://posthog.com/docs/session-replay/installation/react-native).

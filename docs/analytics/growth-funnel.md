@@ -259,8 +259,8 @@ from the App Store), and the views
 of one browser are not independent trials.
 
 `$pageview` carries `$pathname`, but a click carries only `$current_url`, so
-the root is matched with a regex. Match the URL as well as the source: `/apple`
-also sends `header` and `hero`.
+the root is matched with a regex. Match the URL as well as the source: `/apple`,
+a page removed in December 2026, also sent `header` and `hero`.
 
 **Landing click-through per browser**: of the browsers with a `$pageview` on
 `/`, the share that clicked a store button there. Replace the two bounds with
@@ -325,7 +325,7 @@ its sources: `header`, `hero` and `place_tool` (and `footer` before December
 2026). The `alternative` and `landing` buttons are in the test but left out of
 these queries. One arm shows each button's own label (`plain`), the other the
 same label followed by a no-break space and 📍 (`emoji`). The badges on the share
-pages, `/apple` and the bio page are not in the test.
+pages and the bio page are not in the test.
 
 - **Assignment.** The inline script from `apps/web/src/lib/ctaVariant.ts` runs
   in the root layout's `<head>`. On a page load with no valid stored value it

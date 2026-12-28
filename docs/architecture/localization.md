@@ -91,9 +91,3 @@ Review the nine app catalogs in their screen context and the twelve store locale
 before release, prioritizing onboarding, purchase/account text, permission prompts,
 notification copy and screenshot headings. Review handoff CSVs and screenshot
 planning assets belong in `shelvr-notes/store-assets/localization/`.
-
-Store listing text has been staged separately in the approved App Store 1.0.3
-draft. RevenueCat paywall translations are saved as an unpublished draft; Customer
-Center already has populated base-language translations for the launch languages.
-Publication, native-speaker review, localized screenshots, sandbox purchases and
-native archive/device QA remain release steps.
