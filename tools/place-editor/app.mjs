@@ -1065,10 +1065,14 @@ async function search(event) {
 const cityLabel = (city) =>
   [city.name, city.region, city.countryCode].filter(Boolean).join(", ");
 
-function showCity() {
+function showCityStatus() {
   const { city } = state;
-  $("city-name").value = city?.name ?? "";
   $("city-status").textContent = city === null ? "" : cityLabel(city);
+}
+
+function showCity() {
+  $("city-name").value = state.city?.name ?? "";
+  showCityStatus();
 }
 
 function chooseCity(city) {
@@ -1110,6 +1114,11 @@ async function findCity(name) {
   }
 }
 
+function typeCity() {
+  latestCity++;
+  showCityStatus();
+}
+
 async function start() {
   const sent = location.hash.slice(1);
   if (sent !== "") {
@@ -1121,6 +1130,7 @@ async function start() {
   $("show-list").addEventListener("click", () => showView("list"));
   $("show-pool").addEventListener("click", () => showView("pool"));
   $("show-add").addEventListener("click", showAdd);
+  $("city-name").addEventListener("input", typeCity);
   $("city").addEventListener("submit", (event) => {
     event.preventDefault();
     void findCity($("city-name").value);

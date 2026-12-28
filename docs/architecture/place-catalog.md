@@ -2646,7 +2646,9 @@ recorded change. `placeVisibility:audit` blocks on a second open operation, a br
 changes. It reports `lostHides`, a hide undone outside an operation, to look at.
 
 **Cost.** Counted from the code and tested under Convex's transaction limits in `convex-test`, not measured on a real backend. A page is 25 venues, and
-at most 100. For each venue it makes five reads, and two writes when it hides. An eligible one also costs one write while checking and one read while hiding. An operation reads its target twice after the preview, so central Lisbon's 3,116
+at most 100. Besides loading each venue, a hide makes up to five database calls to judge it: its
+import run, its selection, a venue merged into it, its ids and its facts. The last two can each read up to 51 rows. A restore makes none of these. For an eligible venue, both a hide and a restore
+write a check row while checking, then read it and write the venue and its outcome while running. A venue skipped while running costs one write, its outcome. An operation reads its target twice after the preview, so central Lisbon's 3,116
 venues are 125 pages of checking and 125 of hiding. One call drives 50 pages, and the tool calls until the operation ends. The audits have the same ceiling as the
 import audit, one action of 10 minutes.
 
