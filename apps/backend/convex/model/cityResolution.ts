@@ -172,7 +172,7 @@ export async function fitsSeveralCities(
     evidence.countryCode && normalizeCountryCode(evidence.countryCode);
   const cities = await namedCities(ctx, placeKey(name), countryCode);
   const known = { ...evidence, name, point, countryCode };
-  return cities !== null && confirmedCities(cities, known).length > 1;
+  return cities === null || confirmedCities(cities, known).length > 1;
 }
 
 type Location = { cityId?: Id<"cities">; countryCode?: string };

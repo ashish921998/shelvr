@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
+import { MAX_CITY_NAME_ROWS } from "./model/cityResolution";
 import type { SentPlace } from "./model/openPlaces";
+import { placeKey } from "./model/plan";
 import { recordReview } from "./model/providerRefs";
 import { insertPlace } from "./placeRefs.test.helpers";
 import {
@@ -636,6 +638,33 @@ describe("towns that share a name", () => {
     expect((await previewSettlement(t, settlement)).warnings).not.toContain(
       "several_cities",
     );
+  });
+
+  it("warns when too many towns share the name to compare them", async () => {
+    const { t, cityId, review } = await towns(
+      at("a", "Cafe", NORTH, NORTHERN),
+      at("b", "Cafe", SOUTH, NORTHERN),
+    );
+    const town = cityId("Q910001");
+    if (town === undefined) throw new Error("No town");
+    await t.run(async (ctx) => {
+      for (let i = 0; i <= MAX_CITY_NAME_ROWS; i++)
+        await ctx.db.insert("cityNames", {
+          cityId: town,
+          name: TOWN,
+          folded: placeKey(TOWN),
+          countryCode: "PT",
+        });
+    });
+    const venue = await venueNamed(t, "Cafe");
+    for (const settlement of [
+      { choice: "new" as const },
+      { choice: "existing" as const, placeId: venue._id, id: "keep" as const },
+    ])
+      expect(
+        (await previewSettlement(t, { reviewId: review._id, ...settlement }))
+          .warnings,
+      ).toContain("several_cities");
   });
 
   it("follows a newer record that no longer names its country", async () => {
