@@ -53,7 +53,7 @@ const UNOWNED_TABLES: Record<string, string> = {
   savePlaceLinkRuns:
     "progress of the backfill that links older saves: counts, times and an opaque page cursor, with no owner key, save or place",
   savePlaceReverifyRuns:
-    "progress of an operator's check of older saves against Apple: counts, times and an opaque page cursor, with no owner key, save or place",
+    "progress of an operator's check of older saves against Apple: counts, times, an opaque page cursor and, while one save is partly done, only its creation time and a position, with no owner key, save id or place",
   saveLatencies:
     "how long a save took to process or to link while the backfill control is on: a stage and milliseconds, with no owner key, save or place, and a daily sweep removes old rows",
   placeReviewDecisions:

@@ -545,11 +545,14 @@ async function askApple(
   const deadline = Date.now() + ASKING_MS;
   const counts: Asked["counts"] = {};
   let used = 0;
-  const counted: typeof fetch = (...args) => {
+  let isRefused = false;
+  const counted: typeof fetch = async (...args) => {
     if (used >= reserved || Date.now() >= deadline)
       throw new Error("No calls are left");
     used++;
-    return fetch(...args);
+    const response = await fetch(...args);
+    isRefused ||= response.status === 401 || response.status === 403;
+    return response;
   };
   const config = appleMapsConfig(env);
   const nameKeyNow = (claimed: Claimed): Promise<string | null> =>
@@ -560,7 +563,12 @@ async function askApple(
     let outcome: Outcome = "changed";
     if (nameKey !== null) {
       token ??= config && (await appleMapsAccessToken(config, counted));
-      if (token === null) return { used, counts, trouble: "unavailable" };
+      if (token === null)
+        return {
+          used,
+          counts,
+          trouble: isRefused ? "refused" : "unavailable",
+        };
       const answer = await appleMapsConfirmId(
         token,
         { appleId: claimed.appleId, nameKey },
