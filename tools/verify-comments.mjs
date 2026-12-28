@@ -5,6 +5,7 @@ import ts from "typescript";
 
 import { trailerValues } from "./git-trailer.mjs";
 import { isMainModule } from "./main-module.mjs";
+import { workingTree } from "./working-tree.mjs";
 
 const TRAILER_KEY = "Comments";
 const TRAILER_VALUE = "kept";
@@ -151,33 +152,32 @@ export function changedFiles(fork, headRef) {
 }
 
 export function verify(baseRef, headRef) {
-  const fork = forkPoint(baseRef, headRef);
-  const added = changedFiles(fork, headRef).flatMap(({ base, head }) =>
+  const history = headRef ?? "HEAD";
+  const source = headRef ?? workingTree();
+  const fork = forkPoint(baseRef, history);
+  const added = changedFiles(fork, source).flatMap(({ base, head }) =>
     addedComments(
       head,
       base ? git("show", `${fork}:${base}`) : null,
-      git("show", `${headRef}:${head}`),
+      git("show", `${source}:${head}`),
     ).map((comment) => ({ path: head, ...comment })),
   );
   const acknowledged = trailerValues(
     ".",
-    `${fork}..${headRef}`,
+    `${fork}..${history}`,
     TRAILER_KEY,
   ).some((value) => value === TRAILER_VALUE);
   return { fork, added, acknowledged };
 }
 
 function main(argv) {
-  const [baseRef, headRef = "HEAD"] = argv;
-  if (!baseRef) {
-    process.stderr.write("usage: verify-comments.mjs <base-ref> [head-ref]\n");
-    return 2;
-  }
+  const [baseRef, headRef] =
+    argv.length > 0 ? [...argv, "HEAD"] : ["origin/main"];
   const { fork, added, acknowledged } = verify(baseRef, headRef);
   process.stdout.write(
     `${formatReport({
       baseRef: `${baseRef} (fork ${fork.slice(0, 9)})`,
-      headRef,
+      headRef: headRef ?? "working tree",
       added,
       acknowledged,
     })}\n`,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -137,7 +137,10 @@ test("passes a branch that adds no comment", () => {
 test("fails a branch that adds one and names the line", () => {
   const result = check("commented");
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stdout, /apps\/native\/src\/lib\/a\.ts:1 {2}\/\/ b is two/);
+  assert.match(
+    result.stdout,
+    /apps\/native\/src\/lib\/a\.ts:1 {2}\/\/ b is two/,
+  );
   assert.match(result.stdout, /Comments: kept/);
 });
 
@@ -174,4 +177,27 @@ test("a comment added after the move is charged", () => {
   const result = checkMoved("move");
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.match(result.stdout, /apps\/backend\/convex\/a\.ts:2 {2}\/\/ new/);
+});
+
+test("with no refs, checks the files on disk, and with a base only, the commits", () => {
+  const disk = createRepo("verify-comments-disk-");
+  after(() => disk.remove());
+  const run = (...refs) =>
+    spawnSync(process.execPath, [checkScript, ...refs], {
+      cwd: disk.dir,
+      encoding: "utf8",
+    });
+  disk.commit("root", { [file]: "export const a = 1;\n" });
+  disk.git("update-ref", "refs/remotes/origin/main", "main");
+  assert.equal(run().status, 0);
+
+  writeFileSync(join(disk.dir, "apps/native/src/lib/new.ts"), "// not added\n");
+  const result = run();
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.equal(run("origin/main").status, 0);
+  assert.match(result.stdout, /new\.ts:1 {2}\/\/ not added/);
+  assert.equal(
+    disk.git("status", "--porcelain"),
+    "?? apps/native/src/lib/new.ts\n",
+  );
 });
