@@ -58,6 +58,13 @@ export const candidates = internalQuery({
       : { problem: "disabled" },
 });
 
+export const checkConfirmation = internalQuery({
+  args: { confirmation: v.string(), now: v.number() },
+  returns: v.union(v.object({ previewedAt: v.number() }), problemValidator),
+  handler: async (_ctx, { confirmation, now }) =>
+    openPreview(confirmation, now),
+});
+
 export const reserveRead = internalMutation({
   args: { url: v.string() },
   returns: v.union(v.number(), v.null()),

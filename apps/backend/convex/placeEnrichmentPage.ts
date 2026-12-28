@@ -8,7 +8,6 @@ import { type ActionCtx, internalAction } from "./_generated/server";
 import { logEvent } from "./model/log";
 import {
   localDate,
-  openPreview,
   planValidator,
   problemValidator,
   type targetValidator,
@@ -98,7 +97,11 @@ export const apply = internalAction({
     { placeId, confirmation },
   ): Promise<Infer<typeof resultValidator>> => {
     const event = "place_enrichment_applied";
-    const opened = openPreview(confirmation, Date.now());
+    const opened: { previewedAt: number } | { problem: string } =
+      await ctx.runQuery(internal.placeEnrichment.checkConfirmation, {
+        confirmation,
+        now: Date.now(),
+      });
     if ("problem" in opened) return report(event, opened);
     const read = await readVenue(ctx, placeId);
     if ("problem" in read) return report(event, read);

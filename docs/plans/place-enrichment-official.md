@@ -107,7 +107,8 @@ Logs hold the outcome, the venue id of a write and a count. They hold no address
 
 ## Use it
 
-`PLACE_ENRICHMENT_MODE` on the deployment is the switch. `preview` allows reading. `write` allows both. Anything else, or nothing, is off.
+`PLACE_ENRICHMENT_MODE` on the deployment is the switch. `preview` allows reading. `write` allows both. Anything else, or nothing, is off. Only queries and mutations
+read it, because a Node action can keep the value it started with.
 
 ```sh
 node tools/place-enrichment.mjs preview <venue id>
