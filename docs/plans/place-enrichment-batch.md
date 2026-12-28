@@ -83,8 +83,11 @@ After confirming a website, read that venue with `preview <run file> <venue id>`
 - **One venue's problem does not stop the others.** A site that is down, slow or returns an error is tried again by the next previews, three times in all. A page that cannot be
   used is not tried again unless you name the venue.
 - **A call that breaks stops the command**, because the cause is usually the deployment or an open merge. It is never repeated by itself, since each repeat would contact the site.
-- **An apply is safe to repeat.** A venue this run wrote is not sent again. If an answer was lost, the server refuses the used or expired confirmation and the venue is reported as
-  `possibly_written`. Preview it: a group shown as `confirm` is already stored.
+- **An apply is safe to repeat.** A venue this run wrote is not sent again. The server writes once for one confirmation.
+- **A lost answer stays visible.** If an apply gave no answer, the review lists the venue under `possiblyWritten`, with the values that were sent, at once and after a restart. A later error, such as a site
+  that is down, is shown beside it as `problem` and never replaces it. It leaves the list when an apply is answered as written, when a preview finds the sent values stored, or when a
+  preview finds other values after the 30 minutes in which that apply could still finish. If the page can no longer be read, look at the venue in the venue editor. A new run does not know about the lost answer: it
+  looks at what the catalog holds, and lists only what is still missing or old.
 - **Anything that changed after the review is not written.** The venue is reported as `stale_preview` or `changed_since_preview` and waits for a new preview and review.
 - The review's confirmation covers every preview in the run file, so a new preview needs a new review.
 - With the mode off, every step that calls the deployment stops at once and the run file keeps its place.

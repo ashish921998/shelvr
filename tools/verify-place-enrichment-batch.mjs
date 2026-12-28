@@ -112,6 +112,7 @@ async function runSteps({ call, rows, setMode, log }) {
   passed("Five invented venues are stored, one of them approved for plans");
 
   let loseAnswer = false;
+  let failReread = false;
   const sent = [];
   const site = async (name, args) => {
     const isRead = name === "placeEnrichmentPage:preview";
@@ -128,6 +129,7 @@ async function runSteps({ call, rows, setMode, log }) {
         ? { ...shown, url: PAGE, unreadable: [] }
         : shown;
     }
+    if (failReread) return { problem: "fetch_failed" };
     const written = await call("placeEnrichment:write", {
       ...{ ...args, observedAt: now, facts: FACTS },
     });
@@ -244,15 +246,37 @@ async function runSteps({ call, rows, setMode, log }) {
   await assert.rejects(apply(run, { ...confirmed(), ids: [ids.Locked] }));
   loseAnswer = false;
   before = await snapshot();
-  const retried = await apply(run, { ...confirmed(), ids: [ids.Locked] });
-  assert.equal(retried.outcomes[ids.Locked].outcome, "possibly_written");
+  const listed = () =>
+    review(run, Date.now()).possiblyWritten.map(({ placeId }) => placeId);
+  assert.deepEqual(listed(), [ids.Locked]);
+  run = JSON.parse(JSON.stringify(run));
+  for (const [fails, problem] of [
+    [true, "fetch_failed"],
+    [false, "changed_since_preview"],
+  ]) {
+    failReread = fails;
+    const retried = await apply(run, { ...confirmed(), ids: [ids.Locked] });
+    const { outcome, problem: error } = retried.outcomes[ids.Locked];
+    assert.deepEqual([outcome, error], ["possibly_written", problem]);
+    assert.deepEqual(listed(), [ids.Locked]);
+  }
+  await preview(run, { ...options, ids: [ids.Locked] });
+  assert.deepEqual(listed(), []);
+  const fresh = start("all");
+  await plan(fresh, { ...options, scan: 50 });
+  assert.ok(
+    fresh.venues[ids.Locked].groups.every(({ field }) => field !== "booking"),
+  );
+  assert.deepEqual(review(fresh, Date.now()).possiblyWritten, []);
   assert.deepEqual(await snapshot(), before);
   const kept = (await rows("placeDetails")).find(
     ({ placeId }) => placeId === ids.Locked,
   );
   assert.deepEqual(kept.hours, locked.hours);
   assert.equal(kept.reservations, "accepted");
-  passed("A lost answer is retried without a second write");
+  passed(
+    "A lost answer stays listed through a failed retry, is settled by a preview, and is never written twice",
+  );
 
   const url = siteOf("busy");
   let held = null;

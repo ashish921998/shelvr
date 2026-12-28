@@ -8,7 +8,7 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { parseArgs } from "node:util";
+import { isDeepStrictEqual, parseArgs } from "node:util";
 import { isMainModule } from "./main-module.mjs";
 import { attempt, chooseTarget, convexCall } from "./place-import-run.mjs";
 import { explain, readableValues } from "./place-enrichment-report.mjs";
@@ -63,6 +63,7 @@ const WEBSITE = new Set([
   "website_not_approved",
   "website_not_supported",
 ]);
+const READ = new Set(["previewed", "nothing_to_write"]);
 const NEEDED = new Set(["missing", "undated", "stale"]);
 
 export function newRun({ target, cityId, facts, staleDays, now }) {
@@ -173,11 +174,21 @@ async function eachVenue(run, ids, options, visit) {
       return await ask(name, args, options);
     });
     if (STOPS.has(outcome)) return { outcomes, ...stopped(outcome) };
-    outcomes[placeId] = { name: venue.name, outcome, why: explain(outcome) };
+    outcomes[placeId] = { name: venue.name, ...reported(venue, outcome) };
     options.save(run);
   }
   return { outcomes };
 }
+
+const reported = ({ unanswered }, outcome) =>
+  unanswered === undefined || READ.has(outcome)
+    ? { outcome, why: explain(outcome) }
+    : {
+        outcome: "possibly_written",
+        why: explain("possibly_written"),
+        problem: outcome,
+        problemWhy: explain(outcome),
+      };
 
 function requireKnown(run, ids) {
   const unknown = ids.filter((id) => !Object.hasOwn(run.venues, id));
@@ -191,6 +202,7 @@ export async function preview(run, { ids = [], limit = 10, ...options }) {
     ids.length > 0
       ? [...new Set(ids)]
       : queue(run).slice(0, Math.min(limit, MAX_READS));
+  const { now = Date.now } = options;
   const visit = async (placeId, venue, send) => {
     let result;
     try {
@@ -204,15 +216,27 @@ export async function preview(run, { ids = [], limit = 10, ...options }) {
     }
     return STOPS.has(result.problem)
       ? result.problem
-      : settlePreview(venue, result);
+      : settlePreview(venue, result, now());
   };
   const report = await eachVenue(run, chosen, options, visit);
   return { ...report, toRead: queue(run).length };
 }
 
-function settlePreview(venue, result) {
+function isSettled({ confirmation, groups }, shown, now) {
+  const seen = groups.flatMap(({ field, proposed }) =>
+    shown.groups
+      .filter((group) => group.field === field)
+      .map(({ current }) => isDeepStrictEqual(current, proposed)),
+  );
+  const canStillCommit = now <= expiryOf(confirmation);
+  return (
+    seen.includes(true) ||
+    (!canStillCommit && (seen.length > 0 || groups.length === 0))
+  );
+}
+
+function settlePreview(venue, result, now) {
   const { problem } = result;
-  delete venue.sent;
   delete venue.shown;
   delete venue.written;
   if (problem !== undefined) {
@@ -224,6 +248,8 @@ function settlePreview(venue, result) {
   }
   const { confirmation, ...shown } = result;
   delete venue.problem;
+  if (venue.unanswered && isSettled(venue.unanswered, shown, now))
+    delete venue.unanswered;
   venue.attempts = 0;
   venue.shown = shown;
   venue.state = confirmation === undefined ? "nothing_to_write" : "previewed";
@@ -256,37 +282,46 @@ export async function apply(run, { ids, confirm, ...options }) {
   const visit = async (placeId, venue, send) => {
     if (venue.state === "applied") return "already_applied";
     if (venue.state !== "previewed") return "needs_preview";
-    const { confirmation, sent } = venue;
-    venue.sent = true;
+    const { confirmation, shown, unanswered } = venue;
+    venue.unanswered = {
+      confirmation,
+      groups: shown.groups
+        .filter(({ outcome }) => outcome === "change")
+        .map(({ field, proposed }) => ({ field, proposed })),
+    };
     options.save(run);
     const result = await send("placeEnrichmentPage:apply", {
       placeId,
       confirmation,
+    }).catch((error) => {
+      throw new Error(
+        `${error.message}\n${venue.name} (${placeId}) may already be written. Run review`,
+        { cause: error },
+      );
     });
+    if (result.problem === undefined || unanswered === undefined)
+      delete venue.unanswered;
+    else venue.unanswered = unanswered;
     if (STOPS.has(result.problem)) {
-      if (!sent) delete venue.sent;
       options.save(run);
       return result.problem;
     }
-    return settleApply(venue, result, sent);
+    return settleApply(venue, result);
   };
   return await eachVenue(run, [...new Set(ids)], options, visit);
 }
 
-function settleApply(venue, { problem, written }, wasSent) {
+function settleApply(venue, { problem, written }) {
   if (problem === undefined) {
-    delete venue.sent;
     delete venue.problem;
     venue.state = "applied";
     venue.written = written;
     return "applied";
   }
-  venue.problem =
-    OUTDATED.has(problem) && wasSent ? "possibly_written" : problem;
+  venue.problem = problem;
   if (OUTDATED.has(problem)) venue.state = "pending";
   else if (!PASSING.has(problem)) venue.state = "skipped";
-  if (!wasSent) delete venue.sent;
-  return venue.problem;
+  return problem;
 }
 
 const heading = (placeId, { name, approved, website }) => ({
@@ -378,6 +413,19 @@ export function review(run, now) {
     deployment: run.target,
     city: run.city,
     scanComplete: run.list === "done",
+    possiblyWritten: Object.entries(run.venues)
+      .filter(([, { unanswered }]) => unanswered !== undefined)
+      .map(([placeId, venue]) => ({
+        ...heading(placeId, venue),
+        why: explain("possibly_written"),
+        sent: venue.unanswered.groups.map(({ field, proposed }) => ({
+          field,
+          proposed: readableValues(proposed),
+        })),
+        ...(venue.problem === undefined
+          ? {}
+          : { problem: venue.problem, problemWhy: explain(venue.problem) }),
+      })),
     toReview: shownIn("previewed"),
     ...(confirmation === undefined ? {} : { confirmation }),
     nothingToWrite: shownIn("nothing_to_write"),
@@ -392,13 +440,11 @@ export function review(run, now) {
   };
 }
 
+const expiryOf = (confirmation) =>
+  Number(confirmation.split("-")[0]) + PREVIEW_MS;
+
 const minutesLeft = (confirmation, now) =>
-  Math.max(
-    0,
-    Math.floor(
-      (Number(confirmation.split("-")[0]) + PREVIEW_MS - now) / 60_000,
-    ),
-  );
+  Math.max(0, Math.floor((expiryOf(confirmation) - now) / 60_000));
 
 export function saveRun(file, run) {
   mkdirSync(dirname(file), { recursive: true });

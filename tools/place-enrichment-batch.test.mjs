@@ -362,20 +362,124 @@ test("a stale preview goes back to be read and reviewed again", async () => {
   );
 });
 
-for (const problem of ["changed_since_preview", "stale_preview"])
-  test(`a lost apply answer is not called ${problem}`, async () => {
-    const { run, options, saves } = await planned([venue("a")], {
-      "apply a": [new Error("cut off"), { problem }],
-    });
-    await preview(run, options);
-    const request = { ...options, ids: ["a"], confirm: confirm(run) };
-    await assert.rejects(apply(run, request), /cut off/);
-    const resumed = saves.at(-1);
-    assert.deepEqual(outcomes(await apply(resumed, request)), {
-      a: "possibly_written",
-    });
-    assert.deepEqual(queue(resumed), ["a"]);
+const HOURS = { hours: { weekly: [{ day: 1, ranges: [] }] } };
+const OTHER = { hours: { weekly: [{ day: 2, ranges: [] }] } };
+const shownWith = (current, proposed, outcome, time = NOW) => ({
+  ...SHOWN,
+  confirmation: `${time}-a`,
+  groups: [{ field: "hours", outcome, current, proposed }],
+});
+
+async function interrupted(answers = {}) {
+  const made = await planned([venue("a")], {
+    "preview a": [shownWith({}, HOURS, "change"), ...(answers.previews ?? [])],
+    "apply a": [new Error("cut off"), ...(answers.applies ?? [])],
   });
+  const options = { ...made.options, now: () => NOW + 60_000 };
+  await preview(made.run, options);
+  const request = { ...options, ids: ["a"], confirm: confirm(made.run) };
+  await assert.rejects(apply(made.run, request), /cut off\n.*may already be/);
+  const reload = () => JSON.parse(JSON.stringify(made.saves.at(-1)));
+  return { ...made, options, request, reload };
+}
+
+const uncertain = (run) =>
+  review(run, NOW).possiblyWritten.map(({ placeId, problem }) => [
+    placeId,
+    problem,
+  ]);
+
+test("a lost apply answer is in the review at once and after a reload", async () => {
+  const { run, reload } = await interrupted();
+  for (const each of [run, reload()]) {
+    assert.deepEqual(uncertain(each), [["a", undefined]]);
+    const [{ sent }] = review(each, NOW).possiblyWritten;
+    assert.equal(sent[0].proposed.hours.Mon, "closed");
+  }
+});
+
+for (const problem of [
+  "fetch_failed",
+  "no_data",
+  "website_not_approved",
+  "changed_since_preview",
+  "stale_preview",
+])
+  test(`a retry that ends in ${problem} keeps the lost answer`, async () => {
+    const { request, reload } = await interrupted({ applies: [{ problem }] });
+    const resumed = reload();
+    const report = await apply(resumed, request);
+    assert.equal(report.outcomes.a.outcome, "possibly_written");
+    assert.equal(report.outcomes.a.problem, problem);
+    assert.equal(exitCode("apply", report), 3);
+    assert.deepEqual(uncertain(resumed), [["a", problem]]);
+    assert.deepEqual(uncertain(reload()), [["a", problem]]);
+  });
+
+test("a stopped retry and failed previews keep the lost answer", async () => {
+  const { options, request, reload } = await interrupted({
+    applies: [{ problem: "disabled" }],
+    previews: [{ problem: "no_data" }, new Error("no answer")],
+  });
+  assert.equal((await apply(reload(), request)).stopped, "disabled");
+  assert.deepEqual(uncertain(reload()), [["a", undefined]]);
+  const again = { ...options, ids: ["a"] };
+  const report = await preview(reload(), again);
+  assert.deepEqual(outcomes(report), { a: "possibly_written" });
+  assert.deepEqual(uncertain(reload()), [["a", "no_data"]]);
+  await assert.rejects(preview(reload(), again), /no answer/);
+  assert.deepEqual(uncertain(reload()), [["a", "call_failed"]]);
+});
+
+test("a preview that finds the sent values stored settles it", async () => {
+  const { options, reload } = await interrupted({
+    previews: [shownWith(HOURS, OTHER, "change")],
+  });
+  const resumed = reload();
+  await preview(resumed, { ...options, ids: ["a"] });
+  assert.deepEqual(uncertain(resumed), []);
+});
+
+test("a preview that finds other values settles it only once the apply cannot finish", async () => {
+  const { options, reload } = await interrupted({
+    previews: [
+      shownWith({}, HOURS, "change", NOW + 1),
+      { ...SHOWN, confirmation: undefined, groups: [] },
+      shownWith({}, HOURS, "change", NOW + 2),
+    ],
+  });
+  const resumed = reload();
+  const late = { ...options, now: () => NOW + 31 * 60_000, ids: ["a"] };
+  await preview(resumed, { ...options, ids: ["a"] });
+  assert.deepEqual(uncertain(resumed), [["a", undefined]]);
+  await preview(resumed, late);
+  assert.deepEqual(uncertain(resumed), [["a", undefined]]);
+  await preview(resumed, late);
+  assert.deepEqual(uncertain(resumed), []);
+});
+
+test("an answered write settles it, and a refused first apply never raises it", async () => {
+  const { calls, request, reload } = await interrupted();
+  const resumed = reload();
+  assert.deepEqual(outcomes(await apply(resumed, request)), { a: "applied" });
+  assert.deepEqual(uncertain(resumed), []);
+  const sent = calls.length;
+  await apply(resumed, request);
+  assert.equal(calls.length, sent);
+  const refused = await planned([venue("a")], {
+    "apply a": [{ problem: "fetch_failed" }],
+  });
+  await preview(refused.run, refused.options);
+  const first = {
+    ...refused.options,
+    ids: ["a"],
+    confirm: confirm(refused.run),
+  };
+  assert.deepEqual(outcomes(await apply(refused.run, first)), {
+    a: "fetch_failed",
+  });
+  assert.deepEqual(uncertain(refused.run), []);
+});
 
 test("a call that returns null prints nothing, and is read as null", (t) => {
   const directory = mkdtempSync(join(tmpdir(), "enrichment-"));
