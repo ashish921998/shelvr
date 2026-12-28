@@ -150,7 +150,7 @@ async function runSteps({ call, rows, setMode, log }) {
   passed("It is off again");
 }
 
-function setLocalMode(mode) {
+export function setLocalMode(mode) {
   const change =
     mode === undefined
       ? ["unset", "PLACE_ENRICHMENT_MODE"]

@@ -116,7 +116,7 @@ test("every operation refuses a request this page did not send", async () => {
   const names = [
     "session",
     ..."options cities search listed candidates venue previewVenue".split(" "),
-    ..."createVenue saveFacts savePlanning withdraw".split(" "),
+    ..."createVenue saveFacts saveReference savePlanning withdraw".split(" "),
   ];
   const refused = [
     [403, { "X-Place-Editor": undefined }],
@@ -139,7 +139,9 @@ test("every operation refuses a request this page did not send", async () => {
 });
 
 test("a read-only editor refuses every write", async () => {
-  for (const name of "createVenue saveFacts savePlanning withdraw".split(" ")) {
+  for (const name of "createVenue saveFacts saveReference savePlanning withdraw".split(
+    " ",
+  )) {
     const { status, text } = await send(`${readOnly}/api/${name}`);
     assert.equal(status, 403);
     assert.deepEqual(JSON.parse(text), { error: "read_only" });

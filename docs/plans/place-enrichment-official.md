@@ -1,7 +1,7 @@
 # Official website enrichment (Phase 3C.2)
 
 An operator reads the official website of **one** catalog venue, sees which facts it states, and then, as a
-separate step, writes them. It follows the [places design](../architecture/place-catalog.md#enrichment-and-provenance)
+separate step, writes them. [City batches](place-enrichment-batch.md) run the same two steps for many venues. It follows the [places design](../architecture/place-catalog.md#enrichment-and-provenance)
 and uses the checks of [Phase 3C.1](place-enrichment.md), which win if this page disagrees.
 
 It ships switched off. A venue can use it only after an editor confirms its official website in the
@@ -53,7 +53,8 @@ the one the browser shows after any redirect.
 ## How the page is read
 
 One `GET` through `safeFetch`, which refuses private addresses. The limits are 10 seconds, 1 MB and HTML only. A page that is too large is refused, not cut,
-because half a page could hold half a schedule. **No redirect is followed**, not even on the same site, so no other address is ever contacted.
+because half a page could hold half a schedule. Previews and applies together read one site 6 times a minute on average after a burst of 3, and all sites 30 times a minute on
+average after a burst of 10. A read over that is refused as `throttled` before the site is contacted, with the time to wait. **No redirect is followed**, not even on the same site, so no other address is ever contacted.
 
 Only `application/ld+json` blocks in the schema.org vocabulary are read. One broken block, one with a repeated key, or one item described in two different places, refuses the page, because it could describe
 another branch. Text, microdata and RDFa are ignored.
@@ -97,13 +98,17 @@ the hours are refused and the other facts are kept.
 - Change a venue's name, place, contact, status or price level, publish it, or schedule anything.
 - Set `refreshAt` or `expiresAt`.
 
+When the page's schema.org type names another kind of venue than the stored one, the preview returns it as `category`. It is only for an editor to look at, and nothing
+writes it. It is left out once an editor has locked the venue's type.
+
 When a page repeats the stored values, the group is `confirm`: only its source, address and date change.
 
 Logs hold the outcome, the venue id of a write and a count. They hold no address, page content or rejection path. The operator's own terminal shows the values.
 
 ## Use it
 
-`PLACE_ENRICHMENT_MODE` on the deployment is the switch. `preview` allows reading. `write` allows both. Anything else, or nothing, is off.
+`PLACE_ENRICHMENT_MODE` on the deployment is the switch. `preview` allows reading. `write` allows both. Anything else, or nothing, is off. Only queries and mutations
+read it, because a Node action can keep the value it started with.
 
 ```sh
 node tools/place-enrichment.mjs preview <venue id>
@@ -188,7 +193,6 @@ For Lisbon, start in `preview` on a handful of venues with approved websites, an
 - A venue type that is not in the list in `model/officialVenue.ts` returns `no_venue`.
 - A closing time before the opening time is the next day, as schema.org says. A typo such as 11:00 to 10:00 reads as 23 hours, so read the preview.
 - A write fails while any venue merge is open. Finish the merge with `tools/place-identity.mjs` first.
-- Nothing limits how often an operator runs it.
 - The facts are what the site says. A site can be out of date.
 
 ## Roll back

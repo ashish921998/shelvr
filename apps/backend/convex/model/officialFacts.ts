@@ -15,6 +15,7 @@ import {
   type SchemaNode,
 } from "./schemaOrg";
 import { stableJson } from "./stableJson";
+import { statedTypes } from "./venueCategory";
 import type { FactField } from "./venueFacts";
 
 export type PageProblem = AttributionProblem | "no_data" | "malformed_data";
@@ -22,6 +23,7 @@ export type PageProblem = AttributionProblem | "no_data" | "malformed_data";
 export type OfficialFacts = {
   facts: Partial<Record<FactField, unknown>>;
   unreadable: FactField[];
+  types: string[];
 };
 
 type Read<T> = T | typeof UNREADABLE | undefined;
@@ -89,7 +91,7 @@ export function readOfficialFacts(
     if (value === UNREADABLE) unreadable.push(field);
     else if (value !== undefined) facts[field] = value;
   }
-  return { facts, unreadable: unreadable.sort() };
+  return { facts, unreadable: unreadable.sort(), types: statedTypes(node) };
 }
 
 function agreed<T>(values: readonly Read<T>[]): Read<T> {

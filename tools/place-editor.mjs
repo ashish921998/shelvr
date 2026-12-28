@@ -31,6 +31,7 @@ const READS = new Set([
 const WRITES = new Set([
   "createVenue",
   "saveFacts",
+  "saveReference",
   "savePlanning",
   "withdraw",
 ]);

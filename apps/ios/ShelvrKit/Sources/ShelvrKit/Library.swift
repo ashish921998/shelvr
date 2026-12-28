@@ -119,6 +119,10 @@ extension LibraryCity {
   }
 }
 
+extension [LibraryCity] {
+  public var withPlaces: [LibraryCity] { filter { $0.placeCount != 0 } }
+}
+
 public enum LibrarySearchState: Sendable {
   case loading, items(String, [LibrarySave], city: String? = nil), failure(String, city: String? = nil)
 
@@ -239,6 +243,10 @@ extension Backend {
 
   public func libraryCities() -> some AsyncSequence<[LibraryCity], any Error> {
     query("items:listCities", as: [LibraryCity].self)
+  }
+
+  public func fetchedLibraryCities() -> some AsyncSequence<Fetched<[LibraryCity]>, any Error> {
+    fetchedQuery("items:listCities", as: [LibraryCity].self)
   }
 
   public func librarySave(id: String) -> some AsyncSequence<LibrarySave?, any Error> {

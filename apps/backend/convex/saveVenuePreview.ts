@@ -214,6 +214,7 @@ export const preview = internalAction({
     const readiness = evaluateReadiness({ scanComplete, ...counts });
     logEvent("info", "save_venue_preview", {
       scanComplete,
+      scanStopped: state.stopped,
       ready: readiness.ready,
       pages: state.pages,
       saves: saves.counts.saves,

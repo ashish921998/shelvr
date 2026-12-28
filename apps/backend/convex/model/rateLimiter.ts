@@ -164,6 +164,13 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     period: DAY,
     capacity: 50,
   },
+  officialSite: { kind: "token bucket", rate: 6, period: MINUTE, capacity: 3 },
+  officialSiteGlobal: {
+    kind: "token bucket",
+    rate: 30,
+    period: MINUTE,
+    capacity: 10,
+  },
   oracleGlobal: {
     kind: "token bucket",
     rate: 120,

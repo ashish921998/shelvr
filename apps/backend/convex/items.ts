@@ -87,6 +87,7 @@ import {
   type ItemPatch,
   runFields,
 } from "./model/settlement";
+import { recordLatency } from "./model/saveLatency";
 import { safeDeleteStorage } from "./model/storage";
 import {
   placeSaveOf,
@@ -232,11 +233,11 @@ function withoutServerFields(
   | "placeLocations"
   | "placeCuisines"
   | "placesEdited"
-  | "pinsLookedUp"
+  | "confirmedPlaces"
 > {
   const {
+    confirmedPlaces: _confirmedPlaces,
     placesEdited: _placesEdited,
-    pinsLookedUp: _pinsLookedUp,
     places: _places,
     placesHeard: _placesHeard,
     placeLocations: _placeLocations,
@@ -1729,6 +1730,9 @@ async function scheduleProcessedTelemetry(
       },
 ): Promise<void> {
   const now = Date.now();
+  const startedAt = item.processingStartedAt ?? item._creationTime;
+  if (outcome.status === "ready" && item.type === "link")
+    await recordLatency(ctx, "ready", startedAt);
   await ctx.scheduler.runAfter(0, internal.analytics.captureItemProcessed, {
     itemId: item._id,
     userId: item.userId,
@@ -1737,10 +1741,7 @@ async function scheduleProcessedTelemetry(
     ...(outcome.status === "failed"
       ? { failureReason: outcome.failureReason }
       : { enrichment: outcome.enrichment }),
-    processingMs: Math.max(
-      0,
-      now - (item.processingStartedAt ?? item._creationTime),
-    ),
+    processingMs: Math.max(0, now - startedAt),
     finishedAt: now,
   });
 }

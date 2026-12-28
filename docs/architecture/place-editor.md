@@ -24,7 +24,7 @@ It prints the deployment it is set to and a link with a one-time key. Open the l
 | `node tools/place-editor.mjs --prod --edit --confirm-production` | Edit production                   |
 
 The city must exist first. The command that seeds Lisbon is in the [Lisbon pilot report](../reports/lisbon-catalog-pilot.md). It
-needs no import of open data.
+needs no import of open data. `convex run` seeds the configured deployment. To seed production, check the target first and add `--prod` after `convex run`.
 
 ## Curate a venue
 
@@ -35,7 +35,9 @@ needs no import of open data.
 4. Correct each section and choose **Save and lock**. Saving a right value without changing it also locks it. Every save names the page you
    checked. Google Maps, Apple Maps, Mapbox and OpenStreetMap are refused, for the reasons in
    [Provider data](place-catalog.md#provider-data).
-5. Choose the planning words and then **Approve for plans**. **Used in plans** shows exactly what the reader returns.
+5. To let saves link to the venue, enter its **Apple Place ID**, here or when you add it. First check that the ID names this venue, at this branch. The
+   name and the map point need a source other than Apple first. An ID that another venue holds is refused, and nothing changes.
+6. Choose the planning words and then **Approve for plans**. **Used in plans** shows exactly what the reader returns.
 
 ## What each decision means
 
@@ -55,7 +57,7 @@ needs no import of open data.
   or reopened returns. One that moved city needs a new approval there. Moved back, it is approved again, because the approval was given for that city.
 - **An approval or a Pick protects the venue**, as other editorial choices do. Hiding imported venues or undoing their import leaves it alone, and no merge or import can merge it into another venue. Another venue can still be merged into it.
 - An official website is `placeDetails.website` with a locked `contact` source from `editor`. The page asks the editor to confirm that the
-  venue runs the site.
+  venue runs the site. [City batches](../plans/place-enrichment-batch.md) read only such sites, and list the venues that still need this.
 - Locking a section locks all of it. After a visit length is saved, an automated reader can no longer fill seating, access or diet, which share the
   `attributes` group.
 
@@ -107,7 +109,7 @@ node ../../tools/place-editor.mjs --edit
 Remove the checkout and its backend before trying again:
 
 ```sh
-cd ../../../shelvr && git worktree remove --force ../shelvr-editor-check
+cd ../../.. && git -C shelvr-editor-check worktree remove --force "$PWD/shelvr-editor-check"
 ```
 
 ## Limits
@@ -116,8 +118,9 @@ cd ../../../shelvr && git worktree remove --force ../shelvr-editor-check
 - A duplicate under a different name, with no word in common, is not found. The check also compares at most 50 similar names in
   the city, so it can miss one in a city with more.
 - An approval that no longer counts, such as one on a hidden venue, still uses one of the city's 300 until it is removed.
+- An Apple Place ID cannot be changed or removed here, and a venue that has one cannot be taken down here, merged away or undone with its import. `tools/place-visibility.mjs` refuses to hide it too, so check the ID before saving it.
 - A venue added by hand can be taken down while it has no provider id. It cannot be brought back here, and its name stays taken at that spot.
-- An imported venue is hidden with `tools/place-visibility.mjs`, not here.
+- An imported venue without an Apple Place ID is hidden with `tools/place-visibility.mjs`, not here.
 - An approved venue or a Pick cannot be merged into another one. Merge the other one into it, or remove the approval and the Pick first.
 - There is no record of who made a change.
 

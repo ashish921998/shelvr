@@ -39,7 +39,7 @@ describe("takeWithinBytes", () => {
       maxRows: 10,
       maxBytes: 0,
     });
-    expect(taken).toEqual({ rows: [], bytes: 0 });
+    expect(taken).toEqual({ rows: [], bytes: 0, isCut: true });
     expect(seen.count).toBe(0);
   });
 

@@ -589,6 +589,7 @@ export const audit = internalAction({
     });
     logEvent("info", "place_visibility_audit", {
       scanComplete,
+      scanStopped: state.stopped,
       ready: readiness.ready,
       pages: state.pages,
       blocking: readiness.blocking.length,

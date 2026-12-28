@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id, TableNames } from "./_generated/dataModel";
+import { syncSavePlace } from "./model/savePlaces";
 import schema from "./schema";
 import {
   newConvexTest,
@@ -47,6 +48,14 @@ const UNOWNED_TABLES: Record<string, string> = {
     "structured public facts about a catalog venue, such as opening hours, with no owner key, no private contact and no save text",
   placeImportRuns:
     "progress of an operator's catalog import, counts and a dataset checksum only: no owner key, no venue content, nothing of a person",
+  restrictedVenues:
+    "a provider's place id and the provider's name only: no owner key, no save, name, point or link back to a person, and the daily sweep removes a row that no link uses",
+  savePlaceLinkRuns:
+    "progress of the backfill that links older saves: counts, times and an opaque page cursor, with no owner key, save or place",
+  savePlaceReverifyRuns:
+    "progress of an operator's check of older saves against Apple: counts, times, an opaque page cursor and, while one save is partly done, only its creation time and a position, with no owner key, save id or place",
+  saveLatencies:
+    "how long a save took to process or to link while the backfill control is on: a stage and milliseconds, with no owner key, save or place, and a daily sweep removes old rows",
   placeReviewDecisions:
     "an operator's answer to a catalog identity review, with public venue ids and the operator's reason: no owner key, no save, nothing of a person",
   placeMerges:
@@ -1014,7 +1023,65 @@ const RECIPES: Record<string, Recipe> = {
       });
     },
   },
+  "model/savePlaceLinks.ts#queueLinks": {
+    fence:
+      "queueLinks calls liveOwner, so a save that settles while its account drains queues no link job",
+    table: "savePlaceLinkJobs",
+    padding: 3 * DELETE_BATCH + 1,
+    fillers: {},
+    env: { SAVE_PLACE_LINKS_ENABLED: "true" },
+    seed: async (backend, userId) => {
+      await backend.run((ctx) => ctx.db.insert("items", placeSave(userId)));
+    },
+    call: async (backend, userId) => {
+      const itemId = await placeSaveId(backend, userId);
+      if (itemId === null) return null;
+      return await backend.run((ctx) => syncSavePlace(ctx, itemId));
+    },
+  },
+  "model/savePlaceLinks.ts#applyLinks": {
+    fence:
+      "applyLinks writes a plan from planLinks, whose wantedLinks calls liveOwner in the same mutation, so no job or backfill adds a link for a draining account",
+    table: "savePlaceLinks",
+    padding: 3 * DELETE_BATCH + 1,
+    fillers: {},
+    env: { SAVE_PLACE_LINKS_ENABLED: "true" },
+    seed: async (backend, userId) => {
+      await backend.run((ctx) => ctx.db.insert("items", placeSave(userId)));
+    },
+    call: async (backend, userId) => {
+      const itemId = await placeSaveId(backend, userId);
+      if (itemId === null) return null;
+      return await backend.mutation(internal.savePlaceLinks.reconcile, {
+        itemId,
+      });
+    },
+  },
 };
+
+const placeSave = (userId: Id<"users">) => ({
+  userId,
+  type: "link" as const,
+  status: "ready" as const,
+  tags: [],
+  searchText: "",
+  cities: ["Lisbon"],
+  places: ["Orchid"],
+});
+
+const placeSaveId = (backend: TestBackend, userId: Id<"users">) =>
+  backend.run(
+    async (ctx) =>
+      (
+        await ctx.db
+          .query("items")
+          .withIndex("by_user_and_status", (q) =>
+            q.eq("userId", userId).eq("status", "ready"),
+          )
+          .order("desc")
+          .first()
+      )?._id ?? null,
+  );
 
 type Outcome = {
   boundary: number;
