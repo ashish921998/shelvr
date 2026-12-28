@@ -278,24 +278,28 @@ const PLAYGROUND =
 export function rankEvenings(
   scored: readonly ScoredStop[],
   random: () => number = Math.random,
+  tierOf: (a: DateStop, b: DateStop) => number | null = (a, b) =>
+    pairs(a, b) ? 0 : null,
 ): { stops: DateStop[]; evenings: DateEvening[] } {
   const order = scored
     .map((entry) => ({ ...entry, rank: entry.score + random() }))
     .sort((a, b) => b.rank - a.rank);
   const stops = order.map((entry) => entry.stop);
-  const candidates: (DateEvening & { rank: number })[] = [];
+  const candidates: (DateEvening & { rank: number; tier: number })[] = [];
   order.forEach((a, first) => {
     if (a.stop.slot !== "first") return;
     order.forEach((b, second) => {
-      if (!pairs(a.stop, b.stop)) return;
+      const tier = tierOf(a.stop, b.stop);
+      if (tier === null) return;
       candidates.push({
+        tier,
         first,
         second,
         rank: a.score + b.score + closeness(a.stop, b.stop) + random() * 2,
       });
     });
   });
-  candidates.sort((a, b) => b.rank - a.rank);
+  candidates.sort((a, b) => b.tier - a.tier || b.rank - a.rank);
   return {
     stops,
     evenings: candidates

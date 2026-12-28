@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shelvr venue editor</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Venue editor</h1>
+      <p id="session" role="status">Connecting…</p>
+      <form id="city">
+        <label for="city-name">City</label>
+        <input id="city-name" autocomplete="off" required />
+        <button>Set city</button>
+        <span id="city-status" role="status"></span>
+      </form>
+    </header>
+    <main>
+      <nav aria-label="Venues">
+        <form id="search" role="search">
+          <label for="search-text">Search every venue</label>
+          <div class="row">
+            <input id="search-text" type="search" autocomplete="off" required />
+            <button>Search</button>
+          </div>
+        </form>
+        <div class="row tabs">
+          <button type="button" id="show-list">My venues</button>
+          <button type="button" id="show-pool">Used in plans</button>
+          <button type="button" id="show-add">Add a venue</button>
+        </div>
+        <p id="list-status" role="status"></p>
+        <ul id="list"></ul>
+      </nav>
+      <section id="editor" aria-live="off">
+        <p class="hint">Set a city, then search for a venue or add one.</p>
+      </section>
+    </main>
+  </body>
+</html>

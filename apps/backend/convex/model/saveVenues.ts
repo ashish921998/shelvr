@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { isApplePlaceId } from "./applePlaceId";
 import { normalizeCities } from "./itemFields";
 import type { Cuisine } from "./placeKinds";
 import { type Removal, visibleItemPlaces } from "./placeRemovals";
@@ -82,11 +83,18 @@ export type Resolution =
 const HOUSE_NUMBER = /^(?:#?\d+[a-z]?\s)|(?:\s\d+[a-z]?$)/i;
 
 const SENSITIVE_CATEGORIES = new Set([
-  "Hospital",
-  "Pharmacy",
-  "Police",
-  "School",
+  "hospital",
+  "pharmacy",
+  "police",
+  "school",
 ]);
+
+const categoryKey = (category: string) =>
+  category
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\P{L}/gu, "")
+    .replace(/^mkpoicategory/, "");
 
 function openMapsIntents(save: VenueSave): { value: string; index: number }[] {
   return (save.intents ?? []).flatMap((intent, index) =>
@@ -420,7 +428,7 @@ export function saveOccurrences(
       ...(pin ? { pinName: pin.name } : {}),
       ...(city ? { city } : {}),
       ...(pin ? { point: { lat: pin.lat, lng: pin.lng } } : {}),
-      ...(pin?.appleId ? { appleId: pin.appleId } : {}),
+      ...(isApplePlaceId(pin?.appleId) ? { appleId: pin.appleId } : {}),
       ...(pin?.category ? { category: pin.category } : {}),
       ...(cuisine ? { cuisine } : {}),
       corrected: save.placesEdited === true,
@@ -435,7 +443,7 @@ export type SourceAudit = { unclaimed: number; claimedTwice: number };
 
 export function auditSources(
   save: VenueSave,
-  occurrences: readonly Occurrence[],
+  occurrences: readonly Pick<Occurrence, "sources">[],
 ): SourceAudit {
   const counts = new Map<string, number>();
   for (const occurrence of occurrences)
@@ -475,13 +483,18 @@ function exclusion(
     )
   )
     return "locality";
-  if (occurrence.category && SENSITIVE_CATEGORIES.has(occurrence.category))
-    return "sensitive";
+  if (isSensitive(occurrence)) return "sensitive";
   return undefined;
 }
 
+export const baseKey = (key: string) => key.replace(/#\d+$/, "");
+
+const isSensitive = ({ category }: Occurrence) =>
+  category !== undefined && SENSITIVE_CATEGORIES.has(categoryKey(category));
+
 function sameVenueReference(a: Occurrence, b: Occurrence): boolean {
-  if (a.key.replace(/#\d+$/, "") !== b.key.replace(/#\d+$/, "")) return false;
+  if (isSensitive(a) !== isSensitive(b)) return false;
+  if (baseKey(a.key) !== baseKey(b.key)) return false;
   if (a.city && b.city && placeKey(a.city) !== placeKey(b.city)) return false;
   return !(a.point && b.point && distanceKm(a.point, b.point) > SAME_PLACE_KM);
 }

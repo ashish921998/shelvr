@@ -22,7 +22,8 @@ export const MAX_REVIEW_PLACES = 5;
 export const MAX_MIRROR_HOLDERS = 25;
 export const MAX_REFS_PER_PROVIDER = 50;
 const MAX_REF_LENGTH = 200;
-const MAX_OPEN_REVIEWS = 20;
+const MAX_OPEN_REVIEWS = 40;
+const MAX_SHARED_REVIEWS = 20;
 
 export type Canonical =
   | { kind: "place"; place: Place }
@@ -214,7 +215,7 @@ async function isCurrent(
 
 export type IdMatch =
   | { kind: "free" }
-  | { kind: "current" | "retired"; place: Place }
+  | { kind: "current" | "retired"; place: Place; byEditor: boolean }
   | { kind: "conflict"; review: ReviewDraft };
 
 export async function matchId(
@@ -228,7 +229,11 @@ export async function matchId(
   if (own.kind !== "owned")
     return { kind: "conflict", review: reviewOf(provider, ref, own, record) };
   const current = await isCurrent(ctx, own.place, provider, ref);
-  return { kind: current ? "current" : "retired", place: own.place };
+  return {
+    kind: current ? "current" : "retired",
+    place: own.place,
+    byEditor: own.row?.matchedBy === "editor",
+  };
 }
 
 export function matchedPlaces(match: IdMatch): Id<"places">[] {
@@ -300,12 +305,38 @@ export type ImportRecord = Pick<
   Doc<"placeMatchReviews">,
   | "name"
   | "city"
+  | "countryCode"
+  | "region"
+  | "kind"
   | "searchName"
   | "lat"
   | "lng"
   | "proposedSource"
+  | "proposedRef"
   | "proposedObservedAt"
 >;
+
+export const senderOf = ({
+  provider,
+  ref,
+  proposedSource,
+  proposedRef,
+}: Pick<
+  Doc<"placeMatchReviews">,
+  "provider" | "ref" | "proposedSource" | "proposedRef"
+>): string | undefined =>
+  proposedRef ?? (provider === proposedSource ? ref : undefined);
+
+export const wholeRecord = (record?: ImportRecord): Partial<ImportRecord> =>
+  record === undefined
+    ? {}
+    : {
+        city: undefined,
+        countryCode: undefined,
+        region: undefined,
+        kind: undefined,
+        ...record,
+      };
 
 export type ReviewDraft = {
   reason: MatchReviewReason;
@@ -343,25 +374,45 @@ export async function openReview(
   return null;
 }
 
+async function reviewToUpdate(
+  ctx: QueryCtx,
+  { provider, ref, reason, record }: ReviewDraft,
+) {
+  const sender = senderOf({ provider, ref, ...record });
+  const open = await openReviews(ctx, provider, ref);
+  const same = open.filter(
+    (row) =>
+      row.reason === reason && row.proposedSource === record?.proposedSource,
+  );
+  const own = same.find((row) => senderOf(row) === sender);
+  if (own) return { review: own, isOwn: true };
+  const unnamed = same.find((row) => senderOf(row) === undefined);
+  if (unnamed) return { review: unnamed, isOwn: true };
+  return {
+    review: open.length < MAX_SHARED_REVIEWS ? undefined : same[0],
+    isOwn: false,
+  };
+}
+
 export async function recordReview(
   ctx: MutationCtx,
   draft: ReviewDraft,
 ): Promise<{ reviewId: Id<"placeMatchReviews">; opened: boolean }> {
-  const open = await openReview(
-    ctx,
-    draft.provider,
-    draft.ref,
-    draft.reason,
-    draft.record?.proposedSource,
-  );
+  const { review: open, isOwn } = await reviewToUpdate(ctx, draft);
   const placeIds = [
     ...new Set([...draft.placeIds, ...(open?.placeIds ?? [])]),
   ].slice(0, MAX_REVIEW_PLACES);
   if (open) {
     const sent = draft.record?.proposedObservedAt ?? -Infinity;
-    const newer = sent > (open.proposedObservedAt ?? -Infinity);
+    const held = open.proposedObservedAt ?? -Infinity;
+    const names = draft.record?.proposedRef !== undefined;
+    const isCurrent = names && sent >= held;
+    const record = isCurrent && isOwn ? wholeRecord(draft.record) : {};
+    const changed = Object.entries(record).filter(
+      ([field, value]) => open[field as keyof ImportRecord] !== value,
+    );
     const fields = {
-      ...(newer ? draft.record : {}),
+      ...Object.fromEntries(changed),
       ...(placeIds.some((id, i) => id !== open.placeIds[i])
         ? { placeIds }
         : {}),
@@ -583,6 +634,18 @@ export async function setProviderRef(
   request: RefRequest,
 ): Promise<RefOutcome> {
   return await applyRefPlan(ctx, await planProviderRef(ctx, request));
+}
+
+export async function setEditorsRef(
+  ctx: MutationCtx,
+  request: Omit<RefRequest, "matchedBy">,
+  replaced: readonly string[] = [],
+): Promise<void> {
+  const matched = { matchedBy: "editor" as const, matchedAt: Date.now() };
+  await requireProviderRef(ctx, { ...request, matchedBy: "editor" });
+  for (const ref of [request.ref, ...replaced])
+    for (const row of await refRows(ctx, request.provider, ref))
+      await ctx.db.patch(row._id, matched);
 }
 
 export async function requireProviderRef(

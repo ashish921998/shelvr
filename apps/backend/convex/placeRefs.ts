@@ -110,6 +110,7 @@ export const dryRun = internalAction({
     logEvent("info", "place_refs_dry_run", {
       ...counts,
       scanComplete: state.complete,
+      scanStopped: state.stopped,
       pages: state.pages,
     });
     return { scanComplete: state.complete, pages: state.pages, counts };
@@ -208,6 +209,7 @@ export const audit = internalAction({
     });
     logEvent("info", "place_refs_audit", {
       scanComplete: state.complete,
+      scanStopped: state.stopped,
       ready: readiness.ready,
       pages: state.pages,
       blocking: readiness.blocking.length,

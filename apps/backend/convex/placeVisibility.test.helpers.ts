@@ -127,6 +127,7 @@ export async function expectAuditsClean(t: TestBackend) {
     internal.placeImports.audit,
     internal.placeRefs.audit,
     placeVisibility.audit,
+    internal.placeMerges.audit,
   ]) {
     const { readiness } = await t.action(audit, {});
     expect(readiness.blocking).toEqual([]);

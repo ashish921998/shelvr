@@ -1,7 +1,7 @@
 import { type Infer, v } from "convex/values";
 
 import { CURATED_KINDS, CUISINES, PLACE_FEATURES } from "./placeKinds";
-import { placeKey } from "./plan";
+import { placeKey, squash } from "./plan";
 
 export const INTENT_KINDS = [
   "open_url",
@@ -51,6 +51,33 @@ export const placePinsValidator = v.array(
   }),
 );
 
+export const appleVenueValidator = v.object({
+  appleId: v.string(),
+  category: v.string(),
+  lat: v.number(),
+  lng: v.number(),
+  city: v.string(),
+  district: v.optional(v.string()),
+  regions: v.array(v.string()),
+  streets: v.array(v.string()),
+});
+
+export type AppleVenue = Infer<typeof appleVenueValidator>;
+
+export const confirmedPlacesValidator = v.array(
+  v.object({
+    pin: v.object({
+      name: v.string(),
+      lat: v.number(),
+      lng: v.number(),
+      city: v.optional(v.string()),
+    }),
+    venue: appleVenueValidator,
+  }),
+);
+
+export type ConfirmedPlace = Infer<typeof confirmedPlacesValidator>[number];
+
 export const placeLocationsValidator = v.array(
   v.object({ name: v.string(), location: v.string() }),
 );
@@ -64,6 +91,10 @@ export function savedPlaceKey(
   cities?: readonly string[],
 ): string {
   return placeKey(normalizePlaceName(name, cities));
+}
+
+export function fullPlaceKey(name: string, cities?: readonly string[]): string {
+  return squash(normalizePlaceName(name, cities));
 }
 
 function placeNamesByKey(

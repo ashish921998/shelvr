@@ -31,36 +31,11 @@ for (const path of [NOTES]) {
   });
 }
 
-// The paywall is built in RevenueCat, so its text is in no file here. Edit this list when the paywall copy changes.
-const PAYWALL = [
-  "Save the link. Shelvr does the filing.",
-  "Get a heads-up before you pay",
-  "Pick a plan",
-  "Yearly",
-  "Weekly",
-  "Try for $0.00, then <price>/year",
-  "Subscribe for <price>/week",
-  "Restore",
-];
-
 const straighten = (text) => text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"');
 const normalize = (text) => straighten(text).replace(/\s+/g, " ").trim();
 
-// Screens that render two catalog strings one after the other. A quote may join
-// exactly these pairs, and only while both parts are still in the catalog.
-const COMPOSED = [
-  ["Already have an account?", "Sign in"],
-  ["Read and titled.", "It goes on your shelf once you're in."],
-  ["No more", "“where should we eat?”"],
-];
-
 function showing(strings) {
   const shown = new Set(strings.map(normalize));
-  for (const parts of COMPOSED) {
-    if (parts.every((part) => shown.has(normalize(part)))) {
-      shown.add(normalize(parts.join(" ")));
-    }
-  }
   return (text) => shown.has(normalize(text));
 }
 
@@ -112,20 +87,8 @@ function* swiftStrings(files) {
   }
 }
 
-test("unrelated strings are not joined", () => {
-  const isShown = showing(["Already have an account?", "Sign in", "Continue"]);
-  assert.ok(isShown("Already have an account? Sign in"));
-  assert.ok(!isShown("Already have an account? Continue"));
-  assert.ok(!showing(["Sign in"])("Already have an account? Sign in"));
-});
-
-test("the matcher takes a title and its accent, and not a retired title", () => {
-  const isShown = showing([
-    "No more",
-    "“where should we eat?”",
-    "Save your first post.",
-  ]);
-  assert.ok(isShown('No more "where should we eat?"'));
+test("a title the app shows matches, and a retired title does not", () => {
+  const isShown = showing(["Save your first post."]);
   assert.ok(isShown("Save your first post."));
   // PR 438 renamed the share step and left this quote in the notes.
   assert.ok(!isShown("Save this post the way you will in any app."));
@@ -161,7 +124,6 @@ test("the App Review notes quote only text the app shows", () => {
         "VisualSearchIntent",
       ].map((name) => `apps/ios/Shelvr/${name}.swift`),
     ),
-    ...PAYWALL,
   ]);
   const stale = quotedCopy(read(NOTES))
     .filter(({ text }) => !isShown(text))

@@ -282,6 +282,16 @@ const KINDS: Record<string, "query" | "action"> = {
   "placeVisibility:drive": "action",
   "placeVisibility:status": "query",
   "placeVisibility:venue": "query",
+  "placeIdentityReviews:list": "query",
+  "placeIdentityReviews:inspect": "query",
+  "placeIdentityReviews:namesakes": "query",
+  "placeIdentityReviews:findVenues": "query",
+  "placeIdentityReviews:preview": "query",
+  "placeIdentityReviews:decisions": "query",
+  "placeMerges:preview": "query",
+  "placeMerges:status": "query",
+  "placeMerges:drive": "action",
+  "placeMerges:audit": "action",
 };
 
 export const callOn =

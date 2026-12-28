@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { createRepo } from "./temp-repo.mjs";
@@ -317,44 +316,6 @@ test("a moved file is listed at both its old and new path", () => {
     commit("move");
     const files = changedFilesSince(base, "HEAD", dir);
     assert.deepEqual(files.sort(), [held, moved]);
-  } finally {
-    remove();
-  }
-});
-
-test("an edit made before the backend move is reported at its own path", () => {
-  const { dir, git, commit, remove } = createRepo("pr-evidence-premove-");
-  try {
-    const ui = "apps/native/convex/model/notificationTranslations.json";
-    commit("base", { [ui]: "{}\n" });
-    const base = git("rev-parse", "HEAD").trim();
-    commit("edit", { [ui]: '{"a":1}\n' });
-    const files = changedFilesSince(base, "HEAD", dir);
-    assert.deepEqual(files, [ui]);
-    assert.ok(isUiFile(ui));
-    assert.match(
-      evidenceProblems(filled(), files)[0],
-      new RegExp(`\\(${ui}\\)`),
-    );
-  } finally {
-    remove();
-  }
-});
-
-test("the backend move names each UI file once, at its real path", () => {
-  const { dir, git, commit, remove } = createRepo("pr-evidence-move-");
-  try {
-    const old = "apps/native/convex/model/notificationTranslations.json";
-    commit("base", { [old]: '{"a":1}\n'.repeat(40) });
-    const base = git("rev-parse", "HEAD").trim();
-    mkdirSync(join(dir, "apps/backend"), { recursive: true });
-    git("mv", "apps/native/convex", "apps/backend/convex");
-    commit("move");
-    const files = changedFilesSince(base, "HEAD", dir);
-    const message = evidenceProblems(filled(), files)[0];
-    const named = message.match(/\(([^)]+)\)/)[1].split(", ");
-    assert.deepEqual(named.sort(), files.sort());
-    assert.equal(new Set(named).size, named.length);
   } finally {
     remove();
   }

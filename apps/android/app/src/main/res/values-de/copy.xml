@@ -433,7 +433,6 @@
     <string name="onboarding_joinList" formatted="false">Beitreten</string>
     <string name="onboarding_noInviteTitle" formatted="false">Kein Einladungslink gefunden</string>
     <string name="onboarding_noInviteBody" formatted="false">Kopiere den Einladungslink, den du bekommen hast, und tippe dann noch einmal auf Beitreten.</string>
-    <string name="splash_mapCredit" formatted="false">© OpenStreetMap-Mitwirkende · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Intro überspringen</string>
     <string name="refundConsent_title" formatted="false">Aktualisierte Bedingungen</string>
     <string name="refundConsent_disclosure" formatted="false">Wir haben unsere Bedingungen für Rückerstattungsprüfungen durch Apple aktualisiert. Wenn du unten zustimmst, akzeptierst du die aktualisierten Bedingungen und erlaubst Shelvr, über RevenueCat Kauf- und Bereitstellungsinformationen an Apple weiterzugeben, wenn du eine Rückerstattung beantragst. Apple trifft die endgültige Entscheidung. Deine Speicherungen und die Orte darin gehören nicht dazu.</string>

@@ -5,6 +5,7 @@ import { internalMutation } from "./_generated/server";
 import { authedMutation, authedQuery, requireUserId } from "./model/auth";
 import { aiAllowed } from "./aiConsent";
 import { requestCityPhotos } from "./cityPhotos";
+import { isApplePlaceId } from "./model/applePlaceId";
 import {
   MAX_ITEM_PLACES,
   normalizeCities,
@@ -18,6 +19,7 @@ import {
   removalsSince,
   visibleSave,
 } from "./model/placeRemovals";
+import { isStillPinned } from "./model/placeEvidence";
 import { splitSavedPlace } from "./model/plan";
 import { buildSearchText } from "./model/searchText";
 import { syncSavePlace } from "./model/savePlaces";
@@ -94,8 +96,17 @@ function cleanPlace(place: EditablePlace): EditablePlace {
   }
   if ((place.appleId?.length ?? 0) > 100 || (place.category?.length ?? 0) > 80)
     throw new Error("Invalid place");
-  return { ...place, name, ...(city ? { city } : {}) };
+  const { appleId, ...rest } = place;
+  return {
+    ...rest,
+    name,
+    ...(city ? { city } : {}),
+    ...(isApplePlaceId(appleId) ? { appleId } : {}),
+  };
 }
+
+const applePlaceId = ({ appleId }: EditablePlace) =>
+  isApplePlaceId(appleId) ? appleId : undefined;
 
 function samePlace(place: EditablePlace, other: EditablePlace): boolean {
   return (
@@ -103,7 +114,7 @@ function samePlace(place: EditablePlace, other: EditablePlace): boolean {
     place.city === other.city &&
     place.lat === other.lat &&
     place.lng === other.lng &&
-    place.appleId === other.appleId &&
+    applePlaceId(place) === applePlaceId(other) &&
     place.category === other.category
   );
 }
@@ -289,6 +300,9 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
+      confirmedPlaces: item.confirmedPlaces?.filter((evidence) =>
+        isStillPinned(evidence, placePins),
+      ),
       placeLocations: normalizePlaceLocations(
         item.placeLocations,
         [...unpinned.map(({ name }) => name), ...hiddenLabels],

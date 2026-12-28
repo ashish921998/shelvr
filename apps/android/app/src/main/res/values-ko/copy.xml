@@ -423,7 +423,6 @@
     <string name="onboarding_joinList" formatted="false">참여하기</string>
     <string name="onboarding_noInviteTitle" formatted="false">초대 링크가 없어요</string>
     <string name="onboarding_noInviteBody" formatted="false">받은 초대 링크를 복사한 다음 참여하기를 다시 탭하세요.</string>
-    <string name="splash_mapCredit" formatted="false">© OpenStreetMap 기여자 · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">인트로 건너뛰기</string>
     <string name="refundConsent_title" formatted="false">업데이트된 약관</string>
     <string name="refundConsent_disclosure" formatted="false">Apple 환불 심사에 관한 약관이 업데이트되었습니다. 아래에서 동의하면 업데이트된 약관을 수락하고, 환불 요청 시 Shelvr가 RevenueCat을 통해 구매 및 제공 정보를 Apple과 공유하도록 허용합니다. 최종 결정은 Apple이 내립니다. 저장한 항목과 그 안의 장소는 여기에 포함되지 않습니다.</string>

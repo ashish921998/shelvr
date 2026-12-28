@@ -1,6 +1,7 @@
 import Combine
 import ConvexMobile
 import Foundation
+import Observation
 
 public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
   public let name: String
@@ -73,6 +74,85 @@ public struct TripInclude: Hashable, Sendable {
   }
 }
 
+public struct CuratedCity: Decodable, Equatable, Sendable {
+  public let open: Bool
+  public let city: String?
+
+  public func adds(to cities: [String]) -> String? {
+    guard open, let city, !cities.contains(where: { PassportSection.cityKey($0) == PassportSection.cityKey(city) }) else { return nil }
+    return city
+  }
+}
+
+public enum GoOutCities {
+  public static func withoutChoosing(saved: [String], search: CuratedCity?) -> String? {
+    guard let search, !search.open, saved.count == 1 else { return nil }
+    return saved.first
+  }
+
+  public static func start(inView: String?, saved: [String]?, search: CuratedCity?) -> String? {
+    guard let inView, search?.open == true else { return inView }
+    guard let saved else { return nil }
+    return saved.count == 1 && PassportSection.cityKey(inView) == PassportSection.cityKey(saved[0]) ? nil : inView
+  }
+
+  public enum Matches: Equatable, Sendable {
+    case loading, failed, none
+    case cities(added: String?, saved: [String])
+  }
+
+  public static func matches(_ name: String, saved: [String], found: CuratedCity?, answered: String, failed: String?) -> Matches {
+    let added = name.isEmpty || answered != name ? nil : found?.adds(to: saved)
+    if added != nil || !saved.isEmpty { return .cities(added: added, saved: saved) }
+    if answered == name { return .none }
+    return failed == name ? .failed : .loading
+  }
+}
+
+@MainActor @Observable
+public final class GoOutLookup {
+  public private(set) var search: CuratedCity?
+  public private(set) var saved: [String]?
+  public private(set) var searchAttempt = 0
+  public private(set) var savedAttempt = 0
+  private var searchFailed = false
+  private var savedFailed = false
+
+  public init() {}
+
+  public func start(inView city: String?) -> String? {
+    if searchFailed { searchAttempt += 1 }
+    if savedFailed { savedAttempt += 1 }
+    return GoOutCities.start(inView: city, saved: saved, search: search)
+  }
+
+  public func followSearch(_ results: some AsyncSequence<CuratedCity, any Error>) async {
+    do {
+      for try await found in results {
+        try Task.checkCancellation()
+        search = found
+        searchFailed = false
+      }
+    } catch { if !Task.isCancelled { searchFailed = true } }
+  }
+
+  public func followSaved(_ results: some AsyncSequence<Fetched<[LibraryCity]>, any Error>) async {
+    do {
+      for try await listed in results {
+        try Task.checkCancellation()
+        if listed.cached, savedFailed { continue }
+        saved = listed.value.withPlaces.map(\.city)
+        savedFailed = false
+      }
+    } catch {
+      if !Task.isCancelled {
+        saved = nil
+        savedFailed = true
+      }
+    }
+  }
+}
+
 public enum DateKinds: Equatable, Sendable {
   case loading, only([String]), all
 
@@ -100,6 +180,10 @@ extension Backend {
   }
 
   public func dateKinds(city: String) -> some AsyncSequence<[String], any Error> {
-    query("datePlanData:listDateKinds", with: ["city": city], as: [String].self)
+    query("datePlanData:listDateKinds", with: ["city": city, "curated": true], as: [String].self)
+  }
+
+  public func curatedCity(named name: String) -> some AsyncSequence<CuratedCity, any Error> {
+    query("datePlanData:curatedCity", with: ["name": name], as: CuratedCity.self)
   }
 }

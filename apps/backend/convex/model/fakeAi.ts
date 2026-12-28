@@ -60,10 +60,6 @@ const LINK_TASK = "Analyze this saved web page";
 const CONTENT_MARKER = "\n\nPage content:\n";
 const INTENTS_MARKER = "\n\nAlso propose up to ";
 const RECOMMEND_KEYS = "itemNumbers";
-const PLAN_KEYS = "places";
-const PLAN_TASK = "You help someone decide where to actually go";
-const SAVE_HEADER = /^Save (\d+)$/;
-const PLACES_LINE = "Places: ";
 const RECOMMEND_TASK = "The user just created a space";
 const SPACE_NAME = /^Space name: "(.*)"$/m;
 const SAVES_MARKER = "Below is a numbered list of the user's saved items.";
@@ -79,10 +75,6 @@ type Analysis = {
   cities: string[];
   places: string[];
   placeCuisines?: { name: string; cuisine: Cuisine }[];
-};
-
-type PlanAnswer = {
-  places: { saveNumber: number; name: string; area: string; why: string }[];
 };
 
 type PromptPage = { title?: string; description?: string; content?: string };
@@ -182,28 +174,6 @@ export function fakeRecommendation(
   return { itemNumbers };
 }
 
-/** Picks every place the saves list, in order, the way the model is asked to. */
-export function fakePlan(prompt: string): PlanAnswer | undefined {
-  if (!prompt.includes(PLAN_TASK)) return undefined;
-  const places: PlanAnswer["places"] = [];
-  let saveNumber = 0;
-  for (const line of prompt.split("\n")) {
-    const header = SAVE_HEADER.exec(line);
-    if (header) saveNumber = Number(header[1]);
-    else if (saveNumber > 0 && line.startsWith(PLACES_LINE)) {
-      for (const name of line.slice(PLACES_LINE.length).split("; ")) {
-        places.push({
-          saveNumber,
-          name,
-          area: "",
-          why: "Saved for a night out",
-        });
-      }
-    }
-  }
-  return { places };
-}
-
 function promptText(options: CallOptions): string {
   return options.prompt
     .filter((message) => message.role === "user")
@@ -235,14 +205,9 @@ export class FakeAiUnansweredError extends Error {
 
 export function fakeAnswer(
   options: CallOptions,
-): Analysis | PlanAnswer | { itemNumbers: number[] } {
+): Analysis | { itemNumbers: number[] } {
   const keys = schemaKeys(options);
   const prompt = promptText(options);
-  if (keys === PLAN_KEYS) {
-    const plan = fakePlan(prompt);
-    if (plan === undefined) throw new FakeAiUnansweredError();
-    return plan;
-  }
   if (keys === RECOMMEND_KEYS) {
     const picks = fakeRecommendation(prompt);
     if (picks === undefined) throw new FakeAiUnansweredError();

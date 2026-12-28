@@ -86,6 +86,10 @@ not complete, and no native speaker has checked it.
 - `hoursTimezone` has no column. Hours are read in the zone of the venue or its city, so a change of zone
   needs the hours read again.
 
+### 3C.4: official sites by city
+
+Built before 3C.3, which does not need it. See [city batches](place-enrichment-batch.md).
+
 ### 3C.3: generate and store drafts
 
 - A model reads the same public pages, never a person's saves. It costs money, so it ships switched off.
