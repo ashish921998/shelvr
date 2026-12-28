@@ -830,7 +830,7 @@ describe("location clues on older saves", () => {
     );
     const placeLocations = venues.map(({ name }) => ({
       name,
-      location: name.replace("'", "’"),
+      location: name.replaceAll("'", "’"),
     }));
     const itemId = await savePlacesOf(
       t,
