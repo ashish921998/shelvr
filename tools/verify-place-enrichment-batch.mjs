@@ -128,7 +128,7 @@ async function runSteps({ call, rows, setMode, log }) {
         ...{ ...args, previewedAt: now, observedAt: now, facts },
       });
       return shown.problem === undefined
-        ? { ...shown, url: PAGE, unreadable: [] }
+        ? { ...shown, url: PAGE, readAt: now, unreadable: [] }
         : shown;
     }
     if (loseRequest) throw new Error("The request was lost");

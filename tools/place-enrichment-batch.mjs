@@ -233,9 +233,7 @@ export async function preview(run, { ids = [], limit = 10, ...options }) {
     ids.length > 0
       ? [...new Set(ids)]
       : queue(run).slice(0, Math.min(limit, MAX_READS));
-  const { now = Date.now } = options;
   const visit = async (placeId, venue, send) => {
-    const askedAt = now();
     let result;
     try {
       result = await send("placeEnrichmentPage:preview", { placeId });
@@ -248,7 +246,7 @@ export async function preview(run, { ids = [], limit = 10, ...options }) {
     }
     return STOPS.has(result.problem)
       ? result.problem
-      : settlePreview(venue, result, askedAt);
+      : settlePreview(venue, result);
   };
   const report = await eachVenue(run, chosen, options, visit);
   return { ...report, toRead: queue(run).length };
@@ -259,17 +257,18 @@ const wasStored = ({ outcome, proposed }, seen, confirmation) =>
     ? seen.observedAt > previewedAtOf(confirmation)
     : isDeepStrictEqual(seen.current, proposed);
 
-function settleSeen(venue, shown, askedAt) {
+function settleSeen(venue, shown) {
   settleGroups(venue, (group, { confirmation }) => {
     const seen = shown.groups.find(({ field }) => field === group.field);
     return (
       seen !== undefined &&
-      (wasStored(group, seen, confirmation) || askedAt > expiryOf(confirmation))
+      (wasStored(group, seen, confirmation) ||
+        shown.readAt > expiryOf(confirmation))
     );
   });
 }
 
-function settlePreview(venue, result, askedAt) {
+function settlePreview(venue, result) {
   const { problem } = result;
   delete venue.shown;
   delete venue.written;
@@ -282,7 +281,7 @@ function settlePreview(venue, result, askedAt) {
   }
   const { confirmation, ...shown } = result;
   delete venue.problem;
-  settleSeen(venue, shown, askedAt);
+  settleSeen(venue, shown);
   venue.attempts = 0;
   venue.shown = shown;
   venue.state = confirmation === undefined ? "nothing_to_write" : "previewed";

@@ -242,6 +242,7 @@ describe("a preview", () => {
     expect(shown).toMatchObject({
       url: SITE,
       outcomes: { hours: "change", booking: "change" },
+      readAt: NOW,
       unreadable: ["priceLevel"],
       rejections: [],
       confirmation: expect.stringMatching(/^\d+-[0-9a-f]{64}$/),

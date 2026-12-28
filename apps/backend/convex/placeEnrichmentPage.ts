@@ -18,7 +18,11 @@ import { readOfficialPage } from "./model/officialPage";
 const args = { placeId: v.id("places") };
 
 const previewValidator = v.union(
-  planValidator.extend({ url: v.string(), unreadable: v.array(v.string()) }),
+  planValidator.extend({
+    url: v.string(),
+    readAt: v.number(),
+    unreadable: v.array(v.string()),
+  }),
   problemValidator,
 );
 const resultValidator = v.union(
@@ -84,7 +88,9 @@ export const preview = internalAction({
       });
     return report(
       event,
-      "problem" in plan ? plan : { ...plan, url: fetched.url, unreadable },
+      "problem" in plan
+        ? plan
+        : { ...plan, url: fetched.url, readAt: observedAt, unreadable },
     );
   },
 });

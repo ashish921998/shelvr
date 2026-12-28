@@ -87,7 +87,7 @@ After confirming a website, read that venue with `preview <run file> <venue id>`
 - **A lost answer stays visible.** If an apply gave no answer, the review lists the venue under `possiblyWritten`, with the values that were sent, at once and after a restart. A later error, such as a site
   that is down, is shown beside it as `problem` and never replaces it.
 - **Each unanswered apply and each of its groups is kept until that group is settled**, also one that only renews a date (`confirm`). A preview must show the group, with one of these: the sent values
-  stored; for a renewal, a stored date later than its preview, because equal values prove nothing; or any state after the 30 minutes in which its apply could still finish. An answered apply of the same group settles it
+  stored; for a renewal, a stored date later than its preview, because equal values prove nothing; or any state read after the 30 minutes in which its apply could still finish, by the server's clock. An answered apply of the same group settles it
   too. A preview that leaves a group out says nothing about it, so it stays listed for the life of the run file. If the page no longer states it, look at the venue in the venue editor.
 - A new run does not know about a lost answer. It looks at what the catalog holds, and lists only what is still missing or old.
 - **Anything that changed after the review is not written.** The venue is reported as `stale_preview` or `changed_since_preview` and waits for a new preview and review.

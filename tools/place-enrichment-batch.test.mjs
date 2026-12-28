@@ -85,6 +85,16 @@ async function planned(venues, answers) {
   return made;
 }
 
+const readAt = (options, minutes) => ({
+  ...options,
+  call: async (name, args) => {
+    const result = await options.call(name, args);
+    return result.groups === undefined
+      ? result
+      : { ...result, readAt: NOW + minutes * 60_000 };
+  },
+});
+
 const confirm = (run) => review(run, NOW).confirmation;
 const outcomes = (report) =>
   Object.fromEntries(
@@ -375,7 +385,7 @@ async function interrupted(answers = {}) {
     "preview a": [shownWith({}, HOURS, "change"), ...(answers.previews ?? [])],
     "apply a": [new Error("cut off"), ...(answers.applies ?? [])],
   });
-  const options = { ...made.options, now: () => NOW + 60_000 };
+  const options = readAt(made.options, 1);
   await preview(made.run, options);
   const request = { ...options, ids: ["a"], confirm: confirm(made.run) };
   await assert.rejects(apply(made.run, request), /cut off\n.*may already be/);
@@ -449,7 +459,7 @@ test("a preview that finds other values settles it only once the apply cannot fi
     ],
   });
   const resumed = reload();
-  const late = { ...options, now: () => NOW + 31 * 60_000, ids: ["a"] };
+  const late = { ...readAt(options, 31), ids: ["a"] };
   await preview(resumed, { ...options, ids: ["a"] });
   assert.deepEqual(uncertain(resumed), [["a", undefined]]);
   await preview(resumed, late);
@@ -480,9 +490,8 @@ async function lostBooking(previews, applies) {
   });
   const file = { run: made.run };
   const at = (minutes) => ({
-    ...made.options,
+    ...readAt(made.options, minutes),
     ids: ["a"],
-    now: () => NOW + minutes * 60_000,
   });
   const reload = () => {
     file.run = JSON.parse(JSON.stringify(made.saves.at(-1)));
@@ -572,9 +581,8 @@ test("a lost renewal is listed, and equal values alone never settle it", async (
       "apply a": [new Error("cut off")],
     });
     const at = (minutes) => ({
-      ...options,
+      ...readAt(options, minutes),
       ids: ["a"],
-      now: () => NOW + minutes * 60_000,
     });
     await preview(run, at(0));
     await assert.rejects(apply(run, { ...at(0), confirm: confirm(run) }));
@@ -593,6 +601,18 @@ test("a lost renewal is listed, and equal values alone never settle it", async (
   const renewed = await lost(renewal(1, NOW + 1));
   await renewed.read(1);
   assert.deepEqual(sentFields(renewed.run), []);
+});
+
+test("a computer clock that runs ahead settles nothing", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW + 31 * 60_000 });
+  const { reload, read } = await lostBooking(
+    [page(1, ["booking", {}, BOOKING]), page(2, ["booking", {}, BOOKING])],
+    [],
+  );
+  await read(1);
+  assert.deepEqual(sentFields(reload()), ["booking"]);
+  await read(31);
+  assert.deepEqual(sentFields(reload()), []);
 });
 
 test("an error from before the lost apply is not shown as its own", async () => {
@@ -614,7 +634,7 @@ test("one apply with two groups is settled group by group", async () => {
     ],
     "apply a": [new Error("cut off")],
   });
-  const options = { ...made.options, ids: ["a"], now: () => NOW };
+  const options = { ...readAt(made.options, 0), ids: ["a"] };
   await preview(made.run, options);
   await assert.rejects(
     apply(made.run, { ...options, confirm: confirm(made.run) }),
