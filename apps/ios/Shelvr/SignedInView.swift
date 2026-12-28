@@ -217,9 +217,9 @@ struct SignedInView: View {
             guard path.last == link else { return }
             tab = .map
             path = city.map { [.city($0)] } ?? []
-          } fix: {
-            guard path.last == link, let edit = AppLink("/edit-save-places?itemId=" + link.path[1]) else { return }
-            path.append(edit)
+          } fix: { place in
+            guard path.last == link else { return }
+            path.append(.editPlaces(link.path[1], finding: place))
           } showMap: { focus in
             guard path.last == link else { return }
             tab = .map
@@ -239,7 +239,7 @@ struct SignedInView: View {
         case "item" where link.path.count == 2: LibraryItemView(id: link.path[1], from: link.query.first { $0.name == "from" }?.value, open: open)
         case "edit-save-places":
           if let id = link.query.first(where: { $0.name == "itemId" })?.value {
-            LibraryPlaceEditor(id: id).id(id)
+            LibraryPlaceEditor(id: id, finding: link.query.first { $0.name == "place" }?.value).id(id)
           } else { ShellDestination() }
         case "new-trip", "date-plan", "go-out": planning(link)
         case "trip-plan" where link.path.count == 2: CityTripView(id: link.path[1], sharedOnly: access.restrictsPersonalAccess, open: open).id(link.path[1])

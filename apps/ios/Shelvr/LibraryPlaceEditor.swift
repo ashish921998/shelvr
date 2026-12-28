@@ -3,6 +3,7 @@ import SwiftUI
 
 struct LibraryPlaceEditor: View {
   let id: String
+  var finding: String?
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -18,6 +19,12 @@ struct LibraryPlaceEditor: View {
   @State private var gate = SocialOperation(placement: "edit_places")
 
   var body: some View {
+    ScrollViewReader { reader in
+      editor.task(id: replacing) { if replacing != nil { reader.scrollTo("city", anchor: .top) } }
+    }
+  }
+
+  private var editor: some View {
     Group {
       if let edits {
         PaletteForm {
@@ -29,12 +36,7 @@ struct LibraryPlaceEditor: View {
                 if let city = place.city { Text(city).font(.caption) }
                 if unmapped[index] { Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted) }
                 HStack {
-                  Button(copy("placeCorrection.replace")) {
-                    replacing = index
-                    city = place.city ?? ""
-                    query = place.name
-                    matches = []
-                  }
+                  Button(copy("placeCorrection.replace")) { replace(place, at: index) }
                   Button(copy("placeCorrection.remove"), role: .destructive) {
                     self.edits?.places.remove(at: index)
                     clearSearch()
@@ -44,7 +46,7 @@ struct LibraryPlaceEditor: View {
             }
           } footer: { Text(copy("placeCorrection.hint")) }
           Section {
-            TextField(copy("placeCorrection.city"), text: $city)
+            TextField(copy("placeCorrection.city"), text: $city).id("city")
             TextField(copy("placeCorrection.search"), text: $query)
             Button(copy("placeCorrection.search")) { Task { await search() } }
               .disabled(city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || query.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
@@ -86,10 +88,20 @@ struct LibraryPlaceEditor: View {
           }
           edits = PlaceEdits(value)
           city = value.places.first?.city ?? ""
+          if let finding, let index = SaveSpotReveal.unmappedRow(named: finding, in: value.places) {
+            replace(value.places[index], at: index)
+          }
           return
         }
       } catch { if !Task.isCancelled { message = copy("errors.retrySoon") } }
     }
+  }
+
+  private func replace(_ place: EditablePlace, at index: Int) {
+    replacing = index
+    city = place.city ?? ""
+    query = place.name
+    matches = []
   }
 
   private func clearSearch() {
