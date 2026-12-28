@@ -25,6 +25,7 @@ export const reverifyRunFields = {
   maxCalls: v.number(),
   calls: v.number(),
   canary: v.boolean(),
+  repeatedOnly: v.optional(v.boolean()),
   places: v.number(),
   counts: v.record(v.string(), v.number()),
   attempts: v.number(),

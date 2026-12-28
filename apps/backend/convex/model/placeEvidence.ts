@@ -181,15 +181,37 @@ function agreesOnName(
   );
 }
 
+const spelling = (text: string) =>
+  text.trim().normalize("NFC").replaceAll("’", "'");
+
+function repeatsName(
+  pin: Pin,
+  { name, location }: NonNullable<EvidenceSave["placeLocations"]>[number],
+) {
+  const key = spelling(pin.name);
+  return (
+    !PART.test(key) && spelling(name) === key && spelling(location) === key
+  );
+}
+
+export function hasRepeatedLocation(save: EvidenceSave, place: Place): boolean {
+  const pinned = pinnedPlace(save, place);
+  return (
+    pinned !== null &&
+    !!save.placeLocations?.some((clue) => repeatsName(pinned.pin, clue))
+  );
+}
+
 function supportsWording(
   save: EvidenceSave,
   pin: Pin,
   labels: readonly string[],
   venue: AppleVenue,
 ): boolean {
-  const clues = (save.placeLocations ?? []).flatMap(({ name, location }) =>
-    labels.some((label) => sharesName(label, name, save.cities))
-      ? partsOf(location)
+  const clues = (save.placeLocations ?? []).flatMap((clue) =>
+    !repeatsName(pin, clue) &&
+    labels.some((label) => sharesName(label, clue.name, save.cities))
+      ? partsOf(clue.location)
       : [],
   );
   const named = labels.map(partsOf);
@@ -222,6 +244,22 @@ function pinnedPlace(save: EvidenceSave, { sources, city }: Place) {
   return pin === undefined || city === undefined || save.spaceLabels === null
     ? null
     : { pin, city };
+}
+
+export function failedProof(
+  save: EvidenceSave,
+  place: Place,
+  venue: AppleVenue,
+) {
+  const pinned = pinnedPlace(save, place);
+  if (!pinned) return "not_proven";
+  const { pin, city } = pinned;
+  if (pin.category !== venue.category) return "category_differs";
+  if (distanceKm(pin, venue) > SAME_PLACE_KM) return "point_differs";
+  if (!isInCity(save.cities ?? [], city, venue)) return "city_differs";
+  const labels = labelsAbout(save, place, pin);
+  if (!supportsWording(save, pin, labels, venue)) return "location_differs";
+  return "not_proven";
 }
 
 function proofsOf(save: EvidenceSave, place: Place): ConfirmedPlace[] {
