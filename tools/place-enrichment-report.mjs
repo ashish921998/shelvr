@@ -57,7 +57,7 @@ const EXPLANATIONS = {
   changed_since_preview:
     "The page or the venue changed after the preview. Preview and review it again",
   possibly_written:
-    "An apply gave no answer and may have written this. Preview it again: a group shown as confirm is already stored. If its page cannot be read, look at the venue in the venue editor",
+    "An apply gave no answer and may have written this. Preview it again: a group leaves this list once its values, or the new date of a renewal, are seen stored. If its page no longer states a group, look at the venue in the venue editor",
   invalid_confirmation: "The confirmation cannot be read. Preview it again",
   needs_preview: "It has no current preview. Preview and review it again",
   previewed: "Ready to review",

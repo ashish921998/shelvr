@@ -113,6 +113,8 @@ async function runSteps({ call, rows, setMode, log }) {
 
   let loseAnswer = false;
   let failReread = false;
+  let loseRequest = false;
+  let facts = FACTS;
   const sent = [];
   const site = async (name, args) => {
     const isRead = name === "placeEnrichmentPage:preview";
@@ -123,23 +125,30 @@ async function runSteps({ call, rows, setMode, log }) {
     const now = Date.now();
     if (isRead) {
       const shown = await call("placeEnrichment:plan", {
-        ...{ ...args, previewedAt: now, observedAt: now, facts: FACTS },
+        ...{ ...args, previewedAt: now, observedAt: now, facts },
       });
       return shown.problem === undefined
         ? { ...shown, url: PAGE, unreadable: [] }
         : shown;
     }
+    if (loseRequest) throw new Error("The request was lost");
     if (failReread) return { problem: "fetch_failed" };
     const written = await call("placeEnrichment:write", {
-      ...{ ...args, observedAt: now, facts: FACTS },
+      ...{ ...args, observedAt: now, facts },
     });
     if (loseAnswer) throw new Error("The answer was lost");
     return written;
   };
   const options = { call: site, save: () => {}, wait: async () => {} };
-  const start = (facts = "hours") =>
+  const start = (wanted = "hours") =>
     newRun({
-      ...{ target: "local", cityId, facts, staleDays: 90, now: Date.now() },
+      ...{
+        target: "local",
+        cityId,
+        facts: wanted,
+        staleDays: 90,
+        now: Date.now(),
+      },
     });
 
   let run = start();
@@ -248,6 +257,10 @@ async function runSteps({ call, rows, setMode, log }) {
   before = await snapshot();
   const listed = () =>
     review(run, Date.now()).possiblyWritten.map(({ placeId }) => placeId);
+  const unsettled = () =>
+    review(run, Date.now()).possiblyWritten.flatMap(({ sent: groups }) =>
+      groups.map(({ field }) => field),
+    );
   assert.deepEqual(listed(), [ids.Locked]);
   run = JSON.parse(JSON.stringify(run));
   for (const [fails, problem] of [
@@ -260,8 +273,44 @@ async function runSteps({ call, rows, setMode, log }) {
     assert.deepEqual([outcome, error], ["possibly_written", problem]);
     assert.deepEqual(listed(), [ids.Locked]);
   }
+  assert.deepEqual(await snapshot(), before);
+  facts = { dietary: ["vegan"] };
+  await preview(run, { ...options, ids: [ids.Locked] });
+  assert.deepEqual(unsettled(), ["booking"]);
+  loseAnswer = true;
+  await assert.rejects(apply(run, { ...confirmed(), ids: [ids.Locked] }));
+  loseAnswer = false;
+  run = JSON.parse(JSON.stringify(run));
+  assert.deepEqual(unsettled(), ["booking", "attributes"]);
+  await preview(run, { ...options, ids: [ids.Locked] });
+  assert.deepEqual(unsettled(), ["booking"]);
+  before = await snapshot();
+  facts = { ...FACTS, ...facts };
   await preview(run, { ...options, ids: [ids.Locked] });
   assert.deepEqual(listed(), []);
+  const bookingDate = async () =>
+    (await rows("placeFieldSources")).find(
+      ({ placeId, field }) => placeId === ids.Locked && field === "booking",
+    ).observedAt;
+  for (const isWritten of [false, true]) {
+    const date = await bookingDate();
+    [loseRequest, loseAnswer] = [!isWritten, isWritten];
+    await assert.rejects(apply(run, { ...confirmed(), ids: [ids.Locked] }));
+    [loseRequest, loseAnswer] = [false, false];
+    run = JSON.parse(JSON.stringify(run));
+    assert.equal((await bookingDate()) > date, isWritten);
+    const [{ sent: renewals }] = review(run, Date.now()).possiblyWritten;
+    assert.deepEqual(
+      renewals.slice(-2).map(({ field, outcome }) => [field, outcome]),
+      [
+        ["booking", "confirm"],
+        ["attributes", "confirm"],
+      ],
+    );
+    await preview(run, { ...options, ids: [ids.Locked] });
+    assert.deepEqual(listed(), isWritten ? [] : [ids.Locked]);
+  }
+  before = await snapshot();
   const fresh = start("all");
   await plan(fresh, { ...options, scan: 50 });
   assert.ok(
@@ -274,8 +323,9 @@ async function runSteps({ call, rows, setMode, log }) {
   );
   assert.deepEqual(kept.hours, locked.hours);
   assert.equal(kept.reservations, "accepted");
+  assert.deepEqual(kept.dietary, ["vegan"]);
   passed(
-    "A lost answer stays listed through a failed retry, is settled by a preview, and is never written twice",
+    "Lost answers, renewals too, stay listed until each fact is seen stored, and nothing is written twice",
   );
 
   const url = siteOf("busy");

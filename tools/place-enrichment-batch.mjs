@@ -63,7 +63,12 @@ const WEBSITE = new Set([
   "website_not_approved",
   "website_not_supported",
 ]);
-const READ = new Set(["previewed", "nothing_to_write"]);
+const ANSWERED = new Set([
+  "previewed",
+  "nothing_to_write",
+  "applied",
+  "already_applied",
+]);
 const NEEDED = new Set(["missing", "undated", "stale"]);
 
 export function newRun({ target, cityId, facts, staleDays, now }) {
@@ -180,15 +185,41 @@ async function eachVenue(run, ids, options, visit) {
   return { outcomes };
 }
 
-const reported = ({ unanswered }, outcome) =>
-  unanswered === undefined || READ.has(outcome)
-    ? { outcome, why: explain(outcome) }
+const unansweredBy = ({ unanswered = [] }) => [unanswered].flat();
+
+function keepUnanswered(venue, writes) {
+  const left = writes.filter(({ groups }) => groups.length > 0);
+  if (left.length > 0) venue.unanswered = left;
+  else delete venue.unanswered;
+}
+
+const settleGroups = (venue, isSettled) =>
+  keepUnanswered(
+    venue,
+    unansweredBy(venue).map((write) => ({
+      ...write,
+      groups: write.groups.filter((group) => !isSettled(group, write)),
+    })),
+  );
+
+function reported(venue, outcome) {
+  const fields = unansweredBy(venue).flatMap(({ groups }) =>
+    groups.map(({ field }) => field),
+  );
+  if (fields.length === 0) return { outcome, why: explain(outcome) };
+  return ANSWERED.has(outcome)
+    ? {
+        outcome,
+        why: explain(outcome),
+        possiblyWritten: [...new Set(fields)],
+      }
     : {
         outcome: "possibly_written",
         why: explain("possibly_written"),
         problem: outcome,
         problemWhy: explain(outcome),
       };
+}
 
 function requireKnown(run, ids) {
   const unknown = ids.filter((id) => !Object.hasOwn(run.venues, id));
@@ -204,6 +235,7 @@ export async function preview(run, { ids = [], limit = 10, ...options }) {
       : queue(run).slice(0, Math.min(limit, MAX_READS));
   const { now = Date.now } = options;
   const visit = async (placeId, venue, send) => {
+    const askedAt = now();
     let result;
     try {
       result = await send("placeEnrichmentPage:preview", { placeId });
@@ -216,26 +248,28 @@ export async function preview(run, { ids = [], limit = 10, ...options }) {
     }
     return STOPS.has(result.problem)
       ? result.problem
-      : settlePreview(venue, result, now());
+      : settlePreview(venue, result, askedAt);
   };
   const report = await eachVenue(run, chosen, options, visit);
   return { ...report, toRead: queue(run).length };
 }
 
-function isSettled({ confirmation, groups }, shown, now) {
-  const seen = groups.flatMap(({ field, proposed }) =>
-    shown.groups
-      .filter((group) => group.field === field)
-      .map(({ current }) => isDeepStrictEqual(current, proposed)),
-  );
-  const canStillCommit = now <= expiryOf(confirmation);
-  return (
-    seen.includes(true) ||
-    (!canStillCommit && (seen.length > 0 || groups.length === 0))
-  );
+const wasStored = ({ outcome, proposed }, seen, confirmation) =>
+  outcome === "confirm"
+    ? seen.observedAt > previewedAtOf(confirmation)
+    : isDeepStrictEqual(seen.current, proposed);
+
+function settleSeen(venue, shown, askedAt) {
+  settleGroups(venue, (group, { confirmation }) => {
+    const seen = shown.groups.find(({ field }) => field === group.field);
+    return (
+      seen !== undefined &&
+      (wasStored(group, seen, confirmation) || askedAt > expiryOf(confirmation))
+    );
+  });
 }
 
-function settlePreview(venue, result, now) {
+function settlePreview(venue, result, askedAt) {
   const { problem } = result;
   delete venue.shown;
   delete venue.written;
@@ -248,8 +282,7 @@ function settlePreview(venue, result, now) {
   }
   const { confirmation, ...shown } = result;
   delete venue.problem;
-  if (venue.unanswered && isSettled(venue.unanswered, shown, now))
-    delete venue.unanswered;
+  settleSeen(venue, shown, askedAt);
   venue.attempts = 0;
   venue.shown = shown;
   venue.state = confirmation === undefined ? "nothing_to_write" : "previewed";
@@ -282,13 +315,26 @@ export async function apply(run, { ids, confirm, ...options }) {
   const visit = async (placeId, venue, send) => {
     if (venue.state === "applied") return "already_applied";
     if (venue.state !== "previewed") return "needs_preview";
-    const { confirmation, shown, unanswered } = venue;
-    venue.unanswered = {
-      confirmation,
-      groups: shown.groups
-        .filter(({ outcome }) => outcome === "change")
-        .map(({ field, proposed }) => ({ field, proposed })),
-    };
+    const { confirmation, shown } = venue;
+    const earlier = unansweredBy(venue);
+    const wasSent = earlier.some(
+      (write) => write.confirmation === confirmation,
+    );
+    if (!wasSent)
+      keepUnanswered(venue, [
+        ...earlier,
+        {
+          confirmation,
+          groups: shown.groups
+            .filter(({ outcome }) => ["change", "confirm"].includes(outcome))
+            .map(({ field, outcome, proposed }) => ({
+              field,
+              outcome,
+              proposed,
+            })),
+        },
+      ]);
+    delete venue.problem;
     options.save(run);
     const result = await send("placeEnrichmentPage:apply", {
       placeId,
@@ -299,9 +345,14 @@ export async function apply(run, { ids, confirm, ...options }) {
         { cause: error },
       );
     });
-    if (result.problem === undefined || unanswered === undefined)
-      delete venue.unanswered;
-    else venue.unanswered = unanswered;
+    if (result.problem !== undefined && !wasSent)
+      keepUnanswered(venue, earlier);
+    if (result.problem === undefined)
+      settleGroups(
+        venue,
+        ({ field }, write) =>
+          write.confirmation === confirmation || result.written.includes(field),
+      );
     if (STOPS.has(result.problem)) {
       options.save(run);
       return result.problem;
@@ -418,10 +469,13 @@ export function review(run, now) {
       .map(([placeId, venue]) => ({
         ...heading(placeId, venue),
         why: explain("possibly_written"),
-        sent: venue.unanswered.groups.map(({ field, proposed }) => ({
-          field,
-          proposed: readableValues(proposed),
-        })),
+        sent: unansweredBy(venue).flatMap(({ groups }) =>
+          groups.map(({ field, outcome, proposed }) => ({
+            field,
+            outcome,
+            proposed: readableValues(proposed),
+          })),
+        ),
         ...(venue.problem === undefined
           ? {}
           : { problem: venue.problem, problemWhy: explain(venue.problem) }),
@@ -440,8 +494,9 @@ export function review(run, now) {
   };
 }
 
-const expiryOf = (confirmation) =>
-  Number(confirmation.split("-")[0]) + PREVIEW_MS;
+const previewedAtOf = (confirmation) => Number(confirmation.split("-")[0]);
+
+const expiryOf = (confirmation) => previewedAtOf(confirmation) + PREVIEW_MS;
 
 const minutesLeft = (confirmation, now) =>
   Math.max(0, Math.floor((expiryOf(confirmation) - now) / 60_000));
@@ -557,8 +612,10 @@ export function exitCode(name, result) {
   if (result.stopped !== undefined) return EXIT.left;
   if (name === "plan") return result.complete ? 0 : EXIT.left;
   if (name === "apply")
-    return Object.values(result.outcomes).every(({ outcome }) =>
-      ["applied", "already_applied"].includes(outcome),
+    return Object.values(result.outcomes).every(
+      ({ outcome, possiblyWritten }) =>
+        ["applied", "already_applied"].includes(outcome) &&
+        possiblyWritten === undefined,
     )
       ? 0
       : EXIT.left;

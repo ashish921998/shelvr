@@ -79,6 +79,7 @@ export const problemValidator = v.object({
 export const plannedGroupValidator = v.object({
   field: v.string(),
   outcome: v.string(),
+  observedAt: v.union(v.number(), v.null()),
   current: v.record(v.string(), v.any()),
   proposed: v.record(v.string(), v.any()),
 });
@@ -318,7 +319,13 @@ async function planGroup(
     return Object.keys(decided.patch).length > 0 ? "change" : "confirm";
   };
   return {
-    group: { field, outcome: outcome(), current, proposed: values },
+    group: {
+      field,
+      outcome: outcome(),
+      observedAt: row?.observedAt ?? null,
+      current,
+      proposed: values,
+    },
     source: row && [row._id, row.source, row.observedAt],
   };
 }

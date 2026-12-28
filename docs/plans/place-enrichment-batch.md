@@ -85,9 +85,11 @@ After confirming a website, read that venue with `preview <run file> <venue id>`
 - **A call that breaks stops the command**, because the cause is usually the deployment or an open merge. It is never repeated by itself, since each repeat would contact the site.
 - **An apply is safe to repeat.** A venue this run wrote is not sent again. The server writes once for one confirmation.
 - **A lost answer stays visible.** If an apply gave no answer, the review lists the venue under `possiblyWritten`, with the values that were sent, at once and after a restart. A later error, such as a site
-  that is down, is shown beside it as `problem` and never replaces it. It leaves the list when an apply is answered as written, when a preview finds the sent values stored, or when a
-  preview finds other values after the 30 minutes in which that apply could still finish. If the page can no longer be read, look at the venue in the venue editor. A new run does not know about the lost answer: it
-  looks at what the catalog holds, and lists only what is still missing or old.
+  that is down, is shown beside it as `problem` and never replaces it.
+- **Each unanswered apply and each of its groups is kept until that group is settled**, also one that only renews a date (`confirm`). A preview must show the group, with one of these: the sent values
+  stored; for a renewal, a stored date later than its preview, because equal values prove nothing; or any state after the 30 minutes in which its apply could still finish. An answered apply of the same group settles it
+  too. A preview that leaves a group out says nothing about it, so it stays listed for the life of the run file. If the page no longer states it, look at the venue in the venue editor.
+- A new run does not know about a lost answer. It looks at what the catalog holds, and lists only what is still missing or old.
 - **Anything that changed after the review is not written.** The venue is reported as `stale_preview` or `changed_since_preview` and waits for a new preview and review.
 - The review's confirmation covers every preview in the run file, so a new preview needs a new review.
 - With the mode off, every step that calls the deployment stops at once and the run file keeps its place.

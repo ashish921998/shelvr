@@ -458,6 +458,171 @@ test("a preview that finds other values settles it only once the apply cannot fi
   assert.deepEqual(uncertain(resumed), []);
 });
 
+const BOOKING = { reservations: "accepted" };
+const DIETS = { dietary: ["vegan"] };
+const page = (time, ...groups) => ({
+  ...SHOWN,
+  confirmation: `${NOW + time}-a`,
+  groups: groups.map(([field, current, proposed]) => ({
+    ...{ field, current, proposed },
+    outcome: current === proposed ? "confirm" : "change",
+  })),
+});
+const sentFields = (run) =>
+  review(run, NOW).possiblyWritten.flatMap(({ sent }) =>
+    sent.map(({ field }) => field),
+  );
+
+async function lostBooking(previews, applies) {
+  const made = await planned([venue("a")], {
+    "preview a": [page(0, ["booking", {}, BOOKING]), ...previews],
+    "apply a": [new Error("cut off"), ...applies],
+  });
+  const file = { run: made.run };
+  const at = (minutes) => ({
+    ...made.options,
+    ids: ["a"],
+    now: () => NOW + minutes * 60_000,
+  });
+  const reload = () => {
+    file.run = JSON.parse(JSON.stringify(made.saves.at(-1)));
+    return file.run;
+  };
+  const read = async (minutes = 1) => await preview(file.run, at(minutes));
+  const write = async () =>
+    await apply(file.run, { ...at(1), confirm: confirm(file.run) });
+  await read();
+  await assert.rejects(write(), /cut off/);
+  return { file, reload, read, write };
+}
+
+test("two lost applies of different facts are each kept until each is seen", async () => {
+  const { file, reload, read, write } = await lostBooking(
+    [
+      page(1, ["attributes", {}, DIETS]),
+      page(2, ["attributes", DIETS, DIETS]),
+      page(3, ["attributes", DIETS, DIETS]),
+      page(4, ["booking", BOOKING, BOOKING]),
+    ],
+    [{ problem: "fetch_failed" }, new Error("cut off again")],
+  );
+  assert.deepEqual(outcomes(await write()), { a: "possibly_written" });
+  await read();
+  assert.deepEqual(sentFields(reload()), ["booking"]);
+  await assert.rejects(write(), /cut off again/);
+  assert.deepEqual(sentFields(file.run), ["booking", "attributes"]);
+  assert.deepEqual(sentFields(reload()), ["booking", "attributes"]);
+  const report = await read();
+  assert.deepEqual(report.outcomes.a.possiblyWritten, ["booking"]);
+  assert.deepEqual(sentFields(reload()), ["booking"]);
+  await read(31);
+  assert.deepEqual(sentFields(reload()), ["booking"]);
+  await read();
+  assert.deepEqual(sentFields(reload()), []);
+});
+
+test("an answered apply of other facts leaves the lost one listed", async () => {
+  const { file, reload, read, write } = await lostBooking(
+    [page(1, ["attributes", {}, DIETS])],
+    [{ written: ["attributes"] }],
+  );
+  await read();
+  const report = await write();
+  assert.equal(report.outcomes.a.outcome, "applied");
+  assert.deepEqual(report.outcomes.a.possiblyWritten, ["booking"]);
+  assert.equal(exitCode("apply", report), 3);
+  assert.deepEqual(sentFields(file.run), ["booking"]);
+  assert.deepEqual(sentFields(reload()), ["booking"]);
+});
+
+test("a refused apply of other facts leaves only the lost one listed", async () => {
+  const { reload, read, write } = await lostBooking(
+    [page(1, ["attributes", {}, DIETS])],
+    [{ problem: "no_data" }],
+  );
+  await read();
+  await write();
+  assert.deepEqual(sentFields(reload()), ["booking"]);
+});
+
+test("a later answered apply of the same facts settles the lost one", async () => {
+  const { reload, read, write } = await lostBooking(
+    [page(1, ["booking", {}, BOOKING])],
+    [{ written: ["booking"] }],
+  );
+  await read();
+  assert.deepEqual(sentFields(reload()), ["booking"]);
+  await write();
+  assert.deepEqual(sentFields(reload()), []);
+});
+
+test("a lost renewal is listed, and equal values alone never settle it", async () => {
+  const renewal = (time, observedAt) => ({
+    ...page(time, ["booking", BOOKING, BOOKING]),
+    groups: [
+      {
+        ...{ field: "booking", outcome: "confirm", observedAt },
+        ...{ current: BOOKING, proposed: BOOKING },
+      },
+    ],
+  });
+  const lost = async (...previews) => {
+    const { run, options } = await planned([venue("a")], {
+      "preview a": [renewal(0, 5), ...previews],
+      "apply a": [new Error("cut off")],
+    });
+    const at = (minutes) => ({
+      ...options,
+      ids: ["a"],
+      now: () => NOW + minutes * 60_000,
+    });
+    await preview(run, at(0));
+    await assert.rejects(apply(run, { ...at(0), confirm: confirm(run) }));
+    const [{ sent }] = review(run, NOW).possiblyWritten;
+    assert.deepEqual(sent, [
+      { field: "booking", outcome: "confirm", proposed: BOOKING },
+    ]);
+    return { run, read: (minutes) => preview(run, at(minutes)) };
+  };
+  const old = await lost(renewal(1, 5), renewal(2, null), renewal(3, 5));
+  await old.read(1);
+  await old.read(2);
+  assert.deepEqual(sentFields(old.run), ["booking"]);
+  await old.read(31);
+  assert.deepEqual(sentFields(old.run), []);
+  const renewed = await lost(renewal(1, NOW + 1));
+  await renewed.read(1);
+  assert.deepEqual(sentFields(renewed.run), []);
+});
+
+test("an error from before the lost apply is not shown as its own", async () => {
+  const { run, options } = await planned([venue("a")], {
+    "apply a": [{ problem: "fetch_failed" }, new Error("cut off")],
+  });
+  await preview(run, options);
+  const request = { ...options, ids: ["a"], confirm: confirm(run) };
+  await apply(run, request);
+  await assert.rejects(apply(run, request));
+  assert.deepEqual(uncertain(run), [["a", undefined]]);
+});
+
+test("one apply with two groups is settled group by group", async () => {
+  const made = await planned([venue("a")], {
+    "preview a": [
+      page(0, ["booking", {}, BOOKING], ["attributes", {}, DIETS]),
+      page(1, ["attributes", DIETS, DIETS]),
+    ],
+    "apply a": [new Error("cut off")],
+  });
+  const options = { ...made.options, ids: ["a"], now: () => NOW };
+  await preview(made.run, options);
+  await assert.rejects(
+    apply(made.run, { ...options, confirm: confirm(made.run) }),
+  );
+  await preview(made.run, options);
+  assert.deepEqual(sentFields(made.run), ["booking"]);
+});
+
 test("an answered write settles it, and a refused first apply never raises it", async () => {
   const { calls, request, reload } = await interrupted();
   const resumed = reload();
