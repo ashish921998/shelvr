@@ -20,7 +20,11 @@ struct LibraryPlaceEditor: View {
 
   var body: some View {
     ScrollViewReader { reader in
-      editor.task(id: replacing) { if replacing != nil { reader.scrollTo("city", anchor: .top) } }
+      editor.task(id: replacing) {
+        guard replacing != nil else { return }
+        await Task.yield()
+        reader.scrollTo("city", anchor: .top)
+      }
     }
   }
 
