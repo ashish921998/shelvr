@@ -446,28 +446,28 @@ describe("a place Apple does not confirm", () => {
     ],
     [
       "another category",
-      "not_proven",
+      "category_differs",
       [venue("Rose Cafe", "R1", { category: "Store" })],
       {},
       {},
     ],
     [
       "another city",
-      "not_proven",
+      "city_differs",
       [venue("Rose Cafe", "R1", { locality: "Porto" })],
       {},
       {},
     ],
     [
       "a point too far away",
-      "not_proven",
+      "point_differs",
       [venue("Rose Cafe", "R1", { lat: 38.9 })],
       {},
       {},
     ],
     [
       "another street",
-      "not_proven",
+      "location_differs",
       [ROSE],
       {},
       { places: ["Rose Cafe, Rua do Carmo"] },
@@ -820,4 +820,108 @@ it("keeps street and house numbers separate across replies", async () => {
   });
   await start(t);
   expect((await runToStop(t)).counts).toEqual({ answers_differ: 1 });
+});
+
+describe("location clues on older saves", () => {
+  it("accepts repeated names in a multi-place save across the pilot pause", async () => {
+    const { t, userId } = await setup();
+    const venues = names(14).map((name, i) =>
+      venue(i < 5 ? name + "'s" : name, "V" + i),
+    );
+    const placeLocations = venues.map(({ name }) => ({
+      name,
+      location: name.replace("'", "’"),
+    }));
+    const itemId = await savePlacesOf(
+      t,
+      userId,
+      venues.map(({ name, id }) => cafe(name, id)),
+      { placeLocations },
+    );
+    const before = await itemOf(t, itemId);
+    apple(venues);
+    await start(t);
+    expect((await runToStop(t)).pause).toBe("canary");
+    await resume(t);
+    expect((await runToStop(t)).counts).toEqual({ confirmed: 14 });
+    expect(await evidenceOf(t, itemId)).toEqual(venues.map((v) => v.id));
+    expect(await itemOf(t, itemId)).toEqual({
+      ...before,
+      confirmedPlaces: expect.any(Array),
+    });
+  });
+
+  it.each([
+    "Rose Cafe, Elm Street",
+    "Rose Cafe Porto",
+    "Rose Cafe, 17 High Street",
+    "Rose Cafe (Annex)",
+    "RoseCafe",
+    "@RoseCafe",
+    "Porto",
+  ])("retains the location check for %s", async (location) => {
+    const { t, itemId } = await oneSave({
+      placeLocations: [
+        { name: ROSE.name, location: ROSE.name },
+        { name: ROSE.name, location },
+      ],
+    });
+    apple([ROSE]);
+    await start(t);
+    expect((await runToStop(t)).counts).toEqual({ location_differs: 1 });
+    expect(await evidenceOf(t, itemId)).toBeUndefined();
+  });
+});
+
+it("retries only repeated name clues before the previous call limit", async () => {
+  const { t, userId } = await setup();
+  const venues = names(16).map((name, i) => venue(name, "V" + i));
+  for (const group of [
+    venues.slice(0, 5),
+    venues.slice(5, 9),
+    venues.slice(9),
+  ]) {
+    await savePlacesOf(
+      t,
+      userId,
+      group.map((v) => cafe(v.name, v.id)),
+      {
+        placeLocations: group
+          .filter((v) => v.id !== "V1")
+          .map(({ name }) => ({ name, location: name })),
+      },
+    );
+  }
+  apple([venues[0]]);
+  await start(t, 24);
+  await runToStop(t);
+  await resume(t);
+  const first = await runToStop(t);
+  expect(first.pause).toBe("call_limit");
+  expect(first.places).toBe(9);
+  const retry = (retryRepeatedNamesFrom: number) =>
+    t.mutation(savePlaceReverify.start, {
+      ...approve,
+      maxCalls: 36,
+      retryRepeatedNamesFrom,
+    });
+  await expect(retry(first.startedAt + 1)).rejects.toThrow(
+    "paused between saves",
+  );
+  expect((await latest(t)).state).toBe("paused");
+  const { paths } = apple(venues);
+  await retry(first.startedAt);
+  expect((await runToStop(t)).pause).toBe("canary");
+  await resume(t);
+  expect(await runToStop(t)).toMatchObject({
+    state: "finished",
+    repeatedOnly: true,
+    counts: { confirmed: 7 },
+  });
+  expect(paths().filter((p) => p.startsWith("/v1/place/"))).toEqual(
+    venues.slice(2, 9).map((v) => "/v1/place/" + v.id),
+  );
+  expect((await t.run((ctx) => ctx.db.get(first._id)))?.state).toBe(
+    "cancelled",
+  );
 });

@@ -36,6 +36,7 @@ import {
   type ReverifyPause,
   reverifyRunFields,
 } from "./model/reverifyRunFields";
+import { hasRepeatedLocation } from "./model/placeEvidence";
 import { openBackfill } from "./model/savePlaceBackfill";
 import {
   callsFor,
@@ -71,10 +72,13 @@ const savesPage = (
   cursor: string | null,
   pageSize: number,
   until = Number.MAX_VALUE,
+  exclusive = false,
 ) =>
   ctx.db
     .query("items")
-    .withIndex("by_creation_time", (q) => q.lte("_creationTime", until))
+    .withIndex("by_creation_time", (q) =>
+      exclusive ? q.lt("_creationTime", until) : q.lte("_creationTime", until),
+    )
     .paginate(paging(cursor, pageSize));
 
 export const previewPage = internalQuery({
@@ -238,17 +242,46 @@ async function end(
 
 const approvedArgs = { approved: v.literal(true) };
 
+async function startBoundary(ctx: MutationCtx, retryFrom?: number) {
+  const prior = await openReverify(ctx);
+  if (retryFrom === undefined) {
+    if (prior !== null)
+      throw new Error("A re-verification is already open. Resume or cancel it");
+    const newest = await ctx.db.query("items").order("desc").first();
+    return { until: newest?._creationTime ?? 0 };
+  }
+  if (
+    !prior ||
+    prior.startedAt !== retryFrom ||
+    prior.state !== "paused" ||
+    prior.pause !== "call_limit" ||
+    prior.repeatedOnly ||
+    prior.partial ||
+    !prior.cursor
+  )
+    throw new Error(
+      "Expected a full run paused between saves at its call limit",
+    );
+  const { page } = await savesPage(ctx, prior.cursor, 1, prior.until);
+  const next = page.at(0);
+  if (!next) throw new Error("Cannot establish the retry boundary");
+  await end(ctx, prior, "cancelled");
+  return { until: next._creationTime, repeatedOnly: true };
+}
+
 export const start = internalMutation({
-  args: { ...approvedArgs, maxCalls: v.number() },
+  args: {
+    ...approvedArgs,
+    maxCalls: v.number(),
+    retryRepeatedNamesFrom: v.optional(v.number()),
+  },
   returns: v.id("savePlaceReverifyRuns"),
   handler: async (ctx, args) => {
     requireReady();
     const maxCalls = callLimit(args.maxCalls);
-    if ((await openReverify(ctx)) !== null)
-      throw new Error("A re-verification is already open. Resume or cancel it");
     if ((await openBackfill(ctx)) !== null)
       throw new Error("A backfill is open. Finish or cancel it first");
-    const newest = await ctx.db.query("items").order("desc").first();
+    const boundary = await startBoundary(ctx, args.retryRepeatedNamesFrom);
     const now = Date.now();
     const runId = await ctx.db.insert("savePlaceReverifyRuns", {
       state: "running",
@@ -261,7 +294,7 @@ export const start = internalMutation({
       startedAt: now,
       updatedAt: now,
       step: 0,
-      until: newest?._creationTime ?? 0,
+      ...boundary,
     });
     await ctx.scheduler.runAfter(0, internal.savePlaceReverify.runStep, {
       runId,
@@ -340,18 +373,22 @@ export const claim = internalMutation({
       run.cursor ?? null,
       1,
       run.until,
+      run.repeatedOnly,
     );
     const item = page.at(0);
     const position =
       run.partial && run.partial.created === item?._creationTime
         ? run.partial.position
         : 0;
-    const targets =
-      item === undefined
-        ? []
-        : (await checkSave(ctx, item)).targets.filter(
-            (target) => target.position >= position,
-          );
+    const checked = item && (await checkSave(ctx, item));
+    const targets = checked
+      ? checked.targets.filter(
+          (target) =>
+            target.position >= position &&
+            (!run.repeatedOnly ||
+              hasRepeatedLocation(checked.save, target.link)),
+        )
+      : [];
     if (item === undefined || targets.length === 0) {
       if (isDone) await end(ctx, run, "finished");
       else

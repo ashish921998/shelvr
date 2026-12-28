@@ -7,6 +7,7 @@ import { type CountsOf, family, type Severity } from "./countScan";
 import { fullPlaceKey } from "./itemFields";
 import {
   couldBeProven,
+  failedProof,
   type EvidenceSave,
   provenPlaces,
   withSpaceLabels,
@@ -44,7 +45,7 @@ export const REVERIFY_COUNTERS = {
 
 export type ReverifyCounts = CountsOf<typeof REVERIFY_COUNTERS>;
 
-export type Outcome = IdFailure | "confirmed" | "not_proven";
+export type Outcome = IdFailure | "confirmed" | ReturnType<typeof failedProof>;
 
 export const callsFor = (places: number) => places * ID_CALLS + 1;
 
@@ -198,7 +199,7 @@ export async function storeAnswer(
     added.length === 0 ||
     venueEvidence({ ...save, confirmedPlaces }, target.link) !== "confirmed"
   )
-    return "not_proven";
+    return failedProof(save, target.link, venue);
   await ctx.db.patch(claimed.itemId, { confirmedPlaces });
   return "confirmed";
 }
