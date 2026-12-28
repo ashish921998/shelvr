@@ -126,11 +126,14 @@ needs cleaning up.
 ## Known limits
 
 - iOS: someone with saves in exactly one city sees the city search from Go out only while `DATE_CATALOG_ENABLED` is on. Their city is
-  listed under it. With the control off they go straight to that city once the server has answered. Until then,
-  for example offline, the city is listed and can be tapped.
+  listed under it. With the control off they go straight to that city once the server has answered.
+- iOS: until the server has said whether the control is on, for example offline or after an error, the two ways in differ.
+  From the map with a city in view, Go out opens that city. Otherwise it opens the city chooser, which lists the saved
+  city to tap. After an error, the next Go out asks again.
 - iOS: with saves in two or more cities, Go out from the map still opens the saved city in view. To reach the search, zoom
   the map out first. While the search is on and the saved cities are loading or failed to load, it opens the city
-  chooser, which offers Retry in place of the list and the search if loading fails again.
+  chooser, which offers Retry in place of the list and the search if loading fails again. The next Go out also reloads
+  a list that failed, and an older copy on the phone does not count until the server answers.
 - Android has no start time for a date. It plans for the usual start of the chosen day, and with no day it does not check hours by date.
 - A date uses at most 30 reviewed places for each stop, from the first 300 that the reader returns.
 - The ranker returns at most 100 places for a trip, so a city with more approved venues never shows them all at once.

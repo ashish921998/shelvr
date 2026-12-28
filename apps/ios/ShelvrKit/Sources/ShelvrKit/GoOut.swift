@@ -1,6 +1,7 @@
 import Combine
 import ConvexMobile
 import Foundation
+import Observation
 
 public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
   public let name: String
@@ -74,8 +75,6 @@ public struct TripInclude: Hashable, Sendable {
 }
 
 public struct CuratedCity: Decodable, Equatable, Sendable {
-  public static let closed = CuratedCity(open: false, city: nil)
-
   public let open: Bool
   public let city: String?
 
@@ -107,6 +106,50 @@ public enum GoOutCities {
     if added != nil || !saved.isEmpty { return .cities(added: added, saved: saved) }
     if answered == name { return .none }
     return failed == name ? .failed : .loading
+  }
+}
+
+@MainActor @Observable
+public final class GoOutLookup {
+  public private(set) var search: CuratedCity?
+  public private(set) var saved: [String]?
+  public private(set) var searchAttempt = 0
+  public private(set) var savedAttempt = 0
+  private var searchFailed = false
+  private var savedFailed = false
+
+  public init() {}
+
+  public func start(inView city: String?) -> String? {
+    if searchFailed { searchAttempt += 1 }
+    if savedFailed { savedAttempt += 1 }
+    return GoOutCities.start(inView: city, saved: saved, search: search)
+  }
+
+  public func followSearch(_ results: some AsyncSequence<CuratedCity, any Error>) async {
+    do {
+      for try await found in results {
+        try Task.checkCancellation()
+        search = found
+        searchFailed = false
+      }
+    } catch { if !Task.isCancelled { searchFailed = true } }
+  }
+
+  public func followSaved(_ results: some AsyncSequence<Fetched<[LibraryCity]>, any Error>) async {
+    do {
+      for try await listed in results {
+        try Task.checkCancellation()
+        if listed.cached, savedFailed { continue }
+        saved = listed.value.withPlaces.map(\.city)
+        savedFailed = false
+      }
+    } catch {
+      if !Task.isCancelled {
+        saved = nil
+        savedFailed = true
+      }
+    }
   }
 }
 

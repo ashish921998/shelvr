@@ -245,6 +245,10 @@ extension Backend {
     query("items:listCities", as: [LibraryCity].self)
   }
 
+  public func fetchedLibraryCities() -> some AsyncSequence<Fetched<[LibraryCity]>, any Error> {
+    fetchedQuery("items:listCities", as: [LibraryCity].self)
+  }
+
   public func librarySave(id: String) -> some AsyncSequence<LibrarySave?, any Error> {
     query("items:getItem", with: ["id": id], as: LibrarySave?.self)
   }

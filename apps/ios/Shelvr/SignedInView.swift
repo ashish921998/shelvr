@@ -14,9 +14,7 @@ struct SignedInView: View {
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
-  @State private var savedCities: [String]?
-  @State private var savedCitiesAttempt = 0
-  @State private var citySearch: CuratedCity?
+  @State private var goOutLookup = GoOutLookup()
   @State private var mapFocus: MapFocus?
   @State private var searchRequestID = UUID()
   @State private var recentSearches = RecentSearches()
@@ -109,8 +107,7 @@ struct SignedInView: View {
 
   private func goOut() {
     librarySearchSeed = nil
-    if savedCities == nil { savedCitiesAttempt += 1 }
-    setPath(path + [.goOut(city: GoOutCities.start(inView: mapCity, saved: savedCities, search: citySearch))])
+    setPath(path + [.goOut(city: goOutLookup.start(inView: mapCity))])
   }
 
   private var readyPersonalRequest: UUID? {
@@ -293,14 +290,9 @@ struct SignedInView: View {
     }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }
-    .task {
-      do { for try await found in backend.curatedCity(named: "") { citySearch = found } }
-      catch { if !Task.isCancelled, citySearch == nil { citySearch = .closed } }
-    }
-    .task(id: "\(citySearch?.open == true):\(savedCitiesAttempt)") {
-      guard citySearch?.open == true else { return }
-      do { for try await listed in backend.libraryCities() { savedCities = listed.withPlaces.map(\.city) } }
-      catch {}
+    .task(id: goOutLookup.searchAttempt) { await goOutLookup.followSearch(backend.curatedCity(named: "")) }
+    .task(id: "\(goOutLookup.search?.open == true):\(goOutLookup.savedAttempt)") {
+      if goOutLookup.search?.open == true { await goOutLookup.followSaved(backend.fetchedLibraryCities()) }
     }
     .task(id: access.plan?.expiresAt) {
       if let expiration = access.plan?.expiresAt, access.pro { await access.expire(at: expiration) }
@@ -376,7 +368,7 @@ struct SignedInView: View {
     case let .dateCities(day):
       PlanCityView(target: { .datePlan(city: $0, date: day) })
     case let .goOutCities(day):
-      PlanCityView(target: { .goOut(city: $0, date: day) }, search: citySearch, singleCity: replace)
+      PlanCityView(target: { .goOut(city: $0, date: day) }, search: goOutLookup.search, singleCity: replace)
     case nil: ShellDestination()
     }
   }
