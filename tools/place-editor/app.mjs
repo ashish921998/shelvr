@@ -1133,10 +1133,14 @@ async function search(event) {
 const cityLabel = (city) =>
   [city.name, city.region, city.countryCode].filter(Boolean).join(", ");
 
-function showCity() {
+function showCityStatus() {
   const { city } = state;
-  $("city-name").value = city?.name ?? "";
   $("city-status").textContent = city === null ? "" : cityLabel(city);
+}
+
+function showCity() {
+  $("city-name").value = state.city?.name ?? "";
+  showCityStatus();
 }
 
 function chooseCity(city) {
@@ -1152,11 +1156,14 @@ function chooseCity(city) {
   void showView("list");
 }
 
+let latestCity = 0;
 async function findCity(name) {
+  const request = ++latestCity;
   const status = $("city-status");
   status.textContent = "Looking…";
   try {
     const cities = await call("cities", { name });
+    if (request !== latestCity) return;
     if (cities.length === 1) return chooseCity(cities[0]);
     status.replaceChildren(
       cities.length === 0
@@ -1171,8 +1178,13 @@ async function findCity(name) {
       ),
     );
   } catch (error) {
-    status.textContent = error.message;
+    if (request === latestCity) status.textContent = error.message;
   }
+}
+
+function typeCity() {
+  latestCity++;
+  showCityStatus();
 }
 
 async function start() {
@@ -1186,6 +1198,7 @@ async function start() {
   $("show-list").addEventListener("click", () => showView("list"));
   $("show-pool").addEventListener("click", () => showView("pool"));
   $("show-add").addEventListener("click", showAdd);
+  $("city-name").addEventListener("input", typeCity);
   $("city").addEventListener("submit", (event) => {
     event.preventDefault();
     void findCity($("city-name").value);
@@ -1199,7 +1212,7 @@ async function start() {
     $("session").textContent = `${target}: ${edit ? "editing" : "read-only"}`;
     state.options = await call("options", {});
     const city = sessionStorage.getItem(CITY_KEY);
-    if (city !== null) await findCity(city);
+    if (city !== null && latestCity === 0) await findCity(city);
   } catch (error) {
     say($("session"), error.message, "bad");
   }
