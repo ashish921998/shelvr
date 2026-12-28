@@ -15,6 +15,7 @@ struct SignedInView: View {
   @State private var mapSearchFocused = false
   @State private var mapCity: String?
   @State private var savedCities: [String]?
+  @State private var savedCitiesAttempt = 0
   @State private var citySearch: CuratedCity?
   @State private var mapFocus: MapFocus?
   @State private var searchRequestID = UUID()
@@ -108,6 +109,7 @@ struct SignedInView: View {
 
   private func goOut() {
     librarySearchSeed = nil
+    if savedCities == nil { savedCitiesAttempt += 1 }
     setPath(path + [.goOut(city: GoOutCities.start(inView: mapCity, saved: savedCities, search: citySearch))])
   }
 
@@ -295,7 +297,7 @@ struct SignedInView: View {
       do { for try await found in backend.curatedCity(named: "") { citySearch = found } }
       catch { if !Task.isCancelled, citySearch == nil { citySearch = .closed } }
     }
-    .task(id: citySearch?.open) {
+    .task(id: "\(citySearch?.open == true):\(savedCitiesAttempt)") {
       guard citySearch?.open == true else { return }
       do { for try await listed in backend.libraryCities() { savedCities = listed.withPlaces.map(\.city) } }
       catch {}
@@ -463,6 +465,8 @@ private struct PlanCityView: View {
   @State private var query = ""
   @State private var curated: CuratedCity?
   @State private var answered = ""
+  @State private var searchFailed: String?
+  @State private var searchAttempt = 0
   @State private var left = false
 
   private var name: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -501,14 +505,15 @@ private struct PlanCityView: View {
     .task(id: onlyTarget) {
       if let onlyTarget, !left { singleCity?(onlyTarget) }
     }
-    .task(id: name) {
+    .task(id: "\(searchAttempt):\(name)") {
+      searchFailed = nil
       do {
         if !name.isEmpty { try await Task.sleep(for: .milliseconds(300)) }
         for try await found in backend.curatedCity(named: name) {
           curated = found
           answered = name
         }
-      } catch {}
+      } catch { if !Task.isCancelled { searchFailed = name } }
     }
   }
 
@@ -517,12 +522,14 @@ private struct PlanCityView: View {
   }
 
   @ViewBuilder private func list(_ names: [String]) -> some View {
-    let added = name.isEmpty ? nil : curated?.adds(to: names)
-    if names.isEmpty, added == nil, answered != name {
+    switch GoOutCities.matches(name, saved: names, found: curated, answered: answered, failed: searchFailed) {
+    case .loading:
       ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-    } else if names.isEmpty, added == nil {
+    case .failed:
+      Button(copy("common.retry")) { searchAttempt += 1 }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    case .none:
       ContentUnavailableView(copy(name.isEmpty ? "plan.emptyTitle" : "hybrid.noCity"), systemImage: "mappin")
-    } else {
+    case let .cities(added, names):
       PaletteList {
         if let added { NavigationLink(added, value: target(added)) }
         ForEach(names, id: \.self) { NavigationLink($0, value: target($0)) }

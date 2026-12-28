@@ -92,9 +92,21 @@ public enum GoOutCities {
   }
 
   public static func start(inView: String?, saved: [String]?, search: CuratedCity?) -> String? {
-    guard let inView, search?.open == true, let saved, saved.count == 1,
-      PassportSection.cityKey(inView) == PassportSection.cityKey(saved[0]) else { return inView }
-    return nil
+    guard let inView, search?.open == true else { return inView }
+    guard let saved else { return nil }
+    return saved.count == 1 && PassportSection.cityKey(inView) == PassportSection.cityKey(saved[0]) ? nil : inView
+  }
+
+  public enum Matches: Equatable, Sendable {
+    case loading, failed, none
+    case cities(added: String?, saved: [String])
+  }
+
+  public static func matches(_ name: String, saved: [String], found: CuratedCity?, answered: String, failed: String?) -> Matches {
+    let added = name.isEmpty || answered != name ? nil : found?.adds(to: saved)
+    if added != nil || !saved.isEmpty { return .cities(added: added, saved: saved) }
+    if answered == name { return .none }
+    return failed == name ? .failed : .loading
   }
 }
 
