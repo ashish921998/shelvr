@@ -276,6 +276,47 @@ describe("place corrections", () => {
     expect(item?.cities).toEqual(["Lisbon"]);
     expect(item?.placesEdited).toBeUndefined();
   });
+  it("skips history for an unlocated map link until its city is known", async () => {
+    const { base, t, userId, itemId } = await setup();
+    const link = {
+      kind: "open_maps" as const,
+      label: "Map",
+      value: original.name,
+    };
+    await base.run((ctx) =>
+      ctx.db.patch(itemId, {
+        cities: undefined,
+        placePins: undefined,
+        places: undefined,
+        intents: [link],
+      }),
+    );
+    await removePlace(base, userId);
+    const save = await t.run((ctx) =>
+      ctx.runQuery(
+        api.items.getItem,
+        { id: itemId },
+        {
+          transactionLimits: { databaseQueries: 3 },
+        },
+      ),
+    );
+    expect(save?.intents).toEqual([link]);
+    await base.run((ctx) => ctx.db.patch(itemId, { cities: [original.city] }));
+    expect((await t.query(api.items.getItem, { id: itemId }))?.intents).toEqual(
+      [],
+    );
+  });
+  it("still hides a matching pin on a save with no city or place labels", async () => {
+    const { base, t, userId, itemId } = await setup();
+    await base.run((ctx) =>
+      ctx.db.patch(itemId, { cities: undefined, places: undefined }),
+    );
+    await removePlace(base, userId);
+    expect(
+      (await t.query(api.items.getItem, { id: itemId }))?.placePins,
+    ).toEqual([]);
+  });
   it("leaves a removed place out of the editor and shows it again when the owner adds it back", async () => {
     const { base, t, userId, itemId } = await setup();
     await removePlace(base, userId);
