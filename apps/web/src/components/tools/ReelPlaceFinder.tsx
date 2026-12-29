@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRightIcon, LockClosedIcon } from "@heroicons/react/24/outline";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 import MapCta from "@/components/MapCta";
 import PlaceSketch from "@/components/tools/PlaceSketch";
@@ -25,16 +25,30 @@ export default function ReelPlaceFinder() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const active = useRef<AbortController | null>(null);
+
+  useEffect(() => () => active.current?.abort(), []);
+
+  function editLink(value: string) {
+    active.current?.abort();
+    active.current = null;
+    setLink(value);
+    setBusy(false);
+    setProblem(null);
+    setLoaded(null);
+  }
 
   async function find(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (active.current) return;
     const url = parseReelLink(link);
     if (!url) {
       setProblem(BAD_LINK);
       setLoaded(null);
       return;
     }
+    active.current = new AbortController();
+    const { signal } = active.current;
     setBusy(true);
     setProblem(null);
     setLoaded(null);
@@ -43,7 +57,9 @@ export default function ReelPlaceFinder() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url }),
+        signal,
       });
+      if (signal.aborted) return;
       if (response.status === 429) {
         setProblem("Lots of people are using this right now. Try again soon.");
         captureWebAnalyticsEvent("place_tool_failed", { reason: "busy" });
@@ -57,6 +73,7 @@ export default function ReelPlaceFinder() {
       const found = response.ok
         ? parseReelPlaces(await response.json())
         : undefined;
+      if (signal.aborted) return;
       if (!found) {
         setProblem("The finder is having trouble. Try again in a moment.");
         captureWebAnalyticsEvent("place_tool_failed", {
@@ -69,10 +86,14 @@ export default function ReelPlaceFinder() {
         count: found.places.length,
       });
     } catch {
+      if (signal.aborted) return;
       setProblem("Couldn’t reach the finder. Try again in a moment.");
       captureWebAnalyticsEvent("place_tool_failed", { reason: "network" });
     } finally {
-      setBusy(false);
+      if (!signal.aborted) {
+        active.current = null;
+        setBusy(false);
+      }
     }
   }
 
@@ -101,7 +122,7 @@ export default function ReelPlaceFinder() {
           spellCheck={false}
           placeholder="https://www.instagram.com/reel/…"
           value={link}
-          onChange={(event) => setLink(event.target.value)}
+          onChange={(event) => editLink(event.target.value)}
           aria-describedby={problem ? "reel-problem" : undefined}
           className="mt-2 block min-h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
         />
