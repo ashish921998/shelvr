@@ -296,10 +296,20 @@ function prepareDevice(udid) {
   const listing = JSON.parse(
     run("xcrun", ["simctl", "list", "devices", "-j"]).stdout,
   );
-  const known = Object.values(listing.devices)
-    .flat()
-    .find((device) => device.udid === udid);
+  const devices = Object.values(listing.devices).flat();
+  const known = devices.find((device) => device.udid === udid);
   if (!known) throw new Error(`Simulator ${udid} does not exist`);
+  if (!process.env.CI && known.state !== "Booted") {
+    const other = devices.find(
+      (device) =>
+        device.udid !== udid && ["Booted", "Booting"].includes(device.state),
+    );
+    if (other) {
+      throw new Error(
+        `Simulator ${other.udid} is active. Wait before starting ${udid}.`,
+      );
+    }
+  }
   const busy = deviceInUse(udid);
   if (busy.length > 0) {
     throw new Error(

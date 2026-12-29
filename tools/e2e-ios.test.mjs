@@ -267,7 +267,15 @@ function fixture(t) {
       mode: 0o755,
     });
   stub("ps", "exit 0");
-  stub("xcrun", `echo '{"devices":{"ios":[{"udid":"fake-device"}]}}'`);
+  stub(
+    "xcrun",
+    `
+    if [ "$2" = list ]; then
+      echo "$DEVICES"
+    else
+      echo "$*" >> apps/ios/build/e2e/device-commands
+    fi`,
+  );
   stub("../../apps/ios/Config/prepare-billing.sh", "exit 0");
   stub(
     "convex",
@@ -303,6 +311,9 @@ function fixture(t) {
           ...process.env,
           PATH: bin + ":" + process.env.PATH,
           E2E_DEVICE: "fake-device",
+          DEVICES: JSON.stringify({
+            devices: { ios: [{ udid: "fake-device", state: "Booted" }] },
+          }),
           ...env,
         },
       },
@@ -319,6 +330,22 @@ function fixture(t) {
   };
   return { run, work };
 }
+
+test("local journeys leave another session's simulator alone", async (t) => {
+  const { work, run } = fixture(t);
+  for (const state of ["Booted", "Booting"]) {
+    const devices = {
+      ios: [{ udid: "fake-device", state: "Shutdown" }],
+      older: [{ udid: "busy-device", state }],
+    };
+    const result = await run({ CI: "", DEVICES: JSON.stringify({ devices }) })
+      .result;
+    assert.equal(result.code, 1);
+    assert.match(result.output, /busy-device is active/);
+    assert.ok(!existsSync(join(work, "device-commands")));
+    assert.ok(!existsSync(join(work, "backend.pid")));
+  }
+});
 
 for (const phase of ["dev", "env"]) {
   test(`parent SIGTERM stops the active Convex ${phase} group and releases the checkout`, async (t) => {
