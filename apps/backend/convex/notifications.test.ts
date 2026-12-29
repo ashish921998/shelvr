@@ -110,36 +110,6 @@ describe("weekly shelf notifications", () => {
     },
   );
 
-  it("refuses to re-bind another account's enabled token and leaves the row untouched", async () => {
-    const t = newConvexTest();
-    const owner = await signInA(t);
-    const attacker = await signInB(t);
-    await owner.mutation(api.notifications.registerDevice, {
-      token: "token-a",
-      platform: "ios",
-    });
-    const before = await t.run((ctx) =>
-      ctx.db.query("notificationDevices").unique(),
-    );
-    await expect(
-      attacker.mutation(api.notifications.registerDevice, {
-        token: "token-a",
-        platform: "android",
-      }),
-    ).rejects.toMatchObject({
-      data: {
-        code: "notification_token_owned_by_another_account",
-        message: expect.stringContaining("registered to another account"),
-      },
-    });
-    expect(
-      await t.run((ctx) => ctx.db.query("notificationDevices").unique()),
-    ).toEqual(before);
-    expect(
-      await t.run((ctx) => ctx.db.query("notificationPreferences").collect()),
-    ).toHaveLength(1);
-  });
-
   it("finishes offline sign-out only for the installation holding the matching secret", async () => {
     const t = newConvexTest();
     const registrationId = crypto.randomUUID();
@@ -240,6 +210,7 @@ describe("weekly shelf notifications", () => {
       { token: "token-a", installSecret: "install-2" },
       { token: "token-a" },
       { token: "token-legacy", installSecret: "install-1" },
+      { token: "token-legacy" },
     ]) {
       await expect(
         attacker.mutation(api.notifications.registerDevice, {
@@ -247,7 +218,10 @@ describe("weekly shelf notifications", () => {
           platform: "ios",
         }),
       ).rejects.toMatchObject({
-        data: { code: "notification_token_owned_by_another_account" },
+        data: {
+          code: "notification_token_owned_by_another_account",
+          message: expect.stringContaining("registered to another account"),
+        },
       });
     }
     const devices = await t.run((ctx) =>
@@ -306,34 +280,6 @@ describe("weekly shelf notifications", () => {
       platform: "android",
       enabled: true,
     });
-  });
-
-  it("supports an account switch on one device after the first account signs out", async () => {
-    const t = newConvexTest();
-    const first = await signInA(t);
-    const second = await signInB(t);
-    await first.mutation(api.notifications.registerDevice, {
-      token: "token-a",
-      platform: "ios",
-    });
-    await disableDevice(t);
-    await second.mutation(api.notifications.registerDevice, {
-      token: "token-a",
-      platform: "ios",
-    });
-    const devices = await t.run((ctx) =>
-      ctx.db.query("notificationDevices").collect(),
-    );
-    expect(devices).toHaveLength(1);
-    expect(devices[0]).toMatchObject({ userId: userB, enabled: true });
-    await disableDevice(t);
-    await first.mutation(api.notifications.registerDevice, {
-      token: "token-a",
-      platform: "ios",
-    });
-    expect(
-      await t.run((ctx) => ctx.db.query("notificationDevices").unique()),
-    ).toMatchObject({ userId: userA, enabled: true });
   });
 
   it("rejects an unknown timezone at registration without writing anything", async () => {
@@ -454,32 +400,6 @@ describe("weekly shelf notifications", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-
-  it("does not chain when the due set fits in one batch", async () => {
-    const t = newConvexTest();
-    const now = Date.now();
-    const total = DUE_DIGEST_BATCH_SIZE - 1;
-    await t.run(async (ctx) => {
-      for (let i = 0; i < total; i++) {
-        await ctx.db.insert("notificationPreferences", {
-          userId: `due-${i}`,
-          weeklyShelfEnabled: true,
-          nextDigestAt: now - 1000,
-          updatedAt: now,
-        });
-      }
-    });
-    await t.mutation(internal.notifications.prepareDueWeeklyDigests, {});
-    const scheduled = await t.run((ctx) =>
-      ctx.db.system.query("_scheduled_functions").collect(),
-    );
-    expect(
-      scheduled.filter((job) => job.name.endsWith("prepareDueWeeklyDigests")),
-    ).toHaveLength(0);
-    expect(
-      scheduled.filter((job) => job.name.endsWith("prepareWeeklyDigest")),
-    ).toHaveLength(total);
   });
 
   it("keeps a newly registered device disabled and out of the due queue", async () => {

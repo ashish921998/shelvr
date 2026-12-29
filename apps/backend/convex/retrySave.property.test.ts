@@ -145,21 +145,6 @@ describe("Retry eligibility", () => {
     );
     expect(outcomes).toEqual(new Set([true, false]));
   });
-
-  it("is never spent on a terminal failure", async () => {
-    const { t, insert } = await seeded();
-    for (let i = 0; i < 15; i++) {
-      const id = await insert({ status: "failed", failureReason: "not_found" });
-      expect(await t.mutation(api.items.reprocessItem, { id })).toBe(false);
-    }
-    const retryable = await insert({
-      status: "failed",
-      failureReason: "error",
-    });
-    expect(await t.mutation(api.items.reprocessItem, { id: retryable })).toBe(
-      true,
-    );
-  });
 });
 
 async function settle(

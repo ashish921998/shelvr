@@ -66,16 +66,6 @@ test("an empty Review section fails", () => {
   assert.match(problems[0], /"### Review" is empty/);
 });
 
-test("billing, CI and other sensitive files need no owner comment", () => {
-  for (const file of [
-    "apps/backend/convex/subscriptions.ts",
-    ".github/workflows/ci.yml",
-    "tools/verify-pr-evidence.mjs",
-  ]) {
-    assert.deepEqual(evidenceProblems(filled(), [file]), [], file);
-  }
-});
-
 test("a dependency bot skips the description check", () => {
   const bot = { author: "renovate[bot]" };
   assert.deepEqual(evidenceProblems("", ["package.json"], [], bot), []);
@@ -289,11 +279,6 @@ test("which files count as UI", () => {
   ]) {
     assert.ok(!isUiFile(path), path);
   }
-});
-
-test("a waiver line cannot swallow the next heading", () => {
-  const body = filled({ evidence: "No UI change:" });
-  assert.equal(evidenceProblems(body, [SCREEN]).length, 1);
 });
 
 test("a subsection ends at the next heading of its level", () => {

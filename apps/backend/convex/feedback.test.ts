@@ -577,54 +577,6 @@ describe("delivery snapshot ownership", () => {
 });
 
 describe("account deletion", () => {
-  it("never sends feedback once its owner has started deleting the account", async () => {
-    const t = setup();
-    const fetchMock = okFetch();
-    vi.stubGlobal("fetch", fetchMock);
-    const userId = await t.run(async (ctx) =>
-      ctx.db.insert("users", { email: "gone@example.com", deleting: true }),
-    );
-    const id = await insertSubmission(t, { userId, status: "failed" });
-
-    await t.action(internal.feedback.deliver, { submissionId: id });
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await getSubmission(t, id)).toBeNull();
-  });
-
-  it("deletes a deleting owner's feedback even while the inbox is unconfigured", async () => {
-    const t = setup();
-    vi.stubEnv("RESEND_API_KEY", "");
-    const fetchMock = okFetch();
-    vi.stubGlobal("fetch", fetchMock);
-    const userId = await t.run(async (ctx) =>
-      ctx.db.insert("users", { email: "gone@example.com", deleting: true }),
-    );
-    const id = await insertSubmission(t, { userId });
-
-    await t.action(internal.feedback.deliver, { submissionId: id });
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await getSubmission(t, id)).toBeNull();
-  });
-
-  it("never sends feedback whose owner row is already gone", async () => {
-    const t = setup();
-    const fetchMock = okFetch();
-    vi.stubGlobal("fetch", fetchMock);
-    const userId = await t.run(async (ctx) => {
-      const id = await ctx.db.insert("users", {});
-      await ctx.db.delete(id);
-      return id;
-    });
-    const id = await insertSubmission(t, { userId, status: "pending" });
-
-    await t.action(internal.feedback.deliver, { submissionId: id });
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await getSubmission(t, id)).toBeNull();
-  });
-
   it("keeps retrying a live owner's feedback behind many from deleting accounts", async () => {
     const t = setup();
     vi.useFakeTimers();

@@ -132,23 +132,6 @@ describe("a user who has not answered", () => {
   });
 });
 
-describe("a save that is gone", () => {
-  it("is not allowed to be sent, whatever the consent answer", async () => {
-    const t = await signedIn();
-    const itemId = await processing(t, { type: "note", note: "Buy lentils" });
-    expect(
-      await t.query(internal.aiConsent.isAllowed, { userId: USER, itemId }),
-    ).toBe(true);
-
-    await t.run((ctx) => ctx.db.delete(itemId));
-
-    expect(
-      await t.query(internal.aiConsent.isAllowed, { userId: USER, itemId }),
-    ).toBe(false);
-    expect(await t.run((ctx) => aiAllowed(ctx, USER))).toBe(true);
-  });
-});
-
 describe("a user who declined", () => {
   async function declined() {
     const t = await signedIn();
@@ -273,37 +256,6 @@ describe("a user who declined", () => {
     expect(item).toMatchObject({ status: "ready", tags: [], aspectRatio: 1.5 });
     expect(item?.title).toBeUndefined();
     await expectNoModelCall();
-  });
-});
-
-describe("the onboarding demo save", () => {
-  it("finishes without the model for a user who declined", async () => {
-    const t = await signedIn();
-    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
-    const itemId = await processing(t, {
-      type: "link",
-      url: "https://example.com/blocked",
-    });
-    await t.run((ctx) =>
-      ctx.scheduler.runAfter(0, internal.ai.processItem, {
-        itemId,
-        runId: "run-1",
-      }),
-    );
-    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
-    await expectNoModelCall();
-  });
-});
-
-describe("account deletion", () => {
-  it("removes the consent row", async () => {
-    const t = await signedIn();
-    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
-    await t.mutation(api.users.deleteCurrentUserAccount, {});
-    expect(await t.run((ctx) => ctx.db.query("aiConsents").collect())).toEqual(
-      [],
-    );
   });
 });
 

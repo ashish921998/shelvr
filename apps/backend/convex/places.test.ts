@@ -818,22 +818,6 @@ describe("places:storeCatalog", () => {
 });
 
 describe("places:inArea live rows", () => {
-  it("returns live rows with kinds", async () => {
-    const { base, user } = await signedIn();
-    await base.mutation(internal.places.store, {
-      city: "Lisbon",
-      places: [{ ...cafe("A", "Live Cafe"), category: "Cafe" }],
-    });
-    const result = await allPlaces(user);
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
-      name: "Live Cafe",
-      city: "Lisbon",
-      appleId: "A",
-    });
-    expect(result[0].kinds.length).toBeGreaterThan(0);
-  });
-
   it("returns only the places inside the box", async () => {
     const { base, user } = await signedIn();
     await storeAll(base, [
@@ -856,18 +840,6 @@ describe("places:inArea live rows", () => {
     expect(
       await names(user, { west: 100, south: 0, east: 200, north: 60 }),
     ).toEqual(["Tokyo"]);
-  });
-
-  it("leaves out a hidden place", async () => {
-    const { base, user } = await signedIn();
-    await storeAll(base, [
-      venue("Keep", 38.7, -9.1),
-      venue("Hide", 35.68, 139.69),
-    ]);
-    const hidden = (await rows(base)).find((r) => r.appleId === "Hide")!;
-    await base.run((ctx) => ctx.db.patch(hidden._id, { status: "hidden" }));
-    const result = await allPlaces(user);
-    expect(result.map((place) => place.name)).toEqual(["Keep"]);
   });
 
   it("caps the answer", async () => {

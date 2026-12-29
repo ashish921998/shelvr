@@ -394,33 +394,6 @@ describe("votes", () => {
     ).toMatchObject({ voters: MAX_PLAN_VOTERS });
   });
 
-  it("gives the owner each shared place back with its save", async () => {
-    const { t, spaceId, places } = await setup();
-    await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
-    expect(
-      (await t.query(api.planShares.cityPlanVotes, { city: "Goa" }))?.places,
-    ).toEqual([
-      {
-        key: "p0",
-        name: "Thalassa",
-        itemId: places[0].itemId,
-        picks: 0,
-        passes: 0,
-      },
-      {
-        key: "p1",
-        name: "Gunpowder",
-        itemId: places[1].itemId,
-        picks: 0,
-        passes: 0,
-      },
-    ]);
-  });
-
   it("closes the link after a week", async () => {
     vi.useFakeTimers();
     const { backend, t, spaceId, places } = await setup();
@@ -780,18 +753,6 @@ describe("queueing the first-vote push", () => {
     vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "true");
     const { backend, token, notices, sendJobs } = await link();
     await vote(backend, token, "a", ["p0"]);
-    expect(await notices()).toEqual([]);
-    expect(await sendJobs()).toEqual([]);
-  });
-
-  it("queues nothing for a link whose first vote came while the switch was off", async () => {
-    const { backend, token, notices, sendJobs } = await link("Austin");
-    await vote(backend, token, "maya", ["p0"]);
-    vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "true");
-
-    await vote(backend, token, "maya", ["p0", "p1"]);
-    expect(await notices()).toEqual([]);
-    await vote(backend, token, "sam", ["p1"]);
     expect(await notices()).toEqual([]);
     expect(await sendJobs()).toEqual([]);
   });

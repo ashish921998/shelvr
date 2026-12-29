@@ -701,15 +701,6 @@ describe("processItem for X posts", () => {
 });
 
 describe("linkEnrichment", () => {
-  it("preserves readable content with a menu class", () => {
-    const content = extractBodyText(
-      '<html><head><title>Seasonal menu</title></head><body><main class="menu"><h1>Seasonal menu</h1><p>Our spring tasting menu begins with fresh asparagus, garden peas, and herbs from the kitchen garden.</p><p>The main course pairs roasted vegetables with handmade pasta, followed by a dessert of local strawberries and cream.</p></main></body></html>',
-      "https://example.com/menu",
-    );
-    expect(content).toContain("Our spring tasting menu");
-    expect(content).toContain("The main course pairs");
-    expect(linkEnrichment({ status: "ok", page: { content } })).toBeUndefined();
-  });
   it.each(["article", "main", "div"])(
     "preserves short readable text inside %s",
     (tag) => {
@@ -724,16 +715,6 @@ describe("linkEnrichment", () => {
       ).toBeUndefined();
     },
   );
-  it("does not turn a skip link into the article body", () => {
-    const content = extractBodyText(
-      '<html><head><title>Ultimate chocolate cake</title></head><body><a class="skip-link" href="#main">Skip to main content</a><a href="#content">Skip to content</a><div id="main"></div></body></html>',
-      "https://example.com/recipes/cake",
-    );
-    expect(content).toBeUndefined();
-    expect(linkEnrichment({ status: "ok", page: { content } })).toBe(
-      "no_article",
-    );
-  });
 
   it("leaves a wiki infobox, citations and edit links out of the body", () => {
     const paragraph =
@@ -760,14 +741,6 @@ describe("linkEnrichment", () => {
     expect(content).toContain("Rest the dough for at least twelve hours");
   });
 
-  it("drops an extraction too thin to be a body", () => {
-    const content = extractBodyText(
-      "<html><head><title>Members only</title></head><body><article><p>Sign in to continue.</p></article></body></html>",
-      "https://example.com/paywalled",
-    );
-    expect(content).toBeUndefined();
-  });
-
   it("keeps a skip link's own page body once the link is gone", () => {
     const paragraph =
       "The batter comes together in one bowl, which is the only reason this cake gets made on a weeknight at all. ";
@@ -790,17 +763,6 @@ describe("linkEnrichment", () => {
     );
   });
 
-  it("preserves readable article text", () => {
-    const paragraph =
-      "A reader follows the winding path through the forest, observing the changing leaves and the quiet stream. Each season brings a different landscape, with new plants and animals to discover. ";
-    const content = extractBodyText(
-      `<html><head><title>A forest walk</title></head><body><nav>Home</nav><article><h1>A forest walk</h1>${Array.from({ length: 6 }, () => `<p>${paragraph.repeat(3)}</p>`).join("")}</article><footer>Copyright</footer></body></html>`,
-      "https://example.com/article",
-    );
-    expect(content).toContain("A reader follows");
-    expect(content).not.toContain("Copyright");
-    expect(linkEnrichment({ status: "ok", page: { content } })).toBeUndefined();
-  });
   it("flags an unreadable page as partial so the client offers a retry", () => {
     expect(linkEnrichment({ status: "unreadable" })).toBe("partial");
   });

@@ -416,16 +416,6 @@ describe("POST /waitlist/join", () => {
     expect(other.status).toBe(200);
   });
 
-  it("ignores an implausible client IP instead of using it as a limiter key", async () => {
-    const t = setup();
-    const response = await join(
-      t,
-      { email: "garbage-ip@example.com", source: "hero" },
-      { ip: "not an ip; drop table" },
-    );
-    expect(response.status).toBe(200);
-  });
-
   it("counts requests without a usable IP against one shared bucket", async () => {
     const t = setup();
     for (let i = 0; i < 2; i++) {

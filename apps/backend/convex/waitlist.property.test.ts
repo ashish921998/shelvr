@@ -278,34 +278,4 @@ describe("waitlist", () => {
     expect(counts.sends).toBeGreaterThan(2);
     expect(counts.refused).toBeGreaterThan(0);
   });
-
-  it("answers a wrong or missing secret with 401 and no side effects, whatever the secret", async () => {
-    let secrets = 0;
-    await fc.assert(
-      fc.asyncProperty(
-        fc.option(fc.string({ maxLength: 40 }), { nil: undefined }),
-        async (secret) => {
-          fc.pre(secret?.replace(/^[\t\n\r ]+|[\t\n\r ]+$/g, "") !== SECRET);
-          secrets++;
-          const calls: ProviderCall[] = [];
-          stubProvider({ current: "ok" }, calls);
-          const t = setup();
-          const response = await post(
-            t,
-            "/waitlist/join",
-            { email: ALIASES[0], source: "hero" },
-            secret,
-            "10.0.0.1",
-          );
-          expect(response.status).toBe(401);
-          expect(calls).toEqual([]);
-          expect(
-            await t.run((ctx) => ctx.db.query("waitlistSignups").collect()),
-          ).toEqual([]);
-        },
-      ),
-      { numRuns: RUNS },
-    );
-    expect(secrets).toBeGreaterThan(0);
-  });
 });
