@@ -86,7 +86,15 @@ for (const name of ["claude", "droid"]) {
       issues: ["issue", "body", "title"],
       pull_request: ["pull_request", "body", "title"],
     };
-    for (const event_name of Object.keys(on)) {
+    const expected = [
+      "issue_comment",
+      "pull_request_review_comment",
+      "pull_request_review",
+      "issues",
+    ];
+    if (name === "droid") expected.push("pull_request");
+    assert.deepEqual(Object.keys(on).sort(), expected.sort());
+    for (const event_name of expected) {
       const [object, ...keys] = fields[event_name];
       for (const key of keys) {
         const matches = (value) =>
