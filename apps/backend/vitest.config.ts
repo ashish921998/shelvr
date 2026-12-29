@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     maxWorkers: isCI ? undefined : Math.min(3, availableParallelism()),
+    silent: isCI ? "passed-only" : undefined,
     setupFiles: ["./vitest.setup.ts"],
     include: ["convex/**/*.test.ts"],
     coverage: {
