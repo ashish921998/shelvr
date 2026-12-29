@@ -9,7 +9,12 @@ import { createRepo } from "./temp-repo.mjs";
 const file = ".github/workflows/swift-ios.yml";
 const source = readFileSync(file, "utf8");
 const { on, jobs } = parse(source);
-const { scope, "swift-ios": swift, "swift-gate": gate } = jobs;
+const {
+  scope,
+  "swift-tests": tests,
+  "swift-ios": build,
+  "swift-gate": gate,
+} = jobs;
 const paths = on.push.paths;
 const RESULTS = ["success", "failure", "cancelled", "skipped"];
 
@@ -20,7 +25,7 @@ test("the Swift gate reports on every pull request and is never skipped", () => 
   assert.ok(Object.hasOwn(on, "pull_request"));
   assert.equal(on.pull_request, null);
   assert.equal(gate.if, "always()");
-  assert.deepEqual(gate.needs, ["scope", "swift-ios"]);
+  assert.deepEqual(gate.needs, ["scope", "swift-tests", "swift-ios"]);
   assert.equal(gate.strategy, undefined);
   assert.equal(gate.steps.length, 1);
   assert.equal(gate.steps[0].if, undefined);
@@ -34,24 +39,29 @@ test("no other job reports under the Swift gate's name", () => {
   assert.equal(names.filter((name) => name === gate.name).length, 1);
 });
 
-test("the Swift gate passes only when the Swift job passed or had nothing to check", () => {
+test("the Swift gate passes only when both jobs passed or both were out of scope", () => {
   assert.deepEqual(gate.steps[0].env, {
     OUTCOME:
-      "${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-ios.result }}",
+      "${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-tests.result }}/${{ needs.swift-ios.result }}",
   });
   const passed = [];
   for (const scopeResult of RESULTS) {
     for (const changed of ["true", "false", ""]) {
-      for (const swiftResult of RESULTS) {
-        const OUTCOME = `${scopeResult}/${changed}/${swiftResult}`;
-        const { status } = runStep(gate.steps[0], {
-          env: { ...process.env, OUTCOME },
-        });
-        if (status === 0) passed.push(OUTCOME);
+      for (const testResult of RESULTS) {
+        for (const buildResult of RESULTS) {
+          const OUTCOME = `${scopeResult}/${changed}/${testResult}/${buildResult}`;
+          const { status } = runStep(gate.steps[0], {
+            env: { ...process.env, OUTCOME },
+          });
+          if (status === 0) passed.push(OUTCOME);
+        }
       }
     }
   }
-  assert.deepEqual(passed, ["success/true/success", "success/false/skipped"]);
+  assert.deepEqual(passed, [
+    "success/true/success/success",
+    "success/false/skipped/skipped",
+  ]);
 });
 
 test("a failing step fails its job, and the tests and the build always run", () => {
@@ -59,22 +69,27 @@ test("a failing step fails its job, and the tests and the build always run", () 
     for (const part of [job, ...job.steps])
       assert.equal(part["continue-on-error"], undefined, id);
   }
-  for (const command of ["swift test", "xcodebuild"]) {
-    const step = swift.steps.find(({ run }) => run?.startsWith(command));
+  for (const [job, command] of [
+    [tests, "swift test"],
+    [build, "xcodebuild"],
+  ]) {
+    const step = job.steps.find(({ run }) => run?.startsWith(command));
     assert.ok(step, command);
     assert.equal(step.if, undefined, command);
     assert.doesNotMatch(step.run, /[|;&]/, command);
   }
 });
 
-test("only the scope decides whether the macOS runner starts", () => {
+test("only the scope decides whether the macOS runners start", () => {
   assert.equal(scope.if, undefined);
   assert.equal(scope.outputs.swift, "${{ steps.scope.outputs.swift }}");
-  assert.equal(swift.needs, "scope");
-  assert.equal(swift.if, "needs.scope.outputs.swift == 'true'");
+  for (const swift of [tests, build]) {
+    assert.equal(swift.needs, "scope");
+    assert.equal(swift.if, "needs.scope.outputs.swift == 'true'");
+  }
   assert.deepEqual(
     Object.keys(jobs).filter((id) => jobs[id]["runs-on"] !== "ubuntu-latest"),
-    ["swift-ios"],
+    ["swift-tests", "swift-ios"],
   );
 });
 
@@ -107,7 +122,7 @@ const mergePullRequest = (
   repo.git("merge", "--quiet", "--no-ff", "-m", "merge", "change");
 };
 
-test("a pull request starts the Swift job exactly when it changes a listed path", (t) => {
+test("a pull request starts the Swift jobs exactly when it changes a listed path", (t) => {
   const repo = createRepo("swift-scope-");
   t.after(repo.remove);
   repo.commit("base", {
@@ -232,7 +247,7 @@ test("a pull request that undoes a merged Swift change counts it despite two mer
   }
 });
 
-test("a push or manual run always starts the Swift job, and an unreadable diff fails", (t) => {
+test("a push or manual run always starts the Swift jobs, and an unreadable diff fails", (t) => {
   const repo = createRepo("swift-scope-");
   t.after(repo.remove);
   repo.commit("only commit", { [file]: source });
