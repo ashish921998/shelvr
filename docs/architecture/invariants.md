@@ -58,22 +58,22 @@ fixed it has the details.
 
 Backend paths are under `apps/backend/convex`.
 
-| ID  | Row      | What breaks                                                                                             | Harm      | Status                |
-| --- | -------- | ------------------------------------------------------------------------------------------------------- | --------- | --------------------- |
-| C1  | NOTE-05  | A push Expo accepted is recorded as failed, so the same save can be reminded again                      | display   | fixed by #1230, #1231 |
-| C2  | NOTE-18  | Two weekly shelves 23 hours apart after a time-zone change                                              | display   | live                  |
-| C3  | SPACE-11 | Two spaces whose names differ only in case can both exist                                               | display   | live, no effect now   |
-| C4  | NOTE-27  | A trip-eve push 9 hours after a weekly shelf, against the documented 20-hour gap                        | display   | live, may be intended |
-| C5  | IOS-08   | The iOS "read-only" retry spends a second rate-limit token                                              | money     | live, small           |
-| C6  | AND-46   | Android shows "Saved to day" for a different evening at the same coordinates                            | display   | fixed by #1191        |
-| C7  | AND-01   | One failed Keystore read at launch deletes queued shares and revokes push                               | data loss | fixed by #1209        |
-| C8  | INV-07   | A pending invite never settles if its one `checkInvite` job fails, so the referrer's reward never comes | stuck     | conditional           |
-| C9  | CONS-12  | Three waitlist emails to one inbox within 24 hours, not two                                             | privacy   | live, wording         |
-| C10 | ACCT-15  | Deletion may leave a native Sign in with Apple grant unrevoked                                          | privacy   | unverified            |
-| C11 | IOS-21   | iOS account deletion leaves `trial-primer-<id>` and the cancel-survey keychain item                     | privacy   | live, small           |
-| C12 | SAVE-31  | Search misses list pin names when a rerun dies between `pinListPlaces` and `finalizeItem`               | display   | conditional           |
-| C13 | AND-19   | An undecryptable push-registration store on Android never recovers                                      | stuck     | conditional           |
-| C14 | AND-50   | A retried Android trip create makes a second trip and pays for the planning again                       | money     | fixed by #1205        |
+| ID  | Row      | What breaks                                                                                             | Harm      | Status                                |
+| --- | -------- | ------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------- |
+| C1  | NOTE-05  | A push Expo accepted is recorded as failed, so the same save can be reminded again                      | display   | fixed by #1230, #1231                 |
+| C2  | NOTE-18  | Two weekly shelves 23 hours apart after a time-zone change                                              | display   | live                                  |
+| C3  | SPACE-11 | Two spaces whose names differ only in case can both exist                                               | display   | live, no effect now                   |
+| C4  | NOTE-27  | A trip-eve push 9 hours after a weekly shelf, against the documented 20-hour gap                        | display   | live, may be intended                 |
+| C5  | IOS-08   | The iOS "read-only" retry spends a second rate-limit token                                              | money     | live, small                           |
+| C6  | AND-46   | Android shows "Saved to day" for a different evening at the same coordinates                            | display   | fixed by #1191                        |
+| C7  | AND-01   | One failed Keystore read at launch deletes queued shares and revokes push                               | data loss | fixed by #1209                        |
+| C8  | INV-07   | A pending invite never settles if its one `checkInvite` job fails, so the referrer's reward never comes | stuck     | conditional                           |
+| C9  | CONS-12  | Three waitlist emails to one inbox within 24 hours, not two                                             | privacy   | live, wording                         |
+| C10 | ACCT-15  | Deletion may leave a native Sign in with Apple grant unrevoked                                          | privacy   | unverified                            |
+| C11 | IOS-21   | iOS account deletion leaves `trial-primer-<id>` and the cancel-survey keychain item                     | privacy   | live, small                           |
+| C12 | SAVE-31  | Search misses list pin names when a rerun dies between `pinListPlaces` and `finalizeItem`               | display   | conditional                           |
+| C13 | AND-19   | An undecryptable push-registration store on Android never recovers                                      | stuck     | conditional                           |
+| C14 | AND-50   | A retried Android trip create makes a second trip and pays for the planning again                       | money     | fixed by #1205 until the app restarts |
 
 **C2. Two weekly shelves 23 hours apart.** The shelf's dedupe key is the UTC week
 (`model/weeklyShelf.ts:31-36`, `notifications.ts:580-589`) but the schedule is Sunday 09:00 local.
