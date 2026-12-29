@@ -7,6 +7,36 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("keeps cities that move before a saved offset when the list is edited", async () => {
+  vi.useFakeTimers();
+  const backend = newConvexTest({ transactionLimits: true });
+  const { userId } = await signedInUser(backend);
+  const cities = Array.from({ length: 501 }, (_, i) => `Town ${i}`);
+  const itemId = await backend.run((ctx) =>
+    ctx.db.insert("items", {
+      userId,
+      type: "link",
+      status: "ready",
+      cities,
+      tags: [],
+      searchText: "",
+    }),
+  );
+  await backend.mutation(internal.cityPhotos.backfillPage, { cursor: null });
+  const jobs = await backend.run((ctx) =>
+    ctx.db.system.query("_scheduled_functions").collect(),
+  );
+  const next = jobs.find((job) => job.name.includes("backfillPage"));
+  await backend.run((ctx) =>
+    ctx.db.patch(itemId, { cities: cities.slice(11) }),
+  );
+  await backend.mutation(internal.cityPhotos.backfillPage, next!.args[0]);
+  const photos = await backend.run((ctx) =>
+    ctx.db.query("cityPhotos").collect(),
+  );
+  expect(photos).toHaveLength(501);
+});
+
 it("queues every city across dense pages and oversized saves within the transaction limit", async () => {
   vi.useFakeTimers();
   const backend = newConvexTest({ transactionLimits: true });

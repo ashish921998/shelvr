@@ -7,6 +7,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
+import { sha256Hex } from "./model/captureTokens";
 import {
   CITY_PHOTO_RECOVER_BATCH,
   CITY_PHOTO_RETRY_MS,
@@ -120,7 +121,7 @@ export const store = internalMutation({
 async function backfillBatch(
   ctx: QueryCtx,
   cursor: string | null,
-  resume?: { itemId: Id<"items">; offset: number },
+  resume?: { itemId: Id<"items">; offset: number; citiesHash?: string },
 ) {
   const result = await ctx.db.query("items").paginate({
     cursor,
@@ -132,7 +133,11 @@ async function backfillBatch(
   let remaining = BACKFILL_CITIES;
   for (const item of result.page.slice(Math.max(0, start))) {
     if (!item.cities) continue;
-    const offset = resume?.itemId === item._id ? resume.offset : 0;
+    const offset =
+      resume?.itemId === item._id &&
+      resume.citiesHash === (await sha256Hex(JSON.stringify(item.cities)))
+        ? resume.offset
+        : 0;
     const cities = item.cities.slice(offset, offset + remaining);
     page.push({ ...item, cities });
     if (offset + cities.length < item.cities.length) {
@@ -140,7 +145,11 @@ async function backfillBatch(
         page,
         next: {
           cursor,
-          resume: { itemId: item._id, offset: offset + cities.length },
+          resume: {
+            itemId: item._id,
+            offset: offset + cities.length,
+            citiesHash: await sha256Hex(JSON.stringify(item.cities)),
+          },
         },
       };
     }
@@ -155,7 +164,13 @@ async function backfillBatch(
 export const backfillPage = internalMutation({
   args: {
     cursor: v.union(v.string(), v.null()),
-    resume: v.optional(v.object({ itemId: v.id("items"), offset: v.number() })),
+    resume: v.optional(
+      v.object({
+        itemId: v.id("items"),
+        offset: v.number(),
+        citiesHash: v.optional(v.string()),
+      }),
+    ),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
