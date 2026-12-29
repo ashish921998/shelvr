@@ -39,6 +39,7 @@ import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 const LEGACY_READ_LIMIT = 15_000;
 const COUNT_BATCH = 250;
 const COUNT_STATUSES = ["rewarded", "granting", "pending"] as const;
+const EMPTY_COUNTS = { pendingFriends: 0, earnedMonths: 0 };
 const CODE_TRIES = 5;
 const STALL_GRACE_MS = 60 * 60_000;
 const STALL_BATCH = 100;
@@ -79,19 +80,18 @@ async function legacyInvites(
     ? COUNT_STATUSES.findIndex((status) => status === after.status)
     : 0;
   for (const status of COUNT_STATUSES.slice(start)) {
-    rows.push(
-      ...(await ctx.db
-        .query("invites")
-        .withIndex("by_counted_and_status_and_referrerId", (q) => {
-          const active = q.eq("counted", undefined).eq("status", status);
-          if (referrerId !== undefined)
-            return active.eq("referrerId", referrerId);
-          return after?.status === status
-            ? active.gt("referrerId", after.referrerId)
-            : active;
-        })
-        .take(limit - rows.length)),
-    );
+    const batch = await ctx.db
+      .query("invites")
+      .withIndex("by_counted_and_status_and_referrerId", (q) => {
+        const active = q.eq("counted", undefined).eq("status", status);
+        if (referrerId !== undefined)
+          return active.eq("referrerId", referrerId);
+        return after?.status === status
+          ? active.gt("referrerId", after.referrerId)
+          : active;
+      })
+      .take(limit - rows.length);
+    rows.push(...batch);
     if (rows.length === limit) break;
   }
   return rows;
@@ -105,22 +105,31 @@ async function liveCode(ctx: QueryCtx, referrerId: Id<"users">) {
     .first();
 }
 
-export async function updateInviteCounts(
+async function adjustCodeCounts(
   ctx: MutationCtx,
-  referrerId: Id<"users">,
+  code: Doc<"inviteCodes">,
   previous: InviteStatus | undefined,
   next: InviteStatus | undefined,
 ) {
-  const code = await liveCode(ctx, referrerId);
-  if (code === null) return false;
-  const counts = code.counts ?? { pendingFriends: 0, earnedMonths: 0 };
+  const counts = code.counts ?? { ...EMPTY_COUNTS };
   countInvite(counts, previous, -1);
   countInvite(counts, next, 1);
   await ctx.db.patch(code._id, { counts });
   if (!code.counts)
     await ctx.scheduler.runAfter(0, internal.invites.backfillCounts, {
-      referrerId,
+      referrerId: code.userId,
     });
+}
+
+export async function updateInviteCounts(
+  ctx: MutationCtx,
+  invite: Doc<"invites">,
+  next?: InviteStatus,
+) {
+  const code = await liveCode(ctx, invite.referrerId);
+  if (code === null) return false;
+  const previous = invite.counted ? invite.status : undefined;
+  await adjustCodeCounts(ctx, code, previous, next);
   return true;
 }
 
@@ -129,7 +138,7 @@ async function countLegacyBatch(ctx: MutationCtx, rows: Doc<"invites">[]) {
   for (const [owner, invites] of Map.groupBy(rows, (row) => row.referrerId)) {
     const code = await liveCode(ctx, owner);
     if (code === null) continue;
-    const counts = code.counts ?? { pendingFriends: 0, earnedMonths: 0 };
+    const counts = code.counts ?? { ...EMPTY_COUNTS };
     for (const invite of invites) {
       countInvite(counts, invite.status, 1);
       await ctx.db.patch(invite._id, { counted: true });
@@ -176,12 +185,7 @@ async function changeStatus(
   invite: Doc<"invites">,
   patch: Partial<Doc<"invites">> & { status: InviteStatus },
 ) {
-  const counted = await updateInviteCounts(
-    ctx,
-    invite.referrerId,
-    invite.counted ? invite.status : undefined,
-    patch.status,
-  );
+  const counted = await updateInviteCounts(ctx, invite, patch.status);
   await ctx.db.patch(invite._id, counted ? { ...patch, counted: true } : patch);
 }
 
@@ -206,7 +210,7 @@ export const getInvite = authedQuery({
       .query("inviteCodes")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
-    const counts = code?.counts ?? { pendingFriends: 0, earnedMonths: 0 };
+    const counts = code?.counts ?? { ...EMPTY_COUNTS };
     const legacy = await legacyInvites(ctx, userId, LEGACY_READ_LIMIT);
     for (const invite of legacy) countInvite(counts, invite.status, 1);
     const recentClaims = await ctx.db
@@ -254,7 +258,7 @@ export const createInviteCode = authedMutation({
         await ctx.db.insert("inviteCodes", {
           userId,
           code,
-          counts: { pendingFriends: 0, earnedMonths: 0 },
+          counts: EMPTY_COUNTS,
         });
         return { code };
       }
@@ -300,7 +304,7 @@ export const redeemInviteCode = authedMutation({
       status: "pending",
       counted: true,
     });
-    await updateInviteCounts(ctx, referrer._id, undefined, "pending");
+    await adjustCodeCounts(ctx, owner, undefined, "pending");
     await ctx.db.patch(userId, { inviteRedeemedAt: now });
     await ctx.scheduler.runAt(
       Math.max(now, until),

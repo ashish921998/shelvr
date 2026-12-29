@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { INVITE_YEARLY_CAP } from "./model/invite";
-import { insertSave, newConvexTest, signedInUser } from "./test.setup";
+import {
+  insertSave,
+  newConvexTest,
+  signedInUser,
+  type TestBackend,
+} from "./test.setup";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -212,6 +217,11 @@ async function fixture() {
   };
 }
 
+async function sweepInvites(backend: TestBackend) {
+  await backend.mutation(internal.invites.resumeStalledGrants, {});
+  await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+}
+
 describe("invite counts", () => {
   it("counts every pending friend past 100 and drops each friend only once", async () => {
     const f = await fixture();
@@ -235,7 +245,7 @@ describe("invite counts", () => {
     const referrerId = f.referrer.userId;
     await f.backend.run(async (ctx) => {
       const code = await ctx.db.query("inviteCodes").first();
-      await ctx.db.replace(code!._id, { userId: referrerId, code: f.code });
+      await ctx.db.patch(code!._id, { counts: undefined });
       for (let i = 0; i < 600; i++) {
         await ctx.db.insert("invites", {
           referrerId,
@@ -270,7 +280,7 @@ describe("invite counts", () => {
     const referrerId = f.referrer.userId;
     const codeId = await f.backend.run(async (ctx) => {
       const code = await ctx.db.query("inviteCodes").first();
-      await ctx.db.replace(code!._id, { userId: referrerId, code: f.code });
+      await ctx.db.patch(code!._id, { counts: undefined });
       await ctx.db.insert("invites", { referrerId, status: "rewarded" });
       return code!._id;
     });
@@ -315,8 +325,7 @@ describe("invite counts", () => {
       ...controls,
       pendingFriends: 14_999,
     });
-    await backend.mutation(internal.invites.resumeStalledGrants, {});
-    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    await sweepInvites(backend);
     expect(await t.query(api.invites.getInvite, {})).toMatchObject({
       ...controls,
       pendingFriends: 15_001,
@@ -345,16 +354,13 @@ describe("invite counts", () => {
       return ids;
     });
     vi.stubEnv("INVITES_ENABLED", "false");
-    await backend.mutation(internal.invites.resumeStalledGrants, {});
-    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    await sweepInvites(backend);
     expect(
       (await backend.run((ctx) => ctx.db.get(codeIds[0])))?.counts,
     ).toBeUndefined();
     vi.stubEnv("INVITES_ENABLED", "true");
-    await backend.mutation(internal.invites.resumeStalledGrants, {});
-    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    await backend.mutation(internal.invites.resumeStalledGrants, {});
-    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    await sweepInvites(backend);
+    await sweepInvites(backend);
     const expected = { pendingFriends: 1, earnedMonths: 1 };
     for (const id of codeIds.slice(0, 2)) {
       expect((await backend.run((ctx) => ctx.db.get(id)))?.counts).toEqual(
@@ -386,8 +392,7 @@ describe("invite counts", () => {
       await ctx.db.insert("invites", { referrerId: userId, status: "pending" });
       return await ctx.db.insert("inviteCodes", { userId, code: "ABCDEFGH" });
     });
-    await backend.mutation(internal.invites.resumeStalledGrants, {});
-    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    await sweepInvites(backend);
     const stored = await backend.run((ctx) => ctx.db.get(codeId));
     expect(stored?.counts).toEqual({ pendingFriends: 1, earnedMonths: 0 });
     const invites = await backend.run((ctx) =>
@@ -1275,24 +1280,17 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toHaveLength(0);
 
     vi.advanceTimersByTime(2 * HOUR);
-    const legacy = await signedInUser(f.backend);
-    await f.backend.run(async (ctx) => {
-      await ctx.db.insert("inviteCodes", {
-        userId: legacy.userId,
-        code: "ABCDEFGH",
-      });
-      await ctx.db.insert("invites", {
-        referrerId: legacy.userId,
-        status: "pending",
-      });
+    const codeId = await f.backend.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", {});
+      await ctx.db.insert("invites", { referrerId: userId, status: "pending" });
+      return ctx.db.insert("inviteCodes", { userId, code: "ABCDEFGH" });
     });
-    await f.backend.mutation(internal.invites.resumeStalledGrants, {});
-    await f.drain();
+    await sweepInvites(f.backend);
 
     expect(revenueCat.posts).toHaveLength(2);
     expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
-    expect(await legacy.t.query(api.invites.getInvite, {})).toMatchObject({
-      pendingFriends: 1,
+    expect(await f.backend.run((ctx) => ctx.db.get(codeId))).toMatchObject({
+      counts: { pendingFriends: 1, earnedMonths: 0 },
     });
   });
 });
