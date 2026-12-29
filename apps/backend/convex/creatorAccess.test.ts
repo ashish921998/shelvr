@@ -412,6 +412,27 @@ describe("grantCreatorPro", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it.each(["deleting", "deleted"])(
+    "stops before the grant if the account is %s during the customer read",
+    async (state) => {
+      const email = "creator@example.com";
+      const f = await fixture({ email });
+      const fetchMock = stubRevenueCatFetch(promoGrant());
+      fetchMock.mockImplementationOnce(async () => {
+        await f.t.run(async (ctx) => {
+          if (state === "deleted") await ctx.db.delete(f.userId);
+          else await ctx.db.patch(f.userId, { deleting: true });
+        });
+        return Response.json(revenuecatSnapshot());
+      });
+
+      await expect(f.grant(email)).rejects.toThrow("Nothing was granted");
+      await f.drain();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(await f.row()).toBeNull();
+    },
+  );
+
   it("refuses to grant with only a public RevenueCat key", async () => {
     vi.stubEnv("REVENUECAT_SECRET_API_KEY", "");
     const f = await fixture({ email: "creator@example.com" });

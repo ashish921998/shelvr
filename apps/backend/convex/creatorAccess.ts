@@ -113,6 +113,7 @@ type GrantRequest = {
 };
 
 async function requestGrant(
+  ctx: ActionCtx,
   userId: Id<"users">,
   days: number,
   key: string,
@@ -128,6 +129,9 @@ async function requestGrant(
     throw new Error(
       "RevenueCat could not read this customer. Nothing was granted.",
     );
+  }
+  if (!(await ctx.runQuery(internal.users.isLiveOwner, { userId }))) {
+    throw new Error("The account is no longer active. Nothing was granted.");
   }
   const coverUntil = Date.now() + days * DAY_MS;
   const post = await grantPromotional(userId, coverUntil, key);
@@ -268,7 +272,7 @@ export const grantCreatorPro = internalAction({
         "Set REVENUECAT_SECRET_API_KEY to a RevenueCat secret API key.",
       );
     }
-    const requested = await requestGrant(match.userId, days, key);
+    const requested = await requestGrant(ctx, match.userId, days, key);
     const grant: PendingGrant = {
       userId: match.userId,
       days,
