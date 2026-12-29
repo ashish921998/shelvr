@@ -126,7 +126,7 @@ for app in backend web; do
   start "$app_limit" "$app typecheck" pnpm --dir "apps/$app" exec tsc --noEmit
   [ ${#files[@]} -gt 0 ] || continue
   start "$app_limit" "$app lint" pnpm --dir "apps/$app" exec eslint --max-warnings 0 --no-warn-ignored "${files[@]}"
-  start "$app_limit" "$app tests" pnpm --dir "apps/$app" exec vitest related --run --passWithNoTests "${files[@]}"
+  start "$app_limit" "$app tests" pnpm --dir "apps/$app" exec vitest related --run --maxWorkers=2 --passWithNoTests "${files[@]}"
 done
 collect
 
@@ -136,11 +136,11 @@ native_touched() {
   return 1
 }
 if native_touched apps/ios/ShelvrKit && command -v swift >/dev/null; then
-  start "$kit_limit" "ShelvrKit tests" swift test --package-path apps/ios/ShelvrKit --skip Live
+  start "$kit_limit" "ShelvrKit tests" swift test --jobs 3 --package-path apps/ios/ShelvrKit --skip Live
   collect
 fi
 if native_touched apps/android/kit && [ -x apps/android/gradlew ]; then
-  start "$kit_limit" "Android kit tests" apps/android/gradlew -p apps/android :kit:test --quiet
+  start "$kit_limit" "Android kit tests" apps/android/gradlew -p apps/android :kit:test --quiet --max-workers=3
   collect
 fi
 
