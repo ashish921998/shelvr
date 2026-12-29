@@ -683,7 +683,10 @@ export async function requirePlanAccess(
 }
 
 function ownSaveIds(ctx: QueryCtx, userId: Id<"users">) {
-  const owners = new Map<Id<"items">, Promise<Id<"users"> | undefined>>();
+  const owners = new Map<
+    Id<"items">,
+    Promise<Doc<"items">["userId"] | undefined>
+  >();
   return async (place: Doc<"sharedListPlaces">) => {
     if (place.addedBy !== userId || place.itemId === undefined)
       return undefined;
