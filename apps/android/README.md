@@ -103,8 +103,8 @@ with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in 
 parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
 `shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
 payloads (`PushNotificationOpen`) and the retired routes, which open the Library. `ShellState`
-decides what a link does to the tabs and the back stack. A screen that has no Kotlin view yet
-shows its route; a milestone adds its screen as a branch in `shell/Destinations.kt`.
+decides what a link does to the tabs and the back stack. Screens outside the tabs and
+billing are branches in `shell/Destinations.kt`; a link that reaches it and matches no branch shows its route.
 
 A tapped push opens its route only when its `registrationId` is the signed-in session's, so a late
 push for another account, or one sent to the Expo app's registration before an upgrade, opens the
@@ -424,7 +424,7 @@ any that are missing and stops.
 | `POSTHOG_PROJECT_TOKEN`                 | The PostHog project token EAS production uses.                                                                                                                                     |
 | `POSTHOG_HOST` (variable)               | The PostHog host EAS production uses. Not secret.                                                                                                                                  |
 
-A milestone whose Release build reads a production key (Maps, Firebase, RevenueCat, PostHog)
+A change whose Release build reads a new production key (Maps, Firebase, RevenueCat, PostHog)
 adds that secret here and to the workflow's build step and missing-secrets list.
 
 Nothing here is committed. The workflow decodes the files into the runner's temp folder and

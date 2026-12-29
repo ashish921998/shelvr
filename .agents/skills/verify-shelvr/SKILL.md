@@ -71,7 +71,7 @@ from `apps/ios` when needed. Run them separately from the app build.
    account**, which only Debug builds show. It signs in only when the dev
    deployment sets `AUTH_ENABLE_ANONYMOUS=true`. That anonymous user is always
    Pro (`getEntitlement` in `apps/backend/convex/subscriptions.ts` returns
-   `lifetime` for it) and the SwiftUI app has no `-E2EHidePro` switch, so the
+   `lifetime` for it), so the
    plan gate and its paywall never show. Verify those with an onboarded account
    that has no subscription and no free-save allowance (`freeSaves:getFreeSaves`
    returns `null`), then open the paywall from the gate's See plans.
