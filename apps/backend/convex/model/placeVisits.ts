@@ -141,17 +141,30 @@ export function unscopedVisitNames(visits: readonly VisitMark[]): string[] {
   );
 }
 
+export function visitedKeysByItem(
+  visits: readonly VisitMark[],
+): (item: Pick<Doc<"items">, "placePins">) => ReadonlySet<string> {
+  const unscoped = new Set(unscopedVisitNames(visits).map(placeKey));
+  if (visits.length === 0) return () => unscoped;
+  const visited = visitAtPin(visits);
+  return (item) => {
+    let keys: Set<string> | undefined;
+    for (const pin of item.placePins ?? []) {
+      if (!visited(pin)) continue;
+      const key = placeKey(pin.name);
+      if (unscoped.has(key)) continue;
+      keys ??= new Set(unscoped);
+      keys.add(key);
+    }
+    return keys ?? unscoped;
+  };
+}
+
 export function visitedKeysOnItem(
   visits: readonly VisitMark[],
   item: Pick<Doc<"items">, "placePins">,
-): Set<string> {
-  const visited = visitAtPin(visits);
-  return new Set(
-    [
-      ...unscopedVisitNames(visits),
-      ...(item.placePins ?? []).filter(visited).map((pin) => pin.name),
-    ].map(placeKey),
-  );
+): ReadonlySet<string> {
+  return visitedKeysByItem(visits)(item);
 }
 
 export async function findVisit(
