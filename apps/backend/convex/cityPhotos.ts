@@ -133,11 +133,13 @@ async function backfillBatch(
   let remaining = BACKFILL_CITIES;
   for (const item of result.page.slice(Math.max(0, start))) {
     if (!item.cities) continue;
+    const resuming = resume?.itemId === item._id;
+    const citiesHash =
+      resuming || item.cities.length > remaining
+        ? await sha256Hex(JSON.stringify(item.cities))
+        : undefined;
     const offset =
-      resume?.itemId === item._id &&
-      resume.citiesHash === (await sha256Hex(JSON.stringify(item.cities)))
-        ? resume.offset
-        : 0;
+      resuming && resume.citiesHash === citiesHash ? resume.offset : 0;
     const cities = item.cities.slice(offset, offset + remaining);
     page.push({ ...item, cities });
     if (offset + cities.length < item.cities.length) {
@@ -148,7 +150,7 @@ async function backfillBatch(
           resume: {
             itemId: item._id,
             offset: offset + cities.length,
-            citiesHash: await sha256Hex(JSON.stringify(item.cities)),
+            citiesHash,
           },
         },
       };
