@@ -25,8 +25,9 @@ async function photoRow(ctx: QueryCtx, key: string) {
     .unique();
 }
 
-type Source = { _id: Id<"items">; userId: string; cities?: string[] };
+type Source = Pick<Doc<"items">, "_id" | "userId" | "cities">;
 const SOURCES_PER_CITY = 2;
+const SOURCE_READ_RESERVE = 4 * 1024 * 1024;
 
 async function requests(ctx: QueryCtx, key: string) {
   return await ctx.db
@@ -35,17 +36,18 @@ async function requests(ctx: QueryCtx, key: string) {
     .take(SOURCES_PER_CITY);
 }
 
+async function sourceCity(ctx: QueryCtx, request: Doc<"cityPhotoRequests">) {
+  const item = await ctx.db.get(request.itemId);
+  if (item?.status !== "ready" || item.userId !== request.userId) return;
+  const city = item.cities?.find((name) => cityKey(name) === request.key);
+  if (city !== undefined && (await aiAllowed(ctx, request.userId)))
+    return tidyCity(city);
+}
+
 async function eligibleCity(ctx: MutationCtx, row: Doc<"cityPhotos">) {
   for (const request of await requests(ctx, row.key)) {
-    const item = await ctx.db.get(request.itemId);
-    if (
-      item?.status === "ready" &&
-      item.userId === request.userId &&
-      (await aiAllowed(ctx, request.userId))
-    ) {
-      const city = item.cities?.find((name) => cityKey(name) === row.key);
-      if (city !== undefined) return tidyCity(city);
-    }
+    const city = await sourceCity(ctx, request);
+    if (city !== undefined) return city;
     await ctx.db.delete(request._id);
   }
   await ctx.db.delete(row._id);
@@ -65,6 +67,23 @@ async function scheduleLookUp(ctx: MutationCtx, key: string, delay: number) {
   await ctx.scheduler.runAfter(delay, internal.cityPhotoLookup.lookUp, { key });
 }
 
+async function evictSource(
+  ctx: MutationCtx,
+  current: Doc<"cityPhotoRequests">[],
+  userId: string,
+) {
+  const [first, second] = current;
+  const [replace, keep] =
+    first.userId !== userId && second.userId === userId
+      ? [second, first]
+      : current;
+  const { bytesRead } = await ctx.meta.getTransactionMetrics();
+  const stale =
+    bytesRead.remaining >= SOURCE_READ_RESERVE &&
+    (await sourceCity(ctx, keep)) === undefined;
+  await ctx.db.delete(stale ? keep._id : replace._id);
+}
+
 async function scheduleLookUps(
   ctx: MutationCtx,
   saves: readonly Source[],
@@ -82,7 +101,6 @@ async function scheduleLookUps(
     }
     if (!allowed.get(item.userId)) continue;
     for (const raw of item.cities) {
-      if (scheduled >= limit) return scheduled;
       const city = tidyCity(raw);
       const key = cityKey(city);
       if (key === "" || city.length > MAX_CITY_CHARS) continue;
@@ -92,17 +110,13 @@ async function scheduleLookUps(
       sources.add(item._id);
       seen.set(requestKey, sources);
       const row = await photoRow(ctx, key);
-      const due = shouldLookUp(row, now);
+      const due = scheduled < limit && shouldLookUp(row, now);
       if (!due && row?.status !== "pending" && row?.status !== "failed")
         continue;
       const current = row === null ? [] : await requests(ctx, key);
       if (!current.some((request) => request.itemId === item._id)) {
-        if (current.length === SOURCES_PER_CITY) {
-          const replace =
-            current.find((request) => request.userId === item.userId) ??
-            current[0];
-          await ctx.db.delete(replace._id);
-        }
+        if (current.length === SOURCES_PER_CITY)
+          await evictSource(ctx, current, item.userId);
         await ctx.db.insert("cityPhotoRequests", {
           key,
           userId: item.userId,
@@ -223,7 +237,7 @@ export const recoverStale = internalMutation({
     let scheduled = 0;
     for (const row of oldest) {
       const { bytesRead } = await ctx.meta.getTransactionMetrics();
-      if (bytesRead.remaining < 4 * 1024 * 1024) break;
+      if (bytesRead.remaining < SOURCE_READ_RESERVE) break;
       if ((await eligibleCity(ctx, row)) === null) continue;
       await ctx.db.patch(row._id, { status: "pending", checkedAt: Date.now() });
       await scheduleLookUp(ctx, row.key, scheduled * BACKFILL_SPACING_MS);

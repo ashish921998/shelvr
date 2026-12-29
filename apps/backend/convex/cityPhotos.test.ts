@@ -78,31 +78,40 @@ async function readySave(
   });
 }
 
+async function finalizeSave(
+  backend: Backend,
+  userId: Id<"users">,
+  cities: string[],
+) {
+  const itemId = await backend.run((ctx) =>
+    ctx.db.insert("items", {
+      userId,
+      type: "link",
+      status: "processing",
+      title: "Reel",
+      tags: [],
+      searchText: "Reel",
+    }),
+  );
+  await backend.mutation(internal.items.finalizeItem, {
+    itemId,
+    reading: {},
+    classification: {
+      title: "Temples",
+      description: "Temples.",
+      tags: [],
+      cities,
+    },
+  });
+  return itemId;
+}
+
 describe("a settled save asks for its cities' photos", () => {
   it("looks each new city up once, however often it is saved", async () => {
     const backend = newConvexTest();
     const { userId } = await signedInUser(backend);
     for (const city of ["Kyoto", "kyoto"]) {
-      const itemId = await backend.run((ctx) =>
-        ctx.db.insert("items", {
-          userId,
-          type: "link",
-          status: "processing",
-          title: "Reel",
-          tags: [],
-          searchText: "Reel",
-        }),
-      );
-      await backend.mutation(internal.items.finalizeItem, {
-        itemId,
-        reading: {},
-        classification: {
-          title: "Temples",
-          description: "Temples.",
-          tags: [],
-          cities: [city, "Osaka"],
-        },
-      });
+      await finalizeSave(backend, userId, [city, "Osaka"]);
     }
     expect(await lookups(backend)).toEqual([
       { key: "kyoto" },
@@ -118,26 +127,7 @@ describe("a settled save asks for its cities' photos", () => {
     const backend = newConvexTest();
     const { userId } = await signedInUser(backend);
     await backend.run((ctx) => setTestConsent(ctx, userId, "declined"));
-    const itemId = await backend.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "processing",
-        title: "Reel",
-        tags: [],
-        searchText: "Reel",
-      }),
-    );
-    await backend.mutation(internal.items.finalizeItem, {
-      itemId,
-      reading: {},
-      classification: {
-        title: "Temples",
-        description: "Temples.",
-        tags: [],
-        cities: ["Kyoto"],
-      },
-    });
+    await finalizeSave(backend, userId, ["Kyoto"]);
     expect(await lookups(backend)).toEqual([]);
     expect(await photoRows(backend)).toEqual([]);
   });
@@ -242,6 +232,23 @@ describe("lookUp", () => {
     expect(
       await backend.run((ctx) => ctx.db.query("cityPhotoRequests").first()),
     ).toBeNull();
+  });
+
+  it("keeps the valid source when replacing a stale one", async () => {
+    const backend = newConvexTest();
+    const first = await signedInUser(backend);
+    const second = await signedInUser(backend);
+    const third = await signedInUser(backend);
+    await finalizeSave(backend, first.userId, ["Kyoto"]);
+    const stale = await finalizeSave(backend, second.userId, ["Kyoto"]);
+    await backend.run((ctx) => ctx.db.patch(stale, { cities: [] }));
+    const latest = await finalizeSave(backend, third.userId, ["Kyoto"]);
+    await backend.run((ctx) => ctx.db.delete(latest));
+    const jobs = await lookups(backend);
+    expect(jobs).toHaveLength(1);
+    safeFetch.mockResolvedValue(notFound);
+    await backend.action(internal.cityPhotoLookup.lookUp, jobs[0]);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
   });
 
   it("uses a fresh save when both of the prior sources stopped naming the city", async () => {
@@ -524,6 +531,20 @@ describe("backfillPage", () => {
 });
 
 describe("the ten-city limit", () => {
+  it("attaches a replacement save after scheduling ten new lookups", async () => {
+    const backend = newConvexTest();
+    const { userId } = await signedInUser(backend);
+    const original = await finalizeSave(backend, userId, ["Kyoto"]);
+    await backend.run((ctx) => ctx.db.delete(original));
+    const cities = Array.from({ length: 10 }, (_, i) => `City ${i}`);
+    await finalizeSave(backend, userId, [...cities, "Kyoto", "Osaka"]);
+    const jobs = await lookups(backend);
+    expect(jobs).toHaveLength(11);
+    safeFetch.mockResolvedValue(notFound);
+    await backend.action(internal.cityPhotoLookup.lookUp, jobs[0]);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
   it("counts only cities that still need a photo", async () => {
     const backend = newConvexTest();
     const { userId } = await signedInUser(backend);
@@ -539,26 +560,7 @@ describe("the ten-city limit", () => {
         });
       }
     });
-    const itemId = await backend.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        status: "processing",
-        title: "Reel",
-        tags: [],
-        searchText: "Reel",
-      }),
-    );
-    await backend.mutation(internal.items.finalizeItem, {
-      itemId,
-      reading: {},
-      classification: {
-        title: "Tour",
-        description: "Tour.",
-        tags: [],
-        cities,
-      },
-    });
+    await finalizeSave(backend, userId, cities);
     expect((await lookups(backend)).map((job) => job.key)).toEqual(
       cities.slice(2).map((city) => city.toLowerCase()),
     );
