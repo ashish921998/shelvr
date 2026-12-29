@@ -420,13 +420,12 @@ export function citySaves<T extends { cities?: string[] }>(
     .slice(0, limit);
 }
 
-function coverCandidates(items: PlaceSave[], key: string): PlaceSave[] {
+function coverCandidates(items: PlaceSave[]): PlaceSave[] {
   return (
     items
       .filter(
         (item) =>
-          (item.storageId !== undefined || item.heroImageUrl !== undefined) &&
-          (item.cities ?? []).some((name) => cityKey(name) === key),
+          item.storageId !== undefined || item.heroImageUrl !== undefined,
       )
       // Stable, so saves naming as many cities stay newest first.
       .sort(
@@ -445,7 +444,7 @@ function coverCandidates(items: PlaceSave[], key: string): PlaceSave[] {
  */
 async function cityCovers(
   ctx: QueryCtx,
-  items: PlaceSave[],
+  groups: Map<string, PlaceSave[]>,
   cities: string[],
 ): Promise<Map<string, string>> {
   const urls = new Map<Id<"items">, string | null>();
@@ -462,7 +461,7 @@ async function cityCovers(
   for (const city of cities) {
     const key = cityKey(city);
     if (key !== "" && !order.has(key)) {
-      order.set(key, coverCandidates(items, key));
+      order.set(key, coverCandidates(groups.get(key) ?? []));
     }
   }
   const firsts = new Set(
@@ -513,11 +512,15 @@ export const listCities = authedQuery({
   ),
   handler: async (ctx) => {
     const items = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
+    const groups = new Map<string, PlaceSave[]>();
     let visits: VisitMark[] | undefined;
     const cities = [];
-    for (const { city, count } of countCities(items)) {
+    for (const { city, count, saves } of countCities(items)) {
+      groups.set(cityKey(city), saves);
       const pins = uniquePlacePins(
-        citySaves(items, city).flatMap((item) => pinsForCity(item, city)),
+        saves
+          .slice(0, CITY_ITEMS_MAX)
+          .flatMap((item) => pinsForCity(item, city)),
       );
       let visitedCount = 0;
       if (pins.length > 0) {
@@ -538,7 +541,7 @@ export const listCities = authedQuery({
     const names = cities.map(({ city }) => city);
     const [photos, covers] = await Promise.all([
       cityPhotoUrls(ctx, names),
-      cityCovers(ctx, items, names),
+      cityCovers(ctx, groups, names),
     ]);
     return cities.map((entry) => {
       const key = cityKey(entry.city);

@@ -113,15 +113,26 @@ describe("the slim city page", () => {
     expect(saves).toHaveLength(200);
   });
 
-  it("stops where Library's count stops, at 200 saves", async () => {
-    const { t, seed } = await setup();
+  it("counts pins from 200 distinct saves but keeps older covers", async () => {
+    const { base, t, userId, seed } = await setup();
     await seed("Lisbon", 210, 38.7, "x");
 
-    const cities = await t.query(api.items.listCities, {});
     const saves = await t.query(api.items.listCitySaves, { city: "Lisbon" });
-    expect(cities[0].placeCount).toBe(200);
     expect(saves).toHaveLength(200);
     expect(saves[0].title).toBe("Lisbon 209");
+    await base.run(async (ctx) => {
+      const oldest = await ctx.db
+        .query("items")
+        .withIndex("by_user", (q) => q.eq("userId", userId))
+        .first();
+      if (!oldest) throw new Error("Expected a save");
+      await patchSave(ctx, oldest._id, { heroImageUrl: "old cover" });
+      await patchSave(ctx, saves[0]._id, { cities: ["Lisbon", " LISBON "] });
+    });
+
+    expect(await t.query(api.items.listCities, {})).toEqual([
+      { city: "Lisbon", count: 210, placeCount: 200, cover: "old cover" },
+    ]);
   });
 
   it("keeps an article's site and author for its source line", async () => {
