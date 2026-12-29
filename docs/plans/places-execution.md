@@ -272,15 +272,15 @@ One pull request a step, each reviewed and merged before the next starts. Every 
 of patching a venue field, keep point expiration off, and do not match Apple ids to open data until the
 provider decision in the architecture is settled.
 
-| Step  | Scope                                                                                                          | State                                                               |
-| ----- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 3B.1  | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                                 |
-| 3B.2  | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                 |
-| 3B.3  | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Merged in #1287. Nothing imported into production                   |
-| 3B.4A | Safe catalog rollback and venue visibility controls                                                            | Merged in #1288. Checked on a real local backend                    |
-| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | In review. The check on a real local backend has not run            |
-| 3B.4C | Import matcher performance optimization and verification                                                       | Proposed                                                            |
-| 3B.5  | Controlled central Lisbon production pilot                                                                     | Proposed. Needs explicit approval and the readiness decisions below |
+| Step  | Scope                                                                                                          | State                                                                  |
+| ----- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| 3B.1  | Phase 3A limitations, normalization, vocabulary, validation, read-only preview                                 | Merged and deployed                                                    |
+| 3B.2  | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                    |
+| 3B.3  | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Merged in #1287. Nothing imported into production                      |
+| 3B.4A | Safe catalog rollback and venue visibility controls                                                            | Merged in #1288. Checked on a real local backend                       |
+| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | Merged in #1316 and deployed. 14 of 16 steps checked on a real backend |
+| 3B.4C | Import matcher performance optimization and verification                                                       | Merged in #1295 and deployed                                           |
+| 3B.5  | Controlled central Lisbon production pilot                                                                     | Proposed. Needs explicit approval and the readiness decisions below    |
 
 ### Phase 3B.1
 
@@ -441,7 +441,7 @@ Identity review resolution and controlled catalog-to-catalog merging. Merged on 
   merges, hides and restores in `placeIdentity.property.test.ts`, the tool in `tools/place-identity.test.mjs`, and all 16 steps of the local check
   in `placeIdentity.workflow.test.ts`.
 - **Checked on a real backend.** The first 14 steps of `tools/verify-place-identity.mjs` passed on an isolated self-hosted Convex backend. The pull request links the run.
-- **Not verified.** Steps 15 and 16 on a real backend, which must pass before the merge.
+- **Not verified.** Steps 15 and 16 on a real backend: no run is recorded here.
   Real overlap of two operators, speed at the size of central Lisbon, and any run on the shared development deployment or on production.
 - **Deploy.** Two new tables and four optional fields on `placeMatchReviews`: `proposedRef`, `countryCode`, `region` and `kind`, so any order with other work is safe.
 - **Rollback.** Finish every open merge, revert the code and keep both tables and the fields declared. A merge itself stays.
@@ -473,12 +473,11 @@ The backfill that links older saves, its audits, and one shared restricted recor
 - **Rollout.** Not started. First the shared records, for current saves, with a clean audit. Then the backfill, which waits for Phase 5B's two weeks of clean audits. Record here the preview, the first ten saves, each pass's counts, the second pass's zero writes and the final `verify`.
 - **Rollback.** Turn both controls off, keep every link and record, and keep the tables and both fields (`savePlaceLinks.restrictedVenueId` and `items.confirmedPlaces`) declared.
 
-### Phases 3B.4C and 3B.5, proposed
+### Phases 3B.4C and 3B.5
 
-- **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and
-  show that the catalog stays the same. The matcher searches one index twice with different cities in one mutation, so Convex may miss a
-  conflict on that read. The read of `by_search_name_and_lat` still conflicts for a namesake nearby.
-- **3B.5: controlled central Lisbon production pilot.** Only with explicit approval, and after 3B.4A and 3B.4B, the decisions on
+- **3B.4C: import matcher performance optimization and verification.** Merged on 25 December 2026 in #1295. It removed the text searches
+  that the pilot found redundant: see [the matcher report](../reports/catalog-matcher-reads.md).
+- **3B.5: controlled central Lisbon production pilot.** Proposed. Only with explicit approval, and after 3B.4A and 3B.4B, the decisions on
   Foursquare rows and attribution in the [pilot report](../reports/lisbon-catalog-pilot.md#18-outstanding-provider-decisions), and
   its [conditions](../reports/lisbon-catalog-pilot.md#19-production-rollout-recommendation). The number of the phases after Phase 3 in
   the design does not change.

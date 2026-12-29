@@ -48,7 +48,7 @@ person who chose to publish them.
 ## Today
 
 The tables and indexes that exist are in `apps/backend/convex/schema.ts`, and the
-[data dictionary](#data-dictionary) says what each field means. How they are used:
+[data dictionary](#data-dictionary) explains the main fields. How they are used:
 
 - **A save keeps its places on its own document**: `items.places` (names), `items.placePins`
   (name, point, city, Apple id, category, cuisine), `items.placeLocations` and `items.placeCuisines`.
@@ -176,16 +176,13 @@ under [Entities and relationships](#entities-and-relationships). For what exists
 new field on a table with rows is `v.optional`, because existing rows lack it. Vocabularies that will grow
 (types, vibes, occasions, dietary needs) are plain strings checked by lists in code, so a new value
 never fails a deploy (see "A table field is a one-way door" in `AGENTS.md`). Closed unions are kept
-only for small sets whose meaning is fixed.
+only for small sets whose meaning is fixed. The planning words (vibes, occasions, groups and dayparts) are already stored, on
+`placeSelections`: see [the place editor](place-editor.md#what-each-decision-means).
 
 ```ts
 // `sourceValidator` is `provenanceSourceValidator` in model/placeRefFields.ts.
 
 // placeDetails: words still to add to the existing table, from lists in code
-  vibes: v.optional(v.array(v.string())), // "cozy", "romantic", "buzzy", "minimal"
-  occasions: v.optional(v.array(v.string())), // "date_night", "first_date", "brunch", "celebration"
-  groups: v.optional(v.array(v.string())), // "solo", "couple", "friends", "family", "large_group"
-  dayparts: v.optional(v.array(v.string())), // "morning", "lunch", "afternoon", "evening", "late_night"
   seasons: v.optional(v.array(v.string())), // "spring", "summer", "autumn", "winter"
   noise: v.optional(
     v.union(v.literal("quiet"), v.literal("moderate"), v.literal("lively"), v.literal("loud")),
@@ -347,7 +344,7 @@ Notes on the schema:
 
 - **`places.status` keeps its meaning.** `live` shows on Discover, `catalog` shows only in search,
   `hidden` shows nowhere public. The other lifecycle states are fields beside it:
-  publication is `status`, editorial selection is `pickedAt`, verification is `verification` and
+  publication is `status`, editorial selection is `placeSelections.pickedAt`, verification is `verification` and
   `verifiedAt`, business state is `operatingStatus`, and enrichment state lives on
   `placeFieldSources`. A permanently closed venue stays `live` until an editor hides it, so a
   person's link never dangles; its page says it has closed.
@@ -418,7 +415,7 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 | `priceLevel`            | 1 to 4, relative to the city                                             | ours                 | official menus, editors                      | yearly                                          |
 | `emoji`                 | Override of the type's emoji                                             | editor               | the dashboard                                | by hand                                         |
 | `status`                | Who can see the row                                                      | editor               | the import (`catalog`) or an editor          | by hand                                         |
-| `pickedAt`              | A Shelvr Pick since this time                                            | editor               | the dashboard                                | by hand                                         |
+| `pickedAt`              | Not written. Picks are on `placeSelections.pickedAt`                     | editor               | the dashboard                                | by hand                                         |
 | `verification`          | `matched` by a checked provider match, or by an `editor`                 | derived              | the match or the review                      | with each check                                 |
 | `verifiedAt`            | When identity and point were last confirmed                              | derived              | the same                                     | yearly, sooner for busy places                  |
 | `operatingStatus`       | Open, temporarily closed or closed                                       | source, then editor  | open data's operating status, official sites | monthly for picked places, each release for all |
@@ -437,12 +434,12 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 | `cities.*`                                                                   | A city's Shelvr id, region, centre and zone                 | editor              | the dashboard, seeded from Wikidata (CC0)            | by hand                                  |
 | `cityNames.*`                                                                | Each spelling of a city, folded by `placeKey`               | editor              | Wikidata labels, imports' locality names, editors    | by hand                                  |
 | `placeFieldSources.*`                                                        | Which source last set a field group, and when to look again | derived             | every writer of a field group                        | drives the refresh job                   |
-| `placeDetails.vibes`, `occasions`, `groups`                                  | Recommendation words, from lists in code                    | ours                | reviewed AI drafts from public text, editors         | yearly, or on a reported change          |
+| `placeSelections.vibes`, `occasions`, `groups`, `dayparts`                   | Recommendation words, from lists in code                    | ours                | reviewed AI drafts from public text, editors         | yearly, or on a reported change          |
 | `placeDetails.noise`, `seating`, `dressCode`                                 | Practical facts                                             | ours                | official sites, editors, published reviews (counted) | yearly                                   |
 | `placeDetails.accessibility`, `dietary`                                      | Facts people rely on                                        | source, then editor | official sites, open data, editors                   | yearly; never inferred by a model alone  |
 | `placeDetails.costPerPerson`                                                 | Range per person in local currency                          | ours                | official menus, editors                              | yearly                                   |
 | `placeDetails.website`, `instagram`, `tiktok`, `phone`, `menuUrl`, `booking` | Public contact and booking links                            | source, then editor | open data, official sites                            | each release; a dead link is cleared     |
-| `placeDetails.hours`                                                         | Weekly hours and dated exceptions                           | source, then editor | official sites, open data; never Google              | monthly for picked places                |
+| `placeDetails.hours`                                                         | Weekly hours (day 1 is Monday) and dated exceptions         | source, then editor | official sites, open data; never Google              | monthly for picked places                |
 | `placeTexts.*`                                                               | Written description per language                            | ours                | editors; reviewed AI drafts; translations            | when the facts change                    |
 | `placeMedia.*`                                                               | A photo or video with its rights                            | ours or contributor | editors, licensed sources, people who upload         | by `expiresAt`                           |
 | `savePlaceLinks.*`                                                           | A place on a person's save                                  | the person          | their save, through the mapping                      | on every change to the save              |
