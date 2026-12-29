@@ -240,3 +240,42 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
   let scene = MapScene(saved: [a, b], discover: [], visits: [visit], filters: .init(scope: .save("a")))
   #expect(scene.visited.isEmpty)
 }
+
+@Test func revealingPinsKeepsExactlyTheFiltersThatShowTheirLabels() {
+  let cafe = kinded("one", "Café", 1, [.coffee])
+  let nearer = kinded("two", "Cafe", 1.001, [.food])
+  let bar = saved("one", "Bar", 2, 1, apple: "shared")
+  let alias = saved("two", "Cafe Annex", 2, 1, apple: "shared")
+  let pins = [cafe, nearer, bar, alias]
+  let visits = [MapVisit(key: "cafe", name: nil, spots: [.init(lat: 1.0011, lng: 1, appleId: nil)])]
+  let selections = [[], ["missing"], [cafe.id], [nearer.id, "missing"], [cafe.id, nearer.id], [bar.id, alias.id]]
+  let starts = [
+    MapFilters(), MapFilters(scope: .discover), MapFilters(scope: .save("deleted")),
+    MapFilters(went: .went, kinds: [.coffee], search: "cafe", scope: .save("one")),
+    MapFilters(went: .want, kinds: [.food], search: "bar", scope: .mine),
+  ]
+  for marks in [[], visits] {
+    func visible(_ filters: MapFilters) -> Set<String> {
+      Set(MapScene(saved: pins, discover: [], visits: marks, filters: filters).visible.map(\.id))
+    }
+    for start in starts {
+      let byKind = visible(MapFilters(kinds: start.kinds))
+      let bySearch = visible(MapFilters(search: start.search))
+      let byVisit = visible(MapFilters(went: start.went))
+      let byScope = visible(MapFilters(scope: start.scope))
+      for labels in selections {
+        let available = Set(labels).intersection(pins.map(\.id))
+        let lifted = start.showing(labels, saved: pins, visits: marks)
+        #expect(lifted.kinds == (available.isSubset(of: byKind) ? start.kinds : []))
+        #expect(lifted.search == (available.isSubset(of: bySearch) ? start.search : ""))
+        #expect(lifted.went == (available.isSubset(of: byVisit) ? start.went : .all))
+        #expect(lifted.scope == (available.isSubset(of: byScope) ? start.scope : .all))
+        for scope in [MapScope.save("one"), .save("deleted"), .all, .discover] {
+          let scoped = lifted.scoped(scope)
+          let expected = Set(labels).isSubset(of: visible(scoped)) ? scoped : lifted
+          #expect(start.showing(labels, in: scope, saved: pins, visits: marks) == expected)
+        }
+      }
+    }
+  }
+}
