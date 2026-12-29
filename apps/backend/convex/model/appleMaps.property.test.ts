@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import { expect, it } from "vitest";
 import { appleMapsFind } from "./appleMaps";
+import { placeKey } from "./plan";
 import { keepNearby } from "./trip";
 import { readStatedArea } from "./tripCountries";
 
@@ -108,6 +109,22 @@ it("changes Apple's first match only for a distant one, and never to a longer na
       }
       expect(isDistant(picked)).toBe(true);
       if (first!.name === "Mak") expect(picked.name).toBe("Mak");
+      const { locality, administrativeArea } = picked.structuredAddress;
+      const isStated =
+        stated.towns.some((town) =>
+          [locality, administrativeArea].map(placeKey).includes(town),
+        ) ||
+        (stated.country !== undefined &&
+          [undefined, stated.country].includes(picked.countryCode));
+      const areCitiesFound = cities.every((city) =>
+        venues.some(
+          ({ structuredAddress: address }) =>
+            city === address.locality || city === address.administrativeArea,
+        ),
+      );
+      expect(isStated || (stated.towns.length === 0 && areCitiesFound)).toBe(
+        true,
+      );
     }),
     { numRuns: 1000 },
   );

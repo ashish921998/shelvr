@@ -9,6 +9,7 @@ type Venue = {
   town: string;
   region?: string;
   code?: string;
+  district?: string;
   country: string;
   isTown?: boolean;
 };
@@ -54,6 +55,7 @@ function apple(venues: Venue[], home = "PT") {
             countryCode: place.country,
             structuredAddress: {
               locality: place.town,
+              subLocality: place.district,
               administrativeArea: place.region,
               administrativeAreaCode: place.code,
               ...(place.isTown ? {} : { thoroughfare: "Main Street" }),
@@ -636,6 +638,7 @@ describe("a video of a country, several cities or the world", () => {
     const { look } = await save({
       cities: ["Paris", "Tokyo", "Sydney"],
       places: ["Carette, Paris", "Afuri", "Surry Hills Diner"],
+      ...clue("Afuri", "Tokyo"),
     });
     expect(await look()).toMatchObject({
       pins: {
@@ -729,7 +732,10 @@ describe("a video of a country, several cities or the world", () => {
   });
 
   it("does not pin a place in another listed city than the one stated", async () => {
-    apple([venue("Joe's", [48.86, 2.35], "Paris", "FR")]);
+    apple([
+      venue("Joe's", [48.86, 2.35], "Paris", "FR"),
+      venue("Joe's", [35.65, 139.71], "Tokyo", "JP"),
+    ]);
     const { look } = await save({
       cities: ["Paris", "London"],
       places: ["Joe's"],
@@ -744,7 +750,7 @@ describe("a video of a country, several cities or the world", () => {
       venue("Afuri", [45.52, -122.66], "Portland", "US", "Oregon"),
     ]);
     const { look } = await save({
-      cities: ["Portland, Oregon", "Seattle"],
+      cities: ["Portland, Oregon"],
       places: ["Afuri"],
     });
     expect((await look()).pins).toEqual({ Afuri: "Afuri Portland" });
@@ -862,6 +868,9 @@ describe("a video of a country, several cities or the world", () => {
     [["New York", "Boston"], "Soho", "Mak Austin", "Mak Cafe New York"],
     [[], "New York", "Mak Austin", "Mak Cafe New York"],
     [["New York", "Boston"], "New York", "Mak Brooklyn", "Mak Buffalo"],
+    [["New York", "Boston"], null, "Mak Brooklyn", "Mak Buffalo"],
+    [["New York", "Boston"], "USA", "Mak Brooklyn", "Mak Buffalo"],
+    [[], "New York", "Mak Brooklyn", "Mak Buffalo"],
   ])(
     "keeps Apple's first match for cities %s and clue %s: %s before %s",
     async (cities, location, first, second) => {
@@ -919,18 +928,60 @@ describe("a video of a country, several cities or the world", () => {
     expect((await look()).pins).toEqual({ Nomad: "Nomad Marrakesh" });
   });
 
-  it("uses the video's cities when a clue is only a neighbourhood", async () => {
-    apple([
-      venue("Joe's", [30.27, -97.74], "Austin", "US"),
-      venue("Joe's", [51.51, -0.13], "London", "GB"),
-    ]);
-    const { look } = await save({
-      cities: ["Paris", "London"],
-      places: ["Joe's"],
-      ...clue("Joe's", "Soho"),
-    });
-    expect((await look()).pins).toEqual({ "Joe's": "Joe's London" });
-  });
+  it.each([
+    ["Soho", "Joe's London"],
+    [undefined, "Joe's Austin"],
+  ])(
+    "goes by a neighbourhood only when Apple gives it: %s",
+    async (district, found) => {
+      apple([
+        venue("Joe's", [30.27, -97.74], "Austin", "US"),
+        { ...venue("Joe's", [51.51, -0.13], "London", "GB"), district },
+      ]);
+      const { look } = await save({
+        cities: ["Paris", "London"],
+        places: ["Joe's"],
+        ...clue("Joe's", "Soho"),
+      });
+      expect((await look()).pins).toEqual({ "Joe's": found });
+    },
+  );
+
+  it.each<[string[], string | null, string, string | null]>([
+    [["New York", "Boston"], "Harvard Square", "Cambridge", "Cambridge"],
+    [["New York", "Boston"], "Harvard Square, USA", "Cambridge", "Cambridge"],
+    [["New York"], "Harvard Square", "Cambridge", "Cambridge"],
+    [
+      ["New York", "Los Angeles"],
+      "Rodeo Drive",
+      "Beverly Hills",
+      "Beverly Hills",
+    ],
+    [["New York", "Miami"], "South Beach", "Miami Beach", "Miami Beach"],
+    [["New York", "Boston"], "Boston", "Cambridge", "Cambridge"],
+    [["New York", "Boston"], null, "Cambridge", null],
+    [["New York", "Boston"], "USA", "Cambridge", null],
+    [["New York"], null, "Cambridge", "New York"],
+  ])(
+    "does not let New York replace a suburb of another city: %s, clue %s",
+    async (cities, location, suburb, found) => {
+      apple(
+        [
+          venue("Mak", [42.37, -71.12], suburb, "US", "Massachusetts"),
+          venue("Mak", [40.76, -73.98], "New York", "US", "New York"),
+        ],
+        "US",
+      );
+      const { look } = await save({
+        cities,
+        places: ["Mak"],
+        ...(location === null ? {} : clue("Mak", location)),
+      });
+      expect((await look()).pins).toEqual(
+        found === null ? {} : { Mak: `Mak ${found}` },
+      );
+    },
+  );
 
   it("does not let a country's name rule out a match in one of the video's cities", async () => {
     apple([venue("Mak's", [22.3, 114.17], "Hong Kong", "HK")]);
