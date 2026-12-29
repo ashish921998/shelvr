@@ -305,6 +305,15 @@ const runTool = (args, env = {}) =>
     encoding: "utf8",
     env: { ...process.env, ...env },
   });
+const runPrepare = ({ provider, release, input, output }, coverage) =>
+  runTool([
+    "prepare",
+    provider,
+    release,
+    input,
+    output,
+    `--coverage=${coverage}`,
+  ]);
 
 const ZERO = await preview(
   await (async () => {
@@ -857,16 +866,7 @@ test("the deployment is read from the backend's env files, and the shell wins", 
 });
 
 test("prepare rejects missing coverage coordinates before writing a dataset", (t) => {
-  const { input, output } = workspace(t, [feature("a")]);
-  const prepareWith = (coverage) =>
-    runTool([
-      "prepare",
-      "overture",
-      RELEASE,
-      input,
-      output,
-      `--coverage=${coverage}`,
-    ]);
+  const options = workspace(t, [feature("a")]);
   for (const box of [
     ",38,1,40",
     "-10,,1,40",
@@ -876,15 +876,15 @@ test("prepare rejects missing coverage coordinates before writing a dataset", (t
     "-10,38,1,40,0",
     "-10,38,Infinity,40",
   ]) {
-    const result = prepareWith(box);
+    const result = runPrepare(options, box);
     assert.equal(result.status, 1, box);
     assert.match(result.stderr, /Pass coverage/);
-    assert.equal(existsSync(output), false);
+    assert.equal(existsSync(options.output), false);
   }
-  const result = prepareWith("170, 0, 0,40");
+  const result = runPrepare(options, "170, 0, 0,40");
   assert.equal(result.status, 0, result.stderr);
   const manifest = JSON.parse(
-    readFileSync(join(output, "manifest.json"), "utf8"),
+    readFileSync(join(options.output, "manifest.json"), "utf8"),
   );
   assert.deepEqual(manifest.coverage, {
     west: 170,
@@ -912,14 +912,7 @@ test("the command line separates wrong usage from failure and guards production"
   assert.equal(guarded.status, 1);
   assert.match(guarded.stderr, /--prod/);
   const options = workspace(t, many(2));
-  const prepared = runTool([
-    "prepare",
-    "overture",
-    RELEASE,
-    options.input,
-    options.output,
-    "--coverage=-10,38,-9,39",
-  ]);
+  const prepared = runPrepare(options, "-10,38,-9,39");
   assert.equal(prepared.status, 0, prepared.stderr);
   assert.equal(runTool(["validate", options.output]).status, 0);
   assert.equal(
