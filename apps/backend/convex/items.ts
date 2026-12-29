@@ -2114,7 +2114,7 @@ export const finalizeItem = internalMutation({
     await clearSharePreview(ctx, item);
     const patch = completionPatch(item, args, allowed);
     await ctx.db.patch(args.itemId, patch);
-    await syncSavePlace(ctx, args.itemId);
+    await syncSavePlaceOf(ctx, { ...item, ...patch });
     await settleFreeSave(ctx, args.itemId);
     if (allowed) {
       await requestCityPhotos(ctx, patch.cities ?? item.cities ?? []);
