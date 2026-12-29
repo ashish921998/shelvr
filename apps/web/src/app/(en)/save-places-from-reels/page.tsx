@@ -83,7 +83,7 @@ const FAQS = [
     a: (
       <>
         Not yet. You can join the Android waitlist on{" "}
-        <Link className={LINK} href="/">
+        <Link className={LINK} href="/#android-waitlist-email">
           our homepage
         </Link>
         .
@@ -188,7 +188,8 @@ export default function SavePlacesFromReelsPage() {
               Some Reels never name the place, and some names match more than
               one spot. If Shelvr can’t find a place, it still keeps your save.
               Open the save to edit its places: you can replace a wrong match,
-              remove one, or search for a place it missed.
+              remove one, or search for a place it missed. Replacing and
+              searching need Shelvr Pro.
             </p>
           </section>
 
