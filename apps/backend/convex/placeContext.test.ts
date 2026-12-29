@@ -9,7 +9,6 @@ type Venue = {
   town: string;
   region?: string;
   code?: string;
-  district?: string;
   country: string;
   isTown?: boolean;
 };
@@ -55,7 +54,6 @@ function apple(venues: Venue[], home = "PT") {
             countryCode: place.country,
             structuredAddress: {
               locality: place.town,
-              subLocality: place.district,
               administrativeArea: place.region,
               administrativeAreaCode: place.code,
               ...(place.isTown ? {} : { thoroughfare: "Main Street" }),
@@ -606,14 +604,14 @@ describe("a video of a country, several cities or the world", () => {
     expect(requests[0].searchParams.get("limitToCountries")).toBe("JP");
   });
 
-  it("does not guess between branches when only the country is known", async () => {
+  it("takes Apple's first branch when only the country is known", async () => {
     apple([...ICHIRAN, venue("Ichiran", [35.66, 139.7], "Tokyo", "JP")]);
     const { look } = await save({
       places: ["Ichiran"],
       ...clue("Ichiran", "Japan"),
     });
     const result = await look();
-    expect(result.pins).toEqual({});
+    expect(result.pins).toEqual({ Ichiran: "Ichiran Fukuoka" });
     expect(result.listed).toEqual(["Ichiran"]);
   });
 
@@ -636,7 +634,7 @@ describe("a video of a country, several cities or the world", () => {
       venue("Surry Hills Diner", [-33.88, 151.21], "Sydney", "AU"),
     ]);
     const { look } = await save({
-      cities: ["Paris", "Tokyo", "Sydney"],
+      cities: ["New York", "Paris", "Portland", "Tokyo", "Sydney"],
       places: ["Carette, Paris", "Afuri", "Surry Hills Diner"],
       ...clue("Afuri", "Tokyo"),
     });
@@ -669,37 +667,6 @@ describe("a video of a country, several cities or the world", () => {
     },
   );
 
-  it("does not favour a listed city for sharing its state's name", async () => {
-    apple([
-      venue("Mak", [40.73, -73.99], "New York", "US", "New York"),
-      venue("Mak", [38.9, -77.04], "Washington", "US", "District of Columbia"),
-    ]);
-    const { look } = await save({
-      cities: ["New York", "Washington"],
-      places: ["Mak"],
-    });
-    expect((await look()).pins).toEqual({});
-  });
-
-  it.each([
-    ["nothing", {}, {}],
-    ["a neighbourhood", clue("Mak", "Williamsburg"), { Mak: "Mak Brooklyn" }],
-  ])(
-    "does not let one listed city hide a borough of another when the video states %s",
-    async (_case, stated, pins) => {
-      apple([
-        venue("Mak", [40.71, -73.96], "Brooklyn", "US", "New York"),
-        venue("Mak", [42.36, -71.06], "Boston", "US", "Massachusetts"),
-      ]);
-      const { look } = await save({
-        cities: ["Boston", "New York"],
-        places: ["Mak"],
-        ...stated,
-      });
-      expect((await look()).pins).toEqual(pins);
-    },
-  );
-
   it("finds a place in a borough of the listed city stated for it", async () => {
     apple([venue("Mak", [40.71, -73.96], "Brooklyn", "US", "New York")]);
     const { look } = await save({
@@ -729,31 +696,6 @@ describe("a video of a country, several cities or the world", () => {
       "Joe's": "Joe's London",
       Blend: "Blend Paris",
     });
-  });
-
-  it("does not pin a place in another listed city than the one stated", async () => {
-    apple([
-      venue("Joe's", [48.86, 2.35], "Paris", "FR"),
-      venue("Joe's", [35.65, 139.71], "Tokyo", "JP"),
-    ]);
-    const { look } = await save({
-      cities: ["Paris", "London"],
-      places: ["Joe's"],
-      ...clue("Joe's", "London"),
-    });
-    expect((await look()).pins).toEqual({});
-  });
-
-  it("recognises a listed city written with its state", async () => {
-    apple([
-      venue("Afuri", [35.65, 139.71], "Tokyo", "JP"),
-      venue("Afuri", [45.52, -122.66], "Portland", "US", "Oregon"),
-    ]);
-    const { look } = await save({
-      cities: ["Portland, Oregon"],
-      places: ["Afuri"],
-    });
-    expect((await look()).pins).toEqual({ Afuri: "Afuri Portland" });
   });
 
   it.each<[string, string[], string[], string, Venue[], string]>([
@@ -928,26 +870,7 @@ describe("a video of a country, several cities or the world", () => {
     expect((await look()).pins).toEqual({ Nomad: "Nomad Marrakesh" });
   });
 
-  it.each([
-    ["Soho", "Joe's London"],
-    [undefined, "Joe's Austin"],
-  ])(
-    "goes by a neighbourhood only when Apple gives it: %s",
-    async (district, found) => {
-      apple([
-        venue("Joe's", [30.27, -97.74], "Austin", "US"),
-        { ...venue("Joe's", [51.51, -0.13], "London", "GB"), district },
-      ]);
-      const { look } = await save({
-        cities: ["Paris", "London"],
-        places: ["Joe's"],
-        ...clue("Joe's", "Soho"),
-      });
-      expect((await look()).pins).toEqual({ "Joe's": found });
-    },
-  );
-
-  it.each<[string[], string | null, string, string | null]>([
+  it.each<[string[], string | null, string, string]>([
     [["New York", "Boston"], "Harvard Square", "Cambridge", "Cambridge"],
     [["New York", "Boston"], "Harvard Square, USA", "Cambridge", "Cambridge"],
     [["New York"], "Harvard Square", "Cambridge", "Cambridge"],
@@ -959,9 +882,9 @@ describe("a video of a country, several cities or the world", () => {
     ],
     [["New York", "Miami"], "South Beach", "Miami Beach", "Miami Beach"],
     [["New York", "Boston"], "Boston", "Cambridge", "Cambridge"],
-    [["New York", "Boston"], null, "Cambridge", null],
-    [["New York", "Boston"], "USA", "Cambridge", null],
-    [["New York"], null, "Cambridge", "New York"],
+    [["New York", "Boston"], null, "Cambridge", "Cambridge"],
+    [["New York", "Boston"], "USA", "Cambridge", "Cambridge"],
+    [["New York"], null, "Cambridge", "Cambridge"],
   ])(
     "does not let New York replace a suburb of another city: %s, clue %s",
     async (cities, location, suburb, found) => {
@@ -977,9 +900,7 @@ describe("a video of a country, several cities or the world", () => {
         places: ["Mak"],
         ...(location === null ? {} : clue("Mak", location)),
       });
-      expect((await look()).pins).toEqual(
-        found === null ? {} : { Mak: `Mak ${found}` },
-      );
+      expect((await look()).pins).toEqual({ Mak: `Mak ${found}` });
     },
   );
 
@@ -1016,21 +937,67 @@ describe("a video of a country, several cities or the world", () => {
     const { look } = await save({ places: ["Nobu"], ...clue("Nobu", "Japan") });
     expect((await look()).pins).toEqual({ Nobu: "Nobu Tokyo" });
   });
-
-  it("does not guess between two of the video's own cities", async () => {
-    apple([
-      venue("Carette", [40.77, -73.96], "New York", "US"),
-      venue("Carette", [48.86, 2.29], "Paris", "FR"),
-    ]);
-    const { look } = await save({
-      cities: ["Paris", "New York"],
-      places: ["Carette"],
-    });
-    expect((await look()).pins).toEqual({});
-  });
 });
 
 describe("a video that states no area", () => {
+  it.each<[string[], [string, Venue][]]>([
+    [
+      ["New York"],
+      [
+        [
+          "MoMA",
+          venue("The Museum of Modern Art", [40.76, -73.98], "New York", "US"),
+        ],
+        ["MoMA", venue("MoMA Design Store", [40.72, -74.0], "New York", "US")],
+      ],
+    ],
+    [
+      ["Washington"],
+      [
+        ["Mak", venue("Mak", [38.88, -77.1], "Arlington", "US", "Virginia")],
+        ["Mak", venue("Mak", [47.6, -122.33], "Seattle", "US", "Washington")],
+      ],
+    ],
+    [
+      ["Paris", "New York"],
+      [
+        ["Carette", venue("Carette", [40.77, -73.96], "New York", "US")],
+        ["Carette", venue("Carette", [48.86, 2.29], "Paris", "FR")],
+      ],
+    ],
+    [
+      [],
+      [
+        ["Micho", venue("Micho", [48.867, 2.337], "Paris", "FR")],
+        ["Micho", venue("Micho", [43.786, -85.503], "Evart", "US")],
+      ],
+    ],
+  ])("keeps Apple's first match for cities %s", async (cities, replies) => {
+    const [[place, first]] = replies;
+    apple([]);
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string) => {
+      if (!input.includes("/v1/search")) return answer(input);
+      return Response.json({
+        results: replies.map(([, { name, at, ...found }]) => ({
+          name,
+          id: `${name} ${found.town}`,
+          poiCategory: "Restaurant",
+          countryCode: found.country,
+          structuredAddress: {
+            locality: found.town,
+            administrativeArea: found.region,
+          },
+          coordinate: { latitude: at[0], longitude: at[1] },
+        })),
+      });
+    });
+    const { look } = await save({ cities, places: [place] });
+    expect((await look()).pins).toEqual({
+      [place]: `${first.name} ${first.town}`,
+    });
+  });
+
   it("still pins a place only one venue answers to, and several branches in one city", async () => {
     apple([
       venue("Septime", [48.853, 2.381], "Paris", "FR"),
@@ -1041,29 +1008,6 @@ describe("a video that states no area", () => {
     expect(Object.keys((await look()).pins)).toEqual(["Septime", "Holybelly"]);
   });
 
-  it("does not guess between same-named places far apart, and leaves it to be corrected", async () => {
-    apple([
-      venue("Micho", [48.867, 2.337], "Paris", "FR"),
-      venue("Micho", [43.786, -85.503], "Evart", "US"),
-    ]);
-    const { look } = await save({ places: ["Micho"] });
-    const result = await look();
-    expect(result.pins).toEqual({});
-    expect(result.listed).toEqual(["Micho"]);
-  });
-
-  it("keeps a pin already on the map when a later search is unsure", async () => {
-    apple([
-      venue("Micho", [48.867, 2.337], "Paris", "FR"),
-      venue("Micho", [43.786, -85.503], "Evart", "US"),
-    ]);
-    const { look } = await save({
-      places: ["Micho"],
-      placePins: [{ name: "Micho", lat: 48.867, lng: 2.337, appleId: "kept" }],
-    });
-    expect((await look()).pins).toEqual({ Micho: "kept" });
-  });
-
   it("keeps an exact match just outside the city over a longer name inside it", async () => {
     apple([
       venue("Joe's Pizza", [40.73, -74.0], "New York", "US", "New York"),
@@ -1071,14 +1015,5 @@ describe("a video that states no area", () => {
     ]);
     const { look } = await save({ cities: ["New York"], places: ["Joe's"] });
     expect((await look()).pins).toEqual({ "Joe's": "Joe's Jersey City" });
-  });
-
-  it("matches a one-city video's place in that city", async () => {
-    apple([
-      venue("Joe's", [51.51, -0.12], "London", "GB"),
-      venue("Joe's", [40.73, -74.0], "New York", "US", "New York"),
-    ]);
-    const { look } = await save({ cities: ["New York"], places: ["Joe's"] });
-    expect((await look()).pins).toEqual({ "Joe's": "Joe's New York" });
   });
 });

@@ -366,16 +366,16 @@ function isFrom({ countryCode }: MapsPlace, country: string): boolean {
   return countryCode?.toUpperCase() === country;
 }
 
-function isNear(place: MapsPlace, others: MapsPlace[]): boolean {
-  const [centre, ...points] = [place, ...others].map(({ coordinate }) => ({
+function isNear(...places: [MapsPlace, MapsPlace]): boolean {
+  const [centre, point] = places.map(({ coordinate }) => ({
     lat: coordinate.latitude,
     lng: coordinate.longitude,
   }));
-  return keepNearby(points, centre).some((point) => point !== null);
+  return keepNearby([point], centre)[0] !== null;
 }
 
 function farApart([first, ...others]: MapsPlace[]): boolean {
-  return others.some((place) => !isNear(first, [place]));
+  return others.some((place) => !isNear(first, place));
 }
 
 function readPlaces(body: unknown): MapsPlace[] {
@@ -386,162 +386,51 @@ function readPlaces(body: unknown): MapsPlace[] {
   });
 }
 
-type Choice = {
-  places: MapsPlace[];
-  isEven: boolean;
-  ruledOut?: MapsPlace[];
-};
-
-function bothOr(places: MapsPlace[], preferred: MapsPlace[]): MapsPlace[] {
-  const both = places.filter((place) => preferred.includes(place));
-  return both.length > 0 ? both : places;
-}
-
 function localityKey({ structuredAddress }: MapsPlace): string {
   return placeKey(structuredAddress?.locality ?? "");
 }
 
-function chooseStated(
-  named: MapsPlace[],
-  context: NonNullable<SavedLookup["context"]>,
-): Choice {
-  const { country, towns } = context;
-  const cityKeys = context.cities.map(placeKey);
-  const matches = cityKeys.map((city) => {
-    const found = bestIn(named, [city], true);
-    return found.some((place) => localityKey(place) === city)
-      ? found
-      : found.slice(0, 1);
-  });
-  const inCities = named.filter((place) => matches.flat().includes(place));
-  if (towns.some((town) => cityKeys.includes(town)))
-    return chooseInStatedCity(named, inCities, towns, cityKeys);
-  const inCountry = named.filter(
-    (place) =>
-      country === undefined ||
-      place.countryCode === undefined ||
-      isFrom(place, country),
-  );
-  if (towns.length > 0) return chooseInTowns(named, inCountry, inCities, towns);
-  if (inCities.some((place) => !inCountry.includes(place)))
-    return { places: named, isEven: false };
-  const possible = inCountry.length > 0 ? inCountry : named;
-  const areAllFound = matches.every((found) => found.length > 0);
-  return {
-    places:
-      inCities.length > 0 && (areAllFound || isNear(possible[0], inCities))
-        ? inCities
-        : possible,
-    isEven: true,
-  };
+function contradicts(
+  first: MapsPlace,
+  { country, towns, cities }: NonNullable<SavedLookup["context"]>,
+): boolean {
+  const isAbroad =
+    country !== undefined &&
+    first.countryCode !== undefined &&
+    !isFrom(first, country);
+  const listed = cities.map(placeKey);
+  const isInOtherListedCity =
+    towns.some((town) => listed.includes(town)) &&
+    listed.includes(localityKey(first)) &&
+    !towns.includes(localityKey(first));
+  return isAbroad || isInOtherListedCity;
 }
 
-function chooseInStatedCity(
-  named: MapsPlace[],
-  inCities: MapsPlace[],
-  towns: string[],
-  cityKeys: string[],
-): Choice {
-  const inStatedCity = bestIn(
-    named,
-    towns.filter((town) => cityKeys.includes(town)),
-    true,
-  );
-  const ruledOut = named.filter(
-    (place) => isNear(place, inCities) && !isNear(place, inStatedCity),
-  );
-  const inTowns = bestIn(named, towns, false);
-  const left = named.filter((place) => !ruledOut.includes(place));
-  const places =
-    inStatedCity.length > 0
-      ? bothOr(inStatedCity, inTowns)
-      : ruledOut.includes(named[0])
-        ? left.filter((place) => inTowns.includes(place))
-        : bothOr(left, inTowns);
-  return {
-    places,
-    isEven: places.every((place) => towns.includes(localityKey(place))),
-    ruledOut,
-  };
-}
-
-function chooseInTowns(
-  named: MapsPlace[],
-  inCountry: MapsPlace[],
-  inCities: MapsPlace[],
-  towns: string[],
-): Choice {
-  const inTowns = bestIn(inCountry, towns, towns.length === 1);
-  const inArea = inCountry.filter(
-    ({ structuredAddress }, index) =>
-      inTowns.includes(inCountry[index]) ||
-      (towns.length === 1 &&
-        placeKey(structuredAddress?.subLocality ?? "") === towns[0]),
-  );
-  const rivals = inCities.filter((place) => inCountry.includes(place));
-  const both = rivals.filter((place) => inArea.includes(place));
-  if (inArea.length === 0 || (rivals.length > 0 && both.length === 0))
-    return { places: named, isEven: false };
-  const places = both.length > 0 ? both : inArea;
-  return {
-    places,
-    isEven: places.every((place) => towns.includes(localityKey(place))),
-  };
-}
-
-function comparable(
-  named: MapsPlace[],
-  lookup: SavedLookup,
-  filter: string,
-): MapsPlace[] {
-  const exact = named.filter((place) =>
-    matchesSavedPlace(place, lookup, filter),
-  );
-  return exact.length > 0 && (!lookup.hasBranchClue || exact.includes(named[0]))
-    ? exact
-    : named;
-}
-
-function inStatedContext(
+function preferStatedArea(
   body: unknown,
   near: LatLng | undefined,
   saved: SavedLookup | null,
   filter: string,
-): { body: unknown; unsure: boolean } {
-  if (near || !saved?.context) return { body, unsure: false };
-  const { context, ...lookup } = saved;
-  const all = readPlaces(body);
-  const named = comparable(
-    all.filter((place) => namesSavedPlace(place, lookup, filter)),
-    lookup,
-    filter,
+): unknown {
+  if (near || !saved?.context) return body;
+  const { context } = saved;
+  const { country, towns, cities } = context;
+  const places = readPlaces(body);
+  if (cities.length === 0 && country !== undefined)
+    return { results: places.filter((place) => !contradicts(place, context)) };
+  const [first, ...others] = places.filter((place) =>
+    matchesSavedPlace(place, saved, filter),
   );
-  const { places, isEven, ruledOut = [] } = chooseStated(named, context);
-  const isOutside = (place: MapsPlace) =>
-    ruledOut.includes(place) ||
-    (context.cities.length === 0 &&
-      context.country !== undefined &&
-      place.countryCode !== undefined &&
-      !isFrom(place, context.country));
-  const sameVenue = places.filter(
-    ({ name, poiCategory }) =>
-      !!poiCategory && !!name && placeKey(name) === placeKey(lookup.name),
+  if (!first || !contradicts(first, context)) return body;
+  const stated = others.find(
+    (place) =>
+      towns.includes(localityKey(place)) &&
+      !contradicts(place, context) &&
+      !isNear(place, first),
   );
-  const left = all.filter((place) => !isOutside(place));
-  const [first] = named.filter((place) => left.includes(place));
-  const chosen =
-    first && isNear(first, places)
-      ? [first]
-      : places.filter((p) => left.includes(p));
-  return {
-    body: {
-      results: [...chosen, ...left.filter((place) => !chosen.includes(place))],
-    },
-    unsure:
-      context.cities.length !== 1 &&
-      ((named.length > 0 && places.length === 0) ||
-        (isEven && farApart(sameVenue))),
-  };
+  return stated
+    ? { results: [stated, ...places.filter((place) => place !== stated)] }
+    : body;
 }
 
 function foundNearby(
@@ -793,9 +682,7 @@ async function findPlace(
       return geographic ?? UNAVAILABLE;
     }
     replies.push(body);
-    const context = inStatedContext(body, near, saved, filter);
-    if (context.unsure) return null;
-    body = context.body;
+    body = preferStatedArea(body, near, saved, filter);
     const mixed = filter === "Poi,Address";
     const matches = saved
       ? (place: z.infer<typeof placeSchema>) =>

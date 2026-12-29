@@ -525,24 +525,6 @@ describe("appleMapsFind", () => {
         ),
       ).toEqual({ found, reported });
     });
-
-    it("finds nothing when it cannot tell namesakes apart", async () => {
-      expect(
-        await run(
-          {
-            target: "place",
-            name: "Carette",
-            hasBranchClue: false,
-            context: { towns: [], cities: [] },
-          },
-          undefined,
-          () => [
-            venue("Carette", 48.86, "Bakery"),
-            venue("Carette", 45, "Bakery"),
-          ],
-        ),
-      ).toEqual({ found: null, reported: [] });
-    });
   });
 
   it("is no match for a strict lookup when Apple only offers another venue", async () => {

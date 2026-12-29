@@ -18,7 +18,7 @@ const TOWNS = [
 
 const venue = fc
   .record({
-    name: fc.constantFrom("Mak", "Mak Cafe"),
+    name: fc.constantFrom("Mak", "Mak Cafe", "The Old Mak"),
     town: fc.constantFrom(...TOWNS),
     hasCountry: fc.boolean(),
   })
@@ -53,7 +53,7 @@ const save = fc.record({
   ),
 });
 
-it("changes Apple's first match only for a distant one, and never to a longer name", async () => {
+it("replaces Apple's first match only with the same name in the stated town, far away", async () => {
   await fc.assert(
     fc.asyncProperty(save, async ({ venues, cities, clue }) => {
       const stated = readStatedArea(
@@ -80,51 +80,27 @@ it("changes Apple's first match only for a distant one, and never to a longer na
       const first = await find();
       const picked = await find({ ...stated, cities });
       if (picked?.id === first?.id) return;
-      expect(first).toBeDefined();
-      const point = ({ coordinate }: (typeof venues)[number]) => ({
-        lat: coordinate.latitude,
-        lng: coordinate.longitude,
-      });
-      const isDistant = (place: (typeof venues)[number], from = first!) =>
-        keepNearby([point(place)], point(from))[0] === null;
-      const isElsewhere =
-        first!.countryCode !== undefined &&
+      const isAbroad = (place: typeof first) =>
         stated.country !== undefined &&
-        first!.countryCode !== stated.country;
-      if (isElsewhere && cities.length === 0) return;
-      if (picked === undefined) {
-        const isByListedCity = venues.some(
-          (place) =>
-            !isDistant(place) &&
-            cities.some(
-              (city) =>
-                city === place.structuredAddress.locality ||
-                city === place.structuredAddress.administrativeArea,
-            ),
-        );
-        const exact = venues.filter(({ name }) => name === "Mak");
-        const hasRival = exact.some((a) => exact.some((b) => isDistant(a, b)));
-        expect(isByListedCity || hasRival).toBe(true);
+        place?.countryCode !== undefined &&
+        place.countryCode !== stated.country;
+      if (cities.length === 0) {
+        expect([isAbroad(first), isAbroad(picked)]).toEqual([true, false]);
         return;
       }
-      expect(isDistant(picked)).toBe(true);
-      if (first!.name === "Mak") expect(picked.name).toBe("Mak");
-      const { locality, administrativeArea } = picked.structuredAddress;
-      const isStated =
-        stated.towns.some((town) =>
-          [locality, administrativeArea].map(placeKey).includes(town),
-        ) ||
-        (stated.country !== undefined &&
-          [undefined, stated.country].includes(picked.countryCode));
-      const areCitiesFound = cities.every((city) =>
-        venues.some(
-          ({ structuredAddress: address }) =>
-            city === address.locality || city === address.administrativeArea,
-        ),
+      const exact = venues.find(({ name }) => name === "Mak")!;
+      const [from, to] = [exact, picked!].map(({ coordinate }) => ({
+        lat: coordinate.latitude,
+        lng: coordinate.longitude,
+      }));
+      expect(picked?.name).toBe("Mak");
+      expect(keepNearby([to], from)).toEqual([null]);
+      expect(stated.towns).toContain(
+        placeKey(picked?.structuredAddress.locality ?? ""),
       );
-      expect(isStated || (stated.towns.length === 0 && areCitiesFound)).toBe(
-        true,
-      );
+      expect(
+        isAbroad(exact) || cities.includes(exact.structuredAddress.locality),
+      ).toBe(true);
     }),
     { numRuns: 1000 },
   );
