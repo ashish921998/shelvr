@@ -99,7 +99,7 @@ export function assertShared(venues, links) {
       SHARED_CATEGORIES.has(category) &&
       appleId !== UNPROVEN;
     if (isShared) {
-      assert.ok(appleId && restrictedVenueId && refOf.has(restrictedVenueId));
+      assert.ok(appleId && restrictedVenueId);
       assert.equal(refOf.get(restrictedVenueId), appleId);
     } else {
       assert.equal(restrictedVenueId, undefined);
