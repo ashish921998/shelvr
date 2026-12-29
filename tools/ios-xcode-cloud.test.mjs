@@ -83,12 +83,13 @@ if [ "$step" = "$FAIL" ]; then exit 65; fi
 `,
     { mode: 0o755 },
   );
-  function retry(fail) {
+  function retry(fail, env = {}) {
     return run(ios, "Config/release.sh", ["74", "export"], {
       ...VALID,
       PATH: `${ios}:${process.env.PATH}`,
       FAIL: fail,
       ...(fail === "billing" && { EXPO_PUBLIC_REVENUECAT_IOS_KEY: "" }),
+      ...env,
     });
   }
   for (const step of ["billing", "archive", "export"]) {
@@ -101,6 +102,38 @@ if [ "$step" = "$FAIL" ]; then exit 65; fi
     ]);
     assert.deepEqual(readdirSync(join(ios, "build")), ["release-74"]);
   }
+  const fault = join(ios, "fault.cjs");
+  writeFileSync(
+    fault,
+    `
+const fs = require("node:fs");
+const rename = fs.renameSync;
+let failed = false;
+fs.renameSync = (from, to) => {
+  if (!failed && to.endsWith("/release-74")) {
+    failed = true;
+    throw new Error("Publish failed");
+  }
+  return rename(from, to);
+};
+`,
+  );
+  const failed = retry("", { NODE_OPTIONS: `--require="${fault}"` });
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /Publish failed/);
+  assert.equal(readFileSync(join(archive, "marker"), "utf8"), "previous");
+  const recovery = readdirSync(join(ios, "build")).find(
+    (name) => name !== "release-74",
+  );
+  assert.ok(recovery);
+  const staged = join(ios, "build", recovery);
+  assert.equal(
+    readFileSync(join(staged, "Shelvr.xcarchive", "marker"), "utf8"),
+    "new",
+  );
+  assert.ok(failed.stderr.includes(join(staged, "Shelvr.xcarchive")));
+  rmSync(staged, { recursive: true });
+
   const result = retry("");
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");

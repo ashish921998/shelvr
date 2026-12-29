@@ -51,6 +51,7 @@ PLIST
 
 xcodebuild -exportArchive -archivePath "$out/Shelvr.xcarchive" -exportPath "$out" \
   -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates "$@"
+trap 'if [ -d "$out" ]; then echo "Release $destination succeeded. Archive retained at $out/Shelvr.xcarchive" >&2; fi' EXIT
 
 node --input-type=module - "$out" "$release" <<'JS'
 import fs from "node:fs";
