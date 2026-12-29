@@ -1298,6 +1298,9 @@ export const cityCompletion = authedQuery({
     const rows = await visitRows(ctx, userId);
     const { stamps, saves: visitSaves } = await stampRows(ctx, userId, {
       rows,
+      lazySaves: rows.every(
+        (row) => row.itemId === undefined || storedStamp(row),
+      ),
     });
     const owned = [...visitSaves.values()].filter(
       (save): save is Doc<"items"> => save !== null,
