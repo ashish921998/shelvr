@@ -28,7 +28,13 @@ test("CI runs each local gate command, with backend coverage split across runner
         !step.if &&
         !step.run.startsWith("pnpm install"),
     )
-    .map((step) => step.run.split(" --shard=")[0]);
+    .flatMap(({ run }) => {
+      if (run !== "pnpm exec turbo run lint typecheck")
+        return run.split(" --shard=")[0];
+      assert.equal(scripts.lint, "turbo run lint");
+      assert.equal(scripts.typecheck, "turbo run typecheck");
+      return ["pnpm run lint", "pnpm run typecheck"];
+    });
   assert.deepEqual(commands.sort(), expected.sort());
 });
 
@@ -81,10 +87,16 @@ test("the combined backend check needs a nonempty report from every shard and ap
   );
   for (const shard of shards) {
     const file = join(reports, `blob-${shard}.json`);
+    const rejected = () => {
+      const result = run();
+      assert.equal(result.status, 1);
+      assert.match(result.stdout, new RegExp(`::error::.*shard ${shard}\\b`));
+      assert.doesNotMatch(result.stdout, /--mergeReports/);
+    };
     writeFileSync(file, "");
-    assert.notEqual(run().status, 0, `empty shard ${shard}`);
+    rejected();
     rmSync(file);
-    assert.notEqual(run().status, 0, `missing shard ${shard}`);
+    rejected();
     writeFileSync(file, "report");
   }
 });

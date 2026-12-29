@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  static:
-    name: Lint and typecheck
+  quality:
+    name: Lint, types, tools and web
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -62,11 +62,8 @@ jobs:
         name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Lint
-        run: pnpm run lint
-
-      - name: Typecheck
-        run: pnpm run typecheck
+      - name: Lint and typecheck
+        run: pnpm exec turbo run lint typecheck
 
       # A new advisory appears in the registry, not in anyone's diff, so a
       # required audit turns every open pull request red for a cause none of
@@ -76,16 +73,6 @@ jobs:
       - name: Security audit
         if: github.event_name == 'workflow_dispatch' || steps.deps.outputs.changed == 'true'
         run: pnpm run audit
-
-  tools-web:
-    name: Tools and web coverage
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - *checkout
-      - *pnpm
-      - *node
-      - *install
 
       - name: Verify generated Convex API
         run: pnpm run verify:codegen
@@ -109,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - *checkout
       - *pnpm
@@ -120,7 +107,7 @@ jobs:
         run: >-
           pnpm --filter backend test:coverage
           --shard=${{ matrix.shard }}/${{ strategy.job-total }}
-          --reporter=default --reporter=blob
+          --reporter=default --reporter=blob --coverage.reporter=none
           --outputFile.blob="$RUNNER_TEMP/blob-${{ matrix.shard }}.json"
           --coverage.thresholds.lines=0 --coverage.thresholds.branches=0
           --coverage.thresholds.functions=0 --coverage.thresholds.statements=0
@@ -136,16 +123,16 @@ jobs:
 
   check:
     name: check
-    needs: [static, tools-web, backend]
+    needs: [quality, backend]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Require every upstream job to pass
         env:
-          OUTCOME: ${{ needs.static.result }}/${{ needs.tools-web.result }}/${{ needs.backend.result }}
+          OUTCOME: ${{ needs.quality.result }}/${{ needs.backend.result }}
         run: |
-          if [[ "$OUTCOME" != success/success/success ]]; then
+          if [[ "$OUTCOME" != success/success ]]; then
             echo "::error::CI jobs did not pass ($OUTCOME)"
             exit 1
           fi
@@ -164,8 +151,11 @@ jobs:
 
       - name: Enforce backend thresholds across all shards
         run: |
-          for shard in 1 2 3 4; do
-            test -s "$RUNNER_TEMP/reports/blob-$shard.json"
+          for shard in 1 2 3; do
+            if [[ ! -s "$RUNNER_TEMP/reports/blob-$shard.json" ]]; then
+              echo "::error::Missing or empty report for shard $shard. Reports expire after one day. Re-run all jobs."
+              exit 1
+            fi
           done
           pnpm --filter backend test:coverage --mergeReports="$RUNNER_TEMP/reports"
 
