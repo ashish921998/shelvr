@@ -218,7 +218,7 @@ extension LibraryCity {
 
 extension Backend {
   public func searchLibrary(_ query: String) -> some AsyncSequence<[LibrarySave], any Error> {
-    self.query("items:searchItems", with: ["query": query], as: [LibrarySave].self)
+    self.query("items:searchItemCards", with: ["query": query], as: [LibrarySave].self)
   }
 
   public func searchLibrary(_ term: String, in city: String, after cursor: String?) -> some AsyncSequence<LibraryPage, any Error> {

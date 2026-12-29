@@ -806,6 +806,15 @@ export const getItem = authedQuery({
   },
 });
 
+async function toSearchCards(ctx: QueryCtx, matches: Doc<"items">[]) {
+  return await Promise.all(
+    matches.map(async (item) => ({
+      ...(await toItemCard(ctx, item, [])),
+      places: item.places,
+    })),
+  );
+}
+
 export const searchCityItemsPage = authedQuery({
   args: {
     query: v.string(),
@@ -830,13 +839,31 @@ export const searchCityItemsPage = authedQuery({
     const matches = result.page
       .map((item) => visibleItemPlaces(item, removals))
       .filter((item) => item.cities?.some((city) => cityKey(city) === wanted));
-    const page = await Promise.all(
-      matches.map(async (item) => ({
-        ...(await toItemCard(ctx, item, [])),
-        places: item.places,
-      })),
-    );
-    return { ...result, page };
+    return { ...result, page: await toSearchCards(ctx, matches) };
+  },
+});
+
+async function searchMatches(ctx: QueryCtx, userId: Id<"users">, term: string) {
+  const query = searchQueryText(term);
+  if (!query) return [];
+  const items = await ctx.db
+    .query("items")
+    .withSearchIndex("search_text", (q) =>
+      q.search("searchText", query).eq("userId", userId),
+    )
+    .take(50);
+  const removals = await userRemovals(ctx, userId);
+  return items.map((item) => visibleItemPlaces(item, removals));
+}
+
+export const searchItemCards = authedQuery({
+  args: { query: v.string() },
+  returns: v.array(
+    itemCardValidator.extend({ places: v.optional(v.array(v.string())) }),
+  ),
+  handler: async (ctx, args) => {
+    const matches = await searchMatches(ctx, ctx.userId, args.query);
+    return await toSearchCards(ctx, matches);
   },
 });
 
@@ -848,23 +875,12 @@ export const searchItems = authedQuery({
     }),
   ),
   handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const query = searchQueryText(args.query);
-    if (query === "") {
-      return [];
-    }
-    const items = await ctx.db
-      .query("items")
-      .withSearchIndex("search_text", (q) =>
-        q.search("searchText", query).eq("userId", userId),
-      )
-      .take(50);
-    const removals = await userRemovals(ctx, userId);
+    const matches = await searchMatches(ctx, ctx.userId, args.query);
     return await Promise.all(
-      items.map(async (raw) => {
-        const item = visibleItemPlaces(raw, removals);
-        return { ...(await enrichItem(ctx, item, [])), places: item.places };
-      }),
+      matches.map(async (item) => ({
+        ...(await enrichItem(ctx, item, [])),
+        places: item.places,
+      })),
     );
   },
 });
