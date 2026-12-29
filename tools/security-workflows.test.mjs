@@ -321,3 +321,43 @@ test("every job sets timeout-minutes, so a hang fails instead of running for six
     }
   }
 });
+
+test("iOS journeys wait for review readiness and keep forks off the Mac", () => {
+  const { on, jobs } = parse(
+    readFileSync(".github/workflows/e2e-ios.yml", "utf8"),
+  );
+  const runs = (event_name, action, draft, owner = "local") => {
+    if (
+      event_name === "pull_request" &&
+      !on.pull_request.types.includes(action)
+    )
+      return false;
+    if (!(event_name in on)) return false;
+    const github = {
+      event_name,
+      repository: "local/shelvr",
+      event: {
+        action,
+        pull_request: {
+          draft,
+          head: { repo: { full_name: owner + "/shelvr" } },
+        },
+      },
+    };
+    return runInNewContext(jobs.journeys.if, { github });
+  };
+  for (const action of [
+    "opened",
+    "synchronize",
+    "reopened",
+    "ready_for_review",
+  ]) {
+    assert.equal(runs("pull_request", action, false), true, action);
+    assert.equal(runs("pull_request", action, false, "fork"), false, action);
+    assert.equal(runs("pull_request", action, true), false, action);
+  }
+  assert.ok(on.pull_request.types.includes("converted_to_draft"));
+  assert.equal(runs("pull_request", "converted_to_draft", true), false);
+  assert.equal(runs("push"), true);
+  assert.equal(runs("workflow_dispatch"), true);
+});
