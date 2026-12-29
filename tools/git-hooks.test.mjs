@@ -199,6 +199,30 @@ test("a commit is refused when another worktree keeps formatting", async (t) => 
   assert.notEqual(inWorktree("cat-file", "-e", "HEAD:a.json").status, 0);
 });
 
+test("a native-only commit skips the lock even while another worktree formats", async (t) => {
+  const { main, worktree, lock, commit } = createRepoWithWorktree(t);
+  installPackages(main.dir);
+  await holdLock(t, lock, `${worktree}-released`, 60_000);
+  process.env.FORMAT_LOCK_WAIT_SECONDS = "0";
+  t.after(() => delete process.env.FORMAT_LOCK_WAIT_SECONDS);
+
+  const result = commit("View.swift", "struct View {}\n");
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stderr, /waiting up to/);
+});
+
+test("a mixed commit formats nested files, including a rename into scope", (t) => {
+  const { main, worktree, inWorktree, commit, committed } =
+    createRepoWithWorktree(t);
+  installPackages(main.dir);
+  assert.equal(commit("source.txt", UNFORMATTED).status, 0);
+  mkdirSync(join(worktree, "nested"));
+  assert.equal(inWorktree("mv", "source.txt", "nested/data.json").status, 0);
+  const result = commit("View.swift", "struct View {}\n");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(committed("nested/data.json"), FORMATTED);
+});
+
 const FORMAT_IF_LOCKED = `#!/usr/bin/env node
   const { writeFileSync } = require("node:fs");
   const { DatabaseSync } = require("node:sqlite");
@@ -250,7 +274,7 @@ test("the hooks run in a checkout that turns line endings into CRLF", (t) => {
   const checkedOut = (file) => readFileSync(join(worktree, file), "utf8");
   assert.match(checkedOut(".prettierrc"), /\r\n/);
 
-  const result = commit("a.txt", "one\n");
+  const result = commit("a.json", FORMATTED);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stderr, /formatting was not checked/);
 
