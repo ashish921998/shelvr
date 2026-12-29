@@ -415,6 +415,30 @@ describe("the stop hook", { concurrency: 4 }, () => {
     },
   );
 
+  hookTest(
+    "large edits across chunks and a final unterminated edit keep their owners",
+    async (t) => {
+      const { repo, stop, calls, transcript } = setup(t);
+      const last = "apps/web/src/lib/last.ts";
+      for (const file of [A, last, "apps/web/src/lib/theirs.ts"])
+        edit(repo, file, NOW);
+      const path = transcript([
+        use(
+          "Write",
+          { content: "界".repeat(100_000), file_path: join(repo.dir, A) },
+          NOW,
+        ),
+        result(NOW),
+        use("Edit", { file_path: join(repo.dir, last) }, NOW),
+      ]);
+      assert.equal((await stop({ transcript: path })).status, 0);
+      const lint = calls().find((line) => line.includes("eslint"));
+      assert.match(lint, /src\/lib\/a\.ts/);
+      assert.match(lint, /last\.ts/);
+      assert.doesNotMatch(lint, /theirs\.ts/);
+    },
+  );
+
   hookTest("a file this session's subagent edited is checked", async (t) => {
     const { repo, stop, transcript } = setup(t);
     edit(repo, A, NOW);

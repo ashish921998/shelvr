@@ -118,13 +118,17 @@ function subagentTranscripts(transcript) {
 
 async function* transcriptLines(transcript) {
   for (const path of [transcript, ...subagentTranscripts(transcript)]) {
-    let rest = "";
+    const fragments = [];
     for await (const chunk of createReadStream(path, "utf8")) {
-      const lines = (rest + chunk).split("\n");
-      rest = lines.pop();
-      yield* lines;
+      const lines = chunk.split("\n");
+      fragments.push(lines[0]);
+      if (lines.length === 1) continue;
+      yield fragments.join("");
+      fragments.length = 0;
+      for (let i = 1; i < lines.length - 1; i++) yield lines[i];
+      fragments.push(lines.at(-1));
     }
-    yield rest;
+    yield fragments.join("");
   }
 }
 
