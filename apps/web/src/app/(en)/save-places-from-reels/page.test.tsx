@@ -14,6 +14,10 @@ describe("the save places from Reels guide", () => {
     expect(html).toContain('href="/reel-place-finder"');
     expect(html).toContain('href="/date-night-planner"');
     expect(html).toContain('href="/trip-planner"');
+    expect(html).toContain('href="/save-instagram-collection-to-map"');
+    expect(html).toContain('href="/save-tiktok-places-to-map"');
+    expect(html).toContain('href="/save-youtube-shorts-places"');
+    expect(html).toContain("Is there an app to save places from Instagram?");
     expect(metadata.alternates?.canonical).toBe("/save-places-from-reels");
   });
 });
