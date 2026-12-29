@@ -1398,13 +1398,3 @@ export const processItem = internalAction({
     return null;
   },
 });
-
-export const steerItemForSpace = internalAction({
-  args: {
-    itemId: v.id("items"),
-    spaceId: v.id("spaces"),
-    budgetCharged: v.optional(v.boolean()),
-  },
-  returns: v.null(),
-  handler: async () => null,
-});

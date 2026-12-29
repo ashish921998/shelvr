@@ -3,7 +3,7 @@
 import type { TestConvexForDataModel } from "convex-test";
 import { newConvexTest, signedInUser } from "./test.setup";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, internal } from "@convex/_generated/api";
+import { api } from "@convex/_generated/api";
 import type { DataModel, Id } from "@convex/_generated/dataModel";
 import { ConvexError } from "convex/values";
 import {
@@ -288,42 +288,5 @@ describe("spend controls", () => {
       ctx.db.system.query("_scheduled_functions").collect(),
     );
     expect(jobs).toEqual([]);
-  });
-});
-
-describe("work left over from the previous deploy", () => {
-  it("answers queued folder jobs and saves already being processed, and files nothing", async () => {
-    const { t, userId } = await entitledUser();
-    const spaceId = await t.mutation(api.spaces.createSpace, {
-      name: "Smart",
-      dynamic: true,
-    });
-    const itemId = await seedItem(t, userId, "save");
-    expect(
-      await t.action(internal.aiRecommendForSpace.recommendForSpace, {
-        spaceId,
-      }),
-    ).toBeNull();
-    expect(
-      await t.action(internal.ai.steerItemForSpace, { itemId, spaceId }),
-    ).toBeNull();
-    expect(
-      await t.query(internal.spaces.listSpacesInternal, { userId }),
-    ).toEqual([]);
-    expect(
-      await t.mutation(internal.items.setSpacesForItem, {
-        itemId,
-        spaceIds: [spaceId],
-        runId: "run-1",
-      }),
-    ).toEqual([]);
-    expect(
-      await t.query(internal.spaces.listSavedSpaceIdsForItemInternal, {
-        itemId,
-      }),
-    ).toEqual([]);
-    expect(await t.run((ctx) => ctx.db.query("spaceItems").collect())).toEqual(
-      [],
-    );
   });
 });
