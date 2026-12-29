@@ -839,6 +839,73 @@ describe("a video of a country, several cities or the world", () => {
     },
   );
 
+  it.each<[string[], string | null, string, string]>([
+    [["New York"], "Williamsburg", "Mak Brooklyn", "Mak New York"],
+    [["New York"], "200 Bedford Avenue", "Mak Brooklyn", "Mak New York"],
+    [["New York"], null, "Mak Brooklyn", "Mak New York"],
+    [["New York", "Boston"], "Williamsburg", "Mak Brooklyn", "Mak New York"],
+    [
+      ["New York", "Boston"],
+      "Brooklyn, New York",
+      "Mak Brooklyn",
+      "Mak New York",
+    ],
+    [["New York", "Brooklyn"], "New York", "Mak Brooklyn", "Mak New York"],
+    [[], "Williamsburg, New York", "Mak Brooklyn", "Mak New York"],
+    [["New York"], "Newport", "Mak Brooklyn", "Mak Cafe New York"],
+    [
+      ["New York", "Boston"],
+      "Williamsburg",
+      "Mak Brooklyn",
+      "Mak Cafe New York",
+    ],
+    [["New York", "Boston"], "Soho", "Mak Austin", "Mak Cafe New York"],
+    [[], "New York", "Mak Austin", "Mak Cafe New York"],
+    [["New York", "Boston"], "New York", "Mak Brooklyn", "Mak Buffalo"],
+  ])(
+    "keeps Apple's first match for cities %s and clue %s: %s before %s",
+    async (cities, location, first, second) => {
+      const at: Record<string, Venue> = {
+        "Mak Brooklyn": venue(
+          "Mak",
+          [40.71, -73.96],
+          "Brooklyn",
+          "US",
+          "New York",
+        ),
+        "Mak New York": venue(
+          "Mak",
+          [40.76, -73.98],
+          "New York",
+          "US",
+          "New York",
+        ),
+        "Mak Cafe New York": venue(
+          "Mak Cafe",
+          [40.76, -73.98],
+          "New York",
+          "US",
+          "New York",
+        ),
+        "Mak Austin": venue("Mak", [30.27, -97.74], "Austin", "US", "Texas"),
+        "Mak Buffalo": venue(
+          "Mak",
+          [42.89, -78.88],
+          "Buffalo",
+          "US",
+          "New York",
+        ),
+      };
+      apple([at[first], at[second]], "US");
+      const { look } = await save({
+        cities,
+        places: ["Mak"],
+        ...(location === null ? {} : clue("Mak", location)),
+      });
+      expect((await look()).pins).toEqual({ Mak: first });
+    },
+  );
+
   it("takes the stated town and country over a namesake in a listed city", async () => {
     apple([
       venue("Nomad", [38.712, -9.14], "Lisbon", "PT"),

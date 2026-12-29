@@ -366,12 +366,16 @@ function isFrom({ countryCode }: MapsPlace, country: string): boolean {
   return countryCode?.toUpperCase() === country;
 }
 
-function farApart(places: MapsPlace[]): boolean {
-  const points = places.map(({ coordinate }) => ({
+function isNear(place: MapsPlace, others: MapsPlace[]): boolean {
+  const [centre, ...points] = [place, ...others].map(({ coordinate }) => ({
     lat: coordinate.latitude,
     lng: coordinate.longitude,
   }));
-  return points.length > 1 && keepNearby(points, points[0]).includes(null);
+  return keepNearby(points, centre).some((point) => point !== null);
+}
+
+function farApart([first, ...others]: MapsPlace[]): boolean {
+  return others.some((place) => !isNear(first, [place]));
 }
 
 function readPlaces(body: unknown): MapsPlace[] {
@@ -415,16 +419,19 @@ function chooseStated(
   const statedCities = towns.filter((town) => cityKeys.includes(town));
   if (statedCities.length > 0) {
     const inStatedCity = bestIn(named, statedCities, true);
-    const ruledOut = inCities.filter((place) => !inStatedCity.includes(place));
+    const ruledOut = named.filter(
+      (place) => isNear(place, inCities) && !isNear(place, inStatedCity),
+    );
+    const left = named.filter((place) => !ruledOut.includes(place));
     const places = bothOr(
-      inStatedCity.length > 0
-        ? inStatedCity
-        : named.filter((place) => !ruledOut.includes(place)),
+      inStatedCity.length > 0 ? inStatedCity : left,
       inArea,
     );
     return {
       places,
-      isEven: places.every((place) => inArea.includes(place)),
+      isEven: places.every((place) =>
+        towns.includes(placeKey(place.structuredAddress?.locality ?? "")),
+      ),
       ruledOut,
     };
   }
@@ -448,6 +455,19 @@ function chooseStated(
   };
 }
 
+function comparable(
+  named: MapsPlace[],
+  lookup: SavedLookup,
+  filter: string,
+): MapsPlace[] {
+  const exact = named.filter((place) =>
+    matchesSavedPlace(place, lookup, filter),
+  );
+  return exact.length > 0 && (!lookup.hasBranchClue || exact.includes(named[0]))
+    ? exact
+    : named;
+}
+
 function inStatedContext(
   body: unknown,
   near: LatLng | undefined,
@@ -457,7 +477,11 @@ function inStatedContext(
   if (near || !saved?.context) return { body, unsure: false };
   const { context, ...lookup } = saved;
   const all = readPlaces(body);
-  const named = all.filter((place) => namesSavedPlace(place, lookup, filter));
+  const named = comparable(
+    all.filter((place) => namesSavedPlace(place, lookup, filter)),
+    lookup,
+    filter,
+  );
   const { places, isEven, ruledOut = [] } = chooseStated(named, context);
   const isOutside = (place: MapsPlace) =>
     ruledOut.includes(place) ||
@@ -469,12 +493,15 @@ function inStatedContext(
     ({ name, poiCategory }) =>
       !!poiCategory && !!name && placeKey(name) === placeKey(lookup.name),
   );
+  const left = all.filter((place) => !isOutside(place));
+  const [first] = named.filter((place) => left.includes(place));
+  const chosen =
+    first && isNear(first, places)
+      ? [first]
+      : places.filter((p) => left.includes(p));
   return {
     body: {
-      results: [
-        ...places.filter((place) => !isOutside(place)),
-        ...all.filter((place) => !places.includes(place) && !isOutside(place)),
-      ],
+      results: [...chosen, ...left.filter((place) => !chosen.includes(place))],
     },
     unsure:
       context.cities.length !== 1 &&
