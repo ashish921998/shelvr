@@ -33,6 +33,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -251,6 +252,35 @@ it("returns a stable refusal for a deleted Siri folder and allows the same opera
 });
 
 describe("canonical save telemetry", () => {
+  it("files a new note and queues its links and telemetry within five reads", async () => {
+    vi.stubEnv("SAVE_PLACE_LINKS_ENABLED", "true");
+    const { t } = await as();
+    const spaceId = await t.mutation(api.spaces.createSpace, { name: "Plans" });
+    const itemId = await t.run((ctx) =>
+      ctx.runMutation(
+        api.items.createNoteItem,
+        { text: "Dinner", spaceId, operationId: "note:space-telemetry" },
+        { transactionLimits: { documentsRead: 5 } },
+      ),
+    );
+    const { item, membership, jobs } = await t.run(async (ctx) => ({
+      item: await ctx.db.get(itemId),
+      membership: await ctx.db
+        .query("spaceItems")
+        .withIndex("by_item", (q) => q.eq("itemId", itemId))
+        .unique(),
+      jobs: await ctx.db.system.query("_scheduled_functions").collect(),
+    }));
+    expect(item?.status).toBe("processing");
+    expect(membership).toMatchObject({ spaceId, savedAt: item?._creationTime });
+    expect(
+      jobs.find((job) => job.name === "analytics:captureSave")?.args[0],
+    ).toMatchObject({ itemId, savedAt: item?._creationTime });
+    expect(
+      jobs.find((job) => job.name === "savePlaceLinks:reconcile")?.args,
+    ).toEqual([{ itemId }]);
+  });
+
   it("schedules one event per item, keeps the original session on retry, and excludes content", async () => {
     const { t, userId } = await as();
     const itemId = await t.mutation(api.items.createNoteItem, {
