@@ -33,13 +33,19 @@ const CONTRACT_PROPERTIES = new Set(["args", "returns"]);
 function convexFiles(ref) {
   const output = execFileSync(
     "git",
-    ["ls-tree", "-r", "--name-only", ref, "--", CONVEX_DIR],
+    ["ls-tree", "-rz", ref, "--", CONVEX_DIR],
     { encoding: "utf8" },
   );
   const files = output
-    .split("\n")
+    .split("\0")
+    .filter(Boolean)
+    .map((row) => {
+      const tab = row.indexOf("\t");
+      const [, , oid] = row.slice(0, tab).split(" ");
+      return { oid, path: row.slice(tab + 1) };
+    })
     .filter(
-      (path) =>
+      ({ path }) =>
         path.endsWith(".ts") &&
         !path.includes("/_generated/") &&
         !path.endsWith(".test.ts") &&
@@ -52,15 +58,25 @@ function convexFiles(ref) {
 }
 
 export function treeAt(ref) {
-  return new Map(
-    convexFiles(ref).map((path) => [
-      path,
-      execFileSync("git", ["show", `${ref}:${path}`], {
-        encoding: "utf8",
-        maxBuffer: 16 * 1024 * 1024,
-      }),
-    ]),
-  );
+  const files = convexFiles(ref);
+  const data = execFileSync("git", ["cat-file", "--batch"], {
+    input: files.map(({ oid }) => oid + "\n").join(""),
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  let offset = 0;
+  const tree = new Map();
+  for (const { oid, path } of files) {
+    const newline = data.indexOf(10, offset);
+    const [id, type, size] = data.toString("ascii", offset, newline).split(" ");
+    const start = newline + 1;
+    const end = start + Number(size);
+    if (newline < 0 || id !== oid || type !== "blob" || data[end] !== 10) {
+      throw new Error(`Cannot read ${ref}:${path} from git cat-file.`);
+    }
+    tree.set(path, data.toString("utf8", start, end));
+    offset = end + 1;
+  }
+  return tree;
 }
 
 export function moduleName(path) {

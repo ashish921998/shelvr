@@ -474,6 +474,31 @@ commit(
   },
 );
 
+test("empty and multibyte files keep the following contract aligned", () => {
+  branchFromMain("batch", "change validator", {
+    [path("a")]: "",
+    [path("b with spaces")]: 'export const city = "東京";',
+    [path("model/items")]: shared.replace("v.string()", "v.number()"),
+  });
+  const result = check("main", "batch");
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stdout, /items:listItems/);
+});
+
+test("a quoted or non-ASCII module name cannot hide a removed function", () => {
+  const disk = createRepo("convex-api-paths-");
+  after(() => disk.remove());
+  const name = path('東京 "west"');
+  disk.commit("base", { [name]: items, [path("model/items")]: shared });
+  disk.commit("narrow", { [name]: withoutDelete });
+  const result = spawnSync(process.execPath, [checkScript, "HEAD^", "HEAD"], {
+    cwd: disk.dir,
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /東京 "west":deleteItem/);
+});
+
 test("a branch is not charged for what main changed after it left", () => {
   const result = check("main", "unrelated");
   assert.equal(result.status, 0, result.stdout + result.stderr);
