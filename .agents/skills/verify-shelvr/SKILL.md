@@ -28,6 +28,15 @@ you report it. `inUse: true` alone does not mean busy. If the chosen simulator i
 missing, report that and stop. Keep the final-QA simulator stock. Set
 `simulator_udid` to the chosen simulator's UDID and use it for the entire check.
 
+## Local build capacity
+
+Check for active builds and tests with `pgrep -fl 'xcodebuild|swift-build|swift-test|xctest'`
+and check for a debugger using the same products. On a shared Mac, wait for a heavy
+build to finish before starting another. Leave the other session running. Reuse
+the checkout's DerivedData or SwiftPM `.build` across compatible retries. Run
+package tests with `swift test --jobs 3 --package-path ShelvrKit --skip Live`
+from `apps/ios` when needed. Run them separately from the app build.
+
 ## SwiftUI app (`apps/ios`)
 
 1. Boot the selected simulator through Argent if it is shut down.
@@ -42,7 +51,7 @@ missing, report that and stop. Keep the final-QA simulator stock. Set
    unless that preparation script exits successfully:
 
    ```sh
-   xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
+   xcodebuild -jobs 3 -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
      -destination "platform=iOS Simulator,id=$simulator_udid" build &&
    app=$(xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
      -destination "platform=iOS Simulator,id=$simulator_udid" -showBuildSettings -json |

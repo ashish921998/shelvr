@@ -112,7 +112,8 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   a running backend.
 - Logs and results: `apps/ios/build/e2e/xcodebuild.log`, `convex.log` and
   `result-*.xcresult`. The derived-data path is `apps/ios/build/e2e/derived`, reused
-  across runs.
+  across runs. Local builds request up to three concurrent Xcode operations. CI keeps
+  the runner default. Both logs are written as output arrives, including during `--serve`.
 - Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
   `-ShelvrE2EReset` clears the Keychain tokens and defaults, `-ShelvrE2ESkipOnboarding`
   marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs

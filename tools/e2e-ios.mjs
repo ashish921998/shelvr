@@ -2,10 +2,12 @@
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import {
+  closeSync,
   cpSync,
   existsSync,
   linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -355,6 +357,38 @@ async function startBackend() {
   return { url, stop };
 }
 
+function openLog(path) {
+  let fd;
+  let failed = false;
+  function fail(error) {
+    failed = true;
+    console.error(`Could not write ${path}: ${error.message}`);
+  }
+  try {
+    fd = openSync(path, "w", 0o600);
+  } catch (error) {
+    fail(error);
+  }
+  return {
+    write(chunk) {
+      if (failed) return;
+      try {
+        writeFileSync(fd, chunk);
+      } catch (error) {
+        fail(error);
+      }
+    },
+    close() {
+      try {
+        if (fd !== undefined) closeSync(fd);
+      } catch (error) {
+        fail(error);
+      }
+      return !failed;
+    },
+  };
+}
+
 async function tailBackend(flags) {
   assertNotShuttingDown();
   const logPath = join(WORK, "convex.log");
@@ -368,22 +402,23 @@ async function tailBackend(flags) {
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
-  const chunks = [];
+  const output = openLog(logPath);
+  let ready = false;
   running.add(log.pid);
   for (const stream of [log.stdout, log.stderr]) {
-    stream.on("data", (chunk) => chunks.push(chunk));
+    let tail = "";
+    stream.on("data", (chunk) => {
+      output.write(chunk);
+      if (ready) return;
+      const text = tail + chunk.toString();
+      ready = text.includes(READY);
+      tail = text.slice(1 - READY.length);
+    });
   }
+  log.once("close", () => output.close());
   const stop = async () => {
-    try {
-      await stopGroup(log.pid);
-      running.delete(log.pid);
-    } finally {
-      try {
-        writeFileSync(logPath, Buffer.concat(chunks));
-      } catch (error) {
-        console.error(`Could not write ${logPath}: ${error.message}`);
-      }
-    }
+    await stopGroup(log.pid);
+    running.delete(log.pid);
   };
   try {
     recordBackend(LOCK, log.pid);
@@ -392,7 +427,7 @@ async function tailBackend(flags) {
     throw error;
   }
   const deadline = Date.now() + 240_000;
-  while (!Buffer.concat(chunks).toString().includes(READY)) {
+  while (!ready) {
     if (Date.now() > deadline || log.exitCode !== null) {
       await stop();
       throw new Error(`The local backend did not start; see ${logPath}`);
@@ -417,6 +452,7 @@ function runTests(udid, url, selectors, expected) {
     "Debug",
     "-destination",
     `platform=iOS Simulator,id=${udid}`,
+    ...(process.env.CI ? [] : ["-jobs", "3"]),
     "-derivedDataPath",
     join(WORK, "derived"),
     "-resultBundlePath",
@@ -437,13 +473,13 @@ function runTests(udid, url, selectors, expected) {
       stdio: ["ignore", "pipe", "pipe"],
     });
     running.add(child.pid);
-    const chunks = [];
+    const output = openLog(logPath);
     let pending = "";
     const ran = new Set();
     const skipped = new Set();
     const show = /^(Test Case|\*\* TEST|.*error:|Testing failed)/;
     const onData = (chunk) => {
-      chunks.push(chunk);
+      output.write(chunk);
       pending += chunk.toString();
       const lines = pending.split("\n");
       pending = lines.pop() ?? "";
@@ -459,14 +495,11 @@ function runTests(udid, url, selectors, expected) {
     child.stderr.on("data", onData);
     child.on("close", (code) => {
       running.delete(child.pid);
-      try {
-        writeFileSync(logPath, Buffer.concat(chunks));
-        console.log(`xcodebuild log: ${logPath}`);
-      } catch (error) {
-        console.error(`Could not write ${logPath}: ${error.message}`);
+      if (!output.close()) {
         done(1);
         return;
       }
+      console.log(`xcodebuild log: ${logPath}`);
       const missing = [...missingJourneys(expected, ran), ...skipped];
       if (code === 0 && (ran.size === 0 || missing.length > 0)) {
         console.error(
