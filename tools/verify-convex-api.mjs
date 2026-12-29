@@ -33,14 +33,7 @@ const CONTRACT_PROPERTIES = new Set(["args", "returns"]);
 function convexFiles(ref) {
   const output = execFileSync(
     "git",
-    [
-      "ls-tree",
-      "-rz",
-      "--format=%(objectname)%x09%(path)",
-      ref,
-      "--",
-      CONVEX_DIR,
-    ],
+    ["ls-tree", "-rz", ref, "--", CONVEX_DIR],
     { encoding: "utf8" },
   );
   const files = output
@@ -48,7 +41,8 @@ function convexFiles(ref) {
     .filter(Boolean)
     .map((row) => {
       const tab = row.indexOf("\t");
-      return { oid: row.slice(0, tab), path: row.slice(tab + 1) };
+      const [, , oid] = row.slice(0, tab).split(" ");
+      return { oid, path: row.slice(tab + 1) };
     })
     .filter(
       ({ path }) =>
