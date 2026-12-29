@@ -37,6 +37,36 @@ async function stampCount(base: TestBackend, userId: Id<"users">) {
 }
 
 describe("Went for each member of a shared list", () => {
+  it("skips visit history for an empty picker but keeps it for plan suggestions", async () => {
+    const { owner, bo, listId } = await twoMembers();
+    const list = await bo.t.query(api.sharedLists.getSharedList, { listId });
+    const lisbon = { listId, city: "Lisbon" };
+    const starts = (city: string) =>
+      bo.t.run((ctx) =>
+        ctx.runQuery(
+          api.sharedLists.listDateStarts,
+          { listId, city },
+          { transactionLimits: { databaseQueries: 4 } },
+        ),
+      );
+    for (const place of list?.places ?? []) {
+      await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
+        placeId: place._id,
+        went: true,
+      });
+    }
+    expect(await starts("Lisbon")).toEqual([]);
+    expect(await starts("Porto")).toEqual([]);
+    expect(
+      await owner.t.query(api.sharedLists.listDateStarts, lisbon),
+    ).toHaveLength(2);
+    const claim = await bo.t.mutation(
+      internal.datePlanData.claimDatePlanInternal,
+      lisbon,
+    );
+    expect(claim.visitMarks).toHaveLength(2);
+  });
+
   it("shows each member who went, you first, and stamps each Passport", async () => {
     const { base, owner, bo, listId, place } = await twoMembers();
     await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
