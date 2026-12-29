@@ -16,7 +16,6 @@ export function toPlanSource(item: Doc<"items">, city?: string): PlanSource {
         [item.note, item.content].filter(Boolean).join("\n"),
         PLAN_CONTENT_CHARS,
       ) || undefined,
-    url: item.url,
     siteName: item.siteName,
     author: item.author,
     pins: (city ? pinsForCity(item, city) : item.placePins)?.map(
