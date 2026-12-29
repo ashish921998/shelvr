@@ -93,6 +93,7 @@
     <string name="capture_linkSaved" formatted="false">Enlace guardado. Buscando lugares…</string>
     <string name="capture_viewSave" formatted="false">Ver enlace guardado</string>
     <string name="item_note" formatted="false">Nota</string>
+    <string name="item_needsPro" formatted="false">Para esto necesitas Shelvr Pro.</string>
     <string name="common_retry" formatted="false">Reintentar</string>
     <string name="errors_savePhoto" formatted="false">No se ha podido guardar esa foto. Vuelve a intentarlo.</string>
     <string name="common_undo" formatted="false">Deshacer</string>

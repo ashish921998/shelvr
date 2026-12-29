@@ -88,6 +88,7 @@
   "capture.linkSaved": "リンクを保存しました。場所を検索中…",
   "capture.viewSave": "保存した項目を見る",
   "item.note": "メモ",
+  "item.needsPro": "この操作にはShelvr Proが必要です。",
   "common.retry": "再試行",
   "errors.savePhoto": "写真を保存できませんでした。もう一度お試しください。",
   "common.undo": "取り消す",

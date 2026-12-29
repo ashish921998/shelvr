@@ -85,6 +85,28 @@ class StringResourcesTest {
     }
 
     @Test
+    fun navigationPlanningAndProLabelsResolveToTheSelectedLanguage() {
+        val labels = mapOf(
+            "action_add" to "common.add",
+            "action_go_out" to "plan.goOut",
+            "plan_go_out" to "plan.goOut",
+            "go_out_question" to "goOut.question",
+            "trip_start_date" to "tripSetup.startDate",
+            "item_needs_pro" to "item.needsPro",
+        )
+        val defaults = listOf("strings", "city_strings", "library_strings")
+            .flatMap { readBack(File(resources, "values/$it.xml")).entries }.associate { it.toPair() }
+        for (locale in StringResources.catalogLocales(locales)) {
+            val catalog = StringResources.parse(File(locales, "$locale.json").readText())
+            val translated = readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
+            for ((name, key) in labels) {
+                val target = defaults.getValue(name).removePrefix("@string/")
+                assertEquals("$locale $name", (catalog.getValue(key) as Message.Text).value, translated[target])
+            }
+        }
+    }
+
+    @Test
     fun noGeneratedNameCollidesWithAHandWrittenString() {
         val generated = readBack(File(resources, "values/${StringResources.FILE_NAME}")).keys.map { it.substringBefore('#') }.toSet()
         val handWritten = resources.listFiles()!!.filter { it.name.startsWith("values") }

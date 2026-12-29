@@ -89,6 +89,7 @@
   "capture.linkSaved": "Link saved. Finding places…",
   "capture.viewSave": "View save",
   "item.note": "Note",
+  "item.needsPro": "This needs Shelvr Pro.",
   "common.retry": "Retry",
   "errors.savePhoto": "Could not save that photo. Try again.",
   "common.undo": "Undo",

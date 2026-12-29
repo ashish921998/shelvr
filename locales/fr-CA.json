@@ -90,6 +90,7 @@
   "capture.linkSaved": "Lien enregistré. Recherche de lieux…",
   "capture.viewSave": "Voir le lien enregistré",
   "item.note": "Note",
+  "item.needsPro": "Cette action nécessite Shelvr Pro.",
   "common.retry": "Réessayer",
   "errors.savePhoto": "Impossible d'enregistrer cette photo. Réessayez.",
   "common.undo": "Annuler l'action",

@@ -92,6 +92,7 @@
     <string name="capture_linkSaved" formatted="false">Link saved. Finding places…</string>
     <string name="capture_viewSave" formatted="false">View save</string>
     <string name="item_note" formatted="false">Note</string>
+    <string name="item_needsPro" formatted="false">This needs Shelvr Pro.</string>
     <string name="common_retry" formatted="false">Retry</string>
     <string name="errors_savePhoto" formatted="false">Could not save that photo. Try again.</string>
     <string name="common_undo" formatted="false">Undo</string>

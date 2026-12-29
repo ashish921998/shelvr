@@ -90,6 +90,7 @@
   "capture.linkSaved": "Enlace guardado. Buscando lugares…",
   "capture.viewSave": "Ver enlace guardado",
   "item.note": "Nota",
+  "item.needsPro": "Para esto necesitas Shelvr Pro.",
   "common.retry": "Reintentar",
   "errors.savePhoto": "No se ha podido guardar esa foto. Vuelve a intentarlo.",
   "common.undo": "Deshacer",
