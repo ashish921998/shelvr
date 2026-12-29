@@ -30,6 +30,8 @@ for marketing: no accounts, only public share pages and free tools.
 - **No caller in this repo does not mean unused.** Before deleting a backend function, search the
   Git history of the released apps for it, and consider jobs already queued in production.
 - **The Expo app is retired and unsupported.** Its builds do not hold back a backend change.
+- **Android is in maintenance mode.** Fix bugs and keep it working with the backend. Build new
+  features for iOS only, unless asked.
 - **A table field is a one-way door** once a row stores it: Convex rejects a deploy whose schema
   leaves out a stored field. To back one out, stop writing it, keep it declared as optional, and
   remove it only when no row has it. The same goes for a table with rows.
