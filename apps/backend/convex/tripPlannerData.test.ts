@@ -703,6 +703,36 @@ describe("removeTripStop", () => {
 });
 
 describe("addTripStop", () => {
+  it("keeps the saved source and recounts within one trip read when search moves a stop", async () => {
+    const { base, t, tripId, ids } = await setup([
+      ...TRIP,
+      { name: "Market", day: 0, source: "save" },
+    ]);
+    const place = {
+      kind: "search" as const,
+      place: { name: "Market", ...LISBON },
+    };
+    const moved = await t.run((ctx) =>
+      ctx.runMutation(
+        api.tripPlannerData.addTripStop,
+        { tripId, day: 1, index: 1, place },
+        { transactionLimits: { documentsRead: 16 } },
+      ),
+    );
+    expect(moved).toBe(ids.Market);
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A", "Market", "B", "C"], ["D"]],
+      unplanned: ["Extra"],
+    });
+    expect(await counts(base, tripId)).toEqual({ stopCount: 5, savedCount: 1 });
+    await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 0,
+      place,
+    });
+    expect(await counts(base, tripId)).toEqual({ stopCount: 4, savedCount: 0 });
+  });
+
   it("adds a searched place as an added stop at the end of the day", async () => {
     const { t, tripId } = await setup(TRIP);
     await t.mutation(api.tripPlannerData.addTripStop, {
