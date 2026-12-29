@@ -261,6 +261,38 @@ describe("a link save", () => {
 });
 
 describe("pins and places", () => {
+  it.each([false, true])(
+    "keeps the map in sync within a large save's read budget (edited: %s)",
+    async (placesEdited) => {
+      const backend = newConvexTest({
+        transactionLimits: { bytesRead: 100_000 },
+      });
+      const { userId } = await signedInUser(backend);
+      const itemId = await backend.run((ctx) =>
+        insertSave(ctx, {
+          userId,
+          type: "link",
+          status: "ready",
+          tags: [],
+          cities: [LUNA.city],
+          places: [LUNA.name, placesEdited ? CAFE.name : "Cafe Nuevo, Austin"],
+          placesEdited,
+          placePins: [LUNA],
+          content: "x".repeat(40_000),
+          searchText: "",
+        }),
+      );
+
+      await storeCurrentPins(backend, { itemId, found: [CAFE] });
+
+      await expectSavePlacesMatch(backend, userId);
+      expect((await rowsOf(backend, userId))[0]).toMatchObject({
+        places: [LUNA.name, CAFE.name],
+        placePins: [LUNA, CAFE],
+      });
+    },
+  );
+
   it("follows Apple pins, an edit of the places and the pins found after it", async () => {
     const backend = newConvexTest();
     const { t, userId } = await signedInUser(backend, { pro: true });
