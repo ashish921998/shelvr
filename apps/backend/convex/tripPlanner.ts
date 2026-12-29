@@ -157,8 +157,6 @@ export function unvisitedSavedPlaces(
   const places = suggestSavedPlaces(
     claim.sources,
     new Set(claim.been.map(placeKey)),
-    Number.MAX_SAFE_INTEGER,
-    { distinctSaves: true },
   );
   return places.flatMap<{ place: PlanPlace; pin: SavedPin | null }>((place) => {
     const matching = claim.pins.filter((pin) => pinNamesPlace(pin, place));

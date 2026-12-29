@@ -4,7 +4,6 @@ import { clipText } from "./clipText";
 export const MAX_PLAN_ITEMS = 60;
 export const MAX_PLAN_PLACES = 5;
 export const PLAN_SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-export const PLAN_CONTENT_CHARS = 600;
 const MAX_NAME_CHARS = 80;
 export const MAX_AREA_CHARS = 60;
 export const MAX_WHY_CHARS = 140;
@@ -15,10 +14,7 @@ export const planSourceValidator = v.object({
   savedAt: v.number(),
   title: v.optional(v.string()),
   description: v.optional(v.string()),
-  content: v.optional(v.string()),
-  url: v.optional(v.string()),
   siteName: v.optional(v.string()),
-  author: v.optional(v.string()),
   pins: v.optional(
     v.array(v.object({ name: v.string(), lat: v.number(), lng: v.number() })),
   ),
@@ -32,17 +28,9 @@ export const planPlaceValidator = v.object({
   area: v.optional(v.string()),
   why: v.string(),
   itemId: v.id("items"),
-  been: v.optional(v.boolean()),
 });
 
 export type PlanPlace = Infer<typeof planPlaceValidator>;
-
-export type RawPlanPlace = {
-  saveNumber: number;
-  name: string;
-  area: string;
-  why: string;
-};
 
 export function shuffled<T>(items: readonly T[]): T[] {
   const copy = [...items];
@@ -102,8 +90,6 @@ const GENERIC_WORDS = new Set([
   "spot",
 ]);
 
-type Evidence = { text: string; words: Set<string>; handles: string[] };
-
 function splitWords(text: string): string[] {
   return text
     .split(/[^\p{L}\p{N}\p{M}]+/u)
@@ -117,88 +103,11 @@ export function wordsOf(text: string): string[] {
   return splitWords(text.replace(APOSTROPHES, ""));
 }
 
-function evidenceOf(source: PlanSource): Evidence {
-  const raw = [
-    source.title,
-    source.description,
-    source.content?.slice(0, PLAN_CONTENT_CHARS),
-    source.author,
-    ...source.places,
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const tagged = raw.match(/(?:[@#]|\u{1F4CD}\s*)[\p{L}\p{N}\p{M}_.]+/gu) ?? [];
-  const author = source.author?.trim() ?? "";
-  const handles = [...tagged, /\s/.test(author) ? "" : author]
-    .map((handle) => squash(handle).normalize("NFC"))
-    .filter(Boolean);
-  const camel = raw
-    .replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2")
-    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2")
-    .replace(
-      /(\p{Script=Latin})(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,
-      "$1 ",
-    )
-    .replace(
-      /([\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])(?=\p{Script=Latin})/gu,
-      "$1 ",
-    );
-  const words = new Set(
-    [raw, camel].flatMap((text) => [...wordsOf(text), ...splitWords(text)]),
-  );
-  return { text: squash(raw), words, handles };
-}
-
-const UNSPACED_SCRIPT =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
-
-const HANGUL = /\p{Script=Hangul}/u;
-
-function hangulPrefix(piece: string, evidence: Evidence): boolean {
-  const syllables = piece.normalize("NFC");
-  return [...evidence.words].some((word) =>
-    word.normalize("NFC").startsWith(syllables),
-  );
-}
-
-function saveSays(piece: string, evidence: Evidence): boolean {
-  const composed = piece.normalize("NFC");
-  return (
-    evidence.words.has(piece) ||
-    evidence.handles.some(
-      (handle) =>
-        handle.startsWith(composed) ||
-        handle.endsWith(composed) ||
-        (composed.length >= 4 && handle.includes(composed)),
-    ) ||
-    (HANGUL.test(piece) && hangulPrefix(piece, evidence)) ||
-    (UNSPACED_SCRIPT.test(piece) && evidence.text.includes(piece))
-  );
-}
-
-function namesPlace(name: string, evidence: Evidence): boolean {
-  const spelled = name.replace(/&/g, " and ");
-  return [wordsOf(spelled), splitWords(spelled)].some((words) =>
-    wordsName(words, evidence),
-  );
-}
-
-function wordsName(words: string[], evidence: Evidence): boolean {
-  const specific = words.filter((word) => !GENERIC_WORDS.has(word));
-  const strong = specific.filter(distinctive);
-  if (strong.length > 0) {
-    const runTogether = [words.join(""), specific.join("")];
-    return (
-      strong.every((word) => saveSays(word, evidence)) ||
-      (words.length > 1 &&
-        runTogether.some(
-          (joined) => distinctive(joined) && saveSays(joined, evidence),
-        ))
-    );
-  }
-  return (
-    distinctive(specific.join("")) &&
-    specific.every((word) => evidence.words.has(word))
+function hasDistinctiveWords(name: string): boolean {
+  return distinctive(
+    wordsOf(name)
+      .filter((word) => !GENERIC_WORDS.has(word))
+      .join(""),
   );
 }
 
@@ -206,28 +115,11 @@ export function placeKey(name: string): string {
   return squash(clip(name, MAX_NAME_CHARS));
 }
 
-export function isGrounded(name: string, source: PlanSource): boolean {
-  return namesPlace(name, evidenceOf(source));
-}
-
-function supportsAreaWord(word: string, evidence: Evidence): boolean {
-  return (
-    evidence.words.has(word) ||
-    (distinctive(word) && evidence.text.includes(word))
-  );
-}
-
-function groundedArea(area: string, evidence: Evidence): string {
-  return area
+function tidyArea(area: string): string {
+  return clip(area, MAX_AREA_CHARS)
     .split(",")
     .map((part) => part.trim())
-    .filter((part) => {
-      const words = wordsOf(part);
-      return (
-        words.length > 0 &&
-        words.every((word) => supportsAreaWord(word, evidence))
-      );
-    })
+    .filter((part) => wordsOf(part).length > 0)
     .join(", ");
 }
 
@@ -255,53 +147,6 @@ export function isAddressPart(part: string): boolean {
     STREET_SUFFIXES.has(words[words.length - 1]) ||
     STREET_PREFIXES.has(words[0])
   );
-}
-
-function withoutAddress(name: string, evidence: Evidence): string {
-  const parts = name.split(",");
-  const at = parts.findIndex((part, i) => i > 0 && isAddressPart(part));
-  if (at === -1) return name;
-  const short = parts.slice(0, at).join(",").trim();
-  return short !== "" && namesPlace(short, evidence) ? short : name;
-}
-
-/** Keeps deduped picks that point at a real save naming the place; places in `been` are always left out. */
-export function sanitizePicks<T extends RawPlanPlace>(
-  raw: T[],
-  sources: PlanSource[],
-  been: ReadonlySet<string>,
-  limit: number,
-  { distinctSaves = false } = {},
-): { pick: T; place: PlanPlace }[] {
-  const kept: { pick: T; place: PlanPlace }[] = [];
-  const seen = new Set<string>();
-  for (const pick of raw) {
-    const n = pick.saveNumber;
-    if (!Number.isInteger(n) || n < 1 || n > sources.length) continue;
-    const source = sources[n - 1];
-    const evidence = evidenceOf(source);
-    const name = withoutAddress(clip(pick.name, MAX_NAME_CHARS), evidence);
-    const key = squash(name);
-    const seenKey = distinctSaves ? `${source.itemId}:${key}` : key;
-    if (key === "" || seen.has(seenKey)) continue;
-    if (!namesPlace(name, evidence)) continue;
-    const why = clip(pick.why, MAX_WHY_CHARS);
-    if (why === "") continue;
-    seen.add(seenKey);
-    const area = groundedArea(clip(pick.area, MAX_AREA_CHARS), evidence);
-    kept.push({
-      pick,
-      place: {
-        name,
-        ...(area !== "" ? { area } : {}),
-        why,
-        itemId: source.itemId,
-        ...(been.has(key) ? { been: true } : {}),
-      },
-    });
-  }
-  const fresh = kept.filter(({ place }) => !place.been);
-  return fresh.slice(0, limit);
 }
 
 /** Stored map labels may include an area after the name. */
@@ -461,27 +306,33 @@ export function uniqueUnvisitedPlaces<T extends PlanPlace>(
 export function suggestSavedPlaces(
   sources: PlanSource[],
   been: ReadonlySet<string>,
-  limit: number,
-  { distinctSaves = false } = {},
 ): PlanPlace[] {
-  const raw = sources.flatMap((source, index) =>
-    source.places
-      .filter((value) => !isStreetAddress(splitSavedPlace(value).name))
-      .map((value) => {
-        const { name, area } = splitSavedPlace(value);
-        return {
-          saveNumber: index + 1,
+  const candidates = sources.flatMap((source) => {
+    const seen = new Set<string>();
+    return source.places.flatMap<PlanPlace>((value) => {
+      const saved = splitSavedPlace(value);
+      const name = clip(saved.name, MAX_NAME_CHARS);
+      const key = placeKey(name);
+      if (
+        isStreetAddress(saved.name) ||
+        !hasDistinctiveWords(name) ||
+        seen.has(key)
+      )
+        return [];
+      seen.add(key);
+      const area = tidyArea(saved.area);
+      return [
+        {
           name,
-          area,
-          why: source.description?.trim() || source.title?.trim() || name,
-        };
-      }),
-  );
-  const candidates = sanitizePicks(raw, sources, new Set(), raw.length, {
-    distinctSaves,
-  }).map(({ place }) => place);
-  return shuffled(uniqueUnvisitedPlaces(candidates, sources, been)).slice(
-    0,
-    limit,
-  );
+          ...(area !== "" ? { area } : {}),
+          why: clip(
+            source.description?.trim() || source.title?.trim() || saved.name,
+            MAX_WHY_CHARS,
+          ),
+          itemId: source.itemId,
+        },
+      ];
+    });
+  });
+  return shuffled(uniqueUnvisitedPlaces(candidates, sources, been));
 }
