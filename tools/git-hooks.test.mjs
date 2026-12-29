@@ -174,7 +174,7 @@ test("a commit waits while another worktree formats, even one that is then kille
   const holder = await holdLock(t, lock);
   writeFileSync(join(worktree, "a.json"), UNFORMATTED);
   assert.equal(inWorktree("add", "a.json").status, 0);
-  const child = spawn("git", ["commit", "-qm", "a.json"], { cwd: worktree });
+  const child = main.spawnGit("-C", worktree, "commit", "-qm", "a.json");
   let stderr = "";
   child.stderr.on("data", (chunk) => {
     stderr += chunk;
