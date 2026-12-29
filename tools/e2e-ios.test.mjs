@@ -338,8 +338,10 @@ test("local journeys leave another session's simulator alone", async (t) => {
       ios: [{ udid: "fake-device", state: "Shutdown" }],
       older: [{ udid: "busy-device", state }],
     };
-    const result = await run({ CI: "", DEVICES: JSON.stringify({ devices }) })
-      .result;
+    const result = await run({
+      CI: "false",
+      DEVICES: JSON.stringify({ devices }),
+    }).result;
     assert.equal(result.code, 1);
     assert.match(result.output, /busy-device is active/);
     assert.ok(!existsSync(join(work, "device-commands")));
@@ -378,7 +380,7 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
   assert.equal(skipped.code, 1);
   assert.match(skipped.output, /DeleteAccountJourney/);
   assert.doesNotMatch(readFileSync(join(work, "args"), "utf8"), / -jobs /);
-  const passed = await run({ CASES: cases.join("\n"), CI: "" }).result;
+  const passed = await run({ CASES: cases.join("\n"), CI: "0" }).result;
   assert.equal(passed.code, 0, passed.output);
   assert.match(readFileSync(join(work, "args"), "utf8"), / -jobs 3 /);
   const buildLog = readFileSync(join(work, "xcodebuild.log"), "utf8");

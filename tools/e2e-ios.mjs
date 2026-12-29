@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { isMainModule } from "./main-module.mjs";
 
+const isCI = !/^(?:0|false|no|off)?$/i.test(process.env.CI?.trim() ?? "");
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const IOS = join(ROOT, "apps/ios");
 const WORK = join(IOS, "build/e2e");
@@ -299,7 +300,7 @@ function prepareDevice(udid) {
   const devices = Object.values(listing.devices).flat();
   const known = devices.find((device) => device.udid === udid);
   if (!known) throw new Error(`Simulator ${udid} does not exist`);
-  if (!process.env.CI && known.state !== "Booted") {
+  if (!isCI && known.state !== "Booted") {
     const other = devices.find(
       (device) =>
         device.udid !== udid && ["Booted", "Booting"].includes(device.state),
@@ -462,7 +463,7 @@ function runTests(udid, url, selectors, expected) {
     "Debug",
     "-destination",
     `platform=iOS Simulator,id=${udid}`,
-    ...(process.env.CI ? [] : ["-jobs", "3"]),
+    ...(isCI ? [] : ["-jobs", "3"]),
     "-derivedDataPath",
     join(WORK, "derived"),
     "-resultBundlePath",
