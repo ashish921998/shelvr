@@ -284,35 +284,37 @@ export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
   );
 }
 
-async function readySavePlaceRows(
-  ctx: QueryCtx,
-  userId: string,
-): Promise<Doc<"savePlaces">[]> {
-  const { rows, bytes } = await takeWithinBytes(
-    ctx.db
-      .query("savePlaces")
-      .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
-      .order("desc"),
-    {
-      maxRows: CITY_SCAN_ROWS,
-      maxBytes: CITY_SCAN_BYTES,
-      sizeOf: (row) => approximateDocBytes(placeSaveOf(row)),
-    },
-  );
-  if (rows.length >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES) {
-    logEvent("info", "ready_scan_limit_reached", {
-      rows: rows.length,
-      limit: rows.length >= CITY_SCAN_ROWS ? "rows" : "bytes",
-    });
+async function* readySavePlaceRows(ctx: QueryCtx, userId: string) {
+  let rows = 0;
+  let bytes = 0;
+  const places = ctx.db
+    .query("savePlaces")
+    .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
+    .order("desc");
+  for await (const row of places) {
+    const save = placeSaveOf(row);
+    rows++;
+    bytes += approximateDocBytes(save);
+    const full = rows >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES;
+    if (full) {
+      logEvent("info", "ready_scan_limit_reached", {
+        rows,
+        limit: rows >= CITY_SCAN_ROWS ? "rows" : "bytes",
+      });
+    }
+    yield { row, save };
+    if (full) break;
   }
-  return rows;
 }
 
 export async function rawReadyPlaceSavesNewestFirst(
   ctx: QueryCtx,
   userId: string,
 ): Promise<PlaceSave[]> {
-  return (await readySavePlaceRows(ctx, userId)).map(placeSaveOf);
+  const saves = [];
+  for await (const { save } of readySavePlaceRows(ctx, userId))
+    saves.push(save);
+  return saves;
 }
 
 export async function readyPlaceSavesNewestFirst(
@@ -327,6 +329,32 @@ export async function readyPlaceSavesNewestFirst(
   return saves.map((save) => visibleCitySave(save, decisions));
 }
 
+export async function readyCityRows(
+  ctx: QueryCtx,
+  userId: string,
+  city: string,
+  limit: number,
+  removals?: readonly Removal[],
+) {
+  const wanted = cityKey(city);
+  if (wanted === "" || limit <= 0) return { rows: [], decisions: [] };
+  const pending = removals ?? userRemovals(ctx, userId);
+  async function select() {
+    const matches = [];
+    let known = removals;
+    for await (const { row, save: raw } of readySavePlaceRows(ctx, userId)) {
+      known ??= await pending;
+      const save = visibleCitySave(raw, known);
+      if (!save.cities?.some((name) => cityKey(name) === wanted)) continue;
+      matches.push({ row, save });
+      if (matches.length === limit) break;
+    }
+    return matches;
+  }
+  const [rows, decisions] = await Promise.all([select(), pending]);
+  return { rows, decisions };
+}
+
 /** The user's ready saves in one city, newest first, capped at `limit`. */
 export async function readyCitySaves(
   ctx: QueryCtx,
@@ -336,12 +364,16 @@ export async function readyCitySaves(
   removals?: readonly Removal[],
   maxBytes = CITY_SCAN_BYTES,
 ): Promise<Doc<"items">[]> {
-  if (cityKey(city) === "") return [];
-  const decisions = removals ?? (await userRemovals(ctx, userId));
-  const saves = await readyPlaceSavesNewestFirst(ctx, userId, decisions);
+  const { rows, decisions } = await readyCityRows(
+    ctx,
+    userId,
+    city,
+    limit,
+    removals,
+  );
   return await fullReadySaves(
     ctx,
-    citySaves(saves, city, limit),
+    rows.map(({ save }) => save),
     decisions,
     maxBytes,
   );
@@ -574,22 +606,14 @@ export const listCitySaves = authedQuery({
   args: { city: v.string() },
   returns: v.array(citySaveValidator),
   handler: async (ctx, args) => {
-    const wanted = cityKey(args.city);
-    if (wanted === "") return [];
-    const [rows, removals] = await Promise.all([
-      readySavePlaceRows(ctx, ctx.userId),
-      userRemovals(ctx, ctx.userId),
-    ]);
-    const picked = rows.flatMap((row) => {
-      const save = visibleCitySave(placeSaveOf(row), removals);
-      return (save.cities ?? []).some((city) => cityKey(city) === wanted)
-        ? [{ row, save }]
-        : [];
-    });
+    const { rows } = await readyCityRows(
+      ctx,
+      ctx.userId,
+      args.city,
+      CITY_ITEMS_MAX,
+    );
     return await Promise.all(
-      picked
-        .slice(0, CITY_ITEMS_MAX)
-        .map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
+      rows.map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
     );
   },
 });
