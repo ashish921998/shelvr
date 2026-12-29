@@ -211,6 +211,24 @@ test("a native-only commit skips the lock even while another worktree formats", 
   assert.doesNotMatch(result.stderr, /waiting up to/);
 });
 
+test("Git pathspec settings cannot hide nested staged files from Prettier", (t) => {
+  const { main, worktree, inWorktree } = createRepoWithWorktree(t);
+  installPackages(main.dir);
+  mkdirSync(join(worktree, "nested"));
+  const path = "nested/broken.json";
+  writeFileSync(join(worktree, path), '{"a": \n');
+  assert.equal(inWorktree("add", path).status, 0);
+  for (const flag of [
+    "--literal-pathspecs",
+    "--noglob-pathspecs",
+    "--glob-pathspecs",
+  ]) {
+    const result = inWorktree(flag, "commit", "-qm", "invalid", "--", path);
+    assert.notEqual(result.status, 0, flag);
+    assert.match(result.stderr + result.stdout, /SyntaxError/);
+  }
+});
+
 test("a mixed commit formats nested files, including a rename into scope", (t) => {
   const { main, worktree, inWorktree, commit, committed } =
     createRepoWithWorktree(t);

@@ -1,5 +1,6 @@
 # Format staged files with Prettier via lint-staged.
-if git diff --cached --quiet --no-renames -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' '*.md'; then
+if GIT_LITERAL_PATHSPECS=0 GIT_NOGLOB_PATHSPECS=0 GIT_GLOB_PATHSPECS=0 \
+  git diff --cached --quiet --no-renames -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' '*.md'; then
   exit 0
 fi
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
