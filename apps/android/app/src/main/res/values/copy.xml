@@ -733,6 +733,7 @@
     <string name="spots_addMissing" formatted="false">Missing a place?</string>
     <string name="spots_cityNotSet" formatted="false">City not set</string>
     <string name="spots_notOnMap" formatted="false">Not on the map yet</string>
+    <string name="spots_findOnMap" formatted="false">Find on map</string>
     <string name="spots_placesFailed" formatted="false">Couldn’t load every place</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} isn’t on the map yet</item>
@@ -776,6 +777,7 @@
     <string name="placeCorrection_title" formatted="false">Edit places</string>
     <string name="placeCorrection_hint" formatted="false">Correct a match or add a missed place. Existing trips stay unchanged.</string>
     <string name="placeCorrection_replace" formatted="false">Replace place</string>
+    <string name="placeCorrection_replacing" formatted="false">Replacing %{name}</string>
     <string name="placeCorrection_remove" formatted="false">Remove</string>
     <string name="placeCorrection_city" formatted="false">City</string>
     <string name="placeCorrection_search" formatted="false">Search places</string>

@@ -733,6 +733,7 @@
     <string name="spots_addMissing" formatted="false">Fehlt ein Ort?</string>
     <string name="spots_cityNotSet" formatted="false">Stadt nicht angegeben</string>
     <string name="spots_notOnMap" formatted="false">Noch nicht auf der Karte</string>
+    <string name="spots_findOnMap" formatted="false">Auf der Karte finden</string>
     <string name="spots_placesFailed" formatted="false">Nicht alle Orte konnten geladen werden</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} ist noch nicht auf der Karte</item>
@@ -776,6 +777,7 @@
     <string name="placeCorrection_title" formatted="false">Orte bearbeiten</string>
     <string name="placeCorrection_hint" formatted="false">Korrigiere einen Treffer oder ergänze einen fehlenden Ort. Bestehende Reisen bleiben unverändert.</string>
     <string name="placeCorrection_replace" formatted="false">Ort ersetzen</string>
+    <string name="placeCorrection_replacing" formatted="false">„%{name}“ wird ersetzt</string>
     <string name="placeCorrection_remove" formatted="false">Entfernen</string>
     <string name="placeCorrection_city" formatted="false">Stadt</string>
     <string name="placeCorrection_search" formatted="false">Orte suchen</string>

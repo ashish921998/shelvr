@@ -21,6 +21,10 @@ final class SaveLinkJourney: XCTestCase {
     for place in places {
       app.expect(app.staticTexts[place], "\(place) among the places read from the save", timeout: 5)
     }
+    app.expect(app.buttons["Miradouro da Graça, Not on the map yet, Find on map"], "the way to find an unmapped place").tap()
+    app.expect(app.textFields.matching(NSPredicate(format: "value == 'Miradouro da Graça'")).firstMatch, "the place filled in to search for")
+    app.expect(app.staticTexts["Replacing Miradouro da Graça"], "the place that a result would replace", timeout: 5)
+    app.navigationBars["Edit places"].buttons.firstMatch.tap()
     app.buttons["Done"].firstMatch.tap()
 
     app.expect(app.buttons["Library"], "the Library button on Home").tap()

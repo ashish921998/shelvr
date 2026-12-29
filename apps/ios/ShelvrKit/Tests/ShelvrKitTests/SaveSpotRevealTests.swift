@@ -295,6 +295,17 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   #expect(SaveSpotReveal.unmappedRows(places) == [false, false, true, true])
 }
 
+@Test func findingAPlaceOpensTheEditorOnItsRowUnlessItReachedTheMap() throws {
+  let save = try readySave(["Miami"], #"{"name":"Bodhi","city":"Miami","lat":1,"lng":1}"#)
+  let link = AppLink.editPlaces("s1", finding: "Café & Lúa")
+  #expect(PlanRoutes.proPlacement(link) == "edit_places")
+  let name = try #require(link.query.first { $0.name == "place" }?.value)
+  let waiting = listed(save, names: ["Joria Beach", "Café & Lúa"])
+  #expect(SaveSpotReveal.unmappedRow(named: name, in: waiting) == 2)
+  #expect(SaveSpotReveal.unmappedRow(named: "Bodhi", in: waiting) == nil)
+  #expect(SaveSpotReveal.unmappedRow(named: "Gone", in: waiting) == nil)
+}
+
 @Test func theShareSheetAndTheReviewCountOneSaveTheSameWay() throws {
   let names = ["Garden", "12 Rue de Rivoli", "ガスト", "カスト", "שָׁלוֹם", "Ancla Miami", "Vizcaya Museum", "Bodhi"]
   let pins = #"{"name":"Garden","city":"Paris","lat":48.86,"lng":2.33,"appleId":"I-G"},{"name":"12 Rue de Rivoli","city":"Paris","lat":48.85,"lng":2.36,"appleId":"I-R"},{"name":"AnclaMiami","city":"Paris","lat":48.87,"lng":2.3,"appleId":"I-A"},{"name":"Vizcaya Museum & Gardens","city":"Paris","lat":48.8,"lng":2.2,"appleId":"I-V"},{"name":"Vizcaya Museum","city":"Paris","lat":48.8,"lng":2.2,"appleId":"I-V"}"#

@@ -7,7 +7,7 @@ struct SaveSpotRevealView: View {
   let id: String
   var done: (() -> Void)?
   let finish: (String?) -> Void
-  var fix: () -> Void = {}
+  var fix: (String?) -> Void = { _ in }
   var showMap: (MapFocus) -> Void = { _ in }
   let skip: (String) -> Void
   @Environment(Backend.self) private var backend
@@ -218,7 +218,7 @@ struct SaveSpotRevealView: View {
             }
           }
           ForEach(unmapped, id: \.self) { name in
-            UnmappedPlaceCard(name: name) { openFix(unmapped: unmapped.count) }
+            UnmappedPlaceCard(name: name) { openFix(name, unmapped: unmapped.count) }
           }
           MissingPlaceCard { openFix(unmapped: unmapped.count) }
         }
@@ -273,9 +273,9 @@ struct SaveSpotRevealView: View {
     .padding(.horizontal, ShelvrStyle.Space.screen)
   }
 
-  private func openFix(unmapped: Int) {
+  private func openFix(_ name: String? = nil, unmapped: Int) {
     Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count, "unmapped_count": unmapped])
-    Task { await leaveAfterWrite(.fix) }
+    Task { await leaveAfterWrite(.fix(name)) }
   }
 
   private func remove(_ pin: EditablePlace, among pins: [EditablePlace]) {
@@ -315,10 +315,10 @@ struct SaveSpotRevealView: View {
     case let .map(focus):
       log("map")
       showMap(focus)
-    case .fix:
+    case let .fix(name):
       log("fix")
       editing = true
-      fix()
+      fix(name)
     case .back:
       dismiss()
     }
@@ -464,8 +464,9 @@ private struct UnmappedPlaceCard: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(name).font(.subheadline.weight(.semibold)).lineLimit(wide ? 3 : 1)
           Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
+          Text(copy("spots.findOnMap")).font(.caption.weight(.semibold)).foregroundStyle(palette.primaryText)
         }
-        .frame(maxWidth: wide ? 220 : 130, alignment: .leading)
+        .frame(width: wide ? 220 : 130, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
       }
       .padding(ShelvrStyle.Space.related)
@@ -505,7 +506,7 @@ private struct MissingPlaceCard: View {
 }
 
 private enum Exit {
-  case done(MapFocus?), city(String), map(MapFocus), fix, back
+  case done(MapFocus?), city(String), map(MapFocus), fix(String?), back
 }
 
 @MainActor private final class Writes {

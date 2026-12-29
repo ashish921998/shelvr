@@ -747,6 +747,7 @@
   "spots.addMissing": "Falta algum lugar?",
   "spots.cityNotSet": "Cidade não definida",
   "spots.notOnMap": "Ainda não está no mapa",
+  "spots.findOnMap": "Buscar no mapa",
   "spots.placesFailed": "Não foi possível carregar todos os lugares",
   "spots.unmapped": {
     "one": "%{formattedCount} ainda não está no mapa",
@@ -791,6 +792,7 @@
   "placeCorrection.title": "Editar lugares",
   "placeCorrection.hint": "Corrija um resultado ou adicione um lugar que falta. As viagens existentes não mudam.",
   "placeCorrection.replace": "Substituir lugar",
+  "placeCorrection.replacing": "Substituindo %{name}",
   "placeCorrection.remove": "Remover",
   "placeCorrection.city": "Cidade",
   "placeCorrection.search": "Buscar lugares",

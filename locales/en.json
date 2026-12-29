@@ -730,6 +730,7 @@
   "spots.addMissing": "Missing a place?",
   "spots.cityNotSet": "City not set",
   "spots.notOnMap": "Not on the map yet",
+  "spots.findOnMap": "Find on map",
   "spots.placesFailed": "Couldn’t load every place",
   "spots.unmapped": {
     "one": "%{formattedCount} isn’t on the map yet",
@@ -773,6 +774,7 @@
   "placeCorrection.title": "Edit places",
   "placeCorrection.hint": "Correct a match or add a missed place. Existing trips stay unchanged.",
   "placeCorrection.replace": "Replace place",
+  "placeCorrection.replacing": "Replacing %{name}",
   "placeCorrection.remove": "Remove",
   "placeCorrection.city": "City",
   "placeCorrection.search": "Search places",

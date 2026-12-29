@@ -750,6 +750,7 @@
     <string name="spots_addMissing" formatted="false">¿Falta algún lugar?</string>
     <string name="spots_cityNotSet" formatted="false">Ciudad sin indicar</string>
     <string name="spots_notOnMap" formatted="false">Todavía no está en el mapa</string>
+    <string name="spots_findOnMap" formatted="false">Buscar en el mapa</string>
     <string name="spots_placesFailed" formatted="false">No se pudieron cargar todos los lugares</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} todavía no está en el mapa</item>
@@ -794,6 +795,7 @@
     <string name="placeCorrection_title" formatted="false">Editar lugares</string>
     <string name="placeCorrection_hint" formatted="false">Corrige una coincidencia o añade un lugar que falta. Los viajes existentes no cambian.</string>
     <string name="placeCorrection_replace" formatted="false">Reemplazar lugar</string>
+    <string name="placeCorrection_replacing" formatted="false">Reemplazando %{name}</string>
     <string name="placeCorrection_remove" formatted="false">Eliminar</string>
     <string name="placeCorrection_city" formatted="false">Ciudad</string>
     <string name="placeCorrection_search" formatted="false">Buscar lugares</string>

@@ -730,6 +730,7 @@
   "spots.addMissing": "Fehlt ein Ort?",
   "spots.cityNotSet": "Stadt nicht angegeben",
   "spots.notOnMap": "Noch nicht auf der Karte",
+  "spots.findOnMap": "Auf der Karte finden",
   "spots.placesFailed": "Nicht alle Orte konnten geladen werden",
   "spots.unmapped": {
     "one": "%{formattedCount} ist noch nicht auf der Karte",
@@ -773,6 +774,7 @@
   "placeCorrection.title": "Orte bearbeiten",
   "placeCorrection.hint": "Korrigiere einen Treffer oder ergänze einen fehlenden Ort. Bestehende Reisen bleiben unverändert.",
   "placeCorrection.replace": "Ort ersetzen",
+  "placeCorrection.replacing": "„%{name}“ wird ersetzt",
   "placeCorrection.remove": "Entfernen",
   "placeCorrection.city": "Stadt",
   "placeCorrection.search": "Orte suchen",
