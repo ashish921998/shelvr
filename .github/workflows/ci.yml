@@ -96,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - *checkout
       - *pnpm
@@ -151,7 +151,7 @@ jobs:
 
       - name: Enforce backend thresholds across all shards
         run: |
-          for shard in 1 2 3; do
+          for shard in 1 2 3 4; do
             if [[ ! -s "$RUNNER_TEMP/reports/blob-$shard.json" ]]; then
               echo "::error::Missing or empty report for shard $shard. Reports expire after one day. Re-run all jobs."
               exit 1
