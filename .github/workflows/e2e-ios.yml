@@ -6,6 +6,7 @@ on:
     paths:
       - "apps/ios/**"
       - "apps/backend/convex/**"
+      - "!apps/backend/convex/**/*.test.ts"
       - "locales/**"
       - "tools/e2e-ios.mjs"
       - "tools/main-module.mjs"
@@ -19,6 +20,7 @@ on:
     paths:
       - "apps/ios/**"
       - "apps/backend/convex/**"
+      - "!apps/backend/convex/**/*.test.ts"
       - "locales/**"
       - "tools/e2e-ios.mjs"
       - "tools/main-module.mjs"

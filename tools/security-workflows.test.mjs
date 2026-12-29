@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { matchesGlob } from "node:path";
 import { runInNewContext } from "node:vm";
 import { parse } from "yaml";
 
@@ -360,4 +361,33 @@ test("iOS journeys wait for review readiness and keep forks off the Mac", () => 
   assert.equal(runs("pull_request", "converted_to_draft", true), false);
   assert.equal(runs("push"), true);
   assert.equal(runs("workflow_dispatch"), true);
+});
+
+test("iOS journeys skip backend test files the runner leaves out", () => {
+  const { on } = parse(readFileSync(".github/workflows/e2e-ios.yml", "utf8"));
+  const tests = [
+    "apps/backend/convex/places.test.ts",
+    "apps/backend/convex/model/catalog.property.test.ts",
+  ];
+  for (const { paths } of [on.pull_request, on.push]) {
+    const included = (path) =>
+      paths.reduce((match, pattern) => {
+        const excluded = pattern.startsWith("!");
+        if (!matchesGlob(path, excluded ? pattern.slice(1) : pattern))
+          return match;
+        return !excluded;
+      }, false);
+    assert.equal(tests.some(included), false);
+    for (const input of [
+      "apps/backend/convex/places.ts",
+      "apps/backend/convex/model/catalog.ts",
+      "apps/backend/convex/placeImports.test.helpers.ts",
+      "apps/ios/ShelvrUITests/Journey.swift",
+      "locales/en.json",
+      "tools/e2e-ios.mjs",
+      "pnpm-lock.yaml",
+    ]) {
+      assert.ok([...tests, input].some(included), input);
+    }
+  }
 });
