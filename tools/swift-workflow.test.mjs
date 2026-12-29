@@ -248,5 +248,6 @@ test("a push or manual run always starts the Swift job, and an unreadable diff f
   assert.deepEqual(scope.steps[0].with, {
     "persist-credentials": false,
     "fetch-depth": 0,
+    filter: "blob:none",
   });
 });
