@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import {
   cpSync,
-  existsSync,
   mkdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { once } from "node:events";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -132,21 +132,15 @@ test("a worktree with packages does not need the main checkout's", (t) => {
 });
 
 const HOLD_LOCK = `
-  const { writeFileSync } = require("node:fs");
   const { DatabaseSync } = require("node:sqlite");
-  const [lock, released, milliseconds] = process.argv.slice(1);
-  const database = new DatabaseSync(lock);
+  const database = new DatabaseSync(process.argv[1]);
   database.exec("BEGIN EXCLUSIVE");
   console.log("held");
-  setTimeout(() => {
-    writeFileSync(released, "");
-    process.kill(process.pid, "SIGKILL");
-  }, Number(milliseconds));
+  process.stdin.resume();
 `;
 
-async function holdLock(t, lock, released, milliseconds) {
-  const args = ["-e", HOLD_LOCK, lock, released, String(milliseconds)];
-  const holder = spawn(process.execPath, args);
+async function holdLock(t, lock) {
+  const holder = spawn(process.execPath, ["-e", HOLD_LOCK, lock]);
   t.after(() => holder.kill("SIGKILL"));
   let stderr = "";
   holder.stderr.on("data", (chunk) => (stderr += chunk));
@@ -162,34 +156,40 @@ async function holdLock(t, lock, released, milliseconds) {
     );
     t.after(() => clearTimeout(deadline));
   });
+  return holder;
 }
 
 test("a lock helper that cannot start fails its test with the cause", async (t) => {
   const missing = "/missing-folder/lock.sqlite";
   await assert.rejects(
-    holdLock(t, missing, "unused", 1000),
+    holdLock(t, missing),
     /exited with 1\. [\s\S]*unable to open database file/,
   );
 });
 
 test("a commit waits while another worktree formats, even one that is then killed", async (t) => {
-  const { main, worktree, lock, commit, committed } = createRepoWithWorktree(t);
+  const { main, worktree, lock, committed, inWorktree } =
+    createRepoWithWorktree(t);
   installPackages(main.dir);
-  const released = `${worktree}-released`;
-  await holdLock(t, lock, released, 2000);
-
-  const result = commit("a.json", UNFORMATTED);
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(existsSync(released), true, "The commit did not wait.");
-  assert.equal(result.stderr.match(/waiting up to/g)?.length, 1);
+  const holder = await holdLock(t, lock);
+  writeFileSync(join(worktree, "a.json"), UNFORMATTED);
+  assert.equal(inWorktree("add", "a.json").status, 0);
+  const child = spawn("git", ["commit", "-qm", "a.json"], { cwd: worktree });
+  let stderr = "";
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+    if (stderr.includes("waiting up to")) holder.kill("SIGKILL");
+  });
+  const [status] = await once(child, "close");
+  assert.equal(status, 0, stderr);
+  assert.equal(stderr.match(/waiting up to/g)?.length, 1);
   assert.equal(committed("a.json"), FORMATTED);
 });
 
 test("a commit is refused when another worktree keeps formatting", async (t) => {
-  const { main, worktree, lock, commit, inWorktree } =
-    createRepoWithWorktree(t);
+  const { main, lock, commit, inWorktree } = createRepoWithWorktree(t);
   installPackages(main.dir);
-  await holdLock(t, lock, `${worktree}-released`, 60_000);
+  await holdLock(t, lock);
   process.env.FORMAT_LOCK_WAIT_SECONDS = "1";
   t.after(() => delete process.env.FORMAT_LOCK_WAIT_SECONDS);
 
@@ -200,15 +200,55 @@ test("a commit is refused when another worktree keeps formatting", async (t) => 
 });
 
 test("a native-only commit skips the lock even while another worktree formats", async (t) => {
-  const { main, worktree, lock, commit } = createRepoWithWorktree(t);
+  const { main, lock, commit } = createRepoWithWorktree(t);
   installPackages(main.dir);
-  await holdLock(t, lock, `${worktree}-released`, 60_000);
+  await holdLock(t, lock);
   process.env.FORMAT_LOCK_WAIT_SECONDS = "0";
   t.after(() => delete process.env.FORMAT_LOCK_WAIT_SECONDS);
 
   const result = commit("View.swift", "struct View {}\n");
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stderr, /waiting up to/);
+});
+
+test("every lint-staged extension reaches the formatter on its own", (t) => {
+  const { worktree, commit } = createRepoWithWorktree(t);
+  const config = JSON.parse(
+    readFileSync(join(worktree, ".lintstagedrc"), "utf8"),
+  );
+  const patterns = Object.keys(config);
+  assert.equal(patterns.length, 1);
+  const match = /^\*\*\/\*\.\{([a-z0-9,]+)\}$/.exec(patterns[0]);
+  assert.ok(match, "Update the staged-file probe for this lint-staged pattern");
+  mkdirSync(join(worktree, "nested"));
+  for (const extension of match[1].split(",")) {
+    const result = commit(`nested/file.${extension}`, "test\n");
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /formatting was not checked/, extension);
+  }
+});
+
+test("a trusted external diff cannot hide staged whitespace from Prettier", (t) => {
+  const { main, commit, committed } = createRepoWithWorktree(t, {
+    "diff.external": "true",
+    "diff.trustExitCode": "true",
+  });
+  installPackages(main.dir);
+  assert.equal(commit("file.json", "{}\n").status, 0);
+  const result = commit("file.json", UNFORMATTED);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(committed("file.json"), FORMATTED);
+});
+
+test("deletions and renames out of scope skip the formatter", (t) => {
+  const { commit, inWorktree } = createRepoWithWorktree(t);
+  assert.equal(commit("a.json", FORMATTED).status, 0);
+  assert.equal(commit("b.json", FORMATTED).status, 0);
+  assert.equal(inWorktree("rm", "a.json").status, 0);
+  assert.equal(inWorktree("mv", "b.json", "b.txt").status, 0);
+  const result = inWorktree("commit", "-qm", "remove JSON");
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stderr, /formatting was not checked/);
 });
 
 test("Git pathspec settings cannot hide nested staged files from Prettier", (t) => {
