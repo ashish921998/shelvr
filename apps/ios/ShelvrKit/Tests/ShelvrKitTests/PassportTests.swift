@@ -45,6 +45,24 @@ private func stamp(_ name: String, _ city: String?, _ country: String? = nil,
   #expect(pages.standalone.map(\.id) == ["paris"])
 }
 
+@Test(arguments: ["PT", nil] as [String?])
+func passportStorySkipsAStampedCityAliasWhenChoosingAnotherCity(country: String?) {
+  let places = [stamp("A", "  LISBOA ", country), stamp("B", "Lisboa", country)]
+  let cities = [PassportCityStamp(city: "lisbon", country: "PT", stampedAt: 1)]
+  let story = PassportStory(places: places, cities: cities) { _ in "Lisbon" }
+  #expect(story.cities == 1)
+  #expect(story.cityNames == ["Lisbon"])
+  let another = PassportStory(places: places + [stamp("C", "Porto", "PT")], cities: cities) { _ in "Lisbon" }
+  #expect(another.cityNames == ["Lisbon", "Porto"])
+}
+
+@Test func passportStoryKeepsAnAliasFromAnotherCountry() {
+  let cities = [PassportCityStamp(city: "lisbon", country: "PT", stampedAt: 1)]
+  let story = PassportStory(places: [stamp("A", "Lisboa", "BR")], cities: cities) { _ in "Lisbon" }
+  #expect(story.cities == 2)
+  #expect(story.cityNames == ["Lisbon", "Lisboa"])
+}
+
 @Test func passportStoryMatchesExpoVector() throws {
   struct Vector: Decodable {
     struct Expected: Decodable {

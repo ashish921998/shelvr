@@ -19,18 +19,20 @@ public struct PassportStory: Sendable {
     let catalog = Dictionary(uniqueKeysWithValues: StampCity.catalog.map { ($0.id, $0) })
     let recent = cities.sorted { $0.stampedAt > $1.stampedAt }.prefix(2)
     var result: [String] = []
-    var used: Set<String> = []
+    var stampedCountries: [String: String] = [:]
     for stamp in recent {
-      let name = catalog[stamp.city].map(label) ?? stamp.city
+      let city = catalog[stamp.city]
+      let name = city.map(label) ?? stamp.city
       result.append(name)
-      used.insert(PassportSection.cityKey(stamp.city))
-      used.insert(PassportSection.cityKey(name))
+      for alias in [stamp.city, name] + (city?.names ?? []) {
+        stampedCountries[PassportSection.cityKey(alias)] = stamp.country
+      }
     }
     var order: [String] = [], names: [String: String] = [:], counts: [String: Int] = [:]
     for place in places {
       guard let city = place.city, !city.isEmpty else { continue }
       let key = PassportSection.cityKey(city)
-      guard !used.contains(key) else { continue }
+      if let country = stampedCountries[key], place.countryCode == nil || place.countryCode == country { continue }
       if counts[key] == nil { order.append(key); names[key] = city }
       counts[key, default: 0] += 1
     }
