@@ -75,6 +75,39 @@ test("tag-triggered paid agents require an authorized author before job executio
 });
 
 for (const name of ["claude", "droid"]) {
+  test(`${name} only starts authorization for a mention on the triggering event`, () => {
+    const { jobs, on } = parse(
+      readFileSync(`.github/workflows/${name}.yml`, "utf8"),
+    );
+    const fields = {
+      issue_comment: ["comment", "body"],
+      pull_request_review_comment: ["comment", "body"],
+      pull_request_review: ["review", "body"],
+      issues: ["issue", "body", "title"],
+      pull_request: ["pull_request", "body", "title"],
+    };
+    const expected = [
+      "issue_comment",
+      "pull_request_review_comment",
+      "pull_request_review",
+      "issues",
+    ];
+    if (name === "droid") expected.push("pull_request");
+    assert.deepEqual(Object.keys(on).sort(), expected.sort());
+    for (const event_name of expected) {
+      const [object, ...keys] = fields[event_name];
+      for (const key of keys) {
+        const matches = (value) =>
+          runInNewContext(jobs.authorize.if, {
+            github: { event_name, event: { [object]: { [key]: value } } },
+            contains: (text, tag) => (text ?? "").toLowerCase().includes(tag),
+          });
+        assert.equal(matches("no request"), false, event_name);
+        assert.equal(matches(`please @${name} review`), true, event_name);
+      }
+    }
+  });
+
   test(`${name} rejects fork PRs before the secret-bearing job runs`, async () => {
     const source = readFileSync(`.github/workflows/${name}.yml`, "utf8");
     assert.match(
