@@ -137,7 +137,7 @@ async function settledLink(
 }
 
 describe("a link save", () => {
-  it("has no row while it processes and one row once it settles", async () => {
+  it("creates its place row on settlement without rereading the article", async () => {
     const backend = newConvexTest();
     const { t, userId } = await signedInUser(backend, { pro: true });
     const itemId = await t.mutation(api.items.createLinkItem, {
@@ -150,14 +150,26 @@ describe("a link save", () => {
     const poster = await backend.run((ctx) =>
       ctx.storage.store(new Blob(["poster"])),
     );
-    await settle(backend, itemId, {
-      reading: {
-        heroImageUrl: "https://example.com/hero.jpg",
-        storageId: poster,
-      },
-      classification: AUSTIN,
-    });
+    const runId = await runIdOf(backend, itemId);
+    await backend.run((ctx) =>
+      ctx.runMutation(
+        internal.items.finalizeItem,
+        {
+          itemId,
+          runId,
+          reading: {
+            content: "a".repeat(8192),
+            heroImageUrl: "https://example.com/hero.jpg",
+            storageId: poster,
+          },
+          classification: AUSTIN,
+        },
+        { transactionLimits: { bytesRead: 4096 } },
+      ),
+    );
 
+    const item = await backend.run((ctx) => ctx.db.get(itemId));
+    expect(item?.content).toHaveLength(8192);
     await expectSavePlacesMatch(backend, userId);
     expect(await rowsOf(backend, userId)).toMatchObject([
       {
