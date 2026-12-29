@@ -107,17 +107,21 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   `SaveLinkJourney`, `SignInJourney`, `PlanDateJourney`, `PaywallJourney`,
   `ShareListJourney` and `DeleteAccountJourney`.
 - Keep the backend up for driving the simulator by hand: `node tools/e2e-ios.mjs --serve`.
-- Before starting a simulator, a local run checks once for another device that
-  is booted or booting. Two checkouts starting together can both see idle devices
-  and start different simulators. Coordinate starts across checkouts, wait for
-  the current owner to finish and leave their device running.
+- With CI disabled, the runner checks once before starting the selected simulator.
+  A different device that is booting or booted blocks startup, even after its
+  owner finishes. Ask the owner to shut it down when done, or agree to take turns
+  on the same development device. Coordinate starts across checkouts because two
+  simultaneous runs can both see idle devices. Setting `CI=true` skips this check
+  even in a local shell.
 - One run at a time per checkout: a second run exits while `apps/ios/build/e2e/run.lock`
   names a live run or a backend a killed run left behind, so it cannot delete files under
   a running backend.
-- Logs and results: `apps/ios/build/e2e/xcodebuild.log`, `convex.log` and
-  `result-*.xcresult`. The derived-data path is `apps/ios/build/e2e/derived`, reused
-  across runs. Local builds request up to three concurrent Xcode operations. CI keeps
-  the runner default. Both logs are written as output arrives, including during `--serve`.
+- Under `apps/ios/build/e2e/`, the backend writes `convex.log` and a test run
+  writes `xcodebuild.log` as output arrives. A test run also produces a
+  `result-*.xcresult` bundle. With `--serve`, only the backend runs. Any Xcode
+  log or result bundle there belongs to an earlier test run.
+- Builds reuse `apps/ios/build/e2e/derived`. With CI disabled, Xcode runs up to
+  three build operations at once. CI keeps the runner default.
 - Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
   `-ShelvrE2EReset` clears the Keychain tokens and defaults, `-ShelvrE2ESkipOnboarding`
   marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs
