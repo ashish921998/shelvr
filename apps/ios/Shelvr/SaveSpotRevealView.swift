@@ -466,7 +466,7 @@ private struct UnmappedPlaceCard: View {
           Text(copy("spots.notOnMap")).font(.caption).foregroundStyle(palette.muted).lineLimit(1)
           Text(copy("spots.findOnMap")).font(.caption.weight(.semibold)).foregroundStyle(palette.primaryText)
         }
-        .frame(maxWidth: wide ? 220 : 130, alignment: .leading)
+        .frame(width: wide ? 220 : 130, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
       }
       .padding(ShelvrStyle.Space.related)
