@@ -86,7 +86,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2
+
+      - name: Fetch commit history for trailer checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          AUTH_HEADER="$auth" git --config-env=http.https://github.com/.extraheader=AUTH_HEADER \
+            fetch --no-tags --unshallow --filter=blob:none origin "$GITHUB_SHA"
+          test "$(git rev-parse --is-shallow-repository)" = false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -104,17 +113,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The base branch, not the pull request's base.sha: the checked-out merge
-      # commit already carries whatever main gained since that sha, and the
-      # script compares from the point the head left the base, so only this
-      # pull request's own changes are measured.
       - name: Public Convex contract
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: node tools/verify-convex-api.mjs "origin/$BASE_REF" HEAD
+        run: node tools/verify-convex-api.mjs HEAD^1 HEAD
 
       - name: Comment ratchet
         if: ${{ !cancelled() }}
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: node tools/verify-comments.mjs "origin/$BASE_REF" HEAD
+        run: node tools/verify-comments.mjs HEAD^1 HEAD
