@@ -756,6 +756,7 @@
   "placeCorrection.title": "장소 수정",
   "placeCorrection.hint": "잘못된 장소를 수정하거나 누락된 장소를 추가하세요. 기존 여행은 변경되지 않습니다.",
   "placeCorrection.replace": "장소 바꾸기",
+  "placeCorrection.replacing": "%{name} 바꾸는 중",
   "placeCorrection.remove": "삭제",
   "placeCorrection.city": "도시",
   "placeCorrection.search": "장소 검색",

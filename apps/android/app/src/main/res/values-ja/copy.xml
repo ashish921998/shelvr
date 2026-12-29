@@ -759,6 +759,7 @@
     <string name="placeCorrection_title" formatted="false">場所を編集</string>
     <string name="placeCorrection_hint" formatted="false">誤った場所を修正したり、見つからなかった場所を追加できます。既存の旅行は変更されません。</string>
     <string name="placeCorrection_replace" formatted="false">場所を変更</string>
+    <string name="placeCorrection_replacing" formatted="false">%{name}を変更中</string>
     <string name="placeCorrection_remove" formatted="false">削除</string>
     <string name="placeCorrection_city" formatted="false">都市</string>
     <string name="placeCorrection_search" formatted="false">場所を検索</string>

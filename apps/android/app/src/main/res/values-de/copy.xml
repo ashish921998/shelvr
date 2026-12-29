@@ -777,6 +777,7 @@
     <string name="placeCorrection_title" formatted="false">Orte bearbeiten</string>
     <string name="placeCorrection_hint" formatted="false">Korrigiere einen Treffer oder ergänze einen fehlenden Ort. Bestehende Reisen bleiben unverändert.</string>
     <string name="placeCorrection_replace" formatted="false">Ort ersetzen</string>
+    <string name="placeCorrection_replacing" formatted="false">„%{name}“ wird ersetzt</string>
     <string name="placeCorrection_remove" formatted="false">Entfernen</string>
     <string name="placeCorrection_city" formatted="false">Stadt</string>
     <string name="placeCorrection_search" formatted="false">Orte suchen</string>

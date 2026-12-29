@@ -23,7 +23,7 @@ struct LibraryPlaceEditor: View {
       editor.task(id: replacing) {
         guard replacing != nil else { return }
         await Task.yield()
-        reader.scrollTo("city", anchor: .top)
+        reader.scrollTo("replacing", anchor: .top)
       }
     }
   }
@@ -50,7 +50,10 @@ struct LibraryPlaceEditor: View {
             }
           } footer: { Text(copy("placeCorrection.hint")) }
           Section {
-            TextField(copy("placeCorrection.city"), text: $city).id("city")
+            if let replacing {
+              Text(copy("placeCorrection.replacing", ["name": edits.places[replacing].name])).font(.subheadline.weight(.semibold)).id("replacing")
+            }
+            TextField(copy("placeCorrection.city"), text: $city)
             TextField(copy("placeCorrection.search"), text: $query)
             Button(copy("placeCorrection.search")) { Task { await search() } }
               .disabled(city.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || query.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)

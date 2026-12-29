@@ -795,6 +795,7 @@
     <string name="placeCorrection_title" formatted="false">Editar lugares</string>
     <string name="placeCorrection_hint" formatted="false">Corrija um resultado ou adicione um lugar que falta. As viagens existentes não mudam.</string>
     <string name="placeCorrection_replace" formatted="false">Substituir lugar</string>
+    <string name="placeCorrection_replacing" formatted="false">Substituindo %{name}</string>
     <string name="placeCorrection_remove" formatted="false">Remover</string>
     <string name="placeCorrection_city" formatted="false">Cidade</string>
     <string name="placeCorrection_search" formatted="false">Buscar lugares</string>
