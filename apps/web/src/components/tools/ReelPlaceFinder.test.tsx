@@ -37,23 +37,20 @@ function reply(status: number, body?: unknown) {
 }
 
 function editLink(container: HTMLElement, id: string) {
-  const input = container.querySelector("#reel-link") as HTMLInputElement;
+  const input = container.querySelector<HTMLInputElement>("#reel-link")!;
   const setValue = Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
     "value",
-  )?.set;
+  )!.set!;
   act(() => {
-    setValue?.call(input, `https://www.instagram.com/reel/${id}/`);
+    setValue.call(input, `https://www.instagram.com/reel/${id}/`);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
 async function submitLink(container: HTMLElement, id = "abc123") {
   editLink(container, id);
-  await act(async () => {
-    (container.querySelector("form") as HTMLFormElement).requestSubmit();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+  await act(async () => container.querySelector("form")!.requestSubmit());
 }
 
 function trySample(container: HTMLElement) {
