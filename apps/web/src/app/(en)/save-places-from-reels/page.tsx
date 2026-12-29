@@ -28,7 +28,7 @@ const steps = [
   },
   {
     title: "Find the places on your map",
-    body: "Open Map when the save is ready. The places Shelvr found appear as pins, and each save links back to the original video.",
+    body: "Open Map when the save is ready. Places Shelvr can put on the map appear as pins, and each save links back to the original video.",
   },
 ];
 
