@@ -428,7 +428,7 @@ describe("a space ordered by save time", () => {
     const rows = await base.run(async (ctx) => {
       const joins = await ctx.db
         .query("spaceItems")
-        .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
+        .filter((q) => q.eq(q.field("spaceId"), spaceId))
         .collect();
       return await Promise.all(
         joins.map(async (join) => ({

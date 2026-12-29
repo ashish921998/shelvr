@@ -2406,13 +2406,3 @@ export const failStaleProcessingItems = internalMutation({
     return { failed, scanned: candidates.length };
   },
 });
-
-export const setSpacesForItem = internalMutation({
-  args: {
-    itemId: v.id("items"),
-    spaceIds: v.array(v.id("spaces")),
-    runId: v.optional(v.string()),
-  },
-  returns: v.array(v.id("spaces")),
-  handler: async () => [],
-});

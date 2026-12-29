@@ -1,5 +1,5 @@
 import { ConvexError, v } from "convex/values";
-import { internalQuery, internalMutation } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
@@ -140,18 +140,6 @@ export const ensureCitySpace = authedMutation({
       autoFile: false,
     });
   },
-});
-
-export const listSpacesInternal = internalQuery({
-  args: { userId: v.string() },
-  returns: v.array(v.object(spaceFields)),
-  handler: async () => [],
-});
-
-export const listSavedSpaceIdsForItemInternal = internalQuery({
-  args: { itemId: v.id("items") },
-  returns: v.array(v.id("spaces")),
-  handler: async () => [],
 });
 
 const SAVED_AT_PAGE = 100;
