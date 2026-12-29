@@ -300,6 +300,71 @@ describe("saved date plans", () => {
     ]);
   });
 
+  it("keeps plans with the same local start in different time zones distinct", async () => {
+    const { a } = await setup();
+    const date = "2026-12-06";
+    const save = (day: string, timeZone: string) =>
+      a.t.mutation(api.savedDatePlans.saveDatePlan, {
+        city: "Lisbon",
+        stops: STOPS,
+        date: day,
+        time: { minute: 1140, timeZone },
+      });
+    const existing = await save(date, "Europe/Lisbon");
+    const planId = await save("2026-12-05", "America/New_York");
+    const moved = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+      planId,
+      date,
+    });
+    expect(moved).not.toBe(existing);
+    expect(
+      await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+        from: "2026-12-05",
+        to: date,
+      }),
+    ).toMatchObject([
+      {
+        _id: existing,
+        date,
+        time: { minute: 1140, timeZone: "Europe/Lisbon" },
+      },
+      {
+        _id: moved,
+        date,
+        time: { minute: 1140, timeZone: "America/New_York" },
+      },
+    ]);
+  });
+
+  it("prefers an exact time zone match over a plan with no zone", async () => {
+    const { a } = await setup();
+    const date = "2026-12-06";
+    const plan = { city: "Paris", date, stops: STOPS };
+    const time = { minute: 1140, timeZone: "Europe/Paris" };
+    const save = api.savedDatePlans.saveDatePlan;
+    const legacy = await a.t.mutation(save, {
+      ...plan,
+      time: { minute: 1140 },
+    });
+    const exact = await a.t.mutation(save, { ...plan, time });
+    const planId = await a.t.mutation(save, { ...plan, date: "2026-12-05" });
+    expect(
+      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
+        planId,
+        date,
+        time,
+      }),
+    ).toBe(exact);
+    const rows = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
+      from: date,
+      to: date,
+    });
+    expect(rows.map(({ _id, time }) => [_id, time])).toEqual([
+      [legacy, { minute: 1140 }],
+      [exact, time],
+    ]);
+  });
+
   it("keeps the known time zone when a date merges into one at the same minute without it", async () => {
     const { a } = await setup();
     const save = (date: string, time: { minute: number; timeZone?: string }) =>
