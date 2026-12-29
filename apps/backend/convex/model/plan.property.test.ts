@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import type { Id } from "../_generated/dataModel";
 import { sanitizePicks, type PlanSource } from "./plan";
 
-const SEED = 20261011;
-
 const CITIES = [
   "New York",
   "London",
@@ -52,7 +50,7 @@ describe("sanitizePicks area grounding", () => {
             : neighbourhood;
         expect(pick.area).toBe(expected);
       }),
-      { seed: SEED, numRuns: 200 },
+      { numRuns: 200 },
     );
   });
 });

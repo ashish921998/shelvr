@@ -290,7 +290,19 @@ describe("webhook events and RevenueCat's own record", () => {
           });
         },
       ),
-      { numRuns: 60 },
+      {
+        numRuns: 60,
+        examples: [
+          [
+            [
+              { ts: 2, refund: true, days: 1 },
+              { ts: 1, refund: false, days: 1 },
+            ],
+            false,
+            1,
+          ],
+        ],
+      },
     );
     expect(refundFirstThenOlder).toBeGreaterThan(0);
   });
@@ -443,7 +455,7 @@ describe("webhook events and RevenueCat's own record", () => {
           );
         },
       ),
-      { numRuns: RUNS },
+      { numRuns: RUNS, examples: [["", ["Shelvr Pro"], 1]] },
     );
     expect(blankGranted).toBeGreaterThan(0);
   });
