@@ -107,38 +107,6 @@ test("a Mac release retry replaces the prior archive only after export succeeds"
     ]);
     assert.deepEqual(readdirSync(join(ios, "build")), ["release-74"]);
   }
-  const fault = join(ios, "fault.cjs");
-  writeFileSync(
-    fault,
-    `
-const fs = require("node:fs");
-const rename = fs.renameSync;
-let failed = false;
-fs.renameSync = (from, to) => {
-  if (!failed && to.endsWith("/release-74")) {
-    failed = true;
-    throw new Error("Publish failed");
-  }
-  return rename(from, to);
-};
-`,
-  );
-  const failed = retry("", { NODE_OPTIONS: `--require="${fault}"` });
-  assert.equal(failed.status, 1);
-  assert.match(failed.stderr, /Publish failed/);
-  assert.equal(readFileSync(join(archive, "marker"), "utf8"), "previous");
-  const recovery = readdirSync(join(ios, "build")).find(
-    (name) => name !== "release-74",
-  );
-  assert.ok(recovery);
-  const staged = join(ios, "build", recovery);
-  assert.equal(
-    readFileSync(join(staged, "Shelvr.xcarchive", "marker"), "utf8"),
-    "new",
-  );
-  assert.ok(failed.stderr.includes(join(staged, "Shelvr.xcarchive")));
-  rmSync(staged, { recursive: true });
-
   const result = retry("");
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
@@ -151,16 +119,57 @@ fs.renameSync = (from, to) => {
   ]);
 });
 
+for (const failure of ["rename", "SIGINT", "SIGTERM", "restore"]) {
+  test(`a Mac release preserves both archives on publication failure (${failure})`, (t) => {
+    const { ios, release, retry } = macRelease(t);
+    const fault = join(ios, "fault.cjs");
+    writeFileSync(
+      fault,
+      `
+const fs = require("node:fs");
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (!to.endsWith("/release-74")) return rename(from, to);
+  if (from.endsWith(".previous") && process.env.FAIL !== "restore") return rename(from, to);
+  if (process.env.FAIL.startsWith("SIG")) process.kill(process.pid, process.env.FAIL);
+  throw new Error("Publish failed");
+};
+`,
+    );
+    const result = retry(failure, { NODE_OPTIONS: `--require="${fault}"` });
+    if (failure.startsWith("SIG")) {
+      assert.notEqual(result.status, 0);
+      assert.doesNotMatch(result.stderr, /Publish failed/);
+    } else {
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Publish failed/);
+    }
+    const build = join(ios, "build");
+    const name = readdirSync(build).find((file) =>
+      /^release-74\.\w+$/.test(file),
+    );
+    assert.ok(name);
+    const staged = join(build, name);
+    const previous = failure === "restore" ? staged + ".previous" : release;
+    assert.equal(readFileSync(join(previous, "old.ipa"), "utf8"), "previous");
+    assert.equal(
+      readFileSync(join(previous, "Shelvr.xcarchive", "marker"), "utf8"),
+      "previous",
+    );
+    assert.equal(
+      readFileSync(join(staged, "Shelvr.xcarchive", "marker"), "utf8"),
+      "new",
+    );
+    assert.ok(result.stderr.includes(join(staged, "Shelvr.xcarchive")));
+    assert.match(result.stderr, /local publication failed/);
+    if (failure === "restore") assert.ok(result.stderr.includes(previous));
+  });
+}
+
 test("a Mac release succeeds and warns with the backup path if cleanup fails", (t) => {
   const { ios, release, archive, retry } = macRelease(t);
-  const fault = join(ios, "cleanup.cjs");
-  writeFileSync(
-    fault,
-    `
-require("node:fs").rmSync = () => { throw new Error("Cleanup failed"); };
-`,
-  );
-  const result = retry("", { NODE_OPTIONS: `--require="${fault}"` });
+  writeFileSync(join(ios, "rm"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const result = retry("");
   assert.equal(result.status, 0, result.stderr);
   assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
   assert.equal(readFileSync(join(release, "Shelvr.ipa"), "utf8"), "new");

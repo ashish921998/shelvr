@@ -49,27 +49,25 @@ cat >"$out/ExportOptions.plist" <<PLIST
 </plist>
 PLIST
 
+previous="$out.previous"
+rename() {
+  node -e 'require("node:fs").renameSync(...process.argv.slice(1))' "$1" "$2"
+}
+recover() {
+  [ -d "$out" ] || return 0
+  echo "Release $destination completed but local publication failed. Archive retained at $out/Shelvr.xcarchive" >&2
+  if [ -d "$previous" ] && ! rename "$previous" "$release"; then
+    echo "Could not restore $release. Previous release retained at $previous" >&2
+  fi
+}
+
 xcodebuild -exportArchive -archivePath "$out/Shelvr.xcarchive" -exportPath "$out" \
   -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates "$@"
-trap 'if [ -d "$out" ]; then echo "Release $destination succeeded. Archive retained at $out/Shelvr.xcarchive" >&2; fi' EXIT
+trap recover EXIT
+trap 'exit 1' HUP INT TERM
 
-node --input-type=module - "$out" "$release" <<'JS'
-import fs from "node:fs";
-const [out, release] = process.argv.slice(2);
-const previous = out + ".previous";
-const replacing = fs.existsSync(release);
-if (replacing) fs.renameSync(release, previous);
-try {
-  fs.renameSync(out, release);
-} catch (error) {
-  if (replacing) fs.renameSync(previous, release);
-  throw error;
-}
-if (replacing) {
-  try {
-    fs.rmSync(previous, { recursive: true });
-  } catch {
-    console.warn(`Warning: Release succeeded, but cleanup failed for the backup at ${previous}`);
-  }
-}
-JS
+if [ -d "$release" ]; then rename "$release" "$previous"; fi
+rename "$out" "$release"
+if [ -d "$previous" ] && ! rm -rf "$previous"; then
+  echo "Warning: Release succeeded, but cleanup failed for the backup at $previous" >&2
+fi
