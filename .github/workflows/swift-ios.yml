@@ -33,6 +33,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          filter: blob:none
 
       # HEAD is GitHub's merge of the pull request into its base, so HEAD^1 to
       # HEAD is what merging changes. GitHub does not run this again when the
@@ -47,8 +48,8 @@ jobs:
           paths=$(sed -n 's/^ *- "\(.*\)"$/:(glob)\1/p' .github/workflows/swift-ios.yml)
           IFS=$'\n'
           set -f
-          merged=$(git diff --name-only HEAD^1 HEAD -- $paths)
-          carried=$(git diff --name-only origin/main...HEAD^2 -- $paths)
+          merged=$(git diff --name-only --no-renames HEAD^1 HEAD -- $paths)
+          carried=$(git diff --name-only --no-renames origin/main...HEAD^2 -- $paths)
           if [ -n "$merged$carried" ]; then
             echo "swift=true" >> "$GITHUB_OUTPUT"
           else

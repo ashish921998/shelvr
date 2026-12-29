@@ -48,6 +48,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
+          filter: blob:none
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -70,7 +71,7 @@ jobs:
       - name: Fetch the pull request's commits
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: git fetch --no-tags origin "$HEAD_SHA"
+        run: git fetch --no-tags --filter=blob:none origin "$HEAD_SHA"
 
       # The body and labels go through the environment, never into the script
       # text, so nothing a description says can run as shell.
