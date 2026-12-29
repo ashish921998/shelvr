@@ -2970,8 +2970,9 @@ ordinary rows that older code already follows, with one exception: older code as
 - **Backend changes:** new public queries for the page and the charts; `inArea` gains Picks and
   type filters through the geospatial index's filter keys, as a new function so the old one stays.
 - **Client changes:** a store build on iOS with the new features. Before the cutover, an Android
-  maintenance build that only moves to the functions that allow a missing point, so places with no
-  open-data match stay in its lists.
+  maintenance build with no new features. It moves to the functions that allow a missing point, and
+  loads and shows every copy the last pass can leave without one (saves, trips, plans, visits and
+  shared lists), so a place with no open-data match stays in its lists and only its pin is gone.
 - **Dependencies:** Phases 3 and 4; Phase 7 for Popular and Trending; the Google legal answer before
   any Google data shows.
 - **Testing:** public returns tested for privacy (no link, save or user id); map reads bounded.
