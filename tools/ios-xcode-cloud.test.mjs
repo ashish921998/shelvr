@@ -84,7 +84,16 @@ if [ "$step" = "$FAIL" ]; then exit 65; fi
     { mode: 0o755 },
   );
   function retry(fail, env = {}) {
-    return run(ios, "Config/release.sh", ["74", "export"], {
+    let script = "Config/release.sh";
+    if (fail === "stderr") {
+      script = "closed.sh";
+      writeFileSync(
+        join(ios, script),
+        '#!/bin/sh\nexec "$(dirname "$0")/Config/release.sh" "$@" 2>&-\n',
+        { mode: 0o755 },
+      );
+    }
+    return run(ios, script, ["74", "export"], {
       ...VALID,
       PATH: `${ios}:${process.env.PATH}`,
       FAIL: fail,
@@ -119,7 +128,7 @@ test("a Mac release retry replaces the prior archive only after export succeeds"
   ]);
 });
 
-for (const failure of ["rename", "SIGINT", "SIGTERM", "restore"]) {
+for (const failure of ["rename", "SIGINT", "SIGTERM", "restore", "stderr"]) {
   test(`a Mac release preserves both archives on publication failure (${failure})`, (t) => {
     const { ios, release, retry } = macRelease(t);
     const fault = join(ios, "fault.cjs");
@@ -137,7 +146,10 @@ fs.renameSync = (from, to) => {
 `,
     );
     const result = retry(failure, { NODE_OPTIONS: `--require="${fault}"` });
-    if (failure.startsWith("SIG")) {
+    if (failure === "stderr") {
+      assert.notEqual(result.status, 0);
+      assert.equal(result.stderr, "");
+    } else if (failure.startsWith("SIG")) {
       assert.notEqual(result.status, 0);
       assert.doesNotMatch(result.stderr, /Publish failed/);
     } else {
@@ -160,6 +172,7 @@ fs.renameSync = (from, to) => {
       readFileSync(join(staged, "Shelvr.xcarchive", "marker"), "utf8"),
       "new",
     );
+    if (failure === "stderr") return;
     assert.ok(result.stderr.includes(join(staged, "Shelvr.xcarchive")));
     assert.match(result.stderr, /local publication failed/);
     if (failure === "restore") assert.ok(result.stderr.includes(previous));

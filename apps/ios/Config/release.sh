@@ -55,10 +55,10 @@ rename() {
 }
 recover() {
   [ -d "$out" ] || return 0
-  echo "Release $destination completed but local publication failed. Archive retained at $out/Shelvr.xcarchive" >&2
   if [ -d "$previous" ] && ! rename "$previous" "$release"; then
     echo "Could not restore $release. Previous release retained at $previous" >&2
   fi
+  echo "Release $destination completed but local publication failed. Archive retained at $out/Shelvr.xcarchive" >&2
 }
 
 xcodebuild -exportArchive -archivePath "$out/Shelvr.xcarchive" -exportPath "$out" \
