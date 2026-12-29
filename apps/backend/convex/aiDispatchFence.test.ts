@@ -7,8 +7,7 @@ import {
 } from "convex/server";
 import { internal } from "./_generated/api";
 import type { ActionCtx } from "./_generated/server";
-import { processItem, steerItemForSpace } from "./ai";
-import { recommendForSpace } from "./aiRecommendForSpace";
+import { processItem } from "./ai";
 import {
   newConvexTest,
   insertConsentingUser,
@@ -48,9 +47,7 @@ beforeEach(() => {
       title: "Synthetic title",
       description: "Synthetic description",
       tags: [],
-      spaceNames: [],
       intents: [],
-      itemNumbers: [1],
       query: "synthetic product",
     },
   });
@@ -87,44 +84,18 @@ function handler<Args extends DefaultFunctionArgs, Result>(
   )._handler;
 }
 
-type PausedQuery = { name: string; args: unknown; result: unknown };
-
-function queryBarrier(
-  ctx: ActionCtx,
-  name: string,
-  occurrence = 1,
-  before = false,
-) {
+function pauseBeforeFirst(ctx: ActionCtx, name: string) {
   const reached = deferred();
   const resume = deferred();
-  let pausedQuery: PausedQuery | undefined;
   let calls = 0;
   const runQuery: ActionCtx["runQuery"] = async (ref, ...args) => {
-    const shouldPause = getFunctionName(ref) === name && ++calls === occurrence;
-    if (before && shouldPause) {
+    if (getFunctionName(ref) === name && ++calls === 1) {
       reached.resolve();
       await resume.promise;
     }
-    const value = await ctx.runQuery(ref, ...args);
-    if (!before && shouldPause) {
-      pausedQuery = {
-        name: getFunctionName(ref),
-        args: args[0],
-        result: value,
-      };
-      reached.resolve();
-      await resume.promise;
-    }
-    return value;
+    return await ctx.runQuery(ref, ...args);
   };
-  return {
-    ctx: { ...ctx, runQuery },
-    reached,
-    resume,
-    get pausedQuery() {
-      return pausedQuery;
-    },
-  };
+  return { ctx: { ...ctx, runQuery }, reached, resume };
 }
 
 async function fixture(type: "note" | "link" | "image" = "note") {
@@ -148,15 +119,7 @@ async function fixture(type: "note" | "link" | "image" = "note") {
       searchText: "",
     }),
   );
-  const spaceId = await t.run((ctx) =>
-    ctx.db.insert("spaces", {
-      userId,
-      name: "Synthetic space",
-      description: "Synthetic purpose",
-      dynamic: true,
-    }),
-  );
-  return { t, userId, foreignId, itemId, spaceId };
+  return { t, userId, foreignId, itemId };
 }
 
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -182,60 +145,19 @@ async function paused(
   f: Fixture,
   name: string,
   run: (ctx: ActionCtx) => Promise<unknown>,
-  change: (query: PausedQuery | undefined) => Promise<void>,
-  occurrence = 1,
-  before = false,
+  change: () => Promise<void>,
 ) {
   await f.t.action(async (ctx) => {
-    const barrier = queryBarrier(ctx, name, occurrence, before);
+    const barrier = pauseBeforeFirst(ctx, name);
     const running = run(barrier.ctx);
     await barrier.reached.promise;
-    await change(barrier.pausedQuery);
+    await change();
     barrier.resume.resolve();
     await running;
   });
 }
 
 describe("AI dispatch uses fresh live ownership", () => {
-  it("reads recommendation context once and survivors once after hydration", async () => {
-    const f = await fixture();
-    const calls: string[] = [];
-    generateObject.mockImplementation(async () => {
-      expect(
-        calls.filter((name) => name === "spaces:survivingCandidates"),
-      ).toHaveLength(1);
-      expect(calls.indexOf("spaces:survivingCandidates")).toBeGreaterThan(
-        calls.indexOf("items:listReadyItemsInternal"),
-      );
-      return { object: { itemNumbers: [] } };
-    });
-    await f.t.action(async (ctx) => {
-      const runQuery: ActionCtx["runQuery"] = async (ref, ...args) => {
-        calls.push(getFunctionName(ref));
-        return await ctx.runQuery(ref, ...args);
-      };
-      await handler(recommendForSpace)(
-        { ...ctx, runQuery },
-        { spaceId: f.spaceId },
-      );
-    });
-    expect(
-      calls.filter((name) => name === "spaces:recommendationContext"),
-    ).toHaveLength(1);
-    expect(generateObject).toHaveBeenCalledOnce();
-  });
-
-  it("rejects empty recommendation validation", async () => {
-    const f = await fixture();
-    await expect(
-      f.t.query(internal.spaces.survivingCandidates, {
-        spaceId: f.spaceId,
-        userId: f.userId,
-        itemIds: [],
-      }),
-    ).rejects.toThrow("No candidates");
-  });
-
   it("uses one consent query before the note model call", async () => {
     const f = await fixture();
     let checks = 0;
@@ -246,7 +168,6 @@ describe("AI dispatch uses fresh live ownership", () => {
           title: "Synthetic title",
           description: "",
           tags: [],
-          spaceNames: [],
           intents: [],
           query: "",
         },
@@ -312,8 +233,6 @@ describe("AI dispatch uses fresh live ownership", () => {
       "aiConsent:isAllowed",
       (ctx) => handler(processItem)(ctx, { itemId: f.itemId }),
       () => invalidate(f, kind),
-      1,
-      true,
     );
     expect(generateObject).not.toHaveBeenCalled();
   });
@@ -330,6 +249,46 @@ describe("AI dispatch uses fresh live ownership", () => {
       });
     },
   );
+
+  it("asks the model once for a save in a smart folder, and files and schedules nothing", async () => {
+    const f = await fixture();
+    await f.t.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId: f.userId,
+        status: "pro",
+        expiresAt: Date.now() + 86_400_000,
+        updatedAt: Date.now(),
+      });
+      const filedIn = await ctx.db.insert("spaces", {
+        userId: f.userId,
+        name: "Filed folder",
+        dynamic: true,
+      });
+      await ctx.db.insert("spaces", {
+        userId: f.userId,
+        name: "Auto folder",
+        dynamic: true,
+        autoFile: true,
+        autoFileSince: 0,
+      });
+      await ctx.db.insert("spaceItems", {
+        userId: f.userId,
+        itemId: f.itemId,
+        spaceId: filedIn,
+        status: "saved",
+      });
+    });
+    const rows = () => f.t.run((ctx) => ctx.db.query("spaceItems").collect());
+    const before = await rows();
+    await f.t.action(internal.ai.processItem, { itemId: f.itemId });
+    expect(generateObject).toHaveBeenCalledOnce();
+    expect(generateObject.mock.calls[0][0].prompt).not.toContain("folder");
+    expect(await rows()).toEqual(before);
+    const jobs = await f.t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    expect(jobs.filter((job) => job.name.startsWith("ai"))).toEqual([]);
+  });
 
   it.each([
     ["link", "deleting owner"],
@@ -354,139 +313,6 @@ describe("AI dispatch uses fresh live ownership", () => {
     await running;
     expect(generateObject).not.toHaveBeenCalled();
   });
-
-  it.each(["deleted item", "deleting owner", "foreign item"] as const)(
-    "blocks steering after hydrated %s",
-    async (kind) => {
-      const f = await fixture();
-      await f.t.run((ctx) =>
-        ctx.db.insert("subscriptions", {
-          userId: f.userId,
-          status: "pro",
-          expiresAt: Date.now() + 86400000,
-          updatedAt: Date.now(),
-        }),
-      );
-      await f.t.run((ctx) =>
-        ctx.db.insert("spaceItems", {
-          userId: f.userId,
-          itemId: f.itemId,
-          spaceId: f.spaceId,
-          status: "saved",
-        }),
-      );
-      await paused(
-        f,
-        "items:getItemInternal",
-        (ctx) =>
-          handler(steerItemForSpace)(ctx, {
-            itemId: f.itemId,
-            spaceId: f.spaceId,
-            budgetCharged: true,
-          }),
-        () => invalidate(f, kind),
-      );
-      expect(generateObject).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([
-    "removed owner",
-    "deleting owner",
-    "deleted item",
-    "foreign item",
-    "declined",
-  ] as const)(
-    "does not classify recommendations after hydrated %s",
-    async (kind) => {
-      const f = await fixture();
-      await paused(
-        f,
-        "items:listReadyItemsInternal",
-        (ctx) => handler(recommendForSpace)(ctx, { spaceId: f.spaceId }),
-        () => invalidate(f, kind),
-      );
-      expect(generateObject).not.toHaveBeenCalled();
-    },
-  );
-
-  it("drops a deleted candidate and renumbers surviving recommendations", async () => {
-    const f = await fixture();
-    const survivingId = await f.t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId: f.userId,
-        type: "note",
-        status: "ready",
-        title: "Surviving synthetic",
-        tags: [],
-        searchText: "",
-      }),
-    );
-    await paused(
-      f,
-      "items:listReadyItemsInternal",
-      (ctx) => handler(recommendForSpace)(ctx, { spaceId: f.spaceId }),
-      () => invalidate(f, "deleted item"),
-    );
-    expect(generateObject.mock.calls[0][0].prompt).not.toContain(
-      "Synthetic save",
-    );
-    expect(generateObject.mock.calls[0][0].prompt).toContain(
-      "1. Surviving synthetic",
-    );
-    expect(
-      await f.t.run((ctx) => ctx.db.query("spaceItems").collect()),
-    ).toMatchObject([{ itemId: survivingId, status: "suggested" }]);
-  });
-
-  it.each(["removed", "foreign"] as const)(
-    "does not classify a %s space after candidate hydration",
-    async (kind) => {
-      const f = await fixture();
-      await paused(
-        f,
-        "items:listReadyItemsInternal",
-        (ctx) => handler(recommendForSpace)(ctx, { spaceId: f.spaceId }),
-        () =>
-          f.t.run(async (ctx) => {
-            if (kind === "removed") await ctx.db.delete(f.spaceId);
-            else await ctx.db.patch(f.spaceId, { userId: f.foreignId });
-          }),
-      );
-      expect(generateObject).not.toHaveBeenCalled();
-    },
-  );
-
-  it("bounds recommendation validation to 100 identities", async () => {
-    const f = await fixture();
-    await expect(
-      f.t.query(internal.spaces.survivingCandidates, {
-        userId: f.userId,
-        spaceId: f.spaceId,
-        itemIds: Array.from({ length: 101 }, () => f.itemId),
-      }),
-    ).rejects.toThrow("Too many candidates");
-  });
-
-  it.each(["removed owner", "deleting owner", "space removed"] as const)(
-    "does not ask the model for a cached space after %s",
-    async (kind) => {
-      const f = await fixture();
-      await paused(
-        f,
-        "spaces:recommendationContext",
-        (ctx) => handler(recommendForSpace)(ctx, { spaceId: f.spaceId }),
-        async () => {
-          if (kind === "space removed")
-            await f.t.run((ctx) => ctx.db.delete(f.spaceId));
-          else await invalidate(f, kind);
-        },
-        1,
-        true,
-      );
-      expect(generateObject).not.toHaveBeenCalled();
-    },
-  );
 });
 
 async function sharedLink() {
@@ -529,7 +355,6 @@ it("shows complete names before the model finishes and clears previews on settle
       title: "Title",
       description: "Description",
       tags: [],
-      spaceNames: [],
       intents: [],
       cities: ["Lisbon"],
       places: ["Park", "Cafe"],

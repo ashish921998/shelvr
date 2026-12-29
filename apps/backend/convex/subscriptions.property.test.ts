@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { parsePaymentTelemetry } from "./model/paymentTelemetry";
-import { newConvexTest, revenuecatSnapshot, signedInUser } from "./test.setup";
+import { newConvexTest, revenuecatSnapshot } from "./test.setup";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 9, 12, 12);
@@ -446,125 +446,6 @@ describe("webhook events and RevenueCat's own record", () => {
       { numRuns: RUNS },
     );
     expect(blankGranted).toBeGreaterThan(0);
-  });
-});
-
-describe("steering claims", () => {
-  it("are granted only for a ready save its owner saved into their own space with live Pro", async () => {
-    let granted = 0;
-    await fc.assert(
-      fc.asyncProperty(
-        fc.record({
-          itemStatus: fc.constantFrom("ready", "ready", "processing", "failed"),
-          spaceOwner: fc.constantFrom("owner", "owner", "stranger"),
-          membership: fc.constantFrom(
-            "saved",
-            "saved",
-            "legacy",
-            "suggested",
-            "dismissed",
-            "none",
-          ),
-          pro: fc.constantFrom("live", "live", "expired", "lapsed", "none"),
-          budgetCharged: fc.option(fc.boolean(), { nil: undefined }),
-        }),
-        async (s) => {
-          const t = newConvexTest();
-          const owner = await newUser(t);
-          const stranger = await newUser(t);
-          if (s.pro !== "none") {
-            await t.run((ctx) =>
-              ctx.db.insert("subscriptions", {
-                userId: owner,
-                status: s.pro === "lapsed" ? "lapsed" : "pro",
-                expiresAt: NOW + (s.pro === "live" ? 1 : -1) * DAY_MS,
-                updatedAt: NOW,
-              }),
-            );
-          }
-          const { itemId, spaceId } = await t.run(async (ctx) => {
-            const itemId = await ctx.db.insert("items", {
-              userId: owner,
-              type: "note",
-              status: s.itemStatus,
-              tags: [],
-              searchText: "note",
-              note: "note",
-            });
-            const spaceId = await ctx.db.insert("spaces", {
-              userId: s.spaceOwner === "owner" ? owner : stranger,
-              name: "Space",
-            });
-            if (s.membership !== "none") {
-              await ctx.db.insert("spaceItems", {
-                userId: owner,
-                spaceId,
-                itemId,
-                ...(s.membership === "legacy" ? {} : { status: s.membership }),
-              });
-            }
-            return { itemId, spaceId };
-          });
-          const claimed = await t.mutation(
-            internal.spaces.claimSteeringInternal,
-            {
-              itemId,
-              spaceId,
-              ...(s.budgetCharged === undefined
-                ? {}
-                : { budgetCharged: s.budgetCharged }),
-            },
-          );
-          const eligible =
-            s.itemStatus === "ready" &&
-            s.spaceOwner === "owner" &&
-            (s.membership === "saved" || s.membership === "legacy") &&
-            s.pro === "live";
-          if (eligible) granted++;
-          expect(claimed).toBe(eligible);
-        },
-      ),
-      { numRuns: 120 },
-    );
-    expect(granted).toBeGreaterThan(0);
-  });
-
-  it("stop being granted once the steering budget is spent, unless the budget was already charged", async () => {
-    const t = newConvexTest();
-    const { userId } = await signedInUser(t, { pro: true });
-    const { itemId, spaceId } = await t.run(async (ctx) => {
-      const itemId = await ctx.db.insert("items", {
-        userId,
-        type: "note",
-        status: "ready",
-        tags: [],
-        searchText: "note",
-        note: "note",
-      });
-      const spaceId = await ctx.db.insert("spaces", { userId, name: "Space" });
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId,
-        itemId,
-        status: "saved",
-      });
-      return { itemId, spaceId };
-    });
-    let denied = false;
-    for (let i = 0; i < 60 && !denied; i++) {
-      denied = !(await t.mutation(internal.spaces.claimSteeringInternal, {
-        itemId,
-        spaceId,
-      }));
-    }
-    expect(denied).toBe(true);
-    expect(
-      await t.mutation(internal.spaces.claimSteeringInternal, {
-        itemId,
-        spaceId,
-        budgetCharged: true,
-      }),
-    ).toBe(true);
   });
 });
 

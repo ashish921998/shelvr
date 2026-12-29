@@ -557,25 +557,9 @@ describe("listCityItems", () => {
 });
 
 describe("ensureCitySpace", () => {
-  async function members(
-    base: Awaited<ReturnType<typeof setup>>["base"],
-    spaceId: Id<"spaces">,
-  ) {
-    return await base.run(async (ctx) => {
-      const space = await ctx.db.get(spaceId);
-      const joins = await ctx.db
-        .query("spaceItems")
-        .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-        .collect();
-      return { space, joins };
-    });
-  }
-
-  it("creates the space once and files every save in the city", async () => {
+  it("creates the space once and files nothing into it", async () => {
     const { base, t, save, userId } = await setup();
-    const a = await save(userId, { title: "a", cities: ["Lisbon"] });
-    const b = await save(userId, { title: "b", cities: ["Lisbon"] });
-    await save(userId, { title: "c", cities: ["Porto"] });
+    await save(userId, { title: "a", cities: ["Lisbon"] });
 
     const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
       city: "Lisbon",
@@ -585,27 +569,12 @@ describe("ensureCitySpace", () => {
     });
     expect(again).toBe(spaceId);
 
-    const { space, joins } = await members(base, spaceId);
-    expect(space).toMatchObject({
-      name: "Lisbon",
-      dynamic: false,
-      savedCount: 2,
-      suggestedCount: 0,
-    });
-    expect(space?.previewItemIds).toHaveLength(2);
-    expect(joins.map((j) => j.itemId).sort()).toEqual([a, b].sort());
-    expect(joins.every((j) => j.status === "saved")).toBe(true);
-  });
-
-  it("files saves oldest first", async () => {
-    const { base, t, save, userId } = await setup();
-    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
-    const newer = await save(userId, { title: "b", cities: ["Lisbon"] });
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-    const { joins } = await members(base, spaceId);
-    expect(joins.map((j) => j.itemId)).toEqual([older, newer]);
+    const { spaces, filed } = await base.run(async (ctx) => ({
+      spaces: await ctx.db.query("spaces").collect(),
+      filed: await ctx.db.query("spaceItems").collect(),
+    }));
+    expect(spaces).toMatchObject([{ userId, name: "Lisbon", dynamic: false }]);
+    expect(filed).toEqual([]);
   });
 
   it("reuses the city's space whatever its spelling", async () => {
@@ -643,187 +612,6 @@ describe("ensureCitySpace", () => {
         .collect(),
     );
     expect(spaces).toHaveLength(0);
-  });
-
-  it("leaves dismissed and suggested memberships as they are", async () => {
-    const { base, t, save, userId } = await setup();
-    const dismissed = await save(userId, { title: "d", cities: ["Lisbon"] });
-    const suggested = await save(userId, { title: "s", cities: ["Lisbon"] });
-    const spaceId = await base.run((ctx) =>
-      ctx.db.insert("spaces", { userId, name: "Lisbon", dynamic: false }),
-    );
-    await base.run(async (ctx) => {
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId,
-        itemId: dismissed,
-        status: "dismissed",
-      });
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId,
-        itemId: suggested,
-        status: "suggested",
-      });
-    });
-
-    expect(
-      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
-    ).toBe(spaceId);
-    const { joins } = await members(base, spaceId);
-    expect(joins.map((j) => [j.itemId, j.status]).sort()).toEqual(
-      [
-        [dismissed, "dismissed"],
-        [suggested, "suggested"],
-      ].sort(),
-    );
-  });
-
-  it("files only the missing saves into an existing space, oldest first, after its other members", async () => {
-    const { base, t, save, userId } = await setup();
-    const porto = await save(userId, { title: "p", cities: ["Porto"] });
-    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
-    const legacy = await save(userId, { title: "b", cities: ["Lisbon"] });
-    const newer = await save(userId, { title: "c", cities: ["Lisbon"] });
-    const spaceId = await base.run(async (ctx) => {
-      const id = await ctx.db.insert("spaces", {
-        userId,
-        name: "Lisbon",
-        dynamic: false,
-      });
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId: id,
-        itemId: legacy,
-      });
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId: id,
-        itemId: porto,
-        status: "saved",
-      });
-      return id;
-    });
-
-    expect(
-      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
-    ).toBe(spaceId);
-    const { space, joins } = await members(base, spaceId);
-    expect(joins.map((j) => [j.itemId, j.status])).toEqual([
-      [legacy, undefined],
-      [porto, "saved"],
-      [older, "saved"],
-      [newer, "saved"],
-    ]);
-    expect(space).toMatchObject({
-      savedCount: 4,
-      suggestedCount: 0,
-      previewItemIds: [newer, older, porto],
-    });
-
-    expect(
-      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
-    ).toBe(spaceId);
-    expect((await members(base, spaceId)).joins).toHaveLength(4);
-  });
-
-  it("files the missing saves into a space with more members than it reads at once", async () => {
-    const { base, t, save, userId } = await setup();
-    const porto = await save(userId, { title: "p", cities: ["Porto"] });
-    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
-    const dismissed = await save(userId, { title: "d", cities: ["Lisbon"] });
-    const newer = await save(userId, { title: "c", cities: ["Lisbon"] });
-    const spaceId = await base.run(async (ctx) => {
-      const id = await ctx.db.insert("spaces", {
-        userId,
-        name: "Lisbon",
-        dynamic: false,
-      });
-      for (let i = 0; i < 2001; i += 1) {
-        await ctx.db.insert("spaceItems", {
-          userId,
-          spaceId: id,
-          itemId: porto,
-          status: "saved",
-        });
-      }
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId: id,
-        itemId: dismissed,
-        status: "dismissed",
-      });
-      return id;
-    });
-
-    expect(
-      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
-    ).toBe(spaceId);
-    const { joins } = await members(base, spaceId);
-    expect(
-      joins.filter((j) => j.itemId !== porto).map((j) => [j.itemId, j.status]),
-    ).toEqual([
-      [dismissed, "dismissed"],
-      [older, "saved"],
-      [newer, "saved"],
-    ]);
-  });
-
-  it("files the missing saves into a space whose members are too large to read at once", async () => {
-    const { base, t, save, userId } = await setup({ transactionLimits: true });
-    const porto = await save(userId, { title: "p", cities: ["Porto"] });
-    const older = await save(userId, { title: "a", cities: ["Lisbon"] });
-    const filed = await save(userId, { title: "f", cities: ["Lisbon"] });
-    const newer = await save(userId, { title: "c", cities: ["Lisbon"] });
-    const intents = [
-      { kind: "open_url" as const, label: "Open", value: "x".repeat(900_000) },
-    ];
-    const spaceId = await base.run(async (ctx) => {
-      const id = await ctx.db.insert("spaces", {
-        userId,
-        name: "Lisbon",
-        dynamic: false,
-        savedCount: 21,
-        suggestedCount: 0,
-        previewItemIds: [filed],
-        suggestedPreviewItemIds: [],
-      });
-      await ctx.db.insert("spaceItems", {
-        userId,
-        spaceId: id,
-        itemId: filed,
-        status: "saved",
-      });
-      return id;
-    });
-    for (let i = 0; i < 20; i += 1) {
-      await base.run((ctx) =>
-        ctx.db.insert("spaceItems", {
-          userId,
-          spaceId,
-          itemId: porto,
-          status: "saved",
-          intents,
-        }),
-      );
-    }
-
-    expect(
-      await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" }),
-    ).toBe(spaceId);
-    const statuses = [];
-    for (const itemId of [filed, older, newer]) {
-      const joins = await base.run((ctx) =>
-        ctx.db
-          .query("spaceItems")
-          .withIndex("by_item_and_space", (q) =>
-            q.eq("itemId", itemId).eq("spaceId", spaceId),
-          )
-          .collect(),
-      );
-      statuses.push(joins.map((join) => join.status));
-    }
-    expect(statuses).toEqual([["saved"], ["saved"], ["saved"]]);
   });
 
   it("refuses a non-Pro caller", async () => {

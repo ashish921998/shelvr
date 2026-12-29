@@ -82,7 +82,6 @@ function model(cityCall: () => Promise<unknown>, extra: object = {}) {
             title: "Tokyo food",
             description: "Places to eat in Tokyo.",
             tags: ["restaurants"],
-            spaceNames: [],
             intents: [
               { kind: "open_maps", label: "Map", value: "Mori Mori Tei" },
               { kind: "open_maps", label: "Map", value: "Marcy Land" },

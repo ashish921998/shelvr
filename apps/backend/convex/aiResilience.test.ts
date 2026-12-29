@@ -29,7 +29,6 @@ const CLASSIFICATION = {
   title: "Grocery List",
   description: "Things to buy this week.",
   tags: ["groceries", "list"],
-  spaceNames: [],
   intents: [],
 };
 

@@ -685,11 +685,9 @@ rejects, and the draft's own example of a chore was "a space was
 recommended". Ranking a housekeeping notification above the contextual one was
 not defensible.
 
-Suggestions stay in-app: a count on the Spaces tab and a card inside the
-space. The app no longer has either, since spaces left the UI; the backend
-still writes suggestions, which no current app shows. Revisit a push only if in-app data shows suggestions systematically go
-unseen **and** users who triage them show better retention. Even then it
-competes for the same two slots.
+Suggestions stayed in-app: a count on the Spaces tab and a card inside the
+space. Spaces have since left the UI, and the backend no longer writes
+suggestions.
 
 | Also not building                     | Why                                                                                                                                      |
 | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

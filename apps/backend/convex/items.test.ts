@@ -2599,51 +2599,6 @@ describe("stale processing runs", () => {
       jobs.map((j) => (j.args[0] as { itemId: Id<"items"> }).itemId).sort(),
     ).toEqual([stale, legacyStale].sort());
   });
-
-  it("listReadyItemsInternal returns `limit` ready items despite many failed ones", async () => {
-    const t = newConvexTest();
-    await t.run(async (ctx) => {
-      for (let i = 0; i < 5; i++) {
-        await ctx.db.insert("items", {
-          userId: "ready-list",
-          type: "note",
-          note: `ready ${i}`,
-          status: "ready",
-          tags: [],
-          searchText: "",
-        });
-      }
-      for (let i = 0; i < 20; i++) {
-        await ctx.db.insert("items", {
-          userId: "ready-list",
-          type: "link",
-          url: "https://example.com/broken",
-          status: "failed",
-          failureReason: "error",
-          tags: [],
-          searchText: "",
-        });
-      }
-      await ctx.db.insert("items", {
-        userId: "someone-else",
-        type: "note",
-        note: "not mine",
-        status: "ready",
-        tags: [],
-        searchText: "",
-      });
-    });
-    const items = await t.query(internal.items.listReadyItemsInternal, {
-      userId: "ready-list",
-      limit: 5,
-    });
-    expect(items).toHaveLength(5);
-    expect(
-      items.every(
-        (item) => item.status === "ready" && item.userId === "ready-list",
-      ),
-    ).toBe(true);
-  });
 });
 
 describe("share links", () => {

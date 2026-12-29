@@ -518,7 +518,6 @@ describe("processItem for X posts", () => {
         title: "GLP-1 App Growth",
         description: "How a GLP-1 app scaled on Content Rewards.",
         tags: ["growth"],
-        spaceNames: [],
         intents: [],
       },
     });
@@ -626,7 +625,6 @@ describe("processItem for X posts", () => {
         title: "Date spots",
         description: "Bars worth a night out.",
         tags: ["bars"],
-        spaceNames: [],
         intents: [],
         cities: [" Mumbai. ", "mumbai", "Unknown", "Goa"],
       },
@@ -1208,7 +1206,6 @@ describe("processItem for Instagram links", () => {
         title: "NatGeo 33",
         description: "A reel honoring modern trailblazers.",
         tags: ["nature"],
-        spaceNames: [],
         intents: [],
       },
     });
@@ -1326,7 +1323,6 @@ describe("processItem for a web page", () => {
         title: "Best cafes",
         description: "Thirty cafes worth the trip.",
         tags: ["coffee"],
-        spaceNames: [],
         intents: [],
       },
     });

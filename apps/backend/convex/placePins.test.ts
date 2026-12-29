@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { deleteMembership } from "./model/memberships";
 import { appleVenue } from "./savePlaceLinks.test.helpers";
 import {
   newConvexTest,
@@ -1495,74 +1494,6 @@ describe("placePins", () => {
     await t.action(internal.placePins.locateItem, { itemId });
     expect(queries()).toEqual(["Pink Street, Lisbon", "Pink Street, Lisbon"]);
     expect(await pins()).toHaveLength(1);
-  });
-
-  it("a steered space intent schedules the lookup", async () => {
-    await withMaps();
-    const { t, itemId, pins } = await setup([]);
-    const spaceId = await t.run(async (ctx) => {
-      const item = (await ctx.db.get(itemId))!;
-      const spaceId = await ctx.db.insert("spaces", {
-        userId: item.userId,
-        name: "Trip",
-        dynamic: false,
-      });
-      await ctx.db.insert("spaceItems", {
-        userId: item.userId,
-        spaceId,
-        itemId,
-        status: "saved",
-      });
-      return spaceId;
-    });
-    vi.useFakeTimers();
-    try {
-      await t.mutation(internal.spaces.setMembershipIntentsInternal, {
-        itemId,
-        spaceId,
-        intents: [maps("Pink Street")],
-      });
-      await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
-    expect(await pins()).toHaveLength(1);
-  });
-
-  it("drops a pin whose place came only from a space the save left", async () => {
-    const { t, itemId, pins } = await setup([]);
-    await t.run(async (ctx) => {
-      const item = (await ctx.db.get(itemId))!;
-      const spaceId = await ctx.db.insert("spaces", {
-        userId: item.userId,
-        name: "Trip",
-        dynamic: false,
-      });
-      await ctx.db.insert("spaceItems", {
-        userId: item.userId,
-        spaceId,
-        itemId,
-        status: "saved",
-        intents: [maps("Pink Street")],
-      });
-      await ctx.db.patch(itemId, {
-        placePins: [{ name: "Pink Street", lat: 1, lng: 1 }],
-      });
-    });
-    vi.useFakeTimers();
-    try {
-      await t.run(async (ctx) => {
-        const row = await ctx.db
-          .query("spaceItems")
-          .withIndex("by_item", (q) => q.eq("itemId", itemId))
-          .unique();
-        await deleteMembership(ctx, row!);
-      });
-      await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
-    expect(await pins()).toEqual([]);
   });
 
   it("adds a restored save's missing pin and keeps a pin it no longer names", async () => {

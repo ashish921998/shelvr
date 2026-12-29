@@ -20,7 +20,6 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
   captureBody: { kind: "token bucket", rate: 240, period: HOUR, capacity: 60 },
   itemCreate: { kind: "token bucket", rate: 120, period: HOUR, capacity: 30 },
   reprocessItem: { kind: "token bucket", rate: 30, period: HOUR, capacity: 10 },
-  steerItem: { kind: "token bucket", rate: 120, period: HOUR, capacity: 40 },
   recommendSpace: {
     kind: "token bucket",
     rate: 30,

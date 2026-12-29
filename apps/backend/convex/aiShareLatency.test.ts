@@ -203,7 +203,6 @@ function serve(s: Scenario) {
           title: "Lisbon eats",
           description: "Places to eat in Lisbon.",
           tags: ["food"],
-          spaceNames: [],
           intents: [],
           cities: s.captionPlaces.length ? ["Lisbon"] : [],
           places: s.captionPlaces,

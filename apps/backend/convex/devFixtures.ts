@@ -15,7 +15,6 @@ import {
   authedMutation,
 } from "./model/auth";
 import { CITY_STAMP_CITIES } from "./model/cityStamps";
-import { insertMembership } from "./model/memberships";
 import { syncSavePlace } from "./model/savePlaces";
 import {
   departMember,
@@ -394,28 +393,28 @@ async function seedFixtures(
     dynamic: true,
   });
 
-  await insertMembership(ctx, {
+  await ctx.db.insert("spaceItems", {
     userId,
     spaceId: recipesId,
     itemId: ramenId,
     status: "saved",
     savedAt: Date.now(),
   });
-  await insertMembership(ctx, {
+  await ctx.db.insert("spaceItems", {
     userId,
     spaceId: tripsId,
     itemId: belemId,
     status: "saved",
     savedAt: Date.now(),
   });
-  await insertMembership(ctx, {
+  await ctx.db.insert("spaceItems", {
     userId,
     spaceId: apartmentId,
     itemId: checklistId,
     status: "saved",
     savedAt: Date.now(),
   });
-  await insertMembership(ctx, {
+  await ctx.db.insert("spaceItems", {
     userId,
     spaceId: apartmentId,
     itemId: craftId,
