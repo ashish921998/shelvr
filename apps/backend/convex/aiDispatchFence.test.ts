@@ -318,13 +318,13 @@ describe("AI dispatch uses fresh live ownership", () => {
 async function sharedLink() {
   const f = await fixture("link");
   const runId = "preview-run";
-  await f.t.run(async (ctx) => {
+  const operationId = await f.t.run(async (ctx) => {
     await ctx.db.patch(f.itemId, {
       status: "processing",
       processingRunId: runId,
       processingStartedAt: Date.now(),
     });
-    await ctx.db.insert("itemOperations", {
+    return await ctx.db.insert("itemOperations", {
       userId: f.userId,
       itemId: f.itemId,
       operationId: "share:preview",
@@ -334,7 +334,15 @@ async function sharedLink() {
     });
   });
   const progress = (owner = f.userId) =>
-    f.t.run((ctx) => readShareProgress(ctx, owner, f.itemId));
+    f.t.run(async (ctx) => {
+      const operation = await ctx.db.get(operationId);
+      return await readShareProgress(
+        ctx,
+        owner,
+        f.itemId,
+        operation?.sharePreview,
+      );
+    });
   return { ...f, runId, progress };
 }
 
