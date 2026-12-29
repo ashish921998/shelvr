@@ -1343,6 +1343,180 @@ describe("a clue that must not move a correct pin", () => {
     },
   );
 
+  it.each<[string, string[], string, Venue[], string]>([
+    [
+      "Cotswolds, England",
+      [],
+      "Wild Rabbit",
+      [
+        venue("The Wild Rabbit", [51.91, -1.62], "Kingham", "GB", "England"),
+        venue(
+          "Wild Rabbit Cafe",
+          [43.04, -87.91],
+          "Milwaukee",
+          "US",
+          "Wisconsin",
+        ),
+      ],
+      "The Wild Rabbit Kingham",
+    ],
+    [
+      "Napa Valley, California",
+      [],
+      "French Laundry",
+      [
+        venue(
+          "The French Laundry",
+          [38.4, -122.36],
+          "Yountville",
+          "US",
+          "California",
+        ),
+        venue(
+          "French Laundry Cafe",
+          [43.04, -87.91],
+          "Milwaukee",
+          "US",
+          "Wisconsin",
+        ),
+      ],
+      "The French Laundry Yountville",
+    ],
+    [
+      "Boston, Massachusetts",
+      ["New York", "Boston"],
+      "Tatte",
+      [
+        venue("Tatte New York", [40.75, -73.98], "New York", "US", "New York"),
+        venue("Tatte", [42.37, -71.11], "Cambridge", "US", "Massachusetts"),
+      ],
+      "Tatte Cambridge",
+    ],
+    [
+      "Algarve, Portugal",
+      ["Lisbon"],
+      "Wild Rabbit",
+      [
+        venue("The Wild Rabbit", [37.1, -8.67], "Lagos", "PT", "Faro"),
+        venue(
+          "Wild Rabbit Cafe",
+          [43.04, -87.91],
+          "Milwaukee",
+          "US",
+          "Wisconsin",
+        ),
+      ],
+      "The Wild Rabbit Lagos",
+    ],
+    [
+      "China",
+      [],
+      "Mak",
+      [
+        venue("Mak", [22.3, 114.17], "Hong Kong", "HK"),
+        venue("Mak", [31.23, 121.47], "Shanghai", "CN"),
+      ],
+      "Mak Hong Kong",
+    ],
+    [
+      "USA",
+      [],
+      "Mak",
+      [
+        venue("Mak", [18.47, -66.11], "San Juan", "PR"),
+        venue("Mak", [40.76, -73.98], "New York", "US", "New York"),
+      ],
+      "Mak San Juan",
+    ],
+    [
+      "China",
+      [],
+      "Mak",
+      [
+        venue("Mak", [22.19, 113.54], "Macau", "MO"),
+        venue("Mak", [31.23, 121.47], "Shanghai", "CN"),
+      ],
+      "Mak Macau",
+    ],
+    [
+      "Washington",
+      ["Washington", "Boston"],
+      "Alba",
+      [
+        venue(
+          "Alba Capitol Hill",
+          [47.62, -122.32],
+          "Seattle",
+          "US",
+          "Washington",
+        ),
+        venue("Alba", [38.88, -77.09], "Arlington", "US", "Virginia"),
+      ],
+      "Alba Arlington",
+    ],
+    [
+      "London",
+      ["London", "Paris"],
+      "Alba",
+      [
+        venue("Alba Alfama", [38.71, -9.14], "Sintra", "PT"),
+        venue("Alba", [51.37, -0.1], "Croydon", "GB", "England"),
+      ],
+      "Alba Croydon",
+    ],
+    [
+      "London, Canada",
+      ["London", "Paris"],
+      "Alba",
+      [
+        venue("Alba", [48.86, 2.35], "Paris", "FR"),
+        venue("Alba", [51.51, -0.12], "London", "GB"),
+      ],
+      "Alba Paris",
+    ],
+    [
+      "New York",
+      [],
+      "Alba",
+      [
+        venue("Alba SoHo", [40.72, -74.0], "New York", "US", "New York"),
+        venue("Alba", [42.89, -78.88], "Buffalo", "US", "New York"),
+      ],
+      "Alba SoHo New York",
+    ],
+  ])(
+    "pins the place that fits the area %s in a video of %s",
+    async (location, cities, place, venues, found) => {
+      apple(venues, "US", true);
+      const { look } = await save({
+        cities,
+        places: [place],
+        ...clue(place, location),
+      });
+      expect((await look()).pins).toEqual({ [place]: found });
+    },
+  );
+
+  it.each([
+    ["a save the person edited", { placesEdited: true }, {}],
+    ["a save that is filled in later", {}, { preserveCoordinates: true }],
+  ])("keeps a day trip added to %s", async (_label, fields, options) => {
+    apple([...LISBON, CAPELA]);
+    const { t, itemId } = await save({
+      cities: ["Lisbon"],
+      places: ["Rocco", "Capela dos Ossos"],
+      placePins: [{ name: "Rocco", lat: 38.7, lng: -9.1, city: "Lisbon" }],
+      ...fields,
+      ...clue("Capela dos Ossos", "Évora"),
+    });
+    await t.action(internal.placePins.locateItem, { itemId, ...options });
+    const item = await t.run((ctx) => ctx.db.get(itemId));
+    expect(item?.placePins).toMatchObject([
+      { name: "Rocco", lat: 38.7, lng: -9.1 },
+      { name: "Capela dos Ossos", city: "Évora" },
+    ]);
+  });
+
   it.each(["Évora", "Évora, Portugal"])(
     "keeps every stop when half the save is a day trip stated as %s",
     async (location) => {

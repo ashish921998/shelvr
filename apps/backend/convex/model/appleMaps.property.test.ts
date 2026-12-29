@@ -2,7 +2,6 @@ import * as fc from "fast-check";
 import { expect, it } from "vitest";
 import { appleMapsFind } from "./appleMaps";
 import { placeKey } from "./plan";
-import { keepNearby } from "./trip";
 import { readStatedArea } from "./tripCountries";
 
 const TOWNS = [
@@ -10,6 +9,7 @@ const TOWNS = [
   ["Brooklyn", "New York", "US", 40.71, -73.96],
   ["Buffalo", "New York", "US", 42.89, -78.88],
   ["Boston", "Massachusetts", "US", 42.36, -71.06],
+  ["Cambridge", "Massachusetts", "US", 42.37, -71.11],
   ["Georgetown", "Texas", "US", 30.63, -97.68],
   ["London", "England", "GB", 51.51, -0.12],
   ["Croydon", "England", "GB", 51.37, -0.1],
@@ -36,7 +36,7 @@ const venue = fc
 
 const save = fc.record({
   venues: fc.uniqueArray(venue, { selector: ({ id }) => id, maxLength: 5 }),
-  cities: fc.subarray(["New York", "Boston", "London", "Paris"], {
+  cities: fc.subarray(["New York", "Brooklyn", "Boston", "London", "Paris"], {
     maxLength: 3,
   }),
   clue: fc.constantFrom(
@@ -50,10 +50,13 @@ const save = fc.record({
     "Paris, France",
     "France",
     "England",
+    "Cotswolds, England",
+    "Hill Country, Texas",
+    "Boston, Massachusetts",
   ),
 });
 
-it("replaces the usual pick only when it contradicts the stated area", async () => {
+it("moves the usual pick only for a place that fits the stated area as well", async () => {
   await fc.assert(
     fc.asyncProperty(save, async ({ venues, cities, clue }) => {
       const stated = readStatedArea(
@@ -89,53 +92,35 @@ it("replaces the usual pick only when it contradicts the stated area", async () 
           found === null || found === "unavailable" ? null : found.appleId;
         return venues.find((place) => place.id === id);
       };
-      const first = await find();
-      const picked = await find({ ...stated, cities });
-      if (picked?.id === first?.id) return;
       const plain = await find(undefined, false);
-      const isStated = (place: typeof first) =>
-        place !== undefined &&
+      const branch = await find();
+      const picked = await find({ ...stated, cities });
+      if (picked?.id === plain?.id) return;
+      const areas = (place: typeof plain) => {
+        const { locality, administrativeArea } = place!.structuredAddress;
+        return [locality, administrativeArea].map(placeKey);
+      };
+      const isOutside = (place: typeof plain) =>
+        (stated.country !== undefined &&
+          place?.countryCode !== undefined &&
+          place.countryCode !== stated.country) ||
+        (stated.towns.some((town) => cities.map(placeKey).includes(town)) &&
+          cities.includes(place!.structuredAddress.locality) &&
+          !areas(place).some((area) => stated.towns.includes(area)));
+      expect(clue).not.toBe("");
+      expect(picked).toBeDefined();
+      if (!isOutside(plain)) expect(isOutside(picked)).toBe(false);
+      const isStated =
         (stated.country === undefined ||
-          place.countryCode === stated.country ||
-          (place.countryCode === undefined && stated.towns.length > 0)) &&
-        stated.towns.every((town) =>
-          [
-            place.structuredAddress.locality,
-            place.structuredAddress.administrativeArea,
-          ]
-            .map(placeKey)
-            .includes(town),
-        );
-      const areListed =
-        stated.towns.length > 0 &&
-        stated.towns.every((town) => cities.map(placeKey).includes(town));
-      if (
-        picked?.id === plain?.id &&
-        (isStated(plain) || (areListed && !isStated(first)))
-      )
-        return;
-      const { locality, administrativeArea } = first!.structuredAddress;
-      const isAbroad = (place: typeof first) =>
-        stated.country !== undefined &&
-        place?.countryCode !== undefined &&
-        place.countryCode !== stated.country;
-      const isInOtherCity =
-        cities.includes(locality) &&
-        ![locality, administrativeArea].some((area) =>
-          stated.towns.includes(placeKey(area)),
-        );
-      expect(isAbroad(first) || isInOtherCity).toBe(true);
-      expect(isAbroad(picked)).toBe(false);
+          plain?.countryCode === stated.country) &&
+        stated.towns.every((town) => areas(plain)[0] === town);
+      if (!isOutside(plain)) expect(isStated).toBe(false);
+      if (picked?.id === branch?.id) return;
+      expect(isOutside(branch)).toBe(true);
+      expect(isOutside(picked)).toBe(false);
       if (cities.length === 0) return;
-      const [from, to] = [first!, picked!].map(({ coordinate }) => ({
-        lat: coordinate.latitude,
-        lng: coordinate.longitude,
-      }));
       expect(picked?.name).toBe("Mak");
-      expect(keepNearby([to], from)).toEqual([null]);
-      expect(stated.towns).toContain(
-        placeKey(picked?.structuredAddress.locality ?? ""),
-      );
+      expect(stated.towns).toContain(areas(picked)[0]);
     }),
     { numRuns: 1000 },
   );

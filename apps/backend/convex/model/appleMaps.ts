@@ -674,41 +674,44 @@ function areaKeys(place: MapsPlace): string[] {
   return [localityKey(place), ...regionKeys(place)];
 }
 
-function isInStatedArea(
+function areaFit(
   place: MapsPlace | undefined,
-  { country, towns }: StatedArea,
-): place is MapsPlace {
-  if (place === undefined) return false;
-  const isUnfiled = place.countryCode === undefined && towns.length > 0;
-  return (
-    (country === undefined || isUnfiled || isFrom(place, country)) &&
-    towns.every((town) => areaKeys(place).includes(town))
-  );
+  context: StatedContext,
+  listed: string[],
+): number {
+  if (place === undefined) return 0;
+  if (contradicts(place, context)) return -1;
+  const { country, towns } = context;
+  const fits = towns.map((town) => {
+    if (localityKey(place) === town) return 2;
+    return !listed.includes(town) && regionKeys(place).includes(town) ? 1 : 0;
+  });
+  const isInCountry = country !== undefined && isFrom(place, country);
+  return fits.reduce<number>((sum, fit) => sum + fit, isInCountry ? 1 : 0);
 }
 
-function keepsPlainPick(
+function prefersBranch(
   plain: MapsPlace | undefined,
   branch: MapsPlace | undefined,
   context: StatedContext,
 ): boolean {
-  if (plain === undefined) return false;
-  const { towns, cities } = context;
-  const isBranchStated = isInStatedArea(branch, context);
-  if (isInStatedArea(plain, context))
-    return (
-      towns.length === 0 ||
-      towns.includes(localityKey(plain)) ||
-      !isBranchStated ||
-      !towns.includes(localityKey(branch)) ||
-      isNear(branch, plain)
+  if (plain === undefined) return true;
+  const listed = context.cities.map(townKey);
+  const gain =
+    areaFit(branch, context, listed) - areaFit(plain, context, listed);
+  const { country, towns } = context;
+  const isAbroad =
+    country !== undefined &&
+    plain.countryCode !== undefined &&
+    !isFrom(plain, country);
+  const hasFinerClue =
+    isAbroad ||
+    towns.some(
+      (town) => !listed.includes(town) && !areaKeys(plain).includes(town),
     );
-  const listed = cities.map(townKey);
-  return (
-    !isBranchStated &&
-    towns.length > 0 &&
-    towns.every((town) => listed.includes(town)) &&
-    !contradicts(plain, context)
-  );
+  return hasFinerClue
+    ? gain >= 0
+    : gain > 0 && branch !== undefined && !isNear(branch, plain);
 }
 
 async function pickForClue(
@@ -721,17 +724,15 @@ async function pickForClue(
   if (typeof kind !== "object" || !kind.context || !kind.hasBranchClue)
     return pick(kind);
   const { context } = kind;
-  if (context.towns.length === 0 && context.country === undefined)
-    return pick(kind);
   const plain = await pick({ ...kind, hasBranchClue: false });
   const branch = await pick(kind);
-  return keepsPlainPick(
+  return prefersBranch(
     placeFound(plain, replies),
     placeFound(branch, replies),
     context,
   )
-    ? plain
-    : branch;
+    ? branch
+    : plain;
 }
 
 async function inStatedArea(
@@ -756,8 +757,7 @@ async function inStatedArea(
         first !== undefined &&
         isNamed(place) &&
         towns.includes(localityKey(place)) &&
-        !contradicts(place, context) &&
-        !isNear(place, first),
+        !contradicts(place, context),
     );
   } else if (country !== undefined) {
     const [filter] = resultFilters(saved);
