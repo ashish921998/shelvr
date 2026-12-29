@@ -34,7 +34,7 @@ import {
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
 import { approximateDocBytes, takeWithinBytes } from "./model/readBudget";
-import { userVisits, visitMatcher } from "./model/placeVisits";
+import { userVisits, visitMatcher, type VisitMark } from "./model/placeVisits";
 import {
   cityKey,
   countCities,
@@ -481,32 +481,28 @@ export const listCities = authedQuery({
   ),
   handler: async (ctx) => {
     const items = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
-    const visits = await userVisits(ctx, ctx.userId, items);
-    const cities = countCities(items)
-      .map(({ city, count }) => {
-        const pins = uniquePlacePins(
-          items
-            .filter((item) =>
-              (item.cities ?? []).some(
-                (name) => cityKey(name) === cityKey(city),
-              ),
-            )
-            .slice(0, CITY_ITEMS_MAX)
-            .flatMap((item) => pinsForCity(item, city)),
-        );
-        const visited = visitMatcher(visits, pins);
-        const visitedCount = pins.filter((pin) => visited(pin)).length;
-        return {
-          city,
-          // Older installed clients use count as the number of saves.
-          count,
-          placeCount: pins.length,
-          ...(visitedCount > 0 ? { visitedCount } : {}),
-        };
-      })
-      .sort(
-        (a, b) => b.placeCount - a.placeCount || (a.city < b.city ? -1 : 1),
+    let visits: VisitMark[] | undefined;
+    const cities = [];
+    for (const { city, count } of countCities(items)) {
+      const pins = uniquePlacePins(
+        citySaves(items, city).flatMap((item) => pinsForCity(item, city)),
       );
+      let visitedCount = 0;
+      if (pins.length > 0) {
+        visits ??= await userVisits(ctx, ctx.userId, items);
+        visitedCount = pins.filter(visitMatcher(visits, pins)).length;
+      }
+      cities.push({
+        city,
+        // Older installed clients use count as the number of saves.
+        count,
+        placeCount: pins.length,
+        ...(visitedCount > 0 ? { visitedCount } : {}),
+      });
+    }
+    cities.sort(
+      (a, b) => b.placeCount - a.placeCount || (a.city < b.city ? -1 : 1),
+    );
     const names = cities.map(({ city }) => city);
     const [photos, covers] = await Promise.all([
       cityPhotoUrls(ctx, names),

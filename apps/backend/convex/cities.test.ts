@@ -436,15 +436,34 @@ describe("listCities", () => {
   });
 
   it("keeps legacy multi-city saves reachable without putting unknown-city pins in both cities", async () => {
-    const { t, save, userId } = await setup();
-    await save(userId, {
+    const { t, save, userId } = await setup({ transactionLimits: true });
+    const itemId = await save(userId, {
       title: "Old reel",
       cities: ["Lisbon", "Porto"],
       placePins: [{ name: "Unknown city", lat: 38.7, lng: -9.1 }],
     });
-    expect(
-      (await t.query(api.items.listCities, {})).map((city) => city.placeCount),
-    ).toEqual([0, 0]);
+    await t.run((ctx) =>
+      ctx.db.insert("placeVisits", {
+        userId,
+        key: "unknowncity",
+        name: "Unknown city",
+        itemId,
+        visitedAt: 1,
+      }),
+    );
+    const cities = await t.run((ctx) =>
+      ctx.runQuery(
+        api.items.listCities,
+        {},
+        {
+          transactionLimits: { documentsRead: 2 },
+        },
+      ),
+    );
+    expect(cities).toEqual([
+      { city: "Lisbon", count: 1, placeCount: 0, cover: null },
+      { city: "Porto", count: 1, placeCount: 0, cover: null },
+    ]);
     expect(
       (await t.query(api.items.listCityItems, { city: "Porto" }))[0].placePins,
     ).toEqual([]);
