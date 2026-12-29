@@ -998,14 +998,14 @@ describe("weekly shelf selection", () => {
     expect(shelfIds(await prepare(t))).toEqual([order[1], order[3], order[4]]);
   });
 
-  it("creates no shelf from fewer than three saves but still moves the schedule", async () => {
+  it("reschedules without checking opens when fewer than three saves are ready", async () => {
     const t = await user();
     await seedOld(t, 1);
-    await seedRecent(t, 1);
+    await poison(t, await seedRecent(t, 1));
 
     expect(await prepare(t)).toBeNull();
     const preferences = await t.query(api.notifications.getPreferences, {});
-    expect(preferences.nextDigestAt).toBeGreaterThan(NOW);
+    expect(preferences.nextDigestAt).toBe(nextWeeklyDigestAt(NOW));
   });
 
   it("fails a preparation that checks a poisoned save", async () => {
