@@ -227,8 +227,8 @@ signed_in() {
 }
 
 account() {
-  open_link "shelvr-preview:///profile"
-  wait_for account_id "" 60
+  open_link "shelvr-preview:///profile" >&2
+  wait_for account_id "" 60 >&2
   text account_id
 }
 
@@ -249,8 +249,7 @@ log "1. the first account opens Trips and the Passport"
 launch
 signed_in
 OWNER=$(account)
-[[ -n $OWNER ]] || fail account-owner "no account_id for the first account"
-log "first account $OWNER"
+[[ $OWNER == *[![:space:]]* ]] || fail account-owner "no account_id for the first account"
 open_link "shelvr-preview:///trips"
 wait_for trips_links "" 60
 sleep 3
@@ -297,9 +296,8 @@ wait_for sign_in_anonymous "" 60
 tap sign_in_anonymous
 signed_in
 MEMBER=$(account)
-[[ -n $MEMBER ]] || fail account-member "no account_id for the second account"
-[[ $MEMBER != "$OWNER" ]] || fail account-same "the second sign-in reused $OWNER"
-log "second account $MEMBER"
+[[ $MEMBER == *[![:space:]]* ]] || fail account-member "no account_id for the second account"
+[[ $MEMBER != "$OWNER" ]] || fail account-same "the second sign-in reused the first account"
 
 log "4. the second account opens the invite and joins"
 adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$INVITE'" >/dev/null
