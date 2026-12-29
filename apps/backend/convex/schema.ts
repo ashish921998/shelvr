@@ -1230,10 +1230,10 @@ export default defineSchema({
     .index("by_status_and_grantDueAt", ["status", "grantDueAt"])
     .index("by_friend", ["friendId"])
     .index("by_referrer_and_status", ["referrerId", "status"])
-    .index("by_referrer_and_counted_and_status", [
-      "referrerId",
+    .index("by_counted_and_status_and_referrerId", [
       "counted",
       "status",
+      "referrerId",
     ])
     .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),
 });

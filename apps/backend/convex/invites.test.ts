@@ -212,7 +212,7 @@ async function fixture() {
   };
 }
 
-describe("invite codes", () => {
+describe("invite counts", () => {
   it("counts every pending friend past 100 and drops each friend only once", async () => {
     const f = await fixture();
     await f.redeem(f.code);
@@ -286,25 +286,120 @@ describe("invite codes", () => {
     expect(await f.backend.run((ctx) => ctx.db.get(codeId))).toEqual(stored);
   });
 
-  it("restores an exact result for an idle legacy code beyond the read budget", async () => {
+  it("keeps sharing and claims available while an idle oversized code catches up", async () => {
     const backend = newConvexTest({ transactionLimits: true });
     const { userId: referrerId, t } = await signedInUser(backend);
+    const claimedAt = Date.now();
     await backend.run(async (ctx) => {
       await ctx.db.insert("inviteCodes", {
         userId: referrerId,
         code: "ABCDEFGH",
       });
+      await ctx.db.insert("invites", {
+        referrerId,
+        status: "rewarded",
+        claimedAt,
+      });
       for (let i = 0; i < 15_001; i++) {
         await ctx.db.insert("invites", { referrerId, status: "pending" });
       }
     });
-    expect(await t.query(api.invites.getInvite, {})).toBeNull();
-    await backend.mutation(internal.invites.backfillCounts, { referrerId });
+    const controls = {
+      code: "ABCDEFGH",
+      redeemUntil: expect.any(Number),
+      earnedMonths: 1,
+      yearlyCap: INVITE_YEARLY_CAP,
+      claimsCountUntil: [claimedAt + 365 * DAY],
+    };
     expect(await t.query(api.invites.getInvite, {})).toMatchObject({
+      ...controls,
+      pendingFriends: 14_999,
+    });
+    await backend.mutation(internal.invites.resumeStalledGrants, {});
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect(await t.query(api.invites.getInvite, {})).toMatchObject({
+      ...controls,
       pendingFriends: 15_001,
     });
   });
 
+  it("uses the enabled invite sweep to count idle codes once and skip deleting owners", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const { t, userId } = await signedInUser(backend);
+    const other = await signedInUser(backend);
+    const deleting = await signedInUser(backend);
+    const codeIds = await backend.run(async (ctx) => {
+      const ids = [];
+      for (const referrerId of [userId, other.userId, deleting.userId]) {
+        ids.push(
+          await ctx.db.insert("inviteCodes", {
+            userId: referrerId,
+            code: String(ids.length),
+          }),
+        );
+        await ctx.db.insert("invites", { referrerId, status: "pending" });
+        await ctx.db.insert("invites", { referrerId, status: "rewarded" });
+        await ctx.db.insert("invites", { referrerId, status: "lapsed" });
+      }
+      await ctx.db.patch(deleting.userId, { deleting: true });
+      return ids;
+    });
+    vi.stubEnv("INVITES_ENABLED", "false");
+    await backend.mutation(internal.invites.resumeStalledGrants, {});
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    expect(
+      (await backend.run((ctx) => ctx.db.get(codeIds[0])))?.counts,
+    ).toBeUndefined();
+    vi.stubEnv("INVITES_ENABLED", "true");
+    await backend.mutation(internal.invites.resumeStalledGrants, {});
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    await backend.mutation(internal.invites.resumeStalledGrants, {});
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    const expected = { pendingFriends: 1, earnedMonths: 1 };
+    for (const id of codeIds.slice(0, 2)) {
+      expect((await backend.run((ctx) => ctx.db.get(id)))?.counts).toEqual(
+        expected,
+      );
+    }
+    expect(
+      (await backend.run((ctx) => ctx.db.get(codeIds[2])))?.counts,
+    ).toBeUndefined();
+    expect(await t.query(api.invites.getInvite, {})).toMatchObject(expected);
+    const jobs = await backend.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    expect(jobs.every((job) => job.name.includes("backfillIdle"))).toBe(true);
+    expect(jobs.length).toBeLessThanOrEqual(2);
+  });
+
+  it("reaches an idle owner beyond a full batch of unavailable codes without writing to them", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const { userId } = await signedInUser(backend);
+    const codeId = await backend.run(async (ctx) => {
+      const unavailable = await ctx.db.insert("users", { deleting: true });
+      for (let i = 0; i < 251; i++) {
+        await ctx.db.insert("invites", {
+          referrerId: unavailable,
+          status: "rewarded",
+        });
+      }
+      await ctx.db.insert("invites", { referrerId: userId, status: "pending" });
+      return await ctx.db.insert("inviteCodes", { userId, code: "ABCDEFGH" });
+    });
+    await backend.mutation(internal.invites.resumeStalledGrants, {});
+    await backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+    const stored = await backend.run((ctx) => ctx.db.get(codeId));
+    expect(stored?.counts).toEqual({ pendingFriends: 1, earnedMonths: 0 });
+    const invites = await backend.run((ctx) =>
+      ctx.db.query("invites").collect(),
+    );
+    expect(invites.filter((row) => row.counted)).toMatchObject([
+      { referrerId: userId },
+    ]);
+  });
+});
+
+describe("invite codes", () => {
   it("gives the sharer a month of Pro once the friend saves on day 2", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
@@ -1180,10 +1275,24 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toHaveLength(0);
 
     vi.advanceTimersByTime(2 * HOUR);
+    const legacy = await signedInUser(f.backend);
+    await f.backend.run(async (ctx) => {
+      await ctx.db.insert("inviteCodes", {
+        userId: legacy.userId,
+        code: "ABCDEFGH",
+      });
+      await ctx.db.insert("invites", {
+        referrerId: legacy.userId,
+        status: "pending",
+      });
+    });
     await f.backend.mutation(internal.invites.resumeStalledGrants, {});
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(2);
     expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
+    expect(await legacy.t.query(api.invites.getInvite, {})).toMatchObject({
+      pendingFriends: 1,
+    });
   });
 });

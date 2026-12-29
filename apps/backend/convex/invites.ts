@@ -38,6 +38,7 @@ import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 
 const LEGACY_READ_LIMIT = 15_000;
 const COUNT_BATCH = 250;
+const COUNT_STATUSES = ["rewarded", "granting", "pending"] as const;
 const CODE_TRIES = 5;
 const STALL_GRACE_MS = 60 * 60_000;
 const STALL_BATCH = 100;
@@ -65,22 +66,30 @@ function countInvite(
     counts.earnedMonths += delta;
 }
 
+const idleCursor = v.object({ status: v.string(), referrerId: v.id("users") });
+
 async function legacyInvites(
   ctx: QueryCtx,
-  referrerId: Id<"users">,
+  referrerId: Id<"users"> | undefined,
   limit: number,
+  after?: typeof idleCursor.type,
 ) {
   const rows: Doc<"invites">[] = [];
-  for (const status of ["pending", "granting", "rewarded"] as const) {
+  const start = after
+    ? COUNT_STATUSES.findIndex((status) => status === after.status)
+    : 0;
+  for (const status of COUNT_STATUSES.slice(start)) {
     rows.push(
       ...(await ctx.db
         .query("invites")
-        .withIndex("by_referrer_and_counted_and_status", (q) =>
-          q
-            .eq("referrerId", referrerId)
-            .eq("counted", undefined)
-            .eq("status", status),
-        )
+        .withIndex("by_counted_and_status_and_referrerId", (q) => {
+          const active = q.eq("counted", undefined).eq("status", status);
+          if (referrerId !== undefined)
+            return active.eq("referrerId", referrerId);
+          return after?.status === status
+            ? active.gt("referrerId", after.referrerId)
+            : active;
+        })
         .take(limit - rows.length)),
     );
     if (rows.length === limit) break;
@@ -115,23 +124,49 @@ export async function updateInviteCounts(
   return true;
 }
 
-export const backfillCounts = internalMutation({
-  args: { referrerId: v.id("users") },
-  returns: v.null(),
-  handler: async (ctx, { referrerId }): Promise<null> => {
-    const code = await liveCode(ctx, referrerId);
-    if (code === null) return null;
+async function countLegacyBatch(ctx: MutationCtx, rows: Doc<"invites">[]) {
+  let counted = 0;
+  for (const [owner, invites] of Map.groupBy(rows, (row) => row.referrerId)) {
+    const code = await liveCode(ctx, owner);
+    if (code === null) continue;
     const counts = code.counts ?? { pendingFriends: 0, earnedMonths: 0 };
-    const rows = await legacyInvites(ctx, referrerId, COUNT_BATCH);
-    for (const invite of rows) {
+    for (const invite of invites) {
       countInvite(counts, invite.status, 1);
       await ctx.db.patch(invite._id, { counted: true });
     }
     await ctx.db.patch(code._id, { counts });
-    if (rows.length === COUNT_BATCH)
+    counted += invites.length;
+  }
+  return counted;
+}
+
+export const backfillCounts = internalMutation({
+  args: { referrerId: v.id("users") },
+  returns: v.null(),
+  handler: async (ctx, { referrerId }): Promise<null> => {
+    const rows = await legacyInvites(ctx, referrerId, COUNT_BATCH);
+    if ((await countLegacyBatch(ctx, rows)) === COUNT_BATCH) {
       await ctx.scheduler.runAfter(0, internal.invites.backfillCounts, {
         referrerId,
       });
+    }
+    return null;
+  },
+});
+
+export const backfillIdle = internalMutation({
+  args: { after: v.optional(idleCursor) },
+  returns: v.null(),
+  handler: async (ctx, { after }): Promise<null> => {
+    if (!invitesEnabled()) return null;
+    const rows = await legacyInvites(ctx, undefined, COUNT_BATCH, after);
+    const counted = await countLegacyBatch(ctx, rows);
+    if (counted === 0 && rows.length === COUNT_BATCH) {
+      const { status, referrerId } = rows[rows.length - 1];
+      await ctx.scheduler.runAfter(0, internal.invites.backfillIdle, {
+        after: { status, referrerId },
+      });
+    }
     return null;
   },
 });
@@ -172,8 +207,7 @@ export const getInvite = authedQuery({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .first();
     const counts = code?.counts ?? { pendingFriends: 0, earnedMonths: 0 };
-    const legacy = await legacyInvites(ctx, userId, LEGACY_READ_LIMIT + 1);
-    if (legacy.length > LEGACY_READ_LIMIT) return null;
+    const legacy = await legacyInvites(ctx, userId, LEGACY_READ_LIMIT);
     for (const invite of legacy) countInvite(counts, invite.status, 1);
     const recentClaims = await ctx.db
       .query("invites")
@@ -489,6 +523,12 @@ export const resumeStalledGrants = internalMutation({
     for (const invite of overdue) {
       await scheduleGrant(ctx, invite, now, 0);
       logEvent("warn", "invite_grant_resumed", {});
+    }
+    if (
+      invitesEnabled() &&
+      (await legacyInvites(ctx, undefined, 1)).length > 0
+    ) {
+      await ctx.scheduler.runAfter(0, internal.invites.backfillIdle, {});
     }
     return null;
   },
