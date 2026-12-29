@@ -179,6 +179,43 @@ private let liveMapRows = #"[{"itemId":"new","name":"New","lat":41.1,"lng":-8.6,
   #expect(fetched.value.map(\.city) == ["Porto"])
 }
 
+@MainActor @Test(.timeLimit(.minutes(1))) func aLiveUpdateRetainsTheFullResponseForOtherReaders() async throws {
+  struct Item: Decodable { let name: String }
+  let response = #"{ "name":"café", "extra": [null, true, 9007199254740993] }"#
+  let backend = try await mapPlacesBackend(stale: false, ffi: LiveRowsFFI(response))
+  let fetched = try #require(try await backend.current("items:getItem", as: Item.self, within: 30))
+  #expect(fetched.value.name == "café")
+  let key = try #require(QueryCache.key("items:getItem", args: [:]))
+  #expect(backend.cache.read(account: "alice", key: key) == Data(response.utf8))
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aLiveNullReplacesAnOptionalCachedValue() async throws {
+  let backend = try await mapPlacesBackend(stale: false, ffi: LiveRowsFFI("null"))
+  let key = try #require(QueryCache.key("users:getMyFirstName", args: [:]))
+  backend.cache.write(Data(#""Alice""#.utf8), account: "alice", key: key)
+  let fetched = try #require(try await backend.current("users:getMyFirstName", as: String?.self, within: 30))
+  #expect(!fetched.cached)
+  #expect(fetched.value == nil)
+  #expect(backend.cache.read(account: "alice", key: key) == Data("null".utf8))
+}
+
+@MainActor @Test(.timeLimit(.minutes(1)), arguments: ["[", "[{}]", "null"])
+func anInvalidUpdateFailsWithoutReplacingTheLastGoodData(_ response: String) async throws {
+  let backend = try await mapPlacesBackend(stale: true, ffi: LiveRowsFFI(response))
+  let failure = await #expect(throws: (any Error).self) {
+    for try await fetched in backend.fetchedQuery("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self) {
+      #expect(fetched.cached)
+    }
+  }
+  if response == "[" {
+    #expect(failure is ClientError)
+  } else {
+    #expect(failure is DecodingError)
+  }
+  let key = try #require(QueryCache.key("mapPlaces:listMapPlaces", args: [:]))
+  #expect(backend.cache.read(account: "alice", key: key) == Data(staleMapRows.utf8))
+}
+
 @MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesFallsBackToTheCacheWhenTheServerIsSilent() async throws {
   let backend = try await mapPlacesBackend(stale: true)
   let fetched = try #require(try await backend.currentSavedMapPlaces(within: 0.3))

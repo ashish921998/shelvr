@@ -35,9 +35,20 @@ extension ConvexClient {
   func resubscribing<T: Decodable>(
     to name: String, with args: [String: ConvexEncodable?]? = nil, yielding output: T.Type? = nil
   ) -> AnyPublisher<T, any Error> {
-    ShelvrKit.resubscribing(firstValueWithin: .seconds(5), on: DispatchQueue.global()) {
-      self.liveQuery(name, with: args, yielding: output)
+    resubscribing { self.liveQuery(name, with: args, yielding: output) }
+  }
+
+  func queryData(_ name: String, with args: [String: ConvexEncodable?]) -> AnyPublisher<Data, any Error> {
+    guard let ffi else {
+      return resubscribing(to: name, with: args, yielding: JSONValue.self)
+        .tryMap { try JSONEncoder().encode($0) }
+        .eraseToAnyPublisher()
     }
+    return resubscribing { self.updates(ffi, name, args) { $0 } }
+  }
+
+  private func resubscribing<P: Publisher>(_ open: @escaping () -> P) -> AnyPublisher<P.Output, any Error> {
+    ShelvrKit.resubscribing(firstValueWithin: .seconds(5), on: DispatchQueue.global(), open)
   }
 }
 
@@ -55,9 +66,16 @@ extension ConvexClient {
     _ name: String, with args: [String: ConvexEncodable?]?, yielding output: T.Type?
   ) -> AnyPublisher<T, ClientError> {
     guard let ffi else { return subscribe(to: name, with: args, yielding: output) }
-    return Deferred {
+    return updates(ffi, name, args, decode: QueryDecoder<T>().decode)
+  }
+
+  private func updates<T>(
+    _ ffi: any MobileConvexClientProtocol, _ name: String, _ args: [String: ConvexEncodable?]?,
+    decode: @escaping @Sendable (Data) throws -> T
+  ) -> AnyPublisher<T, ClientError> {
+    Deferred {
       let rows = PassthroughSubject<T, ClientError>()
-      let link = QueryLink(rows)
+      let link = QueryLink(rows, decode: decode)
       return rows.handleEvents(
         receiveSubscription: { _ in link.gate.open(ffi, name, args, for: link) },
         receiveCompletion: { _ in link.gate.close() },
@@ -116,16 +134,26 @@ final class QueryGate: Sendable {
   }
 }
 
-final class QueryLink<T: Decodable>: QueryReader {
+private struct QueryDecoder<T: Decodable>: Sendable {
+  @Sendable func decode(_ data: Data) throws -> T {
+    try JSONDecoder().decode(T.self, from: data)
+  }
+}
+
+final class QueryLink<T>: QueryReader {
   let gate = QueryGate()
   nonisolated(unsafe) private let rows: PassthroughSubject<T, ClientError>
+  private let decode: @Sendable (Data) throws -> T
 
-  init(_ rows: PassthroughSubject<T, ClientError>) { self.rows = rows }
+  init(_ rows: PassthroughSubject<T, ClientError>, decode: @escaping @Sendable (Data) throws -> T) {
+    self.rows = rows
+    self.decode = decode
+  }
 
   func onUpdate(value: String) {
     guard gate.isOpen else { return }
     do {
-      rows.send(try JSONDecoder().decode(T.self, from: Data(value.utf8)))
+      rows.send(try decode(Data(value.utf8)))
     } catch {
       failed(error.localizedDescription)
     }

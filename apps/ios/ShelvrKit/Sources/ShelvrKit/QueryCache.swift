@@ -66,11 +66,18 @@ public final class QueryCache: Sendable {
     .eraseToAnyPublisher()
   }
 
-  static func decoded<T: Decodable>(_ values: AnyPublisher<JSONValue, any Error>, as type: T.Type)
+  static func decoded<T: Decodable>(_ values: AnyPublisher<Data, any Error>, as type: T.Type)
     -> AnyPublisher<(value: T, data: Data), any Error> {
-    values.tryMap { value -> (value: T, data: Data) in
-      let data = try JSONEncoder().encode(value)
-      return (try JSONDecoder().decode(T.self, from: data), data)
+    values.tryMap { data -> (value: T, data: Data) in
+      let decoder = JSONDecoder()
+      do {
+        return (try decoder.decode(type, from: data), data)
+      } catch {
+        guard (try? decoder.decode(JSONValue.self, from: data)) != nil else {
+          throw ClientError.InternalError(msg: error.localizedDescription)
+        }
+        throw error
+      }
     }
     .eraseToAnyPublisher()
   }
