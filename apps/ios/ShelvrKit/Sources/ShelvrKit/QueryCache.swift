@@ -2,6 +2,7 @@ import Combine
 import ConvexMobile
 import CryptoKit
 import Foundation
+import Synchronization
 
 public final class QueryCache: Sendable {
   public static let browsing: Set<String> = [
@@ -25,6 +26,7 @@ public final class QueryCache: Sendable {
   private let directory: URL
   private let maxEntries: Int
   private let queue = DispatchQueue(label: "app.shelvr.query-cache", qos: .utility)
+  private let checkedFolder = Mutex<URL?>(nil)
 
   public init(directory: URL, maxEntries: Int = 400) {
     self.directory = directory
@@ -44,15 +46,19 @@ public final class QueryCache: Sendable {
   }
 
   func read(account: String, key: String) -> Data? {
-    queue.sync { try? Data(contentsOf: file(account: account, key: key)) }
+    queue.sync { try? Data(contentsOf: folder(account).appending(path: key + ".json")) }
   }
 
   func write(_ data: Data, account: String, key: String) {
     queue.async { [self] in
       let folder = folder(account)
-      try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-      guard (try? data.write(to: file(account: account, key: key), options: Self.writing)) != nil else { return }
-      evict(in: folder)
+      let file = folder.appending(path: key + ".json")
+      let replacing = FileManager.default.fileExists(atPath: file.path)
+      if !replacing { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+      guard (try? data.write(to: file, options: Self.writing)) != nil else { return }
+      if replacing || key.hasPrefix(Self.pinnedPrefix), checkedFolder.withLock({ $0 == folder }) { return }
+      let checked = evict(in: folder)
+      checkedFolder.withLock { $0 = checked ? folder : nil }
     }
   }
 
@@ -85,6 +91,7 @@ public final class QueryCache: Sendable {
 
   public func keep(only account: String?) {
     queue.async { [self] in
+      checkedFolder.withLock { $0 = nil }
       let kept = account.map(folder)?.lastPathComponent
       let folders = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
       for folder in folders where folder.lastPathComponent != kept { try? FileManager.default.removeItem(at: folder) }
@@ -93,20 +100,21 @@ public final class QueryCache: Sendable {
 
   public func flush() { queue.sync {} }
 
-  private func evict(in folder: URL) {
+  private func evict(in folder: URL) -> Bool {
     let keys: [URLResourceKey] = [.contentModificationDateKey]
-    guard let all = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys) else { return }
+    guard let all = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys) else { return false }
     let files = all.filter { !$0.lastPathComponent.hasPrefix(Self.pinnedPrefix) }
-    guard files.count > maxEntries else { return }
+    guard files.count > maxEntries else { return true }
     let dated = files.map { ($0, (try? $0.resourceValues(forKeys: Set(keys)))?.contentModificationDate ?? .distantPast) }
+    var removedAll = true
     for (file, _) in dated.sorted(by: { $0.1 < $1.1 }).prefix(files.count - maxEntries) {
-      try? FileManager.default.removeItem(at: file)
+      do { try FileManager.default.removeItem(at: file) }
+      catch { removedAll = false }
     }
+    return removedAll
   }
 
   private func folder(_ account: String) -> URL { directory.appending(path: Self.digest(account), directoryHint: .isDirectory) }
-
-  private func file(account: String, key: String) -> URL { folder(account).appending(path: key + ".json") }
 
   #if os(iOS)
     private static let writing: Data.WritingOptions = [.atomic, .completeFileProtection]

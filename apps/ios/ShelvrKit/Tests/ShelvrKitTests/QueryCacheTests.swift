@@ -68,6 +68,50 @@ struct QueryCacheTests {
     #expect(cache.read(account: "alice", key: try #require(QueryCache.key("items:getItem", args: ["id": "3"]))) == Data("3".utf8))
   }
 
+  @Test func refreshingAnEntryMakesItNewerThanUntouchedEntries() throws {
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let cache = QueryCache(directory: directory, maxEntries: 2)
+    cache.write(Data([1]), account: "alice", key: "first")
+    cache.write(Data([2]), account: "alice", key: "second")
+    cache.flush()
+    let folder = try #require(FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
+    for name in ["first", "second"] {
+      let file = folder.appending(path: name + ".json")
+      try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 100)], ofItemAtPath: file.path)
+    }
+    cache.write(Data([3]), account: "alice", key: "first")
+    cache.write(Data([4]), account: "alice", key: "third")
+    #expect(cache.read(account: "alice", key: "first") == Data([3]))
+    #expect(cache.read(account: "alice", key: "second") == nil)
+    #expect(cache.read(account: "alice", key: "third") == Data([4]))
+  }
+
+  @Test func aPinnedWriteAtLaunchRepairsAnOverfullFolder() throws {
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let user = try #require(QueryCache.key("users:getCurrentUser", args: [:]))
+    let old = QueryCache(directory: directory, maxEntries: 3)
+    for key in ["one", "two", "three", user] { old.write(Data([1]), account: "alice", key: key) }
+    old.flush()
+    let cache = QueryCache(directory: directory, maxEntries: 1)
+    cache.write(Data([2]), account: "alice", key: user)
+    #expect(cache.read(account: "alice", key: user) == Data([2]))
+    let remaining = ["one", "two", "three"].compactMap { cache.read(account: "alice", key: $0) }
+    #expect(remaining.count == 1)
+  }
+
+  @Test func aPurgedFolderIsRecreatedAndStaysBounded() throws {
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let cache = QueryCache(directory: directory, maxEntries: 1)
+    cache.write(Data([1]), account: "alice", key: "one")
+    cache.flush()
+    try FileManager.default.removeItem(at: directory)
+    cache.write(Data([2]), account: "alice", key: "one")
+    #expect(cache.read(account: "alice", key: "one") == Data([2]))
+    cache.write(Data([3]), account: "alice", key: "two")
+    let remaining = ["one", "two"].compactMap { cache.read(account: "alice", key: $0) }
+    #expect(remaining.count == 1)
+  }
+
   @Test func aRoundTripThroughJSONValueDecodesTheSameRows() throws {
     struct Row: Decodable, Equatable {
       let _id: String
