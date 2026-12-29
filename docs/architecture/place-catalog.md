@@ -2969,7 +2969,10 @@ ordinary rows that older code already follows, with one exception: older code as
 - **Tables and indexes:** none new.
 - **Backend changes:** new public queries for the page and the charts; `inArea` gains Picks and
   type filters through the geospatial index's filter keys, as a new function so the old one stays.
-- **Client changes:** store builds on iOS and Android.
+- **Client changes:** a store build on iOS with the new features. Before the cutover, an Android
+  maintenance build with no new features. It moves to the functions that allow a missing point, and
+  loads and shows every copy the last pass can leave without one (saves, trips, plans, visits and
+  shared lists), so a place with no open-data match stays in its lists and only its pin is gone.
 - **Dependencies:** Phases 3 and 4; Phase 7 for Popular and Trending; the Google legal answer before
   any Google data shows.
 - **Testing:** public returns tested for privacy (no link, save or user id); map reads bounded.
@@ -2977,7 +2980,8 @@ ordinary rows that older code already follows, with one exception: older code as
 - **Acceptance:** a new account with no saves sees Picks in its city; the map's reads stay within
   today's budget.
 - **Rollback:** the old map and Apple's card stay in old builds; a remote switch hides the new tabs.
-- **PR boundaries:** backend page and charts; iOS page; Android page; the Mapbox map per platform.
+- **PR boundaries:** backend page and charts; iOS page; the Mapbox map on iOS; the Android
+  compatibility change.
 - **User-visible impact:** large: a full Discover experience.
 
 ### Phase 9: date and trip plans from the catalog
