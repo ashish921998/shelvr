@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useMemo, useRef, useState } from "react";
 
 import type { OracleInputProps } from "@/lib/oracle";
 import {
@@ -15,32 +15,45 @@ const MAX_EXPORT_BYTES = 5 * 1024 * 1024;
 
 export default function LibraryInput({ busy, onSubmit }: OracleInputProps) {
   const [blob, setBlob] = useState("");
-  const [tooLarge, setTooLarge] = useState(false);
-  const entries = useMemo(
-    () => (tooLarge ? [] : parseLibraryExport(blob)),
-    [blob, tooLarge],
-  );
+  const [status, setStatus] = useState<
+    "ready" | "reading" | "tooLarge" | "failed"
+  >("ready");
+  const generation = useRef(0);
+  const entries = useMemo(() => parseLibraryExport(blob), [blob]);
+  const canSubmit = !busy && status === "ready" && entries.length > 0;
 
   function take(text: string, bytes: number) {
     const over = bytes > MAX_EXPORT_BYTES;
-    setTooLarge(over);
+    setStatus(over ? "tooLarge" : "ready");
     setBlob(over ? "" : text);
+  }
+
+  function edit(text: string) {
+    generation.current += 1;
+    take(text, new TextEncoder().encode(text).byteLength);
   }
 
   async function pickFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
+    event.target.value = "";
+    const request = ++generation.current;
     if (file.size > MAX_EXPORT_BYTES) {
       take("", file.size);
       return;
     }
-    const text = await file.text();
-    take(text, file.size);
+    setStatus("reading");
+    try {
+      const text = await file.text();
+      if (request === generation.current) take(text, file.size);
+    } catch {
+      if (request === generation.current) setStatus("failed");
+    }
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (entries.length === 0) return;
+    if (!canSubmit) return;
     onSubmit({
       kind: "library",
       rows: oracleRows(entries),
@@ -58,12 +71,7 @@ export default function LibraryInput({ busy, onSubmit }: OracleInputProps) {
           rows={6}
           spellCheck={false}
           placeholder="Paste a bookmarks .html export, Instagram’s saved_posts.json, or one link per line"
-          onChange={(event) =>
-            take(
-              event.target.value,
-              new TextEncoder().encode(event.target.value).byteLength,
-            )
-          }
+          onChange={(event) => edit(event.target.value)}
           className={`${fieldClass} py-3 font-mono text-sm`}
         />
       </label>
@@ -77,7 +85,13 @@ export default function LibraryInput({ busy, onSubmit }: OracleInputProps) {
           className="sr-only"
         />
       </label>
-      {tooLarge ? (
+      {status === "reading" ? (
+        <FieldHint>Reading your file…</FieldHint>
+      ) : status === "failed" ? (
+        <FieldHint tone="alert">
+          Couldn’t read that file. Try another one or paste its contents.
+        </FieldHint>
+      ) : status === "tooLarge" ? (
         <FieldHint tone="alert">
           That export is over 5 MB. Try a smaller one, or paste part of it.
         </FieldHint>
@@ -93,7 +107,7 @@ export default function LibraryInput({ busy, onSubmit }: OracleInputProps) {
           Found {entries.length.toLocaleString("en-US")} saves.
         </FieldHint>
       )}
-      <SubmitButton busy={busy} disabled={entries.length === 0}>
+      <SubmitButton busy={busy} disabled={!canSubmit}>
         Get the damage report
       </SubmitButton>
     </form>
