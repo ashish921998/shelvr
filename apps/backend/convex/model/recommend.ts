@@ -1,1 +1,0 @@
-export const RECOMMEND_CANDIDATES = 100;

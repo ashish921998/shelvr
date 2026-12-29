@@ -62,23 +62,6 @@ describe("a city of saves with long readings", () => {
     expect(items[0].title).toBe("Lisbon 59");
   });
 
-  it("files every save in the city space, past what one page can read", async () => {
-    const { base, t, seed } = await setup();
-    await seed("Lisbon", 100, 38.7);
-
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
-    });
-    const filed = await base.run(
-      async (ctx) =>
-        await ctx.db
-          .query("spaceItems")
-          .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-          .collect(),
-    );
-    expect(filed).toHaveLength(100);
-  });
-
   it("reads a city near the read limit for someone with many removed places", async () => {
     const { base, t, userId, seed } = await setup();
     await base.run(async (ctx) => {
@@ -282,41 +265,6 @@ describe("Library's city scan over slim rows with titles and links", () => {
   );
 });
 
-describe("a city space filed before every save fit", () => {
-  it("files the older saves once, without filing the newest again", async () => {
-    const { base, t, userId, seed } = await setup();
-    await seed("Lisbon", 200, 38.7);
-    await base.run(async (ctx) => {
-      const spaceId = await ctx.db.insert("spaces", {
-        userId,
-        name: "Lisbon",
-        dynamic: false,
-        autoFile: false,
-      });
-      const newest = await ctx.db
-        .query("savePlaces")
-        .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
-        .order("desc")
-        .take(42);
-      for (const save of newest.reverse()) {
-        await ctx.db.insert("spaceItems", {
-          userId,
-          spaceId,
-          itemId: save.itemId,
-          status: "saved",
-        });
-      }
-    });
-    await t.mutation(api.spaces.ensureCitySpace, { city: "Lisbon" });
-
-    const filed = await base.run(
-      async (ctx) => await ctx.db.query("spaceItems").collect(),
-    );
-    expect(filed).toHaveLength(200);
-    expect(new Set(filed.map((row) => row.itemId)).size).toBe(200);
-  });
-});
-
 describe("a city of saves with wide-character readings", () => {
   it("counts its saves and plans from them within the read limit", async () => {
     const { t, seed } = await setup();
@@ -441,11 +389,19 @@ describe("an older city behind newer saves with long readings", () => {
 });
 
 describe("a space ordered by save time", () => {
-  it("files each save with its save time, and the backfill adds it to older rows", async () => {
+  it("gets a save time on older rows from the backfill", async () => {
     const { base, t, userId, seed } = await setup();
     await seed("Lisbon", 3, 38.7, "short");
-    const spaceId = await t.mutation(api.spaces.ensureCitySpace, {
-      city: "Lisbon",
+    const spaceId = await base.run(async (ctx) => {
+      const id = await ctx.db.insert("spaces", { userId, name: "Lisbon" });
+      for (const { _id } of await ctx.db.query("items").collect())
+        await ctx.db.insert("spaceItems", {
+          userId,
+          spaceId: id,
+          itemId: _id,
+          status: "saved",
+        });
+      return id;
     });
     const pending = await base.run(async (ctx) => {
       const itemId = await ctx.db.insert("items", {
@@ -462,13 +418,6 @@ describe("a space ordered by save time", () => {
         itemId,
         status: "saved",
       });
-      const filed = await ctx.db
-        .query("spaceItems")
-        .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-        .collect();
-      for (const join of filed.slice(0, 1)) {
-        await ctx.db.patch(join._id, { savedAt: undefined });
-      }
       return itemId;
     });
 

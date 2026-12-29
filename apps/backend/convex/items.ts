@@ -41,13 +41,7 @@ import {
   uniquePlacePins,
   pinsForCity,
 } from "./model/trip";
-import {
-  deleteMembership,
-  deleteMembershipsForItem,
-  effectiveStatus,
-  getMembership,
-  insertMembership,
-} from "./model/memberships";
+import { deleteMembershipsForItem, effectiveStatus } from "./model/memberships";
 import { normalizeExternalUrl } from "./model/externalUrl";
 import { MAX_LIST_PARTS, withListPins } from "./model/placeList";
 import { sha256Hex } from "./model/captureTokens";
@@ -891,7 +885,7 @@ async function saveIntoSpace(
     });
   }
   const item = await ctx.db.get(itemId);
-  await insertMembership(ctx, {
+  await ctx.db.insert("spaceItems", {
     userId,
     spaceId,
     itemId,
@@ -2097,22 +2091,6 @@ export const getSharePreview = internalQuery({
   },
 });
 
-export const listReadyItemsInternal = internalQuery({
-  args: { userId: v.string(), limit: v.number() },
-  returns: v.array(v.object(itemFields)),
-  handler: async (ctx, args) => {
-    const limit = Math.min(Math.max(1, Math.floor(args.limit)), 200);
-    const rows = await ctx.db
-      .query("items")
-      .withIndex("by_user_and_status", (q) =>
-        q.eq("userId", args.userId).eq("status", "ready"),
-      )
-      .order("desc")
-      .take(limit);
-    return rows.map(withoutServerFields);
-  },
-});
-
 function ownsRun(item: Doc<"items">, runId: string | undefined): boolean {
   return item.processingRunId === runId;
 }
@@ -2429,14 +2407,6 @@ export const failStaleProcessingItems = internalMutation({
   },
 });
 
-function autoFiles(space: Doc<"spaces">, item: Doc<"items">): boolean {
-  return (
-    space.autoFile === true &&
-    space.autoFileSince !== undefined &&
-    item._creationTime >= space.autoFileSince
-  );
-}
-
 export const setSpacesForItem = internalMutation({
   args: {
     itemId: v.id("items"),
@@ -2444,80 +2414,5 @@ export const setSpacesForItem = internalMutation({
     runId: v.optional(v.string()),
   },
   returns: v.array(v.id("spaces")),
-  handler: async (ctx, args) => {
-    const item = await ctx.db.get(args.itemId);
-    if (
-      item === null ||
-      (args.runId !== undefined && !ownsRun(item, args.runId))
-    ) {
-      return [];
-    }
-    if (!(await aiAllowed(ctx, item.userId))) return [];
-    const autoFiled: Id<"spaces">[] = [];
-    const wanted = new Set(args.spaceIds);
-    const existing = await ctx.db
-      .query("spaceItems")
-      .withIndex("by_item", (q) => q.eq("itemId", args.itemId))
-      .collect();
-    const touched = new Set<Id<"spaces">>();
-    for (const join of existing) {
-      touched.add(join.spaceId);
-      if (effectiveStatus(join) === "suggested" && !wanted.has(join.spaceId)) {
-        await deleteMembership(ctx, join);
-      }
-    }
-    for (const spaceId of wanted) {
-      if (touched.has(spaceId)) {
-        continue;
-      }
-      const space = await ctx.db.get(spaceId);
-      if (
-        space !== null &&
-        space.userId === item.userId &&
-        space.dynamic === true
-      ) {
-        const status = autoFiles(space, item) ? "saved" : "suggested";
-        await insertMembership(ctx, {
-          userId: item.userId,
-          spaceId,
-          itemId: args.itemId,
-          status,
-          savedAt: item._creationTime,
-        });
-        if (status === "saved") autoFiled.push(spaceId);
-      }
-    }
-    return autoFiled;
-  },
-});
-
-export const suggestItemsForSpace = internalMutation({
-  args: {
-    spaceId: v.id("spaces"),
-    itemIds: v.array(v.id("items")),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const space = await ctx.db.get(args.spaceId);
-    if (space === null || !(await aiAllowed(ctx, space.userId))) {
-      return null;
-    }
-    const unique = [...new Set(args.itemIds)];
-    for (const itemId of unique) {
-      if ((await getMembership(ctx, itemId, args.spaceId)) !== null) {
-        continue;
-      }
-      const item = await ctx.db.get(itemId);
-      if (item !== null && item.userId === space.userId) {
-        await insertMembership(ctx, {
-          userId: space.userId,
-          spaceId: args.spaceId,
-          itemId,
-          status: "suggested",
-          savedAt: item._creationTime,
-        });
-      }
-    }
-    return null;
-  },
+  handler: async () => [],
 });

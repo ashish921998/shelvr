@@ -19,7 +19,6 @@ import {
   type PageData,
   type ShortFormSource,
 } from "./model/pageRead";
-import { MAX_SPACE_PROMPT_BYTES } from "./model/imagePolicy";
 import {
   INTENT_KINDS,
   MAX_ITEM_PLACES,
@@ -182,19 +181,6 @@ const intentsPromptBlock = (maxIntents: number): string =>
 const MAX_CONTENT_CHARS = 8000;
 const LIST_PINS_TAKE_NO_CLUES: { name: string; location: string }[] = [];
 
-async function scheduleSteeringFor(
-  ctx: ActionCtx,
-  itemId: Id<"items">,
-  spaceIds: Id<"spaces">[],
-): Promise<void> {
-  for (const spaceId of spaceIds) {
-    await ctx.scheduler.runAfter(0, internal.ai.steerItemForSpace, {
-      itemId,
-      spaceId,
-    });
-  }
-}
-
 export function summarizeError(error: unknown): string {
   if (error instanceof StoredImageError) return `stored_image:${error.code}`;
   if (isModelTimeout(error)) {
@@ -247,11 +233,6 @@ const itemAnalysisSchema = z.object({
     .array(z.string())
     .describe(
       "4-8 lowercase tags, each one or two words. For places, include what kind they are and the occasion they suit when the item says so, e.g. 'dessert', 'coffee', 'cocktails', 'date night'",
-    ),
-  spaceNames: z
-    .array(z.string())
-    .describe(
-      "The names of the provided spaces this item clearly belongs to; empty if none match",
     ),
   intents: z
     .array(intentSchema)
@@ -348,28 +329,6 @@ function sanitizeIntents(raw: Intent[] | undefined): Intent[] {
       return true;
     })
     .slice(0, 5);
-}
-
-function spacesPromptBlock(
-  spaces: { name: string; description?: string }[],
-): string {
-  if (spaces.length === 0) {
-    return "The user has no spaces yet, so spaceNames must be an empty array.";
-  }
-  let remaining = MAX_SPACE_PROMPT_BYTES;
-  const candidates: string[] = [];
-  for (const space of spaces) {
-    const description = Array.from(space.description ?? "")
-      .slice(0, 512)
-      .join("");
-    const line = `- "${space.name}"${description ? `: ${description}` : ""}`;
-    const size = Buffer.byteLength(JSON.stringify(line + "\n"), "utf8");
-    if (size > remaining) continue;
-    remaining -= size;
-    candidates.push(line);
-  }
-  const lines = candidates.join("\n");
-  return `The user organizes items into spaces. Candidate spaces:\n${lines}\n\nIn spaceNames, list the exact names of the spaces this item clearly belongs to, or an empty array if none do. Each name becomes a suggestion the user reviews, so leave out borderline matches.`;
 }
 
 type ModelResult = Omit<z.infer<typeof itemAnalysisSchema>, "title"> & {
@@ -482,11 +441,9 @@ function linkAnalysisPrompt(
   item: Doc<"items">,
   page: PageData | undefined,
   linkRead: LinkRead | undefined,
-  spacesBlock: string,
 ): string {
   return [
-    "You are helping organize a save-it-for-later app. Analyze this saved web page and produce a title, a 1-2 sentence description, 4-8 lowercase tags (one or two words each), and matching space names.",
-    spacesBlock,
+    "You are helping organize a save-it-for-later app. Analyze this saved web page and produce a title, a 1-2 sentence description, and 4-8 lowercase tags (one or two words each).",
     `URL: ${item.url}`,
     page?.title ? `Page title: ${page.title}` : "",
     page?.siteName ? `Site: ${page.siteName}` : "",
@@ -527,7 +484,6 @@ async function analyzeLinkItem(
   ctx: ActionCtx,
   args: { itemId: Id<"items">; runId?: string; previewShare?: boolean },
   item: Doc<"items">,
-  spacesBlock: string,
   startedAt: number,
   aiAllowed: boolean,
   startPoster: (page: PageData | undefined) => void,
@@ -594,7 +550,7 @@ async function analyzeLinkItem(
         model: MODEL,
         ...modelCallOptions(CLASSIFY_TIMEOUT_MS),
         system: SYSTEM_PROMPT,
-        prompt: linkAnalysisPrompt(item, page, read, spacesBlock),
+        prompt: linkAnalysisPrompt(item, page, read),
       },
       read.status === "ok" && read.shortForm?.video === true,
       preview,
@@ -1208,7 +1164,6 @@ function captureContextBlock(captureContext: string | undefined): string[] {
 async function analyzeImageItem(
   ctx: ActionCtx,
   item: Doc<"items">,
-  spacesBlock: string,
   aiAllowed: boolean,
   captureContext?: string,
 ): Promise<Analysis> {
@@ -1234,9 +1189,8 @@ async function analyzeImageItem(
           {
             type: "text",
             text: [
-              "You are helping organize a save-it-for-later app. Analyze this saved image and produce a short evocative title, a 1-2 sentence description of what it shows, 4-8 lowercase tags (one or two words each), and matching space names.",
+              "You are helping organize a save-it-for-later app. Analyze this saved image and produce a short evocative title, a 1-2 sentence description of what it shows, and 4-8 lowercase tags (one or two words each).",
               ...captureContextBlock(captureContext),
-              spacesBlock,
               intentsPromptBlock(5),
             ].join("\n\n"),
           },
@@ -1254,7 +1208,6 @@ async function analyzeImageItem(
 
 async function analyzeNoteItem(
   item: Doc<"items">,
-  spacesBlock: string,
   aiAllowed: boolean,
   captureContext?: string,
 ): Promise<Analysis> {
@@ -1270,9 +1223,8 @@ async function analyzeNoteItem(
     system: SYSTEM_PROMPT,
     schema: itemAnalysisSchema,
     prompt: [
-      "You are helping organize a save-it-for-later app. Analyze this saved note and produce a short evocative title, a 1-2 sentence description, 4-8 lowercase tags (one or two words each), and matching space names.",
+      "You are helping organize a save-it-for-later app. Analyze this saved note and produce a short evocative title, a 1-2 sentence description, and 4-8 lowercase tags (one or two words each).",
       ...captureContextBlock(captureContext),
-      spacesBlock,
       ...(item.titleSource === "user" && item.title
         ? [`The user titled this note: ${item.title}`]
         : []),
@@ -1281,23 +1233,6 @@ async function analyzeNoteItem(
     ].join("\n\n"),
   });
   return { result: object };
-}
-
-function spaceNameIds(
-  spaceNames: string[],
-  spaces: { _id: Id<"spaces">; name: string }[],
-): Id<"spaces">[] {
-  const idByName = new Map(
-    spaces.map((s) => [s.name.trim().toLowerCase(), s._id]),
-  );
-  const ids: Id<"spaces">[] = [];
-  for (const name of spaceNames) {
-    const id = idByName.get(name.trim().toLowerCase());
-    if (id !== undefined) {
-      ids.push(id);
-    }
-  }
-  return ids;
 }
 
 type ActionCtx = GenericActionCtx<DataModel>;
@@ -1382,12 +1317,6 @@ export const processItem = internalAction({
         return null;
       }
       itemType = item.type;
-      const allSpaces = await ctx.runQuery(internal.spaces.listSpacesInternal, {
-        userId: item.userId,
-      });
-      const spaces = allSpaces.filter((s) => s.dynamic === true);
-      const spacesBlock = spacesPromptBlock(spaces);
-
       const allowedAtStart = await itemAllowed(ctx, item);
       let outcome: AnalysisOutcome;
       if (item.type === "link") {
@@ -1395,7 +1324,6 @@ export const processItem = internalAction({
           ctx,
           args,
           item,
-          spacesBlock,
           startedAt,
           allowedAtStart,
           poster.start,
@@ -1404,14 +1332,12 @@ export const processItem = internalAction({
         outcome = await analyzeImageItem(
           ctx,
           item,
-          spacesBlock,
           allowedAtStart,
           args.captureContext,
         );
       } else {
         outcome = await analyzeNoteItem(
           item,
-          spacesBlock,
           allowedAtStart,
           args.captureContext,
         );
@@ -1452,25 +1378,7 @@ export const processItem = internalAction({
           placeCuisines: model.placeCuisines,
         });
       }
-      const autoFiled = model
-        ? await ctx.runMutation(internal.items.setSpacesForItem, {
-            itemId: args.itemId,
-            spaceIds: spaceNameIds(model.spaceNames, spaces),
-            runId: args.runId,
-          })
-        : [];
-
-      if (!model) {
-        await scheduleSteeringFor(ctx, args.itemId, autoFiled);
-        return null;
-      }
-      const savedSpaceIds = await ctx.runQuery(
-        internal.spaces.listSavedSpaceIdsForItemInternal,
-        {
-          itemId: args.itemId,
-        },
-      );
-      await scheduleSteeringFor(ctx, args.itemId, savedSpaceIds);
+      if (!model) return null;
       await captureCategorizationTelemetry(ctx, {
         outcome: reading.enrichment === "partial" ? "partial" : "succeeded",
         itemType: item.type,
@@ -1491,21 +1399,6 @@ export const processItem = internalAction({
   },
 });
 
-export const recommendForSpace = internalAction({
-  args: { spaceId: v.id("spaces") },
-  returns: v.null(),
-  handler: async (ctx, args): Promise<null> =>
-    await ctx.runAction(internal.aiRecommendForSpace.recommendForSpace, args),
-});
-
-const steerSchema = z.object({
-  intents: z
-    .array(intentSchema)
-    .describe(
-      "0-3 actions that serve the space's purpose for this item. Empty if none genuinely apply; do not pad.",
-    ),
-});
-
 export const steerItemForSpace = internalAction({
   args: {
     itemId: v.id("items"),
@@ -1513,63 +1406,5 @@ export const steerItemForSpace = internalAction({
     budgetCharged: v.optional(v.boolean()),
   },
   returns: v.null(),
-  handler: async (ctx, args) => {
-    try {
-      if (!(await ctx.runMutation(internal.spaces.claimSteeringInternal, args)))
-        return null;
-      const [item, space] = await Promise.all([
-        ctx.runQuery(internal.items.getItemInternal, { itemId: args.itemId }),
-        ctx.runQuery(internal.spaces.getSpaceInternal, {
-          spaceId: args.spaceId,
-        }),
-      ]);
-      if (
-        item === null ||
-        space === null ||
-        item.status !== "ready" ||
-        item.userId !== space.userId ||
-        !(await itemAllowed(ctx, item))
-      ) {
-        return null;
-      }
-
-      const { object } = await generateObject({
-        model: MODEL,
-        ...modelCallOptions(SMALL_TIMEOUT_MS),
-        schema: steerSchema,
-        prompt: [
-          `You are helping a save-it-for-later app. The user filed a saved item into their space "${space.name}" — treat that title as a statement of purpose and propose up to 3 actions ('intents') that serve it for this specific item.`,
-          [
-            `Item title: ${item.title ?? "(untitled)"}`,
-            item.description ? `Description: ${item.description}` : "",
-            item.tags.length > 0 ? `Tags: ${item.tags.join(", ")}` : "",
-            item.url ? `URL: ${item.url}` : "",
-          ]
-            .filter((line) => line !== "")
-            .join("\n"),
-          intentsPromptBlock(3),
-          "Steering by space purpose:",
-          "- Shopping/wishlist space: identify the product and include an open_url intent to a Google Shopping search, https://www.google.com/search?tbm=shop&q=PRODUCT+QUERY, labeled like 'Shop this'.",
-          "- Travel space: prefer open_maps for places and open_url for official/booking pages you can actually see.",
-          "Only propose intents that genuinely serve this space's purpose — the item's general actions already exist elsewhere. An empty list is fine.",
-        ].join("\n\n"),
-      });
-
-      const intents = sanitizeIntents(object.intents).slice(0, 3);
-      if (intents.length > 0) {
-        await ctx.runMutation(internal.spaces.setMembershipIntentsInternal, {
-          itemId: args.itemId,
-          spaceId: args.spaceId,
-          intents,
-        });
-      }
-    } catch (error) {
-      logEvent("error", "steer_item_for_space_failed", {
-        item_id: args.itemId,
-        space_id: args.spaceId,
-        error_category: summarizeError(error),
-      });
-    }
-    return null;
-  },
+  handler: async () => null,
 });

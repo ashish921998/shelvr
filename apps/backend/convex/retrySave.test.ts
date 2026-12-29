@@ -72,7 +72,6 @@ function modelNames(title: string) {
       title,
       description: "From the URL alone.",
       tags: ["guess"],
-      spaceNames: [],
       intents: [],
       cities: [],
       places: [],

@@ -2,7 +2,6 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
-import * as safeFetchModule from "./model/safeFetch";
 import { newConvexTest, insertConsentingUser } from "./test.setup";
 
 const generateObject = vi.hoisted(() => vi.fn());
@@ -29,7 +28,6 @@ beforeEach(() => {
       title: "Night Mountains",
       description: "Mountains under a starry sky.",
       tags: ["mountains", "night"],
-      spaceNames: [],
       intents: [],
     },
   });
@@ -187,65 +185,6 @@ describe("stored photo processing", () => {
       status: "failed",
       failureReason: "not_found",
     });
-  });
-
-  it.each(["image", "link", "note"] as const)(
-    "bounds %s prompt space data including JSON escapes and multibyte text",
-    async (type) => {
-      const t = newConvexTest();
-      const { itemId, userId } = await photo(t);
-      if (type !== "image") {
-        await t.run((ctx) =>
-          ctx.db.patch(itemId, {
-            type,
-            url: type === "link" ? "https://example.com/article" : undefined,
-            note: type === "note" ? "A saved note" : undefined,
-          }),
-        );
-      }
-      if (type === "link") {
-        vi.spyOn(safeFetchModule, "safeFetch").mockResolvedValue({
-          ok: false,
-          code: "fetch_failed",
-        });
-        vi.spyOn(console, "warn").mockImplementation(() => {});
-      }
-      await t.run(async (ctx) => {
-        for (let i = 0; i < 100; i++)
-          await ctx.db.insert("spaces", {
-            userId,
-            dynamic: true,
-            name: `Space ${i}`,
-            description: "\u0000😀".repeat(10000),
-          });
-      });
-      await t.action(internal.ai.processItem, { itemId });
-      const call = generateObject.mock.calls[0][0];
-      const prompt =
-        type === "image" ? call.messages[0].content[0].text : call.prompt;
-      expect(
-        new TextEncoder().encode(JSON.stringify(prompt)).byteLength,
-      ).toBeLessThan(70 * 1024);
-      expect(prompt).toContain('"Space 0"');
-      expect(prompt).not.toContain('"Space 99"');
-    },
-  );
-
-  it("does not split emoji when shortening space descriptions", async () => {
-    const t = newConvexTest();
-    const { itemId, userId } = await photo(t);
-    await t.run((ctx) =>
-      ctx.db.insert("spaces", {
-        userId,
-        dynamic: true,
-        name: "Emoji",
-        description: "a".repeat(511) + "😀end",
-      }),
-    );
-    await t.action(internal.ai.processItem, { itemId });
-    const prompt = generateObject.mock.calls[0][0].messages[0].content[0].text;
-    expect(prompt).toContain("a".repeat(511) + "😀");
-    expect(prompt).not.toContain("😀end");
   });
 
   it("preserves HEIC metadata in the vision call", async () => {

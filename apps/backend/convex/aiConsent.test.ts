@@ -5,12 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { TestConvexForDataModel } from "convex-test";
 import type { DataModel, Id } from "./_generated/dataModel";
-import {
-  insertConsentingUser,
-  newConvexTest,
-  setTestConsent,
-  signedInUser,
-} from "./test.setup";
+import { newConvexTest, setTestConsent, signedInUser } from "./test.setup";
 import { aiAllowed } from "./aiConsent";
 
 const generateObject = vi.hoisted(() => vi.fn());
@@ -95,7 +90,6 @@ beforeEach(() => {
       title: "Model title",
       description: "Model description.",
       tags: ["model"],
-      spaceNames: ["Recipes"],
       intents: [],
       query: "lentils",
     },
@@ -162,11 +156,8 @@ describe("a user who declined", () => {
     return t;
   }
 
-  it("saves a link from what the page itself says, with no tags or suggestions", async () => {
+  it("saves a link from what the page itself says, with no tags", async () => {
     const t = await declined();
-    const spaceId = await t.run((ctx) =>
-      ctx.db.insert("spaces", { userId: USER, name: "Recipes", dynamic: true }),
-    );
     safeFetch.mockResolvedValue({
       ok: true,
       finalUrl: "https://example.com/soup",
@@ -196,13 +187,6 @@ describe("a user who declined", () => {
       intents: [],
     });
     expect(item?.content).toContain("Simmer the lentils.");
-    const memberships = await t.run((ctx) =>
-      ctx.db
-        .query("spaceItems")
-        .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-        .collect(),
-    );
-    expect(memberships).toEqual([]);
     await expectNoModelCall();
   });
 
@@ -290,54 +274,6 @@ describe("a user who declined", () => {
     expect(item?.title).toBeUndefined();
     await expectNoModelCall();
   });
-
-  it("gets no recommendations for a new space", async () => {
-    const t = await declined();
-    await ready(t);
-    const spaceId = await t.run((ctx) =>
-      ctx.db.insert("spaces", { userId: USER, name: "Recipes", dynamic: true }),
-    );
-    await t.action(internal.ai.recommendForSpace, { spaceId });
-    await expectNoModelCall();
-  });
-
-  it("gets no steering when filing an item into a space", async () => {
-    const t = newConvexTest();
-    const { itemId, spaceId, userId } = await t.run(async (ctx) => {
-      const userId = await insertConsentingUser(ctx);
-      await ctx.db.insert("subscriptions", {
-        userId,
-        status: "pro",
-        expiresAt: Date.now() + 86_400_000,
-        updatedAt: Date.now(),
-      });
-      const itemId = await ctx.db.insert("items", {
-        userId,
-        type: "note",
-        status: "ready",
-        title: "Lentil soup",
-        note: "Lentils, stock, lemon",
-        tags: [],
-        searchText: "lentil soup",
-      });
-      const spaceId = await ctx.db.insert("spaces", { userId, name: "Food" });
-      await ctx.db.insert("spaceItems", {
-        userId,
-        itemId,
-        spaceId,
-        status: "saved",
-      });
-      return { itemId, spaceId, userId };
-    });
-    const steer = { itemId, spaceId, budgetCharged: true };
-
-    await t.action(internal.ai.steerItemForSpace, steer);
-    expect(generateObject).toHaveBeenCalledTimes(1);
-
-    await t.run((ctx) => setTestConsent(ctx, userId, "declined"));
-    await t.action(internal.ai.steerItemForSpace, steer);
-    expect(generateObject).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("the onboarding demo save", () => {
@@ -416,7 +352,6 @@ describe("a decline that lands while a run is still out", () => {
           title: "Model title",
           description: "Model description.",
           tags: ["model"],
-          spaceNames: [],
           intents: [],
         },
       };
@@ -431,24 +366,6 @@ describe("a decline that lands while a run is still out", () => {
       description: "",
       tags: [],
     });
-    expect(await t.run((ctx) => ctx.db.query("spaceItems").collect())).toEqual(
-      [],
-    );
-  });
-
-  it("drops suggestions the model made for a new space", async () => {
-    const t = await signedIn();
-    const itemId = await ready(t);
-    const spaceId = await t.run((ctx) =>
-      ctx.db.insert("spaces", { userId: USER, name: "Recipes" }),
-    );
-    await t.run((ctx) => setTestConsent(ctx, USER, "declined"));
-
-    await t.mutation(internal.items.suggestItemsForSpace, {
-      spaceId,
-      itemIds: [itemId],
-    });
-
     expect(await t.run((ctx) => ctx.db.query("spaceItems").collect())).toEqual(
       [],
     );

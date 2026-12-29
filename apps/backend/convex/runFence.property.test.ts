@@ -1,13 +1,8 @@
 // @vitest-environment edge-runtime
-import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { TestConvexForDataModel } from "convex-test";
-import { api, internal } from "./_generated/api";
-import type { DataModel, Id } from "./_generated/dataModel";
+import { internal } from "./_generated/api";
 import { newConvexTest, signedInUser } from "./test.setup";
-import { getMembership } from "./model/memberships";
 
-const RUNS = { numRuns: 30 };
 const RUN = "run-a";
 
 beforeEach(() => {
@@ -16,101 +11,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-});
-
-async function statuses(
-  t: TestConvexForDataModel<DataModel>,
-  itemId: Id<"items">,
-  spaces: Id<"spaces">[],
-) {
-  const rows = await t.run((ctx) =>
-    ctx.db
-      .query("spaceItems")
-      .withIndex("by_item", (q) => q.eq("itemId", itemId))
-      .collect(),
-  );
-  return spaces.map(
-    (id) => rows.find((row) => row.spaceId === id)?.status ?? "none",
-  );
-}
-
-type Prior = "none" | "suggested" | "saved" | "dismissed";
-const prior = fc.constantFrom<Prior>("none", "suggested", "saved", "dismissed");
-
-it("only the owning run rewrites suggested memberships to match its classification, and never touches saved or dismissed ones (#74)", async () => {
-  let ownRewrote = 0;
-  let staleBlocked = 0;
-  await fc.assert(
-    fc.asyncProperty(
-      fc.array(prior, { minLength: 3, maxLength: 3 }),
-      fc.array(fc.boolean(), { minLength: 3, maxLength: 3 }),
-      fc.boolean(),
-      async (priors, wanted, owns) => {
-        const { t, userId } = await signedInUser(newConvexTest(), {
-          pro: true,
-        });
-        const itemId = await t.run((ctx) =>
-          ctx.db.insert("items", {
-            userId,
-            type: "link",
-            url: "https://example.com/a",
-            status: "processing",
-            processingRunId: RUN,
-            tags: [],
-            searchText: "",
-          }),
-        );
-        const spaces: Id<"spaces">[] = [];
-        for (const name of ["A", "B", "C"]) {
-          spaces.push(
-            await t.mutation(api.spaces.createSpace, { name, dynamic: true }),
-          );
-        }
-        const present = spaces.filter((_, i) => priors[i] !== "none");
-        await t.mutation(internal.items.setSpacesForItem, {
-          itemId,
-          spaceIds: present,
-        });
-        for (const [i, spaceId] of spaces.entries()) {
-          const status = priors[i];
-          if (status === "saved" || status === "dismissed") {
-            await t.run(async (ctx) => {
-              const row = await getMembership(ctx, itemId, spaceId);
-              await ctx.db.patch(row!._id, { status });
-            });
-          }
-        }
-        const before = await statuses(t, itemId, spaces);
-        await t.mutation(internal.items.setSpacesForItem, {
-          itemId,
-          spaceIds: spaces.filter((_, i) => wanted[i]),
-          runId: owns ? RUN : "run-b",
-        });
-        const after = await statuses(t, itemId, spaces);
-        const expected = before.map((status, i) =>
-          !owns || status === "saved" || status === "dismissed"
-            ? status
-            : wanted[i]
-              ? "suggested"
-              : "none",
-        );
-        expect(after).toEqual(expected);
-        if (owns && after.join() !== before.join()) ownRewrote++;
-        if (
-          !owns &&
-          before.some(
-            (status, i) =>
-              (status === "suggested" || status === "none") &&
-              (status === "suggested") !== wanted[i],
-          )
-        )
-          staleBlocked++;
-      },
-    ),
-    RUNS,
-  );
-  expect(ownRewrote).toBeGreaterThan(0);
-  expect(staleBlocked).toBeGreaterThan(0);
 });
 
 type Change = "none" | "newRun" | "newCities";

@@ -53,16 +53,12 @@ function isLoopback(url: string | undefined): boolean {
 }
 
 const ANALYSIS_KEYS =
-  "cities,description,intents,placeCuisines,placeLocations,places,spaceNames,tags,title";
+  "cities,description,intents,placeCuisines,placeLocations,places,tags,title";
 const NOTE_TASK = "Analyze this saved note";
 const NOTE_MARKER = "\n\nNote:\n";
 const LINK_TASK = "Analyze this saved web page";
 const CONTENT_MARKER = "\n\nPage content:\n";
 const INTENTS_MARKER = "\n\nAlso propose up to ";
-const RECOMMEND_KEYS = "itemNumbers";
-const RECOMMEND_TASK = "The user just created a space";
-const SPACE_NAME = /^Space name: "(.*)"$/m;
-const SAVES_MARKER = "Below is a numbered list of the user's saved items.";
 const TITLE_WORDS = 6;
 const MAX_TAGS = 6;
 
@@ -70,7 +66,6 @@ type Analysis = {
   title: string;
   description: string;
   tags: string[];
-  spaceNames: string[];
   intents: never[];
   cities: string[];
   places: string[];
@@ -98,7 +93,6 @@ export function fakeNoteAnalysis(note: string): Analysis {
     title,
     description: firstLine,
     tags: tagsFrom(note),
-    spaceNames: [],
     intents: [],
     cities: [],
     places: [],
@@ -113,7 +107,6 @@ export function fakeLinkAnalysis(page: PromptPage): Analysis | undefined {
     title: page.title,
     description: page.description ?? firstLine ?? page.title,
     tags: tagsFrom(`${page.title}\n${page.content ?? ""}`),
-    spaceNames: [],
     intents: [],
     cities: fixture?.cities ?? [],
     places: fixture?.places ?? [],
@@ -145,35 +138,6 @@ export function pageFromPrompt(prompt: string): PromptPage | undefined {
   };
 }
 
-function savesFromPrompt(prompt: string): string[] {
-  const marker = prompt.indexOf(SAVES_MARKER);
-  if (marker === -1) return [];
-  const start = prompt.indexOf("\n\n", marker);
-  if (start === -1) return [];
-  const saves: string[] = [];
-  for (const line of prompt.slice(start + 2).split("\n")) {
-    const next = `${saves.length + 1}. `;
-    if (line.startsWith(next)) saves.push(line.slice(next.length));
-    else if (saves.length > 0) saves[saves.length - 1] += `\n${line}`;
-  }
-  return saves;
-}
-
-export function fakeRecommendation(
-  prompt: string,
-): { itemNumbers: number[] } | undefined {
-  const name = prompt.includes(RECOMMEND_TASK)
-    ? SPACE_NAME.exec(prompt)?.[1]
-    : undefined;
-  if (name === undefined) return undefined;
-  const nameWords = wordsOf(name);
-  const itemNumbers = savesFromPrompt(prompt)
-    .map((save, i) => ({ save, number: i + 1 }))
-    .filter(({ save }) => [...wordsOf(save)].some((w) => nameWords.has(w)))
-    .map(({ number }) => number);
-  return { itemNumbers };
-}
-
 function promptText(options: CallOptions): string {
   return options.prompt
     .filter((message) => message.role === "user")
@@ -203,16 +167,9 @@ export class FakeAiUnansweredError extends Error {
   }
 }
 
-export function fakeAnswer(
-  options: CallOptions,
-): Analysis | { itemNumbers: number[] } {
+export function fakeAnswer(options: CallOptions): Analysis {
   const keys = schemaKeys(options);
   const prompt = promptText(options);
-  if (keys === RECOMMEND_KEYS) {
-    const picks = fakeRecommendation(prompt);
-    if (picks === undefined) throw new FakeAiUnansweredError();
-    return picks;
-  }
   if (keys !== ANALYSIS_KEYS) throw new FakeAiUnansweredError();
   const note = noteFromPrompt(prompt);
   if (note !== undefined) return fakeNoteAnalysis(note);
