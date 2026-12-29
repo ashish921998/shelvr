@@ -7,6 +7,7 @@
     "moduleDetection": "force",
     "moduleResolution": "bundler",
     "noEmit": true,
+    "incremental": true,
     "paths": { "@convex/*": ["./convex/*"] },
     "resolveJsonModule": true,
     "skipLibCheck": true,

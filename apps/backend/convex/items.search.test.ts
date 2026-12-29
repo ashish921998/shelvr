@@ -54,6 +54,13 @@ describe("the article body reaches the full-text index", () => {
       query: "pangolin",
     });
     expect(results.map((r) => r._id)).toEqual([itemId]);
+    const cards = await t.query(api.items.searchItemCards, {
+      query: "pangolin",
+    });
+    expect(cards.map((r) => r._id)).toEqual([itemId]);
+    expect(cards[0]).not.toHaveProperty("content");
+    const detail = await t.query(api.items.getItem, { id: cards[0]._id });
+    expect(detail?.content).toBe(results[0].content);
   });
 });
 
@@ -78,6 +85,11 @@ describe("place history in Library and search", () => {
       ),
     );
     expect(city.page).toEqual([]);
+    expect(
+      await t.run((ctx) =>
+        ctx.runQuery(api.items.searchItemCards, { query: "missing" }, limit),
+      ),
+    ).toEqual([]);
     expect(
       await t.run((ctx) =>
         ctx.runQuery(api.items.searchItems, { query: "missing" }, limit),
@@ -117,9 +129,55 @@ describe("place history in Library and search", () => {
       paginationOpts,
     });
     const search = await t.query(api.items.searchItems, { query: "save" });
-    for (const rows of [library.page, city.page, search]) {
+    const cards = await t.query(api.items.searchItemCards, { query: "save" });
+    for (const rows of [library.page, city.page, search, cards]) {
       expect(rows.find((item) => item._id === older)?.intents).toEqual([]);
       expect(rows.find((item) => item._id === newer)?.placePins).toEqual([pin]);
     }
   });
+});
+
+it("preserves search order and visible places without sending detail fields", async () => {
+  const backend = newConvexTest();
+  const { t, userId } = await signedInUser(backend);
+  const other = await signedInUser(backend);
+  const hidden = { name: "Market", city: "Lisbon", lat: 38.7, lng: -9.1 };
+  const kept = { ...hidden, name: "Garden", lat: 38.8 };
+  const id = await seedItem(t, userId, {
+    cities: ["Lisbon"],
+    places: [hidden.name, kept.name],
+    placePins: [hidden, kept],
+    content: "Article body",
+    articleMedia: [
+      { kind: "photo", imageUrl: "cover", aspectRatio: 1, paragraph: 1 },
+    ],
+    products: [{ title: "Book", url: "book" }],
+    productsStatus: "ready",
+  });
+  const failed = await seedItem(t, userId, { status: "failed" });
+  await seedItem(t, other.userId);
+  await t.run((ctx) => ctx.db.insert("placeRemovals", { userId, ...hidden }));
+
+  const args = { query: "  SAVE! " };
+  const full = await t.query(api.items.searchItems, args);
+  const cards = await t.query(api.items.searchItemCards, args);
+  expect(cards.map((row) => row._id).sort()).toEqual([id, failed].sort());
+  expect(cards).toEqual(
+    full.map(
+      ({
+        userId: _owner,
+        content: _content,
+        searchText: _index,
+        articleMedia: _articleMedia,
+        products: _products,
+        productsStatus: _status,
+        ...card
+      }) => card,
+    ),
+  );
+  expect(cards.find((row) => row._id === id)).toMatchObject({
+    places: [kept.name],
+    placePins: [kept],
+  });
+  expect(await t.query(api.items.searchItemCards, { query: "!?" })).toEqual([]);
 });

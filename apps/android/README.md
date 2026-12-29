@@ -144,12 +144,18 @@ ANDROID_SERIAL=emulator-5554 ./tools/emulator-checks.sh app/build/outputs/apk/de
 `OFFLINE_SECONDS` sets how long the network stays down (15 by default). CI
 (`.github/workflows/android.yml`) runs the emulator for Android runtime, build, emulator script and shared asset changes.
 Shared test data and unit tests still run the kit and build checks. If the comparison commit
-is unavailable, CI runs the emulator as a precaution. With the `android-soak` label, or when run by hand, it stays offline for 65
-minutes instead, past the access token's one-hour lifetime. `map-checks.sh` ends with
-`tools/account-checks.sh` (onboarding, Profile, Settings and the delete dialog) in light mode; the
-`android-screens` label runs it again in dark mode, for screenshots of a theme change. Each run keeps its screenshots, UI dumps
-and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
-after it.
+is unavailable, CI runs the emulators as a precaution. With the `android-soak` label, or when run by hand, it stays offline for 65
+minutes instead, past the access token's one-hour lifetime.
+
+CI builds the Release and benchmark variants alongside the Debug checks. Three emulators
+share the resulting Debug APK. Each uploads its screenshots, UI dumps and logs separately.
+
+- `emulator-checks-session` covers sessions, languages and sharing.
+- `emulator-checks-library` keeps Library, Map and social checks on the same signed-in device.
+- `emulator-checks-account` runs onboarding, Profile, Settings and the delete dialog on a fresh install.
+  The `android-screens` label repeats this suite in dark mode.
+
+Running `map-checks.sh` locally still includes the account checks by default.
 
 ## Benchmark
 
@@ -319,7 +325,7 @@ after the server commits), a pasted link, and a PNG shared from MediaStore: the 
 resolve to `ShareActivity` through its intent filter and save for the dev anonymous account,
 which has Pro. Like `emulator-checks.sh`, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
-`emulator-checks` artifact under `share/`.
+`emulator-checks-session` artifact under `share/`.
 
 ## Library
 
@@ -331,13 +337,13 @@ open through the shell like any other link, using the Expo app's routes: `/saves
 city photos are the files the Swift app bundles (`apps/ios/Shelvr/CityPictures`), packaged as
 assets, and images load through Coil.
 
-`tools/library-checks.sh` walks the Library on the same emulator after the session checks: it
+`tools/library-checks.sh` walks the Library on a fresh emulator in CI: it
 signs in anonymously, opens the Library tab, loads the dev fixtures (`devFixtures:resetCurrentUser`)
 when the Library is empty, then screenshots Home, search, All saves, an item, Edit places (where it
 removes a place, saves, and checks the save has one place fewer), Cities and saves without a place,
 and records `dumpsys gfxinfo` while scrolling All saves. Like the other scripts, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. CI keeps its output under `library/` in
-the `emulator-checks` artifact.
+the `emulator-checks-library` artifact.
 
 ## Map
 
@@ -356,7 +362,7 @@ fixture-loaded account, so it neither installs nor clears data. It refuses a rea
 device where the package is not installed. It switches to the Map tab and screenshots the opening
 city, a place card, all cities with clusters, a zoomed-in area, a category filter and a search for
 `houndstooth`, which must list the saved Houndstooth Coffee and open its card, then checks that the Map tab survives process
-death. CI keeps its output under `map/` in the `emulator-checks`
+death. CI keeps its output under `map/` in the `emulator-checks-library`
 artifact.
 
 ## Release

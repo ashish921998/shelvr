@@ -7,6 +7,7 @@ import {
   nextWeeklyDigestAt,
   parseTimezoneInput,
   resolveTimezone,
+  wallClockFormatter,
 } from "./notificationSchedule";
 
 describe("Sunday 09:00 schedule", () => {
@@ -47,9 +48,17 @@ describe("daily local hour", () => {
 
   it("reads the hour on the user's clock", () => {
     const instant = Date.parse("2026-09-25T13:45:00Z");
-    expect(localHour(instant, "UTC")).toBe(13);
-    expect(localHour(instant, "Asia/Kolkata")).toBe(19);
-    expect(localHour(instant, "Mars/Olympus_Mons")).toBe(13);
+    expect(localHour(instant, wallClockFormatter("UTC"))).toBe(13);
+    expect(localHour(instant, wallClockFormatter("Asia/Kolkata"))).toBe(19);
+    expect(localHour(instant, wallClockFormatter("Mars/Olympus_Mons"))).toBe(
+      13,
+    );
+  });
+
+  it("reads each save's local hour across a daylight saving change", () => {
+    const clock = wallClockFormatter("America/New_York");
+    expect(localHour(Date.parse("2026-03-08T06:30:00Z"), clock)).toBe(1);
+    expect(localHour(Date.parse("2026-03-08T07:30:00Z"), clock)).toBe(3);
   });
 });
 

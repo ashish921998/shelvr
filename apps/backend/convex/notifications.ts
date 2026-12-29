@@ -24,6 +24,7 @@ import {
   parseTimezoneInput,
   rebookedSchedule,
   resolveTimezone,
+  wallClockFormatter,
 } from "./model/notificationSchedule";
 import { takeWithinBytes } from "./model/readBudget";
 import {
@@ -65,7 +66,7 @@ import {
   tripHasSavedStop,
 } from "./model/tripEve";
 import { visibleItemPlaces, userRemovals } from "./model/placeRemovals";
-import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
+import { userVisits, visitedKeysByItem } from "./model/placeVisits";
 
 const preferencesValidator = v.object({
   weeklyShelfEnabled: v.boolean(),
@@ -769,10 +770,9 @@ export const prepareSaveReminder = internalMutation({
         .order("desc"),
       { maxRows: REMINDER_SCAN_ROWS, maxBytes: REMINDER_SCAN_BYTES },
     );
+    const clock = wallClockFormatter(preferences.timezone);
     const hour = preferredReminderHour(
-      recent.rows.map((item) =>
-        localHour(item._creationTime, preferences.timezone),
-      ),
+      recent.rows.map((item) => localHour(item._creationTime, clock)),
     );
     await ctx.db.patch(preferences._id, {
       nextReminderAt: nextLocalHourAt(now, preferences.timezone, hour),
@@ -853,7 +853,7 @@ export const prepareSaveReminder = internalMutation({
       now,
       reminders[0]?.kind,
       await tripStopItemIds(ctx, userId),
-      (item) => visitedKeysOnItem(visits, item),
+      visitedKeysByItem(visits),
     )) {
       if (checks[candidate.kind]++ >= REMINDER_CHECKS_PER_KIND) continue;
       const earlier = await ctx.db

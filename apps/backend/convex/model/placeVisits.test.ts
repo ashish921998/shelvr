@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Placed } from "./placeIdentity";
-import { type VisitMark, visitedKeysOnItem, visitMatcher } from "./placeVisits";
+import {
+  type VisitMark,
+  visitedKeysByItem,
+  visitedKeysOnItem,
+  visitMatcher,
+} from "./placeVisits";
 
 const PARIS = { lat: 48.8566, lng: 2.3522 };
 const NEXT_DOOR = { lat: 48.8576, lng: 2.3522 };
@@ -93,17 +98,34 @@ describe("visitMatcher", () => {
 
   it("does not count a location-only mark on a second nearby save", () => {
     const name = "Tigre";
-    const visits = [{ key: "tigre", spots: [PARIS] }];
+    const visitedOn = visitedKeysByItem([{ key: "tigre", spots: [PARIS] }]);
     expect(
-      visitedKeysOnItem(visits, {
+      visitedOn({
         placePins: [{ name, ...PARIS, appleId: "A" }],
       }),
     ).toEqual(new Set(["tigre"]));
     expect(
-      visitedKeysOnItem(visits, {
+      visitedOn({
         placePins: [{ name, ...NEXT_DOOR, appleId: "B" }],
       }),
     ).toEqual(new Set());
+  });
+
+  it("shares unscoped names across saves but keeps an Apple id match on its own save", () => {
+    const visitedOn = visitedKeysByItem([
+      { key: "caffedante", name: "Caffé Dante" },
+      { key: "blend" },
+      { key: "tigre", spots: [{ ...PARIS, appleId: "A" }] },
+    ]);
+    const unpinned = visitedOn({});
+    const name = "Le Tigre";
+    const visited = visitedOn({
+      placePins: [{ name, ...PARIS, appleId: "A" }],
+    });
+    const other = visitedOn({ placePins: [{ name, ...PARIS, appleId: "B" }] });
+    expect(unpinned).toEqual(new Set(["caffedante", "blend"]));
+    expect(visited).toEqual(new Set(["caffedante", "blend", "letigre"]));
+    expect(other).toEqual(unpinned);
   });
 
   it("does not move a location-only mark to the branch next door when its venue gains a scoped mark", () => {
@@ -118,6 +140,8 @@ describe("visitMatcher", () => {
   });
 
   it("ticks nothing without marks", () => {
-    expect(alone([])({ name: "Blend", ...PARIS })).toBe(false);
+    const pin = { name: "Blend", ...PARIS };
+    expect(alone([])(pin)).toBe(false);
+    expect(visitedKeysByItem([])({ placePins: [pin] })).toEqual(new Set());
   });
 });

@@ -104,6 +104,9 @@ describe("Home and Map at 1,000 saves", () => {
       expect(cities.find((city) => city.city === "Oslo")?.count).toBe(1);
       // The oldest save (an Austin reel) is the one left out.
       expect(cities.find((city) => city.city === "Austin")?.count).toBe(199);
+      expect(
+        await t.query(api.items.listCitySaves, { city: "Austin" }),
+      ).toHaveLength(199);
     },
   );
 
@@ -118,5 +121,61 @@ describe("Home and Map at 1,000 saves", () => {
       expect(await savesCounted(t)).toBe(CITY_SCAN_ROWS);
       expect(await t.query(api.mapPlaces.listMapPlaces, {})).toHaveLength(pins);
     },
+  );
+});
+
+it("counts other cities toward the scan budget and includes the row crossing it", async () => {
+  const { t, userId } = await signedInUser(
+    newConvexTest({ transactionLimits: true }),
+    { pro: true },
+  );
+  await t.run(async (ctx) => {
+    const places = ["x".repeat(500_000)];
+    for (let i = 0; i < 10; i++) {
+      await insertSave(ctx, {
+        userId,
+        type: "note",
+        status: "ready",
+        title: String(i),
+        cities: [i < 2 ? "Lisbon" : "Paris"],
+        tags: [],
+        searchText: "",
+        places,
+      });
+    }
+  });
+  const rows = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+  expect(rows.map((row) => row.title)).toEqual(["1"]);
+});
+
+it("stops the vote lookup after the first visible save in the requested city", async () => {
+  const { t, userId } = await signedInUser(
+    newConvexTest({ transactionLimits: true }),
+    { pro: true },
+  );
+  await t.run(async (ctx) => {
+    const pin = { name: "Hidden", lat: 38.7, lng: -9.1, city: "Lisbon" };
+    for (const name of ["Old", "Visible", "Hidden", "Other"]) {
+      await insertSave(ctx, {
+        userId,
+        type: "note",
+        status: "ready",
+        title: name,
+        tags: [],
+        searchText: name,
+        cities: [name === "Other" ? "Porto" : "Lisbon"],
+        placePins: name === "Hidden" ? [pin] : [],
+      });
+    }
+    await ctx.db.insert("placeRemovals", { userId, ...pin });
+  });
+  const rows = await t.query(api.items.listCitySaves, { city: "Lisbon" });
+  expect(rows.map((row) => row.title)).toEqual(["Visible", "Old"]);
+  await t.run((ctx) =>
+    ctx.runMutation(
+      api.spaces.ensureCitySpace,
+      { city: " LISBON " },
+      { transactionLimits: { documentsRead: 6 } },
+    ),
   );
 });
