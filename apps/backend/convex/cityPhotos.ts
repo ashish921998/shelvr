@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation,
   type MutationCtx,
@@ -24,54 +25,111 @@ async function photoRow(ctx: QueryCtx, key: string) {
     .unique();
 }
 
-function uniqueCities(cities: readonly string[]): Map<string, string> {
-  const wanted = new Map<string, string>();
-  for (const raw of cities) {
-    const city = tidyCity(raw);
-    const key = cityKey(city);
-    if (key === "" || city.length > MAX_CITY_CHARS || wanted.has(key)) continue;
-    wanted.set(key, city);
+type Source = { _id: Id<"items">; userId: string; cities?: string[] };
+const SOURCES_PER_CITY = 2;
+
+async function requests(ctx: QueryCtx, key: string) {
+  return await ctx.db
+    .query("cityPhotoRequests")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .take(SOURCES_PER_CITY);
+}
+
+async function eligibleCity(ctx: MutationCtx, row: Doc<"cityPhotos">) {
+  for (const request of await requests(ctx, row.key)) {
+    const item = await ctx.db.get(request.itemId);
+    if (
+      item?.status === "ready" &&
+      item.userId === request.userId &&
+      (await aiAllowed(ctx, request.userId))
+    ) {
+      const city = item.cities?.find((name) => cityKey(name) === row.key);
+      if (city !== undefined) return tidyCity(city);
+    }
+    await ctx.db.delete(request._id);
   }
-  return wanted;
+  await ctx.db.delete(row._id);
+  return null;
+}
+
+export const cityToLookUp = internalMutation({
+  args: { key: v.string() },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { key }) => {
+    const row = await photoRow(ctx, key);
+    return row?.status === "pending" ? await eligibleCity(ctx, row) : null;
+  },
+});
+
+async function scheduleLookUp(ctx: MutationCtx, key: string, delay: number) {
+  await ctx.scheduler.runAfter(delay, internal.cityPhotoLookup.lookUp, { key });
 }
 
 async function scheduleLookUps(
   ctx: MutationCtx,
-  wanted: Map<string, string>,
+  saves: readonly Source[],
+  allowed: Map<string, boolean>,
   spacingMs: number,
   limit = Infinity,
 ): Promise<number> {
+  const seen = new Set<string>();
   const now = Date.now();
   let scheduled = 0;
-  for (const [key, city] of wanted) {
-    if (scheduled >= limit) break;
-    const row = await photoRow(ctx, key);
-    if (!shouldLookUp(row, now)) continue;
-    if (row === null) {
-      await ctx.db.insert("cityPhotos", {
-        key,
-        city,
-        status: "pending",
-        checkedAt: now,
-      });
-    } else {
-      await ctx.db.patch(row._id, { status: "pending", checkedAt: now });
+  for (const item of saves) {
+    if (!item.cities?.length) continue;
+    if (!allowed.has(item.userId)) {
+      allowed.set(item.userId, await aiAllowed(ctx, item.userId));
     }
-    await ctx.scheduler.runAfter(
-      scheduled * spacingMs,
-      internal.cityPhotoLookup.lookUp,
-      { key, city },
-    );
-    scheduled += 1;
+    if (!allowed.get(item.userId)) continue;
+    for (const raw of item.cities) {
+      if (scheduled >= limit) return scheduled;
+      const city = tidyCity(raw);
+      const key = cityKey(city);
+      if (key === "" || city.length > MAX_CITY_CHARS) continue;
+      const requestKey = `${item.userId}:${key}`;
+      if (seen.has(requestKey)) continue;
+      seen.add(requestKey);
+      const row = await photoRow(ctx, key);
+      const due = shouldLookUp(row, now);
+      if (!due && row?.status !== "pending" && row?.status !== "failed")
+        continue;
+      const current = row === null ? [] : await requests(ctx, key);
+      if (!current.some((request) => request.itemId === item._id)) {
+        if (current.length === SOURCES_PER_CITY) {
+          const replace =
+            current.find((request) => request.userId === item.userId) ??
+            current[0];
+          await ctx.db.delete(replace._id);
+        }
+        await ctx.db.insert("cityPhotoRequests", {
+          key,
+          userId: item.userId,
+          itemId: item._id,
+        });
+      }
+      if (!due && current.length > 0) continue;
+      if (row === null) {
+        await ctx.db.insert("cityPhotos", {
+          key,
+          city,
+          status: "pending",
+          checkedAt: now,
+        });
+      } else {
+        await ctx.db.patch(row._id, { status: "pending", checkedAt: now });
+      }
+      await scheduleLookUp(ctx, key, scheduled * spacingMs);
+      scheduled++;
+    }
   }
   return scheduled;
 }
 
 export async function requestCityPhotos(
   ctx: MutationCtx,
-  cities: readonly string[],
+  saves: readonly Source[],
 ): Promise<void> {
-  await scheduleLookUps(ctx, uniqueCities(cities), 0, CITIES_PER_REQUEST);
+  await scheduleLookUps(ctx, saves, new Map(), 0, CITIES_PER_REQUEST);
 }
 
 export async function cityPhotoUrls(
@@ -104,7 +162,11 @@ export const store = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const row = await photoRow(ctx, args.key);
-    if (row === null) return null;
+    if (row?.status !== "pending") return null;
+    if (args.status !== "failed") {
+      for (const request of await requests(ctx, args.key))
+        await ctx.db.delete(request._id);
+    }
     await ctx.db.patch(row._id, {
       status: args.status,
       url: args.status === "found" ? args.url : undefined,
@@ -123,17 +185,10 @@ export const backfillPage = internalMutation({
       .query("items")
       .paginate({ cursor: args.cursor, numItems: BACKFILL_PAGE });
     const allowed = new Map<string, boolean>();
-    const cities: string[] = [];
-    for (const item of page.page) {
-      if (item.status !== "ready" || (item.cities ?? []).length === 0) continue;
-      if (!allowed.has(item.userId)) {
-        allowed.set(item.userId, await aiAllowed(ctx, item.userId));
-      }
-      if (allowed.get(item.userId)) cities.push(...(item.cities ?? []));
-    }
     const scheduled = await scheduleLookUps(
       ctx,
-      uniqueCities(cities),
+      page.page.filter((item) => item.status === "ready"),
+      allowed,
       BACKFILL_SPACING_MS,
     );
     if (!page.isDone) {
@@ -162,8 +217,15 @@ export const recoverStale = internalMutation({
     const oldest = [...(await stale("failed")), ...(await stale("pending"))]
       .sort((a, b) => a.checkedAt - b.checkedAt)
       .slice(0, CITY_PHOTO_RECOVER_BATCH);
-    const wanted = new Map(oldest.map((row) => [row.key, row.city]));
-    await scheduleLookUps(ctx, wanted, BACKFILL_SPACING_MS);
+    let scheduled = 0;
+    for (const row of oldest) {
+      const { bytesRead } = await ctx.meta.getTransactionMetrics();
+      if (bytesRead.remaining < 4 * 1024 * 1024) break;
+      if ((await eligibleCity(ctx, row)) === null) continue;
+      await ctx.db.patch(row._id, { status: "pending", checkedAt: Date.now() });
+      await scheduleLookUp(ctx, row.key, scheduled * BACKFILL_SPACING_MS);
+      scheduled++;
+    }
     return null;
   },
 });

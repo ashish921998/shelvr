@@ -722,6 +722,27 @@ type Recipe = {
 };
 
 const RECIPES: Record<string, Recipe> = {
+  "cityPhotos.ts#scheduleLookUps": {
+    fence:
+      "aiAllowed rejects a draining owner before a backfill can request a photo",
+    table: "cityPhotoRequests",
+    padding: 0,
+    fillers: { spaces: 3 * DELETE_BATCH + 1 },
+    seed: async (backend, userId) => {
+      await backend.run((ctx) =>
+        ctx.db.insert("items", {
+          userId,
+          type: "link",
+          status: "ready",
+          cities: ["Town"],
+          tags: [],
+          searchText: "",
+        }),
+      );
+    },
+    call: (backend) =>
+      backend.mutation(internal.cityPhotos.backfillPage, { cursor: null }),
+  },
   "notifications.ts#prepareWeeklyDigest": {
     fence:
       "liveOwner at the top of the handler, so a draining account gets no digest",

@@ -126,13 +126,18 @@ function photoSource(outcome: Lookup): string {
 }
 
 export const lookUp = internalAction({
-  args: { key: v.string(), city: v.string() },
+  args: { key: v.string(), city: v.optional(v.string()) },
   returns: v.null(),
   handler: async (ctx, args) => {
+    const city: string | null = await ctx.runMutation(
+      internal.cityPhotos.cityToLookUp,
+      { key: args.key },
+    );
+    if (city === null) return null;
     let outcome: Lookup;
     const trace: Trace = { lastFailure: "none" };
     try {
-      outcome = await findPhoto(args.city, trace);
+      outcome = await findPhoto(city, trace);
     } catch {
       outcome = { status: "failed" };
     }

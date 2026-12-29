@@ -836,6 +836,14 @@ export default defineSchema({
     stampedAt: v.number(),
   }).index("by_user_and_city", ["userId", "city"]),
 
+  cityPhotoRequests: defineTable({
+    key: v.string(),
+    userId: v.string(),
+    itemId: v.id("items"),
+  })
+    .index("by_key", ["key"])
+    .index("by_user", ["userId"]),
+
   cityPhotos: defineTable({
     key: v.string(),
     city: v.string(),
