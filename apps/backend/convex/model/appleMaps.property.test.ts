@@ -93,15 +93,25 @@ it("replaces the usual pick only when it contradicts the stated area", async () 
       const picked = await find({ ...stated, cities });
       if (picked?.id === first?.id) return;
       const plain = await find(undefined, false);
-      const area = [
-        placeKey(plain?.structuredAddress.locality ?? ""),
-        placeKey(plain?.structuredAddress.administrativeArea ?? ""),
-        plain?.countryCode,
-      ];
+      const isStated = (place: typeof first) =>
+        place !== undefined &&
+        (stated.country === undefined ||
+          place.countryCode === stated.country ||
+          (place.countryCode === undefined && stated.towns.length > 0)) &&
+        stated.towns.every((town) =>
+          [
+            place.structuredAddress.locality,
+            place.structuredAddress.administrativeArea,
+          ]
+            .map(placeKey)
+            .includes(town),
+        );
+      const areListed =
+        stated.towns.length > 0 &&
+        stated.towns.every((town) => cities.map(placeKey).includes(town));
       if (
         picked?.id === plain?.id &&
-        stated.towns.length < 2 &&
-        area.includes(stated.towns[0] ?? stated.country)
+        (isStated(plain) || (areListed && !isStated(first)))
       )
         return;
       const { locality, administrativeArea } = first!.structuredAddress;

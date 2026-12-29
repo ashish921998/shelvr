@@ -11,7 +11,7 @@ import {
   tidyCity,
   type LatLng,
 } from "./trip";
-import type { StatedArea } from "./tripCountries";
+import { townKey, type StatedArea } from "./tripCountries";
 import { SAME_SPOT_KM } from "./placeList";
 import { clipText } from "./clipText";
 
@@ -367,6 +367,7 @@ const FILED_APART_FROM: Readonly<Record<string, string>> = {
   HK: "CN",
   MO: "CN",
   PR: "US",
+  GB: "IE",
 };
 
 function isFrom({ countryCode = "" }: MapsPlace, country: string): boolean {
@@ -408,13 +409,11 @@ function contradicts(
     country !== undefined &&
     place.countryCode !== undefined &&
     !isFrom(place, country);
-  const listed = cities.map(placeKey);
+  const listed = cities.map(townKey);
   const isInOtherListedCity =
     towns.some((town) => listed.includes(town)) &&
     listed.includes(localityKey(place)) &&
-    ![localityKey(place), ...regionKeys(place)].some((area) =>
-      towns.includes(area),
-    );
+    !areaKeys(place).some((area) => towns.includes(area));
   return isAbroad || isInOtherListedCity;
 }
 
@@ -671,22 +670,44 @@ function placeFound(
     );
 }
 
-function isInOnlyArea(
-  place: MapsPlace,
+function areaKeys(place: MapsPlace): string[] {
+  return [localityKey(place), ...regionKeys(place)];
+}
+
+function isInStatedArea(
+  place: MapsPlace | undefined,
   { country, towns }: StatedArea,
-): boolean {
-  if (towns.length === 0)
-    return country !== undefined && isFrom(place, country);
-  const areas = [
-    localityKey(place),
-    ...(hasStates(place) ? [] : regionKeys(place)),
-  ];
+): place is MapsPlace {
+  if (place === undefined) return false;
+  const isUnfiled = place.countryCode === undefined && towns.length > 0;
   return (
-    towns.length === 1 &&
-    areas.includes(towns[0]) &&
-    (country === undefined ||
-      place.countryCode === undefined ||
-      isFrom(place, country))
+    (country === undefined || isUnfiled || isFrom(place, country)) &&
+    towns.every((town) => areaKeys(place).includes(town))
+  );
+}
+
+function keepsPlainPick(
+  plain: MapsPlace | undefined,
+  branch: MapsPlace | undefined,
+  context: StatedContext,
+): boolean {
+  if (plain === undefined) return false;
+  const { towns, cities } = context;
+  const isBranchStated = isInStatedArea(branch, context);
+  if (isInStatedArea(plain, context))
+    return (
+      towns.length === 0 ||
+      towns.includes(localityKey(plain)) ||
+      !isBranchStated ||
+      !towns.includes(localityKey(branch)) ||
+      isNear(branch, plain)
+    );
+  const listed = cities.map(townKey);
+  return (
+    !isBranchStated &&
+    towns.length > 0 &&
+    towns.every((town) => listed.includes(town)) &&
+    !contradicts(plain, context)
   );
 }
 
@@ -699,10 +720,18 @@ async function pickForClue(
 ): ReturnType<typeof findPlace> {
   if (typeof kind !== "object" || !kind.context || !kind.hasBranchClue)
     return pick(kind);
-  if (kind.context.towns.length > 1) return pick(kind);
+  const { context } = kind;
+  if (context.towns.length === 0 && context.country === undefined)
+    return pick(kind);
   const plain = await pick({ ...kind, hasBranchClue: false });
-  const place = placeFound(plain, replies);
-  return place && isInOnlyArea(place, kind.context) ? plain : pick(kind);
+  const branch = await pick(kind);
+  return keepsPlainPick(
+    placeFound(plain, replies),
+    placeFound(branch, replies),
+    context,
+  )
+    ? plain
+    : branch;
 }
 
 async function inStatedArea(

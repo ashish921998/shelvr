@@ -53,7 +53,11 @@ import {
   middleOf,
   type LatLng,
 } from "./model/trip";
-import { readStatedArea, type StatedArea } from "./model/tripCountries";
+import {
+  readStatedArea,
+  townKey,
+  type StatedArea,
+} from "./model/tripCountries";
 
 const MAX_PINS = MAX_ITEM_PLACES;
 const BACKFILL_PAGE = 100;
@@ -110,7 +114,7 @@ function lookupCity(cities: string[]): string | undefined {
 function nearEachOther(pins: Pin[], item: Doc<"items">): Pin[] {
   if (lookupCity(item.cities ?? []) === undefined) return pins;
   const local = pins.filter((pin) => !isStatedElsewhere(pin, item));
-  const near = new Set(dropStrays(local));
+  const near = new Set([...dropStrays(pins), ...dropStrays(local)]);
   return pins.filter((pin) => near.has(pin) || !local.includes(pin));
 }
 
@@ -118,16 +122,29 @@ function areaOf(name: string, clue: string | undefined): string {
   return [clue, splitSavedPlace(name).area].filter(Boolean).join(", ");
 }
 
-function isStatedElsewhere(pin: Pin, item: Doc<"items">): boolean {
+function statedAreaOf(pin: Pin, item: Doc<"items">): StatedArea {
   const cities = item.cities ?? [];
-  const city = lookupCity(cities);
-  if (!city || !pin.city || cityKey(pin.city) === cityKey(city)) return false;
   const clues = cluesByPlace(item.placeLocations ?? [], cities);
-  const stated = readStatedArea(
+  return readStatedArea(
     areaOf(pin.name, clues.get(savedPlaceKey(pin.name, cities))),
-    city,
+    lookupCity(cities),
   );
-  return isCountryAlone(stated) || stated.towns.includes(placeKey(pin.city));
+}
+
+function isStatedElsewhere(pin: Pin, item: Doc<"items">): boolean {
+  const city = lookupCity(item.cities ?? []);
+  if (!city || !pin.city || cityKey(pin.city) === cityKey(city)) return false;
+  const stated = statedAreaOf(pin, item);
+  return isCountryAlone(stated) || stated.towns.includes(townKey(pin.city));
+}
+
+function outranks(stored: Pin, found: Pin, item: Doc<"items">): boolean {
+  const { country, towns } = statedAreaOf(stored, item);
+  return (
+    (country !== undefined || towns.length > 1) &&
+    isStatedElsewhere(stored, item) &&
+    !isStatedElsewhere(found, item)
+  );
 }
 
 /** Keep the source's city scope: a suburb cannot create a new city or disable later outlier checks. */
@@ -500,11 +517,7 @@ export const storePins = internalMutation({
     for (const pin of [...(item.placePins ?? []), ...found]) {
       const key = savedPlaceKey(pin.name, item.cities);
       const stored = next.get(key);
-      const isWorse =
-        stored !== undefined &&
-        isStatedElsewhere(stored, item) &&
-        !isStatedElsewhere(pin, item);
-      if (wanted.has(key) && !isWorse)
+      if (wanted.has(key) && !(stored && outranks(stored, pin, item)))
         next.set(key, keepAppleId(stored, inSourceCity(pin, item)));
     }
     const cuisines = cuisinesByPlace(item);

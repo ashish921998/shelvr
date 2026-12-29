@@ -32,12 +32,7 @@ const OTHER_NAMES: Readonly<Record<string, string>> = {
   "Ivory Coast": "CI",
 };
 
-const NAMES_SHARED_WITH_ANOTHER_AREA = [
-  "Georgia",
-  "Vatican City",
-  "Ireland",
-  "Jersey",
-];
+const NAMES_SHARED_WITH_ANOTHER_AREA = ["Georgia", "Vatican City", "Jersey"];
 
 const COUNTRIES = new Map([
   ...TRIP_COUNTRY_CODES.map(
@@ -50,16 +45,30 @@ const COUNTRIES = new Map([
 for (const name of NAMES_SHARED_WITH_ANOTHER_AREA)
   COUNTRIES.delete(placeKey(name));
 
+const TOWNS_BY_OTHER_NAME = new Map(
+  [
+    ["New York City", "New York"],
+    ["NYC", "New York"],
+    ["Washington DC", "Washington"],
+    ["Jersey", "New Jersey"],
+  ].map(([name, town]) => [placeKey(name), placeKey(town)]),
+);
+
+export function townKey(name: string): string {
+  const key = placeKey(name);
+  return TOWNS_BY_OTHER_NAME.get(key) ?? key;
+}
+
 export type StatedArea = { country?: string; towns: string[] };
 
 export function readStatedArea(area: string, sourceCity?: string): StatedArea {
   const parts = area
     .split(",")
-    .map((part) => placeKey(part.replace(/\S*\p{N}\S*/gu, "")))
+    .map((part) => townKey(part.replace(/\S*\p{N}\S*/gu, "")))
     .filter((part) => part !== "");
   const country = COUNTRIES.get(parts.at(-1) ?? "");
   const local = country === undefined ? parts : parts.slice(0, -1);
-  const source = sourceCity === undefined ? undefined : placeKey(sourceCity);
+  const source = sourceCity === undefined ? undefined : townKey(sourceCity);
   return {
     towns: local.filter((part) => part !== source),
     ...(country === undefined || local.some((part) => part === source)

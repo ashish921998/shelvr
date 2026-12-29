@@ -1243,4 +1243,151 @@ describe("a clue that must not move a correct pin", () => {
       "Din Tai Fung": "Din Tai Fung Shanghai",
     });
   });
+
+  const sfmoma = [
+    venue(
+      "San Francisco Museum of Modern Art",
+      [37.786, -122.401],
+      "San Francisco",
+      "US",
+      "California",
+    ),
+    venue(
+      "SFMOMA Museum Store",
+      [37.785, -122.4],
+      "San Francisco",
+      "US",
+      "California",
+    ),
+  ].map((place) => ({ ...place, code: "CA" }));
+  const terry = [
+    venue(
+      "Terry Black's Barbecue Dallas",
+      [32.78, -96.78],
+      "Dallas",
+      "US",
+      "Texas",
+    ),
+    venue("Terry Black's", [30.26, -97.75], "Austin", "US", "Texas"),
+  ].map((place) => ({ ...place, code: "TX" }));
+  const lindustrie = [
+    venue(
+      "L'Industrie West Village",
+      [40.73, -74.0],
+      "New York",
+      "US",
+      "New York",
+    ),
+    venue("L'Industrie", [40.71, -73.96], "Brooklyn", "US", "New York"),
+  ];
+  const alba = [
+    venue("Alba Capitol Hill", [47.62, -122.32], "Seattle", "US", "Washington"),
+    venue("Alba", [34.02, -118.49], "Santa Monica", "US", "California"),
+  ];
+
+  it.each<[string, string[], string, Venue[], string]>([
+    [
+      "San Francisco, CA",
+      [],
+      "SFMOMA",
+      sfmoma,
+      "San Francisco Museum of Modern Art San Francisco",
+    ],
+    [
+      "California",
+      [],
+      "SFMOMA",
+      sfmoma,
+      "San Francisco Museum of Modern Art San Francisco",
+    ],
+    ["Austin, Texas", [], "Terry Black's", terry, "Terry Black's Austin"],
+    ["Texas", [], "Terry Black's", terry, "Terry Black's Austin"],
+    [
+      "New York",
+      ["New York", "Boston"],
+      "L'Industrie",
+      lindustrie,
+      "L'Industrie Brooklyn",
+    ],
+    [
+      "New York City",
+      ["New York", "Boston"],
+      "L'Industrie",
+      lindustrie,
+      "L'Industrie Brooklyn",
+    ],
+    [
+      "New York",
+      ["New York City", "Boston"],
+      "L'Industrie",
+      lindustrie,
+      "L'Industrie Brooklyn",
+    ],
+    [
+      "Los Angeles",
+      ["Seattle", "Los Angeles"],
+      "Alba",
+      alba,
+      "Alba Santa Monica",
+    ],
+  ])(
+    "does not move a pin to a longer name for the clue %s in a video of %s",
+    async (location, cities, place, venues, found) => {
+      apple(venues, "US", true);
+      const { look } = await save({
+        cities,
+        places: [place],
+        ...clue(place, location),
+      });
+      expect((await look()).pins).toEqual({ [place]: found });
+    },
+  );
+
+  it.each(["Évora", "Évora, Portugal"])(
+    "keeps every stop when half the save is a day trip stated as %s",
+    async (location) => {
+      apple([
+        ...LISBON.slice(0, 2),
+        CAPELA,
+        venue("Fialho Restaurante", [38.572, -7.912], "Évora", "PT"),
+      ]);
+      const { t, itemId, look } = await save({
+        cities: ["Lisbon"],
+        places: ["Rocco", "Picapau", "Capela dos Ossos", "Fialho"],
+        placeLocations: [
+          { name: "Capela dos Ossos", location },
+          { name: "Fialho", location },
+        ],
+      });
+      const first = await look();
+      expect(first.pins).toEqual({
+        Rocco: "Rocco Lisbon",
+        Picapau: "Picapau Lisbon",
+        "Capela dos Ossos": "Capela dos Ossos Évora",
+        Fialho: "Fialho Restaurante Évora",
+      });
+      await t.action(internal.placePins.locateItem, { itemId, refresh: true });
+      expect((await look()).pins).toEqual(first.pins);
+    },
+  );
+
+  it("lets a refresh correct a far town named like a neighbourhood", async () => {
+    const local = ["Aa", "Bb"].map((name) =>
+      venue(name, [38.9, -77.04], "Washington", "US"),
+    );
+    const far = venue("Mak", [30.63, -97.68], "Georgetown", "US", "Texas");
+    apple([...local, far], "US");
+    const { t, itemId, look } = await save({
+      cities: ["Washington"],
+      places: ["Aa", "Bb", "Mak"],
+      ...clue("Mak", "Georgetown"),
+    });
+    expect((await look()).pins).toMatchObject({ Mak: "Mak Georgetown" });
+    apple(
+      [...local, far, venue("Mak", [38.91, -77.06], "Washington", "US")],
+      "US",
+    );
+    await t.action(internal.placePins.locateItem, { itemId, refresh: true });
+    expect((await look()).pins).toMatchObject({ Mak: "Mak Washington" });
+  });
 });
