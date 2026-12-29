@@ -98,7 +98,12 @@ export function assertShared(venues, links) {
       resolution === "candidate" &&
       SHARED_CATEGORIES.has(category) &&
       appleId !== UNPROVEN;
-    assert.equal(refOf.get(restrictedVenueId), isShared ? appleId : undefined);
+    if (isShared) {
+      assert.ok(appleId && restrictedVenueId && refOf.has(restrictedVenueId));
+      assert.equal(refOf.get(restrictedVenueId), appleId);
+    } else {
+      assert.equal(restrictedVenueId, undefined);
+    }
   }
 }
 
