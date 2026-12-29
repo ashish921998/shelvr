@@ -27,7 +27,14 @@ afterEach(() => {
 type JoinBody = {
   email: string;
   product?: "shelvr" | "shelvr-android";
-  source?: "hero" | "preview" | "footer" | "plan" | "invite" | "unknown";
+  source?:
+    | "hero"
+    | "preview"
+    | "footer"
+    | "plan"
+    | "invite"
+    | "bio"
+    | "unknown";
 };
 
 function join(
@@ -173,6 +180,25 @@ describe("POST /waitlist/join", () => {
         )
         .unique();
       expect(signup?.source).toBe("invite");
+    });
+  });
+
+  it("stores an Android signup from the bio link page as bio", async () => {
+    const t = setup();
+    const body = {
+      email: "follower@example.com",
+      product: "shelvr-android",
+      source: "bio",
+    } as const;
+    expect((await join(t, body)).status).toBe(200);
+    await t.run(async (ctx) => {
+      const signup = await ctx.db
+        .query("waitlistSignups")
+        .withIndex("by_email_and_product", (q) =>
+          q.eq("email", "follower@example.com").eq("product", "shelvr-android"),
+        )
+        .unique();
+      expect(signup?.source).toBe("bio");
     });
   });
 
