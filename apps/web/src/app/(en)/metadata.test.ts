@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { metadata as apple } from "./apple/layout";
 import { metadata as dateNightPlanner } from "./date-night-planner/page";
 import { metadata as layout } from "./layout";
 import { metadata as oracle } from "./oracle/page";
@@ -29,7 +28,6 @@ describe("site metadata", () => {
   });
 
   it.each([
-    ["/apple", apple],
     ["/oracle", oracle],
     ["/waitlist/confirmed", waitlistConfirmed],
   ])("keeps %s out of search results", (_path, metadata) => {

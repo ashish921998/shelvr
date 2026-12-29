@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Usage: node tools/verify-convex-api.mjs <base-ref> [head-ref]
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { posix } from "node:path";
@@ -8,9 +7,9 @@ import ts from "typescript";
 
 import { trailerValues } from "./git-trailer.mjs";
 import { isMainModule } from "./main-module.mjs";
+import { workingTree } from "./working-tree.mjs";
 
 const CONVEX_DIR = "apps/backend/convex";
-const CONVEX_DIRS = [CONVEX_DIR, "apps/native/convex"];
 const TRAILER_KEY = "Convex-Api";
 const TRAILER_VALUE = "changed";
 const ACKNOWLEDGEMENT = `${TRAILER_KEY}: ${TRAILER_VALUE}`;
@@ -34,10 +33,10 @@ const CONTRACT_PROPERTIES = new Set(["args", "returns"]);
 function convexFiles(ref) {
   const output = execFileSync(
     "git",
-    ["ls-tree", "-r", "--name-only", ref, "--", ...CONVEX_DIRS],
+    ["ls-tree", "-r", "--name-only", ref, "--", CONVEX_DIR],
     { encoding: "utf8" },
   );
-  return output
+  const files = output
     .split("\n")
     .filter(
       (path) =>
@@ -46,6 +45,10 @@ function convexFiles(ref) {
         !path.endsWith(".test.ts") &&
         !path.endsWith("test.setup.ts"),
     );
+  if (files.length === 0) {
+    throw new Error(`${ref} has no files in ${CONVEX_DIR} to compare.`);
+  }
+  return files;
 }
 
 export function treeAt(ref) {
@@ -61,8 +64,7 @@ export function treeAt(ref) {
 }
 
 export function moduleName(path) {
-  const dir = CONVEX_DIRS.find((candidate) => path.startsWith(`${candidate}/`));
-  return path.slice(`${dir}/`.length).replace(/\.ts$/, "");
+  return path.slice(`${CONVEX_DIR}/`.length).replace(/\.ts$/, "");
 }
 
 function resolveImport(fromPath, specifier) {
@@ -238,8 +240,6 @@ function referencedNames(node) {
   return names;
 }
 
-const canonicalPath = (path) => path.replace(/^apps\/(backend|native)\//, "");
-
 const printer = ts.createPrinter({ removeComments: true });
 const print = (node) =>
   printer.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile());
@@ -270,7 +270,7 @@ export function contractParts(modules, path, nodes) {
     for (const name of referencedNames(node)) {
       const local = parsed.declarations.get(name);
       if (local) {
-        const key = `${canonicalPath(currentPath)}#${name}`;
+        const key = `${currentPath}#${name}`;
         if (seen.has(key)) continue;
         seen.add(key);
         parts.set(key, print(local));
@@ -279,7 +279,7 @@ export function contractParts(modules, path, nodes) {
       }
       const imported = resolve(parsed.imports.get(name));
       if (!imported) continue;
-      const key = `${canonicalPath(imported.path)}#${imported.name}`;
+      const key = `${imported.path}#${imported.name}`;
       if (seen.has(key)) continue;
       seen.add(key);
       parts.set(key, print(imported.declaration));
@@ -374,28 +374,22 @@ function forkPoint(baseRef, headRef) {
 }
 
 function main(argv) {
-  const [baseRef, headRef = "HEAD"] = argv.filter(
-    (argument) => !argument.startsWith("--"),
-  );
-  if (!baseRef) {
-    process.stderr.write(
-      "usage: verify-convex-api.mjs <base-ref> [head-ref]\n",
-    );
-    return 2;
-  }
-
-  const fork = forkPoint(baseRef, headRef);
+  const refs = argv.filter((argument) => !argument.startsWith("--"));
+  const [baseRef, headRef] =
+    refs.length > 0 ? [...refs, "HEAD"] : ["origin/main"];
+  const history = headRef ?? "HEAD";
+  const fork = forkPoint(baseRef, history);
   const diff = diffSignatures(
     signatures(treeAt(fork)),
-    signatures(treeAt(headRef)),
+    signatures(treeAt(headRef ?? workingTree())),
   );
   const acknowledged = isAcknowledged(
-    trailerValues(".", `${fork}..${headRef}`, TRAILER_KEY),
+    trailerValues(".", `${fork}..${history}`, TRAILER_KEY),
   );
   process.stdout.write(
     `${formatReport({
       baseRef: `${baseRef} (fork ${fork.slice(0, 9)})`,
-      headRef,
+      headRef: headRef ?? "working tree",
       diff,
       acknowledged,
     })}\n`,

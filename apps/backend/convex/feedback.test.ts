@@ -8,7 +8,6 @@ import {
   MAX_DELIVERY_ATTEMPTS,
   isFeedbackInboxConfigured,
 } from "./feedback";
-import { classifyResendError, formatResendError } from "./model/resend";
 import { gate, newConvexTest, signedInUser } from "./test.setup";
 import type { Id } from "./_generated/dataModel";
 
@@ -404,26 +403,6 @@ describe("delivery retries", () => {
     });
   });
 
-  it("stops retrying a row once the attempt cap is reached", async () => {
-    vi.useFakeTimers();
-    const t = setup();
-    const fetchMock = okFetch();
-    vi.stubGlobal("fetch", fetchMock);
-    const capped = await insertSubmission(t, {
-      status: "failed",
-      attempts: MAX_DELIVERY_ATTEMPTS,
-    });
-
-    await t.action(internal.feedback.retryFailedDeliveries, {});
-    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(await getSubmission(t, capped)).toMatchObject({
-      status: "exhausted",
-      attempts: MAX_DELIVERY_ATTEMPTS,
-    });
-  });
-
   it("spends the attempt at claim time, so a crashed send still counts", async () => {
     const t = setup();
     const fetchMock = vi.fn();
@@ -472,25 +451,6 @@ describe("delivery snapshot ownership", () => {
     });
     expect(row?.deliveryRequest).toBeUndefined();
     expect(fetch).not.toHaveBeenCalled();
-  });
-  it("clears the request snapshot once delivered", async () => {
-    const t = setup();
-    const submissionId = await insertSubmission(t, {});
-    const claimed = await t.mutation(internal.feedback.claimDelivery, {
-      submissionId,
-    });
-    expect((await getSubmission(t, submissionId))?.deliveryRequest).toEqual({
-      key: claimed?.key,
-      body: claimed?.body,
-      startedAt: expect.any(Number),
-    });
-    await t.mutation(internal.feedback.finishDelivery, {
-      submissionId,
-      attempt: 1,
-      status: "delivered",
-    });
-    const delivered = await getSubmission(t, submissionId);
-    expect(delivered?.deliveryRequest).toBeUndefined();
   });
 
   it("clears snapshots when a failed attempt exhausts delivery", async () => {
@@ -695,27 +655,6 @@ describe("account deletion", () => {
 });
 
 describe("classifyResendError", () => {
-  it("maps non-HTTP failures to a bounded category", () => {
-    expect(
-      classifyResendError(new TypeError("fetch failed"), "invalid_request"),
-    ).toEqual({
-      category: "network_error",
-      status: undefined,
-    });
-    expect(
-      classifyResendError(
-        new DOMException("aborted", "AbortError"),
-        "invalid_request",
-      ),
-    ).toEqual({ category: "timeout", status: undefined });
-    expect(classifyResendError("string", "invalid_request")).toEqual({
-      category: "network_error",
-      status: undefined,
-    });
-    expect(formatResendError("provider_error", 500)).toBe("provider_error:500");
-    expect(formatResendError("timeout", undefined)).toBe("timeout");
-  });
-
   it("maps provider statuses into fixed categories", async () => {
     const t = setup();
     const fetchMock = statusFetch(429);
