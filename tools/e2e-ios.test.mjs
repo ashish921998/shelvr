@@ -267,7 +267,15 @@ function fixture(t) {
       mode: 0o755,
     });
   stub("ps", "exit 0");
-  stub("xcrun", `echo '{"devices":{"ios":[{"udid":"fake-device"}]}}'`);
+  stub(
+    "xcrun",
+    `
+    if [ "$2" = list ]; then
+      echo "$DEVICES"
+    else
+      echo "$*" >> apps/ios/build/e2e/device-commands
+    fi`,
+  );
   stub("../../apps/ios/Config/prepare-billing.sh", "exit 0");
   stub(
     "convex",
@@ -280,11 +288,19 @@ function fixture(t) {
       echo CONVEX_URL=http://127.0.0.1:3210 > .env.local
     elif [ "$1" = dev ]; then
       echo $$ > ../backend.pid
-      echo "Convex functions ready"
+      printf "Convex functions "
+      sleep 0.05
+      echo ready
+      echo "listening" >&2
       exec sleep 60
     fi`,
   );
-  stub("xcodebuild", 'printf "%s\\n" "$CASES"');
+  stub(
+    "xcodebuild",
+    `echo "$*" > apps/ios/build/e2e/args
+    echo "building" >&2
+    printf "%s\\n" "$CASES"`,
+  );
   const run = (env, ...args) => {
     const child = spawn(
       process.execPath,
@@ -295,6 +311,9 @@ function fixture(t) {
           ...process.env,
           PATH: bin + ":" + process.env.PATH,
           E2E_DEVICE: "fake-device",
+          DEVICES: JSON.stringify({
+            devices: { ios: [{ udid: "fake-device", state: "Booted" }] },
+          }),
           ...env,
         },
       },
@@ -311,6 +330,24 @@ function fixture(t) {
   };
   return { run, work };
 }
+
+test("local journeys leave another session's simulator alone", async (t) => {
+  const { work, run } = fixture(t);
+  for (const state of ["Booted", "Booting"]) {
+    const devices = {
+      ios: [{ udid: "fake-device", state: "Shutdown" }],
+      older: [{ udid: "busy-device", state }],
+    };
+    const result = await run({
+      CI: "false",
+      DEVICES: JSON.stringify({ devices }),
+    }).result;
+    assert.equal(result.code, 1);
+    assert.match(result.output, /busy-device is active/);
+    assert.ok(!existsSync(join(work, "device-commands")));
+    assert.ok(!existsSync(join(work, "backend.pid")));
+  }
+});
 
 for (const phase of ["dev", "env"]) {
   test(`parent SIGTERM stops the active Convex ${phase} group and releases the checkout`, async (t) => {
@@ -337,12 +374,19 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
       `Test Case '-[ShelvrUITests.${name} testFlow]' passed (1 second).`,
   );
   const skipped = await run({
+    CI: "true",
     CASES: cases.join("\n").replace("passed", "skipped"),
   }).result;
   assert.equal(skipped.code, 1);
   assert.match(skipped.output, /DeleteAccountJourney/);
-  const passed = await run({ CASES: cases.join("\n") }).result;
+  assert.doesNotMatch(readFileSync(join(work, "args"), "utf8"), / -jobs /);
+  const passed = await run({ CASES: cases.join("\n"), CI: "0" }).result;
   assert.equal(passed.code, 0, passed.output);
+  assert.match(readFileSync(join(work, "args"), "utf8"), / -jobs 3 /);
+  const buildLog = readFileSync(join(work, "xcodebuild.log"), "utf8");
+  assert.ok(buildLog.includes("building"));
+  assert.ok(buildLog.includes(cases[0]));
+  assert.ok(!buildLog.includes("skipped"));
   rmSync(join(work, "xcodebuild.log"));
   mkdirSync(join(work, "xcodebuild.log"));
   const failed = await run({ CASES: cases.join("\n") }).result;
@@ -353,6 +397,24 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
       process.kill(-Number(readFileSync(join(work, "backend.pid"), "utf8")), 0),
     { code: "ESRCH" },
   );
+});
+
+test("the backend log is available while serving and survives SIGTERM", async (t) => {
+  const { work, run } = fixture(t);
+  const { child, result } = run({}, "--serve");
+  const path = join(work, "convex.log");
+  for (let i = 0; i < 100; i++) {
+    if (existsSync(path) && readFileSync(path, "utf8").includes("listening"))
+      break;
+    await delay(50);
+  }
+  const live =
+    existsSync(path) && readFileSync(path, "utf8").includes("listening");
+  child.kill("SIGTERM");
+  assert.equal((await result).code, 0);
+  assert.ok(live);
+  assert.match(readFileSync(path, "utf8"), /Convex functions ready/);
+  assert.match(readFileSync(path, "utf8"), /listening/);
 });
 
 test("a competing process cannot replace the owner during stale recovery", () => {

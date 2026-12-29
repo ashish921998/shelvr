@@ -107,12 +107,23 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   `SaveLinkJourney`, `SignInJourney`, `PlanDateJourney`, `PaywallJourney`,
   `ShareListJourney` and `DeleteAccountJourney`.
 - Keep the backend up for driving the simulator by hand: `node tools/e2e-ios.mjs --serve`.
+- If the selected simulator is already booted, the runner skips the check for
+  other devices. Otherwise, with CI disabled, it checks once and refuses to boot
+  the selected simulator if a different device is booting or booted. In that case,
+  ask the owner to shut down their device when done, or agree to take turns on
+  the same development device. Setting `CI=true` skips the other-device check
+  even in a local shell. The runner still checks for builds using the selected
+  simulator. Coordinate starts across checkouts because two simultaneous runs
+  can both see idle devices.
 - One run at a time per checkout: a second run exits while `apps/ios/build/e2e/run.lock`
   names a live run or a backend a killed run left behind, so it cannot delete files under
   a running backend.
-- Logs and results: `apps/ios/build/e2e/xcodebuild.log`, `convex.log` and
-  `result-*.xcresult`. The derived-data path is `apps/ios/build/e2e/derived`, reused
-  across runs.
+- Under `apps/ios/build/e2e/`, the backend writes `convex.log` and a test run
+  writes `xcodebuild.log` as output arrives. A test run also produces a
+  `result-*.xcresult` bundle. With `--serve`, only the backend runs. Any Xcode
+  log or result bundle there belongs to an earlier test run.
+- Builds reuse `apps/ios/build/e2e/derived`. With CI disabled, Xcode runs up to
+  three build operations at once. CI keeps the runner default.
 - Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
   `-ShelvrE2EReset` clears the Keychain tokens and defaults, `-ShelvrE2ESkipOnboarding`
   marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs
