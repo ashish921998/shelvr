@@ -72,7 +72,7 @@ async function scheduleLookUps(
   spacingMs: number,
   limit = Infinity,
 ): Promise<number> {
-  const seen = new Set<string>();
+  const seen = new Map<string, Set<Id<"items">>>();
   const now = Date.now();
   let scheduled = 0;
   for (const item of saves) {
@@ -87,8 +87,10 @@ async function scheduleLookUps(
       const key = cityKey(city);
       if (key === "" || city.length > MAX_CITY_CHARS) continue;
       const requestKey = `${item.userId}:${key}`;
-      if (seen.has(requestKey)) continue;
-      seen.add(requestKey);
+      const sources = seen.get(requestKey) ?? new Set<Id<"items">>();
+      if (sources.has(item._id) || sources.size === SOURCES_PER_CITY) continue;
+      sources.add(item._id);
+      seen.set(requestKey, sources);
       const row = await photoRow(ctx, key);
       const due = shouldLookUp(row, now);
       if (!due && row?.status !== "pending" && row?.status !== "failed")
@@ -107,7 +109,7 @@ async function scheduleLookUps(
           itemId: item._id,
         });
       }
-      if (!due && current.length > 0) continue;
+      if (!due) continue;
       if (row === null) {
         await ctx.db.insert("cityPhotos", {
           key,
@@ -162,7 +164,8 @@ export const store = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const row = await photoRow(ctx, args.key);
-    if (row?.status !== "pending") return null;
+    if (row === null || row.status === "found") return null;
+    if (row.status !== "pending" && args.status !== "found") return null;
     if (args.status !== "failed") {
       for (const request of await requests(ctx, args.key))
         await ctx.db.delete(request._id);

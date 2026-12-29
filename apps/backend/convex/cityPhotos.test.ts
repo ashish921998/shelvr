@@ -144,6 +144,58 @@ describe("a settled save asks for its cities' photos", () => {
 });
 
 describe("lookUp", () => {
+  it("keeps a second save of the same city when its owner deletes the first", async () => {
+    const backend = newConvexTest();
+    const { userId } = await signedInUser(backend);
+    const first = await readySave(backend, userId, ["Kyoto", "kyoto"]);
+    await readySave(backend, userId, ["Kyoto"]);
+    await backend.mutation(internal.cityPhotos.backfillPage, { cursor: null });
+    await backend.run((ctx) => ctx.db.delete(first));
+    const jobs = await lookups(backend);
+    expect(jobs).toHaveLength(1);
+    safeFetch.mockResolvedValue(notFound);
+    await backend.action(internal.cityPhotoLookup.lookUp, jobs[0]);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("attaches a new source to the pending job after its original owner leaves", async () => {
+    const backend = newConvexTest();
+    const first = await signedInUser(backend);
+    await readySave(backend, first.userId, ["Kyoto"]);
+    await backend.mutation(internal.cityPhotos.backfillPage, { cursor: null });
+    const [job] = await lookups(backend);
+    await first.t.mutation(api.users.deleteCurrentUserAccount, {});
+    const other = await signedInUser(backend);
+    await readySave(backend, other.userId, ["Kyoto"]);
+    await backend.mutation(internal.cityPhotos.backfillPage, { cursor: null });
+    expect(await lookups(backend)).toHaveLength(1);
+    safeFetch.mockResolvedValue(notFound);
+    await backend.action(internal.cityPhotoLookup.lookUp, job);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["failed", "found"] as const)(
+    "keeps a photo when overlapping requests return %s first",
+    async (first) => {
+      const backend = newConvexTest();
+      await pending(backend, "Kyoto");
+      const key = "kyoto";
+      for (let i = 0; i < 2; i++) {
+        expect(
+          await backend.mutation(internal.cityPhotos.cityToLookUp, { key }),
+        ).toBe("Kyoto");
+      }
+      const results = [
+        { key, status: "failed" },
+        { key, status: "found", url: "https://w/kyoto.jpg" },
+      ] as const;
+      const order = first === "failed" ? results : [...results].reverse();
+      for (const result of order)
+        await backend.mutation(internal.cityPhotos.store, result);
+      expect(await photoRows(backend)).toMatchObject([results[1]]);
+    },
+  );
+
   it.each(["declined", "deleting", "deleted", "save deleted"])(
     "does not send a queued city when its source is %s",
     async (reason) => {
@@ -178,6 +230,7 @@ describe("lookUp", () => {
     const second = await signedInUser(backend);
     await readySave(backend, first.userId, ["Kyoto"]);
     await readySave(backend, second.userId, ["kyoto"]);
+    await readySave(backend, first.userId, ["Kyoto"]);
     await backend.mutation(internal.cityPhotos.backfillPage, { cursor: null });
     await backend.run((ctx) => setTestConsent(ctx, first.userId, "declined"));
     safeFetch.mockResolvedValue(notFound);
