@@ -528,6 +528,12 @@ export const prepareWeeklyDigest = internalMutation({
         .order("desc"),
       { maxRows: SHELF_SCAN_ITEMS, maxBytes: SHELF_SCAN_BYTES },
     );
+    await ctx.db.patch(preferences._id, {
+      nextDigestAt: nextWeeklyDigestAt(args.now, preferences.timezone),
+      updatedAt: args.now,
+    });
+    if (items.length < SHELF_SIZE) return null;
+
     const recentDigests = await ctx.db
       .query("weeklyDigests")
       .withIndex("by_user", (q) => q.eq("userId", args.userId))
@@ -568,12 +574,6 @@ export const prepareWeeklyDigest = internalMutation({
       if (!(await wasOpened(ctx, args.userId, item._id))) archive.push(item);
     }
     const selected = composeShelf(recent, archive);
-
-    const nextDigestAt = nextWeeklyDigestAt(args.now, preferences.timezone);
-    await ctx.db.patch(preferences._id, {
-      nextDigestAt,
-      updatedAt: args.now,
-    });
     if (selected.length < SHELF_SIZE) {
       return null;
     }
