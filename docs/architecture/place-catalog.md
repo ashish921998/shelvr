@@ -14,8 +14,8 @@ Phase 3B.1, the ingestion foundation, and Phase 3B.2, the matcher and the import
 Phase 3B.3 imported real Lisbon data into an isolated local backend: see the
 [Lisbon catalog pilot](../reports/lisbon-catalog-pilot.md). Phase 3B.4A adds the way back: hiding and restoring
 [what an import created](#hide-and-restore-imported-venues). Phase 3B.4B lets an operator
-[settle an identity review and merge two catalog venues](#settle-a-review-or-merge-two-venues). No import has run against production. The rest of
-[Proposed schema](#proposed-schema) is still a proposal. Progress and the production steps still to
+[settle an identity review and merge two catalog venues](#settle-a-review-or-merge-two-venues). No import has run against production. The
+tables under [Proposed schema](#proposed-schema) are still a proposal. Progress and the production steps still to
 run are tracked in [places execution](../plans/places-execution.md).
 
 ## Goal
@@ -39,33 +39,16 @@ The catalog must eventually power these features without another large migration
 The design holds at any number of people and places: no row is written by every save that names it,
 no query reads every place, and no map pin loads a description, a photo gallery or a review.
 
-## Reference product: Corner
-
-The 2026-12-20 revision set out to study six public Corner pages: one guide, three place pages, the
-guide index and the Milan "popular" chart. **None of them were observed.** Every automated request
-met a Vercel bot check (HTTP 429), and opening them in a browser was not permitted in this session.
-This section is therefore written from the list of things to examine, and every statement in it is
-an assumption to check against the real pages before Phase 8.
-
-| What to examine                                           | Assumed behaviour (not observed)                        | Where this design covers it                              |
-| --------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
-| One page per venue, with an opaque id such as `p6J88KyL…` | Each branch of a business has its own page and id       | `places` row per branch; `brandKey` groups branches      |
-| Neighbourhood, category, cuisine, price, hours, booking   | Shown as structured facts on the page                   | `places` and `placeDetails`                              |
-| Vibes, best occasions, typical crowd, insider tips        | A mix of chips (structured) and short written text      | Chips in `placeDetails`, text in `placeTexts`            |
-| Photo gallery                                             | Several photos per place with some attribution          | `placeMedia`, with rights and moderation on every row    |
-| Community saves                                           | A count, and possibly faces of people who saved it      | `placeStats`, bucketed counts only; no faces (see below) |
-| Editorial guides by city and occasion                     | A titled list with a blurb per place, under a city path | `guides` and `guidePlaces`                               |
-| Popular, trending and hidden-gem charts per city          | Ranked lists over a recent time window                  | `placeStats` scores, read by `cityId`                    |
-
 Two choices differ from what a social product would do, on purpose. Shelvr shows no list of who
 saved a place, because saves are private and the app has no profiles (see
-[Community statistics](#community-statistics)). And no text is copied from Corner or any other
+[Community statistics](#community-statistics)). And no text is copied from another
 product: our descriptions are written by us, by a reviewed AI draft from public sources, or by a
 person who chose to publish them.
 
 ## Today
 
-What exists on `main` on 20 December 2026:
+The tables and indexes that exist are in `apps/backend/convex/schema.ts`, and the
+[data dictionary](#data-dictionary) says what each field means. How they are used:
 
 - **A save keeps its places on its own document**: `items.places` (names), `items.placePins`
   (name, point, city, Apple id, category, cuisine), `items.placeLocations` and `items.placeCuisines`.
@@ -80,10 +63,6 @@ What exists on `main` on 20 December 2026:
   - `hidden`: a Discover place taken off the Map, a row merged into another (`mergedInto`), or an imported
     venue that an operator hid (`hiddenBy`). Hiding never removes a place from a person's own
     Map.
-- **The `places` fields** are `name`, `searchName` (folded for search), `city`, `lat`, `lng`,
-  `appleId`, `overtureId`, `source` (`overture`), `category` (Apple's), `cuisine`, `kind`, `features`
-  (four values), `sources` (up to three URLs), `status` and `addedAt`. Its indexes are `by_status`,
-  `by_apple_id`, `by_overture_id` and `by_city_and_name_and_lat`, and two search indexes.
 - **`tripStops`, `sharedListPlaces`, `placeVisits`, `placeRemovals`, `savedDatePlans.stops` and
   `planShares.places`** copy a name and a point into their own rows, and match places by a
   normalized name.
@@ -93,14 +72,9 @@ What exists on `main` on 20 December 2026:
   [Phase 5B as built](../plans/save-venue-migration.md#phase-5b-as-built). Older saves get theirs from a backfill that also ships
   off: [Phase 6 as built](../plans/save-venue-migration.md#phase-6-as-built). Older saves have no evidence for a shared record until
   [a job that also ships off](../plans/save-venue-migration.md#check-older-saves-against-apple) asks Apple about them.
-- **Phase 2's identity tables.** PR #1256 added the optional `places` fields, five `places`
-  indexes, and `cities` and `cityNames`. Phase 2B adds `placeProviderRefs` and `placeMatchReviews`,
-  with `setProviderRef` (`model/providerRefs.ts`) as the only writer of refs and of the `appleId`
-  and `overtureId` mirrors, and the ref backfill and audit in `placeRefs.ts`. Until that backfill
-  has run on a deployment, most venues there have a mirror and no ref. Phase 2C drops `staged` from
-  those indexes and from `search_folded_name_by_city`. `searchCatalog` reads that search index by
-  `status` only. `search_folded_name` remains, and Phase 3B.4A reads `live` rows by it again. Production queries the new index only
-  after the Phase 2C deploy.
+- **`setProviderRef` (`model/providerRefs.ts`) is the only writer** of `placeProviderRefs` and of the `appleId` and
+  `overtureId` mirrors on `places`. `placeRefs.ts` holds the ref backfill and its audit. Until that backfill has run on a
+  deployment, most venues there have a mirror and no ref.
 
 ## Rules
 
@@ -196,268 +170,29 @@ person chose to publish, and which account deletion removes (rule 7).
 
 ## Proposed schema
 
-This is the target shape. Each table is added, in full or in part, by the phase named above. Every
-new field on `places` is `v.optional`, because existing rows lack it. Vocabularies that will grow
+These tables and fields do not exist yet. Each is added, in full or in part, by the phase named
+under [Entities and relationships](#entities-and-relationships). For what exists, read
+`apps/backend/convex/schema.ts`; do not copy it here. Every
+new field on a table with rows is `v.optional`, because existing rows lack it. Vocabularies that will grow
 (types, vibes, occasions, dietary needs) are plain strings checked by lists in code, so a new value
 never fails a deploy (see "A table field is a one-way door" in `AGENTS.md`). Closed unions are kept
 only for small sets whose meaning is fixed.
 
 ```ts
-// Shared shapes. Lists of allowed strings live in code (model/placeVocab.ts, Phase 3).
-const providerValidator = v.union(
-  v.literal("apple"),
-  v.literal("overture"),
-  v.literal("google"),
-  v.literal("foursquare"),
-);
-const sourceValidator = v.union(
-  v.literal("editor"), // a person at Shelvr, through the dashboard
-  v.literal("official"), // the venue's own website or account
-  v.literal("overture"),
-  v.literal("foursquare"),
-  v.literal("apple"), // temporary: see "Provider data"
-  v.literal("ai_draft"), // a model reading public sources; never shown unreviewed
-  v.literal("community"), // something a person chose to publish
-);
-const timeRangeValidator = v.object({
-  opens: v.number(), // minutes after local midnight, 0 to 1,439
-  closes: v.number(), // may pass 1,440 for a range that ends after midnight
-});
+// `sourceValidator` is `provenanceSourceValidator` in model/placeRefFields.ts.
 
-// places: the existing table. Existing fields keep their validators and meaning,
-// except `features`, which widens from a closed union to strings (Phase 2).
-places: defineTable({
-  // existing
-  name: v.string(),
-  searchName: v.optional(v.string()),
-  city: v.string(),
-  lat: v.number(),
-  lng: v.number(),
-  appleId: v.optional(v.string()), // mirror of the active Apple ref, or the last one after a provider exit
-  overtureId: v.optional(v.string()), // mirror of the active Overture ref, likewise
-  source: v.optional(v.literal("overture")),
-  category: v.optional(v.string()), // Apple's point-of-interest category
-  cuisine: v.optional(cuisineValidator), // primary cuisine; drives today's emoji
-  kind: v.optional(placeKindValidator),
-  features: v.optional(v.array(v.string())), // was v.array(placeFeatureValidator)
-  sources: v.optional(v.array(v.object({ url: v.string() }))),
-  status: v.union(v.literal("live"), v.literal("hidden"), v.literal("catalog")),
-  addedAt: v.number(), // the created timestamp
-
-  // identity (Phase 2)
-  slug: v.optional(v.string()), // set at first publication, never reused
-  aliases: v.optional(v.array(v.string())), // public alternative names, at most 10
-  brandKey: v.optional(v.string()), // folded brand name shared by branches
-  mergedInto: v.optional(v.id("places")), // set on the losing row of a merge
-
-  // location (Phase 2 fields, filled from Phase 3)
-  address: v.optional(v.string()), // street and number, public venues only
-  neighborhood: v.optional(v.string()),
-  region: v.optional(v.string()), // state, province or region
-  countryCode: v.optional(v.string()), // ISO 3166-1 alpha-2
-  postalCode: v.optional(v.string()),
-  timezone: v.optional(v.string()), // IANA, such as "Europe/Lisbon"
-  cityId: v.optional(v.id("cities")), // the city it is in; absent until resolved
-
-  // classification (Phase 2 fields, filled from Phase 3)
-  type: v.optional(v.string()), // ours: an Overture taxonomy id
-  sourceType: v.optional(v.string()), // Overture's type, refreshed
-  cuisines: v.optional(v.array(v.string())), // every cuisine, `cuisine` first
-  emoji: v.optional(v.string()), // an editor's override; otherwise derived from type
-  priceLevel: v.optional(v.number()), // 1 to 4
-
-  // lifecycle (Phase 2)
-  verification: v.optional(v.union(v.literal("matched"), v.literal("editor"))),
-  verifiedAt: v.optional(v.number()),
-  operatingStatus: v.optional(
-    v.union(
-      v.literal("open"),
-      v.literal("temporarily_closed"),
-      v.literal("closed"),
-    ),
-  ),
-  pickedAt: v.optional(v.number()), // a Shelvr Pick since this time
-  updatedAt: v.optional(v.number()), // the last change of a stored fact
-
-  // import ownership and rollback (Phase 3B.4A)
-  importRunId: v.optional(v.id("placeImportRuns")), // the run that created it, never changed
-  hiddenBy: v.optional(v.id("placeVisibilityOperations")), // only while that operation hides it
-})
-  .index("by_import_run_id", ["importRunId"])
-  // existing indexes stay
-  .index("by_status", ["status"])
-  .index("by_apple_id", ["appleId"])
-  .index("by_overture_id", ["overtureId"])
-  .index("by_city_and_name_and_lat", ["city", "name", "lat"])
-  // new (Phase 2), declared staged because the table is not empty
-  .index("by_slug", ["slug"])
-  .index("by_city_id_and_type", ["cityId", "type"])
-  .index("by_city_id_and_picked_at", ["cityId", "pickedAt"])
-  .index("by_brand_key", ["brandKey"])
-  .index("by_merged_into", ["mergedInto"])
-  .searchIndex("search_name", {
-    searchField: "name",
-    filterFields: ["status", "searchName"],
-  })
-  .searchIndex("search_folded_name", {
-    searchField: "searchName",
-    filterFields: ["status", "cityId"], // cityId added in Phase 2
-  }),
-
-// cities: one row per city or town, with Shelvr's own id (Phase 2).
-cities: defineTable({
-  name: v.string(), // display name in English, such as "Portland"
-  region: v.optional(v.string()), // ISO 3166-2 name of the region code, such as "Oregon"
-  regionCode: v.optional(v.string()), // ISO 3166-2, such as "US-OR"
-  countryCode: v.string(), // ISO 3166-1 alpha-2
-  lat: v.number(), // the centre, for distance checks and the map
-  lng: v.number(),
-  timezone: v.string(), // IANA
-  slug: v.optional(v.string()), // set at first publication: "portland-oregon"
-  wikidataId: v.optional(v.string()), // "Q6106"; CC0, a reference, never the identity
-  mergedInto: v.optional(v.id("cities")), // set on the losing row of a merge
-  addedAt: v.number(),
-})
-  .index("by_slug", ["slug"])
-  .index("by_wikidata_id", ["wikidataId"]),
-
-// cityNames: every spelling a city is known by, in any language (Phase 2).
-cityNames: defineTable({
-  cityId: v.id("cities"),
-  name: v.string(), // as written: "Lisboa", "Lisbon", "Lissabon"
-  folded: v.string(), // placeKey(name): "lisboa"
-  countryCode: v.string(), // copied from the city, so a lookup reads one index
-  locale: v.optional(v.string()), // the language, when the spelling is a translation
-})
-  .index("by_folded_and_country_code", ["folded", "countryCode"])
-  .index("by_city_id", ["cityId"]),
-
-placeProviderRefs: defineTable({
-  placeId: v.id("places"),
-  provider: providerValidator,
-  ref: v.string(), // the provider's id, exactly as the provider gives it
-  // active: mirrored on `places` and used for calls to the provider.
-  // retired: neither, but it still names this place (see "Identity").
-  state: v.union(v.literal("active"), v.literal("retired")),
-  matchedBy: v.union(
-    v.literal("import"), // came with the imported record
-    v.literal("checked_search"), // one candidate passed the name and distance check
-    v.literal("editor"),
-  ),
-  matchedAt: v.number(),
-  checkedAt: v.optional(v.number()), // last time the ref was confirmed
-  newestRelease: v.optional(v.number()), // time of the newest dataset release accepted under this ref
-})
-  .index("by_provider_and_ref", ["provider", "ref"])
-  .index("by_place_and_provider", ["placeId", "provider"])
-  .index("by_matched_at", ["matchedAt"]), // the sweep reads refs written since its last run
-
-placeFieldSources: defineTable({
-  placeId: v.id("places"),
-  field: v.string(), // a field group: "identity", "point", "address", "type", "hours", ...
-  source: sourceValidator,
-  sourceUrl: v.optional(v.string()), // public page the value came from
-  confidence: v.optional(v.number()), // 0 to 1, for model and fuzzy sources only
-  observedAt: v.number(),
-  refreshAt: v.optional(v.number()), // when to read the source again
-  expiresAt: v.optional(v.number()), // when the value must be deleted (provider terms)
-  locked: v.optional(v.literal(true)), // an editor's decision: never overwritten
-  draft: v.optional(v.array(v.string())), // AI-drafted detail words awaiting review; never read by the app
-})
-  .index("by_place_and_field", ["placeId", "field"])
-  .index("by_refresh_at", ["refreshAt"])
-  .index("by_expires_at", ["expiresAt"]),
-
-placeMatchReviews: defineTable({
-  reason: v.union(
-    v.literal("ambiguous_match"),
-    v.literal("provider_conflict"), // a ref already belongs to another place
-    v.literal("possible_duplicate"),
-    v.literal("value_conflict"), // two different sources of equal rank disagree
-    v.literal("incomplete_candidates"), // a matcher search hit its cap, so the list is partial
-    v.literal("unknown_city"), // the city lookup could not place the record
-  ),
-  placeIds: v.array(v.id("places")), // at most 5; for incomplete_candidates, the first 5 found
-  provider: v.optional(providerValidator), // with ref: the import record in question
-  ref: v.optional(v.string()),
-  name: v.optional(v.string()), // the import record's display name
-  city: v.optional(v.string()), // the import record's city, as the source gives it
-  searchName: v.optional(v.string()), // the import record's folded name
-  lat: v.optional(v.number()), // the import record's point
-  lng: v.optional(v.number()),
-  field: v.optional(v.string()),
-  status: v.union(v.literal("open"), v.literal("resolved"), v.literal("dismissed")),
-  createdAt: v.number(),
-  resolvedAt: v.optional(v.number()),
-})
-  .index("by_status_and_created_at", ["status", "createdAt"])
-  .index("by_provider_and_ref_and_status", ["provider", "ref", "status"]),
-
-placeDetails: defineTable({
-  placeId: v.id("places"),
-  // recommendation attributes: words from lists in code
+// placeDetails: words still to add to the existing table, from lists in code
   vibes: v.optional(v.array(v.string())), // "cozy", "romantic", "buzzy", "minimal"
   occasions: v.optional(v.array(v.string())), // "date_night", "first_date", "brunch", "celebration"
   groups: v.optional(v.array(v.string())), // "solo", "couple", "friends", "family", "large_group"
   dayparts: v.optional(v.array(v.string())), // "morning", "lunch", "afternoon", "evening", "late_night"
   seasons: v.optional(v.array(v.string())), // "spring", "summer", "autumn", "winter"
-  visitMinutes: v.optional(v.object({ min: v.number(), max: v.number() })),
   noise: v.optional(
     v.union(v.literal("quiet"), v.literal("moderate"), v.literal("lively"), v.literal("loud")),
   ),
-  seating: v.optional(
-    v.object({ indoor: v.optional(v.boolean()), outdoor: v.optional(v.boolean()) }),
-  ),
-  accessibility: v.optional(
-    v.object({
-      stepFreeEntrance: v.optional(v.boolean()),
-      accessibleRestroom: v.optional(v.boolean()),
-      accessibleSeating: v.optional(v.boolean()),
-    }),
-  ),
-  dietary: v.optional(v.array(v.string())), // "vegetarian", "vegan", "halal", "gluten_free"
-  reservations: v.optional(
-    v.union(
-      v.literal("required"),
-      v.literal("recommended"),
-      v.literal("accepted"),
-      v.literal("not_taken"),
-    ),
-  ),
-  walkIns: v.optional(v.boolean()),
   dressCode: v.optional(
     v.union(v.literal("casual"), v.literal("smart_casual"), v.literal("formal")),
   ),
-  costPerPerson: v.optional(
-    v.object({ min: v.number(), max: v.number(), currency: v.string() }), // ISO 4217
-  ),
-  // contact and booking
-  website: v.optional(v.string()),
-  instagram: v.optional(v.string()), // handle, no URL
-  tiktok: v.optional(v.string()), // handle, no URL
-  phone: v.optional(v.string()), // E.164
-  menuUrl: v.optional(v.string()),
-  booking: v.optional(v.object({ url: v.string(), provider: v.optional(v.string()) })),
-  // hours, in the place's timezone
-  hours: v.optional(
-    v.object({
-      weekly: v.array(
-        v.object({ day: v.number(), ranges: v.array(timeRangeValidator) }), // day 1 = Monday
-      ),
-      exceptions: v.optional(
-        v.array(
-          v.object({
-            date: v.string(), // YYYY-MM-DD
-            ranges: v.array(timeRangeValidator), // empty = closed that day
-            note: v.optional(v.string()),
-          }),
-        ),
-      ),
-      verifiedAt: v.number(),
-    }),
-  ),
-  updatedAt: v.number(),
-}).index("by_place", ["placeId"]),
 
 placeTexts: defineTable({
   placeId: v.id("places"),
@@ -501,53 +236,6 @@ placeMedia: defineTable({
   .index("by_place_and_moderation_and_order", ["placeId", "moderation", "order"])
   .index("by_contributor", ["contributorId"])
   .index("by_expires_at", ["expiresAt"]),
-
-// Phase 1 design, adjusted (see the migration plan).
-savePlaceLinks: defineTable({
-  userId: v.id("users"),
-  itemId: v.id("items"),
-  savedAt: v.number(),
-  key: v.string(),
-  order: v.number(),
-  name: v.string(),
-  aliases: v.optional(v.array(v.string())),
-  pinName: v.optional(v.string()),
-  city: v.optional(v.string()),
-  point: v.optional(v.object({ lat: v.number(), lng: v.number() })),
-  appleId: v.optional(v.string()),
-  category: v.optional(v.string()), // the pin's, for today's readers
-  cuisine: v.optional(cuisineValidator), // the pin's, for today's readers
-  corrected: v.boolean(),
-  sources: v.array(
-    v.object({
-      kind: v.union(v.literal("name"), v.literal("pin"), v.literal("intent")),
-      index: v.number(),
-    }),
-  ),
-  placeId: v.optional(v.id("places")),
-  matchedRef: v.optional(v.object({ provider: providerValidator, ref: v.string() })), // the ref that matched
-  restrictedVenueId: v.optional(v.id("restrictedVenues")), // the id's shared record, on a candidate only
-  resolution: v.union(
-    v.literal("matched"),
-    v.literal("candidate"),
-    v.literal("ambiguous"),
-    v.literal("missing_id"),
-    v.literal("name_only"),
-    v.literal("excluded"),
-  ),
-  reason: v.optional(v.string()), // the mapping's reason: "save_conflict", "address", ...
-  mappingVersion: v.number(), // the version of the mapping that wrote the row
-  resolvedAt: v.number(),
-})
-  .index("by_item_and_key", ["itemId", "key"])
-  .index("by_user_and_saved_at", ["userId", "savedAt"])
-  .index("by_place_and_user", ["placeId", "userId"])
-  .index("by_restricted_venue", ["restrictedVenueId"]) // whether a shared record is in use
-  .index("by_apple_id_and_resolution", ["appleId", "resolution"]), // the sweep finds unresolved links
-
-// restrictedVenues: one row per provider id that a confirmed save holds and no venue has (Phase 6).
-restrictedVenues: defineTable({ provider: providerValidator, ref: v.string() })
-  .index("by_provider_and_ref", ["provider", "ref"]),
 
 // placeVisitLinks: one row per visited branch on a "We went" mark (Phase 7).
 placeVisitLinks: defineTable({
@@ -765,324 +453,20 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 
 ## Example records
 
-All of these are invented: the names, points, ids and links describe no real venue or person. Each
-record carries every field its validator requires, so it is a whole row as a later phase would store
-it. System fields other than `_id` are left out, and an id such as `places:k17a` stands for a Convex
-id. On 20 December 2026 every record below was inserted into a scratch Convex test built from the
-[proposed schema](#proposed-schema), and every insert passed. The check is not committed, because
-the validators are not code yet; Phase 2 adds it as a test when they reach `schema.ts`.
+These show the tables that do not exist yet. All of them are invented: the names, points, ids and links describe no
+real venue or person. System fields other than `_id` are left out, and an id such as `places:k17a`
+stands for a Convex id. `placeSchema.test.ts` stores example cities and places in the real schema.
 
-Two cities that share a name in one country, each with its own row:
+A written description and a photo:
 
 ```json
 {
-  "cities": [
-    {
-      "_id": "cities:pdx",
-      "name": "Portland",
-      "region": "Oregon",
-      "regionCode": "US-OR",
-      "countryCode": "US",
-      "lat": 45.5152,
-      "lng": -122.6784,
-      "timezone": "America/Los_Angeles",
-      "slug": "portland-oregon",
-      "addedAt": 1765843200000
-    },
-    {
-      "_id": "cities:pwm",
-      "name": "Portland",
-      "region": "Maine",
-      "regionCode": "US-ME",
-      "countryCode": "US",
-      "lat": 43.6591,
-      "lng": -70.2568,
-      "timezone": "America/New_York",
-      "slug": "portland-maine",
-      "addedAt": 1765843200000
-    }
-  ],
-  "cityNames": [
-    {
-      "cityId": "cities:pdx",
-      "name": "Portland",
-      "folded": "portland",
-      "countryCode": "US"
-    },
-    {
-      "cityId": "cities:pwm",
-      "name": "Portland",
-      "folded": "portland",
-      "countryCode": "US"
-    }
-  ]
-}
-```
-
-Both spellings fold to `portland` with country `US`, so a lookup by name returns two rows and is
-settled by the region or the point (see [Cities](#cities)). The `wikidataId` of each is left out
-here rather than invented.
-
-A sushi counter in Los Angeles, picked by an editor:
-
-```json
-{
-  "cities": {
-    "_id": "cities:lax",
-    "name": "Los Angeles",
-    "region": "California",
-    "regionCode": "US-CA",
-    "countryCode": "US",
-    "lat": 34.0522,
-    "lng": -118.2437,
-    "timezone": "America/Los_Angeles",
-    "addedAt": 1765843200000
-  },
-  "cityNames": {
-    "cityId": "cities:lax",
-    "name": "Los Angeles",
-    "folded": "losangeles",
-    "countryCode": "US"
-  },
-  "places": {
-    "_id": "places:k17a",
-    "name": "Nami Counter",
-    "slug": "nami-counter-los-angeles",
-    "city": "Los Angeles",
-    "cityId": "cities:lax",
-    "region": "California",
-    "countryCode": "US",
-    "neighborhood": "Sawtelle",
-    "address": "100 Example Blvd",
-    "postalCode": "90025",
-    "lat": 34.0401,
-    "lng": -118.4432,
-    "timezone": "America/Los_Angeles",
-    "kind": "food",
-    "type": "sushi_restaurant",
-    "sourceType": "japanese_restaurant",
-    "cuisine": "sushi",
-    "cuisines": ["sushi", "japanese"],
-    "priceLevel": 3,
-    "features": ["counter seating"],
-    "status": "live",
-    "pickedAt": 1766102400000,
-    "verification": "editor",
-    "verifiedAt": 1766102400000,
-    "operatingStatus": "open",
-    "appleId": "I-example-nami",
-    "overtureId": "08f0-example-nami",
-    "addedAt": 1765843200000,
-    "updatedAt": 1766102400000
-  },
-  "placeDetails": {
-    "placeId": "places:k17a",
-    "vibes": ["intimate", "minimal"],
-    "occasions": ["date_night"],
-    "groups": ["couple", "solo"],
-    "dayparts": ["evening"],
-    "noise": "quiet",
-    "seating": { "indoor": true, "outdoor": false },
-    "reservations": "recommended",
-    "walkIns": true,
-    "costPerPerson": { "min": 60, "max": 90, "currency": "USD" },
-    "website": "https://nami.example",
-    "booking": {
-      "url": "https://book.example/nami",
-      "provider": "example-booking"
-    },
-    "hours": {
-      "weekly": [
-        { "day": 2, "ranges": [{ "opens": 1050, "closes": 1320 }] },
-        { "day": 3, "ranges": [{ "opens": 1050, "closes": 1320 }] }
-      ],
-      "verifiedAt": 1766102400000
-    },
-    "updatedAt": 1766102400000
-  },
   "placeTexts": {
     "placeId": "places:k17a",
     "locale": "en",
     "summary": "Twelve seats around one chef, omakase or hand rolls.",
     "source": "editor",
     "reviewedAt": 1766102400000,
-    "updatedAt": 1766102400000
-  },
-  "placeProviderRefs": [
-    {
-      "placeId": "places:k17a",
-      "provider": "overture",
-      "ref": "08f0-example-nami",
-      "state": "active",
-      "matchedBy": "import",
-      "matchedAt": 1765843200000
-    },
-    {
-      "placeId": "places:k17a",
-      "provider": "apple",
-      "ref": "I-example-nami",
-      "state": "active",
-      "matchedBy": "checked_search",
-      "matchedAt": 1765843200000
-    }
-  ]
-}
-```
-
-Only two days have hours, so the place is closed on the other five, and `walkIns: true` is known.
-`accessibility` is absent: nobody has checked it, so the page says nothing about it. The city is
-found by `placeKey("Los Angeles")`, which is `losangeles`: the folding drops spaces as well as
-accents and case.
-
-A person's link to that place, from a save of a reel:
-
-```json
-{
-  "savePlaceLinks": {
-    "userId": "users:u1",
-    "itemId": "items:i1",
-    "savedAt": 1766016000000,
-    "key": "namicounter",
-    "order": 0,
-    "name": "Nami Counter",
-    "pinName": "Nami Counter",
-    "city": "Los Angeles",
-    "point": { "lat": 34.0401, "lng": -118.4432 },
-    "appleId": "I-example-nami",
-    "category": "Restaurant",
-    "cuisine": "sushi",
-    "corrected": false,
-    "sources": [
-      { "kind": "name", "index": 0 },
-      { "kind": "pin", "index": 0 }
-    ],
-    "placeId": "places:k17a",
-    "matchedRef": { "provider": "apple", "ref": "I-example-nami" },
-    "resolution": "matched",
-    "mappingVersion": 1,
-    "resolvedAt": 1766016000000
-  }
-}
-```
-
-When Shelvr leaves Apple, the Apple ref above becomes `retired` and this link does not change: it
-keeps `placeId`, because nothing about the save changed (see
-[Identity](#identity-provider-references-and-deduplication)).
-
-A café in Lisbon, imported from open data and not yet reviewed:
-
-```json
-{
-  "places": {
-    "_id": "places:c42b",
-    "name": "Café Exemplo",
-    "city": "Lisbon",
-    "cityId": "cities:lis",
-    "countryCode": "PT",
-    "neighborhood": "Príncipe Real",
-    "lat": 38.7166,
-    "lng": -9.1488,
-    "timezone": "Europe/Lisbon",
-    "kind": "coffee",
-    "type": "cafe",
-    "sourceType": "cafe",
-    "status": "catalog",
-    "verification": "matched",
-    "overtureId": "08f0-example-cafe",
-    "addedAt": 1765843200000
-  },
-  "placeFieldSources": [
-    {
-      "placeId": "places:c42b",
-      "field": "identity",
-      "source": "overture",
-      "observedAt": 1765843200000,
-      "refreshAt": 1768435200000
-    },
-    {
-      "placeId": "places:c42b",
-      "field": "hours",
-      "source": "official",
-      "sourceUrl": "https://cafe.example/horario",
-      "observedAt": 1765843200000,
-      "refreshAt": 1768435200000
-    }
-  ]
-}
-```
-
-It has no `placeDetails` row beyond its hours and no `placeTexts` row, so it can appear in search
-and in a plan's candidates, but not as a Pick or in a guide.
-
-A museum in Porto, an attraction:
-
-```json
-{
-  "places": {
-    "_id": "places:m09c",
-    "name": "Museu do Exemplo",
-    "city": "Porto",
-    "cityId": "cities:opo",
-    "countryCode": "PT",
-    "lat": 41.1496,
-    "lng": -8.611,
-    "kind": "activities",
-    "type": "museum",
-    "status": "live",
-    "timezone": "Europe/Lisbon",
-    "addedAt": 1765843200000
-  },
-  "placeDetails": {
-    "placeId": "places:m09c",
-    "occasions": ["rainy_day", "first_visit"],
-    "groups": ["solo", "couple", "family"],
-    "dayparts": ["morning", "afternoon"],
-    "visitMinutes": { "min": 60, "max": 120 },
-    "accessibility": { "stepFreeEntrance": true },
-    "reservations": "accepted",
-    "costPerPerson": { "min": 12, "max": 12, "currency": "EUR" },
-    "hours": {
-      "weekly": [{ "day": 2, "ranges": [{ "opens": 600, "closes": 1080 }] }],
-      "exceptions": [
-        { "date": "2026-12-25", "ranges": [], "note": "Closed for the holiday" }
-      ],
-      "verifiedAt": 1766102400000
-    },
-    "updatedAt": 1766102400000
-  }
-}
-```
-
-A museum has no `cuisine`, `dressCode` or `noise`: they are absent, not false. `visitMinutes`
-lets a trip plan budget the stop.
-
-A park in Lisbon:
-
-```json
-{
-  "places": {
-    "_id": "places:j33d",
-    "name": "Jardim do Exemplo",
-    "city": "Lisbon",
-    "cityId": "cities:lis",
-    "countryCode": "PT",
-    "lat": 38.7139,
-    "lng": -9.1335,
-    "kind": "activities",
-    "type": "park",
-    "features": ["view"],
-    "status": "live",
-    "addedAt": 1765843200000
-  },
-  "placeDetails": {
-    "placeId": "places:j33d",
-    "occasions": ["picnic", "sunset"],
-    "groups": ["friends", "family", "couple"],
-    "dayparts": ["afternoon", "evening"],
-    "seasons": ["spring", "summer", "autumn"],
-    "visitMinutes": { "min": 30, "max": 90 },
-    "seating": { "outdoor": true },
-    "costPerPerson": { "min": 0, "max": 0, "currency": "EUR" },
     "updatedAt": 1766102400000
   },
   "placeMedia": [
@@ -1102,9 +486,6 @@ A park in Lisbon:
   ]
 }
 ```
-
-A park with no `hours` is unknown, not "always open". Free entry is a known fact, so it is stored
-as a zero cost.
 
 One "We went" mark that holds two branches of one coffee chain, as `placeVisits.test.ts` builds it
 ("leaves another branch's mark when one branch is taken back"), and its two visit links:
@@ -1679,7 +1060,7 @@ same over 7 and 30 days, where a visit counts only by its link's own `visitedAt`
 [Visits](#visits)). An account that saves one venue from three reels is one saver and three
 refs. Only accounts at least 7 days old with at least 3 ready saves count, which makes a forged
 count cost several real-looking accounts. An account whose AI permission is declined (`aiAllowed`
-false) counts for nothing, as in the social Map plan; a change to that setting queues a recount of
+false) counts for nothing; a change to that setting queues a recount of
 every venue the person links to, in bounded batches. Becoming eligible changes no link, so it queues
 too: the daily job reads `users` by creation time for the accounts that turned 7 days old since the
 last run, and the link writer notices when an account's ready saves reach 3; each queues every venue
@@ -1710,8 +1091,8 @@ place's position in a chart, never raw counts, never the `popularity` or `trendi
 that moves by one saver's weight would show that one person saved), never faces or names, and never
 a link to a save. Counts change only at the daily run, not on each save, so a person who watches a
 place move from 4 to 5 cannot pin the change on one friend's save that hour. Trending needs at least `MIN_SAVERS` new savers in
-the window. This replaces `placeSavers` and `placeSaveCounts` in
-[the social Map plan](../plans/social-map.md), whose privacy reasoning it keeps.
+the window. One small leak remains: a friend who knows which day you saved a place can see it reach "5+"
+that day. The privacy policy must say so before release.
 
 **Scores**, all computed by the job:
 
@@ -2116,7 +1497,7 @@ after it is released.
 | Phase | Title                                       | Size | Depends on         |
 | ----- | ------------------------------------------- | ---- | ------------------ |
 | 1     | Architecture, migration audit and preview   | done | —                  |
-| 2     | Global place schema and canonical identity  | M    | 1                  |
+| 2     | Global place schema and canonical identity  | done | 1                  |
 | 3     | Ingestion, provider matching and enrichment | L    | 2                  |
 | 4     | Internal dashboard and editorial curation   | L    | 3                  |
 | 5     | Ongoing saves linked through private links  | L    | 2                  |
@@ -2190,7 +1571,7 @@ XL more than a month or several PRs that each need a store build.
   `cityIdentity:seedCity`, `addCityName` and `resolve`, internal functions for the seeding and
   lookup rules in [Cities](#cities).
 - **PR 2 as built:** `placeProviderRefs` and `placeMatchReviews` as in
-  [Proposed schema](#proposed-schema), with plain indexes because both start empty; no staged
+  `schema.ts`, with plain indexes because both start empty; no staged
   `places` index is read. `setProviderRef` and its parts live in `model/providerRefs.ts`:
   - **Owners.** The owners of an id are the places its ref row names and the places whose
     `appleId` or `overtureId` mirror holds it, each followed through `mergedInto` once. Mirrors
@@ -2939,7 +2320,7 @@ ordinary rows that older code already follows, with one exception: older code as
 - **Goal:** bucketed counts and city rankings from links and visits.
 - **Scope:** `placeStatsQueue`, `placeStats`, the recount job, `placeVisitLinks` with its writer,
   deletion drain and backfill (see [Visits](#visits)), the scores,
-  and "Saved by 5+" on a person's own pins. Supersedes step 1 of the social Map plan.
+  and "Saved by 5+" on a person's own pins.
 - **Non-goals:** profiles, any list of savers, local popularity.
 - **Tables and indexes:** `placeStatsQueue`; `placeStats` with its three indexes;
   `placeVisitLinks` with `by_visit_and_key`, `by_user`, `by_place_and_user` and
@@ -3017,7 +2398,7 @@ ordinary rows that older code already follows, with one exception: older code as
 - **Goal:** editorial guides on the web and in the app, then published tips and reviews.
 - **Scope:** `guides` and `guidePlaces` with the dashboard's editor; public guide and place pages on
   the web; later `placeReviews` with moderation, and creator guides.
-- **Non-goals:** turning saves or notes into reviews; follows (the social Map plan's step 3).
+- **Non-goals:** turning saves or notes into reviews; follows (step 3 of the [social Map plan](../plans/social-map.md)).
 - **Tables and indexes:** `guides`, `guidePlaces`, `placeReviews`.
 - **Backend changes:** public reads for published guides; review writes with moderation and rate
   limits; account deletion drains reviews, contributed media and creator guides by `authorId`
@@ -3045,7 +2426,9 @@ ordinary rows that older code already follows, with one exception: older code as
 3. **First cities** for Phases 3 and 4, and their `cities` rows.
 4. **Where the dashboard lives**: a route in `apps/web` behind staff sign-in, or a separate internal
    app.
-5. **`MIN_SAVERS`** (5 here, as in the social Map plan) and the account-age bar for counting.
+5. **`MIN_SAVERS`** (5 here) and the account-age bar for counting. Also decide whether an Apple id that the
+   client sent, not one the server looked up, may count, and whether people can opt out of being
+   counted in Settings, in addition to the AI permission.
 6. **Whether to ever use OpenStreetMap data**, given ODbL share-alike.
 7. **Whether published reviews carry a reaction** (loved, liked, not for me) or nothing; this design
    proposes no star ratings, because sparse ratings mislead more than they help.
@@ -3074,8 +2457,8 @@ in this design:
 
 ## The earlier objections
 
-"The larger design, and why not now" in [places.md](places.md) rejected a shared catalog for eight
-reasons. Each one is a constraint on this design:
+A review on 4 November 2026 rejected an earlier draft of a shared catalog for eight
+reasons. On 20 November we decided to build one anyway. Each reason is a constraint on this design:
 
 | Objection                                       | Answer                                                                                                      |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -3100,8 +2483,6 @@ reasons. Each one is a constraint on this design:
 - **Which 60 types.** The Lisbon counts above are a first cut; a second city should confirm them.
 - **Timezones.** The point gives the zone, but no lookup table is in the repository yet. Phase 3
   picks one, preferably as data rather than a dependency.
-- **Corner.** The reference pages were not observed (see "Reference product"). Check the assumptions
-  there before Phase 8's design.
 
 ## Runbooks
 

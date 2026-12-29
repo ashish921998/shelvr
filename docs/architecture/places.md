@@ -1,8 +1,7 @@
 # Place emoji and cuisine
 
-Status: PR 0 shipped in #695; PRs 1 and 2 in review. Replaces an earlier draft that added shared `places`, `userPlaces` and
-`userPlaceSources` tables. A Codex review on 2026-11-04 rejected that draft; why is under "The larger
-design, and why not now".
+Status: built, in #695, #696 and #697. Old saves were not backfilled. The shared catalog
+of places is a separate design: [place-catalog.md](place-catalog.md).
 
 ## Goal
 
@@ -22,8 +21,8 @@ next to the pins it describes.
 ### 1. The model names each place's kind
 
 The extraction schema in `ai.ts` already returns `places` (names) and `placeLocations` (name and
-location clue). Add an optional `placeCuisines` list of `{ name, cuisine }`, one per place, in the same
-call. `cuisine` is one value of a closed enum that PR 1 defines in `convex/model/placeKinds.ts`, with
+location clue), and an optional `placeCuisines` list of `{ name, cuisine }`, one per place, in the same
+call. `cuisine` is one value of a closed enum in `convex/model/placeKinds.ts`, with
 one entry for each emoji a word of the place name can give in `MapPinEmoji` (burger, pizza, tacos,
 sushi, noodles, dumplings, bbq, steak, seafood, curry, pasta, donuts, ice cream, bakery, bagels,
 dessert, coffee, tea, beer, wine, cocktails, brunch, sandwiches, salad, chicken). The model never
@@ -43,8 +42,8 @@ the same rules as `places` (`model/settlement.ts`):
 - Split with `places` when a Google Maps list becomes one save per city: each save keeps only the
   cuisines of its own places (`items.addPlaceListParts`), under the same AI permission check.
 
-Public item reads strip it, as they strip `placeLocations`, so no public return changes in PR 1.
-It is a new optional field, so it stays declared `v.optional` on rollback once rows carry it.
+Public item reads strip it, as they strip `placeLocations`.
+It is an optional field, so it stays declared `v.optional` on rollback once rows carry it.
 
 ### 3. Pins carry it
 
@@ -55,9 +54,7 @@ with the same key the first `placeCuisines` entry wins. A renamed place matches 
 cuisine; edits drop `placeCuisines` anyway (section 2). Every pin write sets the cuisine of every pin
 from the save's current `placeCuisines`, kept pins included (`keepPins` and edited saves), and takes it
 off a pin the save no longer gives one; no pin moves. `placePins:backfillPage` repairs pins whose
-cuisines differ from their save's by patching them directly, with no Apple Maps call. The pin validators gain an optional `cuisine`, which
-installed apps ignore. This counts as a public return change: the commit needs the
-`Convex-Api: changed` trailer.
+cuisines differ from their save's by patching them directly, with no Apple Maps call. The pin validators have an optional `cuisine`.
 
 ### 4. The phone picks the emoji
 
@@ -74,67 +71,20 @@ order:
 3. The emoji of the place's first kind in the order coffee, dessert, drinks, food, stay,
    shopping, activities.
 
-For the filter chips, `placeKinds(category, tags)` in `convex/model/placeKinds.ts` gains a
+For the filter chips, `placeKinds(category, tags)` in `convex/model/placeKinds.ts` takes a
 `cuisine` argument that maps it to a kind (coffee to `coffee`, cocktails to `drinks`) and decides the
 food or drink kind ahead of the category and the save's tags. `refinable` is the one rule both
 the emoji and the kinds apply: a place Apple gives a specific category (a museum, a shop, a market)
 ignores its cuisine, so its pin and its filter chips cannot disagree. `listMapPlaces` in
 `convex/mapPlaces.ts` (the Map tab) passes `pin.cuisine`. Without that threading the chips stay per-save while the emoji is per-place.
-It dedupes a venue across saves with `mergeVenueKinds` (`convex/model/placeKinds.ts`), which PR 2
-extends with the same rule it has for `category`: the kept pin's `cuisine` wins, and a later duplicate's `cuisine` fills it only when the kept one has none. PR 2 tests both duplicate orders.
+It dedupes a venue across saves with `mergeVenueKinds` (`convex/model/placeKinds.ts`), with
+the same rule it has for `category`: the kept pin's `cuisine` wins, and a later duplicate's `cuisine` fills it only when the kept one has none.
 
 ### Old saves
 
-A paginated internal `items:backfillPlaceCuisines` can re-run extraction for ready saves that have
-places but no `placeCuisines`, only where `aiAllowed` passes for the save and its owner. It checks before
-scheduling each save and again in the action right before the model call, so a save kept AI-free on
-purpose is never sent to the model. A save that is deleted, or whose owner is gone or `deleting`
-(`liveOwner`), is skipped. It costs a model call per save, so run it only after the new field has
-proved its worth on new saves. Until then old saves fall back to name matching and Apple's category.
-
-## Rollout
-
-| PR  | Change                                                                                                          |
-| --- | --------------------------------------------------------------------------------------------------------------- |
-| 0   | Name matching in `placeEmoji`. Client only                                                                      |
-| 1   | `placeCuisines` in the extraction schema, `items.placeCuisines`, settlement rules and their tests               |
-| 2   | `cuisine` on pins in `storePins`, the optional validator field, the client reading it. Deploy the backend first |
-| 3   | Optional backfill, run by hand                                                                                  |
-
-## The larger design, and why not now
-
-On 2026-11-20 we chose to build a shared catalog after all: see
-[place-catalog.md](place-catalog.md). It keeps a person's own names, points and cities on their own
-rows and answers each problem below.
-
-The rejected draft made a shared catalog of places, one per Apple id, and one row per person per place
-holding their city, visits and removals. Codex found these problems in it, checked against the code:
-
-1. **The catalog would not be free of personal data.** Pin names are the source's own words, not
-   Apple's (`placePins.ts:391`). List pins keep the list's coordinates. Place editing accepts names,
-   points and Apple ids from the client (`placeCorrections.ts:73`). The Apple lookup also accepts
-   street addresses (`model/appleMaps.ts:183`). Refreshing a shared row from any of these would let
-   one person's input change another person's place.
-2. **One city per person per place is wrong.** The same venue can sit under Lisbon in one save and
-   Belém in another, and a multi-city save can leave a pin with no city (`placePins.ts:70`).
-3. **One `removedAt` loses today's removal rules.** A removal matches by Apple id, or by name within
-   300 m unless the Apple ids differ (`model/placeRemovals.ts:22`). A newer save shows the place
-   again while the older one stays hidden (`placeRemovals.test.ts:271`).
-4. **Unmatched places had no safe identity.** Two "Central Cafe"s in one account would merge. One that
-   later gained an Apple id would become a second row, leaving its visit behind.
-5. **The rollout had two sources of truth.** Readers would switch before every write (We went, Remove,
-   Undo, corrections) wrote both places.
-6. **A popular place's row would be written by every save that names it.** That causes write conflicts
-   across unrelated people's saves.
-7. **The first model guess would become everyone's.** One misleading caption could label a steakhouse
-   as sushi for every later user.
-8. **Account deletion** would need a `liveOwner` check inside every write, so a late write cannot
-   recreate rows after the drain.
-
-A shared catalog is worth revisiting only if cross-user reuse becomes a product feature (for example
-skipping the Apple lookup or showing what others saved). It would then admit only Apple-verified
-public places, keep a person's own names, points and cities on their own rows, and keep the existing
-visit and removal tables.
+Saves read before this shipped have no `placeCuisines`, so they fall back to name matching and Apple's
+category. No backfill was built. One would cost a model call per save, and would have to check
+`aiAllowed` for the save and its owner before each call.
 
 ## Open question
 

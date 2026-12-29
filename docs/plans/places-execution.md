@@ -425,7 +425,7 @@ Confirm its production deploy before any import.
 
 ### Phase 3B.4B
 
-Identity review resolution and controlled catalog-to-catalog merging. Built, in review, not deployed.
+Identity review resolution and controlled catalog-to-catalog merging. Merged on 26 December 2026 in #1316, and deployed.
 
 - **Why.** The pilot left open reviews and duplicates that an import cannot settle, and nothing could answer them.
 - **Built.** See "Phase 3B.4B as built" in the design. The tables `placeReviewDecisions` and `placeMerges`, internal functions in
@@ -459,7 +459,7 @@ Link sync for new and changed saves, its recovery, sweep and daily audit. Built 
 
 ### Phase 6
 
-The backfill that links older saves, its audits, and one shared restricted record for each eligible ID with no verified venue. Built, not deployed.
+The backfill that links older saves, its audits, and one shared restricted record for each eligible ID with no verified venue. Merged on 27 December 2026 in #1334, and deployed. Both controls ship off.
 
 - **Built.** See [Phase 6 as built](save-venue-migration.md#phase-6-as-built). The tables `savePlaceLinkRuns`, `restrictedVenues` and `saveLatencies`, a daily sweep of unused records, internal functions in `savePlaceBackfill.ts`, and more checks in the daily audit.
   No public function or client change, and no cron starts the backfill.
