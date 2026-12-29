@@ -792,6 +792,7 @@
   "placeCorrection.title": "Editar lugares",
   "placeCorrection.hint": "Corrija um resultado ou adicione um lugar que falta. As viagens existentes não mudam.",
   "placeCorrection.replace": "Substituir lugar",
+  "placeCorrection.replacing": "Substituindo %{name}",
   "placeCorrection.remove": "Remover",
   "placeCorrection.city": "Cidade",
   "placeCorrection.search": "Buscar lugares",

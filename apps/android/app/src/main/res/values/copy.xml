@@ -777,6 +777,7 @@
     <string name="placeCorrection_title" formatted="false">Edit places</string>
     <string name="placeCorrection_hint" formatted="false">Correct a match or add a missed place. Existing trips stay unchanged.</string>
     <string name="placeCorrection_replace" formatted="false">Replace place</string>
+    <string name="placeCorrection_replacing" formatted="false">Replacing %{name}</string>
     <string name="placeCorrection_remove" formatted="false">Remove</string>
     <string name="placeCorrection_city" formatted="false">City</string>
     <string name="placeCorrection_search" formatted="false">Search places</string>
