@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, components, internal } from "./_generated/api";
 import { indexPlace } from "./model/placeIndex";
+import { foldedSearchName } from "./model/placeName";
 import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import { newConvexTest } from "./test.setup";
 
@@ -986,12 +987,33 @@ describe("places:inArea live rows", () => {
   });
 });
 
+async function seedIndexedPlaces(
+  base: ReturnType<typeof newConvexTest>,
+  places: ReturnType<typeof venue>[],
+) {
+  for (let i = 0; i < places.length; i += 50) {
+    await base.run(async (ctx) => {
+      for (const place of places.slice(i, i + 50)) {
+        const row = {
+          ...place,
+          searchName: foldedSearchName(place.name),
+          city: "Anywhere",
+          status: "live" as const,
+          addedAt: Date.now(),
+        };
+        const _id = await ctx.db.insert("places", row);
+        await indexPlace(ctx, { _id, ...row });
+      }
+    });
+  }
+}
+
 describe("places:inArea read limits", () => {
   it("answers wide and narrow boxes over a dense city and many cells", async () => {
     const base = newConvexTest({ transactionLimits: true });
     const userId = await base.run((ctx) => ctx.db.insert("users", {}));
     const user = base.withIdentity({ subject: `${userId}|session-1` });
-    await storeAll(base, [
+    await seedIndexedPlaces(base, [
       ...Array.from({ length: 260 }, (_, i) =>
         venue(
           `SF${i}`,
