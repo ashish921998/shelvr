@@ -102,8 +102,13 @@ export async function liveSharePlaces(
   share: Doc<"planShares">,
 ): Promise<{ place: SharePlace; item: Doc<"items"> }[]> {
   const live = [];
+  const items = new Map<Id<"items">, Doc<"items"> | null>();
   for (const place of share.places) {
-    const item = await ctx.db.get(place.itemId);
+    let item = items.get(place.itemId);
+    if (item === undefined) {
+      item = await ctx.db.get(place.itemId);
+      items.set(place.itemId, item);
+    }
     if (item !== null && item.userId === share.userId) {
       live.push({ place, item });
     }

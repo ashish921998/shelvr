@@ -135,6 +135,40 @@ describe("createPlanShare", () => {
 });
 
 describe("getPublicPlanShare", () => {
+  it("keeps separate choices from one large save within a single save's read budget", async () => {
+    const { backend, t, spaceId, itemIds, places } = await setup();
+    const itemId = itemIds[0];
+    await t.run((ctx) => ctx.db.patch(itemId, { content: "x".repeat(40_000) }));
+    const token = await t.mutation(api.planShares.createPlanShare, {
+      spaceId,
+      city: "Goa",
+      places: [...places, { name: "Market", why: "", itemId }],
+    });
+    await vote(backend, token, "a", ["p2"], ["p0"]);
+    const budget = { transactionLimits: { bytesRead: 64_000 } };
+    const read = () =>
+      backend.run((ctx) =>
+        ctx.runQuery(internal.planShares.getPublicPlanShare, { token }, budget),
+      );
+    expect((await read())?.places).toMatchObject([
+      { key: "p0", name: "Thalassa" },
+      { key: "p1", name: "Gunpowder" },
+      { key: "p2", name: "Market" },
+    ]);
+    const tally = await t.run((ctx) =>
+      ctx.runQuery(api.planShares.cityPlanVotes, { city: "Goa" }, budget),
+    );
+    expect(tally?.places).toMatchObject([
+      { key: "p0", picks: 0, passes: 1 },
+      { key: "p1", picks: 0, passes: 0 },
+      { key: "p2", picks: 1, passes: 0 },
+    ]);
+
+    const other = await signedInUser(backend);
+    await t.run((ctx) => ctx.db.patch(itemId, { userId: other.userId }));
+    expect((await read())?.places).toMatchObject([{ key: "p1" }]);
+  });
+
   it("shows a saved link's cover image but never a photo save", async () => {
     const { backend, t, userId, spaceId, itemIds, places } = await setup();
     const photoId = await t.run(async (ctx) => {
