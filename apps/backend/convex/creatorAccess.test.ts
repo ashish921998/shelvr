@@ -426,7 +426,7 @@ describe("grantCreatorPro", () => {
         return Response.json(revenuecatSnapshot());
       });
 
-      await expect(f.grant(email)).rejects.toThrow("Nothing was granted");
+      await expect(f.grant(email)).rejects.toThrow("no longer active");
       await f.drain();
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(await f.row()).toBeNull();
