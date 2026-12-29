@@ -24,13 +24,20 @@ const OTHER_NAMES: Readonly<Record<string, string>> = {
   Turkey: "TR",
   "Czech Republic": "CZ",
   Korea: "KR",
+  China: "CN",
+  Macau: "MO",
   Holland: "NL",
   "The Netherlands": "NL",
   "The Philippines": "PH",
   "Ivory Coast": "CI",
 };
 
-const NAMES_SHARED_WITH_ANOTHER_AREA = ["Georgia", "Vatican City"];
+const NAMES_SHARED_WITH_ANOTHER_AREA = [
+  "Georgia",
+  "Vatican City",
+  "Ireland",
+  "Jersey",
+];
 
 const COUNTRIES = new Map([
   ...TRIP_COUNTRY_CODES.map(
@@ -48,7 +55,7 @@ export type StatedArea = { country?: string; towns: string[] };
 export function readStatedArea(area: string, sourceCity?: string): StatedArea {
   const parts = area
     .split(",")
-    .map(placeKey)
+    .map((part) => placeKey(part.replace(/\S*\p{N}\S*/gu, "")))
     .filter((part) => part !== "");
   const country = COUNTRIES.get(parts.at(-1) ?? "");
   const local = country === undefined ? parts : parts.slice(0, -1);

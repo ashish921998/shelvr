@@ -170,7 +170,7 @@ type SavedLookup = {
   name: string;
   hasBranchClue?: boolean;
   strict?: boolean;
-  context?: StatedArea & { cities: string[] };
+  context?: StatedContext;
 };
 
 const ADDRESS_ABBREVIATIONS = new Map([
@@ -362,8 +362,16 @@ function bestIn(
   return !regionAlone && both.length > 0 ? both : inTown;
 }
 
-function isFrom({ countryCode }: MapsPlace, country: string): boolean {
-  return countryCode?.toUpperCase() === country;
+const FILED_APART_FROM: Readonly<Record<string, string>> = {
+  VA: "IT",
+  HK: "CN",
+  MO: "CN",
+  PR: "US",
+};
+
+function isFrom({ countryCode = "" }: MapsPlace, country: string): boolean {
+  const code = countryCode.toUpperCase();
+  return code === country || FILED_APART_FROM[code] === country;
 }
 
 function isNear(...places: [MapsPlace, MapsPlace]): boolean {
@@ -390,47 +398,24 @@ function localityKey({ structuredAddress }: MapsPlace): string {
   return placeKey(structuredAddress?.locality ?? "");
 }
 
+type StatedContext = StatedArea & { cities: string[] };
+
 function contradicts(
-  first: MapsPlace,
-  { country, towns, cities }: NonNullable<SavedLookup["context"]>,
+  place: MapsPlace,
+  { country, towns, cities }: StatedContext,
 ): boolean {
   const isAbroad =
     country !== undefined &&
-    first.countryCode !== undefined &&
-    !isFrom(first, country);
+    place.countryCode !== undefined &&
+    !isFrom(place, country);
   const listed = cities.map(placeKey);
   const isInOtherListedCity =
     towns.some((town) => listed.includes(town)) &&
-    listed.includes(localityKey(first)) &&
-    !towns.includes(localityKey(first));
+    listed.includes(localityKey(place)) &&
+    ![localityKey(place), ...regionKeys(place)].some((area) =>
+      towns.includes(area),
+    );
   return isAbroad || isInOtherListedCity;
-}
-
-function preferStatedArea(
-  body: unknown,
-  near: LatLng | undefined,
-  saved: SavedLookup | null,
-  filter: string,
-): unknown {
-  if (near || !saved?.context) return body;
-  const { context } = saved;
-  const { country, towns, cities } = context;
-  const places = readPlaces(body);
-  if (cities.length === 0 && country !== undefined)
-    return { results: places.filter((place) => !contradicts(place, context)) };
-  const [first, ...others] = places.filter((place) =>
-    matchesSavedPlace(place, saved, filter),
-  );
-  if (!first || !contradicts(first, context)) return body;
-  const stated = others.find(
-    (place) =>
-      towns.includes(localityKey(place)) &&
-      !contradicts(place, context) &&
-      !isNear(place, first),
-  );
-  return stated
-    ? { results: [stated, ...places.filter((place) => place !== stated)] }
-    : body;
 }
 
 function foundNearby(
@@ -441,18 +426,13 @@ function foundNearby(
   onDistant: OnDistant | undefined,
 ): boolean {
   if (!near || !saved || !onDistant) return false;
-  const match = (
-    centre?: LatLng,
-    names = (place: MapsPlace) => namesSavedPlace(place, saved, filter),
-  ) => firstPlace(body, centre, false, false, names) !== null;
-  if (
-    match(near, ({ name }) => placeKey(name ?? "") === placeKey(saved.name))
-  ) {
-    onDistant(false);
-    return true;
-  }
-  if (!match(near) && match()) onDistant(true);
-  return false;
+  const match = (centre?: LatLng) =>
+    firstPlace(body, centre, false, false, (place) =>
+      namesSavedPlace(place, saved, filter),
+    ) !== null;
+  const isNearby = match(near);
+  if (isNearby || match()) onDistant(!isNearby);
+  return isNearby;
 }
 
 function firstSavedPlace(
@@ -593,20 +573,6 @@ function onlyVenueNamed(
     : undefined;
 }
 
-function lookupParams(
-  query: string,
-  near: LatLng | undefined,
-  saved: SavedLookup | null,
-): URLSearchParams {
-  const country =
-    saved?.context?.cities.length === 0 ? saved.context.country : undefined;
-  return new URLSearchParams({
-    q: query.slice(0, 200),
-    ...(near ? { searchLocation: `${near.lat},${near.lng}` } : {}),
-    ...(country ? { limitToCountries: country } : {}),
-  });
-}
-
 function resultFilters(kind: "search" | "geocode" | SavedLookup): string[] {
   if (kind === "geocode") return [""];
   if (kind === "search") return ["Poi,Address", "Poi"];
@@ -627,20 +593,161 @@ export async function appleMapsFind(
   onDistant?: OnDistant,
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const replies: unknown[] = [];
-  const found = await findPlace(
-    accessToken,
-    kind,
-    query,
-    near,
-    fetchImpl,
-    includeCity,
-    replies,
-    onDistant,
-  );
+  const fetchOnce = askOnce(fetchImpl);
+  const pick = (lookup: typeof kind) =>
+    findPlace(
+      accessToken,
+      lookup,
+      query,
+      near,
+      fetchOnce,
+      includeCity,
+      replies,
+      onDistant,
+    );
+  const picked = await pickForClue(kind, replies, pick);
+  const found =
+    near || typeof kind !== "object" || picked === UNAVAILABLE
+      ? picked
+      : await inStatedArea(accessToken, kind, query, picked, replies, {
+          fetchImpl,
+          includeCity,
+        });
   if (found === null || found === UNAVAILABLE || !found.appleId) return found;
   const name = typeof kind === "object" ? kind.name : query;
   const onlyVenue = onlyVenueNamed(name, found.appleId, replies);
   return onlyVenue ? { ...found, onlyVenue } : found;
+}
+
+function askOnce(fetchImpl: typeof fetch): typeof fetch {
+  const asked = new Map<string, Promise<Response>>();
+  return async (input, init) => {
+    const url = String(input);
+    const reply = asked.get(url) ?? fetchImpl(input, init);
+    asked.set(url, reply);
+    return (await reply).clone();
+  };
+}
+
+async function searchCountry(
+  accessToken: string,
+  query: string,
+  country: string,
+  filter: string,
+  fetchImpl: typeof fetch,
+): Promise<MapsPlace[] | typeof UNAVAILABLE> {
+  const params = new URLSearchParams({
+    q: query.slice(0, 200),
+    limitToCountries: country,
+    resultTypeFilter: filter,
+  });
+  try {
+    const response = await appleGet(accessToken, "search", params, fetchImpl);
+    if (!response.ok) {
+      reportRefusal("search", response.status);
+      return isTemporary(response.status) ? UNAVAILABLE : [];
+    }
+    return readPlaces(await response.json()).filter(
+      (place) => place.countryCode === undefined || isFrom(place, country),
+    );
+  } catch (error) {
+    reportUnavailable("search", { error });
+    return UNAVAILABLE;
+  }
+}
+
+function placeFound(
+  found: FoundPlace | null | typeof UNAVAILABLE,
+  replies: unknown[],
+): MapsPlace | undefined {
+  if (found === null || found === UNAVAILABLE) return undefined;
+  return replies
+    .flatMap(readPlaces)
+    .find(
+      ({ id, coordinate }) =>
+        id === found.appleId &&
+        coordinate.latitude === found.lat &&
+        coordinate.longitude === found.lng,
+    );
+}
+
+function isInOnlyArea(
+  place: MapsPlace,
+  { country, towns }: StatedArea,
+): boolean {
+  if (towns.length === 0)
+    return country !== undefined && isFrom(place, country);
+  const areas = [
+    localityKey(place),
+    ...(hasStates(place) ? [] : regionKeys(place)),
+  ];
+  return (
+    towns.length === 1 &&
+    areas.includes(towns[0]) &&
+    (country === undefined ||
+      place.countryCode === undefined ||
+      isFrom(place, country))
+  );
+}
+
+async function pickForClue(
+  kind: "search" | "geocode" | SavedLookup,
+  replies: unknown[],
+  pick: (
+    kind: "search" | "geocode" | SavedLookup,
+  ) => ReturnType<typeof findPlace>,
+): ReturnType<typeof findPlace> {
+  if (typeof kind !== "object" || !kind.context || !kind.hasBranchClue)
+    return pick(kind);
+  if (kind.context.towns.length > 1) return pick(kind);
+  const plain = await pick({ ...kind, hasBranchClue: false });
+  const place = placeFound(plain, replies);
+  return place && isInOnlyArea(place, kind.context) ? plain : pick(kind);
+}
+
+async function inStatedArea(
+  accessToken: string,
+  saved: SavedLookup,
+  query: string,
+  picked: FoundPlace | null,
+  replies: unknown[],
+  options: { fetchImpl: typeof fetch; includeCity: boolean },
+): Promise<FoundPlace | null | typeof UNAVAILABLE> {
+  const { context } = saved;
+  if (!context) return picked;
+  const { country, towns, cities } = context;
+  const places = replies.flatMap(readPlaces);
+  const first = placeFound(picked, replies);
+  if (first && !contradicts(first, context)) return picked;
+  const isNamed = (place: MapsPlace) => matchesSavedPlace(place, saved, "Poi");
+  let stated: MapsPlace | undefined;
+  if (cities.length > 0) {
+    stated = places.find(
+      (place) =>
+        first !== undefined &&
+        isNamed(place) &&
+        towns.includes(localityKey(place)) &&
+        !contradicts(place, context) &&
+        !isNear(place, first),
+    );
+  } else if (country !== undefined) {
+    const [filter] = resultFilters(saved);
+    const { fetchImpl } = options;
+    const inCountry = await searchCountry(
+      accessToken,
+      query,
+      country,
+      filter,
+      fetchImpl,
+    );
+    if (inCountry === UNAVAILABLE) return UNAVAILABLE;
+    stated =
+      inCountry.find(isNamed) ??
+      inCountry.find((place) => namesSavedPlace(place, saved, filter));
+  }
+  return stated
+    ? firstPlace({ results: [stated] }, undefined, false, options.includeCity)
+    : picked;
 }
 
 async function findPlace(
@@ -655,7 +762,10 @@ async function findPlace(
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const path = kind === "geocode" ? "geocode" : "search";
   const saved = typeof kind === "object" ? kind : null;
-  const params = lookupParams(query, near, saved);
+  const params = new URLSearchParams({
+    q: query.slice(0, 200),
+    ...(near ? { searchLocation: `${near.lat},${near.lng}` } : {}),
+  });
   const filters = resultFilters(kind);
   let ranked: FoundPlace | null = null;
   let branch: FoundPlace | null = null;
@@ -682,7 +792,6 @@ async function findPlace(
       return geographic ?? UNAVAILABLE;
     }
     replies.push(body);
-    body = preferStatedArea(body, near, saved, filter);
     const mixed = filter === "Poi,Address";
     const matches = saved
       ? (place: z.infer<typeof placeSchema>) =>
@@ -727,30 +836,20 @@ export async function appleMapsFindInArea(
     (countryAlone && (homeCountry === null || country === homeCountry))
   )
     return null;
-  const params = new URLSearchParams({
-    q: `${place.names[0]}, ${place.area}`.slice(0, 200),
-    limitToCountries: country,
-    resultTypeFilter: "Poi,Address",
-  });
-  let body: unknown;
-  try {
-    const response = await appleGet(accessToken, "search", params, fetchImpl);
-    if (!response.ok) {
-      reportRefusal("search", response.status);
-      return isTemporary(response.status) ? UNAVAILABLE : null;
-    }
-    body = await response.json();
-  } catch (error) {
-    reportUnavailable("search", { error });
-    return UNAVAILABLE;
-  }
+  const found = await searchCountry(
+    accessToken,
+    `${place.names[0]}, ${place.area}`,
+    country,
+    "Poi,Address",
+    fetchImpl,
+  );
+  if (found === UNAVAILABLE) return UNAVAILABLE;
   const names = place.names.map(placeKey);
-  const named = readPlaces(body).filter(
-    (found) =>
-      !!found.name &&
-      names.includes(placeKey(found.name)) &&
-      isFrom(found, country) &&
-      !isInAnotherState(found, towns),
+  const named = found.filter(
+    (candidate) =>
+      !!candidate.name &&
+      names.includes(placeKey(candidate.name)) &&
+      !isInAnotherState(candidate, towns),
   );
   const matches = countryAlone
     ? named

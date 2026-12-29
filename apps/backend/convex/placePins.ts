@@ -303,7 +303,9 @@ export const toLocate = internalQuery({
       singleCity,
       centre: singleCity ? lookupCentre(pins) : null,
       reference:
-        pins.length > 0 ? { lat: pins[0].lat, lng: pins[0].lng } : null,
+        pins.length > 0 && !keepNearby(pins, pins[0]).includes(null)
+          ? { lat: pins[0].lat, lng: pins[0].lng }
+          : null,
     };
   },
 });
@@ -497,8 +499,13 @@ export const storePins = internalMutation({
     const next = new Map<string, Pin>();
     for (const pin of [...(item.placePins ?? []), ...found]) {
       const key = savedPlaceKey(pin.name, item.cities);
-      if (wanted.has(key))
-        next.set(key, keepAppleId(next.get(key), inSourceCity(pin, item)));
+      const stored = next.get(key);
+      const isWorse =
+        stored !== undefined &&
+        isStatedElsewhere(stored, item) &&
+        !isStatedElsewhere(pin, item);
+      if (wanted.has(key) && !isWorse)
+        next.set(key, keepAppleId(stored, inSourceCity(pin, item)));
     }
     const cuisines = cuisinesByPlace(item);
     const pins = nearEachOther([...next.values()], item)
@@ -556,20 +563,10 @@ function isCountryAlone({ country, towns }: StatedArea): boolean {
   return country !== undefined && towns.length === 0;
 }
 
-function cityPoint(
-  looked: Looked[],
-  areas: StatedAreas,
-  city: string,
-): LatLng | null {
-  const pointsOf = (matches: (place: Looked) => boolean) =>
-    looked.filter(matches).flatMap(({ at }) => (at ? [at] : []));
-  const inCity = pointsOf(
-    ({ at }) => !!at?.city && cityKey(at.city) === cityKey(city),
+function cityPoint(looked: Looked[], city: string): LatLng | null {
+  const points = looked.flatMap(({ at }) =>
+    at?.city && cityKey(at.city) === cityKey(city) ? [at] : [],
   );
-  const points =
-    inCity.length > 0
-      ? inCity
-      : pointsOf(({ name }) => areas.get(name)?.area === "");
   return lookupCentre(points) ?? points[0] ?? null;
 }
 
@@ -670,12 +667,7 @@ async function lookUp(
   );
   const statedOf = (name: string) => areas.get(name)?.stated ?? { towns: [] };
   const lookupOf = (name: string) =>
-    savedLookup(
-      name,
-      cities,
-      cityKeys,
-      queries.has(name) && !isCountryAlone(statedOf(name)),
-    );
+    savedLookup(name, cities, cityKeys, queries.has(name));
   const find = async (name: string, near: LatLng | undefined) => {
     const query = lookupQuery(queries.get(name) ?? name, city);
     const at = await appleMapsFind(
@@ -724,7 +716,7 @@ async function lookUp(
         looked,
         areas,
         city,
-        anchor ?? reference ?? cityPoint(looked, areas, city),
+        anchor ?? cityPoint(looked, city) ?? reference,
         { farAway, unavailable },
       )
     : new Set<string>();

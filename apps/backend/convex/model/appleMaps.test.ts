@@ -486,7 +486,7 @@ describe("appleMapsFind", () => {
         });
         expect(await run(lookup, paris, at(48.86))).toEqual({
           found: `${name} 48.86`,
-          reported: name === "Carette" ? [false] : [],
+          reported: name === "Angelina" ? [] : [false],
         });
       },
     );
@@ -507,11 +507,11 @@ describe("appleMapsFind", () => {
         [false],
       ],
       [
-        "keeps a distant match when only a longer name is nearby",
+        "takes back a distant match when a longer name is nearby",
         [venue("Carette", 45, "Bakery")],
         [venue("Carette Trocadéro", 48.86, "Bakery")],
         "Carette Trocadéro 48.86",
-        [true],
+        [true, false],
       ],
     ])("%s", async (_case, mixed, poi, found, reported) => {
       const lookup = {

@@ -28,7 +28,7 @@ const LISBON = [
 ];
 const CAPELA = venue("Capela dos Ossos", [38.5687, -7.9087], "Évora", "PT");
 
-function apple(venues: Venue[], home = "PT") {
+function apple(venues: Venue[], home = "PT", isLoose = false) {
   const requests: URL[] = [];
   vi.stubGlobal(
     "fetch",
@@ -43,8 +43,9 @@ function apple(venues: Venue[], home = "PT") {
       const only = url.searchParams.get("limitToCountries");
       return Response.json({
         results: venues
-          .filter(({ name }) =>
-            asked.startsWith(name.toLowerCase().split(" ")[0]),
+          .filter(
+            ({ name }) =>
+              isLoose || asked.startsWith(name.toLowerCase().split(" ")[0]),
           )
           .filter(({ country }) => only === null || country === only)
           .map(({ name, at: [latitude, longitude], ...place }) => ({
@@ -272,9 +273,14 @@ describe("a one-city video that also names a distant place", () => {
       ).toBe("Mak Lisbon");
     });
 
-    it("prefers the exact name in the stated town over a longer name nearby", async () => {
+    it("keeps a longer name nearby over the exact name in a far town of the same name", async () => {
       const cafe = venue("Mak Cafe", [38.712, -9.14], "Lisbon", "PT");
-      expect(await lookBoth([far], [cafe], "Évora")).toBe("Mak Évora");
+      expect(await lookBoth([far], [cafe], "Évora")).toBe("Mak Cafe Lisbon");
+    });
+
+    it("prefers the exact name in the stated town over other venues nearby", async () => {
+      const other = venue("Igreja", [38.712, -9.14], "Lisbon", "PT");
+      expect(await lookBoth([far], [other], "Évora")).toBe("Mak Évora");
     });
   });
 
@@ -601,7 +607,9 @@ describe("a video of a country, several cities or the world", () => {
       ...clue("Ichiran", "Japan"),
     });
     expect((await look()).pins).toEqual({ Ichiran: "Ichiran Fukuoka" });
-    expect(requests[0].searchParams.get("limitToCountries")).toBe("JP");
+    expect(
+      requests.map(({ searchParams }) => searchParams.get("limitToCountries")),
+    ).toEqual([null, "JP"]);
   });
 
   it("takes Apple's first branch when only the country is known", async () => {
@@ -613,16 +621,6 @@ describe("a video of a country, several cities or the world", () => {
     const result = await look();
     expect(result.pins).toEqual({ Ichiran: "Ichiran Fukuoka" });
     expect(result.listed).toEqual(["Ichiran"]);
-  });
-
-  it("finds nothing rather than a namesake outside the stated country", async () => {
-    apple([ICHIRAN[0]]);
-    const { look } = await save({
-      places: ["Ichiran"],
-      ...clue("Ichiran", "Japan"),
-    });
-    const result = await look();
-    expect(result.pins).toEqual({});
   });
 
   it("pins stops across continents, each in the city it is named with", async () => {
@@ -1015,5 +1013,234 @@ describe("a video that states no area", () => {
     ]);
     const { look } = await save({ cities: ["New York"], places: ["Joe's"] });
     expect((await look()).pins).toEqual({ "Joe's": "Joe's Jersey City" });
+  });
+});
+
+describe("a clue that must not move a correct pin", () => {
+  const moma = [
+    venue("The Museum of Modern Art", [40.76, -73.98], "New York", "US"),
+    venue("MoMA Design Store", [40.72, -74.0], "New York", "US"),
+  ];
+  const laduree = [
+    venue("Ladurée Covent Garden", [51.51, -0.12], "London", "GB"),
+    venue("Ladurée", [48.87, 2.3], "Paris", "FR"),
+    venue("Ladurée", [51.5, -0.16], "London", "GB"),
+  ];
+
+  it.each<[string, string[], string, string | null, Venue[], string]>([
+    [
+      "no clue",
+      ["New York", "Boston"],
+      "MoMA",
+      null,
+      moma,
+      "The Museum of Modern Art New York",
+    ],
+    [
+      "only its city",
+      ["New York", "Boston"],
+      "MoMA",
+      "New York",
+      moma,
+      "The Museum of Modern Art New York",
+    ],
+    [
+      "its city and country",
+      ["New York", "Boston"],
+      "MoMA",
+      "New York, USA",
+      moma,
+      "The Museum of Modern Art New York",
+    ],
+    [
+      "only a country",
+      [],
+      "MoMA",
+      "USA",
+      moma,
+      "The Museum of Modern Art New York",
+    ],
+    [
+      "a neighbourhood called like a country",
+      ["Hong Kong"],
+      "Mak",
+      "Jordan",
+      [
+        venue("Mak Man Kee", [22.281, 114.155], "Hong Kong", "HK"),
+        venue("Mak", [22.3, 114.17], "Hong Kong", "HK"),
+      ],
+      "Mak Man Kee Hong Kong",
+    ],
+    [
+      "an island two countries share",
+      [],
+      "Giant's Causeway",
+      "Ireland",
+      [
+        venue("Giant's Causeway", [55.24, -6.51], "Bushmills", "GB"),
+        venue("Giant's Causeway", [53.35, -6.26], "Dublin", "IE"),
+      ],
+      "Giant's Causeway Bushmills",
+    ],
+    [
+      "a short name for a state",
+      [],
+      "Tops Diner",
+      "Jersey",
+      [
+        venue("Tops Diner", [40.75, -74.16], "East Newark", "US"),
+        venue("Tops Diner", [49.19, -2.11], "Saint Helier", "JE"),
+      ],
+      "Tops Diner East Newark",
+    ],
+    [
+      "the country around an enclave",
+      [],
+      "St. Peter's Basilica",
+      "Italy",
+      [
+        venue("St. Peter's Basilica", [41.9, 12.45], "Vatican City", "VA"),
+        venue("St. Peter's Basilica", [45.46, 9.19], "Milan", "IT"),
+      ],
+      "St. Peter's Basilica Vatican City",
+    ],
+    [
+      "a country Apple has nothing in",
+      [],
+      "Ichiran",
+      "Japan",
+      [venue("Ichiran", [40.75, -73.99], "New York", "US")],
+      "Ichiran New York",
+    ],
+    [
+      "a city where Apple adds to the name",
+      ["Paris", "Seattle"],
+      "Mak",
+      "Paris",
+      [
+        venue("Mak Luxembourg", [48.85, 2.34], "Paris", "FR"),
+        venue("Mak", [47.61, -122.33], "Seattle", "US"),
+      ],
+      "Mak Luxembourg Paris",
+    ],
+    [
+      "the branch in Apple's title",
+      ["Paris", "London"],
+      "Ladurée",
+      "Covent Garden, London",
+      laduree,
+      "Ladurée Covent Garden London",
+    ],
+    [
+      "a state that shares a listed city's name",
+      ["Washington", "Seattle"],
+      "Mak",
+      "Capitol Hill, Washington",
+      [
+        venue("Mak", [47.62, -122.32], "Seattle", "US", "Washington"),
+        venue(
+          "Mak",
+          [38.89, -77.0],
+          "Washington",
+          "US",
+          "District of Columbia",
+        ),
+      ],
+      "Mak Seattle",
+    ],
+  ])(
+    "keeps Apple's pick when the video states %s",
+    async (_case, cities, place, location, venues, found) => {
+      apple(venues, venues[0].country, true);
+      const { look } = await save({
+        cities,
+        places: [place],
+        ...(location === null ? {} : clue(place, location)),
+      });
+      expect((await look()).pins).toEqual({ [place]: found });
+    },
+  );
+
+  it.each(["Évora, Portugal", "Marrakesh, Morocco", "Morocco"])(
+    "keeps a day trip stated in %s when a refresh finds its name nearby",
+    async (location) => {
+      const far = location.includes("Portugal")
+        ? venue("Mak", [38.57, -7.91], "Évora", "PT")
+        : venue("Mak", [31.63, -7.99], "Marrakesh", "MA");
+      apple([...LISBON, far]);
+      const { t, itemId, look } = await save({
+        cities: ["Lisbon"],
+        places: ["Rocco", "Picapau", "Alba", "Mak"],
+        ...clue("Mak", location),
+      });
+      const first = await look();
+      expect(first.pins.Mak).toBe(`Mak ${far.town}`);
+      apple([...LISBON, venue("Mak", [38.712, -9.14], "Lisbon", "PT"), far]);
+      await t.action(internal.placePins.locateItem, { itemId, refresh: true });
+      expect(await look()).toEqual(first);
+    },
+  );
+
+  it("does not take a wrong match for the middle of the video's city", async () => {
+    apple(
+      [
+        venue("Aa", [30.27, -97.74], "Austin", "US", "Texas"),
+        venue("Mak", [40.71, -73.96], "Brooklyn", "US", "New York"),
+      ],
+      "US",
+    );
+    const { t, itemId, look } = await save({
+      cities: ["New York"],
+      places: ["Aa", "Mak"],
+      ...clue("Mak", "Williamsburg, Brooklyn"),
+    });
+    expect((await look()).cities).toMatchObject({ Mak: "New York" });
+    await t.action(internal.placePins.locateItem, { itemId, refresh: true });
+    expect((await look()).cities).toMatchObject({ Mak: "New York" });
+  });
+
+  it.each([
+    ["1412 S Congress Ave, Austin, TX 78704", "Güero's Austin"],
+    ["1412 S Congress Ave, Austin, TX 78704, USA", "Güero's Austin"],
+  ])("reads the town from a postal address: %s", async (location, found) => {
+    apple(
+      [
+        ...["Aa", "Bb", "Cc"].map((name, i) =>
+          venue(name, [40.71 + i / 100, -74.0], "New York", "US", "New York"),
+        ),
+        {
+          ...venue("Güero's", [30.25, -97.75], "Austin", "US", "Texas"),
+          code: "TX",
+        },
+      ],
+      "US",
+    );
+    const { look } = await save({
+      cities: ["New York"],
+      places: ["Aa", "Bb", "Cc", "Güero's"],
+      ...clue("Güero's", location),
+    });
+    expect((await look()).pins).toMatchObject({ "Güero's": found });
+  });
+
+  it("reads a listed city beside its postcode, and China as a country", async () => {
+    apple([laduree[1], laduree[2]]);
+    const london = await save({
+      cities: ["Paris", "London"],
+      places: ["Ladurée"],
+      ...clue("Ladurée", "Burlington Arcade, London W1J 0QJ"),
+    });
+    expect((await london.look()).pins).toEqual({ Ladurée: "Ladurée London" });
+    apple([
+      venue("Din Tai Fung", [40.76, -73.98], "New York", "US"),
+      venue("Din Tai Fung", [31.23, 121.47], "Shanghai", "CN"),
+    ]);
+    const china = await save({
+      places: ["Din Tai Fung"],
+      ...clue("Din Tai Fung", "China"),
+    });
+    expect((await china.look()).pins).toEqual({
+      "Din Tai Fung": "Din Tai Fung Shanghai",
+    });
   });
 });

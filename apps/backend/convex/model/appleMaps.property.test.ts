@@ -53,25 +53,37 @@ const save = fc.record({
   ),
 });
 
-it("replaces Apple's first match only with the same name in the stated town, far away", async () => {
+it("replaces the usual pick only when it contradicts the stated area", async () => {
   await fc.assert(
     fc.asyncProperty(save, async ({ venues, cities, clue }) => {
       const stated = readStatedArea(
         clue,
         cities.length === 1 ? cities[0] : undefined,
       );
-      const find = async (context?: typeof stated & { cities: string[] }) => {
+      const find = async (
+        context?: typeof stated & { cities: string[] },
+        hasBranchClue = clue !== "",
+      ) => {
         const found = await appleMapsFind(
           "t",
           {
             target: "place",
             name: "Mak",
-            hasBranchClue: stated.towns.length > 0,
+            hasBranchClue,
             context,
           },
           "Mak",
           undefined,
-          async () => Response.json({ results: venues }),
+          async (input) => {
+            const only = new URL(String(input)).searchParams.get(
+              "limitToCountries",
+            );
+            return Response.json({
+              results: venues.filter(
+                ({ countryCode }) => only === null || countryCode === only,
+              ),
+            });
+          },
         );
         const id =
           found === null || found === "unavailable" ? null : found.appleId;
@@ -80,16 +92,32 @@ it("replaces Apple's first match only with the same name in the stated town, far
       const first = await find();
       const picked = await find({ ...stated, cities });
       if (picked?.id === first?.id) return;
+      const plain = await find(undefined, false);
+      const area = [
+        placeKey(plain?.structuredAddress.locality ?? ""),
+        placeKey(plain?.structuredAddress.administrativeArea ?? ""),
+        plain?.countryCode,
+      ];
+      if (
+        picked?.id === plain?.id &&
+        stated.towns.length < 2 &&
+        area.includes(stated.towns[0] ?? stated.country)
+      )
+        return;
+      const { locality, administrativeArea } = first!.structuredAddress;
       const isAbroad = (place: typeof first) =>
         stated.country !== undefined &&
         place?.countryCode !== undefined &&
         place.countryCode !== stated.country;
-      if (cities.length === 0) {
-        expect([isAbroad(first), isAbroad(picked)]).toEqual([true, false]);
-        return;
-      }
-      const exact = venues.find(({ name }) => name === "Mak")!;
-      const [from, to] = [exact, picked!].map(({ coordinate }) => ({
+      const isInOtherCity =
+        cities.includes(locality) &&
+        ![locality, administrativeArea].some((area) =>
+          stated.towns.includes(placeKey(area)),
+        );
+      expect(isAbroad(first) || isInOtherCity).toBe(true);
+      expect(isAbroad(picked)).toBe(false);
+      if (cities.length === 0) return;
+      const [from, to] = [first!, picked!].map(({ coordinate }) => ({
         lat: coordinate.latitude,
         lng: coordinate.longitude,
       }));
@@ -98,9 +126,6 @@ it("replaces Apple's first match only with the same name in the stated town, far
       expect(stated.towns).toContain(
         placeKey(picked?.structuredAddress.locality ?? ""),
       );
-      expect(
-        isAbroad(exact) || cities.includes(exact.structuredAddress.locality),
-      ).toBe(true);
     }),
     { numRuns: 1000 },
   );
