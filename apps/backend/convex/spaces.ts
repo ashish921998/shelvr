@@ -10,7 +10,7 @@ import { rateLimiter } from "./model/rateLimiter";
 import { cityKey, tidyCity } from "./model/trip";
 import { logEvent } from "./model/log";
 import { SPACE_READ_RESERVE } from "./model/spaceOrder";
-import { citySaves, readyPlaceSavesNewestFirst } from "./items";
+import { readyCityRows } from "./items";
 
 const spaceFields = {
   _id: v.id("spaces"),
@@ -113,12 +113,8 @@ export const ensureCitySpace = authedMutation({
     const { userId } = ctx;
     const name = validateSpaceName(tidyCity(args.city));
     await requireProEntitlement(ctx, userId);
-    const saves = citySaves(
-      await readyPlaceSavesNewestFirst(ctx, userId),
-      args.city,
-      1,
-    );
-    if (saves.length === 0) {
+    const { rows } = await readyCityRows(ctx, userId, args.city, 1);
+    if (rows.length === 0) {
       throw new ConvexError({
         code: "city_empty",
         message: "No ready saves in this city",

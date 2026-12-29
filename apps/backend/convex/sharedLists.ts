@@ -697,20 +697,26 @@ function youWent(row: Doc<"sharedListPlaces">, userId: Id<"users">): boolean {
   return went.some((entry) => entry.userId === userId);
 }
 
-async function listPlanRows(
+async function listCityRows(
   ctx: QueryCtx,
   listId: Id<"sharedLists">,
-  userId: Id<"users">,
   city: string,
 ) {
   const wanted = cityKey(city);
-  const inCity = (await listPlaces(ctx, listId)).filter(
+  return (await listPlaces(ctx, listId)).filter(
     (row) => cityKey(row.city) === wanted,
   );
+}
+
+async function listPlanRows(
+  ctx: QueryCtx,
+  inCity: Doc<"sharedListPlaces">[],
+  userId: Id<"users">,
+) {
   const visits = await userVisits(ctx, userId);
   const visited = visitMatcher(visits, inCity);
   const rows = inCity.filter((row) => !youWent(row, userId) && !visited(row));
-  return { inCity, rows, visits };
+  return { rows, visits };
 }
 
 export const listDateStarts = authedQuery({
@@ -718,7 +724,9 @@ export const listDateStarts = authedQuery({
   returns: v.array(dateStartValidator),
   handler: async (ctx, { listId, city }) => {
     if (!(await memberList(ctx, listId, ctx.userId))) return [];
-    const { rows } = await listPlanRows(ctx, listId, ctx.userId, city);
+    const inCity = await listCityRows(ctx, listId, city);
+    if (inCity.every((row) => youWent(row, ctx.userId))) return [];
+    const { rows } = await listPlanRows(ctx, inCity, ctx.userId);
     return rows.map(({ name, lat, lng, appleId }) => ({
       name,
       lat,
@@ -736,12 +744,8 @@ export async function claimListPlan(
   options: { bucket: "makePlan" | "createTripPlan"; needsPlaces: boolean },
 ): Promise<ListPlanClaim> {
   const list = await requireCoveredList(ctx, listId, userId);
-  const { inCity, rows, visits } = await listPlanRows(
-    ctx,
-    list._id,
-    userId,
-    city,
-  );
+  const inCity = await listCityRows(ctx, list._id, city);
+  const { rows, visits } = await listPlanRows(ctx, inCity, userId);
   if (options.needsPlaces && rows.length === 0) {
     throw new Error("No places in this city");
   }

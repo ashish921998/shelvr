@@ -1,4 +1,8 @@
 # Format staged files with Prettier via lint-staged.
+if GIT_LITERAL_PATHSPECS=0 GIT_NOGLOB_PATHSPECS=0 GIT_GLOB_PATHSPECS=0 \
+  git diff --cached --quiet --no-ext-diff --no-renames --diff-filter=ACMR -- '*.ts' '*.tsx' '*.js' '*.jsx' '*.json' '*.md'; then
+  exit 0
+fi
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
 for root in "$PWD" "$main"; do
   tools="$root/node_modules/.bin" lint_staged="$root/node_modules/lint-staged/bin/lint-staged.js"

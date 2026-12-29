@@ -95,10 +95,11 @@ export function nextWeeklyDigestAt(now: number, timezone = "UTC"): number {
   throw new Error("Could not calculate weekly notification time");
 }
 
-export function localHour(instant: number, timezone?: string): number {
-  return new Date(
-    localTimestamp(wallClockFormatter(timezone), instant),
-  ).getUTCHours();
+export function localHour(
+  instant: number,
+  formatter: Intl.DateTimeFormat,
+): number {
+  return new Date(localTimestamp(formatter, instant)).getUTCHours();
 }
 
 export function nextLocalHourAt(

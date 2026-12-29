@@ -208,6 +208,9 @@ frames() {
   log "$1 frames: $(grep -E 'Total frames rendered|Janky frames:|50th percentile|90th percentile|99th percentile' "$OUT/gfxinfo-$1.txt" | grep -v legacy | tr -s ' ' | tr '\n' ';')"
 }
 
+source "$(dirname "${BASH_SOURCE[0]}")/emulator-dns.sh"
+wait_for_dns
+
 adb install -r -t "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c || true

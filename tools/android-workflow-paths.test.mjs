@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, readlinkSync, unlinkSync } from "node:fs";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { test } from "node:test";
+import { parse } from "yaml";
 import { createRepo } from "./temp-repo.mjs";
 
 const workflow = readFileSync(".github/workflows/android.yml", "utf8");
@@ -94,5 +95,113 @@ test("emulator scope distinguishes test inputs from runtime changes", (t) => {
     const output = readFileSync(outputFile, "utf8");
     unlinkSync(outputFile);
     assert.equal(output.trim(), "emulator=" + run, path);
+  }
+});
+
+test("Android starts each emulator with its prerequisites and keeps separate evidence", () => {
+  const { build, variants, emulator, benchmark } = parse(workflow).jobs;
+  assert.equal(variants.if, build.if);
+  assert.deepEqual(benchmark.needs, ["build", "variants"]);
+  assert.equal(emulator.needs, "build");
+  assert.equal(emulator.strategy["fail-fast"], false);
+  const scripts = Object.fromEntries(
+    emulator.strategy.matrix.include.map(({ suite, script }) => [
+      suite,
+      script,
+    ]),
+  );
+  assert.equal(
+    emulator.steps.find((step) => step.with?.script).with.script,
+    "${{ matrix.script }}",
+  );
+  assert.equal(
+    emulator.steps.at(-1).with.name,
+    "emulator-checks-${{ matrix.suite }}",
+  );
+
+  const run = (script, screens = "0") =>
+    execFileSync(
+      "bash",
+      [
+        "-eu",
+        "-c",
+        `
+      bash() { echo "\${1##*/} \${*:2}"; }
+      adb() { echo "adb $*"; }
+      ${script}`,
+      ],
+      { encoding: "utf8", env: { ...process.env, SCREENS: screens } },
+    )
+      .trim()
+      .split("\n");
+  const commands = (script) => run(script).map((line) => line.split(" ")[0]);
+  assert.deepEqual(commands(scripts.session), [
+    "emulator-checks.sh",
+    "locale-screenshots.sh",
+    "share-checks.sh",
+  ]);
+  assert.deepEqual(commands(scripts.library), [
+    "library-checks.sh",
+    "map-checks.sh",
+  ]);
+  assert.match(run(scripts.library)[1], / --separate-account$/);
+  const light = [
+    "adb install -t build/app-debug.apk",
+    "account-checks.sh build/emulator-checks/account",
+  ];
+  assert.deepEqual(run(scripts.account), light);
+  assert.deepEqual(run(scripts.account, "1"), [
+    ...light,
+    "adb shell cmd uimode night yes",
+    "account-checks.sh build/emulator-checks/account-dark",
+  ]);
+});
+
+test("each fresh emulator waits for backend DNS before clearing app data", (t) => {
+  const repo = createRepo("android-dns-");
+  t.after(repo.remove);
+  for (const suite of ["emulator", "library", "account"]) {
+    for (const ready of ["yes", "no"]) {
+      const run = spawnSync("bash", ["-s"], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          BACKEND_HOST: "backend.test",
+          ANDROID_SERIAL: "emulator-1234",
+          REPLACE_INSTALL: "1",
+          READY: ready,
+          SUITE: suite,
+          OUTPUT: repo.dir,
+        },
+        input: `
+          sleep() { SECONDS=$((SECONDS + 181)); }
+          adb() {
+            case "$*" in
+              *getprop*) echo 1 ;;
+              *"pm list packages"*) echo package:app.shelvr.save.preview ;;
+              "shell ping -c 1 -W 2 backend.test")
+                if [[ "$READY" == yes ]]; then echo "PING backend.test"; else echo "unknown host"; fi ;;
+              "shell pm clear "*) echo "cleared" >&2; exit 42 ;;
+            esac
+          }
+          case "$SUITE" in
+            account) source apps/android/tools/account-checks.sh "$OUTPUT" ;;
+            library) source apps/android/tools/library-checks.sh test.apk "$OUTPUT" ;;
+            emulator) source apps/android/tools/emulator-checks.sh test.apk "$OUTPUT" ;;
+          esac
+        `,
+        timeout: 5000,
+      });
+      if (ready === "yes") {
+        assert.equal(run.status, 42, run.stderr);
+        assert.match(run.stdout, /resolves backend\.test/);
+      } else {
+        assert.equal(run.status, 1, run.stderr);
+        assert.match(run.stdout, /could not resolve backend\.test/);
+        assert.doesNotMatch(run.stderr, /cleared/);
+        if (suite === "emulator")
+          assert.match(run.stdout, /screenshot failure-dns\.png/);
+      }
+    }
   }
 });
