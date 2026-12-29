@@ -8,9 +8,6 @@ destination=${2:-upload}
 case "$destination" in upload | export) ;; *) usage ;; esac
 
 ios=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-out="$ios/build/release-$build"
-rm -rf "$out"
-mkdir -p "$out"
 
 debug_token=$(sed -n 's/^POSTHOG_PROJECT_TOKEN=//p' "$ios/.env.local" 2>/dev/null | tail -n 1)
 if [ -n "$debug_token" ] && [ "${POSTHOG_PROJECT_TOKEN:-}" = "$debug_token" ]; then
@@ -27,6 +24,11 @@ if [ -n "${APP_STORE_CONNECT_KEY_ID:-}" ]; then
     -authenticationKeyIssuerID "$APP_STORE_CONNECT_ISSUER_ID" \
     -authenticationKeyPath "$APP_STORE_CONNECT_KEY_PATH"
 fi
+
+mkdir -p "$ios/build"
+release="$ios/build/release-$build"
+out=$(mktemp -d "$release.XXXXXX")
+trap 'rm -rf "$out"' EXIT
 
 xcodebuild -project "$ios/Shelvr.xcodeproj" -scheme Shelvr -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/Shelvr.xcarchive" \
@@ -49,3 +51,18 @@ PLIST
 
 xcodebuild -exportArchive -archivePath "$out/Shelvr.xcarchive" -exportPath "$out" \
   -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates "$@"
+
+node --input-type=module - "$out" "$release" <<'JS'
+import fs from "node:fs";
+const [out, release] = process.argv.slice(2);
+const previous = out + ".previous";
+const replacing = fs.existsSync(release);
+if (replacing) fs.renameSync(release, previous);
+try {
+  fs.renameSync(out, release);
+} catch (error) {
+  if (replacing) fs.renameSync(previous, release);
+  throw error;
+}
+if (replacing) fs.rmSync(previous, { recursive: true });
+JS

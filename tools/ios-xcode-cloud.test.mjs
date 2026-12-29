@@ -5,6 +5,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -50,6 +51,67 @@ function run(ios, file, args, env) {
 function secrets(ios) {
   return readFileSync(join(ios, "Config", "Secrets.xcconfig"), "utf8");
 }
+
+test("a Mac release retry replaces the prior archive only after export succeeds", (t) => {
+  const ios = copyIos();
+  t.after(() => rmSync(join(ios, ".."), { recursive: true }));
+  const release = join(ios, "build", "release-74");
+  const archive = join(release, "Shelvr.xcarchive");
+  mkdirSync(archive, { recursive: true });
+  writeFileSync(join(archive, "marker"), "previous");
+  writeFileSync(join(release, "old.ipa"), "previous");
+  writeFileSync(
+    join(ios, "xcodebuild"),
+    `#!/bin/sh
+set -eu
+step=archive
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -archivePath) archive=$2 ;;
+    -exportPath) step=export; out=$2 ;;
+  esac
+  shift
+done
+if [ "$step" = archive ]; then
+  mkdir -p "$archive"
+  printf new > "$archive/marker"
+else
+  test "$(cat "$archive/marker")" = new
+  printf new > "$out/Shelvr.ipa"
+fi
+if [ "$step" = "$FAIL" ]; then exit 65; fi
+`,
+    { mode: 0o755 },
+  );
+  function retry(fail) {
+    return run(ios, "Config/release.sh", ["74", "export"], {
+      ...VALID,
+      PATH: `${ios}:${process.env.PATH}`,
+      FAIL: fail,
+      ...(fail === "billing" && { EXPO_PUBLIC_REVENUECAT_IOS_KEY: "" }),
+    });
+  }
+  for (const step of ["billing", "archive", "export"]) {
+    const result = retry(step);
+    assert.equal(result.status, step === "billing" ? 1 : 65, result.stderr);
+    assert.equal(readFileSync(join(archive, "marker"), "utf8"), "previous");
+    assert.deepEqual(readdirSync(release).sort(), [
+      "Shelvr.xcarchive",
+      "old.ipa",
+    ]);
+    assert.deepEqual(readdirSync(join(ios, "build")), ["release-74"]);
+  }
+  const result = retry("");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
+  assert.equal(readFileSync(join(release, "Shelvr.ipa"), "utf8"), "new");
+  assert.deepEqual(readdirSync(join(ios, "build")), ["release-74"]);
+  assert.deepEqual(readdirSync(release).sort(), [
+    "ExportOptions.plist",
+    "Shelvr.ipa",
+    "Shelvr.xcarchive",
+  ]);
+});
 
 test("Xcode Cloud writes what the Mac release scripts write, plus the build number", (t) => {
   const cloud = copyIos();
