@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, readlinkSync, unlinkSync } from "node:fs";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { test } from "node:test";
@@ -155,4 +155,54 @@ test("Android starts each emulator with its prerequisites and keeps separate evi
     "adb shell cmd uimode night yes",
     "account-checks.sh build/emulator-checks/account-dark",
   ]);
+});
+
+test("each fresh emulator waits for backend DNS before clearing app data", (t) => {
+  const repo = createRepo("android-dns-");
+  t.after(repo.remove);
+  for (const suite of ["emulator", "library", "account"]) {
+    const script = resolve("apps/android/tools", suite + "-checks.sh");
+    for (const ready of ["yes", "no"]) {
+      const run = spawnSync(
+        "bash",
+        [
+          "-c",
+          `
+          sleep() { SECONDS=$((SECONDS + 181)); }
+          adb() {
+            case "$*" in
+              *getprop*) echo 1 ;;
+              *"pm list packages"*) echo package:app.shelvr.save.preview ;;
+              "shell ping -c 1 -W 2 backend.test")
+                if [[ "$READY" == yes ]]; then echo "PING backend.test"; else echo "unknown host"; fi ;;
+              "shell pm clear "*) echo "cleared" >&2; exit 42 ;;
+            esac
+          }
+          source "$0" "$@"
+        `,
+          script,
+          ...(suite === "account" ? [repo.dir] : ["test.apk", repo.dir]),
+        ],
+        {
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            BACKEND_HOST: "backend.test",
+            ANDROID_SERIAL: "emulator-1234",
+            REPLACE_INSTALL: "1",
+            READY: ready,
+          },
+          timeout: 5000,
+        },
+      );
+      if (ready === "yes") {
+        assert.equal(run.status, 42, run.stderr);
+        assert.match(run.stdout, /resolves backend\.test/);
+      } else {
+        assert.equal(run.status, 1, run.stderr);
+        assert.match(run.stdout, /could not resolve backend\.test/);
+        assert.doesNotMatch(run.stderr, /cleared/);
+      }
+    }
+  }
 });
