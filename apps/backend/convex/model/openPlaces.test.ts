@@ -419,25 +419,40 @@ describe("any input at all", () => {
       .map(foursquare),
   );
 
+  function checkPlace(provider: "overture" | "foursquare", input: unknown) {
+    const result = normalizeOpenPlace(provider, input);
+    if (result.kind === "rejected") return false;
+    expect(placeProblem(result.place)).toBeNull();
+    expect(normalizeOpenPlace(provider, input)).toEqual(result);
+    for (const { values } of openPlaceGroups(result.place))
+      expect(Object.values(values ?? {})).not.toContain(undefined);
+    return true;
+  }
+
   it("is either rejected or a record that passes its own check", () => {
-    let kept = 0;
     fc.assert(
       fc.property(
         fc.constantFrom("overture" as const, "foursquare" as const),
         raw,
         (provider, input) => {
-          const result = normalizeOpenPlace(provider, input);
-          if (result.kind === "rejected") return;
-          kept++;
-          expect(placeProblem(result.place)).toBeNull();
-          expect(normalizeOpenPlace(provider, input)).toEqual(result);
-          for (const { values } of openPlaceGroups(result.place))
-            expect(Object.values(values ?? {})).not.toContain(undefined);
+          checkPlace(provider, input);
         },
       ),
       { numRuns: 500 },
     );
-    expect(kept).toBeGreaterThan(20);
+  });
+
+  it("accepts valid records from both providers and checks their normalized fields", () => {
+    fc.assert(
+      fc.property(fc.nat(), (id) => {
+        const name = `Café ${id}`;
+        expect(
+          checkPlace("overture", overture({ names: { primary: name } })),
+        ).toBe(true);
+        expect(checkPlace("foursquare", foursquare({ name }))).toBe(true);
+      }),
+      { numRuns: 25 },
+    );
   });
 });
 

@@ -75,6 +75,13 @@ function overtureIdsBeside(
 }
 
 it("an older release changes nothing, a repeat changes nothing, and a newer one is never stale", async () => {
+  const first: Delivery = {
+    kind: "import",
+    release: 1,
+    overtureId: "o1",
+    appleId: undefined,
+    name: "Cafe",
+  };
   const seen = { stale: 0, repeated: 0, merged: 0, conflicts: 0 };
   await fc.assert(
     fc.asyncProperty(
@@ -156,6 +163,25 @@ it("an older release changes nothing, a repeat changes nothing, and a newer one 
         await expectProviderRefsConsistent(t);
       },
     ),
+    {
+      examples: [
+        [
+          [
+            first,
+            { kind: "curate", appleId: "a1" },
+            { ...first, release: 2, appleId: "a1" },
+            first,
+          ],
+        ],
+        [
+          [
+            { ...first, appleId: "a1" },
+            { ...first, overtureId: "o2", appleId: "a2" },
+            { ...first, appleId: "a2" },
+          ],
+        ],
+      ],
+    },
   );
   for (const count of Object.values(seen)) expect(count).toBeGreaterThan(0);
 }, 60_000);
