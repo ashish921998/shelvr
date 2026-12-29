@@ -108,6 +108,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("keeps the save reference without copying its URL into date or trip plans", async () => {
+  const { t, itemId } = await setup([]);
+  const city = "Lisbon";
+  const date = await t.mutation(internal.datePlanData.claimDatePlanInternal, {
+    city,
+  });
+  const trip = await t.mutation(
+    internal.tripPlannerData.claimTripPlanInternal,
+    {
+      city,
+      days: 2,
+      interests: [],
+    },
+  );
+  for (const claim of [date, trip]) {
+    if (claim.from !== "saves") throw new Error("Expected a saves claim");
+    expect(claim.sources.map((source) => source.itemId)).toEqual([itemId]);
+    expect(claim.sources[0]).not.toHaveProperty("url");
+  }
+});
+
 it("returns only owned list trips from the shared-only read", async () => {
   const { base, t, tripId } = await setup([{ name: "Market", day: 1 }]);
   expect(
