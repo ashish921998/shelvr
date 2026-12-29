@@ -13,9 +13,7 @@ import {
   placeLocationsValidator,
   postMediaValidator,
 } from "./itemFields";
-import { placeKey } from "./plan";
 import { buildSearchText } from "./searchText";
-import { readStatedArea } from "./tripCountries";
 
 const readingValidator = v.object({
   title: v.optional(v.string()),
@@ -213,18 +211,10 @@ function replaceCluesAndDropTheirPins(
   if (item.placesEdited || words.placeLocations === undefined) return {};
   const cities = words.cities ?? item.cities;
   const key = (name: string) => savedPlaceKey(name, cities);
-  const agreesWithPin = (hint: { name: string; location: string }) => {
-    const { towns } = readStatedArea(hint.location);
-    const pin = item.placePins?.find(
-      ({ name }) => key(name) === key(hint.name),
-    );
-    return towns.every((town) => town === placeKey(pin?.city ?? ""));
-  };
   const changed = new Set(
     words.placeLocations
       .filter(
         (hint) =>
-          !agreesWithPin(hint) &&
           !item.placeLocations?.some(
             (old) =>
               key(old.name) === key(hint.name) &&

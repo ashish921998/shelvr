@@ -382,6 +382,72 @@ function readPlaces(body: unknown): MapsPlace[] {
   });
 }
 
+type Choice = {
+  places: MapsPlace[];
+  isEven: boolean;
+  ruledOut?: MapsPlace[];
+};
+
+function bothOr(places: MapsPlace[], preferred: MapsPlace[]): MapsPlace[] {
+  const both = places.filter((place) => preferred.includes(place));
+  return both.length > 0 ? both : places;
+}
+
+function chooseStated(
+  named: MapsPlace[],
+  { country, towns, cities }: NonNullable<SavedLookup["context"]>,
+): Choice {
+  const inCountry = named.filter(
+    (place) =>
+      country === undefined ||
+      place.countryCode === undefined ||
+      isFrom(place, country),
+  );
+  const inArea =
+    towns.length > 0
+      ? bestIn(inCountry, towns, towns.length === 1)
+      : country === undefined
+        ? []
+        : inCountry;
+  const cityKeys = cities.map(placeKey);
+  const perCity = cityKeys.flatMap((city) => bestIn(named, [city], true));
+  const inCities = named.filter((place) => perCity.includes(place));
+  const statedCities = towns.filter((town) => cityKeys.includes(town));
+  if (statedCities.length > 0) {
+    const inStatedCity = bestIn(named, statedCities, true);
+    const ruledOut = inCities.filter((place) => !inStatedCity.includes(place));
+    const places = bothOr(
+      inStatedCity.length > 0
+        ? inStatedCity
+        : named.filter((place) => !ruledOut.includes(place)),
+      inArea,
+    );
+    return {
+      places,
+      isEven: places.every((place) => inArea.includes(place)),
+      ruledOut,
+    };
+  }
+  if (inArea.length === 0)
+    return {
+      places: inCities.length > 0 ? inCities : named,
+      isEven: towns.length === 0,
+    };
+  const rivals =
+    towns.length > 0
+      ? inCities.filter((place) => inCountry.includes(place))
+      : inCities;
+  const both = rivals.filter((place) => inArea.includes(place));
+  if (rivals.length === 0 || both.length > 0)
+    return { places: both.length > 0 ? both : inArea, isEven: true };
+  return {
+    places: named.filter(
+      (place) => rivals.includes(place) || inArea.includes(place),
+    ),
+    isEven: false,
+  };
+}
+
 function inStatedContext(
   body: unknown,
   near: LatLng | undefined,
@@ -390,41 +456,30 @@ function inStatedContext(
 ): { body: unknown; unsure: boolean } {
   if (near || !saved?.context) return { body, unsure: false };
   const { context, ...lookup } = saved;
-  const { country, towns, cities } = context;
-  const everywhere = readPlaces(body);
-  const inCountry = everywhere.filter(
-    (place) =>
-      country === undefined ||
-      place.countryCode === undefined ||
-      isFrom(place, country),
-  );
-  const places =
-    cities.length === 0 || inCountry.length > 0 ? inCountry : everywhere;
-  const named = places.filter((place) =>
-    namesSavedPlace(place, lookup, filter),
-  );
-  const cityKeys = cities.map(placeKey);
-  const statedCities = towns.filter((town) => cityKeys.includes(town));
-  const inTowns = bestIn(named, towns, towns.length === 1);
-  const inStatedCity = bestIn(named, statedCities, true);
-  const perCity = cityKeys.flatMap((city) => bestIn(named, [city], true));
-  const inCities = named.filter((place) => perCity.includes(place));
-  const stated =
-    [inTowns, inStatedCity, inCities].find((found) => found.length > 0) ?? [];
-  const inWrongCity =
-    statedCities.length > 0 && stated.length > 0 && stated === inCities;
-  const sameVenue = (stated.length > 0 ? stated : named).filter(
+  const all = readPlaces(body);
+  const named = all.filter((place) => namesSavedPlace(place, lookup, filter));
+  const { places, isEven, ruledOut = [] } = chooseStated(named, context);
+  const isOutside = (place: MapsPlace) =>
+    ruledOut.includes(place) ||
+    (context.cities.length === 0 &&
+      context.country !== undefined &&
+      place.countryCode !== undefined &&
+      !isFrom(place, context.country));
+  const sameVenue = places.filter(
     ({ name, poiCategory }) =>
       !!poiCategory && !!name && placeKey(name) === placeKey(lookup.name),
   );
   return {
     body: {
-      results: [...stated, ...places.filter((p) => !stated.includes(p))],
+      results: [
+        ...places.filter((place) => !isOutside(place)),
+        ...all.filter((place) => !places.includes(place) && !isOutside(place)),
+      ],
     },
     unsure:
-      cities.length !== 1 &&
-      (inWrongCity ||
-        ((inTowns.length > 0 || towns.length === 0) && farApart(sameVenue))),
+      context.cities.length !== 1 &&
+      ((named.length > 0 && places.length === 0) ||
+        (isEven && farApart(sameVenue))),
   };
 }
 
@@ -754,10 +809,14 @@ export async function appleMapsFindInArea(
     : bestIn(named, towns, towns.length === 1);
   if (matches.length === 0 || farApart(matches)) return null;
   const [{ structuredAddress: address, ...match }] = matches;
-  const { locality, administrativeArea } = address ?? {};
-  const inTown = countryAlone || towns.includes(placeKey(locality ?? ""));
+  const { locality, administrativeArea, administrativeAreaCode } =
+    address ?? {};
   const city = (
-    inTown ? (locality ?? administrativeArea) : administrativeArea
+    countryAlone
+      ? (locality ?? administrativeArea)
+      : [locality, administrativeArea, administrativeAreaCode].find(
+          (area) => area && towns.includes(placeKey(area)),
+        )
   )?.trim();
   if (!city) return null;
   return {

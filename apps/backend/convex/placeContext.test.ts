@@ -327,6 +327,30 @@ describe("a one-city video that also names a distant place", () => {
     });
   });
 
+  it.each(["TX", "Texas", "Austin, TX"])(
+    "keeps a stop found by its state when the video states %s",
+    async (location) => {
+      apple(
+        [
+          ...["Marcel", "Kidilum", "Odo"].map((name) =>
+            venue(name, [40.73, -73.99], "New York", "US", "New York"),
+          ),
+          {
+            ...venue("Mak", [30.27, -97.74], "Austin", "US", "Texas"),
+            code: "TX",
+          },
+        ],
+        "US",
+      );
+      const { look } = await save({
+        cities: ["New York"],
+        places: ["Marcel", "Kidilum", "Odo", "Mak"],
+        ...clue("Mak", location),
+      });
+      expect((await look()).pins).toMatchObject({ Mak: "Mak Austin" });
+    },
+  );
+
   it("keeps a place found by its stated region as the save grows", async () => {
     apple([
       ...LISBON,
@@ -726,6 +750,108 @@ describe("a video of a country, several cities or the world", () => {
     expect((await look()).pins).toEqual({ Afuri: "Afuri Portland" });
   });
 
+  it.each<[string, string[], string[], string, Venue[], string]>([
+    [
+      "a distant town",
+      ["Washington"],
+      ["Mak"],
+      "Georgetown",
+      [
+        venue("Mak", [38.9, -77.04], "Washington", "US"),
+        venue("Mak", [30.63, -97.68], "Georgetown", "US", "Texas"),
+      ],
+      "Mak Washington",
+    ],
+    [
+      "a distant town, beside another place",
+      ["Washington"],
+      ["Aa", "Mak"],
+      "Georgetown, USA",
+      [
+        venue("Aa", [38.91, -77.03], "Washington", "US"),
+        venue("Mak", [38.9, -77.04], "Washington", "US"),
+        venue("Mak", [30.63, -97.68], "Georgetown", "US", "Texas"),
+      ],
+      "Mak Washington",
+    ],
+    [
+      "a distant town, in a video of two cities",
+      ["Washington", "Baltimore"],
+      ["Mak"],
+      "Georgetown",
+      [
+        venue("Mak", [38.9, -77.04], "Washington", "US"),
+        venue("Mak", [30.63, -97.68], "Georgetown", "US", "Texas"),
+      ],
+      "Mak Washington",
+    ],
+    [
+      "a country",
+      ["Hong Kong"],
+      ["Mak"],
+      "Jordan",
+      [
+        venue("Mak", [22.3, 114.17], "Hong Kong", "HK"),
+        venue("Mak", [31.95, 35.93], "Amman", "JO"),
+      ],
+      "Mak Hong Kong",
+    ],
+    [
+      "a country, after its street",
+      ["Hong Kong"],
+      ["Aa", "Mak"],
+      "47 Parkes Street, Jordan",
+      [
+        venue("Aa", [22.31, 114.17], "Hong Kong", "HK"),
+        venue("Mak", [22.3, 114.17], "Hong Kong", "HK"),
+        venue("Mak", [31.95, 35.93], "Amman", "JO"),
+      ],
+      "Mak Hong Kong",
+    ],
+  ])(
+    "keeps Apple's first match in the video's city when its neighbourhood is named like %s",
+    async (_case, cities, places, location, venues, found) => {
+      apple(venues, venues[0].country);
+      const { look } = await save({ cities, places, ...clue("Mak", location) });
+      expect((await look()).pins).toMatchObject({ Mak: found });
+      expect((await look()).pins).toMatchObject({ Mak: found });
+    },
+  );
+
+  it.each([
+    [["New York", "Los Angeles"], "Los Angeles", "West Hollywood", "New York"],
+    [["Paris", "London"], "London", "Croydon", "Paris"],
+    [["Paris", "London"], "Croydon", "Croydon", "Paris"],
+    [["Paris", "London"], "Croydon, London", "Croydon", "Paris"],
+  ])(
+    "keeps a match in a suburb when a video of %s states %s",
+    async (cities, location, suburb, other) => {
+      apple([
+        venue("Mak", [34.09, -118.36], suburb, "US"),
+        venue("Mak", [40.73, -73.99], other, "US"),
+      ]);
+      const { look } = await save({
+        cities,
+        places: ["Mak"],
+        ...clue("Mak", location),
+      });
+      expect((await look()).pins).toEqual({ Mak: `Mak ${suburb}` });
+    },
+  );
+
+  it("takes the stated town and country over a namesake in a listed city", async () => {
+    apple([
+      venue("Nomad", [38.712, -9.14], "Lisbon", "PT"),
+      venue("Nomad", [31.63, -7.99], "Marrakesh", "MA"),
+    ]);
+    const { look } = await save({
+      cities: ["Lisbon", "Porto"],
+      places: ["Nomad"],
+      ...clue("Nomad", "Marrakesh, Morocco"),
+    });
+    expect((await look()).pins).toEqual({ Nomad: "Nomad Marrakesh" });
+  });
+
   it("uses the video's cities when a clue is only a neighbourhood", async () => {
     apple([
       venue("Joe's", [30.27, -97.74], "Austin", "US"),
@@ -818,6 +944,15 @@ describe("a video that states no area", () => {
       placePins: [{ name: "Micho", lat: 48.867, lng: 2.337, appleId: "kept" }],
     });
     expect((await look()).pins).toEqual({ Micho: "kept" });
+  });
+
+  it("keeps an exact match just outside the city over a longer name inside it", async () => {
+    apple([
+      venue("Joe's Pizza", [40.73, -74.0], "New York", "US", "New York"),
+      venue("Joe's", [40.72, -74.04], "Jersey City", "US", "New Jersey"),
+    ]);
+    const { look } = await save({ cities: ["New York"], places: ["Joe's"] });
+    expect((await look()).pins).toEqual({ "Joe's": "Joe's Jersey City" });
   });
 
   it("matches a one-city video's place in that city", async () => {
