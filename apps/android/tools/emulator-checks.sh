@@ -273,7 +273,7 @@ EOF
 }
 
 source "$(dirname "${BASH_SOURCE[0]}")/emulator-dns.sh"
-wait_for_dns
+wait_for_dns || fail "backend DNS unavailable" failure-dns
 
 adb install -r -t "$APK" >/dev/null
 adb shell pm clear "$PKG" >/dev/null

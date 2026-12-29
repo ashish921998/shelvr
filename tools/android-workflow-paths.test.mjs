@@ -161,13 +161,19 @@ test("each fresh emulator waits for backend DNS before clearing app data", (t) =
   const repo = createRepo("android-dns-");
   t.after(repo.remove);
   for (const suite of ["emulator", "library", "account"]) {
-    const script = resolve("apps/android/tools", suite + "-checks.sh");
     for (const ready of ["yes", "no"]) {
-      const run = spawnSync(
-        "bash",
-        [
-          "-c",
-          `
+      const run = spawnSync("bash", ["-s"], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          BACKEND_HOST: "backend.test",
+          ANDROID_SERIAL: "emulator-1234",
+          REPLACE_INSTALL: "1",
+          READY: ready,
+          SUITE: suite,
+          OUTPUT: repo.dir,
+        },
+        input: `
           sleep() { SECONDS=$((SECONDS + 181)); }
           adb() {
             case "$*" in
@@ -178,23 +184,14 @@ test("each fresh emulator waits for backend DNS before clearing app data", (t) =
               "shell pm clear "*) echo "cleared" >&2; exit 42 ;;
             esac
           }
-          source "$0" "$@"
+          case "$SUITE" in
+            account) source apps/android/tools/account-checks.sh "$OUTPUT" ;;
+            library) source apps/android/tools/library-checks.sh test.apk "$OUTPUT" ;;
+            emulator) source apps/android/tools/emulator-checks.sh test.apk "$OUTPUT" ;;
+          esac
         `,
-          script,
-          ...(suite === "account" ? [repo.dir] : ["test.apk", repo.dir]),
-        ],
-        {
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            BACKEND_HOST: "backend.test",
-            ANDROID_SERIAL: "emulator-1234",
-            REPLACE_INSTALL: "1",
-            READY: ready,
-          },
-          timeout: 5000,
-        },
-      );
+        timeout: 5000,
+      });
       if (ready === "yes") {
         assert.equal(run.status, 42, run.stderr);
         assert.match(run.stdout, /resolves backend\.test/);
@@ -202,6 +199,8 @@ test("each fresh emulator waits for backend DNS before clearing app data", (t) =
         assert.equal(run.status, 1, run.stderr);
         assert.match(run.stdout, /could not resolve backend\.test/);
         assert.doesNotMatch(run.stderr, /cleared/);
+        if (suite === "emulator")
+          assert.match(run.stdout, /screenshot failure-dns\.png/);
       }
     }
   }
