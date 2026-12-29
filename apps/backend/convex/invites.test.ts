@@ -213,6 +213,98 @@ async function fixture() {
 }
 
 describe("invite codes", () => {
+  it("counts every pending friend past 100 and drops each friend only once", async () => {
+    const f = await fixture();
+    await f.redeem(f.code);
+    for (let i = 0; i < 100; i++) {
+      const friend = await signedInUser(f.backend);
+      expect(await f.redeem(f.code, friend)).toEqual({ status: "applied" });
+    }
+    expect(await f.sharerView()).toMatchObject({ pendingFriends: 101 });
+    await f.friend.t.mutation(api.users.deleteCurrentUserAccount, {});
+    expect(await f.sharerView()).toMatchObject({ pendingFriends: 100 });
+    await f.drain();
+    expect(await f.sharerView()).toMatchObject({
+      pendingFriends: 0,
+      earnedMonths: 0,
+    });
+  });
+
+  it("keeps older counts accurate when redemptions and deletions fall between backfill pages", async () => {
+    const f = await fixture();
+    const referrerId = f.referrer.userId;
+    await f.backend.run(async (ctx) => {
+      const code = await ctx.db.query("inviteCodes").first();
+      await ctx.db.replace(code!._id, { userId: referrerId, code: f.code });
+      for (let i = 0; i < 600; i++) {
+        await ctx.db.insert("invites", {
+          referrerId,
+          friendId:
+            i === 599 ? f.friend.userId : await ctx.db.insert("users", {}),
+          status: i < 101 ? "rewarded" : "pending",
+        });
+      }
+    });
+    expect(await f.sharerView()).toMatchObject({
+      pendingFriends: 499,
+      earnedMonths: 101,
+    });
+    await f.backend.mutation(internal.invites.backfillCounts, { referrerId });
+    await f.friend.t.mutation(api.users.deleteCurrentUserAccount, {});
+    await f.redeem(f.code, await signedInUser(f.backend));
+    await f.backend.mutation(internal.invites.backfillCounts, { referrerId });
+    await f.backend.mutation(internal.invites.backfillCounts, { referrerId });
+    expect(await f.sharerView()).toMatchObject({
+      pendingFriends: 499,
+      earnedMonths: 101,
+    });
+    await f.drain();
+    expect(await f.sharerView()).toMatchObject({
+      pendingFriends: 498,
+      earnedMonths: 101,
+    });
+  });
+
+  it("counts older rows on the next redemption and skips a deleting referrer", async () => {
+    const f = await fixture();
+    const referrerId = f.referrer.userId;
+    const codeId = await f.backend.run(async (ctx) => {
+      const code = await ctx.db.query("inviteCodes").first();
+      await ctx.db.replace(code!._id, { userId: referrerId, code: f.code });
+      await ctx.db.insert("invites", { referrerId, status: "rewarded" });
+      return code!._id;
+    });
+    await f.redeem(f.code);
+    await f.drain();
+    const stored = await f.backend.run((ctx) => ctx.db.get(codeId));
+    expect(stored?.counts).toEqual({ pendingFriends: 0, earnedMonths: 1 });
+    await f.backend.run(async (ctx) => {
+      await ctx.db.insert("invites", { referrerId, status: "rewarded" });
+      await ctx.db.patch(referrerId, { deleting: true });
+    });
+    await f.backend.mutation(internal.invites.backfillCounts, { referrerId });
+    expect(await f.backend.run((ctx) => ctx.db.get(codeId))).toEqual(stored);
+  });
+
+  it("restores an exact result for an idle legacy code beyond the read budget", async () => {
+    const backend = newConvexTest({ transactionLimits: true });
+    const { userId: referrerId, t } = await signedInUser(backend);
+    await backend.run(async (ctx) => {
+      await ctx.db.insert("inviteCodes", {
+        userId: referrerId,
+        code: "ABCDEFGH",
+      });
+      for (let i = 0; i < 15_001; i++) {
+        await ctx.db.insert("invites", { referrerId, status: "pending" });
+      }
+    });
+    expect(await t.query(api.invites.getInvite, {})).toBeNull();
+    await backend.mutation(internal.invites.backfillCounts, { referrerId });
+    expect(await t.query(api.invites.getInvite, {})).toMatchObject({
+      pendingFriends: 15_001,
+    });
+  });
+
   it("gives the sharer a month of Pro once the friend saves on day 2", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
@@ -458,6 +550,11 @@ describe("invite codes", () => {
     expectAbout(granted, f.joinedAt + 2 * DAY + 30_000 + 30 * DAY);
     const failed = await f.invite();
     expect(failed).toMatchObject({ status: "failed" });
+
+    expect(await f.sharerView()).toMatchObject({
+      pendingFriends: 0,
+      earnedMonths: 1,
+    });
 
     await f.backend.mutation(internal.invites.retryFailedReward, {
       inviteId: failed!._id,

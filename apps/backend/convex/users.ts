@@ -30,6 +30,7 @@ import { logEvent } from "./model/log";
 import { deletePassportSharesForUser } from "./passportShares";
 import { deletePlanSharesForUser } from "./planShares";
 import { deleteSharedListsBatch } from "./sharedLists";
+import { updateInviteCounts } from "./invites";
 
 /** Null when unauthenticated or the account is being deleted. */
 export const getCurrentUser = query({
@@ -356,6 +357,14 @@ async function deleteInvitesBatch(
     .take(DELETE_BATCH);
   for (const row of joined) {
     if (row.status === "pending" || row.status === "lapsed") {
+      if (row.status === "pending") {
+        await updateInviteCounts(
+          ctx,
+          row.referrerId,
+          row.counted ? row.status : undefined,
+          undefined,
+        );
+      }
       await ctx.db.delete(row._id);
     } else {
       await ctx.db.patch(row._id, { friendId: undefined });
