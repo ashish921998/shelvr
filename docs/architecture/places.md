@@ -21,8 +21,8 @@ next to the pins it describes.
 ### 1. The model names each place's kind
 
 The extraction schema in `ai.ts` already returns `places` (names) and `placeLocations` (name and
-location clue), and an optional `placeCuisines` list of `{ name, cuisine }`, one per place, in the same
-call. `cuisine` is one value of a closed enum in `convex/model/placeKinds.ts`, with
+location clue), and an optional `placeCuisines` list of `{ name, cuisine }` in the same
+call, with an entry only for a place that serves food or drink and whose cuisine is clear. `cuisine` is one value of a closed enum in `convex/model/placeKinds.ts`, with
 one entry for each emoji a word of the place name can give in `MapPinEmoji` (burger, pizza, tacos,
 sushi, noodles, dumplings, bbq, steak, seafood, curry, pasta, donuts, ice cream, bakery, bagels,
 dessert, coffee, tea, beer, wine, cocktails, brunch, sandwiches, salad, chicken). The model never

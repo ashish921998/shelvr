@@ -149,6 +149,9 @@ look (a muted tint, with your own pins drawn above). Tapping one opens a card wi
 - **Save**, which creates an ordinary link save of the reel URL through the existing capture path, so
   `claimSave` and the free-save limit apply as usual
 
+`places:inArea` returns no sources today, so the card needs a new query or field that returns only the approved reel's link and
+creator. It must not return all of `sources`, which can hold our Google Maps list links.
+
 A new user in a curated city no longer sees the empty state.
 
 ### Not an "editorial user"
@@ -175,9 +178,12 @@ We store no media: no poster, no caption text and no transcript.
    "no places" rate is high.
 4. Apple lookup for each place through `appleMapsLookup` (`model/appleMaps.ts`), with the curated city
    as the clue, keeping only matches in that city. A place with no Apple match is dropped.
-5. Write rows that stay off the Map until reviewed, merging into an existing row by `appleId` (adding the reel as a source).
+5. Write rows that stay off the Map until reviewed. For a place we may already have, look the Apple id up with `matchIds` and
+   obey `importTarget`, as the other imports do: two rows can share an id, and a retired id authorizes nothing. Store the reel
+   as a proposed source, not on the row.
 
-The owner reviews each place by hand before it goes `live`. Hiding a place is how a creator's
+The owner reviews each place by hand before it goes `live`, and each reel before it is added to a place that already is. That
+place stays visible meanwhile. Hiding a place is how a creator's
 takedown request is honoured.
 
 ### Cost per city

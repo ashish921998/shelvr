@@ -450,7 +450,8 @@ Ownership says who may write the field. "Ours" fields are never written by an im
 
 ## Example records
 
-These show the tables that do not exist yet. All of them are invented: the names, points, ids and links describe no
+These show the planned tables `placeTexts`, `placeMedia` and `placeVisitLinks`. The `placeVisits` row is there for context; that table
+exists. All of them are invented: the names, points, ids and links describe no
 real venue or person. System fields other than `_id` are left out, and an id such as `places:k17a`
 stands for a Convex id. `placeSchema.test.ts` stores example cities and places in the real schema.
 
@@ -2423,7 +2424,7 @@ ordinary rows that older code already follows, with one exception: older code as
 3. **First cities** for Phases 3 and 4, and their `cities` rows.
 4. **Where the dashboard lives**: a route in `apps/web` behind staff sign-in, or a separate internal
    app.
-5. **`MIN_SAVERS`** (5 here) and the account-age bar for counting. Also decide whether an Apple id that the
+5. **`MIN_SAVERS`** (5 here), and the bar for counting an account (7 days old, 3 ready saves). Also decide whether an Apple id that the
    client sent, not one the server looked up, may count, and whether people can opt out of being
    counted in Settings, in addition to the AI permission.
 6. **Whether to ever use OpenStreetMap data**, given ODbL share-alike.

@@ -103,8 +103,8 @@ with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in 
 parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
 `shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
 payloads (`PushNotificationOpen`) and the retired routes, which open the Library. `ShellState`
-decides what a link does to the tabs and the back stack. Each screen is a branch
-in `shell/Destinations.kt`, and a link with no branch there shows its route.
+decides what a link does to the tabs and the back stack. Screens outside the tabs and
+billing are branches in `shell/Destinations.kt`; a link that reaches it and matches no branch shows its route.
 
 A tapped push opens its route only when its `registrationId` is the signed-in session's, so a late
 push for another account, or one sent to the Expo app's registration before an upgrade, opens the
