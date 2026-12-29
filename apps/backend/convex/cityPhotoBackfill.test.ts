@@ -7,20 +7,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function backfill(saves: number, perSave: number) {
+async function backfill(sizes: number[]) {
   vi.useFakeTimers();
   const backend = newConvexTest({ transactionLimits: true });
   const { userId } = await signedInUser(backend);
-  const cities = Array.from({ length: saves * perSave }, (_, i) => `Town ${i}`);
+  const cities: string[] = [];
   const items = await backend.run(async (ctx) => {
     const ids = [];
-    for (let i = 0; i < cities.length; i += perSave) {
+    for (const length of sizes) {
+      const names = Array.from(
+        { length },
+        (_, i) => `Town ${cities.length + i}`,
+      );
+      cities.push(...names);
       ids.push(
         await ctx.db.insert("items", {
           userId,
           type: "link",
           status: "ready",
-          cities: cities.slice(i, i + perSave),
+          cities: names,
           tags: [],
           searchText: "",
         }),
@@ -35,7 +40,7 @@ async function backfill(saves: number, perSave: number) {
 }
 
 it("keeps cities that move before a saved offset when the list is edited", async () => {
-  const { backend, cities, items, jobs } = await backfill(1, 501);
+  const { backend, cities, items, jobs } = await backfill([501]);
   const next = (await jobs()).find((job) => job.name.includes("backfillPage"));
   assert(next, "Expected a continuation for the oversized save");
   await backend.run((ctx) =>
@@ -49,17 +54,21 @@ it("keeps cities that move before a saved offset when the list is edited", async
 });
 
 it.each([
-  [101, 11],
-  [1, 1001],
+  { scenario: "dense pages", sizes: Array<number>(101).fill(11) },
+  {
+    scenario: "an oversized save on page two",
+    sizes: [...Array<number>(100).fill(1), 1001],
+  },
 ])(
-  "queues every city once for %i saves of %i cities within transaction limits",
-  async (saves, perSave) => {
-    const { backend, cities, jobs } = await backfill(saves, perSave);
+  "queues every city once for $scenario within transaction limits",
+  async ({ sizes }) => {
+    const { backend, cities, jobs } = await backfill(sizes);
     let scheduled = await jobs();
     for (let i = 0; ; i++) {
-      const next = scheduled.filter((job) => job.name.includes("backfillPage"))[
-        i
-      ];
+      const pages = scheduled.filter((job) =>
+        job.name.includes("backfillPage"),
+      );
+      const next = pages[i];
       if (!next) break;
       assert(i < 20, "City photo backfill did not finish");
       await backend.mutation(internal.cityPhotos.backfillPage, next.args[0]);
