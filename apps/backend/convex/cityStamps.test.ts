@@ -208,8 +208,18 @@ describe("claimOnboardingCityStamps", () => {
     const line = warn.mock.calls
       .map(([text]) => String(text))
       .find((text) => text.includes("city_stamp_unknown"));
-    expect(line).toBeDefined();
+    expect(JSON.parse(line!)).toMatchObject({ count: 1 });
     expect(line).not.toMatch(/atlantis/);
+  });
+
+  it("deduplicates known cities without warning about unknown picks", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { claim, rows } = await setup({ pro: false });
+    expect(await claim(["tokyo", "tokyo"])).toBe(1);
+    expect(await rows()).toEqual(["tokyo"]);
+    expect(warn).not.toHaveBeenCalledWith(
+      expect.stringContaining("city_stamp_unknown"),
+    );
   });
 
   it("refuses a free account that already holds a city stamp", async () => {
