@@ -1,4 +1,5 @@
 import {
+  removalsForSave,
   visibleSave,
   visibleCitySave,
   visibleItemPlaces,
@@ -277,8 +278,22 @@ export async function toItemCard(
   return card;
 }
 
+async function removalsForPage(ctx: QueryCtx, items: readonly Doc<"items">[]) {
+  let oldest: Doc<"items"> | undefined;
+  for (const item of items) {
+    if (
+      !item.placePins?.length &&
+      !item.places?.length &&
+      !item.intents?.some((intent) => intent.kind === "open_maps")
+    )
+      continue;
+    if (!oldest || item._creationTime < oldest._creationTime) oldest = item;
+  }
+  return oldest ? removalsForSave(ctx, oldest) : [];
+}
+
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
-  const removals = items.length ? await userRemovals(ctx, items[0].userId) : [];
+  const removals = await removalsForPage(ctx, items);
   return await Promise.all(
     items.map((item) => toItemCard(ctx, item, removals)),
   );
@@ -802,15 +817,15 @@ export const searchCityItemsPage = authedQuery({
         q.search("searchText", query).eq("userId", ctx.userId),
       )
       .paginate(args.paginationOpts);
-    const removals = await userRemovals(ctx, ctx.userId);
-    const matches = result.page
-      .map((item) => visibleItemPlaces(item, removals))
-      .filter((item) => item.cities?.some((city) => cityKey(city) === wanted));
+    const matches = result.page.filter((item) =>
+      item.cities?.some((city) => cityKey(city) === wanted),
+    );
+    const removals = await removalsForPage(ctx, matches);
     const page = await Promise.all(
-      matches.map(async (item) => ({
-        ...(await toItemCard(ctx, item, [])),
-        places: item.places,
-      })),
+      matches.map(async (raw) => {
+        const item = visibleItemPlaces(raw, removals);
+        return { ...(await toItemCard(ctx, item, [])), places: item.places };
+      }),
     );
     return { ...result, page };
   },
@@ -835,7 +850,7 @@ export const searchItems = authedQuery({
         q.search("searchText", query).eq("userId", userId),
       )
       .take(50);
-    const removals = await userRemovals(ctx, userId);
+    const removals = await removalsForPage(ctx, items);
     return await Promise.all(
       items.map(async (raw) => {
         const item = visibleItemPlaces(raw, removals);
