@@ -16,7 +16,7 @@ import {
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type WaitlistSource = "hero" | "footer" | "plan" | "invite" | "unknown";
+type WaitlistSource = "hero" | "footer" | "plan" | "invite" | "bio" | "unknown";
 
 type JoinWaitlistResult = {
   saved: boolean;
@@ -28,7 +28,8 @@ function normalizeSource(value: unknown): WaitlistSource {
   return value === "hero" ||
     value === "footer" ||
     value === "plan" ||
-    value === "invite"
+    value === "invite" ||
+    value === "bio"
     ? value
     : "unknown";
 }
