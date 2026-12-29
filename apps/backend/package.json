@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "lint": "eslint . --max-warnings 0",
+    "lint:local": "eslint . --max-warnings 0 --cache --cache-strategy content --cache-location node_modules/.cache/eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
