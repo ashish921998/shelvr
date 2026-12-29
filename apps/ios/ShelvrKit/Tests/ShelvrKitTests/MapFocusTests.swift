@@ -50,8 +50,8 @@ private func saved(_ item: String, _ name: String, _ lat: Double, _ lng: Double,
   #expect(apple.target(in: [discover]) == .area(apple.place))
 }
 
-private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [PlaceKind]) -> MapPlace {
-  MapPlace(source: .saved(itemID: item), name: name, lat: lat, lng: 1, appleId: nil, city: nil,
+private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [PlaceKind], apple: String? = nil) -> MapPlace {
+  MapPlace(source: .saved(itemID: item), name: name, lat: lat, lng: 1, appleId: apple, city: nil,
     category: nil, cuisine: nil, kinds: kinds)
 }
 
@@ -244,8 +244,8 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
 @Test func revealingPinsKeepsExactlyTheFiltersThatShowTheirLabels() {
   let cafe = kinded("one", "Café", 1, [.coffee])
   let nearer = kinded("two", "Cafe", 1.001, [.food])
-  let bar = saved("one", "Bar", 2, 1, apple: "shared")
-  let alias = saved("two", "Cafe Annex", 2, 1, apple: "shared")
+  let bar = kinded("one", "Bar", 2, [.coffee], apple: "shared")
+  let alias = kinded("two", "Cafe Annex", 2, [.drinks], apple: "shared")
   let pins = [cafe, nearer, bar, alias]
   let visits = [MapVisit(key: "cafe", name: nil, spots: [.init(lat: 1.0011, lng: 1, appleId: nil)])]
   let selections = [[], ["missing"], [cafe.id], [nearer.id, "missing"], [cafe.id, nearer.id], [bar.id, alias.id]]
@@ -259,13 +259,14 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
       Set(MapScene(saved: pins, discover: [], visits: marks, filters: filters).visible.map(\.id))
     }
     for start in starts {
-      let byKind = visible(MapFilters(kinds: start.kinds))
-      let bySearch = visible(MapFilters(search: start.search))
       let byVisit = visible(MapFilters(went: start.went))
       let byScope = visible(MapFilters(scope: start.scope))
       for labels in selections {
         let available = Set(labels).intersection(pins.map(\.id))
         let lifted = start.showing(labels, saved: pins, visits: marks)
+        let byKind = visible(MapFilters(kinds: start.kinds, scope: lifted.scope))
+        let bySearch = visible(MapFilters(kinds: lifted.kinds, search: start.search, scope: lifted.scope))
+        #expect(available.isSubset(of: visible(lifted)))
         #expect(lifted.kinds == (available.isSubset(of: byKind) ? start.kinds : []))
         #expect(lifted.search == (available.isSubset(of: bySearch) ? start.search : ""))
         #expect(lifted.went == (available.isSubset(of: byVisit) ? start.went : .all))
@@ -278,4 +279,22 @@ private func kinded(_ item: String, _ name: String, _ lat: Double, _ kinds: [Pla
       }
     }
   }
+}
+
+@Test func revealingOneVenueKeepsFiltersThatMatchTheSameRow() {
+  let bar = kinded("first", "Bar", 1, [.coffee], apple: "shared")
+  let cafe = kinded("second", "Cafe", 1, [.drinks], apple: "shared")
+  let pins = [bar, cafe]
+  for filters in [
+    MapFilters(kinds: [.coffee], search: "cafe"),
+    MapFilters(kinds: [.coffee], scope: .save("second")),
+    MapFilters(search: "bar", scope: .save("second")),
+  ] {
+    let lifted = filters.showing([bar.id, "missing"], saved: pins, visits: [])
+    let scene = MapScene(saved: pins, discover: [], visits: [], filters: lifted)
+    #expect(scene.visible.map(\.id) == [bar.id])
+    #expect(lifted != MapFilters())
+  }
+  let compatible = MapFilters(kinds: [.drinks], search: "cafe", scope: .save("second"))
+  #expect(compatible.showing(cafe.id, saved: pins, visits: []) == compatible)
 }
