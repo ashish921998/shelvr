@@ -85,6 +85,10 @@ for marketing: no accounts, only public share pages and free tools.
 - Without asking: commit on your own branch, push, open a ready pull request, fix valid findings.
   Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
   choice that changes what people see, costs money or touches production.
+- For a status overview of several open pull requests, batch the read with
+  `gh pr list --json number,headRefOid,statusCheckRollup`. The list is capped. Compare it with the
+  requested numbers and run `gh pr view <number>` with the same fields for each missing one.
+  Confirm the current head and checks before any merge.
 - Several bots review a pull request, and each push restarts most of them. When one comments, wait
   for the others first: repeat `gh pr checks <number>` in the background until they finish, 15 minutes at
   most, and not for Swift or Vercel. Then answer all of them with one push.

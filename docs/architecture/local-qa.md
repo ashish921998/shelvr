@@ -28,6 +28,18 @@ substitute the final-QA device. A new worktree needs its own copy of
 `apps/ios/.env.local`; use the main checkout's local profile path for any
 SimSlim verification from that worktree.
 
+## Repeating local lint checks
+
+For one file, run ESLint directly, for example
+`pnpm --dir apps/backend exec eslint --max-warnings 0 convex/aiConsent.ts`.
+For repeated package checks, use `pnpm --filter backend lint:local` or
+`pnpm --filter web-app lint:local`. Each caches results by file content in this
+checkout. Checking a single file leaves the package cache intact.
+A cached file can depend on another file that changed. After changes
+to dependencies, plugins or import resolution, run `pnpm --filter backend lint`
+or `pnpm --filter web-app lint` to clear that package’s cache and run a fresh pass.
+CI always uses the fresh pass.
+
 ## What a worktree needs
 
 1. **Dependencies.** `pnpm install --frozen-lockfile --prefer-offline` from the

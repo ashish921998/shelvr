@@ -92,7 +92,7 @@ export function stubRevenueCatFetch(body: unknown) {
   return fetchMock;
 }
 
-const modules = import.meta.glob("./**/*.ts");
+const modules = import.meta.glob(["./**/*.ts", "!./**/*.test.ts"]);
 
 export function newConvexTest(
   options: {
