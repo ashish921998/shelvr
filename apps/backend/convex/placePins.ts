@@ -577,10 +577,10 @@ function isCountryAlone({ country, towns }: StatedArea): boolean {
 }
 
 function cityPoint(looked: Looked[], city: string): LatLng | null {
-  const points = looked.flatMap(({ at }) =>
-    at?.city && cityKey(at.city) === cityKey(city) ? [at] : [],
+  const inCity = looked.find(
+    ({ at }) => at?.city && cityKey(at.city) === cityKey(city),
   );
-  return lookupCentre(points) ?? points[0] ?? null;
+  return inCity?.at ?? null;
 }
 
 async function placeInStatedAreas(

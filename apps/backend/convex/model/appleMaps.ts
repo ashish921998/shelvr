@@ -681,13 +681,11 @@ function areaFit(
 ): number {
   if (place === undefined) return 0;
   if (contradicts(place, context)) return -1;
-  const { country, towns } = context;
-  const fits = towns.map((town) => {
+  const fits = context.towns.map((town) => {
     if (localityKey(place) === town) return 2;
     return !listed.includes(town) && regionKeys(place).includes(town) ? 1 : 0;
   });
-  const isInCountry = country !== undefined && isFrom(place, country);
-  return fits.reduce<number>((sum, fit) => sum + fit, isInCountry ? 1 : 0);
+  return fits.reduce<number>((sum, fit) => sum + fit, 0);
 }
 
 function prefersBranch(
@@ -709,9 +707,9 @@ function prefersBranch(
     towns.some(
       (town) => !listed.includes(town) && !areaKeys(plain).includes(town),
     );
-  return hasFinerClue
-    ? gain >= 0
-    : gain > 0 && branch !== undefined && !isNear(branch, plain);
+  if (branch && isNear(branch, plain) && !contradicts(branch, context))
+    return hasFinerClue;
+  return hasFinerClue ? gain >= 0 : gain > 0 && branch !== undefined;
 }
 
 async function pickForClue(
@@ -752,13 +750,14 @@ async function inStatedArea(
   const isNamed = (place: MapsPlace) => matchesSavedPlace(place, saved, "Poi");
   let stated: MapsPlace | undefined;
   if (cities.length > 0) {
-    stated = places.find(
-      (place) =>
-        first !== undefined &&
-        isNamed(place) &&
-        towns.includes(localityKey(place)) &&
-        !contradicts(place, context),
+    const named = places.filter(
+      (place) => isNamed(place) && !contradicts(place, context),
     );
+    stated =
+      named.find((place) => towns.includes(localityKey(place))) ??
+      named.find((place) =>
+        regionKeys(place).some((region) => towns.includes(region)),
+      );
   } else if (country !== undefined) {
     const [filter] = resultFilters(saved);
     const { fetchImpl } = options;

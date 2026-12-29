@@ -2,6 +2,7 @@ import * as fc from "fast-check";
 import { expect, it } from "vitest";
 import { appleMapsFind } from "./appleMaps";
 import { placeKey } from "./plan";
+import { keepNearby } from "./trip";
 import { readStatedArea } from "./tripCountries";
 
 const TOWNS = [
@@ -95,7 +96,6 @@ it("moves the usual pick only for a place that fits the stated area as well", as
       const plain = await find(undefined, false);
       const branch = await find();
       const picked = await find({ ...stated, cities });
-      if (picked?.id === plain?.id) return;
       const areas = (place: typeof plain) => {
         const { locality, administrativeArea } = place!.structuredAddress;
         return [locality, administrativeArea].map(placeKey);
@@ -107,6 +107,21 @@ it("moves the usual pick only for a place that fits the stated area as well", as
         (stated.towns.some((town) => cities.map(placeKey).includes(town)) &&
           cities.includes(place!.structuredAddress.locality) &&
           !areas(place).some((area) => stated.towns.includes(area)));
+      if (picked?.id === plain?.id) {
+        if (branch === undefined || isOutside(branch)) return;
+        if (branch.id === plain?.id) return;
+        const isFiner = stated.towns.some(
+          (town) =>
+            !cities.map(placeKey).includes(town) &&
+            !areas(plain).includes(town),
+        );
+        const [from, to] = [plain!, branch].map(({ coordinate }) => ({
+          lat: coordinate.latitude,
+          lng: coordinate.longitude,
+        }));
+        expect(isFiner && keepNearby([to], from)[0] !== null).toBe(false);
+        return;
+      }
       expect(clue).not.toBe("");
       expect(picked).toBeDefined();
       if (!isOutside(plain)) expect(isOutside(picked)).toBe(false);
@@ -120,7 +135,9 @@ it("moves the usual pick only for a place that fits the stated area as well", as
       expect(isOutside(picked)).toBe(false);
       if (cities.length === 0) return;
       expect(picked?.name).toBe("Mak");
-      expect(stated.towns).toContain(areas(picked)[0]);
+      expect(areas(picked).some((area) => stated.towns.includes(area))).toBe(
+        true,
+      );
     }),
     { numRuns: 1000 },
   );

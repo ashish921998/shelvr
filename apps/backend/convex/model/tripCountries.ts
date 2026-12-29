@@ -68,11 +68,7 @@ export function readStatedArea(area: string, sourceCity?: string): StatedArea {
     .filter((part) => part !== "");
   const country = COUNTRIES.get(parts.at(-1) ?? "");
   const local = country === undefined ? parts : parts.slice(0, -1);
-  const source = sourceCity === undefined ? undefined : townKey(sourceCity);
-  return {
-    towns: local.filter((part) => part !== source),
-    ...(country === undefined || local.some((part) => part === source)
-      ? {}
-      : { country }),
-  };
+  const source = local.indexOf(townKey(sourceCity ?? ""));
+  if (source !== -1) return { towns: local.slice(0, source) };
+  return { towns: local, ...(country === undefined ? {} : { country }) };
 }

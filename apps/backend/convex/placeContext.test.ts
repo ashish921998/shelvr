@@ -1564,4 +1564,199 @@ describe("a clue that must not move a correct pin", () => {
     await t.action(internal.placePins.locateItem, { itemId, refresh: true });
     expect((await look()).pins).toMatchObject({ Mak: "Mak Washington" });
   });
+
+  const levain = [
+    venue(
+      "Levain Bakery Williamsburg",
+      [40.72, -73.96],
+      "Brooklyn",
+      "US",
+      "New York",
+    ),
+    venue("Levain Bakery", [40.78, -73.98], "New York", "US", "New York"),
+  ];
+  const tatte = [
+    venue("Tatte Bakery", [42.37, -71.12], "Cambridge", "US", "Massachusetts"),
+    venue("Tatte", [42.36, -71.06], "Boston", "US", "Massachusetts"),
+  ];
+
+  it.each<[string, string, string[], Venue[], string]>([
+    [
+      "Levain Bakery, New York",
+      "Williamsburg",
+      ["New York", "Boston"],
+      levain,
+      "Levain Bakery Williamsburg Brooklyn",
+    ],
+    [
+      "Levain Bakery, New York",
+      "164 N 4th St",
+      ["New York", "Boston"],
+      levain,
+      "Levain Bakery Williamsburg Brooklyn",
+    ],
+    [
+      "Levain Bakery",
+      "Williamsburg, New York",
+      ["New York", "Boston"],
+      levain,
+      "Levain Bakery Williamsburg Brooklyn",
+    ],
+    [
+      "Levain Bakery",
+      "Williamsburg, New York",
+      [],
+      levain,
+      "Levain Bakery Williamsburg Brooklyn",
+    ],
+    [
+      "Tatte, Boston",
+      "Harvard Square",
+      ["Boston", "New York"],
+      tatte,
+      "Tatte Bakery Cambridge",
+    ],
+    [
+      "Levain Bakery",
+      "Newport, Jersey City",
+      ["New York", "Jersey City"],
+      [
+        venue(
+          "The Levain Bakery",
+          [40.73, -74.03],
+          "Jersey City",
+          "US",
+          "New Jersey",
+        ),
+        venue(
+          "Levain Bakery SoHo",
+          [40.72, -74.0],
+          "New York",
+          "US",
+          "New York",
+        ),
+      ],
+      "The Levain Bakery Jersey City",
+    ],
+  ])(
+    "pins the named branch of %s at %s in a video of %s",
+    async (place, location, cities, venues, found) => {
+      apple(venues, "US", true);
+      const { look } = await save({
+        cities,
+        places: [place],
+        ...clue(place, location),
+      });
+      expect((await look()).pins).toEqual({ [place]: found });
+    },
+  );
+
+  it.each([
+    ["Los Angeles, CA", {}],
+    ["Los Angeles, CA 90028", {}],
+    ["Los Angeles, California, USA", {}],
+    ["", { places: ["Aaa", "Bbb", "Ccc, Los Angeles, CA"] }],
+  ])(
+    "does not pin a place of the save's own city elsewhere in the state (%s)",
+    async (location, fields) => {
+      apple(
+        [
+          venue("Aaa", [34.05, -118.24], "Los Angeles", "US", "California"),
+          venue("Bbb", [34.06, -118.25], "Los Angeles", "US", "California"),
+          venue("Ccc", [37.77, -122.42], "San Francisco", "US", "California"),
+        ].map((each) => ({ ...each, code: "CA" })),
+        "US",
+      );
+      const { look } = await save({
+        cities: ["Los Angeles"],
+        places: ["Aaa", "Bbb", "Ccc"],
+        ...(location === "" ? {} : clue("Ccc", location)),
+        ...fields,
+      });
+      expect(Object.keys((await look()).pins)).toEqual(["Aaa", "Bbb"]);
+    },
+  );
+
+  it.each([
+    [
+      "Tokyo",
+      ["Tokyo", "Kyoto"],
+      [
+        venue("Ichiran", [35.0, 135.77], "Kyoto", "JP", "Kyoto"),
+        venue("Ichiran", [35.66, 139.7], "Shibuya", "JP", "Tokyo"),
+      ],
+      "Ichiran Shibuya",
+    ],
+    [
+      "Jersey",
+      [],
+      [
+        venue(
+          "Ichiran Times Square",
+          [40.76, -73.98],
+          "New York",
+          "US",
+          "New York",
+        ),
+        venue("Ichiran", [39.36, -74.42], "Atlantic City", "US", "New Jersey"),
+      ],
+      "Ichiran Atlantic City",
+    ],
+    [
+      "Kansai, Japan",
+      [],
+      [
+        venue(
+          "Ichiran Times Square",
+          [40.76, -73.98],
+          "New York",
+          "US",
+          "New York",
+        ),
+        venue("Ichiran", [34.69, 135.5], "Osaka", "JP", "Osaka"),
+      ],
+      "Ichiran Osaka",
+    ],
+  ])(
+    "uses the region Apple files a place under for %s",
+    async (location, cities, venues, found) => {
+      apple(venues, "JP", true);
+      const { look } = await save({
+        cities,
+        places: ["Ichiran"],
+        ...clue("Ichiran", location),
+      });
+      expect((await look()).pins).toEqual({ Ichiran: found });
+    },
+  );
+
+  it("prefers the exact name in the stated country", async () => {
+    apple([
+      venue("Mak", [40.76, -73.98], "New York", "US"),
+      venue("Mak Cafe", [35.66, 139.7], "Shibuya", "JP"),
+      venue("Mak", [33.59, 130.4], "Fukuoka", "JP"),
+    ]);
+    const { look } = await save({ places: ["Mak"], ...clue("Mak", "Japan") });
+    expect((await look()).pins).toEqual({ Mak: "Mak Fukuoka" });
+  });
+
+  it("tells towns with one name apart by the stated region", async () => {
+    apple(
+      [
+        venue("Aa", [19.43, -99.13], "Mexico City", "MX", "CDMX"),
+        venue("Bb", [19.42, -99.16], "Mexico City", "MX", "CDMX"),
+        venue("Mak", [20.94, -105.21], "Santiago", "MX", "Nayarit"),
+        venue("Mak", [25.42, -100.15], "Santiago", "MX", "Nuevo León"),
+      ],
+      "MX",
+    );
+    const { t, itemId } = await save({
+      cities: ["Mexico City"],
+      places: ["Aa", "Bb", "Mak"],
+      ...clue("Mak", "Santiago, Nuevo León, Mexico"),
+    });
+    await t.action(internal.placePins.locateItem, { itemId });
+    const item = await t.run((ctx) => ctx.db.get(itemId));
+    expect(item?.placePins?.at(2)).toMatchObject({ lat: 25.42 });
+  });
 });

@@ -276,7 +276,7 @@ const itemAnalysisSchema = z.object({
         location: z
           .string()
           .describe(
-            "The address, branch or neighbourhood explicitly stated for this place, copied from the source, at most 120 characters. Preserve the specific street or square rather than only the city. Never substitute a nearby attraction for the stated location or guess a branch. When the source puts the place outside the listed cities, or names only a wider area such as a country for it, give that stated town, region or country, e.g. 'Évora, Portugal' or 'Japan'. When several cities are listed and the source says which one the place is in, include that city. Never infer one.",
+            "The address, branch or neighbourhood explicitly stated for this place, copied from the source, at most 120 characters. Preserve the specific street or square rather than only the city. Never substitute a nearby attraction for the stated location or guess a branch. When the source puts the place outside the listed cities, or names only a wider area such as a country for it, give that stated town, region or country in English, e.g. 'Évora, Portugal' or 'Japan'. When several cities are listed and the source says which one the place is in, include that city. Never infer one.",
           ),
       }),
     )
