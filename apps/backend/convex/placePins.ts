@@ -13,7 +13,9 @@ import { aiAllowed } from "./aiConsent";
 import {
   appleMapsAccessToken,
   appleMapsConfig,
+  appleMapsFindCountry,
   appleMapsFind,
+  appleMapsFindInArea,
   appleMapsLookup,
   UNAVAILABLE,
 } from "./model/appleMaps";
@@ -51,6 +53,7 @@ import {
   middleOf,
   type LatLng,
 } from "./model/trip";
+import { readStatedArea, type StatedArea } from "./model/tripCountries";
 
 const MAX_PINS = MAX_ITEM_PLACES;
 const BACKFILL_PAGE = 100;
@@ -104,16 +107,37 @@ function lookupCity(cities: string[]): string | undefined {
 }
 
 /** In a single-city save, a pin far from most of the others is a wrong match for a same-named place elsewhere. */
-function nearEachOther(pins: Pin[], city: string | undefined): Pin[] {
-  if (city === undefined) return pins;
-  return dropStrays(pins).filter((pin) => pin !== null);
+function nearEachOther(pins: Pin[], item: Doc<"items">): Pin[] {
+  if (lookupCity(item.cities ?? []) === undefined) return pins;
+  const local = pins.filter((pin) => !isStatedElsewhere(pin, item));
+  const near = new Set(dropStrays(local));
+  return pins.filter((pin) => near.has(pin) || !local.includes(pin));
+}
+
+function areaOf(name: string, clue: string | undefined): string {
+  return [clue, splitSavedPlace(name).area].filter(Boolean).join(", ");
+}
+
+function isStatedElsewhere(pin: Pin, item: Doc<"items">): boolean {
+  const cities = item.cities ?? [];
+  const city = lookupCity(cities);
+  if (!city || !pin.city || cityKey(pin.city) === cityKey(city)) return false;
+  const clues = cluesByPlace(item.placeLocations ?? [], cities);
+  const stated = readStatedArea(
+    areaOf(pin.name, clues.get(savedPlaceKey(pin.name, cities))),
+    city,
+  );
+  return isCountryAlone(stated) || stated.towns.includes(placeKey(pin.city));
 }
 
 /** Keep the source's city scope: a suburb cannot create a new city or disable later outlier checks. */
-function inSourceCity(pin: Pin, cities: string[]): Pin {
+function inSourceCity(pin: Pin, item: Doc<"items">): Pin {
+  const cities = item.cities ?? [];
   const city =
     cities.length === 1
-      ? cities[0]
+      ? isStatedElsewhere(pin, item)
+        ? pin.city
+        : cities[0]
       : (cities.find((source) => cityKey(source) === cityKey(pin.city ?? "")) ??
         cities.find((source) => withoutCitySuffix(pin.name, source) !== null));
   return {
@@ -249,6 +273,10 @@ export const toLocate = internalQuery({
       city: v.optional(v.string()),
       singleCity: v.boolean(),
       centre: v.union(v.null(), v.object({ lat: v.number(), lng: v.number() })),
+      reference: v.union(
+        v.null(),
+        v.object({ lat: v.number(), lng: v.number() }),
+      ),
     }),
   ),
   handler: async (ctx, args) => {
@@ -258,7 +286,9 @@ export const toLocate = internalQuery({
     const names = await namesToLocate(ctx, item, args.refresh);
     const city = lookupCity(item.cities ?? []);
     const singleCity = city !== undefined;
-    const pins = nearEachOther(item.placePins ?? [], city);
+    const pins = nearEachOther(item.placePins ?? [], item).filter(
+      (pin) => !isStatedElsewhere(pin, item),
+    );
     return {
       version: lookupVersion(item),
       pinsVersion: pinsVersion(item),
@@ -272,6 +302,8 @@ export const toLocate = internalQuery({
       city,
       singleCity,
       centre: singleCity ? lookupCentre(pins) : null,
+      reference:
+        pins.length > 0 ? { lat: pins[0].lat, lng: pins[0].lng } : null,
     };
   },
 });
@@ -374,7 +406,7 @@ async function addPinsBesideOwnerPins(
   const stored = enrich
     ? ownerPins.map((pin) => {
         const match = matches.get(savedPlaceKey(pin.name, cities));
-        return match ? enrichStoredPin(pin, inSourceCity(match, cities)) : pin;
+        return match ? enrichStoredPin(pin, inSourceCity(match, item)) : pin;
       })
     : ownerPins;
   const pinned = new Set(stored.map((pin) => savedPlaceKey(pin.name, cities)));
@@ -383,13 +415,18 @@ async function addPinsBesideOwnerPins(
       const key = savedPlaceKey(pin.name, cities);
       return wanted.has(key) && !pinned.has(key);
     })
-    .map((pin) => inSourceCity(pin, cities));
-  const city = lookupCity(cities);
+    .map((pin) => inSourceCity(pin, item));
+  const local = stored.filter((pin) => !isStatedElsewhere(pin, item));
   const anchor =
-    enrich && city ? (lookupCentre(stored) ?? stored[0]) : undefined;
+    enrich && lookupCity(cities)
+      ? (lookupCentre(local) ?? local[0])
+      : undefined;
   const near = anchor
-    ? keepNearby(fresh, anchor)
-    : nearEachOther([...stored, ...fresh], city);
+    ? fresh.filter(
+        (pin) =>
+          isStatedElsewhere(pin, item) || keepNearby([pin], anchor)[0] !== null,
+      )
+    : nearEachOther([...stored, ...fresh], item);
   const added = fresh
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));
@@ -461,14 +498,10 @@ export const storePins = internalMutation({
     for (const pin of [...(item.placePins ?? []), ...found]) {
       const key = savedPlaceKey(pin.name, item.cities);
       if (wanted.has(key))
-        next.set(
-          key,
-          keepAppleId(next.get(key), inSourceCity(pin, item.cities ?? [])),
-        );
+        next.set(key, keepAppleId(next.get(key), inSourceCity(pin, item)));
     }
-    const city = lookupCity(item.cities ?? []);
     const cuisines = cuisinesByPlace(item);
-    const pins = nearEachOther([...next.values()], city)
+    const pins = nearEachOther([...next.values()], item)
       .slice(0, MAX_PINS)
       .map((pin) => withCuisine(pin, cuisines, item.cities));
     const before = item.placePins ?? [];
@@ -513,11 +546,95 @@ export const storePins = internalMutation({
   },
 });
 
+type Looked = {
+  name: string;
+  at: (LatLng & { city?: string; appleId?: string; category?: string }) | null;
+};
+type StatedAreas = Map<string, { area: string; stated: StatedArea }>;
+
+function isCountryAlone({ country, towns }: StatedArea): boolean {
+  return country !== undefined && towns.length === 0;
+}
+
+function cityPoint(
+  looked: Looked[],
+  areas: StatedAreas,
+  city: string,
+): LatLng | null {
+  const pointsOf = (matches: (place: Looked) => boolean) =>
+    looked.filter(matches).flatMap(({ at }) => (at ? [at] : []));
+  const inCity = pointsOf(
+    ({ at }) => !!at?.city && cityKey(at.city) === cityKey(city),
+  );
+  const points =
+    inCity.length > 0
+      ? inCity
+      : pointsOf(({ name }) => areas.get(name)?.area === "");
+  return lookupCentre(points) ?? points[0] ?? null;
+}
+
+async function placeInStatedAreas(
+  token: string,
+  looked: Looked[],
+  areas: StatedAreas,
+  city: string,
+  centre: LatLng | null,
+  missed: { farAway: Set<string>; unavailable: Set<string> },
+): Promise<Set<string>> {
+  const elsewhere = new Set<string>();
+  if (centre === null) return elsewhere;
+  const isFar = (at: LatLng) => keepNearby([at], centre)[0] === null;
+  const waiting = looked.flatMap((place) => {
+    const { area = "", stated = { towns: [] } } = areas.get(place.name) ?? {};
+    const settled =
+      place.at !== null && !missed.farAway.has(place.name) && !isFar(place.at);
+    const { country, towns } = stated;
+    const worthAsking =
+      towns.length > 0
+        ? !settled || country !== undefined
+        : !settled && country;
+    return worthAsking && !missed.unavailable.has(place.name)
+      ? [{ place, area, stated, settled }]
+      : [];
+  });
+  if (waiting.length === 0) return elsewhere;
+  const home = await appleMapsFindCountry(token, centre);
+  await Promise.all(
+    waiting.map(async ({ place, area, stated, settled }) => {
+      if (settled && (home === UNAVAILABLE || stated.country === home)) return;
+      const at =
+        home === UNAVAILABLE
+          ? UNAVAILABLE
+          : await appleMapsFindInArea(
+              token,
+              {
+                names: [
+                  withoutCitySuffix(place.name, city) ?? place.name,
+                  splitSavedPlace(place.name).name,
+                ],
+                area,
+                stated,
+              },
+              home,
+            );
+      if (at === UNAVAILABLE) {
+        place.at = null;
+        missed.unavailable.add(place.name);
+      } else if (at !== null) {
+        place.at = at;
+        if (isFar(at)) elsewhere.add(place.name);
+      }
+    }),
+  );
+  return elsewhere;
+}
+
 async function lookUp(
   names: string[],
   city: string | undefined,
   cities: string[],
   centre: LatLng | null,
+  reference: LatLng | null,
   locations: { name: string; location: string }[],
 ): Promise<{
   pins: Pin[];
@@ -541,17 +658,40 @@ async function lookUp(
     cities.map((source) => placeKey(splitSavedPlace(source).name)),
   );
   const unavailable = new Set<string>();
+  const farAway = new Set<string>();
+  const clues = new Map(
+    locations.map(({ name, location }) => [name, location]),
+  );
+  const areas: StatedAreas = new Map(
+    names.map((name) => {
+      const area = areaOf(name, clues.get(name));
+      return [name, { area, stated: readStatedArea(area, city) }];
+    }),
+  );
+  const statedOf = (name: string) => areas.get(name)?.stated ?? { towns: [] };
   const lookupOf = (name: string) =>
-    savedLookup(name, cities, cityKeys, queries.has(name));
+    savedLookup(
+      name,
+      cities,
+      cityKeys,
+      queries.has(name) && !isCountryAlone(statedOf(name)),
+    );
   const find = async (name: string, near: LatLng | undefined) => {
     const query = lookupQuery(queries.get(name) ?? name, city);
     const at = await appleMapsFind(
       token,
-      lookupOf(name),
+      {
+        ...lookupOf(name),
+        context: {
+          ...statedOf(name),
+          cities: cities.map((source) => splitSavedPlace(source).name),
+        },
+      },
       query,
       near,
       undefined,
       true,
+      (isDistant) => (isDistant ? farAway.add(name) : farAway.delete(name)),
     );
     if (at !== UNAVAILABLE) return at;
     unavailable.add(name);
@@ -578,6 +718,16 @@ async function lookUp(
       }),
     );
   }
+  const elsewhere = city
+    ? await placeInStatedAreas(
+        token,
+        looked,
+        areas,
+        city,
+        anchor ?? reference ?? cityPoint(looked, areas, city),
+        { farAway, unavailable },
+      )
+    : new Set<string>();
   const pins = looked.flatMap(({ name, at }) =>
     at === null
       ? []
@@ -586,7 +736,11 @@ async function lookUp(
             name,
             lat: at.lat,
             lng: at.lng,
-            ...(city ? { city } : at.city ? { city: at.city } : {}),
+            ...(city && !elsewhere.has(name)
+              ? { city }
+              : at.city
+                ? { city: at.city }
+                : {}),
             ...(at.appleId ? { appleId: at.appleId } : {}),
             ...(at.category ? { category: at.category } : {}),
           },
@@ -647,6 +801,7 @@ export const locateItem = internalAction({
           todo.city,
           todo.cities,
           todo.centre,
+          todo.reference,
           todo.locations,
         );
     await ctx.runMutation(internal.placePins.storePins, {

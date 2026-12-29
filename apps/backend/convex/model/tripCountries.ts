@@ -1,3 +1,4 @@
+import { placeKey } from "./plan";
 import countries from "./tripCountries.json";
 
 const names: Readonly<Record<string, string>> = countries;
@@ -8,4 +9,54 @@ export const MAX_TRIP_COVER_CHARS = 96_000;
 
 export function countryName(code: string): string | undefined {
   return Object.hasOwn(names, code) ? names[code] : undefined;
+}
+
+const OTHER_NAMES: Readonly<Record<string, string>> = {
+  USA: "US",
+  "United States of America": "US",
+  UK: "GB",
+  England: "GB",
+  Scotland: "GB",
+  Wales: "GB",
+  "Northern Ireland": "GB",
+  "Great Britain": "GB",
+  UAE: "AE",
+  Turkey: "TR",
+  "Czech Republic": "CZ",
+  Korea: "KR",
+  Holland: "NL",
+  "The Netherlands": "NL",
+  "The Philippines": "PH",
+  "Ivory Coast": "CI",
+};
+
+const NAMES_SHARED_WITH_ANOTHER_AREA = ["Georgia", "Vatican City"];
+
+const COUNTRIES = new Map([
+  ...TRIP_COUNTRY_CODES.map(
+    (code) => [placeKey(countryName(code) ?? code), code] as const,
+  ),
+  ...Object.entries(OTHER_NAMES).map(
+    ([name, code]) => [placeKey(name), code] as const,
+  ),
+]);
+for (const name of NAMES_SHARED_WITH_ANOTHER_AREA)
+  COUNTRIES.delete(placeKey(name));
+
+export type StatedArea = { country?: string; towns: string[] };
+
+export function readStatedArea(area: string, sourceCity?: string): StatedArea {
+  const parts = area
+    .split(",")
+    .map(placeKey)
+    .filter((part) => part !== "");
+  const country = COUNTRIES.get(parts.at(-1) ?? "");
+  const local = country === undefined ? parts : parts.slice(0, -1);
+  const source = sourceCity === undefined ? undefined : placeKey(sourceCity);
+  return {
+    towns: local.filter((part) => part !== source),
+    ...(country === undefined || local.some((part) => part === source)
+      ? {}
+      : { country }),
+  };
 }

@@ -427,6 +427,124 @@ describe("appleMapsFind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  describe("what a lookup reports about distant matches", () => {
+    const paris = { lat: 48.8566, lng: 2.3522 };
+    const venue = (name: string, latitude: number, poiCategory?: string) => ({
+      name,
+      id: `${name} ${latitude}`,
+      ...(poiCategory ? { poiCategory } : {}),
+      coordinate: { latitude, longitude: 2.3522 },
+    });
+    const run = async (
+      lookup: Exclude<Parameters<typeof appleMapsFind>[1], string>,
+      near: typeof paris | undefined,
+      reply: (filter: string | null) => unknown[],
+    ) => {
+      const onDistant = vi.fn();
+      const found = await appleMapsFind(
+        "t",
+        lookup,
+        lookup.name,
+        near,
+        vi.fn(async (input: Parameters<typeof fetch>[0]) =>
+          Response.json({
+            results: reply(
+              new URL(String(input)).searchParams.get("resultTypeFilter"),
+            ),
+          }),
+        ),
+        false,
+        onDistant,
+      );
+      return {
+        found: found === "unavailable" ? found : (found?.appleId ?? null),
+        reported: onDistant.mock.calls.flat(),
+      };
+    };
+
+    it.each([
+      [
+        "a branch with a clue",
+        "place",
+        "Carette Trocadéro",
+        true,
+        [true, true],
+      ],
+      ["a numbered venue", "address", "Carette Trocadéro", false, [true, true]],
+      ["a longer name", "place", "Carette Trocadéro", false, [true, true]],
+      ["the exact name", "place", "Carette", false, [true, true]],
+      ["another venue", "place", "Angelina", true, []],
+    ] as const)(
+      "reports only a distant match of the saved name: %s",
+      async (_case, target, name, hasBranchClue, far) => {
+        const lookup = { target, name: "Carette", hasBranchClue };
+        const at = (latitude: number) => (filter: string | null) =>
+          filter?.includes("Poi") ? [venue(name, latitude, "Bakery")] : [];
+        expect(await run(lookup, paris, at(45))).toEqual({
+          found: null,
+          reported: far,
+        });
+        expect(await run(lookup, paris, at(48.86))).toEqual({
+          found: `${name} 48.86`,
+          reported: name === "Carette" ? [false] : [],
+        });
+      },
+    );
+
+    it.each([
+      [
+        "takes back a distant match when the next search finds the name nearby",
+        [venue("Carette", 45, "Bakery")],
+        [venue("Carette", 48.86, "Bakery")],
+        "Carette 48.86",
+        [true, false],
+      ],
+      [
+        "does not report a distant match after the name was found nearby",
+        [{ ...venue("Carette", 48.86), structuredAddress: {} }],
+        [venue("Carette", 45, "Bakery")],
+        "Carette 48.86",
+        [false],
+      ],
+      [
+        "keeps a distant match when only a longer name is nearby",
+        [venue("Carette", 45, "Bakery")],
+        [venue("Carette Trocadéro", 48.86, "Bakery")],
+        "Carette Trocadéro 48.86",
+        [true],
+      ],
+    ])("%s", async (_case, mixed, poi, found, reported) => {
+      const lookup = {
+        target: "place" as const,
+        name: "Carette",
+        hasBranchClue: true,
+      };
+      expect(
+        await run(lookup, paris, (filter) =>
+          filter === "Poi,Address" ? mixed : poi,
+        ),
+      ).toEqual({ found, reported });
+    });
+
+    it("finds nothing when it cannot tell namesakes apart", async () => {
+      expect(
+        await run(
+          {
+            target: "place",
+            name: "Carette",
+            hasBranchClue: false,
+            context: { towns: [], cities: [] },
+          },
+          undefined,
+          () => [
+            venue("Carette", 48.86, "Bakery"),
+            venue("Carette", 45, "Bakery"),
+          ],
+        ),
+      ).toEqual({ found: null, reported: [] });
+    });
+  });
+
   it("is no match for a strict lookup when Apple only offers another venue", async () => {
     const fetchImpl = vi.fn(async () =>
       Response.json({

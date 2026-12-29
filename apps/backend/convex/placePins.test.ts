@@ -2085,7 +2085,6 @@ describe("confirmed places", () => {
   });
 
   it.each([
-    ["Mill Lane, Porto", undefined],
     ["Mill Lane Porto", undefined],
     ["Elm Street, Lisbon", undefined],
     ["12 Mill Lane, Lisbon", undefined],
@@ -2113,6 +2112,22 @@ describe("confirmed places", () => {
     await t.action(internal.placePins.locateItem, { itemId });
     expect(await pins()).toMatchObject([{ appleId: "I1" }]);
     expect((await confirmedOf(t, itemId))?.[0]?.venue.appleId).toBe(appleId);
+  });
+
+  it("does not pin or confirm a venue in another listed city than the clue's", async () => {
+    await answering([answer("Rose Cottage", "I1", "Lisbon")]);
+    const { t, itemId, pins } = await setup([], { read: ["Rose Cottage"] });
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, {
+        cities: ["Lisbon", "Porto"],
+        placeLocations: [
+          { name: "Rose Cottage", location: "Mill Lane, Porto" },
+        ],
+      }),
+    );
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await pins()).toBeUndefined();
+    expect(await confirmedOf(t, itemId)).toBeUndefined();
   });
 
   it.each([

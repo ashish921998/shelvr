@@ -276,13 +276,13 @@ const itemAnalysisSchema = z.object({
         location: z
           .string()
           .describe(
-            "The address, branch or neighbourhood explicitly stated for this place, copied from the source, at most 120 characters. Preserve the specific street or square rather than only the city. Never substitute a nearby attraction for the stated location or guess a branch.",
+            "The address, branch or neighbourhood explicitly stated for this place, copied from the source, at most 120 characters. Preserve the specific street or square rather than only the city. Never substitute a nearby attraction for the stated location or guess a branch. When the source puts the place outside the listed cities, or names only a wider area such as a country for it, give that stated town, region or country, e.g. 'Évora, Portugal' or 'Japan'. When several cities are listed and the source says which one the place is in, include that city. Never infer one.",
           ),
       }),
     )
     .optional()
     .describe(
-      "Location clues that distinguish branches of the named places. Preserve every explicit branch, street address or neighbourhood; omit entries without such evidence. These are lookup context, not display names.",
+      "Location clues that distinguish branches of the named places. Preserve every explicit branch, street address or neighbourhood, and every town, region or country stated for a place that no listed city covers, including one stated once for all of them (e.g. 'best places in Japan'); omit entries without such evidence. These are lookup context, not display names.",
     ),
   placeCuisines: z
     .array(

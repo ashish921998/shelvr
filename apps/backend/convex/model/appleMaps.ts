@@ -11,6 +11,7 @@ import {
   tidyCity,
   type LatLng,
 } from "./trip";
+import type { StatedArea } from "./tripCountries";
 import { SAME_SPOT_KM } from "./placeList";
 import { clipText } from "./clipText";
 
@@ -126,8 +127,11 @@ const placeSchema = z.object({
       locality: z.string().optional(),
       subLocality: z.string().optional(),
       thoroughfare: z.string().optional(),
+      administrativeArea: z.string().optional().catch(undefined),
+      administrativeAreaCode: z.string().optional().catch(undefined),
     })
     .optional(),
+  countryCode: z.string().optional().catch(undefined),
   id: z.string().min(1).optional(),
   poiCategory: z.string().min(1).optional(),
   coordinate: z.object({
@@ -159,11 +163,14 @@ type FoundPlace = LatLng & {
   onlyVenue?: AppleVenue;
 };
 
+type OnDistant = (isDistant: boolean) => void;
+
 type SavedLookup = {
   target: "place" | "address" | "locality";
   name: string;
   hasBranchClue?: boolean;
   strict?: boolean;
+  context?: StatedArea & { cities: string[] };
 };
 
 const ADDRESS_ABBREVIATIONS = new Map([
@@ -259,6 +266,19 @@ function preferredSavedPlace(
   );
 }
 
+function namesSavedPlace(
+  place: z.infer<typeof placeSchema>,
+  lookup: SavedLookup,
+  filter: string,
+): boolean {
+  return (
+    matchesSavedPlace(place, lookup, filter) ||
+    (filter !== "Address" &&
+      isRankedPoi(place) &&
+      hasExtendedVenueName(place.name, lookup.name))
+  );
+}
+
 export function firstPlace(
   body: unknown,
   near?: LatLng,
@@ -296,6 +316,140 @@ export function firstPlace(
   return null;
 }
 
+type MapsPlace = z.infer<typeof placeSchema>;
+
+const COUNTRIES_WITH_STATES = ["US", "CA", "AU"];
+
+function hasStates({ countryCode = "" }: MapsPlace): boolean {
+  return COUNTRIES_WITH_STATES.includes(countryCode.toUpperCase());
+}
+
+function regionKeys(place: MapsPlace): string[] {
+  const { administrativeArea, administrativeAreaCode } =
+    place.structuredAddress ?? {};
+  return [
+    administrativeArea,
+    ...(hasStates(place) ? [administrativeAreaCode] : []),
+  ].flatMap((region) => (region ? [placeKey(region)] : []));
+}
+
+function isInAnotherState(place: MapsPlace, towns: string[]): boolean {
+  const regions = regionKeys(place);
+  const state = towns.at(-1);
+  return (
+    hasStates(place) &&
+    towns.length > 1 &&
+    state !== undefined &&
+    regions.length > 0 &&
+    ![...regions, placeKey(place.structuredAddress?.locality ?? "")].includes(
+      state,
+    )
+  );
+}
+
+function bestIn(
+  places: MapsPlace[],
+  areas: string[],
+  regionAlone: boolean,
+): MapsPlace[] {
+  const isIn = (key: string) => areas.includes(key);
+  const inRegion = places.filter((place) => regionKeys(place).some(isIn));
+  const inTown = places.filter((place) =>
+    isIn(placeKey(place.structuredAddress?.locality ?? "")),
+  );
+  if (inTown.length === 0) return regionAlone ? inRegion : [];
+  const both = inTown.filter((place) => inRegion.includes(place));
+  return !regionAlone && both.length > 0 ? both : inTown;
+}
+
+function isFrom({ countryCode }: MapsPlace, country: string): boolean {
+  return countryCode?.toUpperCase() === country;
+}
+
+function farApart(places: MapsPlace[]): boolean {
+  const points = places.map(({ coordinate }) => ({
+    lat: coordinate.latitude,
+    lng: coordinate.longitude,
+  }));
+  return points.length > 1 && keepNearby(points, points[0]).includes(null);
+}
+
+function readPlaces(body: unknown): MapsPlace[] {
+  const reply = replySchema.safeParse(body);
+  return (reply.success ? reply.data.results : []).flatMap((result) => {
+    const place = placeSchema.safeParse(result);
+    return place.success ? [place.data] : [];
+  });
+}
+
+function inStatedContext(
+  body: unknown,
+  near: LatLng | undefined,
+  saved: SavedLookup | null,
+  filter: string,
+): { body: unknown; unsure: boolean } {
+  if (near || !saved?.context) return { body, unsure: false };
+  const { context, ...lookup } = saved;
+  const { country, towns, cities } = context;
+  const everywhere = readPlaces(body);
+  const inCountry = everywhere.filter(
+    (place) =>
+      country === undefined ||
+      place.countryCode === undefined ||
+      isFrom(place, country),
+  );
+  const places =
+    cities.length === 0 || inCountry.length > 0 ? inCountry : everywhere;
+  const named = places.filter((place) =>
+    namesSavedPlace(place, lookup, filter),
+  );
+  const cityKeys = cities.map(placeKey);
+  const statedCities = towns.filter((town) => cityKeys.includes(town));
+  const inTowns = bestIn(named, towns, towns.length === 1);
+  const inStatedCity = bestIn(named, statedCities, true);
+  const perCity = cityKeys.flatMap((city) => bestIn(named, [city], true));
+  const inCities = named.filter((place) => perCity.includes(place));
+  const stated =
+    [inTowns, inStatedCity, inCities].find((found) => found.length > 0) ?? [];
+  const inWrongCity =
+    statedCities.length > 0 && stated.length > 0 && stated === inCities;
+  const sameVenue = (stated.length > 0 ? stated : named).filter(
+    ({ name, poiCategory }) =>
+      !!poiCategory && !!name && placeKey(name) === placeKey(lookup.name),
+  );
+  return {
+    body: {
+      results: [...stated, ...places.filter((p) => !stated.includes(p))],
+    },
+    unsure:
+      cities.length !== 1 &&
+      (inWrongCity ||
+        ((inTowns.length > 0 || towns.length === 0) && farApart(sameVenue))),
+  };
+}
+
+function foundNearby(
+  body: unknown,
+  near: LatLng | undefined,
+  saved: SavedLookup | null,
+  filter: string,
+  onDistant: OnDistant | undefined,
+): boolean {
+  if (!near || !saved || !onDistant) return false;
+  const match = (
+    centre?: LatLng,
+    names = (place: MapsPlace) => namesSavedPlace(place, saved, filter),
+  ) => firstPlace(body, centre, false, false, names) !== null;
+  if (
+    match(near, ({ name }) => placeKey(name ?? "") === placeKey(saved.name))
+  ) {
+    onDistant(false);
+    return true;
+  }
+  if (!match(near) && match()) onDistant(true);
+  return false;
+}
+
 function firstSavedPlace(
   body: unknown,
   near: LatLng | undefined,
@@ -322,10 +476,17 @@ const countrySchema = z.object({
 });
 
 export async function appleMapsCountry(
+  ...args: Parameters<typeof appleMapsFindCountry>
+): Promise<string | null> {
+  const found = await appleMapsFindCountry(...args);
+  return found === UNAVAILABLE ? null : found;
+}
+
+export async function appleMapsFindCountry(
   accessToken: string,
   point: LatLng,
   fetchImpl: typeof fetch = fetch,
-): Promise<string | null> {
+): Promise<string | null | typeof UNAVAILABLE> {
   try {
     const response = await appleGet(
       accessToken,
@@ -333,14 +494,14 @@ export async function appleMapsCountry(
       new URLSearchParams({ loc: `${point.lat},${point.lng}` }),
       fetchImpl,
     );
-    if (!response.ok) return null;
+    if (!response.ok) return isTemporary(response.status) ? UNAVAILABLE : null;
     const reply = countrySchema.safeParse(await response.json());
     const code = reply.success
       ? reply.data.results.find((place) => place.countryCode)?.countryCode
       : undefined;
     return code?.toUpperCase() ?? null;
   } catch {
-    return null;
+    return UNAVAILABLE;
   }
 }
 
@@ -427,6 +588,30 @@ function onlyVenueNamed(
     : undefined;
 }
 
+function lookupParams(
+  query: string,
+  near: LatLng | undefined,
+  saved: SavedLookup | null,
+): URLSearchParams {
+  const country =
+    saved?.context?.cities.length === 0 ? saved.context.country : undefined;
+  return new URLSearchParams({
+    q: query.slice(0, 200),
+    ...(near ? { searchLocation: `${near.lat},${near.lng}` } : {}),
+    ...(country ? { limitToCountries: country } : {}),
+  });
+}
+
+function resultFilters(kind: "search" | "geocode" | SavedLookup): string[] {
+  if (kind === "geocode") return [""];
+  if (kind === "search") return ["Poi,Address", "Poi"];
+  return {
+    place: ["Poi,Address", "Poi"],
+    address: ["Address", "Poi,Address", "Poi"],
+    locality: ["Address"],
+  }[kind.target];
+}
+
 export async function appleMapsFind(
   accessToken: string,
   kind: "search" | "geocode" | SavedLookup,
@@ -434,6 +619,7 @@ export async function appleMapsFind(
   near?: LatLng,
   fetchImpl: typeof fetch = fetch,
   includeCity = false,
+  onDistant?: OnDistant,
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const replies: unknown[] = [];
   const found = await findPlace(
@@ -444,6 +630,7 @@ export async function appleMapsFind(
     fetchImpl,
     includeCity,
     replies,
+    onDistant,
   );
   if (found === null || found === UNAVAILABLE || !found.appleId) return found;
   const name = typeof kind === "object" ? kind.name : query;
@@ -459,25 +646,16 @@ async function findPlace(
   fetchImpl: typeof fetch,
   includeCity: boolean,
   replies: unknown[],
+  onDistant: OnDistant | undefined,
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
-  const params = new URLSearchParams({ q: query.slice(0, 200) });
-  if (near !== undefined) {
-    params.set("searchLocation", `${near.lat},${near.lng}`);
-  }
   const path = kind === "geocode" ? "geocode" : "search";
   const saved = typeof kind === "object" ? kind : null;
-  const filters = saved
-    ? {
-        place: ["Poi,Address", "Poi"],
-        address: ["Address", "Poi,Address", "Poi"],
-        locality: ["Address"],
-      }[saved.target]
-    : path === "search"
-      ? ["Poi,Address", "Poi"]
-      : [""];
+  const params = lookupParams(query, near, saved);
+  const filters = resultFilters(kind);
   let ranked: FoundPlace | null = null;
   let branch: FoundPlace | null = null;
   let geographic: FoundPlace | null = null;
+  let nearby = false;
   for (const filter of filters) {
     if (filter) params.set("resultTypeFilter", filter);
     let body: unknown;
@@ -499,6 +677,9 @@ async function findPlace(
       return geographic ?? UNAVAILABLE;
     }
     replies.push(body);
+    const context = inStatedContext(body, near, saved, filter);
+    if (context.unsure) return null;
+    body = context.body;
     const mixed = filter === "Poi,Address";
     const matches = saved
       ? (place: z.infer<typeof placeSchema>) =>
@@ -507,6 +688,7 @@ async function findPlace(
     const [found, longerName] = saved
       ? firstSavedPlace(body, near, includeCity, saved, filter)
       : [firstPlace(body, near, path === "search", includeCity), null];
+    nearby ||= foundNearby(body, near, saved, filter, onDistant);
     if (found) return found;
     branch ??= longerName;
     if (saved && mixed && !saved.strict) {
@@ -527,6 +709,64 @@ async function findPlace(
     }
   }
   return geographic ?? ranked ?? branch;
+}
+
+export async function appleMapsFindInArea(
+  accessToken: string,
+  place: { names: string[]; area: string; stated: StatedArea },
+  homeCountry: string | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<FoundPlace | null | typeof UNAVAILABLE> {
+  const { country = homeCountry, towns } = place.stated;
+  const countryAlone = towns.length === 0;
+  if (
+    country === null ||
+    (countryAlone && (homeCountry === null || country === homeCountry))
+  )
+    return null;
+  const params = new URLSearchParams({
+    q: `${place.names[0]}, ${place.area}`.slice(0, 200),
+    limitToCountries: country,
+    resultTypeFilter: "Poi,Address",
+  });
+  let body: unknown;
+  try {
+    const response = await appleGet(accessToken, "search", params, fetchImpl);
+    if (!response.ok) {
+      reportRefusal("search", response.status);
+      return isTemporary(response.status) ? UNAVAILABLE : null;
+    }
+    body = await response.json();
+  } catch (error) {
+    reportUnavailable("search", { error });
+    return UNAVAILABLE;
+  }
+  const names = place.names.map(placeKey);
+  const named = readPlaces(body).filter(
+    (found) =>
+      !!found.name &&
+      names.includes(placeKey(found.name)) &&
+      isFrom(found, country) &&
+      !isInAnotherState(found, towns),
+  );
+  const matches = countryAlone
+    ? named
+    : bestIn(named, towns, towns.length === 1);
+  if (matches.length === 0 || farApart(matches)) return null;
+  const [{ structuredAddress: address, ...match }] = matches;
+  const { locality, administrativeArea } = address ?? {};
+  const inTown = countryAlone || towns.includes(placeKey(locality ?? ""));
+  const city = (
+    inTown ? (locality ?? administrativeArea) : administrativeArea
+  )?.trim();
+  if (!city) return null;
+  return {
+    lat: match.coordinate.latitude,
+    lng: match.coordinate.longitude,
+    city,
+    ...(match.id ? { appleId: match.id } : {}),
+    ...(match.poiCategory ? { category: match.poiCategory } : {}),
+  };
 }
 
 export async function appleMapsLookup(

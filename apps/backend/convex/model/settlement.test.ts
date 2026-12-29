@@ -110,6 +110,50 @@ it("replaces only pins whose branch clue changed and retains them without AI per
   ).not.toHaveProperty("placePins");
 });
 
+it("keeps a pin when a reread adds only the country it is in", () => {
+  const pin = { name: "Micho", lat: 48.867, lng: 2.337 };
+  const settle = (location: string) =>
+    completionPatch(
+      savedItem({ places: ["Micho"], placePins: [pin] }),
+      {
+        reading: {},
+        classification: {
+          description: "France",
+          tags: [],
+          places: ["Micho"],
+          placeLocations: [{ name: "Micho", location }],
+        },
+      },
+      true,
+    );
+  expect(settle("France")).not.toHaveProperty("placePins");
+  expect(settle("Rue de Richelieu, France").placePins).toEqual([]);
+});
+
+it("keeps a pin when a reread adds only the city it is in", () => {
+  const settle = (location: string) =>
+    completionPatch(
+      savedItem({
+        cities: ["Paris", "London"],
+        places: ["Micho"],
+        placePins: [{ name: "Micho", lat: 48.867, lng: 2.337, city: "Paris" }],
+      }),
+      {
+        reading: {},
+        classification: {
+          description: "France",
+          tags: [],
+          places: ["Micho"],
+          placeLocations: [{ name: "Micho", location }],
+        },
+      },
+      true,
+    );
+  expect(settle("Paris, France")).not.toHaveProperty("placePins");
+  expect(settle("London").placePins).toEqual([]);
+  expect(settle("Belleville, Paris").placePins).toEqual([]);
+});
+
 it("clears a pin whose name differs from the clue only by accents or punctuation", () => {
   const item = savedItem({
     places: ["Cafe Joe's"],
