@@ -107,8 +107,10 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   `SaveLinkJourney`, `SignInJourney`, `PlanDateJourney`, `PaywallJourney`,
   `ShareListJourney` and `DeleteAccountJourney`.
 - Keep the backend up for driving the simulator by hand: `node tools/e2e-ios.mjs --serve`.
-- A local run refuses to start a second simulator if another device is booted
-  or booting. Wait for its owner to finish. Never stop a device another session uses.
+- Before starting a simulator, a local run checks once for another device that
+  is booted or booting. Two checkouts starting together can both see idle devices
+  and start different simulators. Coordinate starts across checkouts, wait for
+  the current owner to finish and leave their device running.
 - One run at a time per checkout: a second run exits while `apps/ios/build/e2e/run.lock`
   names a live run or a backend a killed run left behind, so it cannot delete files under
   a running backend.
