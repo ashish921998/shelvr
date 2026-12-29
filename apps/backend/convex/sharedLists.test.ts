@@ -379,6 +379,36 @@ describe("leaveSharedList", () => {
 });
 
 describe("getSharedList's save links", () => {
+  it("fits both pins of a large save into one save's read budget in lists and plans", async () => {
+    const { base, owner, itemId, listId, token } = await listWithOwner();
+    const guest = await joiner(base, token);
+    await base.run((ctx) =>
+      ctx.db.patch(itemId, { content: "x".repeat(40_000) }),
+    );
+    const checkLinks = (viewer: typeof owner.t, expected?: typeof itemId) =>
+      viewer.run(async (ctx) => {
+        const budget = { transactionLimits: { bytesRead: 64_000 } };
+        const list = await ctx.runQuery(
+          api.sharedLists.getSharedList,
+          { listId },
+          budget,
+        );
+        const plan = await ctx.runMutation(
+          internal.datePlanData.claimDatePlanInternal,
+          { listId, city: "Lisbon" },
+          budget,
+        );
+        if (plan.from !== "list") throw new Error("Expected a list claim");
+        expect(list?.places.map((p) => p.itemId)).toEqual([expected, expected]);
+        expect(plan.places.map((p) => p.itemId)).toEqual([expected, expected]);
+      });
+    await checkLinks(owner.t, itemId);
+    await checkLinks(guest.t);
+    await base.run((ctx) => ctx.db.patch(itemId, { userId: guest.userId }));
+    await checkLinks(owner.t);
+    await checkLinks(guest.t);
+  });
+
   it("drops the link once the save behind a place is gone", async () => {
     const { base, owner, itemId, listId } = await listWithOwner();
     const before = await owner.t.query(api.sharedLists.getSharedList, {

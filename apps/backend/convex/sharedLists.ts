@@ -319,6 +319,7 @@ export const getSharedList = authedQuery({
     const members = await listMembers(ctx, list._id);
     const names = await memberNames(members, firstNames(ctx));
     const places = await listPlaces(ctx, list._id);
+    const ownSaveId = ownSaveIds(ctx, userId);
     const trips = await ctx.db
       .query("tripPlans")
       .withIndex("by_user_and_list", (q) =>
@@ -349,7 +350,7 @@ export const getSharedList = authedQuery({
       places: await Promise.all(
         places.map(async (place) => {
           const addedByName = names.get(place.addedBy);
-          const itemId = await ownSaveId(ctx, place, userId);
+          const itemId = await ownSaveId(place);
           return {
             _id: place._id,
             name: place.name,
@@ -681,14 +682,21 @@ export async function requirePlanAccess(
   await requireProEntitlement(ctx, userId);
 }
 
-async function ownSaveId(
-  ctx: QueryCtx,
-  place: Doc<"sharedListPlaces">,
-  userId: Id<"users">,
-): Promise<Id<"items"> | undefined> {
-  if (place.addedBy !== userId || place.itemId === undefined) return undefined;
-  const item = await ctx.db.get(place.itemId);
-  return item !== null && item.userId === userId ? item._id : undefined;
+function ownSaveIds(ctx: QueryCtx, userId: Id<"users">) {
+  const owners = new Map<
+    Id<"items">,
+    Promise<Doc<"items">["userId"] | undefined>
+  >();
+  return async (place: Doc<"sharedListPlaces">) => {
+    if (place.addedBy !== userId || place.itemId === undefined)
+      return undefined;
+    let owner = owners.get(place.itemId);
+    if (owner === undefined) {
+      owner = ctx.db.get(place.itemId).then((item) => item?.userId);
+      owners.set(place.itemId, owner);
+    }
+    return (await owner) === userId ? place.itemId : undefined;
+  };
 }
 
 function youWent(row: Doc<"sharedListPlaces">, userId: Id<"users">): boolean {
@@ -751,8 +759,9 @@ export async function claimListPlan(
   }
   await rateLimiter.limit(ctx, options.bucket, { key: userId, throws: true });
   const places: ListPlanClaim["places"] = [];
+  const ownSaveId = ownSaveIds(ctx, userId);
   for (const row of rows) {
-    const itemId = await ownSaveId(ctx, row, userId);
+    const itemId = await ownSaveId(row);
     places.push({
       ...(itemId !== undefined ? { itemId } : {}),
       name: row.name,
