@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 export const SECTION_HEADING =
   "font-display text-[32px] leading-tight sm:text-[40px]";
 
@@ -5,7 +7,7 @@ export default function FaqList({
   faqs,
   heading = "Questions",
 }: {
-  faqs: { q: string; a: string }[];
+  faqs: { q: string; a: ReactNode }[];
   heading?: string;
 }) {
   return (
