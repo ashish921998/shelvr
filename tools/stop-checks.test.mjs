@@ -220,6 +220,29 @@ describe("the stop hook", { concurrency: 4 }, () => {
     },
   );
 
+  hookTest(
+    "mixed app edits bound both test pools and still check each app",
+    async (t) => {
+      const { repo, stop, calls } = setup(t);
+      repo.commit("both apps", {
+        "apps/web/src/lib/a.ts": "export const a = 2;\n",
+        "apps/backend/convex/b.ts": "export const b = 3;\n",
+      });
+      assert.equal((await stop()).status, 0);
+      const lines = calls();
+      for (const app of ["backend", "web"]) {
+        const checks = lines.filter((line) =>
+          line.startsWith(`--dir apps/${app} `),
+        );
+        assert.deepEqual(checksFor(checks), ["eslint", "tsc", "vitest"]);
+        assert.match(
+          checks.find((line) => line.includes("vitest")),
+          / --maxWorkers=2 /,
+        );
+      }
+    },
+  );
+
   hookTest("a path with non-ASCII characters is still checked", async (t) => {
     const { repo, stop, calls } = setup(t);
     writeFileSync(
@@ -442,7 +465,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
       assert.match(stderr, /planFitsOneDay/);
       assert.doesNotMatch(stderr, /passed after/);
       assert.deepEqual(calls(), [
-        "swift test --package-path apps/ios/ShelvrKit --skip Live",
+        "swift test --jobs 3 --package-path apps/ios/ShelvrKit --skip Live",
       ]);
     },
   );
@@ -455,7 +478,9 @@ describe("the stop hook", { concurrency: 4 }, () => {
     });
     chmodSync(join(repo.dir, "apps/android/gradlew"), 0o755);
     assert.equal((await stop()).status, 2);
-    assert.deepEqual(calls(), ["gradlew -p apps/android :kit:test --quiet"]);
+    assert.deepEqual(calls(), [
+      "gradlew -p apps/android :kit:test --quiet --max-workers=3",
+    ]);
   });
 
   hookTest(

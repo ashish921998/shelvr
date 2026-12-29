@@ -1,5 +1,8 @@
+import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+
+const isCI = !/^(?:0|false|no|off)?$/i.test(process.env.CI?.trim() ?? "");
 
 export default defineConfig({
   resolve: {
@@ -8,6 +11,7 @@ export default defineConfig({
     },
   },
   test: {
+    maxWorkers: isCI ? undefined : Math.min(3, availableParallelism()),
     setupFiles: ["./vitest.setup.ts"],
     include: ["convex/**/*.test.ts"],
     coverage: {
