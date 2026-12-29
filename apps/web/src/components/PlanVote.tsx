@@ -32,13 +32,20 @@ function ballot(
   });
 }
 
-function postVote(body: string) {
-  return fetch("/api/plan-vote", {
+async function postVote(body: string, token: string, revision: number) {
+  const response = await fetch("/api/plan-vote", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body,
     keepalive: true,
   });
+  if (
+    [400, 404, 409].includes(response.status) &&
+    storedBallot(pendingKey(token))?.revision === revision
+  ) {
+    forgetQuietly(pendingKey(token));
+  }
+  return response;
 }
 
 function voteNote(status: Status, who: string, message?: string) {
@@ -168,7 +175,7 @@ export default function PlanVote({
     storeIfNewer(pendingKey(token), { choices: next, revision });
     const transmit = async () => {
       try {
-        const response = await postVote(body);
+        const response = await postVote(body, token, revision);
         if (response.ok) {
           storeIfNewer(savedKey(token), { choices: next, revision });
           if ((storedBallot(pendingKey(token))?.revision ?? 0) <= revision) {
@@ -249,7 +256,7 @@ export default function PlanVote({
         next.revision,
         nameRef.current,
       );
-      void postVote(body).catch(() => undefined);
+      void postVote(body, token, next.revision).catch(() => undefined);
     };
     window.addEventListener("pagehide", leave);
     return () => {

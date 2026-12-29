@@ -328,18 +328,78 @@ describe("PlanVote", () => {
     ).toMatchObject({ revision: mine + 1_000_000 });
   });
 
-  it("does not remember a vote the server refused", async () => {
-    fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ message: "This shortlist has closed." }), {
-        status: 404,
-      }),
-    );
+  it.each([400, 404, 409])(
+    "shows a refusal (%i) without resending it on the next visit",
+    async (status) => {
+      fetchMock.mockResolvedValue(
+        Response.json({ message: "Vote refused." }, { status }),
+      );
+      render();
+      tap("Yes to Bastian");
+      await settle();
+      expect(container.textContent).toContain("Vote refused.");
+      expect(window.localStorage.getItem("shelvr.planVote.tok")).toBeNull();
+      act(() => root.render(null));
+      render();
+      await settle();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(container.textContent).toContain("0 yes");
+    },
+  );
+
+  it.each([429, 502, 503, "offline"])(
+    "retries the same ballot on the next visit after %s",
+    async (failure) => {
+      if (typeof failure === "number") {
+        fetchMock.mockResolvedValueOnce(
+          new Response(null, { status: failure }),
+        );
+      } else {
+        fetchMock.mockRejectedValueOnce(new Error("offline"));
+      }
+      fetchMock.mockResolvedValueOnce(Response.json({ ok: true }));
+      render();
+      tap("Yes to Bastian");
+      await settle();
+      act(() => root.render(null));
+      render();
+      await settle();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock.mock.calls[1][1].body).toBe(
+        fetchMock.mock.calls[0][1].body,
+      );
+      expect(container.textContent).toContain("Saved.");
+    },
+  );
+
+  it("clears a refused ballot sent while leaving", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 409 }));
+    render();
+    tap("Yes to Bastian");
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    await settle();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(
+      window.localStorage.getItem("shelvr.planVotePending.tok"),
+    ).toBeNull();
+  });
+
+  it("keeps another tab's pending ballot when an older vote is refused", async () => {
+    const first = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(first.promise);
     render();
     tap("Yes to Bastian");
     await settle();
-
-    expect(container.textContent).toContain("This shortlist has closed.");
-    expect(window.localStorage.getItem("shelvr.planVote.tok")).toBeNull();
+    const key = "shelvr.planVotePending.tok";
+    const newer = JSON.stringify({
+      choices: { p1: "pick" },
+      revision: Date.now() + 1,
+    });
+    window.localStorage.setItem(key, newer);
+    await act(async () => first.resolve(new Response(null, { status: 409 })));
+    expect(window.localStorage.getItem(key)).toBe(newer);
   });
 });
 
