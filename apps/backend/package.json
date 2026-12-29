@@ -3,8 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:local": "eslint . --max-warnings 0 --cache --cache-strategy content",
+    "lint": "eslint . --max-warnings 0 --cache-location node_modules/.cache/eslint",
+    "lint:local": "pnpm run lint --cache --cache-strategy content",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
