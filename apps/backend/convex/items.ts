@@ -871,10 +871,17 @@ export const backfillPlaceSearch = internalMutation({
   },
 });
 
+async function syncNewSave(ctx: MutationCtx, itemId: Id<"items">) {
+  const item = await ctx.db.get(itemId);
+  if (item === null) throw new Error("Item not found");
+  await syncSavePlaceOf(ctx, item);
+  return item;
+}
+
 async function saveIntoSpace(
   ctx: MutationCtx,
   userId: string,
-  itemId: Id<"items">,
+  item: Doc<"items">,
   spaceId: Id<"spaces">,
 ): Promise<void> {
   const space = await ctx.db.get(spaceId);
@@ -884,13 +891,12 @@ async function saveIntoSpace(
       message: "Space not found",
     });
   }
-  const item = await ctx.db.get(itemId);
   await ctx.db.insert("spaceItems", {
     userId,
     spaceId,
-    itemId,
+    itemId: item._id,
     status: "saved",
-    savedAt: item?._creationTime ?? Date.now(),
+    savedAt: item._creationTime,
   });
 }
 
@@ -1352,9 +1358,9 @@ export async function finalizeImageImportForUser(
     tags: [],
     searchText: "",
   });
-  await syncSavePlace(ctx, itemId);
+  const item = await syncNewSave(ctx, itemId);
   if (args.spaceId !== undefined) {
-    await saveIntoSpace(ctx, userId, itemId, args.spaceId);
+    await saveIntoSpace(ctx, userId, item, args.spaceId);
   }
   await ctx.db.patch(op._id, {
     status: "complete",
@@ -1366,7 +1372,7 @@ export async function finalizeImageImportForUser(
     runId: run.processingRunId,
     captureContext: args.captureContext,
   });
-  await scheduleSaveTelemetry(ctx, itemId, {
+  await scheduleSaveTelemetry(ctx, item, {
     sessionId: args.analyticsSessionId,
     saveSource: args.saveSource,
     operationId: args.operationId,
@@ -1598,10 +1604,10 @@ async function createLinkOrNote(
         ? buildSearchText({ tags: [], note: payload.note })
         : "",
   });
-  await syncSavePlace(ctx, itemId);
+  const item = await syncNewSave(ctx, itemId);
   if (free) await recordFreeSave(ctx, userId, itemId);
   if (options.spaceId !== undefined) {
-    await saveIntoSpace(ctx, userId, itemId, options.spaceId);
+    await saveIntoSpace(ctx, userId, item, options.spaceId);
   }
   await ctx.scheduler.runAfter(0, internal.ai.processItem, {
     itemId,
@@ -1613,7 +1619,7 @@ async function createLinkOrNote(
       ? { previewShare: true }
       : {}),
   });
-  await scheduleSaveTelemetry(ctx, itemId, {
+  await scheduleSaveTelemetry(ctx, item, {
     sessionId: options.analyticsSessionId,
     saveSource: options.saveSource,
     operationId: options.operationId,
@@ -1664,12 +1670,12 @@ export async function createReadyPlaceSave(
         }
       : {}),
   });
-  await syncSavePlace(ctx, itemId);
+  const item = await syncNewSave(ctx, itemId);
   if (free) {
     await recordFreeSave(ctx, userId, itemId);
     await settleFreeSave(ctx, itemId);
   }
-  await scheduleSaveTelemetry(ctx, itemId, telemetry);
+  await scheduleSaveTelemetry(ctx, item, telemetry);
   if (!pin) {
     await ctx.scheduler.runAfter(locateAfterMs, internal.placePins.locateItem, {
       itemId,
@@ -1689,7 +1695,7 @@ export async function createReadyPlaceSave(
 
 async function scheduleSaveTelemetry(
   ctx: MutationCtx,
-  itemId: Id<"items">,
+  item: Doc<"items">,
   telemetry?: {
     sessionId?: string;
     saveSource?: SaveSource;
@@ -1698,10 +1704,8 @@ async function scheduleSaveTelemetry(
     storedBytes?: number;
   },
 ): Promise<void> {
-  const item = await ctx.db.get(itemId);
-  if (!item) return;
   await ctx.scheduler.runAfter(0, internal.analytics.captureSave, {
-    itemId,
+    itemId: item._id,
     userId: item.userId,
     itemType: item.type,
     savedAt: item._creationTime,
