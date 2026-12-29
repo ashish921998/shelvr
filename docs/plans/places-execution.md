@@ -141,7 +141,7 @@ That is no longer safe. Convex does not refresh a cached query that searches one
 different filters, so a restored or added venue can stay missing from an identical earlier search.
 Now `searchCatalog` reads `live` rows by `search_folded_name` and `catalog` rows by
 `search_folded_name_by_city`. A reader that replaces it must search each index once per query, which
-`placeIndexCutover.test.ts` checks. If `search_folded_name_by_city` fails, search `search_folded_name`
+`places.test.ts` checks. If `search_folded_name_by_city` fails, search `search_folded_name`
 once without the `status` filter, with twice the limit, and pick the `live` and `catalog` rows in code.
 That needs no index backfill, but it has not been tried, and hidden rows then share the limit.
 Leave the six indexes enabled and do not delete them or the rows they cover. Putting `staged: true`
