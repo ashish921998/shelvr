@@ -1,7 +1,12 @@
 import { expect, it, vi } from "vitest";
 
 import type { Id } from "../_generated/dataModel";
-import { placeKey, suggestSavedPlaces, type PlanSource } from "./plan";
+import {
+  isAddressPart,
+  placeKey,
+  suggestSavedPlaces,
+  type PlanSource,
+} from "./plan";
 
 function source(fields: Partial<PlanSource>): PlanSource {
   return { itemId: "item1" as Id<"items">, savedAt: 0, places: [], ...fields };
@@ -132,6 +137,13 @@ it("excludes street-address labels without discarding numbered business names", 
       .map((p) => p.name)
       .sort(),
   ).toEqual(["5 Guys", "7th Street Burger"]);
+});
+
+it("tells a street from a neighbourhood that starts with St", () => {
+  expect(isAddressPart("St John's Wood")).toBe(false);
+  expect(isAddressPart("Times Square")).toBe(false);
+  expect(isAddressPart("Rupert St")).toBe(true);
+  expect(isAddressPart("9 Rupert St")).toBe(true);
 });
 
 it("merges supported aliases at the same saved map point and excludes the group when either name was visited", () => {
