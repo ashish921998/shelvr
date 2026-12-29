@@ -52,7 +52,7 @@ function secrets(ios) {
   return readFileSync(join(ios, "Config", "Secrets.xcconfig"), "utf8");
 }
 
-test("a Mac release retry replaces the prior archive only after export succeeds", (t) => {
+function macRelease(t) {
   const ios = copyIos();
   t.after(() => rmSync(join(ios, ".."), { recursive: true }));
   const release = join(ios, "build", "release-74");
@@ -92,6 +92,11 @@ if [ "$step" = "$FAIL" ]; then exit 65; fi
       ...env,
     });
   }
+  return { ios, release, archive, retry };
+}
+
+test("a Mac release retry replaces the prior archive only after export succeeds", (t) => {
+  const { ios, release, archive, retry } = macRelease(t);
   for (const step of ["billing", "archive", "export"]) {
     const result = retry(step);
     assert.equal(result.status, step === "billing" ? 1 : 65, result.stderr);
@@ -144,6 +149,29 @@ fs.renameSync = (from, to) => {
     "Shelvr.ipa",
     "Shelvr.xcarchive",
   ]);
+});
+
+test("a Mac release succeeds and warns with the backup path if cleanup fails", (t) => {
+  const { ios, release, archive, retry } = macRelease(t);
+  const fault = join(ios, "cleanup.cjs");
+  writeFileSync(
+    fault,
+    `
+require("node:fs").rmSync = () => { throw new Error("Cleanup failed"); };
+`,
+  );
+  const result = retry("", { NODE_OPTIONS: `--require="${fault}"` });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
+  assert.equal(readFileSync(join(release, "Shelvr.ipa"), "utf8"), "new");
+  const backup = readdirSync(join(ios, "build")).find((name) =>
+    name.endsWith(".previous"),
+  );
+  assert.ok(backup);
+  const path = join(ios, "build", backup);
+  assert.equal(readFileSync(join(path, "old.ipa"), "utf8"), "previous");
+  assert.match(result.stderr, /warning/i);
+  assert.ok(result.stderr.includes(path));
 });
 
 test("Xcode Cloud writes what the Mac release scripts write, plus the build number", (t) => {

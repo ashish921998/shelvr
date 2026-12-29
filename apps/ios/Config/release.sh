@@ -65,5 +65,11 @@ try {
   if (replacing) fs.renameSync(previous, release);
   throw error;
 }
-if (replacing) fs.rmSync(previous, { recursive: true });
+if (replacing) {
+  try {
+    fs.rmSync(previous, { recursive: true });
+  } catch {
+    console.warn(`Warning: Release succeeded, but cleanup failed for the backup at ${previous}`);
+  }
+}
 JS
