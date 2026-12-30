@@ -12,6 +12,7 @@ import { sha256Hex } from "./model/captureTokens";
 import {
   CITY_PHOTO_RECOVER_BATCH,
   CITY_PHOTO_RETRY_MS,
+  hasBundledCityPhoto,
   shouldLookUp,
 } from "./model/cityPhoto";
 import { cityKey, MAX_CITY_CHARS, tidyCity } from "./model/trip";
@@ -40,6 +41,7 @@ async function requests(ctx: QueryCtx, key: string) {
 }
 
 async function sourceCity(ctx: QueryCtx, request: Doc<"cityPhotoRequests">) {
+  if (hasBundledCityPhoto(request.key)) return;
   const item = await ctx.db.get(request.itemId);
   if (item?.status !== "ready" || item.userId !== request.userId) return;
   const city = item.cities?.find((name) => cityKey(name) === request.key);
@@ -116,6 +118,7 @@ function* citySources(saves: readonly Source[]) {
       const city = tidyCity(raw);
       if (!city || city.length > MAX_CITY_CHARS) continue;
       const key = cityKey(city);
+      if (hasBundledCityPhoto(key)) continue;
       const requestKey = `${userId}:${key}`;
       const sources = seen.get(requestKey) ?? new Set<Source["_id"]>();
       if (sources.has(itemId) || sources.size === SOURCES_PER_CITY) continue;

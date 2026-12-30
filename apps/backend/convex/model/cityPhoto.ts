@@ -1,9 +1,23 @@
+import bundledCityPhotos from "./bundledCityPhotos.json";
+import { foldedSearchName } from "./placeName";
 import { tidyCity } from "./trip";
 
 export const CITY_PHOTO_WIDTH = 960;
 export const CITY_PHOTO_RETRY_MS = 24 * 60 * 60 * 1000;
 export const CITY_PHOTO_MISSING_RETRY_MS = 30 * 24 * 60 * 60 * 1000;
 export const CITY_PHOTO_RECOVER_BATCH = 50;
+
+const bundledNames = new Set(
+  Object.entries(bundledCityPhotos).flatMap(([name, aliases]) => [
+    name,
+    ...aliases,
+  ]),
+);
+
+export function hasBundledCityPhoto(city: string): boolean {
+  const name = foldedSearchName(city).replaceAll("ø", "o").replaceAll(" ", "-");
+  return bundledNames.has(name);
+}
 
 const NOT_A_PLACE =
   /\b(film|movie|album|song|band|novel|television|tv series|video game|surname|given name|company|software|musical|magazine|newspaper|character)\b/i;
