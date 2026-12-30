@@ -1,8 +1,7 @@
 import {
-  removalsForSave,
   visibleSave,
+  visibleSaves,
   visibleCitySave,
-  visibleItemPlaces,
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
@@ -278,25 +277,9 @@ export async function toItemCard(
   return card;
 }
 
-async function removalsForPage(ctx: QueryCtx, items: readonly Doc<"items">[]) {
-  let oldest: Doc<"items"> | undefined;
-  for (const item of items) {
-    if (
-      !item.placePins?.length &&
-      !item.places?.length &&
-      !item.intents?.some((intent) => intent.kind === "open_maps")
-    )
-      continue;
-    if (!oldest || item._creationTime < oldest._creationTime) oldest = item;
-  }
-  return oldest ? removalsForSave(ctx, oldest) : [];
-}
-
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
-  const removals = await removalsForPage(ctx, items);
-  return await Promise.all(
-    items.map((item) => toItemCard(ctx, item, removals)),
-  );
+  const visible = await visibleSaves(ctx, items);
+  return await Promise.all(visible.map((item) => toItemCard(ctx, item, [])));
 }
 
 async function* readySavePlaceRows(ctx: QueryCtx, userId: string) {
@@ -849,8 +832,7 @@ export const searchCityItemsPage = authedQuery({
     const matches = result.page.filter((item) =>
       item.cities?.some((city) => cityKey(city) === wanted),
     );
-    const removals = await removalsForPage(ctx, matches);
-    const visible = matches.map((item) => visibleItemPlaces(item, removals));
+    const visible = await visibleSaves(ctx, matches);
     return { ...result, page: await toSearchCards(ctx, visible) };
   },
 });
@@ -864,8 +846,7 @@ async function searchMatches(ctx: QueryCtx, userId: Id<"users">, term: string) {
       q.search("searchText", query).eq("userId", userId),
     )
     .take(50);
-  const removals = await removalsForPage(ctx, items);
-  return items.map((item) => visibleItemPlaces(item, removals));
+  return await visibleSaves(ctx, items);
 }
 
 export const searchItemCards = authedQuery({

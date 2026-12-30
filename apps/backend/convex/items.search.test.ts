@@ -72,10 +72,20 @@ describe("place history in Library and search", () => {
     const { t, userId } = await as();
     const limit = { transactionLimits: { databaseQueries: 2 } };
     const plain = await seedItem(t, userId);
+    const intent = { kind: "open_maps", label: pin.name, value: pin.name };
+    const linked = await seedItem(t, userId, { intents: [intent] });
+    const named = await seedItem(t, userId, { places: [pin.name] });
     const library = await t.run((ctx) =>
       ctx.runQuery(api.items.listItemsPage, { paginationOpts }, limit),
     );
-    expect(library.page.map((item) => item._id)).toEqual([plain]);
+    expect(library.page.map((item) => item._id)).toEqual([
+      named,
+      linked,
+      plain,
+    ]);
+    expect(library.page.find((item) => item._id === linked)?.intents).toEqual([
+      intent,
+    ]);
     await seedItem(t, userId, { cities: [pin.city], placePins: [pin] });
     const city = await t.run((ctx) =>
       ctx.runQuery(
