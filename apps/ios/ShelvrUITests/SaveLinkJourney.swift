@@ -17,7 +17,7 @@ final class SaveLinkJourney: XCTestCase {
     let typingTip = app.staticTexts[
       "Speed up your typing by sliding your finger across the letters to compose a word."
     ]
-    if typingTip.waitForExistence(timeout: 2) {
+    if typingTip.waitForExistence(timeout: 5) {
       app.expect(app.buttons["Continue"], "the keyboard tutorial's Continue button", timeout: 5).tap()
       app.expectGone(typingTip, "the keyboard tutorial", timeout: 5)
       field.tap()
