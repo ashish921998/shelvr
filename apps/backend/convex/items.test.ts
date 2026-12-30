@@ -41,7 +41,6 @@ async function seedFeed(
   t: TestCtx,
   userId: string,
   count: number,
-  overrides: Partial<{ status: "processing" | "ready" | "failed" }> = {},
 ): Promise<Id<"items">[]> {
   return await t.run(async (ctx) => {
     const ids: Id<"items">[] = [];
@@ -50,7 +49,7 @@ async function seedFeed(
         await ctx.db.insert("items", {
           userId,
           type: "link",
-          status: overrides.status ?? "ready",
+          status: "ready",
           title: `Save ${i}`,
           url: `https://example.com/${i}`,
           content: `Article body ${i} `.repeat(20),
@@ -398,20 +397,12 @@ async function as(): Promise<{ t: TestCtx; userId: string }> {
 
 async function seedPro(t: TestCtx, userId: string): Promise<void> {
   await t.run(async (ctx) => {
-    const existing = await ctx.db
-      .query("subscriptions")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .unique();
-    const fields = {
-      status: "pro" as const,
+    await ctx.db.insert("subscriptions", {
+      userId,
+      status: "pro",
       expiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000,
       updatedAt: Date.now(),
-    };
-    if (existing !== null) {
-      await ctx.db.patch(existing._id, fields);
-    } else {
-      await ctx.db.insert("subscriptions", { userId, ...fields });
-    }
+    });
   });
 }
 
@@ -859,21 +850,10 @@ describe("image import lifecycle", () => {
       await ctx.db.insert("itemOperations", {
         userId,
         operationId: OP_ID,
-        kind: "image",
+        kind: "link",
         status: "complete",
         updatedAt: Date.now(),
       });
-    });
-
-    await t.run(async (ctx) => {
-      const op = await ctx.db
-        .query("itemOperations")
-        .withIndex("by_user_operation", (q) =>
-          q.eq("userId", userId).eq("operationId", OP_ID),
-        )
-        .unique();
-      if (op === null) throw new Error("seed op missing");
-      await ctx.db.patch(op._id, { kind: "link" });
     });
     await expect(
       t.mutation(api.items.beginImageImport, { operationId: OP_ID }),
