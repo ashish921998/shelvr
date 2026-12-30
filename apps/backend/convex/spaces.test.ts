@@ -149,7 +149,7 @@ describe("space creation", () => {
 
   it("bounds the name on create with a message the client can show", async () => {
     const { t } = await entitledUser();
-    const atLimit = "x".repeat(MAX_SPACE_NAME_LENGTH);
+    const atLimit = "x".repeat(60);
     const overLimit = atLimit + "x";
 
     // ConvexError, not Error: production redacts a plain Error to "Server Error".

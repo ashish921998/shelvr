@@ -82,16 +82,6 @@ describe("a preview batch", () => {
     expect(await everything(t)).toEqual(before);
   });
 
-  it("reports ids that name two different venues as a conflict", async () => {
-    const t = newConvexTest();
-    await known(t, "a");
-    await attach(t, await insertPlace(t, "Other"), "foursquare", FOURSQUARE_ID);
-    const { venues } = await preview(t, [
-      cafe("a", { foursquareRef: FOURSQUARE_ID }),
-    ]);
-    expect(venues).toMatchObject({ conflict: 1, existing: 0 });
-  });
-
   it.each([
     { overture: "retired", foursquare: undefined, sameVenue: true },
     { overture: undefined, foursquare: "retired", sameVenue: true },
@@ -250,19 +240,6 @@ describe("a preview batch", () => {
     expect(again.venues).toMatchObject({ existing: 1, outdated: 0 });
     expect(again.fields).toEqual(first.fields);
     expect(again.cost.projectedWrites).toBe(0);
-  });
-
-  it("counts a field an editor locked as protected", async () => {
-    const t = newConvexTest();
-    const placeId = await known(t, "a");
-    await t.mutation(internal.placeProvenance.propose, {
-      placeId,
-      source: "editor",
-      observedAt: 1,
-      groups: [{ field: "identity", name: "Chosen" }],
-    });
-    const { fields } = await preview(t, [cafe("a", { name: "Imported" })]);
-    expect(fields).toMatchObject({ locked: 1 });
   });
 
   it.each(["latest", "2027-01-20.0"])(

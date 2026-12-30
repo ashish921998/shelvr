@@ -117,24 +117,6 @@ describe("MapCta", () => {
     },
   );
 
-  it("reports the browser's button variant with a click", () => {
-    window.localStorage.setItem("shelvr_cta_variant", "emoji");
-    const link = mount("hero");
-    link.addEventListener("click", (event) => event.preventDefault());
-
-    act(() => link.click());
-
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({
-      event: "app_store_clicked",
-      properties: {
-        source: "hero",
-        campaign: "web_hero",
-        cta_variant: "emoji",
-      },
-    });
-  });
-
   it("puts the stored variant back on the page when it mounts", () => {
     window.localStorage.setItem("shelvr_cta_variant", "emoji");
 

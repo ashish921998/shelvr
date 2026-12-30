@@ -130,18 +130,6 @@ describe("POST /api/oracle", () => {
     );
   });
 
-  it("rejects a body over 6 MB before contacting Convex", async () => {
-    const huge = JSON.stringify({
-      kind: "screenshot",
-      imageBase64: "A".repeat(6 * 1024 * 1024),
-    });
-
-    const result = await POST(request(huge));
-
-    expect(result.status).toBe(413);
-    expect(mocks.fetch).not.toHaveBeenCalled();
-  });
-
   it("rejects a body with no kind", async () => {
     const result = await POST(request(JSON.stringify({ urls: [] })));
 

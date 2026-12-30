@@ -81,7 +81,7 @@ describe("saved date plans", () => {
         planId: edited,
         date: plan.date,
       }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ data: { code: "pro_required" } });
     await expect(
       stranger.t.mutation(api.savedDatePlans.saveDatePlan, plan),
     ).rejects.toThrow();

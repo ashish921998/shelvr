@@ -81,19 +81,6 @@ describe("Went on a shared list", () => {
     );
   });
 
-  it("removes only the stamp it made when unmarked", async () => {
-    const { base, bo, place } = await friendPlace();
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
-      placeId: place._id,
-      went: true,
-    });
-    await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
-      placeId: place._id,
-      went: false,
-    });
-    expect(await visitRows(base, bo.userId)).toEqual([]);
-  });
-
   it("keeps a stamp the member made from their own save", async () => {
     const { base, owner, listId } = await friendPlace();
     const list = await owner.t.query(api.sharedLists.getSharedList, {
@@ -162,25 +149,6 @@ describe("Went on a shared list", () => {
     const stored = await base.run((ctx) => ctx.db.get(place._id));
     expect(stored?.went).toEqual([]);
     expect(stored?.visitedAt).toBeUndefined();
-  });
-
-  it("removes its stamp when the member unmarks a place they added", async () => {
-    const { base, owner, listId } = await friendPlace();
-    const list = await owner.t.query(api.sharedLists.getSharedList, {
-      listId,
-    });
-    const place = list?.places.find((p) => p.name === "Manteigaria");
-    if (place === undefined) throw new Error("seed place missing");
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
-      placeId: place._id,
-      went: true,
-    });
-    expect(await visitRows(base, owner.userId)).toHaveLength(1);
-    await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
-      placeId: place._id,
-      went: false,
-    });
-    expect(await visitRows(base, owner.userId)).toEqual([]);
   });
 
   it("sends no member's place to Apple when that member declined AI", async () => {

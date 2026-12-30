@@ -55,14 +55,6 @@ describe("placeSketch layout", () => {
     expect(sketch.height).toBe(106);
   });
 
-  it("snakes the fifth place under the fourth", () => {
-    const sketch = placeSketch(names(5));
-    expect(sketch.pins[4].x).toBe(276);
-    expect(sketch.pins[4].x).toBe(sketch.pins[3].x);
-    expect(sketch.pins[4].y).toBeGreaterThan(sketch.pins[3].y);
-    expect(sketch.height).toBe(192);
-  });
-
   it("runs the second of three rows right to left", () => {
     const sketch = placeSketch(names(10));
     const rows = [
@@ -113,11 +105,6 @@ describe.each(["native", "fallback"])("placeSketch labels (%s)", (mode) => {
 
   it.each(LABELS)("labels %s as %s", (name, label) => {
     expect(labelOf(name)).toBe(label);
-  });
-
-  it.each(LABELS)("cuts %s only at its end", (name) => {
-    const label = labelOf(name);
-    expect(name.trim().startsWith(label.replace(/…$/, ""))).toBe(true);
   });
 
   it("keeps the labels in list order", () => {

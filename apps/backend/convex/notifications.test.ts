@@ -110,36 +110,6 @@ describe("weekly shelf notifications", () => {
     },
   );
 
-  it("refuses to re-bind another account's enabled token and leaves the row untouched", async () => {
-    const t = newConvexTest();
-    const owner = await signInA(t);
-    const attacker = await signInB(t);
-    await owner.mutation(api.notifications.registerDevice, {
-      token: "token-a",
-      platform: "ios",
-    });
-    const before = await t.run((ctx) =>
-      ctx.db.query("notificationDevices").unique(),
-    );
-    await expect(
-      attacker.mutation(api.notifications.registerDevice, {
-        token: "token-a",
-        platform: "android",
-      }),
-    ).rejects.toMatchObject({
-      data: {
-        code: "notification_token_owned_by_another_account",
-        message: expect.stringContaining("registered to another account"),
-      },
-    });
-    expect(
-      await t.run((ctx) => ctx.db.query("notificationDevices").unique()),
-    ).toEqual(before);
-    expect(
-      await t.run((ctx) => ctx.db.query("notificationPreferences").collect()),
-    ).toHaveLength(1);
-  });
-
   it("finishes offline sign-out only for the installation holding the matching secret", async () => {
     const t = newConvexTest();
     const registrationId = crypto.randomUUID();
@@ -240,6 +210,7 @@ describe("weekly shelf notifications", () => {
       { token: "token-a", installSecret: "install-2" },
       { token: "token-a" },
       { token: "token-legacy", installSecret: "install-1" },
+      { token: "token-legacy" },
     ]) {
       await expect(
         attacker.mutation(api.notifications.registerDevice, {
@@ -247,7 +218,10 @@ describe("weekly shelf notifications", () => {
           platform: "ios",
         }),
       ).rejects.toMatchObject({
-        data: { code: "notification_token_owned_by_another_account" },
+        data: {
+          code: "notification_token_owned_by_another_account",
+          message: expect.stringContaining("registered to another account"),
+        },
       });
     }
     const devices = await t.run((ctx) =>
