@@ -2,17 +2,13 @@
 
 import { useAppStoreLink } from "@/lib/appStoreLink";
 
-export default function StoreCta({
-  headline = "Shelvr already sorted these. Keep them.",
-  note,
-}: {
-  headline?: string;
-  note?: string;
-}) {
+export default function StoreCta({ note }: { note?: string }) {
   const { href, onClick } = useAppStoreLink("oracle");
   return (
     <div className="mt-8 rounded-3xl bg-ink px-6 py-7 text-center text-white sm:px-8">
-      <p className="display text-2xl sm:text-3xl">{headline}</p>
+      <p className="display text-2xl sm:text-3xl">
+        Save what you love. Shelvr sorts it by city.
+      </p>
       <a
         href={href}
         target="_blank"

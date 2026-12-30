@@ -76,7 +76,7 @@ export const oracleVerdictSchema = z.object({
       }),
     )
     .length(3)
-    .describe("Exactly 3 themes in what they showed."),
+    .describe("Exactly 3 themes for what they showed and saves like it."),
   guesses: z
     .array(
       z.object({
@@ -93,7 +93,7 @@ export const oracleVerdictSchema = z.object({
   moreSpaces: z
     .array(z.string().describe("A short theme name, 1-3 words."))
     .describe(
-      "Exactly 3 more themes in what they showed, different from the first 3.",
+      "Exactly 3 more themes for what they showed and saves like it, different from the first 3 and from every guess label.",
     ),
 });
 
