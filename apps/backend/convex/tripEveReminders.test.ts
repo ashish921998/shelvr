@@ -30,7 +30,9 @@ const json = (data: unknown) =>
   new Response(JSON.stringify({ data }), { status: 200 });
 
 function stubExpoTicket(id = "ticket-a") {
-  const fetchMock = vi.fn().mockResolvedValue(json([{ status: "ok", id }]));
+  const fetchMock = vi
+    .fn()
+    .mockImplementation(async () => json([{ status: "ok", id }]));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -976,6 +978,9 @@ describe("moving a trip's start date", () => {
     expect(sentTo()).toEqual([
       [["token-a", queued._id]],
       [["token-a", queued._id]],
+    ]);
+    expect((await rows())[0].deliveryRecipients).toMatchObject([
+      { token: "token-a", state: "receipt", ticketId: "ticket-x" },
     ]);
   });
 
