@@ -1,22 +1,19 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
-import type { WithoutSystemFields } from "convex/server";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { PreviewReport } from "./saveVenuePreview";
+import {
+  placeSave,
+  TABERNA,
+  tabernaSave,
+} from "./saveVenuePreview.test.helpers";
 import { insertSave, newConvexTest, type TestBackend } from "./test.setup";
 
 type Pin = NonNullable<Doc<"items">["placePins"]>[number];
 
-const TABERNA: Pin = {
-  name: "Taberna Moderna",
-  lat: 38.7101,
-  lng: -9.1401,
-  city: "Lisbon",
-  appleId: "apple-taberna",
-};
 const PASTEIS: Pin = {
   name: "Pastéis de Belém",
   lat: 38.6975,
@@ -30,20 +27,6 @@ const RAMIRO: Pin = {
   lng: -9.1356,
   city: "Lisbon",
 };
-
-function placeSave(
-  userId: Id<"users">,
-  fields: Partial<WithoutSystemFields<Doc<"items">>>,
-): WithoutSystemFields<Doc<"items">> {
-  return {
-    userId,
-    type: "link",
-    status: "ready",
-    tags: [],
-    searchText: "",
-    ...fields,
-  };
-}
 
 async function seedCatalog(ctx: MutationCtx) {
   await ctx.db.insert("places", {
@@ -106,14 +89,7 @@ async function seed(backend: TestBackend): Promise<Seeded> {
       placeSave(ben, { status: "failed", places: ["Taberna Moderna"] }),
     );
 
-    await insertSave(
-      ctx,
-      placeSave(cara, {
-        cities: ["Lisbon"],
-        places: ["Taberna Moderna"],
-        placePins: [TABERNA],
-      }),
-    );
+    await insertSave(ctx, tabernaSave(cara));
     await ctx.db.patch(cara, { deleting: true });
 
     const orphan = await insertSave(
@@ -308,14 +284,7 @@ describe("saveVenuePreview.preview", () => {
     const backend = newConvexTest();
     const userId = await backend.run(async (ctx) => {
       const ana = await ctx.db.insert("users", {});
-      await insertSave(
-        ctx,
-        placeSave(ana, {
-          cities: ["Lisbon"],
-          places: ["Taberna Moderna"],
-          placePins: [TABERNA],
-        }),
-      );
+      await insertSave(ctx, tabernaSave(ana));
       return ana;
     });
     const asUser = backend.withIdentity({ subject: `${userId}|session` });
@@ -367,14 +336,7 @@ describe("saveVenuePreview.preview", () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {
       const ana = await ctx.db.insert("users", {});
-      await insertSave(
-        ctx,
-        placeSave(ana, {
-          cities: ["Lisbon"],
-          places: ["Taberna Moderna"],
-          placePins: [TABERNA],
-        }),
-      );
+      await insertSave(ctx, tabernaSave(ana));
       for (let index = 0; index < 201; index++)
         await ctx.db.insert("placeRemovals", {
           userId: ana,
@@ -395,14 +357,7 @@ describe("saveVenuePreview.preview", () => {
     await backend.run(async (ctx) => {
       for (let owner = 0; owner < 12; owner++) {
         const user = await ctx.db.insert("users", {});
-        await insertSave(
-          ctx,
-          placeSave(user, {
-            cities: ["Lisbon"],
-            places: ["Taberna Moderna"],
-            placePins: [TABERNA],
-          }),
-        );
+        await insertSave(ctx, tabernaSave(user));
         for (let index = 0; index < 200; index++)
           await ctx.db.insert("placeRemovals", {
             userId: user,
@@ -430,14 +385,7 @@ describe("saveVenuePreview.preview", () => {
     const hugeName = "x".repeat(100_000);
     await backend.run(async (ctx) => {
       const ana = await ctx.db.insert("users", {});
-      await insertSave(
-        ctx,
-        placeSave(ana, {
-          cities: ["Lisbon"],
-          places: ["Taberna Moderna"],
-          placePins: [TABERNA],
-        }),
-      );
+      await insertSave(ctx, tabernaSave(ana));
       for (let index = 0; index < 100; index++)
         await ctx.db.insert("placeRemovals", {
           userId: ana,
@@ -475,14 +423,7 @@ describe("saveVenuePreview.preview", () => {
       await seedCatalog(ctx);
       for (let i = 0; i < 5; i++) {
         const user = await ctx.db.insert("users", {});
-        await insertSave(
-          ctx,
-          placeSave(user, {
-            cities: ["Lisbon"],
-            places: ["Taberna Moderna"],
-            placePins: [TABERNA],
-          }),
-        );
+        await insertSave(ctx, tabernaSave(user));
       }
       const lone = await ctx.db.insert("users", {});
       await insertSave(
