@@ -175,6 +175,11 @@ echo "${booted}"
     ],
     [`xcrun simctl --set "/tmp/Other Set" boot ${BOOTED}`, true],
     [`xcrun simctl boot ${OTHER}; emulator -avd Pixel_10`, true],
+    [`emulator -avd Pixel_10 & xcrun simctl boot ${OTHER}`, true],
+    [
+      `xcrun simctl boot ${BOOTED}; xcrun simctl --set "/tmp/Other Set" bootstatus ${OTHER} -b`,
+      true,
+    ],
     [`xcrun simctl boot ${OTHER}; xcrun simctl shutdown ${OTHER}`, true],
     [`xcrun simctl shutdown ${OTHER}`, true],
     ["xcrun simctl shutdown all", true],
@@ -183,6 +188,18 @@ echo "${booted}"
     [`argent run boot-device --udid ${OTHER} --force`, true],
   ])
     assert.equal(refused({ command }, ""), expected, command);
+  for (const [state, expected] of [
+    ["Booting", true],
+    ["Shutdown", false],
+  ])
+    assert.equal(
+      refused(
+        { command: `xcrun simctl boot ${OTHER}` },
+        `    Dev Phone (${BOOTED}) (${state})`,
+      ),
+      expected,
+      `another device is ${state}`,
+    );
   assert.equal(
     refused(
       { udid: BOOTED, force: true },

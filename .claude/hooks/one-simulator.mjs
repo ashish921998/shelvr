@@ -194,30 +194,35 @@ function runningIn(deviceSet) {
     const prefix = deviceSet === undefined ? [] : ["--set", deviceSet];
     const { stdout } = spawnSync(
       "xcrun",
-      ["simctl", ...prefix, "list", "devices", "booted"],
+      ["simctl", ...prefix, "list", "devices"],
       { encoding: "utf8" },
     );
     const running = [
-      ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
+      ...(stdout ?? "").matchAll(
+        /^\s*(.+) \(([0-9A-F-]{36})\) \(Boot(?:ed|ing)\)/gm,
+      ),
     ].map(([, name, id]) => ({ name, id }));
     sets.set(deviceSet, running);
   }
   return sets.get(deviceSet);
 }
 
+runningIn();
+for (const { deviceSet } of wanted) runningIn(deviceSet);
+let emulator = false;
 for (const { act, device, deviceSet } of wanted) {
   const same = ({ name, id }) =>
     device === "booted" ||
     name === device ||
     id.toLowerCase() === device?.toLowerCase();
   if (act === "boot" && runningIn(deviceSet).some(same)) continue;
-  const own = runningIn(deviceSet);
-  const idle =
-    runningIn().length === 0 &&
-    [...sets.values()].every((running) => running.length === 0);
-  if (act === "emulator" && idle) continue;
-  if (act === "boot" && device && idle) {
-    own.push({ name: device, id: device });
+  const idle = [...sets.values()].every((running) => running.length === 0);
+  if (act === "emulator" && idle) {
+    emulator = true;
+    continue;
+  }
+  if (act === "boot" && device && idle && !emulator) {
+    runningIn(deviceSet).push({ name: device, id: device });
     continue;
   }
   console.error(
