@@ -22,13 +22,11 @@ class StallGuardTest {
         val closed = CountDownLatch(2)
         val stillActive = AtomicBoolean(true)
         assertThrows<StallGuard.Stalled> {
-            runBlocking {
-                guard.run { call ->
-                    call.onAbandon(Closeable { closed.countDown() })
-                    call.onAbandon(Closeable { closed.countDown() })
-                    never.await(5, TimeUnit.SECONDS)
-                    stillActive.set(call.active())
-                }
+            guard.run { call ->
+                call.onAbandon(Closeable { closed.countDown() })
+                call.onAbandon(Closeable { closed.countDown() })
+                never.await(5, TimeUnit.SECONDS)
+                stillActive.set(call.active())
             }
         }
         assertTrue(closed.await(1, TimeUnit.SECONDS))
@@ -42,14 +40,12 @@ class StallGuardTest {
         val release = CountDownLatch(1)
         val returned = CountDownLatch(1)
         assertThrows<StallGuard.Stalled> {
-            runBlocking {
-                guard.run {
-                    release.await(5, TimeUnit.SECONDS)
-                    returned.countDown()
-                }
+            guard.run {
+                release.await(5, TimeUnit.SECONDS)
+                returned.countDown()
             }
         }
-        assertThrows<StallGuard.Busy> { runBlocking { guard.run { "refused" } } }
+        assertThrows<StallGuard.Busy> { guard.run { "refused" } }
         release.countDown()
         assertTrue(returned.await(1, TimeUnit.SECONDS))
         Thread.sleep(100)
@@ -60,9 +56,9 @@ class StallGuardTest {
         val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 1, maxCalls = 8)
         val release = CountDownLatch(1)
         assertThrows<StallGuard.Stalled> {
-            runBlocking { guard.run(key = "hostile") { release.await(5, TimeUnit.SECONDS) } }
+            guard.run(key = "hostile") { release.await(5, TimeUnit.SECONDS) }
         }
-        assertThrows<StallGuard.Busy> { runBlocking { guard.run(key = "hostile") { "refused" } } }
+        assertThrows<StallGuard.Busy> { guard.run(key = "hostile") { "refused" } }
         assertEquals("accepted", guard.run(key = "photos") { "accepted" })
         release.countDown()
     }
@@ -71,9 +67,9 @@ class StallGuardTest {
         val guard = StallGuard(scope, stallMs = 200, maxCallsPerKey = 4, maxCalls = 1)
         val release = CountDownLatch(1)
         assertThrows<StallGuard.Stalled> {
-            runBlocking { guard.run(key = "first") { release.await(5, TimeUnit.SECONDS) } }
+            guard.run(key = "first") { release.await(5, TimeUnit.SECONDS) }
         }
-        assertThrows<StallGuard.Busy> { runBlocking { guard.run(key = "second") { "refused" } } }
+        assertThrows<StallGuard.Busy> { guard.run(key = "second") { "refused" } }
         release.countDown()
         Thread.sleep(200)
         assertEquals("accepted", guard.run(key = "second") { "accepted" })
@@ -95,19 +91,17 @@ class StallGuardTest {
         val deadline = guard.deadline(1_000)
         val stillActive = AtomicBoolean(true)
         assertThrows<StallGuard.Stalled> {
-            runBlocking {
-                guard.run(deadline) { call ->
-                    while (call.active()) {
-                        Thread.sleep(50)
-                        call.progressed()
-                    }
-                    stillActive.set(false)
+            guard.run(deadline) { call ->
+                while (call.active()) {
+                    Thread.sleep(50)
+                    call.progressed()
                 }
+                stillActive.set(false)
             }
         }
         Thread.sleep(200)
         assertFalse(stillActive.get())
-        assertThrows<StallGuard.Stalled> { runBlocking { guard.run(deadline) { "too late" } } }
+        assertThrows<StallGuard.Stalled> { guard.run(deadline) { "too late" } }
         Unit
     }
 
@@ -116,11 +110,9 @@ class StallGuardTest {
         val stuck = CountDownLatch(1)
         val started = System.nanoTime()
         assertThrows<StallGuard.Stalled> {
-            runBlocking {
-                guard.run { call ->
-                    call.onAbandon(Closeable { stuck.await(5, TimeUnit.SECONDS) })
-                    stuck.await(5, TimeUnit.SECONDS)
-                }
+            guard.run { call ->
+                call.onAbandon(Closeable { stuck.await(5, TimeUnit.SECONDS) })
+                stuck.await(5, TimeUnit.SECONDS)
             }
         }
         assertTrue((System.nanoTime() - started) / 1_000_000 < 2_000)
@@ -129,7 +121,9 @@ class StallGuardTest {
 
     @Test fun aFailureInsideTheCallReachesTheCaller() = runBlocking {
         assertThrows<IllegalStateException> {
-            runBlocking { StallGuard(scope, stallMs = 1_000, maxCallsPerKey = 1, maxCalls = 8).run<String> { throw IllegalStateException("unreadable") } }
+            StallGuard(scope, stallMs = 1_000, maxCallsPerKey = 1, maxCalls = 8).run<String> {
+                throw IllegalStateException("unreadable")
+            }
         }
         Unit
     }
