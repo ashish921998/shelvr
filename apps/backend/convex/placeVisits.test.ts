@@ -65,6 +65,14 @@ async function setup(options: { pro?: boolean } = {}) {
 }
 
 describe("setVisited", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("still takes what installed apps send, and an optional spot", () => {
     expectTypeOf<{
       itemId: Id<"items">;
@@ -494,6 +502,14 @@ describe("setVisited", () => {
 });
 
 describe("listVisits", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("agrees with Home for an address-qualified legacy mark on a bare pin", async () => {
     const { t, userId, itemId } = await setup();
     const pin = { name: "Tigre", ...PARIS };
