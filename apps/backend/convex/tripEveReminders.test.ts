@@ -7,6 +7,7 @@ import {
   newConvexTest,
   rotateTokenDuringApnsRefusal,
   signedInUser,
+  type TestBackend,
 } from "./test.setup";
 
 const HOUR = 60 * 60 * 1000;
@@ -27,6 +28,12 @@ afterEach(() => {
 
 const json = (data: unknown) =>
   new Response(JSON.stringify({ data }), { status: 200 });
+
+function stubExpoTicket(id = "ticket-a") {
+  const fetchMock = vi.fn().mockResolvedValue(json([{ status: "ok", id }]));
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
 
 type StopSpec = [source: Doc<"tripStops">["source"], day: number];
 
@@ -149,6 +156,21 @@ async function setup({
     t.mutation(internal.notifications.prepareTripEve, { tripId, now });
   const rows = () =>
     t.run((ctx) => ctx.db.query("tripEveReminders").order("asc").collect());
+  const queueForTwoPhones = async () => {
+    await t.run((ctx) =>
+      ctx.db.insert("notificationDevices", {
+        userId,
+        token: "token-b",
+        platform: "ios",
+        locale: "en",
+        enabled: true,
+        lastSeenAt: EVE,
+      }),
+    );
+    await prepare();
+    const [queued] = await rows();
+    return queued;
+  };
   const jobs = (pattern: RegExp) =>
     t
       .run((ctx) => ctx.db.system.query("_scheduled_functions").collect())
@@ -161,9 +183,27 @@ async function setup({
     newerTripId,
     moreTripIds,
     prepare,
+    queueForTwoPhones,
     rows,
     jobs,
   };
+}
+
+function partialDelivery(firstPhoneState: "delivered" | "receipt") {
+  return {
+    deliveryAttempts: 1,
+    deliverySentAt: EVE,
+    deliveryNextAttemptAt: EVE,
+    deliveryRecipients: [
+      {
+        token: "token-a",
+        locale: "en",
+        state: firstPhoneState,
+        ticketId: "ticket-a",
+      },
+      { token: "token-b", locale: "en", state: "pending" },
+    ],
+  } satisfies Partial<Doc<"tripEveReminders">>;
 }
 
 describe("choosing the trip eve push", () => {
@@ -387,10 +427,7 @@ describe("delivering the trip eve push", () => {
         ["suggested", 2],
       ],
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = stubExpoTicket();
     await send(t, reminder._id);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual([
       {
@@ -447,10 +484,7 @@ describe("delivering the trip eve push", () => {
       const device = await ctx.db.query("notificationDevices").unique();
       await ctx.db.patch(device!._id, { registrationId: "REG-A" });
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = stubExpoTicket();
     await send(t, reminder._id);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].data).toEqual({
       url: `/trip-plan/${tripId}`,
@@ -496,10 +530,7 @@ describe("delivering the trip eve push", () => {
 
   it("uses the singular for one place", async () => {
     const { t, reminder } = await queued();
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = stubExpoTicket();
     await send(t, reminder._id);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].body).toBe(
       "You saved 1 place to go.",
@@ -514,10 +545,7 @@ describe("delivering the trip eve push", () => {
         ["save", 1],
       ],
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = stubExpoTicket();
     await send(t, reminder._id);
     const [message] = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(message).toMatchObject({
@@ -779,10 +807,7 @@ describe("moving a trip's start date", () => {
         reminderId,
       });
     };
-    const provider = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-x" }]));
-    vi.stubGlobal("fetch", provider);
+    const provider = stubExpoTicket("ticket-x");
     const sentTo = () =>
       provider.mock.calls.map((call) =>
         JSON.parse(call[1].body).map(
@@ -919,34 +944,10 @@ describe("moving a trip's start date", () => {
   });
 
   it("after a partial send and a move away and back, sends only to the phone it missed", async () => {
-    const { t, userId, prepare, rows, moveTo, sendAt, sentTo } = await dated();
+    const { t, queueForTwoPhones, moveTo, sendAt, sentTo } = await dated();
+    const queued = await queueForTwoPhones();
     await t.run((ctx) =>
-      ctx.db.insert("notificationDevices", {
-        userId,
-        token: "token-b",
-        platform: "ios",
-        locale: "en",
-        enabled: true,
-        lastSeenAt: EVE,
-      }),
-    );
-    await prepare();
-    const [queued] = await rows();
-    await t.run((ctx) =>
-      ctx.db.patch(queued._id, {
-        deliveryAttempts: 1,
-        deliverySentAt: EVE,
-        deliveryNextAttemptAt: EVE,
-        deliveryRecipients: [
-          {
-            token: "token-a",
-            locale: "en",
-            state: "delivered",
-            ticketId: "ticket-a",
-          },
-          { token: "token-b", locale: "en", state: "pending" },
-        ],
-      }),
+      ctx.db.patch(queued._id, partialDelivery("delivered")),
     );
     await moveTo(MOVED);
     await sendAt(EVE + 1000, queued._id);
@@ -999,6 +1000,28 @@ describe("a held reminder", () => {
   const MOVED = "2026-09-27";
   const LEASE = 5 * 60 * 1000;
 
+  const moveOnlyTrip = (t: TestBackend, startDate: string) =>
+    t.run(async (ctx) => {
+      const trip = await ctx.db.query("tripPlans").unique();
+      await ctx.db.patch(trip!._id, { startDate });
+    });
+
+  function stubRateLimitedReceipt() {
+    const provider = vi.fn().mockImplementation(async (url: string) =>
+      url.endsWith("/getReceipts")
+        ? json({
+            "ticket-a": {
+              status: "error",
+              message: "rate",
+              details: { error: "MessageRateExceeded" },
+            },
+          })
+        : json([{ status: "ok", id: "ticket-a2" }]),
+    );
+    vi.stubGlobal("fetch", provider);
+    return provider;
+  }
+
   it("sends nothing when a held reminder's receipt comes back with a retryable error, and reaches that phone once the date is back", async () => {
     const { t, prepare, rows } = await setup();
     await prepare();
@@ -1020,18 +1043,7 @@ describe("a held reminder", () => {
       const trip = await ctx.db.query("tripPlans").unique();
       await ctx.db.patch(trip!._id, { startDate: MOVED });
     });
-    const provider = vi.fn().mockImplementation(async (url: string) =>
-      url.endsWith("/getReceipts")
-        ? json({
-            "ticket-a": {
-              status: "error",
-              message: "rate",
-              details: { error: "MessageRateExceeded" },
-            },
-          })
-        : json([{ status: "ok", id: "ticket-a2" }]),
-    );
-    vi.stubGlobal("fetch", provider);
+    const provider = stubRateLimitedReceipt();
     vi.setSystemTime(EVE + 1000);
     await t.action(internal.notificationDelivery.sendTripEve, {
       reminderId: queued._id,
@@ -1044,10 +1056,7 @@ describe("a held reminder", () => {
     expect(held.deliveryRecipients).toMatchObject([
       { token: "token-a", state: "pending" },
     ]);
-    await t.run(async (ctx) => {
-      const trip = await ctx.db.query("tripPlans").unique();
-      await ctx.db.patch(trip!._id, { startDate: START });
-    });
+    await moveOnlyTrip(t, START);
     vi.setSystemTime(held.deliveryNextAttemptAt! + LEASE);
     await t.action(internal.notificationDelivery.sendTripEve, {
       reminderId: queued._id,
@@ -1066,11 +1075,6 @@ describe("a held reminder", () => {
     const { t, prepare, rows } = await setup();
     await prepare();
     const [queued] = await rows();
-    const moveTrip = (startDate: string) =>
-      t.run(async (ctx) => {
-        const trip = await ctx.db.query("tripPlans").unique();
-        await ctx.db.patch(trip!._id, { startDate });
-      });
     const late = EVE + 165 * 60 * 1000;
     await t.run((ctx) =>
       ctx.db.patch(queued._id, {
@@ -1087,19 +1091,8 @@ describe("a held reminder", () => {
         ],
       }),
     );
-    await moveTrip(MOVED);
-    const provider = vi.fn().mockImplementation(async (url: string) =>
-      url.endsWith("/getReceipts")
-        ? json({
-            "ticket-a": {
-              status: "error",
-              message: "rate",
-              details: { error: "MessageRateExceeded" },
-            },
-          })
-        : json([{ status: "ok", id: "ticket-a2" }]),
-    );
-    vi.stubGlobal("fetch", provider);
+    await moveOnlyTrip(t, MOVED);
+    const provider = stubRateLimitedReceipt();
     vi.setSystemTime(late);
     await t.action(internal.notificationDelivery.sendTripEve, {
       reminderId: queued._id,
@@ -1107,7 +1100,7 @@ describe("a held reminder", () => {
     const [held] = await rows();
     expect(held.deliveryNextAttemptAt).toBeLessThanOrEqual(late + LEASE);
     vi.setSystemTime(late + 60 * 1000);
-    await moveTrip(START);
+    await moveOnlyTrip(t, START);
     vi.setSystemTime(held.deliveryNextAttemptAt!);
     await t.action(internal.notificationDelivery.sendTripEve, {
       reminderId: queued._id,
@@ -1122,45 +1115,14 @@ describe("a held reminder", () => {
   });
 
   it("sends nothing when the trip's date moves while receipts are being checked", async () => {
-    const { t, userId, prepare, rows } = await setup();
-    await t.run((ctx) =>
-      ctx.db.insert("notificationDevices", {
-        userId,
-        token: "token-b",
-        platform: "ios",
-        locale: "en",
-        enabled: true,
-        lastSeenAt: EVE,
-      }),
-    );
-    await prepare();
-    const [queued] = await rows();
-    await t.run((ctx) =>
-      ctx.db.patch(queued._id, {
-        deliveryAttempts: 1,
-        deliverySentAt: EVE,
-        deliveryNextAttemptAt: EVE,
-        deliveryRecipients: [
-          {
-            token: "token-a",
-            locale: "en",
-            state: "receipt",
-            ticketId: "ticket-a",
-          },
-          { token: "token-b", locale: "en", state: "pending" },
-        ],
-      }),
-    );
-    const moveTrip = (startDate: string) =>
-      t.run(async (ctx) => {
-        const trip = await ctx.db.query("tripPlans").unique();
-        await ctx.db.patch(trip!._id, { startDate });
-      });
+    const { t, rows, queueForTwoPhones } = await setup();
+    const queued = await queueForTwoPhones();
+    await t.run((ctx) => ctx.db.patch(queued._id, partialDelivery("receipt")));
     const provider = vi.fn().mockImplementation(async (url: string) => {
       if (!url.endsWith("/getReceipts")) {
         return json([{ status: "ok", id: "ticket-b" }]);
       }
-      await moveTrip(MOVED);
+      await moveOnlyTrip(t, MOVED);
       return json({ "ticket-a": { status: "ok" } });
     });
     vi.stubGlobal("fetch", provider);
@@ -1177,7 +1139,7 @@ describe("a held reminder", () => {
       { token: "token-a", state: "delivered" },
       { token: "token-b", state: "pending" },
     ]);
-    await moveTrip(START);
+    await moveOnlyTrip(t, START);
     vi.setSystemTime(held.deliveryNextAttemptAt! + LEASE);
     await t.action(internal.notificationDelivery.sendTripEve, {
       reminderId: queued._id,
@@ -1245,15 +1207,10 @@ describe("a held reminder", () => {
           lastSeenAt: EVE,
         });
       });
-      const moveTrip = (startDate: string) =>
-        t.run(async (ctx) => {
-          const trip = await ctx.db.query("tripPlans").unique();
-          await ctx.db.patch(trip!._id, { startDate });
-        });
       const provider = vi.fn().mockImplementation(async (url: string) => {
         if (new URL(url).hostname === "exp.host")
           return json([{ status: "ok", id: "ticket-expo" }]);
-        await moveTrip(MOVED);
+        await moveOnlyTrip(t, MOVED);
         return answer();
       });
       vi.stubGlobal("fetch", provider);
@@ -1310,10 +1267,7 @@ describe("a held reminder", () => {
     );
     const provider = vi.fn().mockImplementation(async (url: string) => {
       if (new URL(url).hostname === "oauth2.googleapis.com") {
-        await t.run(async (ctx) => {
-          const trip = await ctx.db.query("tripPlans").unique();
-          await ctx.db.patch(trip!._id, { startDate: MOVED });
-        });
+        await moveOnlyTrip(t, MOVED);
         return new Response(
           JSON.stringify({ access_token: "google-token", expires_in: 3600 }),
           { status: 200 },
@@ -1338,45 +1292,14 @@ describe("a held reminder", () => {
   });
 
   it("sends to a pending phone in the same pass when the date moves back while receipts are being checked", async () => {
-    const { t, userId, prepare, rows } = await setup();
-    await t.run((ctx) =>
-      ctx.db.insert("notificationDevices", {
-        userId,
-        token: "token-b",
-        platform: "ios",
-        locale: "en",
-        enabled: true,
-        lastSeenAt: EVE,
-      }),
-    );
-    await prepare();
-    const [queued] = await rows();
-    await t.run((ctx) =>
-      ctx.db.patch(queued._id, {
-        deliveryAttempts: 1,
-        deliverySentAt: EVE,
-        deliveryNextAttemptAt: EVE,
-        deliveryRecipients: [
-          {
-            token: "token-a",
-            locale: "en",
-            state: "receipt",
-            ticketId: "ticket-a",
-          },
-          { token: "token-b", locale: "en", state: "pending" },
-        ],
-      }),
-    );
-    const moveTrip = (startDate: string) =>
-      t.run(async (ctx) => {
-        const trip = await ctx.db.query("tripPlans").unique();
-        await ctx.db.patch(trip!._id, { startDate });
-      });
-    await moveTrip(MOVED);
+    const { t, rows, queueForTwoPhones } = await setup();
+    const queued = await queueForTwoPhones();
+    await t.run((ctx) => ctx.db.patch(queued._id, partialDelivery("receipt")));
+    await moveOnlyTrip(t, MOVED);
     const provider = vi.fn().mockImplementation(async (url: string) => {
       if (!url.endsWith("/getReceipts"))
         return json([{ status: "ok", id: "ticket-b" }]);
-      await moveTrip(START);
+      await moveOnlyTrip(t, START);
       return json({ "ticket-a": { status: "ok" } });
     });
     vi.stubGlobal("fetch", provider);
@@ -1391,34 +1314,10 @@ describe("a held reminder", () => {
   });
 
   it("checks receipts already owed while the date is moved, but sends to no pending phone", async () => {
-    const { t, userId, prepare, rows } = await setup();
-    await t.run((ctx) =>
-      ctx.db.insert("notificationDevices", {
-        userId,
-        token: "token-b",
-        platform: "ios",
-        locale: "en",
-        enabled: true,
-        lastSeenAt: EVE,
-      }),
-    );
-    await prepare();
-    const [queued] = await rows();
+    const { t, rows, queueForTwoPhones } = await setup();
+    const queued = await queueForTwoPhones();
     await t.run(async (ctx) => {
-      await ctx.db.patch(queued._id, {
-        deliveryAttempts: 1,
-        deliverySentAt: EVE,
-        deliveryNextAttemptAt: EVE,
-        deliveryRecipients: [
-          {
-            token: "token-a",
-            locale: "en",
-            state: "receipt",
-            ticketId: "ticket-a",
-          },
-          { token: "token-b", locale: "en", state: "pending" },
-        ],
-      });
+      await ctx.db.patch(queued._id, partialDelivery("receipt"));
       const trip = await ctx.db.query("tripPlans").unique();
       await ctx.db.patch(trip!._id, { startDate: MOVED });
     });
@@ -1448,10 +1347,7 @@ describe("a held reminder", () => {
       reminderId: queued._id,
     });
     expect(provider).toHaveBeenCalledTimes(1);
-    await t.run(async (ctx) => {
-      const trip = await ctx.db.query("tripPlans").unique();
-      await ctx.db.patch(trip!._id, { startDate: START });
-    });
+    await moveOnlyTrip(t, START);
     vi.setSystemTime(held.deliveryNextAttemptAt! + LEASE);
     await t.action(internal.notificationDelivery.sendTripEve, {
       reminderId: queued._id,
@@ -1629,10 +1525,7 @@ describe("a reminder held by a date change", () => {
   it("sends a held reminder whose date is restored in the last minutes of its window", async () => {
     const context = await setup();
     const { tripId, prepare, rows, jobs } = context;
-    const provider = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", provider);
+    const provider = stubExpoTicket();
     await prepare();
     const [queued] = await rows();
     await moveTrip(context, tripId, MOVED);
@@ -1670,10 +1563,7 @@ describe("a reminder held by a date change", () => {
     const context = await setup({ newerTrip: true });
     const { tripId, rows } = context;
     const newerTripId = context.newerTripId!;
-    const provider = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", provider);
+    const provider = stubExpoTicket();
     await prepareAt(context, newerTripId, EVE);
     const [first] = await rows();
     await moveTrip(context, newerTripId, MOVED);
@@ -1691,10 +1581,7 @@ describe("a reminder held by a date change", () => {
   it("does not send a restored reminder after a save reminder took the evening", async () => {
     const context = await setup({ article: true });
     const { t, userId, tripId, prepare, rows } = context;
-    const provider = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", provider);
+    const provider = stubExpoTicket();
     await prepare();
     const [queued] = await rows();
     await moveTrip(context, tripId, MOVED);
@@ -1734,10 +1621,7 @@ describe("a reminder held by a date change", () => {
       context.newerTripId!,
       ...context.moreTripIds,
     ].reverse();
-    const provider = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", provider);
+    const provider = stubExpoTicket();
     for (const [index, trip] of trips.entries()) {
       await prepareAt(context, trip, EVE + index * 1000);
       await moveTrip(context, trip, MOVED);
@@ -1769,10 +1653,7 @@ describe("a reminder held by a date change", () => {
     const context = await setup({ newerTrip: true });
     const { tripId, rows } = context;
     const newerTripId = context.newerTripId!;
-    const provider = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", provider);
+    const provider = stubExpoTicket();
     await prepareAt(context, newerTripId, EVE);
     const [newer] = await rows();
     await moveTrip(context, newerTripId, MOVED);
@@ -1797,10 +1678,7 @@ describe("a reminder held by a date change", () => {
       context.newerTripId!,
       ...context.moreTripIds,
     ].reverse();
-    const provider = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", provider);
+    const provider = stubExpoTicket();
     for (const [index, trip] of trips.entries()) {
       await prepareAt(context, trip, EVE + index * 1000);
       await moveTrip(context, trip, MOVED);
