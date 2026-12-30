@@ -59,6 +59,27 @@ describe("user row counts", () => {
     ).rejects.toThrow();
   });
 
+  it("retries an incomplete page at a smaller size without double counting", async () => {
+    const t = newConvexTest({ transactionLimits: true });
+    await t.run(async (ctx) => {
+      const name = "x".repeat(800_000);
+      for (let i = 0; i < 6; i++) {
+        await ctx.db.insert("users", { isAnonymous: true, name });
+      }
+    });
+    expect(
+      await t.query(internal.users.countAnonymityPage, {
+        cursor: null,
+        pageSize: 100,
+        isAnonymous: true,
+      }),
+    ).toEqual({ kind: "overBudget" });
+    expect(await t.action(internal.users.countByAnonymity, {})).toEqual({
+      total: 6,
+      anonymous: 6,
+    });
+  });
+
   it("does not return a partial total when a read exceeds its budget", async () => {
     const t = newConvexTest({ transactionLimits: { bytesRead: 1024 } });
     await t.run(async (ctx) => {

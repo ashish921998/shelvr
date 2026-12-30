@@ -28,6 +28,7 @@ import {
 } from "./model/appleTokens";
 import {
   cursorArgs,
+  OVER_BUDGET,
   pageResult,
   paging,
   scan,
@@ -132,10 +133,11 @@ export const countAnonymityPage = internalQuery({
   args: { ...cursorArgs, isAnonymous: v.optional(v.boolean()) },
   returns: pageResult({ count: v.number() }),
   handler: async (ctx, { cursor, pageSize, isAnonymous }) => {
-    const { page, isDone, continueCursor } = await ctx.db
+    const { page, isDone, continueCursor, pageStatus } = await ctx.db
       .query("users")
       .withIndex("by_is_anonymous", (q) => q.eq("isAnonymous", isAnonymous))
       .paginate(paging(cursor, pageSize));
+    if (pageStatus === "SplitRequired") return OVER_BUDGET;
     if (!isDone && continueCursor === cursor)
       throw new Error("User count cursor did not advance");
     return {
