@@ -1,20 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { publicLinkLoaderChecks } from "@/test/publicLinkLoader";
 
 import { loadPlanShare, planTitle } from "./planShare";
 
 const mocks = vi.hoisted(() => ({ serverLog: vi.fn() }));
 vi.mock("@/lib/serverLog", () => ({ serverLog: mocks.serverLog }));
-
-beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn());
-  vi.stubEnv("CONVEX_SITE_URL", "https://deployment.convex.site");
-  mocks.serverLog.mockReset();
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
 
 const share = {
   senderName: "Ashish",
@@ -24,12 +15,9 @@ const share = {
 };
 
 describe("loadPlanShare", () => {
-  it("is unavailable without a Convex deployment", async () => {
-    vi.stubEnv("CONVEX_SITE_URL", "");
-    vi.stubEnv("CONVEX_URL", "");
-    expect(await loadPlanShare("abc")).toEqual({ outcome: "unavailable" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
+  const checks = publicLinkLoaderChecks(loadPlanShare, mocks.serverLog);
+
+  it("is unavailable without a Convex deployment", checks.withoutDeployment);
 
   it("fetches the share uncached", async () => {
     vi.mocked(fetch).mockResolvedValue(
@@ -42,17 +30,7 @@ describe("loadPlanShare", () => {
     );
   });
 
-  it("tells a closed link from an outage", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }));
-    expect(await loadPlanShare("gone")).toEqual({ outcome: "missing" });
-    expect(mocks.serverLog).not.toHaveBeenCalled();
-
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }));
-    expect(await loadPlanShare("x")).toEqual({ outcome: "unavailable" });
-    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
-    expect(await loadPlanShare("x")).toEqual({ outcome: "unavailable" });
-    expect(mocks.serverLog).toHaveBeenCalledTimes(2);
-  });
+  it("tells a closed link from an outage", checks.missingVersusOutage);
 });
 
 describe("planTitle", () => {

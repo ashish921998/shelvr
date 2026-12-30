@@ -1,4 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { setupPublicLinkRequests } from "@/test/publicLinkLoader";
 
 import {
   loadPassport,
@@ -11,16 +13,7 @@ import {
 const mocks = vi.hoisted(() => ({ serverLog: vi.fn() }));
 vi.mock("@/lib/serverLog", () => ({ serverLog: mocks.serverLog }));
 
-beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn());
-  vi.stubEnv("CONVEX_SITE_URL", "https://deployment.convex.site");
-  mocks.serverLog.mockReset();
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
+setupPublicLinkRequests(mocks.serverLog);
 
 const passport: SharedPassport = {
   ownerName: "Maya",
