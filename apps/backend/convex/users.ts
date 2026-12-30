@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import {
+  internalAction,
   internalMutation,
   internalQuery,
   mutation,
@@ -25,6 +26,13 @@ import {
   appleTokenId,
   storeAppleToken,
 } from "./model/appleTokens";
+import {
+  cursorArgs,
+  pageResult,
+  paging,
+  scan,
+  startScan,
+} from "./model/countScan";
 import { takeWithinBytes } from "./model/readBudget";
 import { logEvent } from "./model/log";
 import { deletePassportSharesForUser } from "./passportShares";
@@ -119,6 +127,55 @@ async function scheduleAppleRevoke(
     logEvent("info", "apple_revoke_skipped", { code: "no_token" });
   }
 }
+
+export const countAnonymityPage = internalQuery({
+  args: { ...cursorArgs, isAnonymous: v.optional(v.boolean()) },
+  returns: pageResult({ count: v.number() }),
+  handler: async (ctx, { cursor, pageSize, isAnonymous }) => {
+    const { page, isDone, continueCursor } = await ctx.db
+      .query("users")
+      .withIndex("by_is_anonymous", (q) => q.eq("isAnonymous", isAnonymous))
+      .paginate(paging(cursor, pageSize));
+    if (!isDone && continueCursor === cursor)
+      throw new Error("User count cursor did not advance");
+    return {
+      kind: "page" as const,
+      count: page.length,
+      isDone,
+      continueCursor,
+    };
+  },
+});
+
+const userCounts = v.object({ total: v.number(), anonymous: v.number() });
+
+export const countByAnonymity = internalAction({
+  args: {},
+  returns: userCounts,
+  handler: async (ctx): Promise<typeof userCounts.type> => {
+    const state = startScan(2000);
+    const counts = { total: 0, anonymous: 0 };
+    for (const isAnonymous of [true, false, undefined]) {
+      await scan(
+        state,
+        100,
+        (cursor, pageSize) =>
+          ctx.runQuery(internal.users.countAnonymityPage, {
+            cursor,
+            pageSize,
+            isAnonymous,
+          }),
+        ({ count }) => {
+          counts.total += count;
+          if (isAnonymous) counts.anonymous += count;
+        },
+      );
+      if (!state.complete)
+        throw new Error(`User count incomplete: ${state.stopped}`);
+    }
+    return counts;
+  },
+});
 
 export const isLiveOwner = internalQuery({
   args: { userId: v.string() },

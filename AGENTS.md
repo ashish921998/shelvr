@@ -70,7 +70,8 @@ for marketing: no accounts, only public share pages and free tools.
   you are changing. Use the `write-swift` skill for Swift.
 - Read `apps/backend/convex/_generated/ai/guidelines.md` before Convex work.
 - Only the person runs production Convex. Hand over one checked command to paste at the repository
-  root.
+  root. For counts on growing tables, use an existing aggregate or a bounded, indexed counting
+  operation. Never hand over a full scan or present a sample or partial result as the total.
 - Before changing code that deletes, imports or processes a person's data, look for a matching skill
   in `.agents/skills` or model in `tools/formal`, and use it.
 - Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the

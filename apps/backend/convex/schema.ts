@@ -88,7 +88,8 @@ export default defineSchema({
   })
     .index("email", ["email"])
     .index("phone", ["phone"])
-    .index("by_email_key", ["emailKey"]),
+    .index("by_email_key", ["emailKey"])
+    .index("by_is_anonymous", ["isAnonymous"]),
 
   appleTokens: defineTable({
     userId: v.id("users"),
