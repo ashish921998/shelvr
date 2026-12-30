@@ -1199,12 +1199,19 @@ export default defineSchema({
   inviteCodes: defineTable({
     userId: v.id("users"),
     code: v.string(),
+    counts: v.optional(
+      v.object({
+        pendingFriends: v.number(),
+        earnedMonths: v.number(),
+      }),
+    ),
   })
     .index("by_user", ["userId"])
     .index("by_code", ["code"]),
 
   invites: defineTable({
     referrerId: v.id("users"),
+    counted: v.optional(v.literal(true)),
     friendId: v.optional(v.id("users")),
     status: v.union(
       v.literal("pending"),
@@ -1223,5 +1230,10 @@ export default defineSchema({
     .index("by_status_and_grantDueAt", ["status", "grantDueAt"])
     .index("by_friend", ["friendId"])
     .index("by_referrer_and_status", ["referrerId", "status"])
+    .index("by_counted_and_status_and_referrerId", [
+      "counted",
+      "status",
+      "referrerId",
+    ])
     .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),
 });
