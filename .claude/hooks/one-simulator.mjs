@@ -188,15 +188,42 @@ const wanted = steps().filter(({ act }) =>
 );
 if (wanted.length === 0) process.exit(0);
 
+const variableTarget = wanted.some(
+  ({ device, deviceSet }) => device?.includes("$") || deviceSet?.includes("$"),
+);
+if (variableTarget) {
+  const simple =
+    /^(?:xcrun\s+)?simctl\s+(?:boot|bootstatus)\s+"?\$\w+"?(?:\s+-b)?$/;
+  const direct = given.command
+    ?.trim()
+    .split(/;|&&|\n/)
+    .every((step) => simple.test(step.trim()));
+  if (!direct) {
+    console.error(
+      "Use the selected simulator's literal ID. A variable can refer to different devices across shell commands.",
+    );
+    process.exit(2);
+  }
+}
+
 const sets = new Map();
 function runningIn(deviceSet) {
   if (!sets.has(deviceSet)) {
     const prefix = deviceSet === undefined ? [] : ["--set", deviceSet];
-    const { stdout } = spawnSync(
+    const { stdout, status } = spawnSync(
       "xcrun",
       ["simctl", ...prefix, "list", "devices"],
       { encoding: "utf8" },
     );
+    const androidOnly =
+      process.platform !== "darwin" &&
+      wanted.every(({ act }) => act === "emulator");
+    if (status !== 0 && !androidOnly) {
+      console.error(
+        "Could not list simulators. Check which devices are running before starting one.",
+      );
+      process.exit(2);
+    }
     const running = [
       ...(stdout ?? "").matchAll(
         /^\s*(.+) \(([0-9A-F-]{36})\) \(Boot(?:ed|ing)\)/gm,
@@ -217,7 +244,7 @@ for (const { act, device, deviceSet } of wanted) {
     id.toLowerCase() === device?.toLowerCase();
   if (act === "boot" && runningIn(deviceSet).some(same)) continue;
   const idle = [...sets.values()].every((running) => running.length === 0);
-  if (act === "emulator" && idle) {
+  if (act === "emulator" && idle && !emulator) {
     emulator = true;
     continue;
   }

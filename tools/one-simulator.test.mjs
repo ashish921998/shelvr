@@ -19,10 +19,12 @@ test("agents start a simulator only when none is running, and never shut one dow
     toolInput,
     booted = `    Dev Phone (${BOOTED}) (Booted)`,
     tool = "Bash",
+    listStatus = 0,
   ) => {
     writeFileSync(
       join(bin, "xcrun"),
       `#!/bin/sh
+if [ ${listStatus} -ne 0 ]; then exit ${listStatus}; fi
 if [ "$2" = "--set" ]; then
   if [ "$3" = "/tmp/Other Set" ]; then echo "Other Phone (${OTHER}) (Booted)"; fi
   exit 0
@@ -165,6 +167,12 @@ echo "${booted}"
       false,
     ],
     ['xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b', false],
+    [`for id in ${BOOTED} ${OTHER}; do xcrun simctl boot "$id"; done`, true],
+    [
+      `UDID=${BOOTED}; xcrun simctl boot "$UDID"; UDID=${OTHER}; xcrun simctl boot "$UDID"`,
+      true,
+    ],
+    ["emulator -avd Pixel_10 & emulator -avd Pixel_11", true],
     [
       `xcrun simctl --set "/tmp/A" boot ${OTHER} && xcrun simctl --set "/tmp/A" bootstatus ${OTHER} -b`,
       false,
@@ -225,6 +233,10 @@ echo "${booted}"
     true,
   );
   assert.equal(refused({ command: "emulator -avd Pixel_10" }, ""), false);
+  assert.equal(
+    refused({ command: `xcrun simctl boot ${OTHER}` }, "", "Bash", 1),
+    true,
+  );
   assert.equal(
     refused(
       { command: `xcrun simctl boot ${OTHER} && xcrun simctl boot ${BOOTED}` },
