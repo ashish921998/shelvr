@@ -85,7 +85,6 @@ import type * as model_fieldProvenanceWrite from "../model/fieldProvenanceWrite.
 import type * as model_firstName from "../model/firstName.js";
 import type * as model_googleIdToken from "../model/googleIdToken.js";
 import type * as model_imagePolicy from "../model/imagePolicy.js";
-import type * as model_imageSize from "../model/imageSize.js";
 import type * as model_importPreview from "../model/importPreview.js";
 import type * as model_importRun from "../model/importRun.js";
 import type * as model_invite from "../model/invite.js";
@@ -342,7 +341,6 @@ declare const fullApi: ApiFromModules<{
   "model/firstName": typeof model_firstName;
   "model/googleIdToken": typeof model_googleIdToken;
   "model/imagePolicy": typeof model_imagePolicy;
-  "model/imageSize": typeof model_imageSize;
   "model/importPreview": typeof model_importPreview;
   "model/importRun": typeof model_importRun;
   "model/invite": typeof model_invite;
