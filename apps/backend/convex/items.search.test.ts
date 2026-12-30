@@ -64,6 +64,89 @@ describe("the article body reaches the full-text index", () => {
   });
 });
 
+describe("place history in Library and search", () => {
+  const paginationOpts = { cursor: null, numItems: 10 };
+  const pin = { name: "Cafe", city: "Lisbon", lat: 38.7, lng: -9.1 };
+
+  it("reads only the account and saves when nothing can be hidden", async () => {
+    const { t, userId } = await as();
+    const limit = { transactionLimits: { databaseQueries: 2 } };
+    const plain = await seedItem(t, userId);
+    const intent = { kind: "open_maps", label: pin.name, value: pin.name };
+    const linked = await seedItem(t, userId, { intents: [intent] });
+    const named = await seedItem(t, userId, { places: [pin.name] });
+    const library = await t.run((ctx) =>
+      ctx.runQuery(api.items.listItemsPage, { paginationOpts }, limit),
+    );
+    expect(library.page.map((item) => item._id)).toEqual([
+      named,
+      linked,
+      plain,
+    ]);
+    expect(library.page.find((item) => item._id === linked)?.intents).toEqual([
+      intent,
+    ]);
+    await seedItem(t, userId, { cities: [pin.city], placePins: [pin] });
+    const city = await t.run((ctx) =>
+      ctx.runQuery(
+        api.items.searchCityItemsPage,
+        { query: "save", city: "Porto", paginationOpts },
+        limit,
+      ),
+    );
+    expect(city.page).toEqual([]);
+    expect(
+      await t.run((ctx) =>
+        ctx.runQuery(api.items.searchItemCards, { query: "missing" }, limit),
+      ),
+    ).toEqual([]);
+    expect(
+      await t.run((ctx) =>
+        ctx.runQuery(api.items.searchItems, { query: "missing" }, limit),
+      ),
+    ).toEqual([]);
+  });
+
+  it("hides older saves' map intents and keeps later pins for the same place", async () => {
+    const base = newConvexTest({ transactionLimits: { bytesRead: 2048 } });
+    const { t, userId } = await signedInUser(base);
+    const other = await signedInUser(base);
+    await seedItem(t, userId);
+    await t.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        ...pin,
+        userId,
+        name: "x".repeat(2500),
+      }),
+    );
+    const older = await seedItem(t, userId, {
+      cities: [pin.city],
+      intents: [{ kind: "open_maps", label: pin.name, value: pin.name }],
+    });
+    await t.run((ctx) => ctx.db.insert("placeRemovals", { ...pin, userId }));
+    const newer = await seedItem(t, userId, {
+      cities: [pin.city],
+      placePins: [pin],
+    });
+    await t.run((ctx) =>
+      ctx.db.insert("placeRemovals", { ...pin, userId: other.userId }),
+    );
+
+    const library = await t.query(api.items.listItemsPage, { paginationOpts });
+    const city = await t.query(api.items.searchCityItemsPage, {
+      query: "save",
+      city: pin.city,
+      paginationOpts,
+    });
+    const search = await t.query(api.items.searchItems, { query: "save" });
+    const cards = await t.query(api.items.searchItemCards, { query: "save" });
+    for (const rows of [library.page, city.page, search, cards]) {
+      expect(rows.find((item) => item._id === older)?.intents).toEqual([]);
+      expect(rows.find((item) => item._id === newer)?.placePins).toEqual([pin]);
+    }
+  });
+});
+
 it("preserves search order and visible places without sending detail fields", async () => {
   const backend = newConvexTest();
   const { t, userId } = await signedInUser(backend);

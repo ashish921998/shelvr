@@ -14,6 +14,14 @@ final class SaveLinkJourney: XCTestCase {
     app.expect(app.buttons["Add"], "the Add button on Home").tap()
     app.expect(app.buttons["Paste a link"], "the Paste a link tile in the Add spots sheet").tap()
     let field = app.expect(app.textFields["Paste or type a link…"], "the link field")
+    let typingTip = app.staticTexts[
+      "Speed up your typing by sliding your finger across the letters to compose a word."
+    ]
+    if typingTip.waitForExistence(timeout: 5) {
+      app.expect(app.buttons["Continue"], "the keyboard tutorial's Continue button", timeout: 5).tap()
+      app.expectGone(typingTip, "the keyboard tutorial", timeout: 5)
+      field.tap()
+    }
     field.typeText("https://fixtures.e2e.invalid/lisbon-date-night")
     app.buttons["Save"].tap()
 

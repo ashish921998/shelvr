@@ -1,7 +1,7 @@
 import {
   visibleSave,
+  visibleSaves,
   visibleCitySave,
-  visibleItemPlaces,
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
@@ -278,10 +278,8 @@ export async function toItemCard(
 }
 
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
-  const removals = items.length ? await userRemovals(ctx, items[0].userId) : [];
-  return await Promise.all(
-    items.map((item) => toItemCard(ctx, item, removals)),
-  );
+  const visible = await visibleSaves(ctx, items);
+  return await Promise.all(visible.map((item) => toItemCard(ctx, item, [])));
 }
 
 async function* readySavePlaceRows(ctx: QueryCtx, userId: string) {
@@ -831,11 +829,11 @@ export const searchCityItemsPage = authedQuery({
         q.search("searchText", query).eq("userId", ctx.userId),
       )
       .paginate(args.paginationOpts);
-    const removals = await userRemovals(ctx, ctx.userId);
-    const matches = result.page
-      .map((item) => visibleItemPlaces(item, removals))
-      .filter((item) => item.cities?.some((city) => cityKey(city) === wanted));
-    return { ...result, page: await toSearchCards(ctx, matches) };
+    const matches = result.page.filter((item) =>
+      item.cities?.some((city) => cityKey(city) === wanted),
+    );
+    const visible = await visibleSaves(ctx, matches);
+    return { ...result, page: await toSearchCards(ctx, visible) };
   },
 });
 
@@ -848,8 +846,7 @@ async function searchMatches(ctx: QueryCtx, userId: Id<"users">, term: string) {
       q.search("searchText", query).eq("userId", userId),
     )
     .take(50);
-  const removals = await userRemovals(ctx, userId);
-  return items.map((item) => visibleItemPlaces(item, removals));
+  return await visibleSaves(ctx, items);
 }
 
 export const searchItemCards = authedQuery({
