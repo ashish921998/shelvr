@@ -88,6 +88,7 @@
   "capture.linkSaved": "링크를 저장했어요. 장소를 찾는 중…",
   "capture.viewSave": "저장한 항목 보기",
   "item.note": "메모",
+  "item.needsPro": "이 기능을 사용하려면 Shelvr Pro가 필요해요.",
   "common.retry": "재시도",
   "errors.savePhoto": "사진을 저장하지 못했어요. 다시 시도해 주세요.",
   "common.undo": "되돌리기",

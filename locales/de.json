@@ -89,6 +89,7 @@
   "capture.linkSaved": "Link gespeichert. Orte werden gesucht…",
   "capture.viewSave": "Eintrag ansehen",
   "item.note": "Notiz",
+  "item.needsPro": "Dafür brauchst du Shelvr Pro.",
   "common.retry": "Wiederholen",
   "errors.savePhoto": "Dieses Foto konnte nicht gespeichert werden. Versuche es erneut.",
   "common.undo": "Rückgängig",

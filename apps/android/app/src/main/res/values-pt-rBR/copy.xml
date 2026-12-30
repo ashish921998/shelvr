@@ -93,6 +93,7 @@
     <string name="capture_linkSaved" formatted="false">Link salvo. Buscando lugares…</string>
     <string name="capture_viewSave" formatted="false">Ver link salvo</string>
     <string name="item_note" formatted="false">Nota</string>
+    <string name="item_needsPro" formatted="false">Para isso, você precisa do Shelvr Pro.</string>
     <string name="common_retry" formatted="false">Tentar de novo</string>
     <string name="errors_savePhoto" formatted="false">Não foi possível salvar essa foto. Tente novamente.</string>
     <string name="common_undo" formatted="false">Desfazer</string>

@@ -91,6 +91,7 @@
     <string name="capture_linkSaved" formatted="false">リンクを保存しました。場所を検索中…</string>
     <string name="capture_viewSave" formatted="false">保存した項目を見る</string>
     <string name="item_note" formatted="false">メモ</string>
+    <string name="item_needsPro" formatted="false">この操作にはShelvr Proが必要です。</string>
     <string name="common_retry" formatted="false">再試行</string>
     <string name="errors_savePhoto" formatted="false">写真を保存できませんでした。もう一度お試しください。</string>
     <string name="common_undo" formatted="false">取り消す</string>

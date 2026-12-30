@@ -27,7 +27,7 @@
     <string name="city_card_legend_visited">Been</string>
     <string name="city_card_footer">Saved with Shelvr</string>
     <string name="city_ring_count">%1$d of %2$d</string>
-    <string name="plan_go_out">Go out</string>
+    <string name="plan_go_out">@string/plan_goOut</string>
     <string name="plan_trip">Plan a trip</string>
     <string name="plan_no_votes_yet">No votes yet</string>
     <plurals name="plan_voting_closed">
@@ -64,7 +64,7 @@
     <string name="date_surprise_hint">We\'ll pick one your saves can make</string>
     <string name="date_failed">Couldn\'t plan the date. Check your connection and try again.</string>
     <string name="date_change_for">Change %1$s</string>
-    <string name="go_out_question">Where should we go?</string>
+    <string name="go_out_question">@string/goOut_question</string>
     <string name="go_out_date_detail">Two nearby stops</string>
     <string name="go_out_trip_detail">Day-by-day itinerary</string>
     <string name="go_out_quick_pick">Pick a spot</string>
@@ -91,7 +91,7 @@
     <string name="trip_interest_outdoors">Parks &amp; outdoors</string>
     <string name="trip_interest_shopping">Shopping</string>
     <string name="trip_dates">Dates</string>
-    <string name="trip_start_date">Start date</string>
+    <string name="trip_start_date">@string/tripSetup_startDate</string>
     <string name="trip_end_date">End date</string>
     <string name="trip_stay_placeholder">Hotel or neighbourhood (optional)</string>
     <string name="trip_start">Start planning</string>
