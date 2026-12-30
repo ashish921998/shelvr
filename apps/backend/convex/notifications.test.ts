@@ -282,6 +282,34 @@ describe("weekly shelf notifications", () => {
     });
   });
 
+  it("supports an account switch on one device after the first account signs out", async () => {
+    const t = newConvexTest();
+    const first = await signInA(t);
+    const second = await signInB(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "token-a",
+      platform: "ios",
+    });
+    await disableDevice(t);
+    await second.mutation(api.notifications.registerDevice, {
+      token: "token-a",
+      platform: "ios",
+    });
+    const devices = await t.run((ctx) =>
+      ctx.db.query("notificationDevices").collect(),
+    );
+    expect(devices).toHaveLength(1);
+    expect(devices[0]).toMatchObject({ userId: userB, enabled: true });
+    await disableDevice(t);
+    await first.mutation(api.notifications.registerDevice, {
+      token: "token-a",
+      platform: "ios",
+    });
+    expect(
+      await t.run((ctx) => ctx.db.query("notificationDevices").unique()),
+    ).toMatchObject({ userId: userA, enabled: true });
+  });
+
   it("rejects an unknown timezone at registration without writing anything", async () => {
     const t = await signInA();
     await expect(
