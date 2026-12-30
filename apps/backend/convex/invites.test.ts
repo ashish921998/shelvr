@@ -17,10 +17,32 @@ function expectAbout(actual: number | undefined, expected: number) {
   expect(actual).toBeLessThan(expected + 60_000);
 }
 
-async function settleFor(
-  f: { backend: { finishInProgressScheduledFunctions: () => Promise<void> } },
-  ms: number,
-) {
+type InviteFixture = Awaited<ReturnType<typeof fixture>>;
+
+async function redeemAndSaveOnDayTwo(f: InviteFixture) {
+  await f.redeem(f.code);
+  await f.saveAt(30);
+}
+
+async function twoFriendsRedeemAndSave(f: InviteFixture) {
+  vi.advanceTimersByTime(30_000);
+  const second = await signedInUser(f.backend);
+  await f.redeem(f.code);
+  await f.redeem(f.code, second);
+  await f.saveAt(30);
+  await f.saveAt(30, second);
+}
+
+function sharerSubscription(f: InviteFixture) {
+  return f.backend.run((ctx) =>
+    ctx.db
+      .query("subscriptions")
+      .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
+      .unique(),
+  );
+}
+
+async function settleFor(f: InviteFixture, ms: number) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     vi.advanceTimersByTime(Math.min(HOUR, end - Date.now()));
@@ -55,12 +77,7 @@ describe("invite codes", () => {
       pendingFriends: 0,
       earnedMonths: 1,
     });
-    const sub = await f.backend.run(async (ctx) =>
-      ctx.db
-        .query("subscriptions")
-        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
-        .unique(),
-    );
+    const sub = await sharerSubscription(f);
     expect(sub).toMatchObject({ status: "pro" });
   });
 
@@ -95,8 +112,7 @@ describe("invite codes", () => {
       paid: { until: paidUntil, renewing: true, renewals: 1 },
     });
 
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     for (const step of [20 * HOUR, 1, 1]) {
       vi.advanceTimersByTime(step);
       await f.backend.finishInProgressScheduledFunctions();
@@ -116,8 +132,7 @@ describe("invite codes", () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ answers: ["lost"] });
 
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(1);
@@ -139,8 +154,7 @@ describe("invite codes", () => {
       }
     });
 
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     const capped = await f.backend.run(async (ctx) =>
@@ -248,13 +262,7 @@ describe("invite codes", () => {
   it("gives two months when two friends qualify a few seconds apart", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ answers: ["dropped"] });
-    vi.advanceTimersByTime(30_000);
-    const second = await signedInUser(f.backend);
-
-    await f.redeem(f.code);
-    await f.redeem(f.code, second);
-    await f.saveAt(30);
-    await f.saveAt(30, second);
+    await twoFriendsRedeemAndSave(f);
     await f.drain();
 
     const [dropped, first, next] = revenueCat.posts;
@@ -267,13 +275,7 @@ describe("invite codes", () => {
   it("does not stack a friend's month on one RevenueCat refused", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ answers: ["refused"] });
-    vi.advanceTimersByTime(30_000);
-    const second = await signedInUser(f.backend);
-
-    await f.redeem(f.code);
-    await f.redeem(f.code, second);
-    await f.saveAt(30);
-    await f.saveAt(30, second);
+    await twoFriendsRedeemAndSave(f);
     await f.drain();
 
     const [refused, granted] = revenueCat.posts;
@@ -298,8 +300,7 @@ describe("invite codes", () => {
   it("keeps the sharer's month when the friend deletes their account", async () => {
     const f = await fixture();
     stubRevenueCat();
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     await f.friend.t.mutation(api.users.deleteCurrentUserAccount, {});
@@ -314,8 +315,7 @@ describe("invite codes", () => {
   it("refuses a second code after the first sharer deleted their account", async () => {
     const f = await fixture();
     stubRevenueCat();
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     await f.referrer.t.mutation(api.users.deleteCurrentUserAccount, {});
@@ -334,8 +334,7 @@ describe("invite codes", () => {
     const f = await fixture();
     vi.stubEnv("REVENUECAT_SECRET_API_KEY", "");
     const revenueCat = stubRevenueCat();
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await settleFor(f, 3 * DAY);
     const waiting = await f.invite();
     expect(waiting).toMatchObject({ status: "granting" });
@@ -352,8 +351,7 @@ describe("invite codes", () => {
   it("gives a full month when a refused reward is retried later", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ answers: ["refused"] });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
     const failed = await f.invite();
     expect(failed).toMatchObject({ status: "failed" });
@@ -373,8 +371,7 @@ describe("invite codes", () => {
   it("retries a rate-limited grant on its own", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ answers: ["rate_limited"] });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(2);
@@ -387,12 +384,7 @@ describe("invite codes", () => {
       answers: ["lost"],
       readsDownAfterFirstPost: true,
     });
-    vi.advanceTimersByTime(30_000);
-    const second = await signedInUser(f.backend);
-    await f.redeem(f.code);
-    await f.redeem(f.code, second);
-    await f.saveAt(30);
-    await f.saveAt(30, second);
+    await twoFriendsRedeemAndSave(f);
     await settleFor(f, 3 * DAY);
     expect(revenueCat.posts).toHaveLength(1);
     expect(await f.invite()).toMatchObject({ status: "granting" });
@@ -409,17 +401,11 @@ describe("invite codes", () => {
   it("gives the sharer Pro locally once a grant whose answer was lost is confirmed", async () => {
     const f = await fixture();
     stubRevenueCat({ answers: ["lost"] });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
-    const row = await f.backend.run((ctx) =>
-      ctx.db
-        .query("subscriptions")
-        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
-        .first(),
-    );
+    const row = await sharerSubscription(f);
     expect(row?.status).toBe("pro");
   });
 
@@ -428,8 +414,7 @@ describe("invite codes", () => {
     const revenueCat = stubRevenueCat({
       answers: ["dropped", "dropped", "dropped", "dropped", "dropped"],
     });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
@@ -443,8 +428,7 @@ describe("invite codes", () => {
   it("keeps a qualified reward that RevenueCat refused when the friend deletes their account", async () => {
     const f = await fixture();
     stubRevenueCat({ answers: ["refused"] });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     await f.friend.t.mutation(api.users.deleteCurrentUserAccount, {});
@@ -621,8 +605,7 @@ describe("invite codes", () => {
   it("ignores a grant attempt that a newer attempt replaced", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ answers: ["dropped"] });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     for (const step of [18 * HOUR, 1, 1]) {
       vi.advanceTimersByTime(step);
       await f.backend.finishInProgressScheduledFunctions();
@@ -653,18 +636,12 @@ describe("invite codes", () => {
   it("rewards a grant only once RevenueCat shows it after a stale read", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ staleReadsAfterPost: 1 });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(revenueCat.posts).toHaveLength(1);
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
-    const sub = await f.backend.run((ctx) =>
-      ctx.db
-        .query("subscriptions")
-        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
-        .unique(),
-    );
+    const sub = await sharerSubscription(f);
     expect(sub).toMatchObject({ status: "pro" });
     expect(sub!.expiresAt).toBeGreaterThanOrEqual(
       revenueCat.posts[0]! - 60_000,
@@ -677,8 +654,7 @@ describe("invite codes", () => {
       staleReadsAfterPost: 2,
       ignoreRepostWithinMs: 2 * HOUR,
     });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
@@ -698,8 +674,7 @@ describe("invite codes", () => {
       }
       return await read(url, init);
     });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await settleFor(f, 3 * DAY);
 
     expect(revenueCat.posts).toHaveLength(0);
@@ -711,8 +686,7 @@ describe("invite codes", () => {
       answers: ["lost"],
       readsDownAfterFirstPost: true,
     });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await settleFor(f, 33 * DAY);
     expect(await f.invite()).toMatchObject({ status: "granting" });
 
@@ -730,8 +704,7 @@ describe("invite codes", () => {
       answers: ["dropped", "lost"],
       refundAfterFirstPost: true,
     });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
@@ -753,8 +726,7 @@ describe("invite codes", () => {
       }
       return response;
     });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await settleFor(f, 33 * DAY);
     expect(await f.invite()).toMatchObject({ status: "granting" });
 
@@ -763,12 +735,7 @@ describe("invite codes", () => {
 
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
     expect(revenueCat.posts).toHaveLength(2);
-    const sub = await f.backend.run((ctx) =>
-      ctx.db
-        .query("subscriptions")
-        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
-        .unique(),
-    );
+    const sub = await sharerSubscription(f);
     expect(sub).toMatchObject({ status: "pro" });
     expect(sub!.expiresAt).toBeGreaterThanOrEqual(
       revenueCat.posts[1]! - 60_000,
@@ -791,20 +758,14 @@ describe("invite codes", () => {
         updatedAt: Date.now(),
       });
     });
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await settleFor(f, f.joinedAt + 50 * HOUR - Date.now());
     expect(await f.invite()).toMatchObject({ status: "granting" });
 
     await f.drain();
     expect(await f.invite()).toMatchObject({ status: "rewarded" });
     expect(revenueCat.posts).toHaveLength(2);
-    const sub = await f.backend.run((ctx) =>
-      ctx.db
-        .query("subscriptions")
-        .withIndex("by_user", (q) => q.eq("userId", f.referrer.userId))
-        .unique(),
-    );
+    const sub = await sharerSubscription(f);
     expect(sub!.expiresAt).toBeGreaterThanOrEqual(
       revenueCat.posts[1]! - 60_000,
     );
@@ -813,12 +774,7 @@ describe("invite codes", () => {
   it("stacks the next friend's month on a grant RevenueCat was slow to show", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat({ staleReadsAfterPost: 2 });
-    vi.advanceTimersByTime(30_000);
-    const second = await signedInUser(f.backend);
-    await f.redeem(f.code);
-    await f.redeem(f.code, second);
-    await f.saveAt(30);
-    await f.saveAt(30, second);
+    await twoFriendsRedeemAndSave(f);
     await f.drain();
 
     const last = revenueCat.posts.at(-1)!;
@@ -830,8 +786,7 @@ describe("invite codes", () => {
   it("waits to reward until the sharer's Shelvr subscription covers the month", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     const blockedUntil = f.joinedAt + 51 * HOUR;
     await f.backend.run(async (ctx) => {
       await ctx.db.insert("subscriptions", {
@@ -879,8 +834,7 @@ describe("invite codes", () => {
         });
       }),
     );
-    await f.redeem(f.code);
-    await f.saveAt(30);
+    await redeemAndSaveOnDayTwo(f);
     await f.drain();
 
     expect(await f.invite()).toMatchObject({ status: "failed" });
@@ -890,12 +844,7 @@ describe("invite codes", () => {
   it("resumes a sharer's grants when a grant job was lost", async () => {
     const f = await fixture();
     const revenueCat = stubRevenueCat();
-    vi.advanceTimersByTime(30_000);
-    const second = await signedInUser(f.backend);
-    await f.redeem(f.code);
-    await f.redeem(f.code, second);
-    await f.saveAt(30);
-    await f.saveAt(30, second);
+    await twoFriendsRedeemAndSave(f);
     vi.advanceTimersByTime(48 * HOUR - 30 * HOUR);
     await f.backend.finishInProgressScheduledFunctions();
     await f.backend.run(async (ctx) => {
