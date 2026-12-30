@@ -277,28 +277,31 @@ None of this is in the repository. Without it the app builds and runs with push 
 
 Sign in on the `.preview` build and allow notifications. The account needs:
 
-- the weekly shelf turned on: its `notificationPreferences` row has `weeklyShelfEnabled: true`,
-  and `nextDigestAt` at or before now (set it in the dashboard if it is still in the future);
-- at least three ready saves it has not opened, none of them on a planned trip or in one of its
-  recent delivered digests;
-- no `weeklyDigests` row for the current week, since a second digest in the same week is
-  skipped.
+- save reminders on: `SAVE_REMINDERS_ENABLED` is `"true"` on the deployment, and its
+  `notificationPreferences` row has `nextReminderAt` in the last two hours (set it in the
+  dashboard);
+- a ready save that a reminder can name: a titled web article (not a social post), saved
+  between 1 and 90 days ago and never opened, or a save naming a place, saved over three days ago
+  and not opened in the last week;
+- no push in the last 20 hours, fewer than four in the last week, no reminder yet for that save, no
+  trip that starts in the next two days, and not three ignored reminders in a row in the last week.
 
 Run the command from the Convex package (`apps/backend`) against
 the dev deployment the Debug build talks to: `apps/backend/.env.local` must name
 `amicable-antelope-639` (`pnpm exec convex dev --configure` selects it). Use the user ID the
-Debug placeholder shows and the current time in milliseconds. A later time leaves the digest
-pending until the clock reaches it, and an earlier one than `nextDigestAt` sends nothing:
+Debug placeholder shows and the current time in milliseconds. A later time leaves the reminder
+pending until the clock reaches it, and an earlier one than `nextReminderAt` sends nothing:
 
 ```sh
-pnpm exec convex run notifications:prepareWeeklyDigest "{\"userId\":\"<user id>\",\"now\":$(date +%s000)}"
+pnpm exec convex run notifications:prepareSaveReminder "{\"userId\":\"<user id>\",\"now\":$(date +%s000)}"
 ```
 
-Each call moves `nextDigestAt` a week ahead, so reset it before running the command again.
+Each call moves `nextReminderAt` to the next reminder hour. To send again, reset it and delete the
+`saveReminders` row the last call made.
 
-The digest goes out on the `weekly-shelf` channel. `notificationDevices` shows the registered
+The reminder goes out on the `save-reminders` channel. `notificationDevices` shows the registered
 row with `platform: "android"` and the `registrationId` the app sent; a failed delivery shows on
-the `weeklyDigests` row. To tell a credentials problem from an app problem, send to the same
+the `saveReminders` row. To tell a credentials problem from an app problem, send to the same
 `ExponentPushToken` with Expo's push tool (expo.dev/notifications), with
 `{"registrationId": "<the row's registrationId>"}` as the data: with the app in the foreground it
 drops a push without it (in the background Android shows the push without asking the app).
