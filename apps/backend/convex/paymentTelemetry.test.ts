@@ -291,6 +291,32 @@ describe("server-confirmed payments", () => {
     ).toBeUndefined();
   });
 
+  it("deduplicates webhook delivery independently of entitlement ordering", async () => {
+    const t = newConvexTest();
+    const userId = await t.run((ctx) => ctx.db.insert("users", {}));
+    const payment = parsePaymentTelemetry({
+      event: { ...event, app_user_id: userId },
+    });
+    if (!payment) throw new Error("Invalid fixture");
+    await t.mutation(internal.paymentTelemetry.enqueue, { payment });
+    await t.mutation(internal.paymentTelemetry.enqueue, { payment });
+    await t.mutation(internal.paymentTelemetry.enqueue, {
+      payment: {
+        ...payment,
+        eventId: "older-payment",
+        timestamp: payment.timestamp - 1000,
+      },
+    });
+    const jobs = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    expect(jobs).toHaveLength(2);
+    expect(jobs.map((job) => job.args[0].payment.eventId)).toEqual([
+      "rc-event-1",
+      "older-payment",
+    ]);
+  });
+
   it("ignores unknown, deleted, and deleting accounts", async () => {
     const t = newConvexTest();
     const deleting = await t.run((ctx) =>
