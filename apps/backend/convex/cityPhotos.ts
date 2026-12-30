@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
+  internalQuery,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
@@ -44,14 +45,27 @@ async function sourceCity(ctx: QueryCtx, request: Doc<"cityPhotoRequests">) {
     return tidyCity(city);
 }
 
-async function eligibleCity(ctx: MutationCtx, row: Doc<"cityPhotos">) {
-  for (const request of await requests(ctx, row.key)) {
+async function lookupSource(ctx: QueryCtx, key: string) {
+  const stale: Doc<"cityPhotoRequests">["_id"][] = [];
+  for (const request of await requests(ctx, key)) {
     const city = await sourceCity(ctx, request);
-    if (city !== undefined) return city;
-    await ctx.db.delete(request._id);
+    if (city !== undefined) return { city, stale };
+    stale.push(request._id);
   }
-  await ctx.db.delete(row._id);
-  return null;
+  return { city: null, stale };
+}
+
+export const hasPhotoSource = internalQuery({
+  args: { key: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { key }) => (await lookupSource(ctx, key)).city !== null,
+});
+
+async function eligibleCity(ctx: MutationCtx, row: Doc<"cityPhotos">) {
+  const { city, stale } = await lookupSource(ctx, row.key);
+  for (const id of stale) await ctx.db.delete(id);
+  if (city === null) await ctx.db.delete(row._id);
+  return city;
 }
 
 export const cityToLookUp = internalMutation({
@@ -63,8 +77,17 @@ export const cityToLookUp = internalMutation({
   },
 });
 
-async function scheduleLookUp(ctx: MutationCtx, key: string, delay: number) {
-  await ctx.scheduler.runAfter(delay, internal.cityPhotoLookup.lookUp, { key });
+async function enqueuePhoto(
+  ctx: MutationCtx,
+  photo: Doc<"cityPhotos"> | { key: string; city: string },
+  delay: number,
+) {
+  const pending = { status: "pending", checkedAt: Date.now() } as const;
+  if ("_id" in photo) await ctx.db.patch(photo._id, pending);
+  else await ctx.db.insert("cityPhotos", { ...photo, ...pending });
+  await ctx.scheduler.runAfter(delay, internal.cityPhotoLookup.lookUp, {
+    key: photo.key,
+  });
 }
 
 async function evictSource(
@@ -84,6 +107,23 @@ async function evictSource(
   await ctx.db.delete(stale ? keep._id : replace._id);
 }
 
+function* citySources(saves: readonly Source[]) {
+  const seen = new Map<string, Set<Source["_id"]>>();
+  for (const { _id: itemId, userId, cities } of saves) {
+    for (const raw of cities ?? []) {
+      const city = tidyCity(raw);
+      if (!city || city.length > MAX_CITY_CHARS) continue;
+      const key = cityKey(city);
+      const requestKey = `${userId}:${key}`;
+      const sources = seen.get(requestKey) ?? new Set<Source["_id"]>();
+      if (sources.has(itemId) || sources.size === SOURCES_PER_CITY) continue;
+      sources.add(itemId);
+      seen.set(requestKey, sources);
+      yield { itemId, userId, key, city };
+    }
+  }
+}
+
 async function scheduleLookUps(
   ctx: MutationCtx,
   saves: readonly Source[],
@@ -91,52 +131,25 @@ async function scheduleLookUps(
   spacingMs: number,
   limit = Infinity,
 ): Promise<number> {
-  const seen = new Map<string, Set<Id<"items">>>();
   const now = Date.now();
   let scheduled = 0;
-  for (const item of saves) {
-    if (!item.cities?.length) continue;
-    if (!allowed.has(item.userId)) {
-      allowed.set(item.userId, await aiAllowed(ctx, item.userId));
+  for (const { itemId, userId, key, city } of citySources(saves)) {
+    if (!allowed.has(userId)) allowed.set(userId, await aiAllowed(ctx, userId));
+    if (!allowed.get(userId)) continue;
+
+    const row = await photoRow(ctx, key);
+    const due = scheduled < limit && shouldLookUp(row, now);
+    if (!due && row?.status !== "pending" && row?.status !== "failed") continue;
+
+    const current = row === null ? [] : await requests(ctx, key);
+    if (!current.some((request) => request.itemId === itemId)) {
+      if (current.length === SOURCES_PER_CITY)
+        await evictSource(ctx, current, userId);
+      await ctx.db.insert("cityPhotoRequests", { key, userId, itemId });
     }
-    if (!allowed.get(item.userId)) continue;
-    for (const raw of item.cities) {
-      const city = tidyCity(raw);
-      const key = cityKey(city);
-      if (key === "" || city.length > MAX_CITY_CHARS) continue;
-      const requestKey = `${item.userId}:${key}`;
-      const sources = seen.get(requestKey) ?? new Set<Id<"items">>();
-      if (sources.has(item._id) || sources.size === SOURCES_PER_CITY) continue;
-      sources.add(item._id);
-      seen.set(requestKey, sources);
-      const row = await photoRow(ctx, key);
-      const due = scheduled < limit && shouldLookUp(row, now);
-      if (!due && row?.status !== "pending" && row?.status !== "failed")
-        continue;
-      const current = row === null ? [] : await requests(ctx, key);
-      if (!current.some((request) => request.itemId === item._id)) {
-        if (current.length === SOURCES_PER_CITY)
-          await evictSource(ctx, current, item.userId);
-        await ctx.db.insert("cityPhotoRequests", {
-          key,
-          userId: item.userId,
-          itemId: item._id,
-        });
-      }
-      if (!due) continue;
-      if (row === null) {
-        await ctx.db.insert("cityPhotos", {
-          key,
-          city,
-          status: "pending",
-          checkedAt: now,
-        });
-      } else {
-        await ctx.db.patch(row._id, { status: "pending", checkedAt: now });
-      }
-      await scheduleLookUp(ctx, key, scheduled * spacingMs);
-      scheduled++;
-    }
+    if (!due) continue;
+    await enqueuePhoto(ctx, row ?? { key, city }, scheduled * spacingMs);
+    scheduled++;
   }
   return scheduled;
 }
@@ -239,8 +252,7 @@ export const recoverStale = internalMutation({
       const { bytesRead } = await ctx.meta.getTransactionMetrics();
       if (bytesRead.remaining < SOURCE_READ_RESERVE) break;
       if ((await eligibleCity(ctx, row)) === null) continue;
-      await ctx.db.patch(row._id, { status: "pending", checkedAt: Date.now() });
-      await scheduleLookUp(ctx, row.key, scheduled * BACKFILL_SPACING_MS);
+      await enqueuePhoto(ctx, row, scheduled * BACKFILL_SPACING_MS);
       scheduled++;
     }
     return null;

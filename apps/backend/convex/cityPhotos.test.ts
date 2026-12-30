@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
+  type TestBackend as Backend,
   insertSave,
   newConvexTest,
   setTestConsent,
@@ -16,8 +17,6 @@ vi.mock("./model/safeFetch", async (original) => ({
   ...(await original<typeof import("./model/safeFetch")>()),
   safeFetch,
 }));
-
-type Backend = ReturnType<typeof newConvexTest>;
 
 const json = (body: unknown) => ({
   ok: true,
@@ -49,8 +48,8 @@ async function lookups(backend: Backend) {
     ctx.db.system.query("_scheduled_functions").collect(),
   );
   return jobs
-    .filter((job) => job.name.startsWith("cityPhotoLookup"))
-    .map((job) => job.args[0] as { key: string });
+    .filter((job) => job.name === "cityPhotoLookup:lookUp")
+    .map((job) => job.args[0]);
 }
 
 async function photoRows(backend: Backend) {
@@ -296,6 +295,64 @@ describe("lookUp", () => {
     await readySave(backend, userId, [city]);
     await backend.mutation(internal.cityPhotos.backfillPage, { cursor: null });
   }
+
+  it.each([1, 2, 3, 4])(
+    "stops when consent is withdrawn during photo request %i",
+    async (stopAfter) => {
+      const backend = newConvexTest();
+      const { userId } = await signedInUser(backend);
+      await finalizeSave(backend, userId, ["Kyoto"]);
+      const replies = [
+        json({
+          type: "standard",
+          coordinates: { lat: 1, lon: 1 },
+          wikibase_item: "Q34600",
+          thumbnail: { source: "https://images.test/320px-Kyoto.jpg" },
+        }),
+        json({
+          claims: {
+            P18: [{ mainsnak: { datavalue: { value: "Temple.jpg" } } }],
+          },
+        }),
+        notFound,
+        notFound,
+        image,
+      ];
+      let calls = 0;
+      safeFetch.mockImplementation(async () => {
+        const reply = replies[calls++];
+        if (calls === stopAfter)
+          await backend.run((ctx) => setTestConsent(ctx, userId, "declined"));
+        return reply;
+      });
+      await backend.action(internal.cityPhotoLookup.lookUp, { key: "kyoto" });
+      expect(safeFetch).toHaveBeenCalledTimes(stopAfter);
+      expect(await photoRows(backend)).toEqual([]);
+    },
+  );
+
+  it("continues when a different save still permits the city lookup", async () => {
+    const backend = newConvexTest();
+    const first = await signedInUser(backend);
+    const other = await signedInUser(backend);
+    await finalizeSave(backend, first.userId, ["Kyoto"]);
+    await finalizeSave(backend, other.userId, ["Kyoto"]);
+    safeFetch
+      .mockImplementationOnce(async () => {
+        await backend.run((ctx) =>
+          ctx.db.patch(first.userId, { deleting: true }),
+        );
+        return json({
+          type: "standard",
+          coordinates: { lat: 1, lon: 1 },
+          thumbnail: { source: "https://images.test/320px-Kyoto.jpg" },
+        });
+      })
+      .mockResolvedValueOnce(image);
+    await backend.action(internal.cityPhotoLookup.lookUp, { key: "kyoto" });
+    expect(safeFetch).toHaveBeenCalledTimes(2);
+    expect(await photoRows(backend)).toMatchObject([{ status: "found" }]);
+  });
 
   it("stores the city's Wikidata photo when Commons serves it", async () => {
     const backend = newConvexTest();
