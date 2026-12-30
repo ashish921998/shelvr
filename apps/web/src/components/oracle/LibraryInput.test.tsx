@@ -89,12 +89,16 @@ it("keeps a newer size warning when a previous file finishes", async () => {
 });
 
 it("only reports a read failure for the active file and allows a later edit", async () => {
+  paste("https://old.test");
   const first = pick();
   const second = pick();
   await act(async () => first.reject(new Error("unreadable")));
   expect(container.querySelector('[role="alert"]')).toBeNull();
   await act(async () => second.reject(new Error("unreadable")));
   expect(container.querySelector('[role="alert"]')).not.toBeNull();
+  expect(container.querySelector("textarea")!.value).toBe("https://old.test");
+  submit();
+  expect(onSubmit).not.toHaveBeenCalled();
   paste("https://pasted.test");
   expect(container.querySelector('[role="alert"]')).toBeNull();
   submit();

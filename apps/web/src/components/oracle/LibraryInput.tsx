@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useMemo, useRef, useState } from "react";
+import { FormEvent, useMemo, useState } from "react";
 
 import type { OracleInputProps } from "@/lib/oracle";
 import {
@@ -17,41 +17,42 @@ const READ_ERRORS = {
   tooLarge: "That export is over 5 MB. Try a smaller one, or paste part of it.",
 };
 
+type Draft = {
+  blob: string;
+  status: "ready" | "reading" | keyof typeof READ_ERRORS;
+};
+
 export default function LibraryInput({ busy, onSubmit }: OracleInputProps) {
-  const [blob, setBlob] = useState("");
-  const [status, setStatus] = useState<
-    "ready" | "reading" | "tooLarge" | "failed"
-  >("ready");
-  const generation = useRef(0);
+  const [{ blob, status }, setDraft] = useState<Draft>({
+    blob: "",
+    status: "ready",
+  });
   const entries = useMemo(() => parseLibraryExport(blob), [blob]);
   const canSubmit = !busy && status === "ready" && entries.length > 0;
 
   async function read(input: string | File) {
-    const request = ++generation.current;
-    const bytes =
-      typeof input === "string"
-        ? new TextEncoder().encode(input).byteLength
-        : input.size;
+    const pasted = typeof input === "string";
+    const bytes = pasted
+      ? new TextEncoder().encode(input).byteLength
+      : input.size;
     if (bytes > MAX_EXPORT_BYTES) {
-      setStatus("tooLarge");
-      setBlob("");
+      setDraft({ blob: "", status: "tooLarge" });
       return;
     }
-    let text: string;
-    if (typeof input === "string") {
-      text = input;
-    } else {
-      setStatus("reading");
-      try {
-        text = await input.text();
-      } catch {
-        if (request === generation.current) setStatus("failed");
-        return;
-      }
-      if (request !== generation.current) return;
+    if (pasted) {
+      setDraft({ blob: input, status: "ready" });
+      return;
     }
-    setBlob(text);
-    setStatus("ready");
+
+    const pending: Draft = { blob, status: "reading" };
+    setDraft(pending);
+    let result: Draft;
+    try {
+      result = { blob: await input.text(), status: "ready" };
+    } catch {
+      result = { blob, status: "failed" };
+    }
+    setDraft((current) => (current === pending ? result : current));
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
