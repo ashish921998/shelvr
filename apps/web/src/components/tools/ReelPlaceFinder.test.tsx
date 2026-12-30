@@ -36,20 +36,21 @@ function reply(status: number, body?: unknown) {
   );
 }
 
-async function submitLink(container: HTMLElement) {
-  const input = container.querySelector("#reel-link") as HTMLInputElement;
+function editLink(container: HTMLElement, id: string) {
+  const input = container.querySelector<HTMLInputElement>("#reel-link")!;
   const setValue = Object.getOwnPropertyDescriptor(
     HTMLInputElement.prototype,
     "value",
-  )?.set;
+  )!.set!;
   act(() => {
-    setValue?.call(input, "https://www.instagram.com/reel/abc123/");
+    setValue.call(input, `https://www.instagram.com/reel/${id}/`);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(async () => {
-    (container.querySelector("form") as HTMLFormElement).requestSubmit();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-  });
+}
+
+async function submitLink(container: HTMLElement, id = "abc123") {
+  editLink(container, id);
+  await act(async () => container.querySelector("form")!.requestSubmit());
 }
 
 function trySample(container: HTMLElement) {
@@ -100,9 +101,7 @@ describe("Reel Place Finder page", () => {
 
 describe("ReelPlaceFinder results", () => {
   beforeEach(() => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     document.body.innerHTML = "";
     window.sessionStorage.clear();
     analytics.capture.mockClear();
@@ -113,6 +112,76 @@ describe("ReelPlaceFinder results", () => {
   afterEach(() => {
     act(() => roots.splice(0).forEach((root) => root.unmount()));
     vi.unstubAllGlobals();
+  });
+
+  it("ignores a late result even after editing back to the original link", async () => {
+    const request = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(request.promise);
+    const container = mount();
+    await submitLink(container);
+    editLink(container, "replacement");
+    editLink(container, "abc123");
+    await act(async () =>
+      request.resolve(Response.json({ places: [{ name: "Old" }] })),
+    );
+    expect(results(container).textContent).toBe("");
+    expect(analytics.capture).not.toHaveBeenCalled();
+  });
+
+  it.each(["body", "network", "rate limit"])(
+    "keeps the replacement search busy after a stale %s response",
+    async (outcome) => {
+      const first = Promise.withResolvers<Response>();
+      const body = Promise.withResolvers<unknown>();
+      const second = Promise.withResolvers<Response>();
+      fetchMock
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise);
+      const container = mount();
+      await submitLink(container);
+      if (outcome === "body") {
+        const response = Response.json({});
+        vi.spyOn(response, "json").mockReturnValue(body.promise);
+        await act(async () => first.resolve(response));
+      }
+      await submitLink(container, "replacement");
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        if (outcome === "body") body.resolve({ places: [{ name: "Old" }] });
+        else if (outcome === "network") first.reject(new Error("offline"));
+        else first.resolve(new Response(null, { status: 429 }));
+      });
+      expect(container.querySelector("button")!.disabled).toBe(true);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(results(container).textContent).toBe("");
+      expect(analytics.capture).not.toHaveBeenCalled();
+      await act(async () =>
+        second.resolve(Response.json({ places: [{ name: "Current" }] })),
+      );
+      expect(results(container).textContent).toContain("Current");
+      expect(container.querySelector("button")!.disabled).toBe(false);
+      expect(analytics.capture).toHaveBeenCalledExactlyOnceWith(
+        "place_tool_result",
+        { count: 1 },
+      );
+    },
+  );
+
+  it("clears previous places and errors as soon as the link changes", async () => {
+    const container = mount();
+    reply(200, { places: [{ name: "Old" }] });
+    await submitLink(container);
+    expect(results(container).textContent).toContain("Old");
+    editLink(container, "next");
+    expect(results(container).textContent).toBe("");
+    reply(422);
+    await submitLink(container, "next");
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(analytics.capture).toHaveBeenLastCalledWith("place_tool_failed", {
+      reason: "unreadable",
+    });
+    editLink(container, "replacement");
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("puts the sketch under the sample's list, then the save card", () => {
@@ -188,6 +257,10 @@ describe("ReelPlaceFinder results", () => {
       "Lots of people are using this right now. Try again soon.",
     );
     expect(container.querySelector("figure")).toBeNull();
+    expect(analytics.capture).toHaveBeenCalledExactlyOnceWith(
+      "place_tool_failed",
+      { reason: "busy" },
+    );
   });
 
   it("reports a click on the save button as a place tool click", () => {
