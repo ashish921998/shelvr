@@ -484,8 +484,10 @@ export async function savePreview(directory, target, run) {
 }
 
 const numbers = (text) => {
-  const [west, south, east, north, ...more] = text.split(",").map(Number);
-  return more.length === 0 ? { west, south, east, north } : {};
+  const fields = text.split(",");
+  if (fields.length !== 4 || fields.some((field) => !field.trim())) return {};
+  const [west, south, east, north] = fields.map(Number);
+  return { west, south, east, north };
 };
 
 const EXIT = { failed: 1, usage: 2, stopped: 3 };

@@ -1,9 +1,8 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { PLAN_CONTENT_CHARS, placeKey, type PlanSource } from "./model/plan";
+import { placeKey, type PlanSource } from "./model/plan";
 import { pinsForCity } from "./model/trip";
 import { effectiveStatus, getMembership } from "./model/memberships";
-import { clipText } from "./model/clipText";
 
 export function toPlanSource(item: Doc<"items">, city?: string): PlanSource {
   return {
@@ -11,14 +10,7 @@ export function toPlanSource(item: Doc<"items">, city?: string): PlanSource {
     savedAt: item._creationTime,
     title: item.title,
     description: item.description,
-    content:
-      clipText(
-        [item.note, item.content].filter(Boolean).join("\n"),
-        PLAN_CONTENT_CHARS,
-      ) || undefined,
-    url: item.url,
     siteName: item.siteName,
-    author: item.author,
     pins: (city ? pinsForCity(item, city) : item.placePins)?.map(
       ({ name, lat, lng }) => ({ name, lat, lng }),
     ),
@@ -56,7 +48,7 @@ export async function deleteTripsForSpace(
   }
 }
 
-// ponytail: the newest 10 trips, up to 105 day stops and one membership read each; older trips' stops stay on the shelf.
+// ponytail: the newest 10 trips, up to 105 day stops and one membership read each; older trips' stops can still be reminded about.
 const TRIP_STOP_SCAN = 10;
 const PLANNED_STOP_SCAN = 300;
 

@@ -190,7 +190,7 @@ export const updateDatePlan = authedMutation({
       : plan.stops;
     const kind = args.edit?.kind ?? plan.kind;
     const time = checkedTime(args.time) ?? plan.time;
-    const match = others.find(
+    const candidates = others.filter(
       (row) =>
         currentList(row) === listId &&
         row.city === plan.city &&
@@ -198,6 +198,12 @@ export const updateDatePlan = authedMutation({
         row.time?.minute === time?.minute &&
         sameStops(row.stops, stops),
     );
+    const match =
+      candidates.find((row) => row.time?.timeZone === time?.timeZone) ??
+      candidates.find(
+        (row) =>
+          row.time?.timeZone === undefined || time?.timeZone === undefined,
+      );
     if (match) {
       if (time?.timeZone !== undefined && match.time?.timeZone === undefined)
         await ctx.db.patch(match._id, { time });

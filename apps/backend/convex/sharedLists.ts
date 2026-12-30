@@ -29,7 +29,6 @@ import {
   departMember,
   forgetWent,
   foundPlace,
-  freshAdders,
   freshPlaces,
   inviteToken,
   invitePreviewValidator,
@@ -194,28 +193,15 @@ export const createSharedList = authedMutation({
   },
 });
 
-type FirstNameOf = (userId: Id<"users">) => Promise<string | undefined>;
-
-function firstNames(ctx: QueryCtx): FirstNameOf {
-  const known = new Map<Id<"users">, Promise<string | undefined>>();
-  return (userId) => {
-    let name = known.get(userId);
-    if (name === undefined) {
-      name = senderFirstName(ctx, userId);
-      known.set(userId, name);
-    }
-    return name;
-  };
-}
-
 async function memberNames(
+  ctx: QueryCtx,
   members: Doc<"sharedListMembers">[],
-  nameOf: FirstNameOf,
 ): Promise<Map<Id<"users">, string | undefined>> {
   return new Map(
     await Promise.all(
       members.map(
-        async (member) => [member.userId, await nameOf(member.userId)] as const,
+        async (member) =>
+          [member.userId, await senderFirstName(ctx, member.userId)] as const,
       ),
     ),
   );
@@ -223,32 +209,17 @@ async function memberNames(
 
 async function listSummary(
   ctx: QueryCtx,
-  userId: Id<"users">,
   membership: Doc<"sharedListMembers">,
-  nameOf: FirstNameOf,
 ) {
   const list = await ctx.db.get(membership.listId);
   if (list === null) return null;
-  const [members, fresh] = await Promise.all([
-    listMembers(ctx, list._id),
-    freshPlaces(ctx, membership),
-  ]);
-  const names = await memberNames(members, nameOf);
+  const fresh = await freshPlaces(ctx, membership);
   return {
     _id: list._id,
     name: list.name,
     placeCount: list.placeCount,
     cities: list.cities,
     newCount: fresh.length,
-    newFrom: freshAdders(fresh, names),
-    isOwner: list.ownerId === userId,
-    members: members.map((member) => {
-      const firstName = names.get(member.userId);
-      return {
-        ...(firstName !== undefined ? { firstName } : {}),
-        isYou: member.userId === userId,
-      };
-    }),
   };
 }
 
@@ -261,11 +232,8 @@ export const listSharedLists = authedQuery({
       .query("sharedListMembers")
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .take(MAX_LISTS_PER_USER);
-    const nameOf = firstNames(ctx);
     const lists = await Promise.all(
-      memberships.map((membership) =>
-        listSummary(ctx, userId, membership, nameOf),
-      ),
+      memberships.map((membership) => listSummary(ctx, membership)),
     );
     return lists
       .filter((list) => list !== null)
@@ -317,8 +285,9 @@ export const getSharedList = authedQuery({
     if (found === null) return null;
     const { list, membership } = found;
     const members = await listMembers(ctx, list._id);
-    const names = await memberNames(members, firstNames(ctx));
+    const names = await memberNames(ctx, members);
     const places = await listPlaces(ctx, list._id);
+    const ownSaveId = ownSaveIds(ctx, userId);
     const trips = await ctx.db
       .query("tripPlans")
       .withIndex("by_user_and_list", (q) =>
@@ -349,7 +318,7 @@ export const getSharedList = authedQuery({
       places: await Promise.all(
         places.map(async (place) => {
           const addedByName = names.get(place.addedBy);
-          const itemId = await ownSaveId(ctx, place, userId);
+          const itemId = await ownSaveId(place);
           return {
             _id: place._id,
             name: place.name,
@@ -372,10 +341,6 @@ export const getSharedList = authedQuery({
             ...wentByOf(place, members, names, userId),
           };
         }),
-      ),
-      newFrom: freshAdders(
-        places.filter((place) => isNewPlace(place, membership)),
-        names,
       ),
       trips: trips.map(tripSummary),
     };
@@ -681,14 +646,21 @@ export async function requirePlanAccess(
   await requireProEntitlement(ctx, userId);
 }
 
-async function ownSaveId(
-  ctx: QueryCtx,
-  place: Doc<"sharedListPlaces">,
-  userId: Id<"users">,
-): Promise<Id<"items"> | undefined> {
-  if (place.addedBy !== userId || place.itemId === undefined) return undefined;
-  const item = await ctx.db.get(place.itemId);
-  return item !== null && item.userId === userId ? item._id : undefined;
+function ownSaveIds(ctx: QueryCtx, userId: Id<"users">) {
+  const owners = new Map<
+    Id<"items">,
+    Promise<Doc<"items">["userId"] | undefined>
+  >();
+  return async (place: Doc<"sharedListPlaces">) => {
+    if (place.addedBy !== userId || place.itemId === undefined)
+      return undefined;
+    let owner = owners.get(place.itemId);
+    if (owner === undefined) {
+      owner = ctx.db.get(place.itemId).then((item) => item?.userId);
+      owners.set(place.itemId, owner);
+    }
+    return (await owner) === userId ? place.itemId : undefined;
+  };
 }
 
 function youWent(row: Doc<"sharedListPlaces">, userId: Id<"users">): boolean {
@@ -697,20 +669,26 @@ function youWent(row: Doc<"sharedListPlaces">, userId: Id<"users">): boolean {
   return went.some((entry) => entry.userId === userId);
 }
 
-async function listPlanRows(
+async function listCityRows(
   ctx: QueryCtx,
   listId: Id<"sharedLists">,
-  userId: Id<"users">,
   city: string,
 ) {
   const wanted = cityKey(city);
-  const inCity = (await listPlaces(ctx, listId)).filter(
+  return (await listPlaces(ctx, listId)).filter(
     (row) => cityKey(row.city) === wanted,
   );
+}
+
+async function listPlanRows(
+  ctx: QueryCtx,
+  inCity: Doc<"sharedListPlaces">[],
+  userId: Id<"users">,
+) {
   const visits = await userVisits(ctx, userId);
   const visited = visitMatcher(visits, inCity);
   const rows = inCity.filter((row) => !youWent(row, userId) && !visited(row));
-  return { inCity, rows, visits };
+  return { rows, visits };
 }
 
 export const listDateStarts = authedQuery({
@@ -718,7 +696,9 @@ export const listDateStarts = authedQuery({
   returns: v.array(dateStartValidator),
   handler: async (ctx, { listId, city }) => {
     if (!(await memberList(ctx, listId, ctx.userId))) return [];
-    const { rows } = await listPlanRows(ctx, listId, ctx.userId, city);
+    const inCity = await listCityRows(ctx, listId, city);
+    if (inCity.every((row) => youWent(row, ctx.userId))) return [];
+    const { rows } = await listPlanRows(ctx, inCity, ctx.userId);
     return rows.map(({ name, lat, lng, appleId }) => ({
       name,
       lat,
@@ -736,19 +716,16 @@ export async function claimListPlan(
   options: { bucket: "makePlan" | "createTripPlan"; needsPlaces: boolean },
 ): Promise<ListPlanClaim> {
   const list = await requireCoveredList(ctx, listId, userId);
-  const { inCity, rows, visits } = await listPlanRows(
-    ctx,
-    list._id,
-    userId,
-    city,
-  );
+  const inCity = await listCityRows(ctx, list._id, city);
+  const { rows, visits } = await listPlanRows(ctx, inCity, userId);
   if (options.needsPlaces && rows.length === 0) {
     throw new Error("No places in this city");
   }
   await rateLimiter.limit(ctx, options.bucket, { key: userId, throws: true });
   const places: ListPlanClaim["places"] = [];
+  const ownSaveId = ownSaveIds(ctx, userId);
   for (const row of rows) {
-    const itemId = await ownSaveId(ctx, row, userId);
+    const itemId = await ownSaveId(row);
     places.push({
       ...(itemId !== undefined ? { itemId } : {}),
       name: row.name,

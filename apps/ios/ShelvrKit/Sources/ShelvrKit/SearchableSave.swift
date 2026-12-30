@@ -32,8 +32,10 @@ public struct SearchableSave: Decodable, Sendable, Equatable, HasCover {
   }
 
   public func matches(_ query: String, copy: Copy) -> Bool {
+    let terms = Self.words(query)
+    guard !terms.isEmpty else { return trimmed(query) == nil }
     let text = searchableText(copy: copy)
-    return Self.words(query).allSatisfy { text.contains($0) }
+    return terms.allSatisfy { text.contains($0) }
   }
 
   public func visualScore(labels: [String], copy: Copy) -> Int {

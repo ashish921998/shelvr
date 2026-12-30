@@ -84,10 +84,13 @@ extension MapFilters {
 
   public func showing(_ labels: [String], in scope: MapScope, saved: [MapPlace], visits: [MapVisit]) -> MapFilters {
     let next = showing(labels, saved: saved, visits: visits)
-    var scoped = next
-    scoped.scope = scope
-    let visible = Set(MapScene(saved: saved, discover: [], visits: visits, filters: scoped).visible.map(\.id))
-    return Set(labels).isSubset(of: visible) ? scoped : next
+    let scoped = next.scoped(scope)
+    let requested = Set(labels)
+    if next.went == .all, next.kinds.isEmpty, next.search.isEmpty {
+      return requested.isSubset(of: scope.revealable(in: saved).lazy.map(\.id)) ? scoped : next
+    }
+    let visible = MapScene(saved: saved, discover: [], visits: visits, filters: scoped).visible
+    return requested.isSubset(of: visible.lazy.map(\.id)) ? scoped : next
   }
 
   public func keepingScope(of review: MapFocus, saved: [MapPlace]) -> MapFilters {
@@ -98,16 +101,35 @@ extension MapFilters {
   }
 
   public func showing(_ labels: [String], saved: [MapPlace], visits: [MapVisit]) -> MapFilters {
-    let labels = Set(labels.filter { label in saved.contains { $0.id == label } })
-    guard !labels.isEmpty else { return self }
-    func shows(_ filters: MapFilters) -> Bool {
-      labels.isSubset(of: MapScene(saved: saved, discover: [], visits: visits, filters: filters).visible.map(\.id))
-    }
+    guard self != MapFilters(), !labels.isEmpty else { return self }
+    let requested = Set(labels)
+    var targets = saved.filter { requested.contains($0.id) }
+    let ids = Set(targets.map(\.id))
+    guard !ids.isEmpty else { return self }
     var next = self
-    if !shows(MapFilters(kinds: kinds)) { next.kinds = [] }
-    if !shows(MapFilters(search: search)) { next.search = "" }
-    if !shows(MapFilters(went: went)) { next.went = .all }
-    if !shows(MapFilters(scope: scope)) { next.scope = .all }
+    if scope != .all, scope != .mine {
+      let scoped = scope.revealable(in: saved).filter { requested.contains($0.id) }
+      if ids.isSubset(of: scoped.map(\.id)) { targets = scoped }
+      else { next.scope = .all }
+    }
+    if !kinds.isEmpty {
+      let matching = targets.filter { !kinds.isDisjoint(with: $0.kinds) }
+      if ids.isSubset(of: matching.map(\.id)) { targets = matching }
+      else { next.kinds = [] }
+    }
+    if !search.isEmpty, !ids.isSubset(of: MapPlace.search(targets, query: search).map(\.id)) { next.search = "" }
+    if went != .all, !visits.isEmpty {
+      let visited = MapVisit.visitedIDs(visits, among: saved)
+      if !visited.isEmpty, ids.contains(where: { visited.contains($0) != (went == .went) }) { next.went = .all }
+    }
     return next
+  }
+}
+
+private extension MapScope {
+  func revealable(in saved: [MapPlace]) -> [MapPlace] {
+    if self == .discover { return saved.filter { !$0.isSaved } }
+    let scoped = places(in: saved)
+    return scoped.isEmpty ? saved : scoped
   }
 }

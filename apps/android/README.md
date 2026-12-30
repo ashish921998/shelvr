@@ -103,8 +103,8 @@ with screens pushed on top through Navigation 3 (`app/.../shell`). Every way in 
 parser, `AppLink` in `kit/links`, ported from `ShelvrKit`: App Links on `tryshelvr.app` and
 `shelvr-web.vercel.app` (`/auth/callback`, `/l/`), the `shelvr` and `shelvr-preview` schemes, push
 payloads (`PushNotificationOpen`) and the retired routes, which open the Library. `ShellState`
-decides what a link does to the tabs and the back stack. A screen that has no Kotlin view yet
-shows its route; a milestone adds its screen as a branch in `shell/Destinations.kt`.
+decides what a link does to the tabs and the back stack. Screens outside the tabs and
+billing are branches in `shell/Destinations.kt`; a link that reaches it and matches no branch shows its route.
 
 A tapped push opens its route only when its `registrationId` is the signed-in session's, so a late
 push for another account, or one sent to the Expo app's registration before an upgrade, opens the
@@ -144,12 +144,18 @@ ANDROID_SERIAL=emulator-5554 ./tools/emulator-checks.sh app/build/outputs/apk/de
 `OFFLINE_SECONDS` sets how long the network stays down (15 by default). CI
 (`.github/workflows/android.yml`) runs the emulator for Android runtime, build, emulator script and shared asset changes.
 Shared test data and unit tests still run the kit and build checks. If the comparison commit
-is unavailable, CI runs the emulator as a precaution. With the `android-soak` label, or when run by hand, it stays offline for 65
-minutes instead, past the access token's one-hour lifetime. `map-checks.sh` ends with
-`tools/account-checks.sh` (onboarding, Profile, Settings and the delete dialog) in light mode; the
-`android-screens` label runs it again in dark mode, for screenshots of a theme change. Each run keeps its screenshots, UI dumps
-and logs as the `emulator-checks` artifact, and every failure adds a screenshot and a UI dump named
-after it.
+is unavailable, CI runs the emulators as a precaution. With the `android-soak` label, or when run by hand, it stays offline for 65
+minutes instead, past the access token's one-hour lifetime.
+
+CI builds the Release and benchmark variants alongside the Debug checks. Three emulators
+share the resulting Debug APK. Each uploads its screenshots, UI dumps and logs separately.
+
+- `emulator-checks-session` covers sessions, languages and sharing.
+- `emulator-checks-library` keeps Library, Map and social checks on the same signed-in device.
+- `emulator-checks-account` runs onboarding, Profile, Settings and the delete dialog on a fresh install.
+  The `android-screens` label repeats this suite in dark mode.
+
+Running `map-checks.sh` locally still includes the account checks by default.
 
 ## Benchmark
 
@@ -271,28 +277,31 @@ None of this is in the repository. Without it the app builds and runs with push 
 
 Sign in on the `.preview` build and allow notifications. The account needs:
 
-- the weekly shelf turned on: its `notificationPreferences` row has `weeklyShelfEnabled: true`,
-  and `nextDigestAt` at or before now (set it in the dashboard if it is still in the future);
-- at least three ready saves it has not opened, none of them on a planned trip or in one of its
-  recent delivered digests;
-- no `weeklyDigests` row for the current week, since a second digest in the same week is
-  skipped.
+- save reminders on: `SAVE_REMINDERS_ENABLED` is `"true"` on the deployment, and its
+  `notificationPreferences` row has `nextReminderAt` in the last two hours (set it in the
+  dashboard);
+- a ready save that a reminder can name: a titled web article (not a social post), saved
+  between 1 and 90 days ago and never opened, or a save naming a place, saved over three days ago
+  and not opened in the last week;
+- no push in the last 20 hours, fewer than four in the last week, no reminder yet for that save, no
+  trip that starts in the next two days, and not three ignored reminders in a row in the last week.
 
 Run the command from the Convex package (`apps/backend`) against
 the dev deployment the Debug build talks to: `apps/backend/.env.local` must name
 `amicable-antelope-639` (`pnpm exec convex dev --configure` selects it). Use the user ID the
-Debug placeholder shows and the current time in milliseconds. A later time leaves the digest
-pending until the clock reaches it, and an earlier one than `nextDigestAt` sends nothing:
+Debug placeholder shows and the current time in milliseconds. A later time leaves the reminder
+pending until the clock reaches it, and an earlier one than `nextReminderAt` sends nothing:
 
 ```sh
-pnpm exec convex run notifications:prepareWeeklyDigest "{\"userId\":\"<user id>\",\"now\":$(date +%s000)}"
+pnpm exec convex run notifications:prepareSaveReminder "{\"userId\":\"<user id>\",\"now\":$(date +%s000)}"
 ```
 
-Each call moves `nextDigestAt` a week ahead, so reset it before running the command again.
+Each call moves `nextReminderAt` to the next reminder hour. To send again, reset it and delete the
+`saveReminders` row the last call made.
 
-The digest goes out on the `weekly-shelf` channel. `notificationDevices` shows the registered
+The reminder goes out on the `save-reminders` channel. `notificationDevices` shows the registered
 row with `platform: "android"` and the `registrationId` the app sent; a failed delivery shows on
-the `weeklyDigests` row. To tell a credentials problem from an app problem, send to the same
+the `saveReminders` row. To tell a credentials problem from an app problem, send to the same
 `ExponentPushToken` with Expo's push tool (expo.dev/notifications), with
 `{"registrationId": "<the row's registrationId>"}` as the data: with the app in the foreground it
 drops a push without it (in the background Android shows the push without asking the app).
@@ -319,7 +328,7 @@ after the server commits), a pasted link, and a PNG shared from MediaStore: the 
 resolve to `ShareActivity` through its intent filter and save for the dev anonymous account,
 which has Pro. Like `emulator-checks.sh`, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. Its screenshots are in the
-`emulator-checks` artifact under `share/`.
+`emulator-checks-session` artifact under `share/`.
 
 ## Library
 
@@ -331,13 +340,13 @@ open through the shell like any other link, using the Expo app's routes: `/saves
 city photos are the files the Swift app bundles (`apps/ios/Shelvr/CityPictures`), packaged as
 assets, and images load through Coil.
 
-`tools/library-checks.sh` walks the Library on the same emulator after the session checks: it
+`tools/library-checks.sh` walks the Library on a fresh emulator in CI: it
 signs in anonymously, opens the Library tab, loads the dev fixtures (`devFixtures:resetCurrentUser`)
 when the Library is empty, then screenshots Home, search, All saves, an item, Edit places (where it
 removes a place, saves, and checks the save has one place fewer), Cities and saves without a place,
 and records `dumpsys gfxinfo` while scrolling All saves. Like the other scripts, it refuses a real
 device or an existing install unless `REPLACE_INSTALL=1`. CI keeps its output under `library/` in
-the `emulator-checks` artifact.
+the `emulator-checks-library` artifact.
 
 ## Map
 
@@ -356,7 +365,7 @@ fixture-loaded account, so it neither installs nor clears data. It refuses a rea
 device where the package is not installed. It switches to the Map tab and screenshots the opening
 city, a place card, all cities with clusters, a zoomed-in area, a category filter and a search for
 `houndstooth`, which must list the saved Houndstooth Coffee and open its card, then checks that the Map tab survives process
-death. CI keeps its output under `map/` in the `emulator-checks`
+death. CI keeps its output under `map/` in the `emulator-checks-library`
 artifact.
 
 ## Release
@@ -418,7 +427,7 @@ any that are missing and stops.
 | `POSTHOG_PROJECT_TOKEN`                 | The PostHog project token EAS production uses.                                                                                                                                     |
 | `POSTHOG_HOST` (variable)               | The PostHog host EAS production uses. Not secret.                                                                                                                                  |
 
-A milestone whose Release build reads a production key (Maps, Firebase, RevenueCat, PostHog)
+A change whose Release build reads a new production key (Maps, Firebase, RevenueCat, PostHog)
 adds that secret here and to the workflow's build step and missing-secrets list.
 
 Nothing here is committed. The workflow decodes the files into the runner's temp folder and

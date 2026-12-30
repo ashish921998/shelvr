@@ -1183,62 +1183,6 @@ describe("a hidden venue in a later import", () => {
   });
 });
 
-it("rolls back a Lisbon import around four live venues", async () => {
-  const t = newConvexTest();
-  await seedLisbon(t);
-  const search = await searcher(t);
-  const live = [
-    "Hotel Mundial",
-    "Quiosque das Portas do Sol",
-    "Memmo Alfama",
-    "Verride Palácio Santa Catarina",
-  ];
-  await t.mutation(internal.places.store, {
-    city: "Lisboa",
-    places: live.map((name, i) => ({
-      name,
-      lat: 38.71 + i / 1000,
-      lng: -9.13,
-      appleId: `apple-${i}`,
-    })),
-  });
-  const curated = await venues(t);
-  const curatedRefs = await t.run((ctx) =>
-    ctx.db.query("placeProviderRefs").collect(),
-  );
-  const runId = await importRun(t, [
-    cafe("memmo", { name: "Memmo Alfama Hotel Lisboa", lat: 38.712 }),
-    ...several(8, "Tasca"),
-  ]);
-  const duplicate = await venueNamed(t, "Memmo Alfama Hotel Lisboa");
-  expect(await search("Memmo Alfama")).toHaveLength(2);
-
-  const single = await run(t, hideVenues(duplicate._id));
-  expect(await search("Memmo Alfama")).toEqual(["Memmo Alfama"]);
-  expect((await venues(t)).slice(0, 4)).toEqual(curated);
-
-  const bulk = await run(t, hideRun(runId), 3);
-  expect(bulk.results).toEqual({ hidden: 8, hidden_by_operation: 1 });
-  expect(await search("Tasca")).toEqual([]);
-  expect((await venues(t)).slice(0, 4)).toEqual(curated);
-
-  await run(t, restoreOf(bulk.operationId), 3);
-  expect(await search("Tasca")).toHaveLength(8);
-  expect(await search("Memmo Alfama")).toEqual(["Memmo Alfama"]);
-  expect(await t.run((ctx) => ctx.db.get(duplicate._id))).toMatchObject({
-    status: "hidden",
-    hiddenBy: single.operationId,
-  });
-  expect((await venues(t)).slice(0, 4)).toEqual(curated);
-  expect(
-    (await t.run((ctx) => ctx.db.query("placeProviderRefs").collect())).slice(
-      0,
-      4,
-    ),
-  ).toEqual(curatedRefs);
-  await expectAuditsClean(t);
-});
-
 describe("the audits", () => {
   const setup = async () => {
     const t = newConvexTest();

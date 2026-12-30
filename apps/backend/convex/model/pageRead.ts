@@ -14,7 +14,6 @@ import {
   PageFetchError,
   isPageFetchError,
   fetchPage,
-  imageAspectRatio,
   type PageData,
 } from "./pageReadCore";
 import { fetchTikTok } from "./readers/tiktok";
@@ -27,7 +26,6 @@ import { clipText } from "./clipText";
 
 export {
   extractBodyText,
-  fetchImageAspectRatio,
   firstLinkedUrl,
   fetchErrorCategory,
   PROMPT_CONTENT_CHARS,
@@ -41,7 +39,6 @@ const MAX_POSTER_BYTES = 8 * 1024 * 1024;
 
 export type StoredPoster = {
   storageId?: Id<"_storage">;
-  aspectRatio?: number;
 };
 
 export async function storePoster(
@@ -60,16 +57,15 @@ export async function storePoster(
   if (!result.ok) {
     return {};
   }
-  const aspectRatio = imageAspectRatio(result.bytes);
   try {
     const storageId = await ctx.storage.store(
       new Blob([new Uint8Array(result.bytes)], {
         type: result.contentType.split(";")[0],
       }),
     );
-    return { storageId, aspectRatio };
+    return { storageId };
   } catch {
-    return { aspectRatio };
+    return {};
   }
 }
 
@@ -117,7 +113,6 @@ export type LinkRead = PageReadOk | { status: "unreadable" };
 
 type ReadOptions = {
   claimPaidRead?: () => Promise<boolean>;
-  measureHero?: boolean;
   allowTregAfterMonid?: () => Promise<boolean>;
 };
 
@@ -125,7 +120,7 @@ const SOURCE_READERS = {
   tiktok: (url, { claimPaidRead, allowTregAfterMonid }) =>
     fetchTikTok(url, claimPaidRead, allowTregAfterMonid),
   x: fetchXPost,
-  instagram: (url, { measureHero }) => fetchInstagram(url, { measureHero }),
+  instagram: fetchInstagram,
   pinterest: fetchPinterestPin,
   youtube: fetchYouTube,
 } satisfies Record<

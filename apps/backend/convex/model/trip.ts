@@ -135,30 +135,32 @@ export function pinsForCity<T extends LatLng & { name: string; city?: string }>(
   );
 }
 
-export function countCities(
-  items: { cities?: string[] }[],
-): { city: string; count: number }[] {
-  const counts = new Map<
-    string,
-    { count: number; spellings: Map<string, number> }
-  >();
+export function countCities<T extends { cities?: string[] }>(
+  items: T[],
+): { city: string; count: number; saves: T[] }[] {
+  type Group = { saves: T[]; spellings: Map<string, number> };
+  const counts = new Map<string, Group>();
   for (const item of items) {
     const seen = new Set<string>();
     for (const city of item.cities ?? []) {
       const key = cityKey(city);
       if (key === "" || seen.has(key)) continue;
       seen.add(key);
-      const entry = counts.get(key) ?? { count: 0, spellings: new Map() };
+      const entry: Group = counts.get(key) ?? {
+        saves: [],
+        spellings: new Map(),
+      };
       const spelling = tidyCity(city);
-      entry.count++;
+      entry.saves.push(item);
       entry.spellings.set(spelling, (entry.spellings.get(spelling) ?? 0) + 1);
       counts.set(key, entry);
     }
   }
   return [...counts.values()]
-    .map(({ count, spellings }) => ({
+    .map(({ saves, spellings }) => ({
       city: [...spellings].sort((a, b) => b[1] - a[1])[0][0],
-      count,
+      count: saves.length,
+      saves,
     }))
     .sort((a, b) => b.count - a.count);
 }

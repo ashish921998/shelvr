@@ -141,6 +141,9 @@ account() {
   scroll_profile down
 }
 
+source "$(dirname "${BASH_SOURCE[0]}")/emulator-dns.sh"
+wait_for_dns
+
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c || true
 adb logcat -b crash -c || true

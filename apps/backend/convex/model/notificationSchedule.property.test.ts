@@ -9,6 +9,7 @@ import {
   nextWeeklyDigestAt,
   parseTimezoneInput,
   resolveTimezone,
+  wallClockFormatter,
 } from "./notificationSchedule";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -59,7 +60,7 @@ describe("weekly shelf schedule", () => {
         const at = nextWeeklyDigestAt(now, tz);
         expect(at).toBeGreaterThan(now);
         expect(at - now).toBeLessThanOrEqual(7 * DAY_MS + 2 * 60 * 60 * 1000);
-        expect(localHour(at, tz)).toBe(9);
+        expect(localHour(at, wallClockFormatter(tz))).toBe(9);
         expect(weekday(at, tz)).toBe("Sun");
       }),
     );
@@ -77,7 +78,7 @@ describe("daily reminder slot", () => {
           const at = nextLocalHourAt(now, tz, hour);
           expect(at).toBeGreaterThan(now);
           expect(at - now).toBeLessThanOrEqual(DAY_MS + 2 * 60 * 60 * 1000);
-          expect(localHour(at, tz)).toBe(hour);
+          expect(localHour(at, wallClockFormatter(tz))).toBe(hour);
         },
       ),
     );
@@ -116,7 +117,9 @@ describe("a time zone a client sent", () => {
           expect(isValidTimezone(resolveTimezone(tz))).toBe(true);
           expect(nextWeeklyDigestAt(now, tz)).toBeGreaterThan(now);
           expect(nextLocalHourAt(now, tz, hour)).toBeGreaterThan(now);
-          expect(localHour(now, tz)).toBeGreaterThanOrEqual(0);
+          expect(localHour(now, wallClockFormatter(tz))).toBeGreaterThanOrEqual(
+            0,
+          );
           expect(
             Number.isFinite(localHourOnDayAt("2026-03-08", 1, hour, tz)),
           ).toBe(true);

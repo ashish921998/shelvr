@@ -98,12 +98,10 @@ export const claimOnboardingCityStamps = authedMutation({
       throw new Error("Too many cities");
     }
     await editAllowed(ctx, userId);
-    const cities = [...new Set(args.cities.filter(isCityStampId))];
-    if (cities.length < args.cities.length) {
-      logEvent("warn", "city_stamp_unknown", {
-        count: args.cities.length - cities.length,
-      });
-    }
+    const known = args.cities.filter(isCityStampId);
+    const unknown = args.cities.length - known.length;
+    if (unknown > 0) logEvent("warn", "city_stamp_unknown", { count: unknown });
+    const cities = [...new Set(known)];
     if (cities.length === 0) return 0;
     const user = await ctx.db.get(userId);
     const held = await ctx.db

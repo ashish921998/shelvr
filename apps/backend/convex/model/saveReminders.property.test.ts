@@ -20,12 +20,7 @@ describe("reminder budget", () => {
           minLength: 1,
           maxLength: 200,
         }),
-        fc.boolean(),
-        fc.integer({ min: 0, max: WEEK_MS - 1 }),
-        (gaps, shelfOn, shelfOffset) => {
-          const nextShelf = (at: number) =>
-            shelfOffset +
-            (Math.floor((at - shelfOffset) / WEEK_MS) + 1) * WEEK_MS;
+        (gaps) => {
           let now = 0;
           const sent: number[] = [];
           for (const gap of gaps) {
@@ -35,28 +30,18 @@ describe("reminder budget", () => {
               .slice(-IGNORED_STREAK)
               .reverse()
               .map((createdAt) => ({ createdAt, opened: true }));
-            const shelf = shelfOn
-              ? { nextAt: nextShelf(now), sentThisWeek: false }
-              : undefined;
-            if (reminderBlocked(now, sentAt, recent, shelf) === undefined) {
+            if (reminderBlocked(now, sentAt, recent) === undefined) {
               sent.push(now);
             }
           }
           for (let i = 1; i < sent.length; i++) {
             expect(sent[i] - sent[i - 1]).toBeGreaterThanOrEqual(MIN_GAP_MS);
           }
-          if (shelfOn) {
-            for (const at of sent) {
-              expect(nextShelf(at) - at).toBeGreaterThanOrEqual(MIN_GAP_MS);
-            }
-          }
           for (const start of sent) {
             const inWeek = sent.filter(
               (at) => at >= start && at - start < WEEK_MS,
             ).length;
-            expect(inWeek).toBeLessThanOrEqual(
-              WEEKLY_LIMIT - (shelfOn ? 1 : 0),
-            );
+            expect(inWeek).toBeLessThanOrEqual(WEEKLY_LIMIT);
           }
         },
       ),

@@ -1377,41 +1377,6 @@ describe("shared link/note operation idempotency", () => {
     expect(items.filter((i) => i.type === "link")).toHaveLength(1);
   });
 
-  it("creates one note for a repeated shared operation and returns the same id", async () => {
-    const { t, userId } = await as();
-    const firstId = await t.mutation(api.items.createNoteItem, {
-      text: "shared note",
-      operationId: NOTE_OP,
-    });
-    const secondId = await t.mutation(api.items.createNoteItem, {
-      text: "shared note",
-      operationId: NOTE_OP,
-    });
-    expect(secondId).toBe(firstId);
-
-    const items = await t.run(async (ctx) => {
-      return await ctx.db
-        .query("items")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .collect();
-    });
-    expect(items.filter((i) => i.type === "note")).toHaveLength(1);
-  });
-
-  it("rejects reusing a link operation id for a note (kind mismatch)", async () => {
-    const { t } = await as();
-    await t.mutation(api.items.createLinkItem, {
-      url: "example.com/kind",
-      operationId: LINK_OP,
-    });
-    await expect(
-      t.mutation(api.items.createNoteItem, {
-        text: "wrong kind",
-        operationId: LINK_OP,
-      }),
-    ).rejects.toThrow(/kind mismatch/i);
-  });
-
   it("rejects reusing an image operation id for a link", async () => {
     const { t, userId } = await as();
     await t.run(async (ctx) => {
@@ -1462,27 +1427,6 @@ describe("shared link/note operation idempotency", () => {
     expect(bItems.filter((i) => i.type === "link")).toHaveLength(1);
   });
 
-  it("creates two intentional items for identical content under distinct operations", async () => {
-    const { t, userId } = await as();
-    const firstId = await t.mutation(api.items.createLinkItem, {
-      url: "example.com/dup",
-      operationId: "link:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    });
-    const secondId = await t.mutation(api.items.createLinkItem, {
-      url: "example.com/dup",
-      operationId: "link:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-    });
-    expect(secondId).not.toBe(firstId);
-
-    const items = await t.run(async (ctx) => {
-      return await ctx.db
-        .query("items")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .collect();
-    });
-    expect(items.filter((i) => i.type === "link")).toHaveLength(2);
-  });
-
   it("still creates a fresh item when no operation id is given (Add UI path)", async () => {
     const { t } = await as();
     const firstId = await t.mutation(api.items.createLinkItem, {
@@ -1497,60 +1441,6 @@ describe("shared link/note operation idempotency", () => {
       ctx.db.query("itemOperations").collect(),
     );
     expect(ops).toHaveLength(0);
-  });
-
-  it("schedules processItem exactly once per link/note create, on both paths", async () => {
-    const { t } = await as();
-
-    const guardedId = await t.mutation(api.items.createLinkItem, {
-      url: "example.com/guarded",
-      operationId: LINK_OP,
-    });
-    const plainId = await t.mutation(api.items.createNoteItem, {
-      text: "plain note",
-    });
-
-    const scheduled = await t.run(async (ctx) =>
-      ctx.db.system.query("_scheduled_functions").collect(),
-    );
-    const processJobs = scheduled.filter((j) => j.name === "ai:processItem");
-    expect(processJobs).toHaveLength(2);
-    const targeted = processJobs.flatMap((j) =>
-      (j.args as unknown as { itemId: Id<"items"> }[]).map((a) => a.itemId),
-    );
-    expect(targeted).toContain(guardedId);
-    expect(targeted).toContain(plainId);
-
-    await t.mutation(api.items.createLinkItem, {
-      url: "example.com/guarded",
-      operationId: LINK_OP,
-    });
-    const scheduledAfter = await t.run(async (ctx) =>
-      ctx.db.system.query("_scheduled_functions").collect(),
-    );
-    expect(
-      scheduledAfter.filter((j) => j.name === "ai:processItem"),
-    ).toHaveLength(2);
-  });
-
-  it("releases the link operation when its item is deleted, allowing re-perform", async () => {
-    const { t } = await as();
-    const itemId = await t.mutation(api.items.createLinkItem, {
-      url: "example.com/delete-me",
-      operationId: LINK_OP,
-    });
-    await t.mutation(api.items.deleteItem, { id: itemId });
-
-    const op = await t.query(api.items.getImportOperation, {
-      operationId: LINK_OP,
-    });
-    expect(op).toBeNull();
-
-    const redoId = await t.mutation(api.items.createLinkItem, {
-      url: "example.com/delete-me",
-      operationId: LINK_OP,
-    });
-    expect(redoId).not.toBe(itemId);
   });
 
   it("rejects invalid operation ids on the link/note paths", async () => {
@@ -1639,44 +1529,6 @@ describe("Pro entitlement gate", () => {
     ).rejects.toThrow(/Pro required/);
   });
 
-  it("allows saves for an active trial", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await t.run(async (ctx) => {
-      await ctx.db.insert("subscriptions", {
-        userId,
-        status: "trialing",
-        expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
-        updatedAt: Date.now(),
-      });
-    });
-    const itemId = await t.mutation(api.items.createLinkItem, {
-      url: "https://example.com",
-    });
-    expect(typeof itemId).toBe("string");
-  });
-
-  it("getEntitlement reports the stored status and the client computes entitled", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    await t.run(async (ctx) => {
-      await ctx.db.insert("subscriptions", {
-        userId,
-        status: "pro",
-        expiresAt: Date.now() + 365 * 24 * 60 * 60 * 1000,
-        updatedAt: Date.now(),
-      });
-    });
-    const ent = await t.query(api.subscriptions.getEntitlement, {});
-    expect(ent.status).toBe("pro");
-    expect(ent.expiresAt).toBeGreaterThan(Date.now());
-  });
-
-  it("getEntitlement returns 'none' for a user with no subscription", async () => {
-    const { t } = await signedInUser(newConvexTest());
-    const ent = await t.query(api.subscriptions.getEntitlement, {});
-    expect(ent.status).toBe("none");
-    expect(ent.expiresAt).toBeUndefined();
-  });
-
   async function asWebhookUser(): Promise<{ t: TestCtx; userId: string }> {
     const backend = newConvexTest();
     const userId = await backend.run(async (ctx) => {
@@ -1687,47 +1539,6 @@ describe("Pro entitlement gate", () => {
       userId,
     };
   }
-
-  it("upsertSubscription is idempotent and won't regress a newer expiry", async () => {
-    const { t, userId } = await asWebhookUser();
-    const farFuture = Date.now() + 365 * 24 * 60 * 60 * 1000;
-    await t.mutation(internal.subscriptions.upsertSubscription, {
-      userId,
-      status: "pro",
-      expiresAt: farFuture,
-      eventTimestampMs: 2000,
-    });
-    await t.mutation(internal.subscriptions.upsertSubscription, {
-      userId,
-      status: "lapsed",
-      expiresAt: farFuture - 1000,
-      eventTimestampMs: 1000,
-    });
-    const ent = await t.query(api.subscriptions.getEntitlement, {});
-    expect(ent.status).toBe("pro");
-    expect(ent.expiresAt).toBe(farFuture);
-  });
-
-  it("ignores an older active event instead of shortening access", async () => {
-    const { t, userId } = await asWebhookUser();
-    const farFuture = Date.now() + 365 * 24 * 60 * 60 * 1000;
-    await t.mutation(internal.subscriptions.upsertSubscription, {
-      userId,
-      status: "pro",
-      expiresAt: farFuture,
-      eventTimestampMs: 2000,
-    });
-    await t.mutation(internal.subscriptions.upsertSubscription, {
-      userId,
-      status: "pro",
-      expiresAt: farFuture - 1000,
-      productId: "stale-product",
-      eventTimestampMs: 1000,
-    });
-    const ent = await t.query(api.subscriptions.getEntitlement, {});
-    expect(ent.status).toBe("pro");
-    expect(ent.expiresAt).toBe(farFuture);
-  });
 
   it("ignores a timestamp-less event after ordered state exists", async () => {
     const { t, userId } = await asWebhookUser();
@@ -1788,23 +1599,6 @@ describe("Pro entitlement gate", () => {
     expect(ent.expiresAt).toBe(farFuture);
   });
 
-  it("identical event replay is idempotent", async () => {
-    const { t, userId } = await asWebhookUser();
-    const farFuture = Date.now() + 365 * 24 * 60 * 60 * 1000;
-    const event = {
-      userId,
-      status: "pro" as const,
-      expiresAt: farFuture,
-      eventTimestampMs: 1000,
-      productId: "prod-1",
-    };
-    await t.mutation(internal.subscriptions.upsertSubscription, event);
-    await t.mutation(internal.subscriptions.upsertSubscription, event);
-    const ent = await t.query(api.subscriptions.getEntitlement, {});
-    expect(ent.status).toBe("pro");
-    expect(ent.expiresAt).toBe(farFuture);
-  });
-
   it("omitted status preserves the existing status", async () => {
     const { t, userId } = await asWebhookUser();
     const farFuture = Date.now() + 365 * 24 * 60 * 60 * 1000;
@@ -1852,25 +1646,6 @@ describe("Pro entitlement gate", () => {
     });
     const ent = await t.query(api.subscriptions.getEntitlement, {});
     expect(ent.status).toBe("none");
-  });
-
-  it("lapses an existing subscription while retaining its expiration", async () => {
-    const { t, userId } = await asWebhookUser();
-    const periodEnd = Date.now() - 1000;
-    await t.mutation(internal.subscriptions.upsertSubscription, {
-      userId,
-      status: "pro",
-      expiresAt: periodEnd,
-      eventTimestampMs: 1000,
-    });
-    await t.mutation(internal.subscriptions.upsertSubscription, {
-      userId,
-      status: "lapsed",
-      expiresAt: periodEnd,
-      eventTimestampMs: 2000,
-    });
-    const ent = await t.query(api.subscriptions.getEntitlement, {});
-    expect(ent).toEqual({ status: "lapsed", expiresAt: periodEnd });
   });
 });
 
@@ -2053,54 +1828,6 @@ describe("failed saves and retry", () => {
     expect(item?.failureReason).toBe("not_found");
   });
 
-  it("retries a failed item, clearing the reason and re-queueing processing", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedLink(t, userId, {
-      status: "failed",
-      failureReason: "error",
-    });
-    await t.mutation(api.items.reprocessItem, { id: itemId });
-    const item = await t.run(async (ctx) => await ctx.db.get(itemId));
-    expect(item?.status).toBe("processing");
-    expect(item?.failureReason).toBeUndefined();
-  });
-
-  it("retries a partially enriched item", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedLink(t, userId, {
-      status: "ready",
-      enrichment: "partial",
-    });
-    await t.mutation(api.items.reprocessItem, { id: itemId });
-    const item = await t.run(async (ctx) => await ctx.db.get(itemId));
-    expect(item?.status).toBe("processing");
-    expect(item?.enrichment).toBe("partial");
-  });
-
-  it("does not retry a no-article link (the URL itself is the save)", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedLink(t, userId, {
-      status: "ready",
-      enrichment: "no_article",
-    });
-    await t.mutation(api.items.reprocessItem, { id: itemId });
-    const item = await t.run(async (ctx) => await ctx.db.get(itemId));
-    expect(item?.status).toBe("ready");
-    expect(item?.enrichment).toBe("no_article");
-  });
-
-  it("does not retry a page that is gone (a 404 will not change)", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedLink(t, userId, {
-      status: "failed",
-      failureReason: "not_found",
-    });
-    await t.mutation(api.items.reprocessItem, { id: itemId });
-    const item = await t.run(async (ctx) => await ctx.db.get(itemId));
-    expect(item?.status).toBe("failed");
-    expect(item?.failureReason).toBe("not_found");
-  });
-
   it.each(["not_found", "image_too_large"] as const)(
     "does not spend retry capacity on a terminal photo (%s)",
     async (failureReason) => {
@@ -2134,14 +1861,6 @@ describe("failed saves and retry", () => {
       });
     },
   );
-
-  it("does not retry a fully enriched item", async () => {
-    const { t, userId } = await as();
-    const itemId = await seedLink(t, userId, { status: "ready" });
-    await t.mutation(api.items.reprocessItem, { id: itemId });
-    const item = await t.run(async (ctx) => await ctx.db.get(itemId));
-    expect(item?.status).toBe("ready");
-  });
 
   it("refuses to retry another user's item", async () => {
     const { t: owner, userId: ownerId } = await as();

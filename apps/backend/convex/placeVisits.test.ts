@@ -614,6 +614,75 @@ async function settle(
   await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
 }
 
+describe("Passport city completion", () => {
+  it(
+    "reads stored locations in a fixed query budget and keeps the save cutoff for older stamps",
+    { timeout: 60_000 },
+    async () => {
+      const { t, userId } = await signedInUser(
+        newConvexTest({ transactionLimits: true }),
+      );
+      await t.run(async (ctx) => {
+        for (let i = 0; i < 44; i++) {
+          const name = `Stop ${i}`;
+          const spot = { lat: 38.71 + i / 1000, lng: -9.14 };
+          const itemId = await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            content: "x".repeat(100_000),
+            tags: [],
+            searchText: name,
+          });
+          await ctx.db.insert("placeVisits", {
+            userId,
+            name,
+            key: placeKey(name),
+            itemId,
+            visitedAt: i + 1,
+            spots: [spot],
+            stampPlaces: [{ ...spot, city: "Lisbon" }],
+          });
+        }
+      });
+      const stored = [{ city: "Lisbon", stamped: 44, total: 44 }];
+      const { cities, queries } = await t.run(async (ctx) => {
+        const cities = await ctx.runQuery(api.placeVisits.cityCompletion, {});
+        const { databaseQueries } = await ctx.meta.getTransactionMetrics();
+        return { cities, queries: databaseQueries.used };
+      });
+      expect(cities).toEqual(stored);
+      expect(queries).toBeLessThanOrEqual(4);
+
+      const legacy = await t.run(async (ctx) => {
+        const itemId = await insertSave(ctx, {
+          userId,
+          type: "link",
+          status: "processing",
+          placePins: [{ name: PIN.name, ...PARIS, city: "Paris" }],
+          tags: [],
+          searchText: PIN.name,
+        });
+        return ctx.db.insert("placeVisits", {
+          userId,
+          name: PIN.name,
+          key: placeKey(PIN.name),
+          itemId,
+          visitedAt: 0,
+          spots: [PARIS],
+        });
+      });
+      const completion = () => t.query(api.placeVisits.cityCompletion, {});
+      expect(await completion()).toEqual(stored);
+      await t.run((ctx) => ctx.db.patch(legacy, { visitedAt: 50 }));
+      expect(await completion()).toEqual([
+        { city: "Paris", stamped: 1, total: 1 },
+        ...stored,
+      ]);
+    },
+  );
+});
+
 describe("the passport", () => {
   beforeEach(() => {
     vi.useFakeTimers();

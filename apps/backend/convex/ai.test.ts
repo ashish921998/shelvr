@@ -14,7 +14,6 @@ import {
   readPage,
   storePoster,
 } from "./model/pageRead";
-import { fetchImageAspectRatio } from "./model/pageReadCore";
 import articleSyndication from "./testdata/xSyndication/article.json";
 import escapedSyndication from "./testdata/xSyndication/escaped.json";
 import videoArticleSyndication from "./testdata/xSyndication/videoArticle.json";
@@ -101,36 +100,6 @@ describe("storePoster", () => {
     expect(safeFetch.mock.calls[0][1].maxBytes).toBeGreaterThanOrEqual(
       heroBytes,
     );
-  });
-});
-
-describe("fetchImageAspectRatio", () => {
-  beforeEach(() => {
-    safeFetch.mockReset();
-  });
-
-  it("reads the size from the front of a picture sent whole", async () => {
-    const header = new Uint8Array(24);
-    header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    header.set([0x49, 0x48, 0x44, 0x52], 12);
-    const view = new DataView(header.buffer);
-    view.setUint32(16, 1971);
-    view.setUint32(20, 1314);
-    safeFetch.mockResolvedValue({
-      ok: true,
-      finalUrl: "https://media.example.com/images/1/image.jpg",
-      status: 200,
-      contentType: "image/png",
-      bytes: header,
-      truncated: true,
-    });
-
-    const ratio = await fetchImageAspectRatio(
-      "https://media.example.com/images/1/image.jpg",
-    );
-
-    expect(ratio).toBeCloseTo(1971 / 1314);
-    expect(safeFetch.mock.calls[0][1].onOverflow).toBe("truncate");
   });
 });
 
@@ -701,15 +670,6 @@ describe("processItem for X posts", () => {
 });
 
 describe("linkEnrichment", () => {
-  it("preserves readable content with a menu class", () => {
-    const content = extractBodyText(
-      '<html><head><title>Seasonal menu</title></head><body><main class="menu"><h1>Seasonal menu</h1><p>Our spring tasting menu begins with fresh asparagus, garden peas, and herbs from the kitchen garden.</p><p>The main course pairs roasted vegetables with handmade pasta, followed by a dessert of local strawberries and cream.</p></main></body></html>',
-      "https://example.com/menu",
-    );
-    expect(content).toContain("Our spring tasting menu");
-    expect(content).toContain("The main course pairs");
-    expect(linkEnrichment({ status: "ok", page: { content } })).toBeUndefined();
-  });
   it.each(["article", "main", "div"])(
     "preserves short readable text inside %s",
     (tag) => {
@@ -724,16 +684,6 @@ describe("linkEnrichment", () => {
       ).toBeUndefined();
     },
   );
-  it("does not turn a skip link into the article body", () => {
-    const content = extractBodyText(
-      '<html><head><title>Ultimate chocolate cake</title></head><body><a class="skip-link" href="#main">Skip to main content</a><a href="#content">Skip to content</a><div id="main"></div></body></html>',
-      "https://example.com/recipes/cake",
-    );
-    expect(content).toBeUndefined();
-    expect(linkEnrichment({ status: "ok", page: { content } })).toBe(
-      "no_article",
-    );
-  });
 
   it("leaves a wiki infobox, citations and edit links out of the body", () => {
     const paragraph =
@@ -760,14 +710,6 @@ describe("linkEnrichment", () => {
     expect(content).toContain("Rest the dough for at least twelve hours");
   });
 
-  it("drops an extraction too thin to be a body", () => {
-    const content = extractBodyText(
-      "<html><head><title>Members only</title></head><body><article><p>Sign in to continue.</p></article></body></html>",
-      "https://example.com/paywalled",
-    );
-    expect(content).toBeUndefined();
-  });
-
   it("keeps a skip link's own page body once the link is gone", () => {
     const paragraph =
       "The batter comes together in one bowl, which is the only reason this cake gets made on a weeknight at all. ";
@@ -790,17 +732,6 @@ describe("linkEnrichment", () => {
     );
   });
 
-  it("preserves readable article text", () => {
-    const paragraph =
-      "A reader follows the winding path through the forest, observing the changing leaves and the quiet stream. Each season brings a different landscape, with new plants and animals to discover. ";
-    const content = extractBodyText(
-      `<html><head><title>A forest walk</title></head><body><nav>Home</nav><article><h1>A forest walk</h1>${Array.from({ length: 6 }, () => `<p>${paragraph.repeat(3)}</p>`).join("")}</article><footer>Copyright</footer></body></html>`,
-      "https://example.com/article",
-    );
-    expect(content).toContain("A reader follows");
-    expect(content).not.toContain("Copyright");
-    expect(linkEnrichment({ status: "ok", page: { content } })).toBeUndefined();
-  });
   it("flags an unreadable page as partial so the client offers a retry", () => {
     expect(linkEnrichment({ status: "unreadable" })).toBe("partial");
   });

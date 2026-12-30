@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRightIcon, LockClosedIcon } from "@heroicons/react/24/outline";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 import MapCta from "@/components/MapCta";
 import PlaceSketch from "@/components/tools/PlaceSketch";
@@ -15,70 +15,85 @@ import {
   type ReelPlaces,
 } from "@/lib/reelPlaces";
 
-type Loaded = { found: ReelPlaces; sample: boolean };
+type Loaded = { phase: "loaded"; found: ReelPlaces; sample: boolean };
+type SearchState =
+  | { phase: "idle" | "reading" }
+  | { phase: "failed"; message: string }
+  | Loaded;
 
 const BAD_LINK =
   "That doesn’t look like an Instagram or TikTok link. Copy it from the share menu and paste it here.";
 
+const FAILURES = {
+  busy: "Lots of people are using this right now. Try again soon.",
+  unreadable: "Couldn’t read that link. Check it and try again.",
+  unavailable: "The finder is having trouble. Try again in a moment.",
+  network: "Couldn’t reach the finder. Try again in a moment.",
+};
+
+async function fetchPlaces(
+  url: string,
+  signal: AbortSignal,
+): Promise<ReelPlaces | keyof typeof FAILURES> {
+  try {
+    const response = await fetch("/api/reel-places", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url }),
+      signal,
+    });
+    if (response.status === 429) return "busy";
+    if (response.status === 400 || response.status === 422) return "unreadable";
+    if (!response.ok) return "unavailable";
+    return parseReelPlaces(await response.json()) ?? "unavailable";
+  } catch {
+    return "network";
+  }
+}
+
 export default function ReelPlaceFinder() {
   const [link, setLink] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [state, setState] = useState<SearchState>({ phase: "idle" });
+  const active = useRef<AbortController | null>(null);
+  const busy = state.phase === "reading";
+  const problem = state.phase === "failed" ? state.message : null;
+
+  useEffect(() => () => active.current?.abort(), []);
+
+  function editLink(value: string) {
+    active.current?.abort();
+    active.current = null;
+    setLink(value);
+    setState({ phase: "idle" });
+  }
 
   async function find(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (active.current) return;
     const url = parseReelLink(link);
     if (!url) {
-      setProblem(BAD_LINK);
-      setLoaded(null);
+      setState({ phase: "failed", message: BAD_LINK });
       return;
     }
-    setBusy(true);
-    setProblem(null);
-    setLoaded(null);
-    try {
-      const response = await fetch("/api/reel-places", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
-      if (response.status === 429) {
-        setProblem("Lots of people are using this right now. Try again soon.");
-        captureWebAnalyticsEvent("place_tool_failed", { reason: "busy" });
-        return;
-      }
-      if (response.status === 400 || response.status === 422) {
-        setProblem("Couldn’t read that link. Check it and try again.");
-        captureWebAnalyticsEvent("place_tool_failed", { reason: "unreadable" });
-        return;
-      }
-      const found = response.ok
-        ? parseReelPlaces(await response.json())
-        : undefined;
-      if (!found) {
-        setProblem("The finder is having trouble. Try again in a moment.");
-        captureWebAnalyticsEvent("place_tool_failed", {
-          reason: "unavailable",
-        });
-        return;
-      }
-      setLoaded({ found, sample: false });
-      captureWebAnalyticsEvent("place_tool_result", {
-        count: found.places.length,
-      });
-    } catch {
-      setProblem("Couldn’t reach the finder. Try again in a moment.");
-      captureWebAnalyticsEvent("place_tool_failed", { reason: "network" });
-    } finally {
-      setBusy(false);
+    active.current = new AbortController();
+    const { signal } = active.current;
+    setState({ phase: "reading" });
+    const result = await fetchPlaces(url, signal);
+    if (signal.aborted) return;
+    active.current = null;
+    if (typeof result === "string") {
+      setState({ phase: "failed", message: FAILURES[result] });
+      captureWebAnalyticsEvent("place_tool_failed", { reason: result });
+      return;
     }
+    setState({ phase: "loaded", found: result, sample: false });
+    captureWebAnalyticsEvent("place_tool_result", {
+      count: result.places.length,
+    });
   }
 
   function trySample() {
-    setProblem(null);
-    setLoaded({ found: SAMPLE_PLACES, sample: true });
+    setState({ phase: "loaded", found: SAMPLE_PLACES, sample: true });
     captureWebAnalyticsEvent("place_tool_sample_opened");
   }
 
@@ -101,7 +116,7 @@ export default function ReelPlaceFinder() {
           spellCheck={false}
           placeholder="https://www.instagram.com/reel/…"
           value={link}
-          onChange={(event) => setLink(event.target.value)}
+          onChange={(event) => editLink(event.target.value)}
           aria-describedby={problem ? "reel-problem" : undefined}
           className="mt-2 block min-h-12 w-full rounded-xl border border-line-strong bg-white px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember"
         />
@@ -137,7 +152,9 @@ export default function ReelPlaceFinder() {
         </p>
       </form>
 
-      <div aria-live="polite">{loaded && <Results loaded={loaded} />}</div>
+      <div aria-live="polite">
+        {state.phase === "loaded" && <Results loaded={state} />}
+      </div>
     </div>
   );
 }

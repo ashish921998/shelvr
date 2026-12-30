@@ -397,4 +397,6 @@ crashes=$(adb logcat -d -b crash | grep -F "$PKG" || true)
 log "PASS"
 
 bash "$(dirname "$0")/social-checks.sh" "$(dirname "$OUT")/social"
-bash "$(dirname "$0")/account-checks.sh" "$(dirname "$OUT")/account"
+if [[ ${2:-} != --separate-account ]]; then
+  bash "$(dirname "$0")/account-checks.sh" "$(dirname "$OUT")/account"
+fi

@@ -9,7 +9,6 @@ import { generateObject, streamObject } from "ai";
 import { z } from "zod";
 import {
   fetchErrorCategory,
-  fetchImageAspectRatio,
   linkEnrichment,
   PROMPT_CONTENT_CHARS,
   readPage,
@@ -494,7 +493,6 @@ async function analyzeLinkItem(
   const read =
     fixtureRead(item.url) ??
     (await readPage(item.url, {
-      measureHero: false,
       claimPaidRead: async () =>
         (await stillAllowed(ctx, aiAllowed, item)) &&
         (await claimVideoRead(ctx, "tikTokCaption", item.userId)) &&
@@ -782,30 +780,9 @@ function posterLoader(ctx: ActionCtx) {
   };
   const settle = async (page?: PageData) => {
     start(page);
-    const stored = (await pending) ?? {};
-    return {
-      storageId: stored.storageId,
-      page: await measuredHero(page, stored.aspectRatio),
-    };
+    return (await pending)?.storageId;
   };
   return { start, settle };
-}
-
-async function measuredHero(
-  page: PageData | undefined,
-  posterAspectRatio: number | undefined,
-): Promise<PageData | undefined> {
-  if (page?.heroSizeGuessed !== true || page.heroImageUrl === undefined) {
-    return page;
-  }
-  const { heroSizeGuessed: _guessed, ...measured } = page;
-  return {
-    ...measured,
-    heroAspectRatio:
-      posterAspectRatio ??
-      (await fetchImageAspectRatio(page.heroImageUrl)) ??
-      page.heroAspectRatio,
-  };
 }
 
 function speechCertain(item: Doc<"items">, read: LinkRead): boolean {
@@ -1345,15 +1322,14 @@ export const processItem = internalAction({
       if ("terminal" in outcome) {
         return null;
       }
-      const settled = await poster.settle(outcome.page);
-      const posterStorageId = settled.storageId;
+      const posterStorageId = await poster.settle(outcome.page);
 
       const model = (await stillAllowed(ctx, allowedAtStart, item))
         ? outcome.result
         : undefined;
       const reading = readingOf(
         item,
-        { ...outcome, page: settled.page },
+        outcome,
         posterStorageId,
         model !== undefined && outcome.stepFailed === true,
       );
@@ -1389,7 +1365,7 @@ export const processItem = internalAction({
         itemType,
         startedAt,
       }).finally(async () => {
-        await discardPoster(ctx, (await poster.settle()).storageId);
+        await discardPoster(ctx, await poster.settle());
       });
       if (rethrowCategory !== null) {
         throw new Error(`ai_categorization_failed:${rethrowCategory}`);

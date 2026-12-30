@@ -14,6 +14,14 @@ import Testing
   #expect(save.visualScore(labels: ["on", "at"], copy: copy) == 0)
 }
 
+@Test(arguments: [("🍕", 0), ("  !!! ", 0), ("", 30), (" \n ", 30), ("Museum 🎨", 30)])
+func systemSearchDistinguishesSymbolOnlyTermsFromBlankQueries(term: String, expectedCount: Int) async throws {
+  let data = Data(#"{"_id":"item","_creationTime":0,"type":"note","status":"ready","note":"Museum"}"#.utf8)
+  let save = try JSONDecoder().decode(SearchableSave.self, from: data)
+  let results = await SearchableSave.textMatches(in: Array(repeating: save, count: 35), term: term, copy: Copy())
+  #expect(results.count == expectedCount)
+}
+
 @Test func searchableNoteTitlesAndExcerptsAreBounded() throws {
   let note = String(repeating: "a", count: 100) + "\n" + String(repeating: "b", count: 600)
   let data = try JSONSerialization.data(withJSONObject: ["_id": "item", "_creationTime": 0, "type": "note", "status": "ready", "note": note])

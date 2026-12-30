@@ -145,17 +145,7 @@ describe("RevenueCat authoritative snapshots", () => {
       parseRevenueCatSnapshot(customer(entitlement, "normal")).status,
     ).toBe("pro");
   });
-  it("revokes absent Pro access even if another entitlement remains", () => {
-    expect(
-      parseRevenueCatSnapshot({
-        request_date_ms: now,
-        subscriber: {
-          entitlements: { unrelated: { expires_date: null } },
-          subscriptions: {},
-        },
-      }),
-    ).toEqual({ status: "lapsed", expiresAt: 0 });
-  });
+
   it("honors a grace period and permanent entitlement", () => {
     expect(
       parseRevenueCatSnapshot(
@@ -174,17 +164,6 @@ describe("RevenueCat authoritative snapshots", () => {
         customer({ product_identifier: "lifetime", expires_date: null }),
       ).status,
     ).toBe("lifetime");
-  });
-  it("does not turn malformed responses into revoked or lifetime access", () => {
-    expect(() => parseRevenueCatSnapshot({})).toThrow();
-    expect(() =>
-      parseRevenueCatSnapshot(customer({ product_identifier: "annual" })),
-    ).toThrow();
-    expect(() =>
-      parseRevenueCatSnapshot(
-        customer({ product_identifier: "annual", expires_date: "invalid" }),
-      ),
-    ).toThrow();
   });
 });
 

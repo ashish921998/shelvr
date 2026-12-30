@@ -379,7 +379,7 @@ public final class Backend {
       return QueryCache.live(client.resubscribing(to: name, with: args, yielding: type))
     }
     let cache = cache
-    let fresh = QueryCache.decoded(client.resubscribing(to: name, with: args, yielding: JSONValue.self), as: type)
+    let fresh = QueryCache.decoded(gate.after(client.sdk.queryData(name, with: args)), as: type)
       .receive(on: DispatchQueue.main)
       .map { [weak self] row -> T in
         MainActor.assumeIsolated {

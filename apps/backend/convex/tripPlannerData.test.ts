@@ -108,6 +108,27 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("keeps the save reference without copying its URL into date or trip plans", async () => {
+  const { t, itemId } = await setup([]);
+  const city = "Lisbon";
+  const date = await t.mutation(internal.datePlanData.claimDatePlanInternal, {
+    city,
+  });
+  const trip = await t.mutation(
+    internal.tripPlannerData.claimTripPlanInternal,
+    {
+      city,
+      days: 2,
+      interests: [],
+    },
+  );
+  for (const claim of [date, trip]) {
+    if (claim.from !== "saves") throw new Error("Expected a saves claim");
+    expect(claim.sources.map((source) => source.itemId)).toEqual([itemId]);
+    expect(claim.sources[0]).not.toHaveProperty("url");
+  }
+});
+
 it("returns only owned list trips from the shared-only read", async () => {
   const { base, t, tripId } = await setup([{ name: "Market", day: 1 }]);
   expect(
@@ -703,6 +724,36 @@ describe("removeTripStop", () => {
 });
 
 describe("addTripStop", () => {
+  it("keeps the saved source and recounts within one trip read when search moves a stop", async () => {
+    const { base, t, tripId, ids } = await setup([
+      ...TRIP,
+      { name: "Market", day: 0, source: "save" },
+    ]);
+    const place = {
+      kind: "search" as const,
+      place: { name: "Market", ...LISBON },
+    };
+    const moved = await t.run((ctx) =>
+      ctx.runMutation(
+        api.tripPlannerData.addTripStop,
+        { tripId, day: 1, index: 1, place },
+        { transactionLimits: { documentsRead: 16 } },
+      ),
+    );
+    expect(moved).toBe(ids.Market);
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A", "Market", "B", "C"], ["D"]],
+      unplanned: ["Extra"],
+    });
+    expect(await counts(base, tripId)).toEqual({ stopCount: 5, savedCount: 1 });
+    await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 0,
+      place,
+    });
+    expect(await counts(base, tripId)).toEqual({ stopCount: 4, savedCount: 0 });
+  });
+
   it("adds a searched place as an added stop at the end of the day", async () => {
     const { t, tripId } = await setup(TRIP);
     await t.mutation(api.tripPlannerData.addTripStop, {

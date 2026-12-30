@@ -100,6 +100,22 @@ describe("durable digest delivery", () => {
     });
   });
 
+  it("does not say an older save was saved this week", async () => {
+    const { t, digestId } = await seed();
+    const now = Date.now() + 8 * 24 * 60 * 60 * 1000;
+    vi.setSystemTime(now);
+    await t.run((ctx) => ctx.db.patch(digestId, { createdAt: now }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    const [payload] = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.body).toBe(
+      translations.en.namedShelfSingle.replace("%{title}", "A note"),
+    );
+  });
+
   it("resends with the same collapse id so a second copy replaces the first", async () => {
     const { t, digestId, advance } = await seed();
     const fetchMock = vi
@@ -777,35 +793,6 @@ describe("durable digest delivery", () => {
     });
   });
 
-  it("recovers legacy unsent digests without resending completed ones", async () => {
-    const { t, userId, digestId, digest } = await seed();
-    const completedId = await t.run(async (ctx) => {
-      const original = await ctx.db.get(digestId);
-      await ctx.db.patch(digestId, {
-        deliveryStatus: undefined,
-        deliveryNextAttemptAt: undefined,
-      });
-      return ctx.db.insert("weeklyDigests", {
-        userId,
-        weekStart: Date.now() - 7 * 86400000,
-        createdAt: Date.now() - 7 * 86400000,
-        itemIds: original!.itemIds,
-        deliveredAt: Date.now() - 7 * 86400000,
-      });
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.mutation(internal.notificationDelivery.recover, {});
-    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((await digest())?.deliveryRecipients?.[0].state).toBe("receipt");
-    expect(
-      (await t.run((ctx) => ctx.db.get(completedId)))?.deliveryStatus,
-    ).toBe("complete");
-  });
-
   it("names a fully enriched save ahead of one guessed from its URL", async () => {
     const { t, userId, digestId } = await seed();
     await t.run(async (ctx) => {
@@ -925,6 +912,22 @@ describe("durable digest delivery", () => {
   it("closes a digest whose owner is gone instead of queueing it again", async () => {
     const { t, userId, digestId, digest } = await seed();
     await t.run((ctx) => ctx.db.delete(userId));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    await t.mutation(internal.notificationDelivery.recover, {});
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await digest()).toMatchObject({
+      deliveryStatus: "failed",
+      deliveryError: "owner_unavailable",
+    });
+    expect((await digest())?.deliveryNextAttemptAt).toBeUndefined();
+    expect(await sendJobs(t)).toBe(0);
+  });
+
+  it("closes a digest whose owner began deleting, and sends nothing", async () => {
+    const { t, userId, digestId, digest } = await seed();
+    await t.run((ctx) => ctx.db.patch(userId, { deleting: true }));
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     await t.action(internal.notificationDelivery.send, { digestId });

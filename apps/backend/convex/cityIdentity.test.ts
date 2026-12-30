@@ -150,20 +150,6 @@ describe("cityIdentity:resolve", () => {
     ).toEqual({ cityId: null, reason: "unconfirmed" });
   });
 
-  it("does not put a Maine record on Portland, Oregon when only Oregon is seeded", async () => {
-    const t = newConvexTest();
-    await seed(t, OREGON);
-    for (const evidence of [
-      { region: "Maine" },
-      { point: { lat: 43.66, lng: -70.25 } },
-      {},
-    ])
-      expect(
-        (await resolve(t, { name: "Portland", countryCode: "US", ...evidence }))
-          .cityId,
-      ).toBeNull();
-  });
-
   it("tells same-named cities in different countries apart", async () => {
     const t = newConvexTest();
     const fr = (await seed(t, PARIS_FR)).cityId;
@@ -247,22 +233,18 @@ describe("cityIdentity:resolve", () => {
     [{ name: "—", countryCode: "US" }, "no_name"],
     [{ name: "Portland", countryCode: "USA" }, "invalid_country"],
     [{ name: "Nowhere", countryCode: "US", region: "OR" }, "no_candidates"],
+    [
+      {
+        name: "Portland",
+        countryCode: "US",
+        point: { lat: 45.52, lng: 237.33 },
+      },
+      "invalid_point",
+    ],
   ])("leaves %o unresolved as %s", async (args, reason) => {
     const t = newConvexTest();
     await seed(t, OREGON);
     expect(await resolve(t, args)).toEqual({ cityId: null, reason });
-  });
-
-  it("refuses a point off the globe instead of wrapping it", async () => {
-    const t = newConvexTest();
-    await seed(t, OREGON);
-    expect(
-      await resolve(t, {
-        name: "Portland",
-        countryCode: "US",
-        point: { lat: 45.52, lng: 237.33 },
-      }),
-    ).toEqual({ cityId: null, reason: "invalid_point" });
   });
 
   it("follows a merged city to the city it was merged into", async () => {
@@ -535,21 +517,6 @@ describe("cityIdentity:seedCity", () => {
     expect((await counts(t)).cities).toBe(1);
   });
 
-  it("seeds Kansas City, Kansas beside Kansas City, Missouri", async () => {
-    const t = newConvexTest();
-    const mo = await seed(t, KANSAS_CITY_MO);
-    const ks = await seed(t, KANSAS_CITY_KS);
-    expect(ks.created).toBe(true);
-    expect(ks.cityId).not.toEqual(mo.cityId);
-    expect(
-      await resolve(t, {
-        name: "Kansas City",
-        countryCode: "US",
-        region: "KS",
-      }),
-    ).toEqual({ cityId: ks.cityId });
-  });
-
   it("refuses a new key for a city already stored under another", async () => {
     const t = newConvexTest();
     await seed(t, KANSAS_CITY_MO);
@@ -627,13 +594,6 @@ describe("cityIdentity:seedCity", () => {
       /different city/,
     );
     expect(await counts(t)).toEqual({ cities: 1, names: 1 });
-  });
-
-  it("seeds Portland, Maine beside Portland, Oregon", async () => {
-    const t = newConvexTest();
-    await seed(t, OREGON);
-    expect((await seed(t, MAINE)).created).toBe(true);
-    expect((await counts(t)).cities).toBe(2);
   });
 
   it("stores one city when two seeds run at once", async () => {

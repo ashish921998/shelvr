@@ -53,6 +53,7 @@ yarn-error.log*
 !.agents/skills
 .agents/skills/*
 !.agents/skills/verify-shelvr
+!.agents/skills/workspace-tests
 !.agents/skills/account-deletion
 !.agents/skills/image-import-storage
 /.claude/*
@@ -62,6 +63,7 @@ yarn-error.log*
 !/.claude/hooks/stop-checks.sh
 !/.claude/hooks/session-files.mjs
 !/.claude/hooks/one-simulator.mjs
+!/.claude/hooks/android-sdk.sh
 */**/.claude/
 .codex/
 .cursor/

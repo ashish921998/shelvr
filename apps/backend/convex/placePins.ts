@@ -38,7 +38,7 @@ import {
 import { takeWithinBytes } from "./model/readBudget";
 import { sameValue } from "./model/sameValue";
 import { buildSearchText } from "./model/searchText";
-import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
+import { syncSavePlaceOf } from "./model/savePlaces";
 import { effectiveStatus } from "./model/memberships";
 import type { Cuisine } from "./model/placeKinds";
 import { isStreetAddress, placeKey, splitSavedPlace } from "./model/plan";
@@ -402,12 +402,13 @@ async function addPinsBesideOwnerPins(
     sameCuisines(placePins, ownerPins)
   )
     return;
-  await ctx.db.patch(item._id, {
+  const patch = {
     placePins,
     searchText: buildSearchText({ ...item, placePins }),
     ...evidence,
-  });
-  await syncSavePlace(ctx, item._id);
+  };
+  await ctx.db.patch(item._id, patch);
+  await syncSavePlaceOf(ctx, { ...item, ...patch });
 }
 
 export const storePins = internalMutation({
@@ -501,13 +502,14 @@ export const storePins = internalMutation({
       !samePlaces ||
       (pins.length > 0 && searchText !== item.searchText)
     ) {
-      await ctx.db.patch(item._id, {
+      const patch = {
         placePins: pins,
         searchText,
         ...(places === undefined ? {} : { places }),
         ...evidence,
-      });
-      await syncSavePlace(ctx, item._id);
+      };
+      await ctx.db.patch(item._id, patch);
+      await syncSavePlaceOf(ctx, { ...item, ...patch });
     }
     return null;
   },

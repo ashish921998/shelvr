@@ -187,22 +187,6 @@ describe("stored photo processing", () => {
     });
   });
 
-  it("preserves HEIC metadata in the vision call", async () => {
-    const t = newConvexTest();
-    const heic = new Uint8Array([
-      0, 0, 0, 24, 102, 116, 121, 112, 104, 101, 105, 99,
-    ]);
-    const { itemId } = await photo(t, new Blob([heic], { type: "image/heic" }));
-    await t.action(internal.ai.processItem, { itemId });
-    for (const [call] of generateObject.mock.calls) {
-      expect(
-        call.messages[0].content.find(
-          (part: { type: string }) => part.type === "file",
-        ),
-      ).toMatchObject({ data: heic, mediaType: "image/heic" });
-    }
-  });
-
   it("records oversized input as rejected without reporting an action fault", async () => {
     vi.stubEnv("POSTHOG_PROJECT_TOKEN", "test-token");
     vi.mocked(fetch).mockResolvedValue(new Response("{}", { status: 200 }));

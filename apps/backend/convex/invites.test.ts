@@ -1,12 +1,16 @@
 // @vitest-environment edge-runtime
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
 import { INVITE_YEARLY_CAP } from "./model/invite";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
-
-const HOUR = 3_600_000;
-const DAY = 24 * HOUR;
+import {
+  DAY,
+  HOUR,
+  enableInvites,
+  fixture,
+  stubRevenueCat,
+  sweepInvites,
+} from "./invites.test.helpers";
 
 function expectAbout(actual: number | undefined, expected: number) {
   expect(actual).toBeGreaterThanOrEqual(expected);
@@ -24,193 +28,12 @@ async function settleFor(
   }
 }
 
+beforeEach(enableInvites);
 beforeEach(() => {
-  vi.useFakeTimers();
-  vi.stubEnv("INVITES_ENABLED", "true");
   vi.stubEnv("REVENUECAT_API_KEY", "appl_test");
   vi.stubEnv("REVENUECAT_SECRET_API_KEY", "sk_test");
   vi.stubEnv("REVENUECAT_ENTITLEMENT_ID", "Shelvr Pro");
 });
-
-afterEach(() => {
-  vi.clearAllTimers();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
-
-type PostAnswer = "ok" | "lost" | "dropped" | "refused" | "rate_limited";
-type Plan = { until: number; renewing?: boolean; renewals?: number };
-
-const iso = (at: number) => new Date(at).toISOString();
-
-function subscriberBody(
-  now: number,
-  plan: Plan | undefined,
-  promoUntil: number,
-) {
-  const subscriptions: Record<string, unknown> = {};
-  if (plan) {
-    subscriptions.pro_yearly = {
-      expires_date: iso(plan.until),
-      store: "app_store",
-      period_type: "normal",
-      unsubscribe_detected_at: plan.renewing ? null : iso(plan.until - DAY),
-    };
-  }
-  if (promoUntil > 0) {
-    subscriptions["rc_promo_Shelvr Pro_custom"] = {
-      expires_date: iso(promoUntil),
-      store: "promotional",
-      period_type: "normal",
-    };
-  }
-  const paidUntil = plan?.until ?? 0;
-  const until = Math.max(paidUntil, promoUntil);
-  return {
-    request_date_ms: now,
-    subscriber: {
-      entitlements:
-        until > 0
-          ? {
-              "Shelvr Pro": {
-                product_identifier:
-                  promoUntil > paidUntil
-                    ? "rc_promo_Shelvr Pro_custom"
-                    : "pro_yearly",
-                expires_date: iso(until),
-              },
-            }
-          : {},
-      subscriptions,
-    },
-  };
-}
-
-function stubRevenueCat({
-  paid,
-  answers = [],
-  readsDownAfterFirstPost = false,
-  staleReadsAfterPost = 0,
-  ignoreRepostWithinMs = 0,
-  refundAfterFirstPost = false,
-  planAfterFirstPost,
-}: {
-  paid?: Plan;
-  answers?: PostAnswer[];
-  readsDownAfterFirstPost?: boolean;
-  staleReadsAfterPost?: number;
-  ignoreRepostWithinMs?: number;
-  refundAfterFirstPost?: boolean;
-  planAfterFirstPost?: Plan;
-} = {}) {
-  let promoUntil = 0;
-  let acceptedAt = -Infinity;
-  let shownPromoUntil = 0;
-  let staleReads = 0;
-  let plan = paid && { ...paid, renewals: paid.renewals ?? 0 };
-  const posts: number[] = [];
-  const control = { readsDown: false };
-  const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
-    if (init?.method === "POST") {
-      const asked = (JSON.parse(init.body as string) as { end_time_ms: number })
-        .end_time_ms;
-      const answer = answers[posts.length] ?? "ok";
-      posts.push(asked);
-      if (readsDownAfterFirstPost && posts.length === 1)
-        control.readsDown = true;
-      if (refundAfterFirstPost && posts.length === 1 && plan)
-        plan.until = Date.now();
-      if (planAfterFirstPost && posts.length === 1)
-        plan = { ...planAfterFirstPost, renewals: 0 };
-      if (answer === "refused") return new Response(null, { status: 400 });
-      if (answer === "rate_limited") return new Response(null, { status: 429 });
-      if (answer === "dropped") return new Response(null, { status: 503 });
-      if (posts.length === 1) {
-        shownPromoUntil = promoUntil;
-        staleReads = staleReadsAfterPost;
-      }
-      if (Date.now() - acceptedAt >= ignoreRepostWithinMs) {
-        promoUntil = Math.max(promoUntil, asked);
-        acceptedAt = Date.now();
-      }
-      return answer === "lost"
-        ? new Response(null, { status: 503 })
-        : Response.json({});
-    }
-    if (control.readsDown) return new Response(null, { status: 503 });
-    const now = Date.now();
-    while (plan && plan.renewals > 0 && plan.until <= now) {
-      plan.until += 30 * DAY;
-      plan.renewals -= 1;
-    }
-    const stale = staleReads > 0;
-    if (stale) staleReads -= 1;
-    return Response.json(
-      subscriberBody(now, plan, stale ? shownPromoUntil : promoUntil),
-    );
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return { posts, fetchMock, control };
-}
-
-async function fixture() {
-  const backend = newConvexTest();
-  const referrer = await signedInUser(backend);
-  vi.advanceTimersByTime(HOUR);
-  const friend = await signedInUser(backend);
-  const joinedAt = await backend.run(
-    async (ctx) => (await ctx.db.get(friend.userId))!._creationTime,
-  );
-  const { code } = await referrer.t.mutation(api.invites.createInviteCode, {});
-  const redeem = (input: string, as = friend) =>
-    as.t.mutation(api.invites.redeemInviteCode, { code: input });
-  const saveAt = async (
-    hoursAfterJoining: number,
-    who = friend,
-    reading: Partial<Doc<"items">> = { status: "ready", places: ["Lupe's"] },
-  ) => {
-    vi.advanceTimersByTime(
-      Math.max(0, joinedAt + hoursAfterJoining * HOUR - Date.now()),
-    );
-    return await backend.run(
-      async (ctx) =>
-        await insertSave(ctx, {
-          userId: who.userId,
-          type: "link",
-          status: "processing",
-          processingRunId: "seed-run",
-          processingStartedAt: Date.now(),
-          url: "https://example.com/place",
-          tags: [],
-          searchText: "",
-          ...reading,
-        }),
-    );
-  };
-  const finishReading = (itemId: Id<"items">, fields: Partial<Doc<"items">>) =>
-    backend.run(async (ctx) => {
-      await ctx.db.patch(itemId, { status: "ready", ...fields });
-    });
-  const drain = () =>
-    backend.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-  const invite = () =>
-    backend.run(async (ctx) => await ctx.db.query("invites").first());
-  const sharerView = () => referrer.t.query(api.invites.getInvite, {});
-  return {
-    backend,
-    referrer,
-    friend,
-    joinedAt,
-    code,
-    redeem,
-    saveAt,
-    finishReading,
-    drain,
-    invite,
-    sharerView,
-  };
-}
 
 describe("invite codes", () => {
   it("gives the sharer a month of Pro once the friend saves on day 2", async () => {
@@ -458,6 +281,11 @@ describe("invite codes", () => {
     expectAbout(granted, f.joinedAt + 2 * DAY + 30_000 + 30 * DAY);
     const failed = await f.invite();
     expect(failed).toMatchObject({ status: "failed" });
+
+    expect(await f.sharerView()).toMatchObject({
+      pendingFriends: 0,
+      earnedMonths: 1,
+    });
 
     await f.backend.mutation(internal.invites.retryFailedReward, {
       inviteId: failed!._id,
@@ -1083,10 +911,17 @@ describe("invite codes", () => {
     expect(revenueCat.posts).toHaveLength(0);
 
     vi.advanceTimersByTime(2 * HOUR);
-    await f.backend.mutation(internal.invites.resumeStalledGrants, {});
-    await f.drain();
+    const codeId = await f.backend.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", {});
+      await ctx.db.insert("invites", { referrerId: userId, status: "pending" });
+      return ctx.db.insert("inviteCodes", { userId, code: "ABCDEFGH" });
+    });
+    await sweepInvites(f.backend);
 
     expect(revenueCat.posts).toHaveLength(2);
     expect(await f.sharerView()).toMatchObject({ earnedMonths: 2 });
+    expect(await f.backend.run((ctx) => ctx.db.get(codeId))).toMatchObject({
+      counts: { pendingFriends: 1, earnedMonths: 0 },
+    });
   });
 });

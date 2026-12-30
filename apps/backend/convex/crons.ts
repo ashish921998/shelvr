@@ -60,13 +60,6 @@ crons.interval(
 );
 
 crons.interval(
-  "prepare weekly shelves",
-  { hours: 1 },
-  internal.notifications.prepareDueWeeklyDigests,
-  {},
-);
-
-crons.interval(
   "prepare save reminders",
   { hours: 1 },
   internal.notifications.prepareDueSaveReminders,

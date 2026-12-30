@@ -386,6 +386,11 @@ export const sharedLinkProgress = internalMutation({
       operation.kind !== "link"
     )
       return null;
-    return await readShareProgress(ctx, credential.userId, operation.itemId);
+    return await readShareProgress(
+      ctx,
+      credential.userId,
+      operation.itemId,
+      operation.sharePreview,
+    );
   },
 });
