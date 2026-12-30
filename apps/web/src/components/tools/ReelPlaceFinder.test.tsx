@@ -101,9 +101,7 @@ describe("Reel Place Finder page", () => {
 
 describe("ReelPlaceFinder results", () => {
   beforeEach(() => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     document.body.innerHTML = "";
     window.sessionStorage.clear();
     analytics.capture.mockClear();
@@ -162,6 +160,10 @@ describe("ReelPlaceFinder results", () => {
       );
       expect(results(container).textContent).toContain("Current");
       expect(container.querySelector("button")!.disabled).toBe(false);
+      expect(analytics.capture).toHaveBeenCalledExactlyOnceWith(
+        "place_tool_result",
+        { count: 1 },
+      );
     },
   );
 
@@ -175,6 +177,9 @@ describe("ReelPlaceFinder results", () => {
     reply(422);
     await submitLink(container, "next");
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(analytics.capture).toHaveBeenLastCalledWith("place_tool_failed", {
+      reason: "unreadable",
+    });
     editLink(container, "replacement");
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
@@ -252,6 +257,10 @@ describe("ReelPlaceFinder results", () => {
       "Lots of people are using this right now. Try again soon.",
     );
     expect(container.querySelector("figure")).toBeNull();
+    expect(analytics.capture).toHaveBeenCalledExactlyOnceWith(
+      "place_tool_failed",
+      { reason: "busy" },
+    );
   });
 
   it("reports a click on the save button as a place tool click", () => {
