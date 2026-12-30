@@ -76,7 +76,9 @@ export const oracleVerdictSchema = z.object({
       }),
     )
     .length(3)
-    .describe("Exactly 3 themes for what they showed and saves like it."),
+    .describe(
+      "Exactly 3 themes for what they showed and saves like it, different from every guess label.",
+    ),
   guesses: z
     .array(
       z.object({
