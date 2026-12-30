@@ -21,6 +21,7 @@ import {
 } from "./test.setup";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { visitMatcher } from "./model/placeVisits";
 import { rateLimiter } from "./model/rateLimiter";
 
@@ -554,23 +555,9 @@ describe("listVisits", () => {
   });
 });
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
 async function withMaps(failures = 0) {
   let failed = 0;
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  await stubAppleMapsEnv();
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname === "/v1/token") {
@@ -1559,9 +1546,7 @@ describe("the passport", () => {
   });
 
   it("finds the country past a malformed result", async () => {
-    vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-    vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-    vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+    await stubAppleMapsEnv();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string) =>

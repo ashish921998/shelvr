@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, components, internal } from "./_generated/api";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { indexPlace } from "./model/placeIndex";
 import { foldedSearchName } from "./model/placeName";
 import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
@@ -20,18 +21,6 @@ afterEach(() => {
   fetchGoogleMapsList.mockReset();
 });
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
 const LISBON = { lat: 38.72, lng: -9.14 };
 const PORTO = { lat: 41.15, lng: -8.61 };
 
@@ -41,9 +30,7 @@ async function withApple(
     { lat: number; lng: number; label?: string; status?: number }
   >,
 ) {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  await stubAppleMapsEnv();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string) => {

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import {
   newConvexTest,
   setTestConsent,
@@ -1368,24 +1369,6 @@ describe("setTripCover", () => {
   });
 });
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
-async function stubMaps() {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
-}
-
 function fakeApple() {
   return vi.fn(async (input: string) => {
     const url = new URL(input);
@@ -1420,7 +1403,7 @@ function fakeApple() {
 
 describe("searchTripPlaces", () => {
   it("searches Apple near the trip and drops far results", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t, tripId } = await setup(TRIP);
@@ -1450,7 +1433,7 @@ describe("searchTripPlaces", () => {
   });
 
   it("sends Apple nothing for a short query or a declined account", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { base, t, tripId, userId } = await setup(TRIP);
@@ -1622,7 +1605,7 @@ describe("searching a new blank trip", () => {
   }
 
   it("searches near the stay before the first stop", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t, tripId } = await countryTrip(PARIS_STAY);
@@ -1638,7 +1621,7 @@ describe("searching a new blank trip", () => {
   });
 
   it("searches near the base city when there is no stay yet", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t } = await setup([]);
@@ -1660,7 +1643,7 @@ describe("searching a new blank trip", () => {
   });
 
   it("searches the whole country when no city or stay was chosen", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t, tripId } = await countryTrip();

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import type { DatePlanResult } from "./model/datePlan";
 import {
   insertConsentingUser,
@@ -56,24 +57,6 @@ const UNPINNED: Save = {
   places: ["Museu do Azulejo"],
   tags: ["museum"],
 };
-
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
-async function stubMaps() {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
-}
 
 /** Apple stand-in: each search answers a place of its category near where it was asked, a chain and a far one. */
 function fakeApple() {
@@ -187,7 +170,7 @@ describe("makeDatePlan", () => {
   });
 
   it("plans dinner then drinks from two saves a walk apart, ranked ahead of Apple's fill", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t, itemIds } = await setup([DINNER, BAR, UNPINNED]);
@@ -209,7 +192,7 @@ describe("makeDatePlan", () => {
   });
 
   it("keeps the chosen saved place first and looks for a second stop near it", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     vi.stubGlobal("fetch", fakeApple());
     const { t, itemIds } = await setup([DINNER, BAR]);
     const result = await t.action(api.datePlans.makeDatePlan, {
@@ -228,7 +211,7 @@ describe("makeDatePlan", () => {
   });
 
   it("fills a missing stop near a saved one from Apple Maps, without chains or far places", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     vi.stubGlobal("fetch", fakeApple());
     const { t } = await setup([DINNER]);
     const result = await t.action(api.datePlans.makeDatePlan, {
@@ -247,7 +230,7 @@ describe("makeDatePlan", () => {
   });
 
   it("makes no Apple call for an account that declined AI", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { base, t, userId } = await setup([DINNER]);
@@ -261,7 +244,7 @@ describe("makeDatePlan", () => {
   });
 
   it("still plans from the saves when Apple fails", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => {
@@ -277,7 +260,7 @@ describe("makeDatePlan", () => {
   });
 
   it("stops waiting on Apple at the deadline and aborts its searches", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const aborted: boolean[] = [];
     let started = 0;
     let searching: () => void = () => undefined;
