@@ -5,7 +5,6 @@ import {
   sendTopToBack,
   shouldThrow,
   slotLayer,
-  slotOf,
   slotTransform,
   throwDistance,
   throwTransform,
@@ -30,7 +29,6 @@ describe("phone deck", () => {
   it("sends the front phone to the back and moves the others up one", () => {
     expect(sendTopToBack([0, 1, 2, 3])).toEqual([1, 2, 3, 0]);
     expect(sendTopToBack([2, 3, 0, 1])).toEqual([3, 0, 1, 2]);
-    expect(slotOf([3, 0, 1, 2], 0)).toBe(1);
   });
 
   it("throws no further than the viewport allows", () => {

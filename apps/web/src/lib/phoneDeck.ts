@@ -50,7 +50,3 @@ export function shouldThrow(dx: number, velocity: number) {
 export function sendTopToBack(order: readonly number[]) {
   return [...order.slice(1), order[0]];
 }
-
-export function slotOf(order: readonly number[], card: number) {
-  return order.indexOf(card);
-}
