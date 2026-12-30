@@ -97,7 +97,11 @@ const unquoted = (word = "") =>
 const program = (word) => plain(word).split("/").at(-1);
 
 function argentStep(action, device, force) {
-  if (!UDID.test(device) && !device?.includes("$")) return {};
+  if (
+    typeof device !== "string" ||
+    (!UDID.test(device) && !device.includes("$"))
+  )
+    return {};
   if (action === "shutdown-device" || force) return { act: "shutdown" };
   return { act: "boot", device };
 }
@@ -110,11 +114,15 @@ function simulatorSteps(text) {
       const action = args[args.indexOf("run") + 1];
       if (
         !args.includes("run") ||
-        !["boot-device", "shutdown-device"].includes(action)
+        !["boot-device", "shutdown-device"].includes(action) ||
+        args.some((arg) => arg === "--help" || arg === "-h")
       )
         return {};
+      if (args.some((arg) => /^--avd(Name|-name)(=|$)/.test(arg)))
+        return { act: "emulator" };
       const udid = args.findIndex((arg) => /^--udid(=|$)/.test(arg));
-      if (udid < 0) return {};
+      if (udid < 0 || args.some((arg) => /^--args(=|$)/.test(arg)))
+        return { act: "unresolved" };
       const target =
         args[udid] === "--udid" ? args[udid + 1] : args[udid].slice(7);
       return argentStep(
@@ -133,9 +141,11 @@ function simulatorSteps(text) {
         : words;
     if (program(args[0]) !== "simctl") return {};
     const options = args.slice(1).map(plain);
-    const [verb, ...given] =
-      options[0] === "--set" ? options.slice(2) : options;
-    const device = given.find((word) => !word.startsWith("-")) ?? "";
+    const custom = options[0] === "--set";
+    const [verb, ...given] = custom ? options.slice(2) : options;
+    const device = custom
+      ? undefined
+      : given.find((word) => !word.startsWith("-"));
     return {
       act: verb === "bootstatus" && given.includes("-b") ? "boot" : verb,
       device,
@@ -158,7 +168,7 @@ const steps = () => {
   return [argentStep(tool.split("__").at(-1), given.udid, given.force)];
 };
 const wanted = steps().filter(({ act }) =>
-  /^(boot|create|clone|shutdown|emulator)$/.test(act),
+  /^(boot|create|clone|shutdown|emulator|unresolved)$/.test(act),
 );
 if (wanted.length === 0) process.exit(0);
 

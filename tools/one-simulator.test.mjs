@@ -71,6 +71,10 @@ test("agents use an already running simulator and leave it running", (t) => {
     `xcrun simctl 'shutdown' ${BOOTED}`,
     `xcrun simctl "bootstatus" ${OTHER} '-b'`,
     `xcrun simctl --set "/tmp/Device Set" boot ${OTHER}`,
+    'xcrun simctl --set "/tmp/Device Set" boot "Dev Phone"',
+    `ARGENT_UDID=${OTHER} argent run boot-device`,
+    `argent run shutdown-device --args '{"udid":"${BOOTED}"}'`,
+    "argent run boot-device --args -",
     `argent run shutdown-device --udid ${BOOTED}`,
     `argent run boot-device --udid=${BOOTED} --force`,
     `test -f x && xcrun simctl shutdown ${OTHER}; xcrun simctl boot ${BOOTED}`,
@@ -100,6 +104,7 @@ test("agents use an already running simulator and leave it running", (t) => {
     `echo hi # later; xcrun simctl boot ${OTHER}`,
     'git commit -m "Hook: refuse simctl clone"',
     "git status",
+    "argent run boot-device --help",
     `bash -n <<'EOF'\nxcrun simctl boot ${OTHER}\nEOF`,
     `bash -nc 'xcrun simctl boot ${OTHER}'`,
   ])
