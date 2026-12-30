@@ -27,7 +27,6 @@ type Save = {
     category?: string;
   }[];
   tags?: string[];
-  city?: string;
 };
 
 const LISBON = { latitude: 38.7223, longitude: -9.1393 };
@@ -91,11 +90,11 @@ async function addUser(
           ...(save.description !== undefined
             ? { description: save.description }
             : {}),
-          cities: [save.city ?? "Lisbon"],
+          cities: ["Lisbon"],
           places: save.places,
           placePins: save.pins?.map((pin) => ({
             ...pin,
-            city: save.city ?? "Lisbon",
+            city: "Lisbon",
           })),
           url: "https://www.tiktok.com/@someone/video/1",
           tags: save.tags ?? [],
@@ -420,7 +419,7 @@ describe("createTripPlan without Apple Maps", () => {
     },
   );
 
-  it("keeps a place chosen before planning even after a visit would leave it out", async () => {
+  async function setupVisitedRedFrog(...otherSaves: Save[]) {
     const spot = { lat: 38.72, lng: -9.145 };
     const { t, itemIds } = await setup([
       {
@@ -428,11 +427,7 @@ describe("createTripPlan without Apple Maps", () => {
         places: ["Red Frog"],
         pins: [{ name: "Red Frog", ...spot }],
       },
-      {
-        title: "Ramen Shop",
-        places: ["Ramen Shop"],
-        pins: [{ name: "Ramen Shop", lat: 38.712, lng: -9.14 }],
-      },
+      ...otherSaves,
     ]);
     await t.mutation(api.placeVisits.setVisited, {
       itemId: itemIds[0],
@@ -448,6 +443,15 @@ describe("createTripPlan without Apple Maps", () => {
         interests: [],
         ...(include ? { include } : {}),
       });
+    return { t, itemIds, plan };
+  }
+
+  it("keeps a place chosen before planning even after a visit would leave it out", async () => {
+    const { t, itemIds, plan } = await setupVisitedRedFrog({
+      title: "Ramen Shop",
+      places: ["Ramen Shop"],
+      pins: [{ name: "Ramen Shop", lat: 38.712, lng: -9.14 }],
+    });
     const names = async (tripId: Id<"tripPlans"> | null) => {
       const trip = await t.query(api.tripPlannerData.getTripPlan, {
         tripId: tripId!,
@@ -460,28 +464,7 @@ describe("createTripPlan without Apple Maps", () => {
   });
 
   it("makes a trip around a chosen place even when it is the only save and was visited", async () => {
-    const spot = { lat: 38.72, lng: -9.145 };
-    const { t, itemIds } = await setup([
-      {
-        title: "Red Frog",
-        places: ["Red Frog"],
-        pins: [{ name: "Red Frog", ...spot }],
-      },
-    ]);
-    await t.mutation(api.placeVisits.setVisited, {
-      itemId: itemIds[0],
-      name: "Red Frog",
-      visited: true,
-      spot,
-    });
-    const plan = (include?: { itemId: Id<"items">; name: string }) =>
-      t.action(api.tripPlanner.createTripPlan, {
-        city: "Lisbon",
-        days: 1,
-        pace: "easy",
-        interests: [],
-        ...(include ? { include } : {}),
-      });
+    const { t, itemIds, plan } = await setupVisitedRedFrog();
     expect((await plan()).tripId).toBeNull();
     const { tripId } = await plan({ itemId: itemIds[0], name: "Red Frog" });
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
@@ -761,13 +744,11 @@ describe("createTripPlan without Apple Maps", () => {
 });
 
 describe("createTripPlan with Apple Maps", () => {
-  it("keeps a removed place out when Apple finds it again from a surviving label", async () => {
-    await stubAppleMapsEnv();
-    vi.stubGlobal("fetch", fakeApple());
+  async function setupRemovedTigre(...otherSaves: Save[]) {
     const pin = { name: "Tigre", lat: 38.715, lng: -9.13 };
     const { base, t, userId } = await setup([
       { title: "Tigre", places: ["Tigre"], pins: [pin] },
-      { title: "Same place, another label", places: ["Tigre, Alfama"] },
+      ...otherSaves,
       {
         title: "Another place",
         places: ["Sol"],
@@ -777,16 +758,27 @@ describe("createTripPlan with Apple Maps", () => {
     await base.run((ctx) =>
       ctx.db.insert("placeRemovals", { userId, city: "lisbon", ...pin }),
     );
-    const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
-      city: "Lisbon",
-      days: 1,
-      pace: "balanced",
-      interests: [],
-      locale: "en-GB",
+    const plan = async () => {
+      const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
+        city: "Lisbon",
+        days: 1,
+        pace: "balanced",
+        interests: [],
+        locale: "en-GB",
+      });
+      return t.query(api.tripPlannerData.getTripPlan, { tripId: tripId! });
+    };
+    return { base, userId, plan };
+  }
+
+  it("keeps a removed place out when Apple finds it again from a surviving label", async () => {
+    await stubAppleMapsEnv();
+    vi.stubGlobal("fetch", fakeApple());
+    const { plan } = await setupRemovedTigre({
+      title: "Same place, another label",
+      places: ["Tigre, Alfama"],
     });
-    const trip = await t.query(api.tripPlannerData.getTripPlan, {
-      tripId: tripId!,
-    });
+    const trip = await plan();
     expect(
       [...trip!.days.flat(), ...trip!.unplanned].map((s) => s.name),
     ).toEqual(["Sol"]);
@@ -795,18 +787,7 @@ describe("createTripPlan with Apple Maps", () => {
   it("keeps a place the user saved again after removing it, when only Apple can pin it", async () => {
     await stubAppleMapsEnv();
     vi.stubGlobal("fetch", fakeApple());
-    const pin = { name: "Tigre", lat: 38.715, lng: -9.13 };
-    const { base, t, userId } = await setup([
-      { title: "Tigre", places: ["Tigre"], pins: [pin] },
-      {
-        title: "Another place",
-        places: ["Sol"],
-        pins: [{ ...pin, name: "Sol" }],
-      },
-    ]);
-    await base.run((ctx) =>
-      ctx.db.insert("placeRemovals", { userId, city: "lisbon", ...pin }),
-    );
+    const { base, userId, plan } = await setupRemovedTigre();
     await base.run(async (ctx) => {
       await insertSave(ctx, {
         userId,
@@ -820,16 +801,7 @@ describe("createTripPlan with Apple Maps", () => {
         searchText: "Tigre again",
       });
     });
-    const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
-      city: "Lisbon",
-      days: 1,
-      pace: "balanced",
-      interests: [],
-      locale: "en-GB",
-    });
-    const trip = await t.query(api.tripPlannerData.getTripPlan, {
-      tripId: tripId!,
-    });
+    const trip = await plan();
     expect(
       [...trip!.days.flat(), ...trip!.unplanned].map((s) => s.name).sort(),
     ).toEqual(["Sol", "Tigre"]);
@@ -937,6 +909,19 @@ describe("createTripPlan with Apple Maps", () => {
     ).rejects.toThrow("Invalid stay");
   });
 
+  function pinnedSave(
+    name: string,
+    lat: number,
+    lng = -9.14,
+    category = "Landmark",
+  ): Save {
+    return {
+      title: name,
+      places: [name],
+      pins: [{ name, lat, lng, appleId: `A-${name}`, category }],
+    };
+  }
+
   async function sintraTrip(pace: "easy" | "balanced") {
     await stubAppleMapsEnv();
     const lisbon = fakeApple();
@@ -990,16 +975,11 @@ describe("createTripPlan with Apple Maps", () => {
       return lisbon(input);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const pin = (name: string, lat: number, lng: number, category: string) => ({
-      title: name,
-      places: [name],
-      pins: [{ name, lat, lng, appleId: `A-${name}`, category }],
-    });
     const { t } = await setup([
-      pin("Ramen Shop", 38.712, -9.14, "Restaurant"),
-      pin("Pena Palace", 38.7876, -9.3906, "Castle"),
-      pin("Red Frog", 38.72, -9.145, "Nightlife"),
-      pin("Miradouro", 38.7155, -9.1305, "Landmark"),
+      pinnedSave("Ramen Shop", 38.712, -9.14, "Restaurant"),
+      pinnedSave("Pena Palace", 38.7876, -9.3906, "Castle"),
+      pinnedSave("Red Frog", 38.72, -9.145, "Nightlife"),
+      pinnedSave("Miradouro", 38.7155, -9.1305, "Landmark"),
     ]);
     const result = await t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
@@ -1041,6 +1021,28 @@ describe("createTripPlan with Apple Maps", () => {
     expect(days[1]).toEqual(["Pena Palace", "Tascantiga"]);
   });
 
+  async function planTwoExcursions() {
+    const { t } = await setup([
+      pinnedSave("Baixa", 38.71),
+      pinnedSave("Chiado", 38.711),
+      pinnedSave("Alfama", 38.712),
+      pinnedSave("Graça", 38.713),
+      pinnedSave("Estrela", 38.714),
+      pinnedSave("West A", 38.978, -9.193),
+      pinnedSave("West B", 38.951, -9.146),
+      pinnedSave("East A", 39.007, -9.1),
+      pinnedSave("East B", 39.003, -9.097),
+    ]);
+    const result = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 4,
+      pace: "balanced",
+      interests: ["food"],
+      locale: "en-GB",
+    });
+    return { t, result };
+  }
+
   it("lets a later day trip have a venue an earlier one's search also found but did not pick", async () => {
     await stubAppleMapsEnv();
     const shared = {
@@ -1074,29 +1076,7 @@ describe("createTripPlan with Apple Maps", () => {
       ]);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const pin = (name: string, lat: number, lng = -9.14) => ({
-      title: name,
-      places: [name],
-      pins: [{ name, lat, lng, appleId: `A-${name}`, category: "Landmark" }],
-    });
-    const { t } = await setup([
-      pin("Baixa", 38.71),
-      pin("Chiado", 38.711),
-      pin("Alfama", 38.712),
-      pin("Graça", 38.713),
-      pin("Estrela", 38.714),
-      pin("West A", 38.978, -9.193),
-      pin("West B", 38.951, -9.146),
-      pin("East A", 39.007, -9.1),
-      pin("East B", 39.003, -9.097),
-    ]);
-    const result = await t.action(api.tripPlanner.createTripPlan, {
-      city: "Lisbon",
-      days: 4,
-      pace: "balanced",
-      interests: ["food"],
-      locale: "en-GB",
-    });
+    const { t, result } = await planTwoExcursions();
     expect(first).not.toBeNull();
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
       tripId: result.tripId!,
@@ -1140,29 +1120,7 @@ describe("createTripPlan with Apple Maps", () => {
       ]);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const pin = (name: string, lat: number, lng = -9.14) => ({
-      title: name,
-      places: [name],
-      pins: [{ name, lat, lng, appleId: `A-${name}`, category: "Landmark" }],
-    });
-    const { t } = await setup([
-      pin("Baixa", 38.71),
-      pin("Chiado", 38.711),
-      pin("Alfama", 38.712),
-      pin("Graça", 38.713),
-      pin("Estrela", 38.714),
-      pin("West A", 38.978, -9.193),
-      pin("West B", 38.951, -9.146),
-      pin("East A", 39.007, -9.1),
-      pin("East B", 39.003, -9.097),
-    ]);
-    const result = await t.action(api.tripPlanner.createTripPlan, {
-      city: "Lisbon",
-      days: 4,
-      pace: "balanced",
-      interests: ["food"],
-      locale: "en-GB",
-    });
+    const { t, result } = await planTwoExcursions();
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
       tripId: result.tripId!,
     });
@@ -1212,14 +1170,9 @@ describe("createTripPlan with Apple Maps", () => {
       ]);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const pin = (name: string, lat: number, lng: number, category: string) => ({
-      title: name,
-      places: [name],
-      pins: [{ name, lat, lng, appleId: `A-${name}`, category }],
-    });
     const { t } = await setup([
-      pin("Ramen Shop", 38.712, -9.14, "Restaurant"),
-      pin("Pena Palace", 38.7876, -9.3906, "Castle"),
+      pinnedSave("Ramen Shop", 38.712, -9.14, "Restaurant"),
+      pinnedSave("Pena Palace", 38.7876, -9.3906, "Castle"),
     ]);
     const result = await t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
@@ -1247,6 +1200,32 @@ describe("createTripPlan with Apple Maps", () => {
     expect(cityDay.length).toBeGreaterThan(1);
   });
 
+  async function planMuseumDay() {
+    const { t } = await setup([
+      {
+        title: "Museu do Oriente",
+        places: ["Museu do Oriente"],
+        pins: [
+          {
+            name: "Museu do Oriente",
+            lat: 38.713,
+            lng: -9.14,
+            appleId: "A-oriente",
+            category: "Museum",
+          },
+        ],
+      },
+    ]);
+    const result = await t.action(api.tripPlanner.createTripPlan, {
+      city: "Lisbon",
+      days: 1,
+      pace: "balanced",
+      interests: ["culture", "food"],
+      locale: "en-GB",
+    });
+    return { t, result };
+  }
+
   it("starts a museum-and-food day at a bakery, then a museum, lunch, a museum and dinner", async () => {
     await stubAppleMapsEnv();
     let n = 0;
@@ -1273,28 +1252,7 @@ describe("createTripPlan with Apple Maps", () => {
       );
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { t } = await setup([
-      {
-        title: "Museu do Oriente",
-        places: ["Museu do Oriente"],
-        pins: [
-          {
-            name: "Museu do Oriente",
-            lat: 38.713,
-            lng: -9.14,
-            appleId: "A-oriente",
-            category: "Museum",
-          },
-        ],
-      },
-    ]);
-    const result = await t.action(api.tripPlanner.createTripPlan, {
-      city: "Lisbon",
-      days: 1,
-      pace: "balanced",
-      interests: ["culture", "food"],
-      locale: "en-GB",
-    });
+    const { t, result } = await planMuseumDay();
     expect(searches(fetchMock).map((search) => search.q)).toContain("bakery");
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
       tripId: result.tripId!,
@@ -1345,15 +1303,10 @@ describe("createTripPlan with Apple Maps", () => {
       );
     });
     vi.stubGlobal("fetch", fetchMock);
-    const pin = (name: string, lng: number, category: string) => ({
-      title: name,
-      places: [name],
-      pins: [{ name, lat: 38.712, lng, appleId: `A-${name}`, category }],
-    });
     const { t } = await setup([
-      pin("Manteigaria", -9.152, "Bakery"),
-      pin("Pastéis de Belém", -9.1515, "Bakery"),
-      pin("Museu do Oriente", -9.128, "Museum"),
+      pinnedSave("Manteigaria", 38.712, -9.152, "Bakery"),
+      pinnedSave("Pastéis de Belém", 38.712, -9.1515, "Bakery"),
+      pinnedSave("Museu do Oriente", 38.712, -9.128, "Museum"),
     ]);
     const result = await t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
@@ -1411,28 +1364,7 @@ describe("createTripPlan with Apple Maps", () => {
       );
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { t } = await setup([
-      {
-        title: "Museu do Oriente",
-        places: ["Museu do Oriente"],
-        pins: [
-          {
-            name: "Museu do Oriente",
-            lat: 38.713,
-            lng: -9.14,
-            appleId: "A-oriente",
-            category: "Museum",
-          },
-        ],
-      },
-    ]);
-    const result = await t.action(api.tripPlanner.createTripPlan, {
-      city: "Lisbon",
-      days: 1,
-      pace: "balanced",
-      interests: ["culture", "food"],
-      locale: "en-GB",
-    });
+    const { t, result } = await planMuseumDay();
     expect(searches(fetchMock).map((search) => search.q)).toContain(
       "local food",
     );
@@ -1546,11 +1478,15 @@ describe("createTripPlan with Apple Maps", () => {
     expect(trip?.stay).toEqual({ name: "Hotel Avenida" });
   });
 
-  it("keeps pinned saves within the cap when many saves have no pin and Maps is off", async () => {
-    const unpinned: Save[] = Array.from({ length: 40 }, (_, i) => ({
+  function unpinnedSaves(length: number): Save[] {
+    return Array.from({ length }, (_, i) => ({
       title: `Guide ${i}`,
       places: [`Unpinned Place ${i}`],
     }));
+  }
+
+  it("keeps pinned saves within the cap when many saves have no pin and Maps is off", async () => {
+    const unpinned = unpinnedSaves(40);
     const pinned: Save = {
       title: "One pinned",
       places: ["Pinned Place"],
@@ -1580,11 +1516,7 @@ describe("createTripPlan with Apple Maps", () => {
       return reply([]);
     });
     vi.stubGlobal("fetch", fetchMock);
-    const unpinned: Save[] = Array.from({ length: 12 }, (_, i) => ({
-      title: `Guide ${i}`,
-      places: [`Unpinned Place ${i}`],
-    }));
-    const { t } = await setup(unpinned);
+    const { t } = await setup(unpinnedSaves(12));
     await t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
       days: 3,
@@ -1914,30 +1846,40 @@ describe("createTripPlan with an operation id", () => {
     ).toEqual({ tripId, saves: 0, suggested: 1 });
   });
 
+  function insertCompetingTrip(
+    base: TestBackend,
+    userId: Id<"users">,
+    counts: { saves: number; suggested: number },
+  ) {
+    return base.run(async (ctx) => {
+      const tripId = await ctx.db.insert("tripPlans", {
+        userId,
+        city: "Lisbon",
+        dayCount: 2,
+        pace: "easy",
+        interests: [],
+        stopCount: 0,
+        savedCount: 0,
+      });
+      await ctx.db.insert("tripOperations", {
+        userId,
+        operationId: "operation-1",
+        tripId,
+        ...counts,
+      });
+      return tripId;
+    });
+  }
+
   it("returns the stored trip's counts to a run that lost the race", async () => {
     await stubAppleMapsEnv();
     const { base, t, userId } = await setup();
     const apple = fakeApple();
     let raced: Id<"tripPlans"> | undefined;
     vi.stubGlobal("fetch", async (input: string) => {
-      raced ??= await base.run(async (ctx) => {
-        const tripId = await ctx.db.insert("tripPlans", {
-          userId,
-          city: "Lisbon",
-          dayCount: 2,
-          pace: "easy",
-          interests: [],
-          stopCount: 0,
-          savedCount: 0,
-        });
-        await ctx.db.insert("tripOperations", {
-          userId,
-          operationId: "operation-1",
-          tripId,
-          saves: 7,
-          suggested: 3,
-        });
-        return tripId;
+      raced ??= await insertCompetingTrip(base, userId, {
+        saves: 7,
+        suggested: 3,
       });
       return await apple(input);
     });
@@ -1952,24 +1894,9 @@ describe("createTripPlan with an operation id", () => {
     const { base, t, userId } = await setup([]);
     let raced: Id<"tripPlans"> | undefined;
     vi.stubGlobal("fetch", async () => {
-      raced ??= await base.run(async (ctx) => {
-        const tripId = await ctx.db.insert("tripPlans", {
-          userId,
-          city: "Lisbon",
-          dayCount: 2,
-          pace: "easy",
-          interests: [],
-          stopCount: 0,
-          savedCount: 0,
-        });
-        await ctx.db.insert("tripOperations", {
-          userId,
-          operationId: "operation-1",
-          tripId,
-          saves: 2,
-          suggested: 4,
-        });
-        return tripId;
+      raced ??= await insertCompetingTrip(base, userId, {
+        saves: 2,
+        suggested: 4,
       });
       return new Response(null, { status: 503 });
     });
@@ -2067,15 +1994,19 @@ describe("createTripPlan with an operation id", () => {
       ).toEqual(empty);
   });
 
-  it("plans and charges again once a stopped run's hold runs out", async () => {
-    const { base, t, userId } = await setup();
-    await base.run((ctx) =>
+  function insertExpiredLease(base: TestBackend, userId: Id<"users">) {
+    return base.run((ctx) =>
       ctx.db.insert("tripPlanLeases", {
         userId,
         operationId: "operation-1",
         expiresAt: Date.now() - 1,
       }),
     );
+  }
+
+  it("plans and charges again once a stopped run's hold runs out", async () => {
+    const { base, t, userId } = await setup();
+    await insertExpiredLease(base, userId);
     const made = await t.action(
       api.tripPlanner.createTripPlan,
       plan("operation-1"),
@@ -2094,13 +2025,7 @@ describe("createTripPlan with an operation id", () => {
 
   it("keeps a run's hold when a stopped run or another account lets go of it", async () => {
     const { base, t, userId } = await setup();
-    const stale = await base.run((ctx) =>
-      ctx.db.insert("tripPlanLeases", {
-        userId,
-        operationId: "operation-1",
-        expiresAt: Date.now() - 1,
-      }),
-    );
+    const stale = await insertExpiredLease(base, userId);
     const claim = () =>
       t.mutation(internal.tripPlannerData.claimTripPlanInternal, {
         city: "Lisbon",
