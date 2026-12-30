@@ -1,5 +1,7 @@
 package app.shelvr.save
 
+import android.net.ConnectivityManager
+import android.net.Network
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.Icon
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.serialization.Serializable
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shelvr.kit.Backend
 import app.shelvr.kit.city.PlanLink
@@ -147,7 +150,15 @@ private fun Starting() {
 
 @Composable
 private fun Offline(session: SessionViewModel) {
-    val busy by session.busy.collectAsStateWithLifecycle()
+    val signingOut by session.signingOut.collectAsStateWithLifecycle()
+    val connectivity = LocalContext.current.getSystemService(ConnectivityManager::class.java)
+    LifecycleStartEffect(session, connectivity) {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = session.reconnect()
+        }
+        val watching = runCatching { connectivity.registerDefaultNetworkCallback(callback) }.isSuccess
+        onStopOrDispose { if (watching) connectivity.unregisterNetworkCallback(callback) }
+    }
     FillingScroll("offline") {
         Spacer(Modifier.weight(1f))
         Text(
@@ -165,9 +176,15 @@ private fun Offline(session: SessionViewModel) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.weight(1f))
+        Button(
+            onClick = session::reconnect,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("offline_retry"),
+        ) { Text(stringResource(R.string.common_tryAgain)) }
+        Spacer(Modifier.size(10.dp))
         OutlinedButton(
             onClick = session::signOut,
-            enabled = !busy,
+            enabled = !signingOut,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("offline_sign_out"),
         ) { Text(stringResource(R.string.account_signOut), color = MaterialTheme.colorScheme.onBackground) }

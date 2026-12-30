@@ -126,6 +126,27 @@ class BackendTest {
     }
 
     @Test
+    fun signingOutDuringAStalledRetryDropsTheRetriesWaitingBehindIt() = runTest {
+        vault.tokens = tokens("a")
+        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
+        connection.failLogin = true
+        backend.start()
+        assertEquals(Backend.State.Offline, backend.state.value)
+        connection.failLogin = false
+        connection.loginGate = CompletableDeferred()
+        repeat(3) { launch { backend.start() } }
+        runCurrent()
+        backend.signOut()
+        runCurrent()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertNull(vault.tokens)
+        assertEquals(2, connection.logins)
+        backend.start()
+        assertEquals(Backend.State.SignedOut, backend.state.value)
+        assertEquals(2, connection.logins)
+    }
+
+    @Test
     fun aStoredSessionThatCannotConnectIsOfflineAndRetriesOnTheNextStart() = runTest {
         vault.tokens = tokens("a")
         val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))

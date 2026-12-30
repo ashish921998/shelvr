@@ -127,7 +127,9 @@ subscription, then checks that the same account still reads after process death,
 network drops and comes back, and after process death once more. After the network comes back,
 the screen's subscription number must be higher than before the outage, so a result left over from
 the old subscription cannot pass. It then opens every link shape, checks that a push without this session's registration opens nothing, and opens the bottom bar's
-actions, and saves a screenshot at each step. A subscription opened after a trip to the background
+actions, and saves a screenshot at each step. It then makes the stored session unreadable, which shows the
+Offline screen, and checks that Try again and the network returning each reconnect the same account and that
+Sign out stays signed out. A subscription opened after a trip to the background
 must come from the same process. At the end it fails on a crash or "not responding" for the app in
 the logs, or on a StrictMode report of main-thread disk access from app code. The one exception is
 the Convex client loading its native library through JNA when the app starts.
