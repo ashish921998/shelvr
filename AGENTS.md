@@ -60,6 +60,7 @@ for marketing: no accounts, only public share pages and free tools.
 - Make the smallest complete change that matches nearby code. Keep other people's edits.
 - Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
   to CI.
+- Before a focused Vitest run, use the workspace-tests skill to check dependencies in this checkout.
 - Fix a lint or complexity failure instead of disabling the rule.
 - Do not add code comments, unless they explain an outside constraint we cannot change.
 - New visible copy ships in every language the apps support.
@@ -74,7 +75,8 @@ for marketing: no accounts, only public share pages and free tools.
   in `.agents/skills` or model in `tools/formal`, and use it.
 - Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the
   development simulator for everything else, both named in the local iOS env file. Keep the final QA
-  simulator stock, and never swap one for the other. If one is missing, say so.
+  simulator stock. Use only an already running simulator and leave it running. If the chosen one is
+  missing or shut down, report that and stop. Never substitute another device.
 - Work that may outlive a compaction keeps a `NOTES.md` at the root of its checkout: the goal,
   decisions, dead ends and next step. It is never committed.
 - When you are corrected on a rule, fix the mistake and make it hard to repeat: a type, a lint or CI

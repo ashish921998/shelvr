@@ -12,7 +12,7 @@ const HOOK = fileURLToPath(
 const BOOTED = "0D5E1F6A-3B7C-4C21-9E84-6A1B2C3D4E5F";
 const OTHER = "4DFE62F2-7FD7-4E93-8E72-98F98C1F8F0F";
 
-test("a second simulator is refused while one is booted", (t) => {
+test("agents use an already running simulator and leave it running", (t) => {
   const bin = mkdtempSync(join(tmpdir(), "one-simulator-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   const refused = (
@@ -67,6 +67,8 @@ test("a second simulator is refused while one is booted", (t) => {
     `xcrun simctl shutdown ${BOOTED} || xcrun simctl boot ${OTHER}`,
     `xcrun simctl shutdown ${BOOTED} & xcrun simctl boot ${OTHER}`,
     `xcrun simctl shutdown ${BOOTED}\nxcrun simctl boot ${OTHER}`,
+    `xcrun simctl shutdown ${BOOTED}`,
+    `test -f x && xcrun simctl shutdown ${OTHER}; xcrun simctl boot ${BOOTED}`,
     `if test -f x; then\n  true\nelse\n  xcrun simctl boot ${OTHER}\nfi`,
     `case x in\n  y) xcrun simctl boot ${OTHER} ;;\nesac`,
     `false && { echo a; (xcrun simctl boot ${OTHER}); }`,
@@ -90,11 +92,9 @@ test("a second simulator is refused while one is booted", (t) => {
     `cat > notes.sh <<'EOF'\nxcrun simctl boot ${OTHER}\nEOF`,
     `git commit -m "$(cat <<'EOF'\nfix: a hook\n\nxcrun simctl boot ${OTHER}\nEOF\n)"`,
     `cat <<-EOF\n\txcrun simctl boot ${OTHER}\n\tEOF\necho done`,
-    `test -f x && xcrun simctl shutdown ${OTHER}; xcrun simctl boot ${BOOTED}`,
     `echo hi # later; xcrun simctl boot ${OTHER}`,
     'git commit -m "Hook: refuse simctl clone"',
     "git status",
-    `xcrun simctl shutdown ${BOOTED}`,
     `bash -n <<'EOF'\nxcrun simctl boot ${OTHER}\nEOF`,
     `bash -nc 'xcrun simctl boot ${OTHER}'`,
   ])
@@ -122,9 +122,19 @@ test("a second simulator is refused while one is booted", (t) => {
 
   assert.equal(
     refused({ command: `xcrun simctl boot ${OTHER}` }, ""),
-    false,
+    true,
     "nothing booted",
   );
+  assert.equal(refused({ udid: BOOTED }, "", "mcp__argent__boot-device"), true);
+  assert.equal(
+    refused({ udid: BOOTED }, undefined, "mcp__argent__shutdown-device"),
+    true,
+  );
+  assert.equal(
+    refused({ command: "xcrun simctl create Temp type runtime" }, ""),
+    true,
+  );
+  assert.equal(refused({ command: "emulator -avd Pixel_10" }, ""), false);
   assert.equal(
     refused(
       { command: `xcrun simctl boot ${OTHER} && xcrun simctl boot ${BOOTED}` },

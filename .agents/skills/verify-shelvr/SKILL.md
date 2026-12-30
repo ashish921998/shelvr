@@ -18,9 +18,10 @@ Use this order:
    exported in the environment, otherwise the file's `E2E_DEVICE`. An exported
    value wins.
 
-List devices through Argent before building or launching. This Mac runs one
-simulator at a time, shared by every session, so never create, clone or boot a
-second one, and leave a device another session uses alone. The chosen simulator is
+List devices through Argent before building or launching. Use only the selected
+simulator when it is already booted. If it is shut down, stop and report that
+the check needs the selected simulator running. Never boot, create, clone, shut
+down or swap a device. Leave other sessions alone. The chosen simulator is
 busy while `list-devices` shows `claim: 'another session'`; `holder.endsInSeconds`
 says when to list again. That covers only Argent, so also look for another
 session's build or test with `pgrep -fl "<UDID>"`. Wait up to five minutes before
@@ -39,7 +40,7 @@ from `apps/ios` when needed. Run them separately from the app build.
 
 ## SwiftUI app (`apps/ios`)
 
-1. Boot the selected simulator through Argent if it is shut down.
+1. Confirm the selected simulator is still booted and available.
 2. Prepare the Debug settings as described in the
    [iOS README](../../../apps/ios/README.md#development). From `apps/ios`, build
    and install as below. Set no build folder: Xcode already keeps one for each
@@ -107,6 +108,4 @@ the state after it.
 
 ## Cleanup
 
-A simulator you booted, shut down with `xcrun simctl shutdown <udid>` when
-done; one that was already booted stays. Stop processes by the pid you started,
-never by name.
+Leave simulators running. Stop only processes you started, by pid.

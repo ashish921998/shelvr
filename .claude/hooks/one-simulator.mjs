@@ -113,7 +113,6 @@ function simulatorSteps(text) {
     return {
       act: verb === "bootstatus" && given.includes("-b") ? "boot" : verb,
       device: plain(device),
-      unknown: !device.startsWith("'") && device.includes("$"),
     };
   });
 }
@@ -130,35 +129,37 @@ const steps = () => {
       ? [{ act: "boot", device }]
       : [];
   }
-  return UDID.test(given.udid) ? [{ act: "boot", device: given.udid }] : [];
+  if (!UDID.test(given.udid)) return [];
+  return [
+    {
+      act: tool.endsWith("shutdown-device") ? "shutdown" : "boot",
+      device: given.udid,
+    },
+  ];
 };
 const wanted = steps().filter(({ act }) =>
-  /^(boot|create|clone|emulator)$/.test(act),
+  /^(boot|create|clone|shutdown|emulator)$/.test(act),
 );
 if (wanted.length === 0) process.exit(0);
 
 const { stdout } = spawnSync("xcrun", ["simctl", "list", "devices", "booted"], {
   encoding: "utf8",
 });
-let running = [
+const running = [
   ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
 ].map(([, name, id]) => ({ name, id }));
 
-for (const { act, device, unknown } of wanted) {
+for (const { act, device } of wanted) {
   const same = ({ name, id }) =>
     device === "booted" ||
     name === device ||
     id.toLowerCase() === device?.toLowerCase();
   if (act === "boot" && running.some(same)) continue;
-  if (running.length === 0) {
-    if (act === "boot") running = [{ name: device, id: device }];
-    continue;
-  }
-  const [{ name, id }] = running;
+  if (act === "emulator" && running.length === 0) continue;
   console.error(
-    unknown
-      ? `Not run: ${name} (${id}) is already booted, and this check cannot read ${device}. If that is another simulator, shut the booted one down in a command of its own first. Then write the simulator's id out in full.`
-      : `Not run: ${name} (${id}) is already booted, and this Mac runs one simulator at a time across all sessions. If it is the one this task needs, use it. If not, wait until no other session uses it, shut it down in a command of its own, then boot another. Never shut down a device another session is using.`,
+    act === "emulator"
+      ? "An iOS simulator is already running. Leave it alone and wait before starting an emulator."
+      : "Use only the selected simulator if it is already running. Leave it running. If it is unavailable, report that and stop.",
   );
   process.exit(2);
 }
