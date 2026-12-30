@@ -106,31 +106,43 @@ function argentStep(action, device, force) {
   return { act: "boot", device };
 }
 
+function argentCommand(args) {
+  const run = args.indexOf("run");
+  const action = args[run + 1];
+  if (
+    run < 0 ||
+    !["boot-device", "shutdown-device"].includes(action) ||
+    args.some((arg) => arg === "--help" || arg === "-h")
+  )
+    return {};
+  const flags = args.map((value) => value.split("=", 1)[0]);
+  if (flags.includes("--args")) return { act: "unresolved" };
+  const index = flags.indexOf("--udid");
+  if (index >= 0) {
+    const target =
+      args[index] === "--udid" ? args[index + 1] : args[index].slice(7);
+    return argentStep(action, target, flags.includes("--force"));
+  }
+  if (action === "boot-device") {
+    if (flags.includes("--avdName") || flags.includes("--avd-name"))
+      return { act: "emulator" };
+    if (
+      [
+        "--macosAppPath",
+        "--electronAppPath",
+        "--vvdImage",
+        "--harmonyInstance",
+      ].some((key) => flags.includes(key))
+    )
+      return {};
+  }
+  return { act: "unresolved" };
+}
+
 function simulatorSteps(text) {
   return commands(text).map((words) => {
     const [name, ...rest] = words;
-    if (program(name) === "argent") {
-      const args = rest.map(plain);
-      const action = args[args.indexOf("run") + 1];
-      if (
-        !args.includes("run") ||
-        !["boot-device", "shutdown-device"].includes(action) ||
-        args.some((arg) => arg === "--help" || arg === "-h")
-      )
-        return {};
-      if (args.some((arg) => /^--avd(Name|-name)(=|$)/.test(arg)))
-        return { act: "emulator" };
-      const udid = args.findIndex((arg) => /^--udid(=|$)/.test(arg));
-      if (udid < 0 || args.some((arg) => /^--args(=|$)/.test(arg)))
-        return { act: "unresolved" };
-      const target =
-        args[udid] === "--udid" ? args[udid + 1] : args[udid].slice(7);
-      return argentStep(
-        action,
-        target,
-        args.some((arg) => /^--force(=true)?$/.test(arg)),
-      );
-    }
+    if (program(name) === "argent") return argentCommand(rest.map(plain));
     if (program(name) === "emulator")
       return rest.some((word) => /^(-avd|@)/.test(word))
         ? { act: "emulator" }
@@ -143,12 +155,10 @@ function simulatorSteps(text) {
     const options = args.slice(1).map(plain);
     const custom = options[0] === "--set";
     const [verb, ...given] = custom ? options.slice(2) : options;
-    const device = custom
-      ? undefined
-      : given.find((word) => !word.startsWith("-"));
     return {
       act: verb === "bootstatus" && given.includes("-b") ? "boot" : verb,
-      device,
+      device: given.find((word) => !word.startsWith("-")),
+      deviceSet: custom ? options[1] : undefined,
     };
   });
 }
@@ -172,20 +182,30 @@ const wanted = steps().filter(({ act }) =>
 );
 if (wanted.length === 0) process.exit(0);
 
-const { stdout } = spawnSync("xcrun", ["simctl", "list", "devices", "booted"], {
-  encoding: "utf8",
-});
-const running = [
-  ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
-].map(([, name, id]) => ({ name, id }));
+const sets = new Map();
+function runningIn(deviceSet) {
+  if (!sets.has(deviceSet)) {
+    const prefix = deviceSet === undefined ? [] : ["--set", deviceSet];
+    const { stdout } = spawnSync(
+      "xcrun",
+      ["simctl", ...prefix, "list", "devices", "booted"],
+      { encoding: "utf8" },
+    );
+    const running = [
+      ...(stdout ?? "").matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \(Booted\)/gm),
+    ].map(([, name, id]) => ({ name, id }));
+    sets.set(deviceSet, running);
+  }
+  return sets.get(deviceSet);
+}
 
-for (const { act, device } of wanted) {
+for (const { act, device, deviceSet } of wanted) {
   const same = ({ name, id }) =>
     device === "booted" ||
     name === device ||
     id.toLowerCase() === device?.toLowerCase();
-  if (act === "boot" && running.some(same)) continue;
-  if (act === "emulator" && running.length === 0) continue;
+  if (act === "boot" && runningIn(deviceSet).some(same)) continue;
+  if (act === "emulator" && runningIn().length === 0) continue;
   console.error(
     act === "emulator"
       ? "An iOS simulator is already running. Leave it alone and wait before starting an emulator."

@@ -20,9 +20,19 @@ test("agents use an already running simulator and leave it running", (t) => {
     booted = `    Dev Phone (${BOOTED}) (Booted)`,
     tool = "Bash",
   ) => {
-    writeFileSync(join(bin, "xcrun"), `#!/bin/sh\necho "${booted}"\n`, {
-      mode: 0o755,
-    });
+    writeFileSync(
+      join(bin, "xcrun"),
+      `#!/bin/sh
+if [ "$2" = "--set" ]; then
+  if [ "$3" = "/tmp/Other Set" ]; then echo "Other Phone (${OTHER}) (Booted)"; fi
+  exit 0
+fi
+echo "${booted}"
+`,
+      {
+        mode: 0o755,
+      },
+    );
     const { status } = spawnSync(process.execPath, [HOOK], {
       input: JSON.stringify({ tool_name: tool, tool_input: toolInput }),
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
@@ -72,6 +82,7 @@ test("agents use an already running simulator and leave it running", (t) => {
     `xcrun simctl "bootstatus" ${OTHER} '-b'`,
     `xcrun simctl --set "/tmp/Device Set" boot ${OTHER}`,
     'xcrun simctl --set "/tmp/Device Set" boot "Dev Phone"',
+    `xcrun simctl bootstatus ${BOOTED} -b && xcrun simctl --set "/tmp/Other Set" bootstatus ${BOOTED} -b`,
     `ARGENT_UDID=${OTHER} argent run boot-device`,
     `argent run shutdown-device --args '{"udid":"${BOOTED}"}'`,
     "argent run boot-device --args -",
@@ -92,6 +103,7 @@ test("agents use an already running simulator and leave it running", (t) => {
     `xcrun simctl boot ${BOOTED.toLowerCase()} 2>/dev/null || true`,
     'rg "simctl create" docs',
     `xcrun simctl bootstatus ${BOOTED} -b`,
+    `xcrun simctl --set "/tmp/Other Set" bootstatus ${OTHER} -b`,
     "xcrun simctl bootstatus booted -b",
     `bash scripts/check.sh 'xcrun simctl boot ${OTHER}'`,
     `rg '"$(xcrun simctl boot ${OTHER})"' docs`,
@@ -105,6 +117,8 @@ test("agents use an already running simulator and leave it running", (t) => {
     'git commit -m "Hook: refuse simctl clone"',
     "git status",
     "argent run boot-device --help",
+    'argent run boot-device --macosAppPath "/Applications/Notes.app"',
+    "argent run boot-device --electronAppPath=/Applications/App.app",
     `bash -n <<'EOF'\nxcrun simctl boot ${OTHER}\nEOF`,
     `bash -nc 'xcrun simctl boot ${OTHER}'`,
   ])
