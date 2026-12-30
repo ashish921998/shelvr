@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 
 import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import type { SavedDateTime } from "./model/datePlan";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const STOPS = [
@@ -300,99 +302,67 @@ describe("saved date plans", () => {
     ]);
   });
 
-  it("keeps plans with the same local start in different time zones distinct", async () => {
-    const { a } = await setup();
+  describe("moving plans with the same stops and local start", () => {
+    const from = "2026-12-05";
     const date = "2026-12-06";
-    const save = (day: string, timeZone: string) =>
-      a.t.mutation(api.savedDatePlans.saveDatePlan, {
-        city: "Lisbon",
-        stops: STOPS,
-        date: day,
-        time: { minute: 1140, timeZone },
-      });
-    const existing = await save(date, "Europe/Lisbon");
-    const planId = await save("2026-12-05", "America/New_York");
-    const moved = await a.t.mutation(api.savedDatePlans.updateDatePlan, {
-      planId,
-      date,
-    });
-    expect(moved).not.toBe(existing);
-    expect(
-      await a.t.query(api.savedDatePlans.listDatePlansBetween, {
-        from: "2026-12-05",
-        to: date,
-      }),
-    ).toMatchObject([
-      {
-        _id: existing,
-        date,
-        time: { minute: 1140, timeZone: "Europe/Lisbon" },
-      },
-      {
-        _id: moved,
-        date,
-        time: { minute: 1140, timeZone: "America/New_York" },
-      },
-    ]);
-  });
+    const local = { minute: 19 * 60 };
+    const paris = { ...local, timeZone: "Europe/Paris" };
 
-  it("prefers an exact time zone match over a plan with no zone", async () => {
-    const { a } = await setup();
-    const date = "2026-12-06";
-    const plan = { city: "Paris", date, stops: STOPS };
-    const time = { minute: 1140, timeZone: "Europe/Paris" };
-    const save = api.savedDatePlans.saveDatePlan;
-    const legacy = await a.t.mutation(save, {
-      ...plan,
-      time: { minute: 1140 },
-    });
-    const exact = await a.t.mutation(save, { ...plan, time });
-    const planId = await a.t.mutation(save, { ...plan, date: "2026-12-05" });
-    expect(
-      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
-        planId,
-        date,
-        time,
-      }),
-    ).toBe(exact);
-    const rows = await a.t.query(api.savedDatePlans.listDatePlansBetween, {
-      from: date,
-      to: date,
-    });
-    expect(rows.map(({ _id, time }) => [_id, time])).toEqual([
-      [legacy, { minute: 1140 }],
-      [exact, time],
-    ]);
-  });
+    async function schedule(city: string) {
+      const { t } = await signedInUser(newConvexTest(), { pro: true });
+      const save = (day: string, time?: SavedDateTime) =>
+        t.mutation(api.savedDatePlans.saveDatePlan, {
+          city,
+          date: day,
+          stops: STOPS,
+          time,
+        });
+      const move = (planId: Id<"savedDatePlans">, time?: SavedDateTime) =>
+        t.mutation(api.savedDatePlans.updateDatePlan, { planId, date, time });
+      const list = () =>
+        t.query(api.savedDatePlans.listDatePlansBetween, { from, to: date });
+      return { save, move, list };
+    }
 
-  it("keeps the known time zone when a date merges into one at the same minute without it", async () => {
-    const { a } = await setup();
-    const save = (date: string, time: { minute: number; timeZone?: string }) =>
-      a.t.mutation(api.savedDatePlans.saveDatePlan, {
-        city: "Paris",
-        date,
-        stops: STOPS,
-        time,
-      });
-    const unzoned = await save("2026-12-06", { minute: 19 * 60 });
-    const zoned = await save("2026-12-05", {
-      minute: 19 * 60,
-      timeZone: "Europe/Paris",
+    it("keeps distinct time zones apart", async () => {
+      const { save, move, list } = await schedule("Lisbon");
+      const lisbon = { ...local, timeZone: "Europe/Lisbon" };
+      const newYork = { ...local, timeZone: "America/New_York" };
+      const existing = await save(date, lisbon);
+      const moved = await move(await save(from, newYork));
+      expect(moved).not.toBe(existing);
+      expect(await list()).toMatchObject([
+        { _id: existing, date, time: lisbon },
+        { _id: moved, date, time: newYork },
+      ]);
     });
-    expect(
-      await a.t.mutation(api.savedDatePlans.updateDatePlan, {
-        planId: zoned,
-        date: "2026-12-06",
-      }),
-    ).toBe(unzoned);
-    expect(
-      await a.t.query(api.savedDatePlans.listDatePlansBetween, {
-        from: "2026-12-05",
-        to: "2026-12-06",
-      }),
-    ).toMatchObject([
-      { _id: unzoned, time: { minute: 19 * 60, timeZone: "Europe/Paris" } },
-    ]);
+
+    it("prefers an exact time zone match over a plan with no zone", async () => {
+      const { save, move, list } = await schedule("Paris");
+      const legacy = await save(date, local);
+      const exact = await save(date, paris);
+      expect(await move(await save(from), paris)).toBe(exact);
+      const rows = await list();
+      expect(rows.map(({ _id, time }) => [_id, time])).toEqual([
+        [legacy, local],
+        [exact, paris],
+      ]);
+    });
+
+    it.each([
+      { existing: local, moving: paris },
+      { existing: paris, moving: local },
+    ])(
+      "keeps the known zone when merging $moving into $existing",
+      async ({ existing, moving }) => {
+        const { save, move, list } = await schedule("Paris");
+        const target = await save(date, existing);
+        expect(await move(await save(from, moving))).toBe(target);
+        expect(await list()).toMatchObject([
+          { _id: target, date, time: paris },
+        ]);
+      },
+    );
   });
 
   it("refuses a start time that is not a minute of the day or a time zone", async () => {
