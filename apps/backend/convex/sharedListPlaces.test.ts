@@ -429,7 +429,7 @@ describe("a place on the list", () => {
   });
 });
 
-describe("who added the new places", () => {
+describe("the count of new places", () => {
   type Member = { t: ReturnType<TestBackend["withIdentity"]> };
 
   async function addPlace(
@@ -444,19 +444,12 @@ describe("who added the new places", () => {
     });
   }
 
-  async function newFromBoth(member: Member, listId: Id<"sharedLists">) {
+  async function newCount(member: Member) {
     const [summary] = await member.t.query(api.sharedLists.listSharedLists, {});
-    const detail = await member.t.query(api.sharedLists.getSharedList, {
-      listId,
-    });
-    return {
-      newCount: summary?.newCount,
-      summary: summary?.newFrom,
-      detail: detail?.newFrom,
-    };
+    return summary?.newCount;
   }
 
-  it("names each adder, busiest first, and leaves out the viewer's own", async () => {
+  it("counts what others added and leaves out the viewer's own", async () => {
     const { base, owner, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     const cy = await joiner(base, token, { name: "Cy Reis" });
@@ -466,27 +459,13 @@ describe("who added the new places", () => {
     await addPlace(cy, listId, "Prado", 14);
     await addPlace(owner, listId, "Ana's corner", 16);
 
-    const ownerSees = [
-      { firstName: "Cy", count: 2 },
-      { firstName: "Bo", count: 1 },
-    ];
-    expect(await newFromBoth(owner, listId)).toEqual({
-      newCount: 3,
-      summary: ownerSees,
-      detail: ownerSees,
-    });
-    const boSees = [
-      { firstName: "Cy", count: 2 },
-      { firstName: "Ana", count: 1 },
-    ];
-    expect(await newFromBoth(bo, listId)).toEqual({
-      newCount: 3,
-      summary: boSees,
-      detail: boSees,
-    });
+    await addPlace(bo, listId, "Bo's corner", 18);
+
+    expect(await newCount(owner)).toBe(4);
+    expect(await newCount(bo)).toBe(3);
   });
 
-  it("orders a member's lists by new places, ties in join order, and names each list's members", async () => {
+  it("orders a member's lists by new places, ties in join order, and tells no names", async () => {
     const { base, owner, token, listId } = await listWithOwner();
     await base.run(async (ctx) => {
       const gone = await ctx.db.insert("sharedLists", {
@@ -528,8 +507,6 @@ describe("who added the new places", () => {
     await addPlace(nameless, braga.listId, "Prado", 14);
     await addPlace(bo, braga.listId, "Ramiro Braga", 16);
 
-    const ana = { firstName: "Ana", isYou: true };
-    const boMember = { firstName: "Bo", isYou: false };
     expect(await owner.t.query(api.sharedLists.listSharedLists, {})).toEqual([
       {
         _id: braga.listId,
@@ -537,9 +514,6 @@ describe("who added the new places", () => {
         placeCount: 2,
         cities: ["Braga"],
         newCount: 2,
-        newFrom: [{ firstName: "Bo", count: 1 }, { count: 1 }],
-        isOwner: true,
-        members: [ana, boMember, { isYou: false }],
       },
       {
         _id: listId,
@@ -547,9 +521,6 @@ describe("who added the new places", () => {
         placeCount: 3,
         cities: ["Lisbon"],
         newCount: 1,
-        newFrom: [{ firstName: "Bo", count: 1 }],
-        isOwner: true,
-        members: [ana, boMember],
       },
       {
         _id: porto.listId,
@@ -557,27 +528,17 @@ describe("who added the new places", () => {
         placeCount: 1,
         cities: ["Porto"],
         newCount: 1,
-        newFrom: [{ firstName: "Cy", count: 1 }],
-        isOwner: true,
-        members: [ana, boMember, { firstName: "Cy", isYou: false }],
       },
     ]);
     const boLists = await bo.t.query(api.sharedLists.listSharedLists, {});
-    expect(
-      boLists.map((list) => [list.name, list.newCount, list.newFrom]),
-    ).toEqual([
-      ["Porto", 1, [{ firstName: "Cy", count: 1 }]],
-      ["Braga", 1, [{ count: 1 }]],
-      ["Lisbon weekend", 0, []],
-    ]);
-    expect(boLists[1]?.members).toEqual([
-      { firstName: "Ana", isYou: false },
-      { firstName: "Bo", isYou: true },
-      { isYou: false },
+    expect(boLists.map((list) => [list.name, list.newCount])).toEqual([
+      ["Porto", 1],
+      ["Braga", 1],
+      ["Lisbon weekend", 0],
     ]);
   });
 
-  it("merges a past member and a member with no name into one group, last", async () => {
+  it("still counts places from a past member and a member with no name", async () => {
     const { base, owner, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     const cy = await joiner(base, token, { name: "Cy Reis" });
@@ -588,32 +549,19 @@ describe("who added the new places", () => {
     await addPlace(nameless, listId, "Taberna da Rua", 12);
     await bo.t.mutation(api.sharedLists.leaveSharedList, { listId });
 
-    const seen = [{ firstName: "Cy", count: 1 }, { count: 2 }];
-    expect(await newFromBoth(owner, listId)).toEqual({
-      newCount: 3,
-      summary: seen,
-      detail: seen,
-    });
+    expect(await newCount(owner)).toBe(3);
   });
 
-  it("is empty from both once the member has looked", async () => {
+  it("returns to zero once the member has looked", async () => {
     const { base, owner, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     later();
     await addPlace(bo, listId, "Cervejaria Ramiro", 10);
-    expect(await newFromBoth(owner, listId)).toEqual({
-      newCount: 1,
-      summary: [{ firstName: "Bo", count: 1 }],
-      detail: [{ firstName: "Bo", count: 1 }],
-    });
+    expect(await newCount(owner)).toBe(1);
 
     later();
     await owner.t.mutation(api.sharedLists.markSharedListSeen, { listId });
-    expect(await newFromBoth(owner, listId)).toEqual({
-      newCount: 0,
-      summary: [],
-      detail: [],
-    });
+    expect(await newCount(owner)).toBe(0);
   });
 });
 

@@ -257,7 +257,7 @@ describe("joinSharedList", () => {
     ).toBe(true);
     const lists = await bo.t.query(api.sharedLists.listSharedLists, {});
     expect(lists).toEqual([
-      expect.objectContaining({ _id: listId, newCount: 0, isOwner: false }),
+      expect.objectContaining({ _id: listId, newCount: 0 }),
     ]);
   });
 

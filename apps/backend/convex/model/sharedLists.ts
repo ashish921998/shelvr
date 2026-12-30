@@ -58,22 +58,12 @@ export const sharedListPlaceValidator = v.object({
   ),
 });
 
-export const newFromValidator = v.array(
-  v.object({ firstName: v.optional(v.string()), count: v.number() }),
-);
-type NewFrom = Infer<typeof newFromValidator>;
-
 export const sharedListSummaryValidator = v.object({
   _id: v.id("sharedLists"),
   name: v.string(),
   placeCount: v.number(),
   newCount: v.number(),
   cities: v.array(v.string()),
-  newFrom: newFromValidator,
-  isOwner: v.boolean(),
-  members: v.array(
-    v.object({ firstName: v.optional(v.string()), isYou: v.boolean() }),
-  ),
 });
 
 export const sharedListDetailValidator = v.object({
@@ -86,7 +76,6 @@ export const sharedListDetailValidator = v.object({
   cities: v.array(v.string()),
   members: v.array(sharedListMemberValidator),
   places: v.array(sharedListPlaceValidator),
-  newFrom: newFromValidator,
   trips: v.array(tripPlanSummaryValidator),
 });
 
@@ -247,28 +236,6 @@ export async function freshPlaces(
     )
     .take(MAX_LIST_PLACES);
   return rows.filter((place) => isNewPlace(place, member));
-}
-
-export function freshAdders(
-  fresh: Pick<Doc<"sharedListPlaces">, "addedBy">[],
-  names: Map<Id<"users">, string | undefined>,
-): NewFrom {
-  const named = new Map<Id<"users">, { firstName: string; count: number }>();
-  let unnamed = 0;
-  for (const { addedBy } of fresh) {
-    const firstName = names.get(addedBy);
-    if (firstName === undefined) {
-      unnamed += 1;
-      continue;
-    }
-    const group = named.get(addedBy) ?? { firstName, count: 0 };
-    group.count += 1;
-    named.set(addedBy, group);
-  }
-  const groups: NewFrom = [...named.values()].sort(
-    (a, b) => b.count - a.count || a.firstName.localeCompare(b.firstName),
-  );
-  return unnamed > 0 ? [...groups, { count: unnamed }] : groups;
 }
 
 export async function listCovered(
