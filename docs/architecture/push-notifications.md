@@ -4,10 +4,8 @@ This is the credential and delivery reference. For what Shelvr sends, when it
 sends it, and the budget every notification kind competes for, see
 [contextual notifications](contextual-notifications.md).
 
-Weekly shelf notifications use Expo Push Service, APNs on iOS, and FCM v1 on
-Android. They go to the Kotlin app and to installed Expo builds, never to the
-SwiftUI app (`showsWeeklyShelf` in `convex/model/weeklyShelf.ts`). Permission, a registered device token, an enabled weekly shelf preference,
-and unread eligible saves are all required for a digest. Token-service failures
+Push notifications use Expo Push Service, APNs on iOS, and FCM v1 on Android.
+Each needs permission and a registered device token. Token-service failures
 remain errors; they must not be treated as denied permission.
 
 Foreground retries stop for the structured token-ownership conflict, until a new
@@ -92,16 +90,14 @@ The Kotlin app sends its FCM token with `nativeKind` `fcm`.
 On a physical iPhone and an Android device with Google Play services:
 
 1. Install the new build, sign in, and accept notification permission. Confirm
-   token registration succeeds. On Android the account needs Weekly shelf on,
-   which the Kotlin app's switch sets.
+   token registration succeeds.
 2. Send a test notification to that test device through Expo, check its receipt,
    and verify receipt in foreground, background, and with the app closed.
    For the iPhone, put `url` and the device row's `registrationId` in `data`:
    without the id, the open app shows nothing.
-3. Tap a notification and confirm it opens the right screen: a weekly digest on
-   Android, and on the iPhone, which gets no digests, a save reminder or
-   plan-vote push (each needs `SAVE_REMINDERS_ENABLED` or
-   `PLAN_VOTE_PUSH_ENABLED` set to `"true"` on the deployment).
+3. Tap a save reminder or plan-vote push and confirm it opens the right screen
+   (each needs `SAVE_REMINDERS_ENABLED` or `PLAN_VOTE_PUSH_ENABLED` set to
+   `"true"` on the deployment).
 4. Deny permission, then enable it in the system Settings. Returning to Shelvr
    must retry registration without restarting the app.
 5. Launch offline, reconnect, and foreground the app. Registration must recover.

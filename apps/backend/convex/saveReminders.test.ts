@@ -291,67 +291,13 @@ describe("choosing a save reminder", () => {
     expect((await preferencesRow())?.nextReminderAt).toBe(NOW + DAY);
   });
 
-  it("makes room for a weekly shelf due within the day", async () => {
-    const { prepare, reminders, preferencesRow } = await setup({
+  it("still reminds someone whose weekly shelf date has passed", async () => {
+    const { prepare, reminders } = await setup({
       saves: [[2, article]],
       preferences: {
         weeklyShelfEnabled: true,
-        nextDigestAt: NOW + 15 * 60 * 60 * 1000,
+        nextDigestAt: NOW - 30 * DAY,
       },
-    });
-    await prepare();
-    expect(await reminders()).toEqual([]);
-    expect((await preferencesRow())?.nextReminderAt).toBe(NOW + DAY);
-  });
-
-  it("holds no room for a weekly shelf only the Swift iOS app would get", async () => {
-    const { t, userId, prepare, reminders } = await setup({
-      saves: [[2, article]],
-      preferences: {
-        weeklyShelfEnabled: true,
-        nextDigestAt: NOW + 15 * 60 * 60 * 1000,
-      },
-    });
-    await t.run(async (ctx) => {
-      const device = await ctx.db
-        .query("notificationDevices")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .unique();
-      await ctx.db.patch(device!._id, {
-        registrationId: "swift-registration",
-        nativeToken: "a1b2",
-        nativeKind: "apns",
-      });
-    });
-    await prepare();
-    expect(await reminders()).toMatchObject([{ kind: "read" }]);
-  });
-
-  it("does not count a pending shelf that only a Swift iOS device would get", async () => {
-    const { t, userId, prepare, reminders } = await setup({
-      saves: [[2, article]],
-      preferences: {
-        weeklyShelfEnabled: true,
-        nextDigestAt: NOW + 7 * DAY,
-      },
-    });
-    await t.run(async (ctx) => {
-      const device = await ctx.db
-        .query("notificationDevices")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .unique();
-      await ctx.db.patch(device!._id, {
-        nativeToken: "a1b2",
-        nativeKind: "apns",
-      });
-      await ctx.db.insert("weeklyDigests", {
-        userId,
-        weekStart: NOW,
-        itemIds: [],
-        createdAt: NOW - 60 * 1000,
-        deliveryStatus: "pending",
-        deliveryNextAttemptAt: NOW,
-      });
     });
     await prepare();
     expect(await reminders()).toMatchObject([{ kind: "read" }]);

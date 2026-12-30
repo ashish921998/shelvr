@@ -15,28 +15,20 @@ eve push is about a trip, so it names the trip and counts its saved places. The
 first-vote push is about a vote link, so it names the city and a place someone
 voted on.
 
-| Kind             | Example                                                               | When                                                             | Switch                                       |
-| ---------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
-| `weekly_shelf`   | _"The 12-hour short rib" and 2 more you saved this week_              | Sunday 09:00 local, with 3 unopened saves, this week's and older | Weekly shelf                                 |
-| `read_reminder`  | _"Why bread rises" is ready when you are._                            | An article unopened for a day or more (up to 90 days)            | Save reminders                               |
-| `visit_reminder` | _Still want to go to "As Bifanas do Afonso"?_                         | A save naming a place not marked "We went", saved 3+ days ago    | Save reminders                               |
-| `trip_eve`       | _Your Lisbon trip is tomorrow / You saved 6 places to go._            | 18:00 local the evening before a dated trip with saved stops     | Save reminders                               |
-| `plan_vote`      | _First vote on your Austin shortlist / Maya would go to Jo's Coffee._ | Two minutes after the first vote on a vote link, once per link   | Save reminders (Android: Plan votes channel) |
-| trial reminder   | _Your free trial ends in 2 days_                                      | Local notification, 2 days before a trial renews (on `main`)     | OS permission                                |
+| Kind             | Example                                                               | When                                                           | Switch                                       |
+| ---------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------- |
+| `read_reminder`  | _"Why bread rises" is ready when you are._                            | An article unopened for a day or more (up to 90 days)          | Save reminders                               |
+| `visit_reminder` | _Still want to go to "As Bifanas do Afonso"?_                         | A save naming a place not marked "We went", saved 3+ days ago  | Save reminders                               |
+| `trip_eve`       | _Your Lisbon trip is tomorrow / You saved 6 places to go._            | 18:00 local the evening before a dated trip with saved stops   | Save reminders                               |
+| `plan_vote`      | _First vote on your Austin shortlist / Maya would go to Jo's Coffee._ | Two minutes after the first vote on a vote link, once per link | Save reminders (Android: Plan votes channel) |
+| trial reminder   | _Your free trial ends in 2 days_                                      | Local notification, 2 days before a trial renews (on `main`)   | OS permission                                |
 
-### Weekly shelf
+### Weekly shelf (retired)
 
-The shelf holds three unopened saves. When an unopened save from before the
-past seven days turns up, it takes one slot and this week's saves take at most
-two, picked for a mix of types; otherwise all three can come from this week.
-Older saves also fill any slots the week left empty, so someone who saved
-little that week can still get a shelf. Older saves are drawn in a shuffled
-order that changes weekly, from the newest 1,000 saves, with read state checked
-for at most 50 of them, so an unopened older save beyond that sample is not
-found that week. A save on any of the last 12 shelves is skipped. No shelf is
-sent unless three eligible saves are found. When the shelf holds an older save,
-the push drops "saved this week" and reads _"The 12-hour short rib" and 2 more
-saves waiting on your shelf_.
+No app has a shelf screen, so nothing makes a new shelf. The delivery code
+stays until every shelf already made has settled, at most a day. The stored
+switch and `nextDigestAt` stay too, because installed apps read and write
+the switch, but they no longer send anything.
 
 ### Save reminders
 
@@ -65,9 +57,7 @@ functions in `convex/model/saveReminders.ts`, with tests next to them.
   without Screen Time. The zone is the one the device last registered
   from, so a user who travels is not reminded at home hours.
 - **How often.** At most one push a day (20 hours apart) and four a week,
-  counting the weekly shelf. The shelf is never held back for a reminder;
-  reminders make room for it instead, skipping the 20 hours before it and
-  keeping it a weekly slot. After three reminders in a row whose save
+  counting any weekly shelf already sent. After three reminders in a row whose save
   stayed unopened, it drops to one a week until the user opens one. A
   reminder that cannot go out within 6 hours is dropped, because it says
   "today".
@@ -77,7 +67,7 @@ functions in `convex/model/saveReminders.ts`, with tests next to them.
   device, is parked (`nextReminderAt` cleared) and costs nothing until
   `setSaveReminders` or the next `registerDevice` re-arms them.
 - **Where a tap goes.** Straight to the save (`/item/<id>`). The payload
-  carries `kind` and `notificationId`, like the weekly shelf.
+  carries `kind` and `notificationId`.
 
 ### Trip eve
 
@@ -307,7 +297,7 @@ Verified against the repository.
 | `notificationPreferences`     | `weeklyShelfEnabled`, `remindersEnabled`, `nextDigestAt`, `nextReminderAt`, `timezone`                                 |
 | `weeklyDigests`               | Persisted shelf contents **and** its delivery state                                                                    |
 | `notificationDelivery.ts`     | claim / finish / recover, 8 attempts, receipt polling, backoff                                                         |
-| `crons.ts`                    | Hourly `prepareDueWeeklyDigests` and `prepareDueSaveReminders`, 5-minute recovery                                      |
+| `crons.ts`                    | Hourly `prepareDueSaveReminders` and `prepareDueTripEves`, 5-minute recovery                                           |
 | `model/notificationFields.ts` | `digestCopy` plus nine locale catalogs                                                                                 |
 | `itemReads`                   | Per-user read state; already the digest's unread filter                                                                |
 | Deep links                    | `data.url`, read by `PushNotificationOpen` (`apps/ios/ShelvrKit`)                                                      |
