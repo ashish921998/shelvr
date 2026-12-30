@@ -2,6 +2,7 @@ package app.shelvr.kit.city
 
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -89,10 +90,27 @@ class PlanCalendarTest {
     @Test
     fun aSavedPlanMatchesAnEveningByItsStopsPlaces() {
         val saved = plan("p", "2026-12-05", listOf(41.39 to 2.17, 41.40 to 2.18))
-        assertTrue(saved.matches(listOf(stop(41.39, 2.17), stop(41.40, 2.18))))
-        assertFalse(saved.matches(listOf(stop(41.40, 2.18), stop(41.39, 2.17))))
-        assertFalse(saved.matches(listOf(stop(41.39, 2.17), stop(41.41, 2.18))))
-        assertFalse(saved.matches(listOf(stop(41.39, 2.17))))
+        assertTrue(saved.matches(listOf(stop(41.39, 2.17), stop(41.40, 2.18)), listId = null))
+        assertFalse(saved.matches(listOf(stop(41.40, 2.18), stop(41.39, 2.17)), listId = null))
+        assertFalse(saved.matches(listOf(stop(41.39, 2.17), stop(41.41, 2.18)), listId = null))
+        assertFalse(saved.matches(listOf(stop(41.39, 2.17)), listId = null))
+    }
+
+    @Test
+    fun identicalStopsOnTheSameDayMatchOnlyWithinTheirSourceList() {
+        val json = Json { ignoreUnknownKeys = true }
+        val fields = """
+            "city":"Barcelona","date":"2026-12-05",
+            "stops":[{"name":"Stop","lat":41.39,"lng":2.17},{"name":"Stop","lat":41.40,"lng":2.18}]
+        """
+        val personal = json.decodeFromString<SavedDatePlan>("""{"_id":"p",$fields}""")
+        val shared = json.decodeFromString<SavedDatePlan>("""{"_id":"s","listId":"a",$fields}""")
+        val stops = listOf(stop(41.39, 2.17), stop(41.40, 2.18))
+        assertTrue(personal.matches(stops, listId = null))
+        assertFalse(personal.matches(stops, listId = "a"))
+        assertFalse(shared.matches(stops, listId = null))
+        assertTrue(shared.matches(stops, listId = "a"))
+        assertFalse(shared.matches(stops, listId = "b"))
     }
 
     @Test

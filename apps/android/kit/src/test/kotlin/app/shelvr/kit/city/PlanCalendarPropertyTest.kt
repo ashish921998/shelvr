@@ -57,7 +57,7 @@ class PlanCalendarPropertyTest {
             }
             if (saved.zip(picked).any { (a, b) -> a.appleId == null && sameVenue(a, b) && a.name != b.name }) renamedOnSave++
             if (saved.zip(picked).any { (a, b) -> sameVenue(a, b) && storedId(a.appleId) != null && b.appleId != storedId(a.appleId) && b.appleId?.isNotBlank() == true }) idTidiedOnSave++
-            assertEquals("$saved vs $picked", expected, plan.matches(evening))
+            assertEquals("$saved vs $picked", expected, plan.matches(evening, listId = null))
         }
         assertTrue(sameAddressOtherVenue > 0)
         assertTrue(renamedOnSave > 0)

@@ -119,11 +119,11 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
     var plansAttempt by remember { mutableIntStateOf(0) }
     val saving = remember { mutableStateOf(false) }
     val defaultDay = rememberSaveable { PlanDay.today().key }
-    val savedStops = remember { mutableStateOf<List<EveningStop>?>(null) }
+    val savedStops = remember(day, listId) { mutableStateOf<List<EveningStop>?>(null) }
     val dayPlans = day?.let { backend.collect<List<SavedDatePlan>>(PlanCalendar.savedDatePlans(it, it), it to plansAttempt).value }
-    LaunchedEffect(dayPlans, savedStops.value) {
+    LaunchedEffect(dayPlans, savedStops.value, listId) {
         val pending = savedStops.value ?: return@LaunchedEffect
-        if (dayPlans is Loaded.Ready && dayPlans.value.any { it.matches(pending) }) savedStops.value = null
+        if (dayPlans is Loaded.Ready && dayPlans.value.any { it.matches(pending, listId) }) savedStops.value = null
     }
     var state by rememberSaveable(stateSaver = dateSaver) { mutableStateOf<DateState>(DateState.Picking()) }
     var picking by remember { mutableStateOf(false) }
@@ -350,7 +350,7 @@ private fun SaveToDay(
     var saving by savingState
     var failed by remember(stops) { mutableStateOf(false) }
     val saved = savedStops.value == stops
-    val confirmed = plans is Loaded.Ready && plans.value.any { it.matches(stops) }
+    val confirmed = plans is Loaded.Ready && plans.value.any { it.matches(stops, listId) }
     when (plans) {
         Loaded.Loading -> Unit
         is Loaded.Failed -> TextButton(onClick = retry) { Text(stringResource(R.string.common_retry)) }
