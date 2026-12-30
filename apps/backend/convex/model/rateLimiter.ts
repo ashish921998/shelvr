@@ -1,7 +1,14 @@
-import { DAY, HOUR, MINUTE, RateLimiter } from "@convex-dev/rate-limiter";
+import {
+  DAY,
+  HOUR,
+  MINUTE,
+  RateLimiter,
+  type RunMutationCtx,
+} from "@convex-dev/rate-limiter";
+import { ConvexError } from "convex/values";
 import { components } from "../_generated/api";
 
-export const rateLimiter = new RateLimiter(components.rateLimiter, {
+const limiter = new RateLimiter(components.rateLimiter, {
   requestBodyIp: { kind: "token bucket", rate: 60, period: HOUR, capacity: 12 },
   requestBodyGlobal: {
     kind: "token bucket",
@@ -177,3 +184,24 @@ export const rateLimiter = new RateLimiter(components.rateLimiter, {
     capacity: 40,
   },
 });
+
+type LimitName = keyof NonNullable<typeof limiter.limits>;
+
+export const rateLimiter = {
+  check: limiter.check.bind(limiter),
+  getValue: limiter.getValue.bind(limiter),
+  // Convex Cloud drops a ConvexError's data when a component throws it.
+  async limit(
+    ctx: RunMutationCtx,
+    name: LimitName,
+    options: { key?: string; count?: number; throws?: boolean } = {},
+  ) {
+    const { throws, ...rest } = options;
+    const status = await limiter.limit(ctx, name, rest);
+    if (throws && !status.ok) {
+      const { retryAfter } = status;
+      throw new ConvexError({ kind: "RateLimited", name, retryAfter });
+    }
+    return status;
+  },
+};
