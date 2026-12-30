@@ -18,6 +18,7 @@ import {
   UNAVAILABLE,
 } from "./model/appleMaps";
 import {
+  appleVenueValidator,
   MAX_ITEM_PLACES,
   normalizePlaceName,
   savedPlaceKey,
@@ -28,6 +29,14 @@ import {
   withoutCitySuffix,
 } from "./model/itemFields";
 import { logEvent } from "./model/log";
+import {
+  type Confirmation,
+  type Membership,
+  provenPlaces,
+  withSpaceLabels,
+} from "./model/placeEvidence";
+import { takeWithinBytes } from "./model/readBudget";
+import { sameValue } from "./model/sameValue";
 import { buildSearchText } from "./model/searchText";
 import { syncSavePlace, syncSavePlaceOf } from "./model/savePlaces";
 import { effectiveStatus } from "./model/memberships";
@@ -130,14 +139,20 @@ function mapsNames(intents: Doc<"items">["intents"]): string[] {
     .map((intent) => intent.value.trim());
 }
 
-export async function placesFromAnySource(
-  ctx: QueryCtx,
-  item: Doc<"items">,
-): Promise<string[]> {
-  const joins = await ctx.db
+const MAX_LOOKUP_READ = { maxRows: 1_000, maxBytes: 8 * 1024 * 1024 };
+
+const membershipsOf = (ctx: QueryCtx, item: Doc<"items">) =>
+  ctx.db
     .query("spaceItems")
-    .withIndex("by_item", (q) => q.eq("itemId", item._id))
-    .collect();
+    .withIndex("by_item", (q) => q.eq("itemId", item._id));
+
+export const placesFromAnySource = async (ctx: QueryCtx, item: Doc<"items">) =>
+  placesNamedBy(item, await membershipsOf(ctx, item).collect());
+
+function placesNamedBy(
+  item: Doc<"items">,
+  joins: readonly Membership[],
+): string[] {
   return [
     ...(item.places ?? []),
     ...mapsNames(item.intents),
@@ -151,17 +166,22 @@ export async function placesFromAnySource(
 async function wantedPlaces(
   ctx: QueryCtx,
   item: Doc<"items">,
-): Promise<Map<string, string>> {
-  const names = item.placesEdited
-    ? (item.places ?? [])
-    : await placesFromAnySource(ctx, item);
+): Promise<{
+  wanted: Map<string, string>;
+  memberships?: Membership[];
+  isCut: boolean;
+}> {
+  const read = item.placesEdited
+    ? undefined
+    : await takeWithinBytes(membershipsOf(ctx, item), MAX_LOOKUP_READ);
+  const names = read ? placesNamedBy(item, read.rows) : (item.places ?? []);
   const wanted = new Map<string, string>();
   for (const raw of names) {
     const name = normalizePlaceName(raw, item.cities);
     const key = placeKey(name);
     if (key !== "" && !wanted.has(key)) wanted.set(key, name);
   }
-  return wanted;
+  return { wanted, memberships: read?.rows, isCut: read?.isCut ?? false };
 }
 
 /** Like lookupQuery in model/trip.ts: the city narrows a bare name, unless the name already says it. */
@@ -186,7 +206,7 @@ async function namesToLocate(
   const pinned = new Set(
     (item.placePins ?? []).map((p) => savedPlaceKey(p.name, item.cities)),
   );
-  const wanted = [...(await wantedPlaces(ctx, item))];
+  const wanted = [...(await wantedPlaces(ctx, item)).wanted];
   const kept = wanted.filter(([key]) => pinned.has(key)).length;
   return (
     wanted
@@ -201,12 +221,28 @@ function lookupVersion(item: Doc<"items">): string {
   return JSON.stringify([item.processingRunId ?? null, item.cities ?? []]);
 }
 
+function pinsVersion(item: Doc<"items">): string {
+  return JSON.stringify(
+    (item.placePins ?? []).map(
+      ({ name, lat, lng, city, appleId, category }) => [
+        name,
+        lat,
+        lng,
+        city ?? null,
+        appleId ?? null,
+        category ?? null,
+      ],
+    ),
+  );
+}
+
 export const toLocate = internalQuery({
   args: { itemId: v.id("items"), refresh: v.optional(v.boolean()) },
   returns: v.union(
     v.null(),
     v.object({
       version: v.string(),
+      pinsVersion: v.string(),
       names: v.array(v.string()),
       locations: placeLocationsValidator,
       cities: v.array(v.string()),
@@ -225,6 +261,7 @@ export const toLocate = internalQuery({
     const pins = nearEachOther(item.placePins ?? [], city);
     return {
       version: lookupVersion(item),
+      pinsVersion: pinsVersion(item),
       names,
       cities: item.cities ?? [],
       locations: normalizePlaceLocations(
@@ -302,12 +339,32 @@ function dropPinsFoundUnderOldClues<P extends { name: string }>(
   });
 }
 
+type Answer = {
+  found: Pin[];
+  confirmed: Confirmation[];
+  memberships?: Membership[];
+};
+
+async function newlyConfirmed(
+  ctx: QueryCtx,
+  item: Doc<"items">,
+  { found, confirmed, memberships }: Answer,
+): Promise<Pick<Doc<"items">, "confirmedPlaces"> | undefined> {
+  if (confirmed.length === 0 && !item.confirmedPlaces?.length) return undefined;
+  const save = await withSpaceLabels(ctx, item, memberships);
+  const kept = provenPlaces(save, found, confirmed);
+  return sameValue(kept, item.confirmedPlaces ?? [])
+    ? undefined
+    : { confirmedPlaces: kept };
+}
+
 async function addPinsBesideOwnerPins(
   ctx: MutationCtx,
   item: Doc<"items">,
   wanted: Map<string, string>,
   found: Pin[],
-  enrich = false,
+  enrich: boolean,
+  answer: Answer,
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
@@ -337,7 +394,9 @@ async function addPinsBesideOwnerPins(
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));
   const placePins = withCuisines(item, [...stored, ...added]);
+  const evidence = await newlyConfirmed(ctx, { ...item, placePins }, answer);
   if (
+    !evidence &&
     added.length === 0 &&
     stored.every((pin, index) => pin === ownerPins[index]) &&
     sameCuisines(placePins, ownerPins)
@@ -346,6 +405,7 @@ async function addPinsBesideOwnerPins(
   await ctx.db.patch(item._id, {
     placePins,
     searchText: buildSearchText({ ...item, placePins }),
+    ...evidence,
   });
   await syncSavePlace(ctx, item._id);
 }
@@ -354,7 +414,11 @@ export const storePins = internalMutation({
   args: {
     itemId: v.id("items"),
     version: v.string(),
+    pinsVersion: v.optional(v.string()),
     found: placePinsValidator,
+    confirmed: v.optional(
+      v.array(v.object({ name: v.string(), venue: appleVenueValidator })),
+    ),
     cluesSearched: v.optional(placeLocationsValidator),
     keepPins: v.optional(v.boolean()),
     preserveCoordinates: v.optional(v.boolean()),
@@ -369,19 +433,27 @@ export const storePins = internalMutation({
       !(await aiAllowed(ctx, item.userId))
     )
       return null;
-    const wanted = await wantedPlaces(ctx, item);
+    const { wanted, memberships, isCut } = await wantedPlaces(ctx, item);
     const found = dropPinsFoundUnderOldClues(
       args.found,
       args.cluesSearched,
       item,
     );
-    if (item.placesEdited || args.keepPins || args.preserveCoordinates) {
+    const isCorrected =
+      item.placesEdited && args.pinsVersion !== pinsVersion(item);
+    const answer = isCorrected
+      ? { found: [], confirmed: [], memberships }
+      : { found, confirmed: args.confirmed ?? [], memberships };
+    const keepsPins =
+      item.placesEdited || args.keepPins || args.preserveCoordinates || isCut;
+    if (keepsPins) {
       await addPinsBesideOwnerPins(
         ctx,
         item,
         wanted,
         found,
-        args.preserveCoordinates,
+        args.preserveCoordinates ?? false,
+        answer,
       );
       return null;
     }
@@ -416,9 +488,15 @@ export const storePins = internalMutation({
       item.places === undefined
         ? undefined
         : normalizePlaces(item.places, item.cities);
+    const evidence = await newlyConfirmed(
+      ctx,
+      { ...item, places, placePins: pins },
+      answer,
+    );
     const samePlaces = JSON.stringify(places) === JSON.stringify(item.places);
     const searchText = buildSearchText({ ...item, places, placePins: pins });
     if (
+      evidence ||
       !same ||
       !samePlaces ||
       (pins.length > 0 && searchText !== item.searchText)
@@ -427,6 +505,7 @@ export const storePins = internalMutation({
         placePins: pins,
         searchText,
         ...(places === undefined ? {} : { places }),
+        ...evidence,
       });
       await syncSavePlace(ctx, item._id);
     }
@@ -440,16 +519,20 @@ async function lookUp(
   cities: string[],
   centre: LatLng | null,
   locations: { name: string; location: string }[],
-): Promise<{ pins: Pin[]; unavailable: boolean }> {
+): Promise<{
+  pins: Pin[];
+  confirmed: Confirmation[];
+  unavailable: boolean;
+}> {
   const config = appleMapsConfig(env);
   if (config === null) {
     logEvent("info", "place_pins_unconfigured", {});
-    return { pins: [], unavailable: false };
+    return { pins: [], confirmed: [], unavailable: false };
   }
   const token = await appleMapsAccessToken(config);
   if (token === null) {
     logEvent("warn", "place_pins_token_failed", {});
-    return { pins: [], unavailable: true };
+    return { pins: [], confirmed: [], unavailable: true };
   }
   const queries = new Map(
     locations.map(({ name, location }) => [name, `${name}, ${location}`]),
@@ -458,11 +541,13 @@ async function lookUp(
     cities.map((source) => placeKey(splitSavedPlace(source).name)),
   );
   const unavailable = new Set<string>();
+  const lookupOf = (name: string) =>
+    savedLookup(name, cities, cityKeys, queries.has(name));
   const find = async (name: string, near: LatLng | undefined) => {
     const query = lookupQuery(queries.get(name) ?? name, city);
     const at = await appleMapsFind(
       token,
-      savedLookup(name, cities, cityKeys, queries.has(name)),
+      lookupOf(name),
       query,
       near,
       undefined,
@@ -483,10 +568,12 @@ async function lookUp(
   const kept = dropStrays(points).filter((point) => point !== null);
   const anchor =
     centre ?? (city && kept.length >= 3 ? lookupCentre(kept) : null);
+  const lookedTwice = new Set<string>();
   if (anchor && !centre && unavailable.size === 0) {
     await Promise.all(
       looked.map(async (place) => {
         if (place.at && keepNearby([place.at], anchor)[0] !== null) return;
+        lookedTwice.add(place.name);
         place.at = await find(place.name, anchor);
       }),
     );
@@ -505,7 +592,12 @@ async function lookUp(
           },
         ],
   );
-  return { pins, unavailable: unavailable.size > 0 };
+  const confirmed = looked.flatMap(({ name, at }) =>
+    at?.onlyVenue && !lookedTwice.has(name) && lookupOf(name).target === "place"
+      ? [{ name, venue: at.onlyVenue }]
+      : [],
+  );
+  return { pins, confirmed, unavailable: unavailable.size > 0 };
 }
 
 function savedLookup(
@@ -544,20 +636,25 @@ export const locateItem = internalAction({
       refresh: args.refresh,
     });
     if (todo === null) return null;
-    const { pins: found, unavailable } =
-      todo.names.length === 0
-        ? { pins: [], unavailable: false }
-        : await lookUp(
-            todo.names,
-            todo.city,
-            todo.cities,
-            todo.centre,
-            todo.locations,
-          );
+    const {
+      pins: found,
+      confirmed,
+      unavailable,
+    } = todo.names.length === 0
+      ? { pins: [], confirmed: [], unavailable: false }
+      : await lookUp(
+          todo.names,
+          todo.city,
+          todo.cities,
+          todo.centre,
+          todo.locations,
+        );
     await ctx.runMutation(internal.placePins.storePins, {
       itemId: args.itemId,
       version: todo.version,
+      pinsVersion: todo.pinsVersion,
       found,
+      confirmed,
       cluesSearched: todo.locations,
       keepPins: args.keepPins,
       preserveCoordinates: args.preserveCoordinates,
@@ -592,6 +689,7 @@ export const toIdentify = internalQuery({
     v.null(),
     v.object({
       version: v.string(),
+      pinsVersion: v.string(),
       pins: v.array(
         v.object({ name: v.string(), lat: v.number(), lng: v.number() }),
       ),
@@ -604,6 +702,7 @@ export const toIdentify = internalQuery({
     if (!(await aiAllowed(ctx, item.userId))) return null;
     return {
       version: lookupVersion(item),
+      pinsVersion: pinsVersion(item),
       pins: (item.placePins ?? [])
         .filter((pin) => pin.appleId === undefined)
         .map(({ name, lat, lng }) => ({ name, lat, lng })),
@@ -621,7 +720,7 @@ export const identifyPins = internalAction({
   handler: async (ctx, args) => {
     const todo = await ctx.runQuery(internal.placePins.toIdentify, args);
     if (todo === null || todo.pins.length === 0) return null;
-    const { pins, version } = todo;
+    const { pins, version, pinsVersion } = todo;
     const config = appleMapsConfig(env);
     if (config === null) {
       logEvent("info", "place_pins_unconfigured", {});
@@ -638,9 +737,14 @@ export const identifyPins = internalAction({
         return at?.appleId !== undefined && distanceKm(at, pin) <= SAME_SPOT_KM
           ? [
               {
-                ...pin,
-                appleId: at.appleId,
-                ...(at.category ? { category: at.category } : {}),
+                pin: {
+                  ...pin,
+                  appleId: at.appleId,
+                  ...(at.category ? { category: at.category } : {}),
+                },
+                confirmed: at.onlyVenue
+                  ? [{ name: pin.name, venue: at.onlyVenue }]
+                  : [],
               },
             ]
           : [];
@@ -653,8 +757,10 @@ export const identifyPins = internalAction({
     });
     await ctx.runMutation(internal.placePins.storePins, {
       itemId: args.itemId,
-      found: found.flat(),
+      found: found.flat().map(({ pin }) => pin),
+      confirmed: found.flat().flatMap(({ confirmed }) => confirmed),
       version,
+      pinsVersion,
       preserveCoordinates: true,
     });
     return null;

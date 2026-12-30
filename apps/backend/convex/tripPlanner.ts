@@ -5,6 +5,13 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { v, type Infer } from "convex/values";
 import { action, env, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { newToPerson, orNoCatalog, sameCity } from "./model/plannerCatalog";
+import {
+  catalogSuggestion,
+  type CatalogTripPlace,
+  keepOpenStops,
+  nearSaves,
+} from "./model/tripCatalog";
 import type { Id } from "./_generated/dataModel";
 import {
   appleMapsAccessToken,
@@ -271,12 +278,13 @@ function suggestedStop(found: Suggestion): PlannedStop {
 /** Apple Maps places for the chosen interests, searched from the saves' taste first, balanced across interests. */
 async function suggestStops(
   claim: Claim,
-  maps: Maps,
+  maps: Maps | null,
   centre: LatLng,
   taken: PlannedStop[],
   wanted: number,
   interests: TripInterest[],
   needs: ReadonlyMap<StopKind, number>,
+  catalog: readonly Suggestion[],
 ): Promise<{ stops: PlannedStop[]; searches: number }> {
   const taste = claim.aiAllowed
     ? tasteQueries(claim.tastes, interests, claim.city)
@@ -292,6 +300,11 @@ async function suggestStops(
   const kept: { name: string; lat: number; lng: number; appleId?: string }[] = [
     ...taken,
   ];
+  for (const place of catalog) {
+    if (alreadyTaken(kept, place)) continue;
+    lists.get(place.interest)?.push(place);
+    kept.push(place);
+  }
   const total = () => [...lists.values()].reduce((n, l) => n + l.length, 0);
   const short = (interest: TripInterest) => {
     const chains = chainNames(seen);
@@ -313,7 +326,7 @@ async function suggestStops(
     total() < wanted ||
     short(interest);
   let searches = 0;
-  for (;;) {
+  while (maps !== null) {
     const batch = nextBatch(
       queues,
       more,
@@ -438,6 +451,57 @@ async function suggestDayTripStops(
   };
 }
 
+type TripCatalog = { centre: LatLng; places: CatalogTripPlace[] };
+
+async function readTripCatalog(
+  ctx: ActionCtx,
+  claim: Claim,
+): Promise<TripCatalog | null> {
+  if (claim.interests.length === 0) return null;
+  const catalog: TripCatalog | null = await orNoCatalog(() =>
+    ctx.runQuery(internal.plannerCatalogData.tripPlaces, {
+      city: claim.city,
+      interests: claim.interests,
+      ...(claim.startDate !== undefined ? { startDate: claim.startDate } : {}),
+    }),
+  );
+  if (catalog === null) return null;
+  const isNew = newToPerson(claim);
+  return { ...catalog, places: catalog.places.filter(isNew) };
+}
+
+function catalogNear(
+  catalog: TripCatalog | null,
+  claim: Claim,
+  centre: LatLng | null,
+  taken: PlannedStop[],
+): CatalogTripPlace[] {
+  if (catalog === null || centre === null) return [];
+  if (!sameCity(catalog.centre, [centre])) return [];
+  const been = new Set(claim.been.map(placeKey));
+  return catalog.places.filter((place) =>
+    keepSuggestion(catalogSuggestion(place), {
+      centre,
+      been,
+      taken,
+      removed: claim.removed,
+    }),
+  );
+}
+
+function openLayout(
+  layout: ReturnType<typeof layoutTripPlan>,
+  reviewed: CatalogTripPlace[],
+  startDate: string | undefined,
+  stay: LatLng | undefined,
+): ReturnType<typeof layoutTripPlan> {
+  if (reviewed.length === 0) return layout;
+  return keepOpenStops(layout, reviewed, {
+    ...(startDate !== undefined ? { startDate } : {}),
+    ...(stay ? { stay } : {}),
+  });
+}
+
 async function locateStay(
   claim: Claim,
   maps: Maps | null,
@@ -528,8 +592,10 @@ async function planTrip(
   // The city, the stay and points from the saves would all reach Apple, so a declined
   // account plans from its stored pins alone, as pin lookup does.
   const maps = claim.aiAllowed ? await openMaps(appleLang(args.locale)) : null;
-  const { stops: saves, centre } =
+  const catalog = await readTripCatalog(ctx, claim);
+  const { stops: saves, centre: savedCentre } =
     claim.from === "list" ? listStops(claim) : await savedStops(claim, maps);
+  const centre = savedCentre ?? catalog?.centre ?? null;
   const stay = await locateStay(claim, maps, centre, args.stayAt);
   const stayPoint =
     stay?.lat !== undefined && stay.lng !== undefined
@@ -561,8 +627,15 @@ async function planTrip(
     days: claim.days - dayTrips.length,
     pace: args.pace,
   });
+  const reviewed = catalogNear(catalog, claim, cityCentre, [
+    ...saves,
+    ...nearDayTrips.stops,
+  ]);
   const inCity =
-    maps !== null && cityCentre !== null && wanted > 0 && interests.length > 0
+    (maps !== null || reviewed.length > 0) &&
+    cityCentre !== null &&
+    wanted > 0 &&
+    interests.length > 0
       ? await suggestStops(
           claim,
           maps,
@@ -571,6 +644,9 @@ async function planTrip(
           wanted,
           interests,
           needs,
+          nearSaves(reviewed, city, claim.days - dayTrips.length).map(
+            catalogSuggestion,
+          ),
         )
       : { stops: [], searches: 0 };
   const suggested = {
@@ -582,6 +658,7 @@ async function planTrip(
     day_trips: dayTrips.length,
     saves: saves.length,
     suggested: suggested.stops.length,
+    catalog_places: reviewed.length,
     searches: suggested.searches,
     apple_calls: maps === null ? 0 : MAX_APPLE_CALLS - maps.left,
     ai_allowed: claim.aiAllowed,
@@ -596,12 +673,17 @@ async function planTrip(
       }
     );
   }
-  const layout = layoutTripPlan([...saves, ...suggested.stops], {
-    days: claim.days,
-    pace: args.pace,
-    interests,
-    ...(stayPoint ? { stay: stayPoint } : {}),
-  });
+  const layout = openLayout(
+    layoutTripPlan([...saves, ...suggested.stops], {
+      days: claim.days,
+      pace: args.pace,
+      interests,
+      ...(stayPoint ? { stay: stayPoint } : {}),
+    }),
+    reviewed,
+    claim.startDate,
+    stayPoint,
+  );
   const stored = (stops: PlannedStop[]): PlannedStop[] =>
     claim.from === "list"
       ? stops.map((stop) =>

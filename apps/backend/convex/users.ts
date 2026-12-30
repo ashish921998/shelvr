@@ -17,6 +17,7 @@ import {
 } from "./model/auth";
 import { firstNameOf } from "./model/firstName";
 import { rateLimiter } from "./model/rateLimiter";
+import { dropLinkJob } from "./model/savePlaceLinks";
 import { safeDeleteStorage } from "./model/storage";
 import { revoke } from "./legalConsent";
 import {
@@ -240,6 +241,7 @@ async function deleteUserOwnedDataBatch(
       await safeDeleteStorage(ctx, item.storageId);
     }
     await ctx.db.delete(item._id);
+    await dropLinkJob(ctx, item._id);
   }
   if (items.length === DELETE_BATCH || itemBytes >= DELETE_ITEM_READ_BYTES)
     return false;

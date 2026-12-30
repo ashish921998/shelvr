@@ -41,6 +41,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		E2E00000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000008;
+			remoteInfo = Shelvr;
+		};
 		2C968323C99353A4C4EC0A54 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A10000000000000000000001 /* Project object */;
@@ -65,6 +72,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		E2E000000000000000000002 /* ShelvrUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShelvrUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B1B200000000000000000004 /* ShelvrStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shelvr/DesignSystem/ShelvrStyle.swift; sourceTree = SOURCE_ROOT; };
 		B1B200000000000000000002 /* icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png; sourceTree = SOURCE_ROOT; };
 		B1B200000000000000000006 /* BricolageGrotesque-DisplayBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Shelvr/Fonts/BricolageGrotesque-DisplayBold.ttf; sourceTree = SOURCE_ROOT; };
@@ -89,6 +97,11 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		E2E000000000000000000003 /* ShelvrUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ShelvrUITests;
+			sourceTree = "<group>";
+		};
 		A10000000000000000000005 /* Shelvr */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
@@ -99,6 +112,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		E2E000000000000000000008 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		A1000000000000000000000A /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -144,6 +164,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000005 /* Shelvr */,
+				E2E000000000000000000003 /* ShelvrUITests */,
 				A10000000000000000000006 /* Config */,
 				A10000000000000000000007 /* Locales */,
 				A10000000000000000000003 /* Products */,
@@ -157,6 +178,7 @@
 			children = (
 				A10000000000000000000004 /* Shelvr.app */,
 				704ED90EEF30D691A2613844 /* ShareExtension.appex */,
+				E2E000000000000000000002 /* ShelvrUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -205,6 +227,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		E2E000000000000000000001 /* ShelvrUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E2E000000000000000000004 /* Build configuration list for PBXNativeTarget "ShelvrUITests" */;
+			buildPhases = (
+				E2E000000000000000000007 /* Sources */,
+				E2E000000000000000000008 /* Frameworks */,
+				E2E000000000000000000009 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E2E00000000000000000000A /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E2E000000000000000000003 /* ShelvrUITests */,
+			);
+			name = ShelvrUITests;
+			packageProductDependencies = (
+			);
+			productName = ShelvrUITests;
+			productReference = E2E000000000000000000002 /* ShelvrUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		692A26752848BB4E3AF88E47 /* ShareExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 1EE9F721E7B70E2E2F9AB932 /* Build configuration list for PBXNativeTarget "ShareExtension" */;
@@ -265,6 +310,11 @@
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2700;
 				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					E2E000000000000000000001 = {
+						TestTargetID = A10000000000000000000008;
+					};
+				};
 			};
 			buildConfigurationList = A1000000000000000000000C /* Build configuration list for PBXProject "Shelvr" */;
 			developmentRegion = en;
@@ -289,11 +339,19 @@
 			targets = (
 				A10000000000000000000008 /* Shelvr */,
 				692A26752848BB4E3AF88E47 /* ShareExtension */,
+				E2E000000000000000000001 /* ShelvrUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		E2E000000000000000000009 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		61F45FEDAAA896C767CDAE0C /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -347,6 +405,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		E2E000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		936926C3D4F242255038B2A8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -366,6 +431,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		E2E00000000000000000000A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000008 /* Shelvr */;
+			targetProxy = E2E00000000000000000000B /* PBXContainerItemProxy */;
+		};
 		96FBAA023029F6C285DD4A99 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = ShareExtension;
@@ -375,6 +445,38 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		E2E000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = WJP847UZY2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.shelvr.save.preview.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Shelvr;
+			};
+			name = Debug;
+		};
+		E2E000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = WJP847UZY2;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.shelvr.save.preview.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Shelvr;
+			};
+			name = Release;
+		};
 		2D6DBA980C3E5C50F71DED40 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A10000000000000000000016 /* Debug.xcconfig */;
@@ -449,6 +551,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		E2E000000000000000000004 /* Build configuration list for PBXNativeTarget "ShelvrUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E2E000000000000000000005 /* Debug */,
+				E2E000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		1EE9F721E7B70E2E2F9AB932 /* Build configuration list for PBXNativeTarget "ShareExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

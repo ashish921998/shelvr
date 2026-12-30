@@ -1,11 +1,21 @@
 import { userRemovals, removalValidator } from "./model/placeRemovals";
 import { v } from "convex/values";
+import { catalogDateStops } from "./model/dateCatalog";
+import {
+  catalogCityNamed,
+  dateCatalogOpen,
+  newToPerson,
+  orNoCatalog,
+  readCatalogCity,
+  sameCity,
+} from "./model/plannerCatalog";
 import { internalMutation } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import {
   DATE_KINDS,
   dateKindValidator,
+  type DateKind,
   dateStartValidator,
 } from "./model/datePlan";
 import type { DateCandidate } from "./model/dateRank";
@@ -20,7 +30,7 @@ import {
   namedVisitMarkValidator,
 } from "./model/placeVisits";
 import { listPlanClaimValidator } from "./model/sharedLists";
-import { dateSlotOf, namesOneVenue } from "./model/dateRank";
+import { dateSlotOf, namesOneVenue, rankEvenings } from "./model/dateRank";
 import { MAX_PLAN_ITEMS, planSourceValidator } from "./model/plan";
 import { rateLimiter } from "./model/rateLimiter";
 import {
@@ -129,21 +139,62 @@ export const listDateStarts = authedQuery({
   },
 });
 
+async function catalogKinds(
+  ctx: QueryCtx,
+  claim: Awaited<ReturnType<typeof readSavedDate>>,
+  kinds: readonly DateKind[],
+): Promise<DateKind[]> {
+  if (kinds.length === 0 || !dateCatalogOpen()) return [];
+  const catalog = await orNoCatalog(() => readCatalogCity(ctx, claim.city));
+  if (catalog === null || !sameCity(catalog.city, claim.pins)) return [];
+  const isNew = newToPerson(claim);
+  return kinds.filter(
+    (kind) =>
+      rankEvenings(
+        catalogDateStops(catalog, kind, undefined).filter(({ stop }) =>
+          isNew(stop),
+        ),
+      ).evenings.length > 0,
+  );
+}
+
+export const curatedCity = authedQuery({
+  args: { name: v.string() },
+  returns: v.object({
+    open: v.boolean(),
+    city: v.union(v.null(), v.string()),
+  }),
+  handler: async (ctx, args) => {
+    if (!dateCatalogOpen()) return { open: false, city: null };
+    const city = await orNoCatalog(() => catalogCityNamed(ctx, args.name));
+    return { open: true, city: city?.name ?? null };
+  },
+});
+
 export const listDateKinds = authedQuery({
-  args: { city: v.string() },
+  args: { city: v.string(), curated: v.optional(v.boolean()) },
   returns: v.array(dateKindValidator),
-  handler: async (ctx, { city }) => {
+  handler: async (ctx, { city, curated }) => {
     const claim = await readSavedDate(
       ctx,
       ctx.userId,
       clipText(tidyCity(city), MAX_CITY_CHARS),
     );
     const candidates = savedCandidates(claim);
-    return DATE_KINDS.filter((kind) =>
+    const saved = DATE_KINDS.filter((kind) =>
       candidates.some(
         (place) =>
           dateSlotOf(kind, place.category, place.tags, place.ownTags) !== null,
       ),
+    );
+    if (curated !== true) return saved;
+    const added = await catalogKinds(
+      ctx,
+      claim,
+      DATE_KINDS.filter((kind) => !saved.includes(kind)),
+    );
+    return DATE_KINDS.filter(
+      (kind) => saved.includes(kind) || added.includes(kind),
     );
   },
 });

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
+import { isApplePlaceId } from "./applePlaceId";
 import { placeKey } from "./plan";
 import { savePlaceMatches } from "./savePlaces";
 import {
@@ -9,8 +10,13 @@ import {
   saveCities,
   unpairedNamesWithPin,
 } from "./saveVenues";
-import { addInto, zeroOf } from "./countScan";
-import { bump, COUNTERS, type Counts } from "./venuePreviewCounters";
+import { addInto, type CountsOf, zeroOf } from "./countScan";
+import {
+  bump,
+  COUNTERS,
+  type Counts,
+  type SAVE_PROJECTION_COUNTERS,
+} from "./venuePreviewCounters";
 
 const MIN_CITY_SAVES = 5;
 
@@ -125,8 +131,16 @@ export function noteSave(
   tally.maxPins = Math.max(tally.maxPins, pins.length);
   bump(counts, "placeNames", names.length);
   bump(counts, "pins", pins.length);
-  bump(counts, "pinsWithAppleId", pins.filter((pin) => pin.appleId).length);
-  bump(counts, "pinsWithoutAppleId", pins.filter((pin) => !pin.appleId).length);
+  bump(
+    counts,
+    "pinsWithAppleId",
+    pins.filter((pin) => isApplePlaceId(pin.appleId)).length,
+  );
+  bump(
+    counts,
+    "pinsWithoutAppleId",
+    pins.filter((pin) => !isApplePlaceId(pin.appleId)).length,
+  );
   bump(
     counts,
     "openMapsIntents",
@@ -154,7 +168,7 @@ async function projectionIssue(
 }
 
 export async function noteProjection(
-  counts: Counts<"saves">,
+  counts: CountsOf<typeof SAVE_PROJECTION_COUNTERS>,
   item: Doc<"items">,
   live: boolean,
   rows: readonly Doc<"savePlaces">[],

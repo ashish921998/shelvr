@@ -12,16 +12,34 @@ import {
   failureReasonValidator,
   intentValidator,
   placeKindValidator,
+  confirmedPlacesValidator,
   placePinsValidator,
   placeCuisinesValidator,
   placeLocationsValidator,
   postMediaValidator,
 } from "./model/itemFields";
 import {
+  latencyStageValidator,
+  latencyWatchValidator,
+  linkRunPassValidator,
+  linkRunPauseValidator,
+  linkRunStateValidator,
+} from "./model/linkRunFields";
+import { reverifyRunFields } from "./model/reverifyRunFields";
+import {
+  matchedByValidator,
   matchReviewReasonValidator,
   provenanceSourceValidator,
   providerValidator,
+  refStateValidator,
 } from "./model/placeRefFields";
+import {
+  mergeStateValidator,
+  movedIdValidator,
+  providerIdValidator,
+  idChoiceValidator,
+  reviewChoiceValidator,
+} from "./model/placeMergeFields";
 import {
   cancelSurveyOutcomeValidator,
   cancelSurveyReasonValidator,
@@ -226,12 +244,8 @@ export default defineSchema({
     placeId: v.id("places"),
     provider: providerValidator,
     ref: v.string(),
-    state: v.union(v.literal("active"), v.literal("retired")),
-    matchedBy: v.union(
-      v.literal("import"),
-      v.literal("checked_search"),
-      v.literal("editor"),
-    ),
+    state: refStateValidator,
+    matchedBy: matchedByValidator,
     matchedAt: v.number(),
     checkedAt: v.optional(v.number()),
     newestRelease: v.optional(v.number()),
@@ -279,6 +293,10 @@ export default defineSchema({
     placeId: v.optional(v.id("places")),
     existingSource: v.optional(provenanceSourceValidator),
     proposedSource: v.optional(provenanceSourceValidator),
+    proposedRef: v.optional(v.string()),
+    countryCode: v.optional(v.string()),
+    region: v.optional(v.string()),
+    kind: v.optional(placeKindValidator),
     sourceUrl: v.optional(v.string()),
     currentValue: v.optional(v.string()),
     proposedValue: v.optional(v.string()),
@@ -366,8 +384,72 @@ export default defineSchema({
   placeVisibilityChecks: defineTable({
     operationId: v.id("placeVisibilityOperations"),
     placeId: v.id("places"),
-    updatedAt: v.number(),
+    updatedAt: v.optional(v.number()),
   }).index("by_operation_id_and_place_id", ["operationId", "placeId"]),
+
+  placeSelections: defineTable({
+    placeId: v.id("places"),
+    cityId: v.id("cities"),
+    approved: v.boolean(),
+    approvedAt: v.optional(v.number()),
+    pickedAt: v.optional(v.number()),
+    vibes: v.array(v.string()),
+    occasions: v.array(v.string()),
+    groups: v.array(v.string()),
+    dayparts: v.array(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_place_id", ["placeId"])
+    .index("by_city_id_and_approved_and_picked_at", [
+      "cityId",
+      "approved",
+      "pickedAt",
+    ]),
+
+  placeReviewDecisions: defineTable({
+    reviewId: v.id("placeMatchReviews"),
+    closedReviewIds: v.array(v.id("placeMatchReviews")),
+    provider: providerValidator,
+    ref: v.string(),
+    choice: reviewChoiceValidator,
+    id: v.optional(idChoiceValidator),
+    placeId: v.id("places"),
+    refState: refStateValidator,
+    replacedRefs: v.array(v.string()),
+    consideredIds: v.array(v.id("places")),
+    lat: v.number(),
+    lng: v.number(),
+    observedAt: v.number(),
+    reason: v.string(),
+    confirmation: v.string(),
+    decidedAt: v.number(),
+  })
+    .index("by_provider_and_ref", ["provider", "ref"])
+    .index("by_review_id", ["reviewId"])
+    .index("by_place_id", ["placeId"])
+    .index("by_confirmation", ["confirmation"]),
+
+  placeMerges: defineTable({
+    survivorId: v.id("places"),
+    loserId: v.id("places"),
+    keep: v.array(providerIdValidator),
+    reason: v.string(),
+    confirmation: v.string(),
+    state: mergeStateValidator,
+    moved: v.array(movedIdValidator),
+    replaced: v.array(providerIdValidator),
+    redirects: v.array(v.id("places")),
+    linkSource: v.number(),
+    cursor: v.optional(v.string()),
+    results: v.record(v.string(), v.number()),
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  })
+    .index("by_state", ["state"])
+    .index("by_survivor_id", ["survivorId"])
+    .index("by_loser_id", ["loserId"])
+    .index("by_confirmation", ["confirmation"]),
 
   placeRemovals: defineTable({
     userId: v.string(),
@@ -398,6 +480,7 @@ export default defineSchema({
     longitude: v.optional(v.number()),
     placePins: v.optional(placePinsValidator),
     placesEdited: v.optional(v.boolean()),
+    confirmedPlaces: v.optional(confirmedPlacesValidator),
     isSticker: v.optional(v.boolean()),
     tags: v.array(v.string()),
     content: v.optional(v.string()),
@@ -499,6 +582,7 @@ export default defineSchema({
       }),
     ),
     placeId: v.optional(v.id("places")),
+    restrictedVenueId: v.optional(v.id("restrictedVenues")),
     matchedRef: v.optional(
       v.object({ provider: providerValidator, ref: v.string() }),
     ),
@@ -517,7 +601,53 @@ export default defineSchema({
     .index("by_item_and_key", ["itemId", "key"])
     .index("by_user_and_saved_at", ["userId", "savedAt"])
     .index("by_place_and_user", ["placeId", "userId"])
-    .index("by_apple_id_and_resolution", ["appleId", "resolution"]),
+    .index("by_restricted_venue", ["restrictedVenueId"])
+    .index("by_apple_id_and_resolution", ["appleId", "resolution"])
+    .index("by_resolution_and_apple_id", ["resolution", "appleId"]),
+
+  restrictedVenues: defineTable({
+    provider: providerValidator,
+    ref: v.string(),
+  }).index("by_provider_and_ref", ["provider", "ref"]),
+
+  savePlaceLinkJobs: defineTable({
+    itemId: v.id("items"),
+    attempts: v.number(),
+    nextAttemptAt: v.optional(v.number()),
+  })
+    .index("by_item", ["itemId"])
+    .index("by_next_attempt_at", ["nextAttemptAt"]),
+
+  savePlaceLinkRuns: defineTable({
+    state: linkRunStateValidator,
+    pause: v.optional(linkRunPauseValidator),
+    error: v.optional(v.string()),
+    batchSize: v.number(),
+    step: v.number(),
+    cursor: v.optional(v.string()),
+    until: v.number(),
+    passes: v.array(linkRunPassValidator),
+    watch: latencyWatchValidator,
+    startedAt: v.number(),
+    updatedAt: v.number(),
+    finishedAt: v.optional(v.number()),
+  }).index("by_state", ["state"]),
+
+  savePlaceReverifyRuns: defineTable({
+    ...reverifyRunFields,
+    partial: v.optional(
+      v.object({ created: v.number(), position: v.number() }),
+    ),
+    step: v.number(),
+    until: v.number(),
+    cursor: v.optional(v.string()),
+  }).index("by_state", ["state"]),
+
+  saveLatencies: defineTable({
+    stage: latencyStageValidator,
+    ms: v.number(),
+    measuredAt: v.number(),
+  }).index("by_stage_and_measured_at", ["stage", "measuredAt"]),
 
   spaces: defineTable({
     userId: v.string(),

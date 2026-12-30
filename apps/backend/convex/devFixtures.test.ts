@@ -734,3 +734,72 @@ describe("the shared list fixture", () => {
     });
   });
 });
+
+describe("lapseProForE2e", () => {
+  function stubLocalE2eBackend() {
+    vi.stubEnv("AUTH_ENABLE_ANONYMOUS", "true");
+    vi.stubEnv("E2E_FAKE_AI", "local-v1");
+    vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "ci-no-model");
+    vi.stubEnv("CONVEX_CLOUD_URL", "http://127.0.0.1:3210");
+  }
+
+  it("takes Pro away from the anonymous account on the local e2e backend", async () => {
+    stubLocalE2eBackend();
+    const { client } = await anonymousFixtureUser();
+    await client.mutation(api.devFixtures.resetCurrentUser, {});
+    await expect(
+      client.query(api.subscriptions.getEntitlement, {}),
+    ).resolves.toEqual({ status: "lifetime" });
+
+    await client.mutation(api.devFixtures.lapseProForE2e, {});
+
+    await expect(
+      client.query(api.subscriptions.getEntitlement, {}),
+    ).resolves.toEqual({ status: "lapsed", expiresAt: 1 });
+
+    await client.mutation(api.devFixtures.resetCurrentUser, {});
+    await expect(
+      client.query(api.subscriptions.getEntitlement, {}),
+    ).resolves.toEqual({ status: "lifetime" });
+  });
+
+  it.each([
+    ["the switch is off", "E2E_FAKE_AI", ""],
+    [
+      "the backend is not on 127.0.0.1",
+      "CONVEX_CLOUD_URL",
+      "https://x.convex.cloud",
+    ],
+    ["the model key is real", "GOOGLE_GENERATIVE_AI_API_KEY", "real-key"],
+  ])("refuses when %s", async (_name, variable, value) => {
+    stubLocalE2eBackend();
+    vi.stubEnv(variable, value);
+    const { client } = await anonymousFixtureUser();
+    await client.mutation(api.devFixtures.resetCurrentUser, {});
+
+    await expect(
+      client.mutation(api.devFixtures.lapseProForE2e, {}),
+    ).rejects.toThrow(/local e2e backend/);
+    await expect(
+      client.query(api.subscriptions.getEntitlement, {}),
+    ).resolves.toEqual({ status: "lifetime" });
+  });
+
+  it("leaves the anonymous bypass on when a free marker row sits on any other backend", async () => {
+    vi.stubEnv("AUTH_ENABLE_ANONYMOUS", "true");
+    const { backend, userId, client } = await anonymousFixtureUser();
+    await backend.run(async (ctx) => {
+      await ctx.db.insert("subscriptions", {
+        userId,
+        status: "lapsed",
+        expiresAt: 1,
+        productId: "e2e.free",
+        updatedAt: 1,
+      });
+    });
+
+    await expect(
+      client.query(api.subscriptions.getEntitlement, {}),
+    ).resolves.toEqual({ status: "lifetime" });
+  });
+});

@@ -8,6 +8,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { E2E_FREE_PRODUCT, onLocalE2eBackend } from "./model/e2eFreePlan";
 import {
   isDevelopmentAnonymousUser,
   liveOwner,
@@ -124,6 +125,32 @@ export const resetCurrentUser = authedMutation({
     const { userId } = ctx;
     await requireDevelopmentAnonymousUser(ctx, userId);
     return await seedFixtures(ctx, userId);
+  },
+});
+
+export const lapseProForE2e = authedMutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const { userId } = ctx;
+    await requireDevelopmentAnonymousUser(ctx, userId);
+    if (!onLocalE2eBackend()) {
+      throw new Error("Free-plan fixtures run only on the local e2e backend");
+    }
+    const sub = await ctx.db
+      .query("subscriptions")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    const lapsed = {
+      status: "lapsed" as const,
+      expiresAt: 1,
+      productId: E2E_FREE_PRODUCT,
+      updatedAt: Date.now(),
+    };
+    if (sub === null)
+      await ctx.db.insert("subscriptions", { userId, ...lapsed });
+    else await ctx.db.patch(sub._id, lapsed);
+    return null;
   },
 });
 
@@ -334,9 +361,10 @@ async function seedFixtures(
       },
       {
         name: "Marlowe's",
-        lat: 29.7604,
-        lng: -95.3698,
+        lat: 29.7549,
+        lng: -95.3624,
         city: "Houston",
+        category: "Nightlife",
         cuisine: "cocktails",
       },
     ],

@@ -9,6 +9,7 @@ import {
   requireUserId,
   authedQuery,
 } from "./model/auth";
+import { E2E_FREE_PRODUCT, onLocalE2eBackend } from "./model/e2eFreePlan";
 import { isEntitled, type SubscriptionStatus } from "./model/entitlement";
 import { rateLimiter } from "./model/rateLimiter";
 import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
@@ -30,7 +31,7 @@ export const getEntitlement = authedQuery({
   }),
   handler: async (ctx) => {
     const { userId } = ctx;
-    if (await isDevelopmentAnonymousUser(ctx, userId)) {
+    if (await developmentProBypass(ctx, userId)) {
       return { status: "lifetime" as const };
     }
     const sub = await ctx.db
@@ -97,6 +98,16 @@ export async function hasProEntitlement(
   return await hasProEntitlementAt(ctx, userId, Date.now());
 }
 
+async function developmentProBypass(
+  ctx: QueryCtx | MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  if (!(await isDevelopmentAnonymousUser(ctx, userId))) return false;
+  if (!onLocalE2eBackend()) return true;
+  const sub = await subscriptionFor(ctx, userId);
+  return sub?.productId !== E2E_FREE_PRODUCT;
+}
+
 async function subscriptionFor(
   ctx: QueryCtx | MutationCtx,
   userId: Id<"users">,
@@ -112,7 +123,7 @@ export async function hasProEntitlementAt(
   userId: Id<"users">,
   now: number,
 ): Promise<boolean> {
-  if (await isDevelopmentAnonymousUser(ctx, userId)) return true;
+  if (await developmentProBypass(ctx, userId)) return true;
   const sub = await subscriptionFor(ctx, userId);
   return sub !== null && isEntitled(sub.status, sub.expiresAt, now);
 }
@@ -121,7 +132,7 @@ export async function hasProEntitlementStatus(
   ctx: QueryCtx | MutationCtx,
   userId: Id<"users">,
 ): Promise<boolean> {
-  if (await isDevelopmentAnonymousUser(ctx, userId)) return true;
+  if (await developmentProBypass(ctx, userId)) return true;
   const sub = await subscriptionFor(ctx, userId);
   return sub !== null && isEntitled(sub.status, sub.expiresAt, sub.updatedAt);
 }

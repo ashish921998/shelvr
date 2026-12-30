@@ -22,7 +22,7 @@ struct CityDateView: View {
   @State private var timeEdited = false
   @State private var kinds = DateKinds.loading
   @State private var ask: DateAsk?
-  @State private var cache: [DateAsk: CityDate] = [:]
+  @State private var cache: [DateAsk: Fetched] = [:]
   @State private var result: CityDate?
   @State private var evening: Evening?
   @State private var reversed = false
@@ -54,6 +54,8 @@ struct CityDateView: View {
   @State private var confirmingDelete = false
   @State private var deleteFailed = false
   @State private var cityZone: String?
+  @State private var keeping: [EveningStop]?
+  @State private var plannedWhen: Chosen?
 
   init(city: String, listID: String?, selectedDate: PlanDay?, savedID: String? = nil, firstSpot: DateStart? = nil,
     open: @escaping (AppLink) -> Void) {
@@ -134,7 +136,7 @@ struct CityDateView: View {
         Task { await refresh() }
       }
     }
-    .sheet(isPresented: $editingWhen) { DateWhenSheet(day: $day, minutes: $minutes, city: city) { timeEdited = true } }
+    .sheet(isPresented: $editingWhen, onDismiss: planAgain) { DateWhenSheet(day: $day, minutes: $minutes, city: city) { timeEdited = true } }
     .sheet(isPresented: $previewing) { DateInviteSheet(text: inviteText) }
     .alert(copy("errors.tryAgain"), isPresented: $deleteFailed) { Button(copy("common.close")) {} }
   }
@@ -313,7 +315,7 @@ struct CityDateView: View {
     switch stop.source {
     case "save": return copy("share.savedFragment")
     case "list": return copy("datePlan.fromList")
-    case "suggested": return copy("firstPlan.suggested")
+    case "suggested", "catalog": return copy("firstPlan.suggested")
     default: return nil
     }
   }
@@ -508,7 +510,7 @@ struct CityDateView: View {
     guard ask != option else { return }
     ask = option
     failure = nil
-    if let cached = cache[option] { show(cached) }
+    if let cached = cached(option) { show(cached) }
     else {
       result = nil; evening = nil
       Task { await refresh() }
@@ -519,7 +521,7 @@ struct CityDateView: View {
     anchor = nil
     failure = nil
     result = nil; evening = nil
-    if let ask, let cached = cache[ask] { show(cached) } else { Task { await refresh() } }
+    if let ask, let cached = cached(ask) { show(cached) } else { Task { await refresh() } }
   }
 
   private func held(_ fetched: CityDate) -> CityDate? {
@@ -530,9 +532,13 @@ struct CityDateView: View {
   private func show(_ fetched: CityDate) {
     let held = held(fetched)
     let plan = held ?? fetched
+    plannedWhen = chosenWhen
     result = plan
-    evening = plan.evenings.first
-    reversed = held != nil && replacing?.startsWithSecond == true
+    let kept = keeping.flatMap { plan.evening(keeping: $0) }
+    evening = kept ?? plan.evenings.first
+    reversed = kept.map { keeping?.first?.slot == "second" && !plan.keepsOrder($0) }
+      ?? (held != nil && replacing?.startsWithSecond == true)
+    keeping = nil
     triedFirst = []; triedSecond = []
     if held == nil { matchSavedOrder() }
     if !timeEdited { minutes = matchedMinute ?? DateClock.suggestedStart(kind: plan.kind, on: day, now: .now) }
@@ -559,6 +565,24 @@ struct CityDateView: View {
     else { triedSecond = date.nextRound(triedSecond, from: index, to: next.second); triedFirst = [] }
     Analytics.capture("date_plan_swapped", ["slot": first ? "first" : "second", "swapped": true])
     evening = next
+    if date.keepsOrder(next) { reversed = false }
+  }
+
+  private struct Chosen: Equatable { let day: PlanDay; let minutes: Int? }
+  private var chosenWhen: Chosen { Chosen(day: day, minutes: timeEdited ? minutes : nil) }
+
+  private struct Fetched { let plan: CityDate; let chosen: Chosen }
+
+  private func cached(_ ask: DateAsk) -> CityDate? {
+    guard let fetched = cache[ask], fetched.plan.dependsOnTime != true || fetched.chosen == chosenWhen else { return nil }
+    return fetched.plan
+  }
+
+  private func planAgain() {
+    guard listID == nil, !showsSaved, let result, result.dependsOnTime == true, plannedWhen != chosenWhen else { return }
+    keeping = shownStops
+    self.result = nil; evening = nil
+    Task { await refresh() }
   }
 
   private func refresh() async {
@@ -567,31 +591,34 @@ struct CityDateView: View {
     guard !busy else { return }
     busy = true
     defer { busy = false }
-    while let ask, anchor != nil || cache[ask] == nil, anchor != nil || kinds.offers(ask.rawValue) {
+    while let ask, anchor != nil || cached(ask) == nil, anchor != nil || kinds.offers(ask.rawValue) {
       let asked = (ask, anchor)
-      await fetch(ask, anchor: anchor)
-      if self.ask == asked.0 && self.anchor == asked.1 { break }
+      let outdated = await fetch(ask, anchor: anchor)
+      if self.ask == asked.0 && self.anchor == asked.1 && !outdated { break }
     }
   }
 
-  private func fetch(_ ask: DateAsk, anchor: DateStart?) async {
-    guard let owner = backend.userID else { return }
+  private func fetch(_ ask: DateAsk, anchor: DateStart?) async -> Bool {
+    guard let owner = backend.userID else { return false }
+    let chosen = chosenWhen
+    let when = DateWhen(day: day, chosen: minutes, timeEdited: timeEdited, now: .now)
     let session = backend.sessionGeneration
     failure = nil
     if anchor != nil { result = nil; evening = nil }
     Analytics.capture("date_plan_started", ["kind": ask.rawValue])
     do {
-      let plan = try await backend.planDate(city: city, kind: ask.rawValue, locale: copy.locale, listID: listID, firstSpot: anchor)
-      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      let plan = try await backend.planDate(city: city, kind: ask.rawValue, locale: copy.locale, listID: listID, firstSpot: anchor, when: when)
+      guard backend.userID == owner, backend.sessionGeneration == session else { return false }
       Analytics.capture("date_plan_made", ["kind": plan.kind, "asked": ask.rawValue, "status": plan.status, "evenings": plan.evenings.count,
-        "suggested": plan.stops.filter { $0.source == "suggested" }.count])
-      if anchor == nil { cache[ask] = plan }
+        "suggested": plan.stops.filter { $0.source == "suggested" }.count, "catalog": plan.stops.filter { $0.source == "catalog" }.count])
+      if listID == nil, plan.dependsOnTime == true, chosen != chosenWhen { return true }
+      if anchor == nil { cache[ask] = Fetched(plan: plan, chosen: chosen) }
       if self.ask == ask && self.anchor == anchor { show(plan) }
     } catch {
-      guard backend.userID == owner, backend.sessionGeneration == session else { return }
+      guard backend.userID == owner, backend.sessionGeneration == session else { return false }
       let reason = PastedLink.planningFailure(error)
       Analytics.capture("date_plan_failed", ["reason": reason])
-      guard self.ask == ask && self.anchor == anchor else { return }
+      guard self.ask == ask && self.anchor == anchor else { return false }
       switch reason {
       case "pro_required":
         failure = .needsPro
@@ -600,6 +627,7 @@ struct CityDateView: View {
       default: failure = .failed
       }
     }
+    return false
   }
 
   private func save(_ stops: [EveningStop], kind: String?, canOffer: Bool = true) async {
@@ -664,7 +692,7 @@ struct CityDateView: View {
     result = nil; evening = nil
     ask = plan.kind.flatMap(DateAsk.init(rawValue:)) ?? DateAsk.suggested(by: kinds, day: day, now: .now) ?? .surprise
     editingAsk = ask
-    if anchor == nil, let ask, let cached = cache[ask] { show(cached) } else { Task { await refresh() } }
+    if anchor == nil, let ask, let cached = cached(ask) { show(cached) } else { Task { await refresh() } }
   }
 
   private func finishEdit(at id: String, on day: PlanDay) {

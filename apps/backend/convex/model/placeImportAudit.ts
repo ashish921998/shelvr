@@ -11,6 +11,7 @@ const VENUE_COUNTERS = {
   liveVenues: "info",
   hiddenVenues: "info",
   catalogVenuesWithoutRef: "investigate",
+  catalogVenuesAddedByHand: "info",
   catalogVenuesPicked: "investigate",
   catalogVenuesWithoutRun: "info",
   venuesHiddenByOperation: "info",
@@ -82,7 +83,12 @@ export async function auditVenue(
     .query("placeProviderRefs")
     .withIndex("by_place_and_provider", (q) => q.eq("placeId", row._id))
     .first();
-  if (ref === null) counts.catalogVenuesWithoutRef++;
+  if (ref !== null) return;
+  counts[
+    row.verification === "editor"
+      ? "catalogVenuesAddedByHand"
+      : "catalogVenuesWithoutRef"
+  ]++;
 }
 
 export async function auditFact(

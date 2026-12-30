@@ -278,7 +278,7 @@ provider decision in the architecture is settled.
 | 3B.2  | Canonical matching, city resolution, provider refs, conflicts, bounded and resumable ingestion, `placeDetails` | Merged and deployed                                                 |
 | 3B.3  | Lisbon pilot: isolated development import, dry-run report, repeat-import check, performance, runbook           | Merged in #1287. Nothing imported into production                   |
 | 3B.4A | Safe catalog rollback and venue visibility controls                                                            | Merged in #1288. Checked on a real local backend                    |
-| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | Proposed                                                            |
+| 3B.4B | Identity review resolution and controlled catalog-to-catalog merging                                           | In review. The check on a real local backend has not run            |
 | 3B.4C | Import matcher performance optimization and verification                                                       | Proposed                                                            |
 | 3B.5  | Controlled central Lisbon production pilot                                                                     | Proposed. Needs explicit approval and the readiness decisions below |
 
@@ -423,11 +423,58 @@ Confirm its production deploy before any import.
 - **Rollback.** Finish, cancel or restore every operation, revert the code, and keep the fields, the index and the tables declared. Keep
   `model/catalogSearch.ts`, its call in `searchCatalog` and its test too, or the stale search results come back.
 
-### Phases 3B.4B, 3B.4C and 3B.5, proposed
+### Phase 3B.4B
 
-- **3B.4B: identity review resolution and controlled catalog-to-catalog merging.** An internal function that settles an identity
-  review, and one that merges two catalog venues. A venue hidden by an operation needs a rule there: today it is never merged, and a
-  merged venue is never restored.
+Identity review resolution and controlled catalog-to-catalog merging. Built, in review, not deployed.
+
+- **Why.** The pilot left open reviews and duplicates that an import cannot settle, and nothing could answer them.
+- **Built.** See "Phase 3B.4B as built" in the design. The tables `placeReviewDecisions` and `placeMerges`, internal functions in
+  `placeIdentityReviews.ts` and `placeMerges.ts`, and the operator's tool `tools/place-identity.mjs`. No cron, public function or client change.
+- **Supported.** Settle an open `ambiguous_match`, `provider_conflict` or `incomplete_candidates` as an existing catalog venue or a new one. Merge one
+  catalog venue into another, with its ids, redirects, reviews and private links.
+- **Refused.** Anything with Apple data, a live, hidden or merged venue, a loser with editorial facts, city and field reviews, a record that a newer
+  import did not confirm, and any id that would have to be taken from another venue.
+- **Changed in the importers.** They respect an operator's answer, and every open review of a record takes the values of the newest release. A review about a second id stores its record, and no other record changes it. A new record with a second id
+  that an operator retired goes to review near that id's venue, and always when that venue has an Apple point. `places:storeCatalog` waits for an open merge
+  and no longer merges away a venue that others were merged into.
+- **Tested.** On `convex-test`: `placeIdentityReviews.test.ts`, `placeMerges.test.ts` with a Lisbon-style case beside four live Apple venues, random imports, answers,
+  merges, hides and restores in `placeIdentity.property.test.ts`, the tool in `tools/place-identity.test.mjs`, and all 16 steps of the local check
+  in `placeIdentity.workflow.test.ts`.
+- **Checked on a real backend.** The first 14 steps of `tools/verify-place-identity.mjs` passed on an isolated self-hosted Convex backend. The pull request links the run.
+- **Not verified.** Steps 15 and 16 on a real backend, which must pass before the merge.
+  Real overlap of two operators, speed at the size of central Lisbon, and any run on the shared development deployment or on production.
+- **Deploy.** Two new tables and four optional fields on `placeMatchReviews`: `proposedRef`, `countryCode`, `region` and `kind`, so any order with other work is safe.
+- **Rollback.** Finish every open merge, revert the code and keep both tables and the fields declared. A merge itself stays.
+- **Left for 3B.5.** The pilot's copy was imported by older code, so import it again with this code before settling anything as new. The Apple question, so duplicates of the four live venues can be settled. The decisions on Foursquare rows and attribution. An operator's pass over the
+  pilot's duplicates and reviews, on a local copy first. A split for a wrong merge is not built and not planned here.
+
+### Phase 5B
+
+Link sync for new and changed saves, its recovery, sweep and daily audit. Built and on in production.
+
+- **Built.** See [Phase 5B as built](save-venue-migration.md#phase-5b-as-built). The table `savePlaceLinkJobs`, two crons, and the Apple Place ID in the venue editor.
+- **On.** The owner reported on 27 December 2026 that `SAVE_PLACE_LINKS_ENABLED` is `true` in production.
+- **Not done.** The production preview was not refreshed. The last record has 734 distinct Apple IDs and 0 matches.
+- **Activation.** Its date, preview and first audit are not recorded yet. Record them here: the Phase 6 backfill waits for two weeks of clean audits from that date.
+
+### Phase 6
+
+The backfill that links older saves, its audits, and one shared restricted record for each eligible ID with no verified venue. Built, not deployed.
+
+- **Built.** See [Phase 6 as built](save-venue-migration.md#phase-6-as-built). The tables `savePlaceLinkRuns`, `restrictedVenues` and `saveLatencies`, a daily sweep of unused records, internal functions in `savePlaceBackfill.ts`, and more checks in the daily audit.
+  No public function or client change, and no cron starts the backfill.
+- **Decision, 27 December 2026.** A private candidate for each save is not enough. New, edited and older saves share one restricted record for each eligible ID. Later that day: only a place that one Apple lookup by our server confirmed, by name, city or point, ID and a category on a short list, is eligible. Everything else stays private. The final decision that day adds hotels and shops to that list, under the same rules, and leaves the place a person stays at on a trip out of it. A record is never searchable by itself. See [the shared record](save-venue-migration.md#the-shared-record-of-an-unverified-id).
+- **Not behind a control.** Each lookup that already runs also keeps its evidence in `items.confirmedPlaces`, from the merge on. No app can read it.
+- **Off.** `SAVE_PLACE_VENUES_ENABLED` and `SAVE_PLACE_BACKFILL_ENABLED` are not set anywhere. Merging creates no record and starts no backfill.
+- **Checked on a real backend.** All ten steps of `tools/verify-save-place-backfill.mjs`, and all eleven of `tools/verify-save-place-links.mjs`, passed on an isolated self-hosted Convex backend.
+- **Preview, 27 December 2026.** The owner reported 576 saves and 1,124 candidate places, none confirmed: 1,016 with no evidence and 108 with no category. It only finished at one save a page, so previews and batches now read smaller pages by themselves after a timeout.
+- **Older saves.** [A separate job](save-venue-migration.md#check-older-saves-against-apple) can ask Apple about the 1,016. It is built and off: `SAVE_PLACE_REVERIFY_ENABLED` is not set anywhere, and it has never called Apple. Record its estimate, first five and final counts here.
+- **Not verified.** Anything on production, a restored backup, and save, edit, retry, delete, planning and offline reconnect on an iPhone and an Android phone.
+- **Rollout.** Not started. First the shared records, for current saves, with a clean audit. Then the backfill, which waits for Phase 5B's two weeks of clean audits. Record here the preview, the first ten saves, each pass's counts, the second pass's zero writes and the final `verify`.
+- **Rollback.** Turn both controls off, keep every link and record, and keep the tables and both fields (`savePlaceLinks.restrictedVenueId` and `items.confirmedPlaces`) declared.
+
+### Phases 3B.4C and 3B.5, proposed
+
 - **3B.4C: import matcher performance optimization and verification.** Remove the two text searches that the pilot found redundant, and
   show that the catalog stays the same. The matcher searches one index twice with different cities in one mutation, so Convex may miss a
   conflict on that read. The read of `by_search_name_and_lat` still conflicts for a namesake nearby.

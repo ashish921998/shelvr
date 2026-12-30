@@ -55,6 +55,7 @@ import app.shelvr.kit.city.CityCalls
 import app.shelvr.kit.city.CityDate
 import app.shelvr.kit.city.DateStart
 import app.shelvr.kit.city.DateWalk
+import app.shelvr.kit.city.DateWhen
 import app.shelvr.kit.city.EveningStop
 import app.shelvr.kit.city.PlanCalendar
 import app.shelvr.kit.city.PlanDay
@@ -136,7 +137,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
         Analytics.capture("date_plan_started", mapOf("kind" to kind))
         planning.start {
             val next = try {
-                val plan = backend.act<CityDate>(CityCalls.planDate(city, kind, backend.locale, listId, firstSpot))
+                val plan = backend.act<CityDate>(CityCalls.planDate(city, kind, backend.locale, listId, firstSpot, day?.let { DateWhen.on(it) }))
                 Analytics.capture(
                     "date_plan_made",
                     mapOf(
@@ -145,6 +146,7 @@ fun DatePlanScreen(city: String, listId: String?, day: PlanDay?, navigator: City
                         "status" to plan.status,
                         "evenings" to plan.evenings.size,
                         "suggested" to plan.stops.count { it.source == "suggested" },
+                        "catalog" to plan.stops.count { it.source == "catalog" },
                     ),
                 )
                 val evening = plan.evenings.firstOrNull()?.takeIf { it.first in plan.stops.indices && it.second in plan.stops.indices }
@@ -305,6 +307,9 @@ private fun StopCard(date: CityDate, walk: DateWalk, first: Boolean, walked: (Da
     SectionCard(Modifier.testTag(if (first) "date_first" else "date_second")) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stop.name, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif)
+            if (stop.source == "catalog") {
+                Text(stringResource(R.string.firstPlan_suggested), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             stop.why?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             TextButton(onClick = {
                 Analytics.capture("date_plan_stop_opened", mapOf("source" to stop.source, "action" to "maps"))

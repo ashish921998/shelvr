@@ -143,14 +143,14 @@ export async function fetchImageAspectRatio(
       Range: "bytes=0-131071",
     },
   });
-  if (!result.ok) {
-    return undefined;
-  }
-  const size = readImageSize(result.bytes);
-  if (size && size.width > 0 && size.height > 0) {
-    return size.width / size.height;
-  }
-  return undefined;
+  return result.ok ? imageAspectRatio(result.bytes) : undefined;
+}
+
+export function imageAspectRatio(bytes: Uint8Array): number | undefined {
+  const size = readImageSize(bytes);
+  return size && size.width > 0 && size.height > 0
+    ? size.width / size.height
+    : undefined;
 }
 
 function firstTitleText(html: string): string | undefined {
@@ -255,6 +255,7 @@ export type PageData = {
   description?: string;
   heroImageUrl?: string;
   heroAspectRatio?: number;
+  heroSizeGuessed?: true;
   siteName?: string;
   author?: string;
   content?: string;

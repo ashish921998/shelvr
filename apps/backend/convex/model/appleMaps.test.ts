@@ -355,6 +355,38 @@ describe("appleMapsLookup", () => {
 });
 
 describe("appleMapsFind", () => {
+  it.each([
+    ["agree", 38.7, "I1"],
+    ["put it at different points", 41.1, undefined],
+  ])(
+    "confirms a venue that two searches found only when they %s",
+    async (_name, latitude, appleId) => {
+      const near = { lat: 38.7, lng: -9.1 };
+      const venue = {
+        id: "I1",
+        name: "Ramiro",
+        poiCategory: "Restaurant",
+        structuredAddress: { locality: "Lisbon" },
+        coordinate: { latitude: 38.7, longitude: -9.1 },
+      };
+      const first = { ...venue, coordinate: { latitude, longitude: -9.1 } };
+      const found = await appleMapsFind(
+        "token",
+        { target: "place", name: "Ramiro" },
+        "Ramiro",
+        near,
+        vi.fn(async (input: string) =>
+          Response.json({
+            results: input.includes("Address") ? [first] : [venue],
+          }),
+        ) as unknown as typeof fetch,
+      );
+      expect(found).toMatchObject({ appleId: "I1", ...near });
+      const confirmed = typeof found === "object" ? found?.onlyVenue : null;
+      expect(confirmed?.appleId).toBe(appleId);
+    },
+  );
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

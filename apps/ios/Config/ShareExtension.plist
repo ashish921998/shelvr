@@ -29,5 +29,7 @@
 	<string>group.$(SHELVR_APP_ID)</string>
 	<key>ShelvrConvexURL</key>
 	<string>$(SHELVR_CONVEX_URL)</string>
+	<key>ShelvrURLScheme</key>
+	<string>$(SHELVR_URL_SCHEME)</string>
 </dict>
 </plist>

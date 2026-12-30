@@ -6,6 +6,7 @@ const DEFAULT_PAGE = 25;
 const MAX_PAGE = 100;
 const PAGE_BYTES = 4 * 1024 * 1024;
 const READ_BUDGET = 8 * 1024 * 1024;
+const QUERY_BUDGET = 3_000;
 
 export type Severity = "blocks" | "investigate" | "info";
 
@@ -139,8 +140,8 @@ export function pageResult<Fields extends PropertyValidators>(fields: Fields) {
 }
 
 export async function overBudget(ctx: QueryCtx): Promise<boolean> {
-  const { bytesRead } = await ctx.meta.getTransactionMetrics();
-  return bytesRead.used > READ_BUDGET;
+  const { bytesRead, databaseQueries } = await ctx.meta.getTransactionMetrics();
+  return bytesRead.used > READ_BUDGET || databaseQueries.used > QUERY_BUDGET;
 }
 
 export type CountPage<S extends Record<string, Severity>> =
@@ -170,13 +171,46 @@ export async function countPage<Row, S extends Record<string, Severity>>(
   return { kind: "page", counts, isDone, continueCursor };
 }
 
-export type Scan = { pages: number; maxPages: number; complete: boolean };
+const SCAN_MS = 8 * 60 * 1000;
+const GROW_AFTER = 20;
+
+export const scanStopValidator = v.union(
+  v.literal("limit"),
+  v.literal("pages"),
+  v.literal("time"),
+  v.literal("error"),
+);
+
+export type ScanStop = typeof scanStopValidator.type;
+
+export type Scan = {
+  pages: number;
+  maxPages: number;
+  deadline: number;
+  complete: boolean;
+  stopped?: ScanStop;
+};
 
 export const startScan = (maxPages: number): Scan => ({
   pages: 0,
   maxPages,
+  deadline: Date.now() + SCAN_MS,
   complete: true,
 });
+
+export const isLimitError = (error: unknown): boolean =>
+  error instanceof Error &&
+  /timed out|too many|too large|out of memory/i.test(error.message);
+
+async function readOrStop<P>(
+  read: () => Promise<P>,
+): Promise<P | "limit" | "error"> {
+  try {
+    return await read();
+  } catch (error) {
+    return isLimitError(error) ? "limit" : "error";
+  }
+}
 
 export async function scan<
   P extends { isDone: boolean; continueCursor: string },
@@ -191,19 +225,31 @@ export async function scan<
 ): Promise<void> {
   let cursor: string | null = null;
   let size = pageSize;
+  let steady = 0;
+  const stop = (reason: ScanStop) => {
+    state.complete = false;
+    state.stopped ??= reason;
+  };
   while (state.pages < state.maxPages) {
-    const page = await read(cursor, size);
+    if (Date.now() >= state.deadline) return stop("time");
+    const page = await readOrStop(() => read(cursor, size));
     state.pages++;
-    if (page.kind === "overBudget") {
-      if (size === 1) break;
+    if (page === "error") return stop("error");
+    if (page === "limit" || page.kind === "overBudget") {
+      if (size === 1) return stop("limit");
       size = Math.ceil(size / 2);
+      steady = 0;
       continue;
     }
     fold(page);
     if (page.isDone) return;
     cursor = page.continueCursor;
+    steady++;
+    if (steady < GROW_AFTER) continue;
+    size = Math.min(pageSize, size * 2);
+    steady = 0;
   }
-  state.complete = false;
+  stop("pages");
 }
 
 export async function scanCounts<S extends Record<string, Severity>>(

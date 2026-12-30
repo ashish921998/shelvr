@@ -39,7 +39,9 @@ const WALL_CLOCK_FORMAT: Intl.DateTimeFormatOptions = {
   hourCycle: "h23",
 };
 
-function wallClockFormatter(timezone: string | undefined): Intl.DateTimeFormat {
+export function wallClockFormatter(
+  timezone: string | undefined,
+): Intl.DateTimeFormat {
   if (timezone !== undefined && timezone.length <= MAX_TIMEZONE_LENGTH) {
     try {
       return new Intl.DateTimeFormat("en-US", {
@@ -56,7 +58,10 @@ function wallClockFormatter(timezone: string | undefined): Intl.DateTimeFormat {
   });
 }
 
-function localTimestamp(formatter: Intl.DateTimeFormat, instant: number) {
+export function localTimestamp(
+  formatter: Intl.DateTimeFormat,
+  instant: number,
+) {
   const parts = formatter.formatToParts(instant);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((entry) => entry.type === type)?.value);

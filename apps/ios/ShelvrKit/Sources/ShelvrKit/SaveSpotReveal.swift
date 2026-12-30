@@ -65,6 +65,10 @@ public enum SaveSpotReveal: Equatable, Sendable {
     return places.map { !pinned($0) && !onMap.contains(SpotName.key($0.name)) }
   }
 
+  public static func unmappedRow(named name: String, in places: [EditablePlace]) -> Int? {
+    zip(places, unmappedRows(places)).enumerated().first { $0.element.1 && $0.element.0.name == name }?.offset
+  }
+
   public static func unmapped(_ places: [EditablePlace]) -> [String] {
     var seen = Set<String>()
     return zip(places, unmappedRows(places)).filter(\.1).map(\.0.name).filter { seen.insert(SpotName.key($0)).inserted }

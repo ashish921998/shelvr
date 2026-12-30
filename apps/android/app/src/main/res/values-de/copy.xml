@@ -210,6 +210,8 @@
     <string name="share_savedLinkHelp" formatted="false">Prüfen Sie in Shelvr unter „%{library}“ → „%{allSaves}“, ob der Link dort ist.</string>
     <string name="share_savedNoPlaces" formatted="false">Der Link ist in Shelvr unter „%{library}“ → „%{allSaves}“ gespeichert.</string>
     <string name="share_readFailedHelp" formatted="false">Wenn der Link in Shelvr unter „%{library}“ → „%{allSaves}“ erscheint, öffnen Sie ihn und tippen Sie auf „%{retry}“, falls verfügbar.</string>
+    <string name="share_linkWaiting" formatted="false">Dieser Link wartet auf diesem Gerät. Du musst ihn nicht noch einmal teilen.</string>
+    <string name="share_openForPlans" formatted="false">Öffne Shelvr, um die Abos anzusehen.</string>
     <string name="share_queued" formatted="false">Hinzugefügt. Öffnen Sie Shelvr, um das Speichern abzuschließen.</string>
     <string name="share_queuedSignIn" formatted="false">Hinzugefügt. Öffnen Sie Shelvr und melden Sie sich an, um das Speichern abzuschließen.</string>
     <string name="account_signInTitle" formatted="false">Melde dich an, um deine Orte und Reisen zu synchronisieren.</string>
@@ -431,7 +433,6 @@
     <string name="onboarding_joinList" formatted="false">Beitreten</string>
     <string name="onboarding_noInviteTitle" formatted="false">Kein Einladungslink gefunden</string>
     <string name="onboarding_noInviteBody" formatted="false">Kopiere den Einladungslink, den du bekommen hast, und tippe dann noch einmal auf Beitreten.</string>
-    <string name="splash_mapCredit" formatted="false">© OpenStreetMap-Mitwirkende · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Intro überspringen</string>
     <string name="refundConsent_title" formatted="false">Aktualisierte Bedingungen</string>
     <string name="refundConsent_disclosure" formatted="false">Wir haben unsere Bedingungen für Rückerstattungsprüfungen durch Apple aktualisiert. Wenn du unten zustimmst, akzeptierst du die aktualisierten Bedingungen und erlaubst Shelvr, über RevenueCat Kauf- und Bereitstellungsinformationen an Apple weiterzugeben, wenn du eine Rückerstattung beantragst. Apple trifft die endgültige Entscheidung. Deine Speicherungen und die Orte darin gehören nicht dazu.</string>
@@ -732,6 +733,7 @@
     <string name="spots_addMissing" formatted="false">Fehlt ein Ort?</string>
     <string name="spots_cityNotSet" formatted="false">Stadt nicht angegeben</string>
     <string name="spots_notOnMap" formatted="false">Noch nicht auf der Karte</string>
+    <string name="spots_findOnMap" formatted="false">Auf der Karte finden</string>
     <string name="spots_placesFailed" formatted="false">Nicht alle Orte konnten geladen werden</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} ist noch nicht auf der Karte</item>
@@ -775,6 +777,7 @@
     <string name="placeCorrection_title" formatted="false">Orte bearbeiten</string>
     <string name="placeCorrection_hint" formatted="false">Korrigiere einen Treffer oder ergänze einen fehlenden Ort. Bestehende Reisen bleiben unverändert.</string>
     <string name="placeCorrection_replace" formatted="false">Ort ersetzen</string>
+    <string name="placeCorrection_replacing" formatted="false">„%{name}“ wird ersetzt</string>
     <string name="placeCorrection_remove" formatted="false">Entfernen</string>
     <string name="placeCorrection_city" formatted="false">Stadt</string>
     <string name="placeCorrection_search" formatted="false">Orte suchen</string>

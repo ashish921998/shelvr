@@ -210,6 +210,8 @@
     <string name="share_savedLinkHelp" formatted="false">Check Shelvr under %{library} → %{allSaves} to see if the link is there.</string>
     <string name="share_savedNoPlaces" formatted="false">The link is saved in Shelvr under %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">If the link appears in Shelvr under %{library} → %{allSaves}, open it and tap %{retry} if available.</string>
+    <string name="share_linkWaiting" formatted="false">This link is waiting on this device. You don’t need to share it again.</string>
+    <string name="share_openForPlans" formatted="false">Open Shelvr to see plans.</string>
     <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
     <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>
     <string name="account_signInTitle" formatted="false">Sign in to keep your places and trips in sync.</string>
@@ -431,7 +433,6 @@
     <string name="onboarding_joinList" formatted="false">Join it</string>
     <string name="onboarding_noInviteTitle" formatted="false">No invite link found</string>
     <string name="onboarding_noInviteBody" formatted="false">Copy the invite link you were sent, then tap Join it again.</string>
-    <string name="splash_mapCredit" formatted="false">© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles</string>
     <string name="splash_skip" formatted="false">Skip intro</string>
     <string name="refundConsent_title" formatted="false">Updated terms</string>
     <string name="refundConsent_disclosure" formatted="false">We have updated our terms to cover Apple refund reviews. By agreeing below, you accept the updated terms and allow Shelvr, through RevenueCat, to share purchase and delivery information with Apple when you request a refund. Apple makes the final decision. Your saves and the places in them are not part of this.</string>
@@ -732,6 +733,7 @@
     <string name="spots_addMissing" formatted="false">Missing a place?</string>
     <string name="spots_cityNotSet" formatted="false">City not set</string>
     <string name="spots_notOnMap" formatted="false">Not on the map yet</string>
+    <string name="spots_findOnMap" formatted="false">Find on map</string>
     <string name="spots_placesFailed" formatted="false">Couldn’t load every place</string>
     <plurals name="spots_unmapped" tools:ignore="ImpliedQuantity,UnusedQuantity">
         <item quantity="one">%{formattedCount} isn’t on the map yet</item>
@@ -775,6 +777,7 @@
     <string name="placeCorrection_title" formatted="false">Edit places</string>
     <string name="placeCorrection_hint" formatted="false">Correct a match or add a missed place. Existing trips stay unchanged.</string>
     <string name="placeCorrection_replace" formatted="false">Replace place</string>
+    <string name="placeCorrection_replacing" formatted="false">Replacing %{name}</string>
     <string name="placeCorrection_remove" formatted="false">Remove</string>
     <string name="placeCorrection_city" formatted="false">City</string>
     <string name="placeCorrection_search" formatted="false">Search places</string>

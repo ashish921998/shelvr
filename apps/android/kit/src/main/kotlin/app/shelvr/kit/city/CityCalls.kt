@@ -36,13 +36,18 @@ object CityCalls {
         ),
     )
 
-    fun planDate(city: String, kind: String, locale: String, listId: String? = null, firstSpot: DateStart? = null) = ConvexCall(
+    fun planDate(city: String, kind: String, locale: String, listId: String? = null, firstSpot: DateStart? = null, whenPlanned: DateWhen? = null) = ConvexCall(
         "datePlans:makeDatePlan",
         buildMap {
             put("city", city)
             put("kind", kind)
             put("locale", locale)
-            listId?.let { put("listId", it) }
+            if (listId != null) {
+                put("listId", listId)
+            } else {
+                put("curated", true)
+                whenPlanned?.let { put("when", mapOf("date" to it.date, "classic" to it.classic.toDouble(), "lowkey" to it.lowkey.toDouble())) }
+            }
             firstSpot?.let { spot ->
                 put(
                     "firstSpot",
@@ -65,7 +70,9 @@ object CityCalls {
         },
     )
 
-    fun dateKinds(city: String) = ConvexCall("datePlanData:listDateKinds", mapOf("city" to city))
+    fun dateKinds(city: String) = ConvexCall("datePlanData:listDateKinds", mapOf("city" to city, "curated" to true))
+
+    fun curatedCity(name: String) = ConvexCall("datePlanData:curatedCity", mapOf("name" to name))
 
     fun mapPlaces() = ConvexCall("mapPlaces:listMapPlaces")
 
