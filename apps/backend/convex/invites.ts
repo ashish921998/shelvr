@@ -10,7 +10,10 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { authedMutation, authedQuery, liveOwner } from "./model/auth";
 import { isDevDeployment } from "./model/deployment";
 import {
+  adjustCodeCounts,
   afterGrant,
+  changeInviteStatus,
+  countLegacyBatch,
   DAY_TWO_READING_WAIT_MS,
   DAY_TWO_RECHECK_MS,
   dayTwoWindow,
@@ -18,6 +21,8 @@ import {
   INVITE_REDEEM_WINDOW_MS,
   INVITE_YEAR_MS,
   INVITE_YEARLY_CAP,
+  inviteCodeOf,
+  inviteCounts,
   invitesEnabled,
   newInviteCode,
   normalizeInviteCode,
@@ -39,7 +44,6 @@ import { reconcileRevenueCatCustomers } from "./model/revenuecatReconcile";
 const LEGACY_READ_LIMIT = 15_000;
 const COUNT_BATCH = 250;
 const COUNT_STATUSES = ["rewarded", "granting", "pending"] as const;
-const EMPTY_COUNTS = { pendingFriends: 0, earnedMonths: 0 };
 const CODE_TRIES = 5;
 const STALL_GRACE_MS = 60 * 60_000;
 const STALL_BATCH = 100;
@@ -54,106 +58,47 @@ const redeemStatus = v.union(
   v.literal("unavailable"),
 );
 
-type InviteStatus = Doc<"invites">["status"];
-type Counts = NonNullable<Doc<"inviteCodes">["counts"]>;
-
-function countInvite(
-  counts: Counts,
-  status: InviteStatus | undefined,
-  delta: number,
-) {
-  if (status === "pending") counts.pendingFriends += delta;
-  if (status === "granting" || status === "rewarded")
-    counts.earnedMonths += delta;
-}
-
-const idleCursor = v.object({ status: v.string(), referrerId: v.id("users") });
+const idleCursor = v.object({
+  status: v.union(...COUNT_STATUSES.map((status) => v.literal(status))),
+  referrerId: v.id("users"),
+});
 
 async function legacyInvites(
   ctx: QueryCtx,
-  referrerId: Id<"users"> | undefined,
   limit: number,
-  after?: typeof idleCursor.type,
+  scope: { referrerId: Id<"users"> } | { after?: typeof idleCursor.type },
 ) {
   const rows: Doc<"invites">[] = [];
-  const start = after
-    ? COUNT_STATUSES.findIndex((status) => status === after.status)
-    : 0;
+  const after = "after" in scope ? scope.after : undefined;
+  const start = after ? COUNT_STATUSES.indexOf(after.status) : 0;
   for (const status of COUNT_STATUSES.slice(start)) {
     const batch = await ctx.db
       .query("invites")
       .withIndex("by_counted_and_status_and_referrerId", (q) => {
         const active = q.eq("counted", undefined).eq("status", status);
-        if (referrerId !== undefined)
-          return active.eq("referrerId", referrerId);
+        if ("referrerId" in scope)
+          return active.eq("referrerId", scope.referrerId);
         return after?.status === status
           ? active.gt("referrerId", after.referrerId)
           : active;
       })
       .take(limit - rows.length);
     rows.push(...batch);
-    if (rows.length === limit) break;
-  }
-  return rows;
-}
-
-async function liveCode(ctx: QueryCtx, referrerId: Id<"users">) {
-  if ((await liveOwner(ctx, referrerId)) === null) return null;
-  return await ctx.db
-    .query("inviteCodes")
-    .withIndex("by_user", (q) => q.eq("userId", referrerId))
-    .first();
-}
-
-async function adjustCodeCounts(
-  ctx: MutationCtx,
-  code: Doc<"inviteCodes">,
-  previous: InviteStatus | undefined,
-  next: InviteStatus | undefined,
-) {
-  const counts = code.counts ?? { ...EMPTY_COUNTS };
-  countInvite(counts, previous, -1);
-  countInvite(counts, next, 1);
-  await ctx.db.patch(code._id, { counts });
-  if (!code.counts)
-    await ctx.scheduler.runAfter(0, internal.invites.backfillCounts, {
-      referrerId: code.userId,
-    });
-}
-
-export async function updateInviteCounts(
-  ctx: MutationCtx,
-  invite: Doc<"invites">,
-  next?: InviteStatus,
-) {
-  const code = await liveCode(ctx, invite.referrerId);
-  if (code === null) return false;
-  const previous = invite.counted ? invite.status : undefined;
-  await adjustCodeCounts(ctx, code, previous, next);
-  return true;
-}
-
-async function countLegacyBatch(ctx: MutationCtx, rows: Doc<"invites">[]) {
-  let counted = 0;
-  for (const [owner, invites] of Map.groupBy(rows, (row) => row.referrerId)) {
-    const code = await liveCode(ctx, owner);
-    if (code === null) continue;
-    const counts = code.counts ?? { ...EMPTY_COUNTS };
-    for (const invite of invites) {
-      countInvite(counts, invite.status, 1);
-      await ctx.db.patch(invite._id, { counted: true });
+    if (rows.length === limit) {
+      return {
+        rows,
+        next: { status, referrerId: rows[rows.length - 1].referrerId },
+      };
     }
-    await ctx.db.patch(code._id, { counts });
-    counted += invites.length;
   }
-  return counted;
+  return { rows, next: null };
 }
 
 export const backfillCounts = internalMutation({
   args: { referrerId: v.id("users") },
   returns: v.null(),
   handler: async (ctx, { referrerId }): Promise<null> => {
-    const rows = await legacyInvites(ctx, referrerId, COUNT_BATCH);
+    const { rows } = await legacyInvites(ctx, COUNT_BATCH, { referrerId });
     if ((await countLegacyBatch(ctx, rows)) === COUNT_BATCH) {
       await ctx.scheduler.runAfter(0, internal.invites.backfillCounts, {
         referrerId,
@@ -168,26 +113,16 @@ export const backfillIdle = internalMutation({
   returns: v.null(),
   handler: async (ctx, { after }): Promise<null> => {
     if (!invitesEnabled()) return null;
-    const rows = await legacyInvites(ctx, undefined, COUNT_BATCH, after);
+    const { rows, next } = await legacyInvites(ctx, COUNT_BATCH, { after });
     const counted = await countLegacyBatch(ctx, rows);
-    if (counted === 0 && rows.length === COUNT_BATCH) {
-      const { status, referrerId } = rows[rows.length - 1];
+    if (counted === 0 && next) {
       await ctx.scheduler.runAfter(0, internal.invites.backfillIdle, {
-        after: { status, referrerId },
+        after: next,
       });
     }
     return null;
   },
 });
-
-async function changeStatus(
-  ctx: MutationCtx,
-  invite: Doc<"invites">,
-  patch: Partial<Doc<"invites">> & { status: InviteStatus },
-) {
-  const counted = await updateInviteCounts(ctx, invite, patch.status);
-  await ctx.db.patch(invite._id, counted ? { ...patch, counted: true } : patch);
-}
 
 export const getInvite = authedQuery({
   args: {},
@@ -205,28 +140,25 @@ export const getInvite = authedQuery({
   handler: async (ctx) => {
     if (!invitesEnabled()) return null;
     const { userId } = ctx;
-    const user = await ctx.db.get(userId);
-    const code = await ctx.db
-      .query("inviteCodes")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .first();
-    const counts = code?.counts ?? { ...EMPTY_COUNTS };
-    const legacy = await legacyInvites(ctx, userId, LEGACY_READ_LIMIT);
-    for (const invite of legacy) countInvite(counts, invite.status, 1);
-    const recentClaims = await ctx.db
-      .query("invites")
-      .withIndex("by_referrer_and_claimedAt", (q) =>
-        q.eq("referrerId", userId).gt("claimedAt", 0),
-      )
-      .order("desc")
-      .take(INVITE_YEARLY_CAP);
+    const [user, code, legacy, recentClaims] = await Promise.all([
+      ctx.db.get(userId),
+      inviteCodeOf(ctx, userId),
+      legacyInvites(ctx, LEGACY_READ_LIMIT, { referrerId: userId }),
+      ctx.db
+        .query("invites")
+        .withIndex("by_referrer_and_claimedAt", (q) =>
+          q.eq("referrerId", userId).gt("claimedAt", 0),
+        )
+        .order("desc")
+        .take(INVITE_YEARLY_CAP),
+    ]);
     return {
       code: code?.code ?? null,
       redeemUntil:
         user !== null && user.inviteRedeemedAt === undefined
           ? user._creationTime + INVITE_REDEEM_WINDOW_MS
           : null,
-      ...counts,
+      ...inviteCounts(code?.counts, legacy.rows),
       yearlyCap: INVITE_YEARLY_CAP,
       claimsCountUntil: recentClaims.flatMap((invite) =>
         invite.claimedAt === undefined
@@ -243,10 +175,7 @@ export const createInviteCode = authedMutation({
   handler: async (ctx) => {
     if (!invitesEnabled()) throw new Error("Invites are not available");
     const { userId } = ctx;
-    const existing = await ctx.db
-      .query("inviteCodes")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .first();
+    const existing = await inviteCodeOf(ctx, userId);
     if (existing !== null) return { code: existing.code };
     for (let attempt = 0; attempt < CODE_TRIES; attempt++) {
       const code = newInviteCode();
@@ -258,7 +187,7 @@ export const createInviteCode = authedMutation({
         await ctx.db.insert("inviteCodes", {
           userId,
           code,
-          counts: EMPTY_COUNTS,
+          counts: inviteCounts(),
         });
         return { code };
       }
@@ -327,7 +256,7 @@ export const checkInvite = internalMutation({
     const friend = await liveOwner(ctx, invite.friendId);
     const referrer = await liveOwner(ctx, invite.referrerId);
     if (friend === null || referrer === null) {
-      await changeStatus(ctx, invite, { status: "lapsed" });
+      await changeInviteStatus(ctx, invite, { status: "lapsed" });
       logEvent("info", "invite_lapsed", { reason: "account_gone" });
       return null;
     }
@@ -346,7 +275,7 @@ export const checkInvite = internalMutation({
       return null;
     }
     if (save !== "counts") {
-      await changeStatus(ctx, invite, { status: "lapsed" });
+      await changeInviteStatus(ctx, invite, { status: "lapsed" });
       logEvent("info", "invite_lapsed", { reason: "no_day_two_save" });
       return null;
     }
@@ -369,13 +298,13 @@ async function claimMonth(
       )
       .take(INVITE_YEARLY_CAP);
     if (claimed.length >= INVITE_YEARLY_CAP) {
-      await changeStatus(ctx, invite, { status: "capped" });
+      await changeInviteStatus(ctx, invite, { status: "capped" });
       logEvent("info", "invite_capped", {});
       return;
     }
   }
   const inFlight = await nextGrant(ctx, referrerId);
-  await changeStatus(ctx, invite, {
+  await changeInviteStatus(ctx, invite, {
     status: "granting",
     claimedAt: invite.claimedAt ?? now,
   });
@@ -488,13 +417,13 @@ export const finishGrant = internalMutation({
       return null;
     }
     if (next.status === "rewarded") {
-      await changeStatus(ctx, invite, {
+      await changeInviteStatus(ctx, invite, {
         status: "rewarded",
         grantDueAt: undefined,
       });
       logEvent("info", "invite_rewarded", {});
     } else {
-      await changeStatus(ctx, invite, {
+      await changeInviteStatus(ctx, invite, {
         status: "failed",
         coverUntil: undefined,
         grantDueAt: undefined,
@@ -528,10 +457,7 @@ export const resumeStalledGrants = internalMutation({
       await scheduleGrant(ctx, invite, now, 0);
       logEvent("warn", "invite_grant_resumed", {});
     }
-    if (
-      invitesEnabled() &&
-      (await legacyInvites(ctx, undefined, 1)).length > 0
-    ) {
+    if (invitesEnabled() && (await legacyInvites(ctx, 1, {})).rows.length > 0) {
       await ctx.scheduler.runAfter(0, internal.invites.backfillIdle, {});
     }
     return null;

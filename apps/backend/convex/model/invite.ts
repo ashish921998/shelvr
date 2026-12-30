@@ -1,6 +1,8 @@
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import { env } from "../_generated/server";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { liveOwner } from "./auth";
 
 const DAY_MS = 86_400_000;
 
@@ -29,6 +31,110 @@ export function normalizeInviteCode(input: string): string | null {
   const code = last.replace(/[\s-]/g, "").toUpperCase();
   if (code.length !== CODE_LENGTH) return null;
   return [...code].every((char) => CODE_ALPHABET.includes(char)) ? code : null;
+}
+
+type InviteStatus = Doc<"invites">["status"];
+type Counts = NonNullable<Doc<"inviteCodes">["counts"]>;
+
+function countInvite(
+  counts: Counts,
+  status: InviteStatus | undefined,
+  delta: 1 | -1,
+) {
+  if (status === "pending") counts.pendingFriends += delta;
+  if (status === "granting" || status === "rewarded")
+    counts.earnedMonths += delta;
+}
+
+export function inviteCounts(
+  stored?: Counts,
+  uncounted: readonly Doc<"invites">[] = [],
+): Counts {
+  const counts = { pendingFriends: 0, earnedMonths: 0, ...stored };
+  for (const invite of uncounted) countInvite(counts, invite.status, 1);
+  return counts;
+}
+
+export async function inviteCodeOf(ctx: QueryCtx, userId: Id<"users">) {
+  return ctx.db
+    .query("inviteCodes")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .first();
+}
+
+async function liveCode(ctx: QueryCtx, referrerId: Id<"users">) {
+  if ((await liveOwner(ctx, referrerId)) === null) return null;
+  return await inviteCodeOf(ctx, referrerId);
+}
+
+export async function adjustCodeCounts(
+  ctx: MutationCtx,
+  code: Doc<"inviteCodes">,
+  previous: InviteStatus | undefined,
+  next: InviteStatus | undefined,
+) {
+  const counts = inviteCounts(code.counts);
+  countInvite(counts, previous, -1);
+  countInvite(counts, next, 1);
+  await ctx.db.patch(code._id, { counts });
+  if (!code.counts)
+    await ctx.scheduler.runAfter(0, internal.invites.backfillCounts, {
+      referrerId: code.userId,
+    });
+}
+
+async function updateInviteCounts(
+  ctx: MutationCtx,
+  invite: Doc<"invites">,
+  next?: InviteStatus,
+) {
+  const code = await liveCode(ctx, invite.referrerId);
+  if (code === null) return false;
+  const previous = invite.counted ? invite.status : undefined;
+  await adjustCodeCounts(ctx, code, previous, next);
+  return true;
+}
+
+export async function countLegacyBatch(
+  ctx: MutationCtx,
+  rows: Doc<"invites">[],
+) {
+  let counted = 0;
+  for (const [owner, invites] of Map.groupBy(rows, (row) => row.referrerId)) {
+    const code = await liveCode(ctx, owner);
+    if (code === null) continue;
+    const counts = inviteCounts(code.counts, invites);
+    await Promise.all(
+      invites.map((invite) => ctx.db.patch(invite._id, { counted: true })),
+    );
+    await ctx.db.patch(code._id, { counts });
+    counted += invites.length;
+  }
+  return counted;
+}
+
+export async function changeInviteStatus(
+  ctx: MutationCtx,
+  invite: Doc<"invites">,
+  patch: Pick<
+    Doc<"invites">,
+    "status" | "claimedAt" | "grantDueAt" | "coverUntil"
+  >,
+) {
+  const counted = await updateInviteCounts(ctx, invite, patch.status);
+  await ctx.db.patch(invite._id, counted ? { ...patch, counted: true } : patch);
+}
+
+export async function removeInvitedFriend(
+  ctx: MutationCtx,
+  invite: Doc<"invites">,
+) {
+  if (invite.status !== "pending" && invite.status !== "lapsed") {
+    await ctx.db.patch(invite._id, { friendId: undefined });
+    return;
+  }
+  if (invite.status === "pending") await updateInviteCounts(ctx, invite);
+  await ctx.db.delete(invite._id);
 }
 
 export function dayTwoWindow(joinedAt: number): {
