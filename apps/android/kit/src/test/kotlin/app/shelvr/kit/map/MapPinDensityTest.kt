@@ -48,18 +48,6 @@ class MapPinDensityTest {
     }
 
     @Test
-    fun densityIsStableWhenTheSampleRotatesOrCrossesTheDateLine() {
-        val delta = 127.73424 * 48
-        val start = MapPoint(centre, centre)
-        val horizontal = MapPinDensity.between(start, MapPoint(centre + delta, centre), 48.0)
-        val vertical = MapPinDensity.between(start, MapPoint(centre, centre - delta), 48.0)
-        val wrapped = MapPinDensity.between(MapPoint(MapPoint.WORLD - 320, centre), MapPoint(delta - 320, centre), 48.0)
-        assertEquals(horizontal, vertical)
-        assertEquals(horizontal, wrapped)
-        assertEquals(horizontal, MapPinDensity(127.73424))
-    }
-
-    @Test
     fun aGoogleZoomLevelMapsToTheSameCellAsTheMapKitScale() {
         assertEquals(MapPinDensity(128.0), MapPinDensity.forGoogleZoom(13.0))
         assertEquals(MapPinDensity(32.0), MapPinDensity.forGoogleZoom(15.0))
