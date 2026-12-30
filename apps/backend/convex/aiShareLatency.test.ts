@@ -368,6 +368,22 @@ async function drive<T>(work: Promise<T>): Promise<T> {
   return await tracked;
 }
 
+function processShare(
+  t: ReturnType<typeof newConvexTest>,
+  itemId: Id<"items">,
+) {
+  return t.action(internal.ai.processItem, {
+    itemId,
+    runId: "run",
+    previewShare: true,
+  });
+}
+
+async function run(t: ReturnType<typeof newConvexTest>, itemId: Id<"items">) {
+  await drive(processShare(t, itemId));
+  return await t.run((ctx) => ctx.db.get(itemId));
+}
+
 const TRANSCRIPT_BURST = 50;
 const REEL = SCENARIOS[0]!;
 const SPOKEN_TIKTOK = SCENARIOS[1]!;
@@ -386,15 +402,7 @@ it("deletes the poster it stored while the model ran when the model then fails",
       object: failed,
     };
   });
-  await drive(
-    t
-      .action(internal.ai.processItem, {
-        itemId,
-        runId: "run",
-        previewShare: true,
-      })
-      .catch(() => {}),
-  );
+  await drive(processShare(t, itemId).catch(() => {}));
   const item = await t.run((ctx) => ctx.db.get(itemId));
   const blobs = await t.run((ctx) => ctx.db.system.query("_storage").collect());
   expect(safeFetch).toHaveBeenCalledWith(POSTER, expect.anything());
@@ -421,14 +429,7 @@ it("asks for a caption-less video's transcript while the model is still reading 
     }
     return reply;
   });
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
-  const item = await t.run((ctx) => ctx.db.get(itemId));
+  const item = await run(t, itemId);
   expect(treg).toHaveLength(1);
   expect(treg[0]).toBeLessThan(classify[0]!);
   expect(item).toMatchObject({
@@ -464,12 +465,7 @@ async function failedRun(s: Scenario, modelFailsAfterMs: number) {
   let failedAt: number | undefined;
   const started = Date.now();
   await drive(
-    t
-      .action(internal.ai.processItem, {
-        itemId,
-        runId: "run",
-        previewShare: true,
-      })
+    processShare(t, itemId)
       .catch(() => {})
       .finally(() => {
         failedAt = Date.now() - started;
@@ -508,12 +504,7 @@ it("fails a save and lets it be retried while its cover is still downloading", a
   failModelAfter(1000);
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   let ended = false;
-  const firstRun = t
-    .action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    })
+  const firstRun = processShare(t, itemId)
     .catch(() => {})
     .finally(() => {
       ended = true;
@@ -555,13 +546,7 @@ it("settles a rate-limited caption-less video without reading its transcript", a
       count: TRANSCRIPT_BURST,
     });
   });
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
+  await drive(processShare(t, itemId));
   expect(globalThis.fetch).not.toHaveBeenCalled();
   expect(speechCalls()).toHaveLength(0);
   expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
@@ -577,13 +562,7 @@ it("sends no transcript request early for an account that declined AI", async ()
     const item = await ctx.db.get(itemId);
     await setTestConsent(ctx, item!.userId, "declined");
   });
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
+  await drive(processShare(t, itemId));
   expect(globalThis.fetch).not.toHaveBeenCalled();
   expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
 });
@@ -591,14 +570,7 @@ it("sends no transcript request early for an account that declined AI", async ()
 it("finishes the reel when the poster download fails", async () => {
   const { t, itemId } = await shareOf(REEL);
   safeFetch.mockResolvedValue({ ok: false, code: "http_error", status: 503 });
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
-  const item = await t.run((ctx) => ctx.db.get(itemId));
+  const item = await run(t, itemId);
   expect(item).toMatchObject({ status: "ready", aspectRatio: 9 / 16 });
 });
 
@@ -623,14 +595,7 @@ it("deletes the poster stored while the model ran when a newer run took the save
   whenClassifying(() =>
     t.run((ctx) => ctx.db.patch(itemId, { processingRunId: "newer" })),
   );
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
-  const item = await t.run((ctx) => ctx.db.get(itemId));
+  const item = await run(t, itemId);
   const blobs = await t.run((ctx) => ctx.db.system.query("_storage").collect());
   expect(safeFetch).toHaveBeenCalledWith(POSTER, expect.anything());
   expect(item).toMatchObject({
@@ -646,14 +611,7 @@ it("settles a save whose early transcript read failed as partial", async () => {
   vi.mocked(globalThis.fetch).mockResolvedValue(
     new Response("down", { status: 503 }),
   );
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
-  const item = await t.run((ctx) => ctx.db.get(itemId));
+  const item = await run(t, itemId);
   expect(speechCalls()).toHaveLength(0);
   expect(item).toMatchObject({
     status: "ready",
@@ -665,13 +623,7 @@ it("settles a save whose early transcript read failed as partial", async () => {
 it("reads no transcript while the video transcript switch is off", async () => {
   vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "false");
   const { t, itemId } = await shareOf(SPOKEN_TIKTOK);
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
+  await drive(processShare(t, itemId));
   expect(globalThis.fetch).not.toHaveBeenCalled();
   expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
 });
@@ -694,13 +646,7 @@ it("asks for a captioned places video's transcript only after the model answers"
     }
     return reply;
   });
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
+  await drive(processShare(t, itemId));
   expect(treg).toHaveLength(1);
   expect(treg[0]).toBeGreaterThanOrEqual(classified[0]!);
 });
@@ -715,13 +661,7 @@ it("sends no early transcript to the model once the account declines mid-read", 
       await setTestConsent(ctx, item!.userId, "declined");
     });
   });
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
+  await drive(processShare(t, itemId));
   expect(speechCalls()).toHaveLength(0);
   const item = await t.run((ctx) => ctx.db.get(itemId));
   expect(item?.status).toBe("ready");
@@ -751,17 +691,6 @@ async function shareShaped(
   const { t, itemId } = await shareOf(s);
   reshapePage(change);
   return { t, itemId };
-}
-
-async function run(t: ReturnType<typeof newConvexTest>, itemId: Id<"items">) {
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
-  return await t.run((ctx) => ctx.db.get(itemId));
 }
 
 async function useUpTranscriptReads(
@@ -941,15 +870,7 @@ it.each([
       });
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await drive(
-        t
-          .action(internal.ai.processItem, {
-            itemId,
-            runId: "run",
-            previewShare: true,
-          })
-          .catch(() => {}),
-      );
+      await drive(processShare(t, itemId).catch(() => {}));
       expect(claimed).toBe(true);
       expect(globalThis.fetch).not.toHaveBeenCalled();
       expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("failed");
@@ -971,15 +892,7 @@ it("stops an early Monid read when the model fails, and keeps its quota spent", 
   });
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   const started = Date.now();
-  await drive(
-    t
-      .action(internal.ai.processItem, {
-        itemId,
-        runId: "run",
-        previewShare: true,
-      })
-      .catch(() => {}),
-  );
+  await drive(processShare(t, itemId).catch(() => {}));
   errors.mockRestore();
   expect(Date.now() - started).toBeLessThan(SPOKEN_TIKTOK.readMs + 8000);
   expect(
@@ -1036,13 +949,7 @@ it("rechecks consent when quota is granted before sending the video URL", async 
       return result;
     });
   try {
-    await drive(
-      t.action(internal.ai.processItem, {
-        itemId,
-        runId: "run",
-        previewShare: true,
-      }),
-    );
+    await drive(processShare(t, itemId));
     expect(declined).toBe(true);
     expect(globalThis.fetch).not.toHaveBeenCalled();
     await expectTranscriptQuotaFull(t, itemId);
