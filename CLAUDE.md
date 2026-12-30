@@ -11,3 +11,7 @@ the last pipeline command succeeded.
   dependency checks. Inspect the installation only if the helper reports a setup failure.
 - For simulator QA, read `.agents/skills/verify-shelvr/SKILL.md` directly. Look up related Argent tools together.
 - When listing files on a pull request, count and filter the same paginated response.
+- For total and anonymous user counts, the operator runs
+  `pnpm --filter backend exec convex run --prod users:countByAnonymity` from the repo root after
+  deployment. Give them that command without running it. Counts span multiple reads, so concurrent
+  changes can affect them. If the function is unavailable or stops early, leave the totals unknown.
