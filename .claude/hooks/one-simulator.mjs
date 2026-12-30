@@ -96,9 +96,33 @@ const unquoted = (word = "") =>
   );
 const program = (word) => plain(word).split("/").at(-1);
 
+function argentStep(action, device, force) {
+  if (!UDID.test(device) && !device?.includes("$")) return {};
+  if (action === "shutdown-device" || force) return { act: "shutdown" };
+  return { act: "boot", device };
+}
+
 function simulatorSteps(text) {
   return commands(text).map((words) => {
     const [name, ...rest] = words;
+    if (program(name) === "argent") {
+      const args = rest.map(plain);
+      const action = args[args.indexOf("run") + 1];
+      if (
+        !args.includes("run") ||
+        !["boot-device", "shutdown-device"].includes(action)
+      )
+        return {};
+      const udid = args.findIndex((arg) => /^--udid(=|$)/.test(arg));
+      if (udid < 0) return {};
+      const target =
+        args[udid] === "--udid" ? args[udid + 1] : args[udid].slice(7);
+      return argentStep(
+        action,
+        target,
+        args.some((arg) => /^--force(=true)?$/.test(arg)),
+      );
+    }
     if (program(name) === "emulator")
       return rest.some((word) => /^(-avd|@)/.test(word))
         ? { act: "emulator" }
@@ -129,13 +153,7 @@ const steps = () => {
       ? [{ act: "boot", device }]
       : [];
   }
-  if (!UDID.test(given.udid)) return [];
-  return [
-    {
-      act: tool.endsWith("shutdown-device") ? "shutdown" : "boot",
-      device: given.udid,
-    },
-  ];
+  return [argentStep(tool.split("__").at(-1), given.udid, given.force)];
 };
 const wanted = steps().filter(({ act }) =>
   /^(boot|create|clone|shutdown|emulator)$/.test(act),

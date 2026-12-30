@@ -68,6 +68,8 @@ test("agents use an already running simulator and leave it running", (t) => {
     `xcrun simctl shutdown ${BOOTED} & xcrun simctl boot ${OTHER}`,
     `xcrun simctl shutdown ${BOOTED}\nxcrun simctl boot ${OTHER}`,
     `xcrun simctl shutdown ${BOOTED}`,
+    `argent run shutdown-device --udid ${BOOTED}`,
+    `argent run boot-device --udid=${BOOTED} --force`,
     `test -f x && xcrun simctl shutdown ${OTHER}; xcrun simctl boot ${BOOTED}`,
     `if test -f x; then\n  true\nelse\n  xcrun simctl boot ${OTHER}\nfi`,
     `case x in\n  y) xcrun simctl boot ${OTHER} ;;\nesac`,
@@ -126,6 +128,22 @@ test("agents use an already running simulator and leave it running", (t) => {
     "nothing booted",
   );
   assert.equal(refused({ udid: BOOTED }, "", "mcp__argent__boot-device"), true);
+  assert.equal(
+    refused(
+      { udid: BOOTED, force: true },
+      undefined,
+      "mcp__argent__boot-device",
+    ),
+    true,
+  );
+  assert.equal(
+    refused({ command: `argent run boot-device --udid ${OTHER}` }, ""),
+    true,
+  );
+  assert.equal(
+    refused({ command: "argent run boot-device --udid emulator-5554" }, ""),
+    false,
+  );
   assert.equal(
     refused({ udid: BOOTED }, undefined, "mcp__argent__shutdown-device"),
     true,
