@@ -343,9 +343,9 @@ describe("saved date plans", () => {
       const exact = await save(date, paris);
       expect(await move(await save(from), paris)).toBe(exact);
       const rows = await list();
-      expect(rows.map(({ _id, time }) => [_id, time])).toEqual([
-        [legacy, local],
-        [exact, paris],
+      expect(rows.map(({ _id, date, time }) => [_id, date, time])).toEqual([
+        [legacy, date, local],
+        [exact, date, paris],
       ]);
     });
 
