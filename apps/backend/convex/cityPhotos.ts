@@ -1,11 +1,13 @@
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
 import { aiAllowed } from "./aiConsent";
+import { sha256Hex } from "./model/captureTokens";
 import {
   CITY_PHOTO_RECOVER_BATCH,
   CITY_PHOTO_RETRY_MS,
@@ -15,6 +17,7 @@ import { cityKey, MAX_CITY_CHARS, tidyCity } from "./model/trip";
 
 const CITIES_PER_REQUEST = 10;
 const BACKFILL_PAGE = 100;
+const BACKFILL_CITIES = 500;
 const BACKFILL_SPACING_MS = 1500;
 
 async function photoRow(ctx: QueryCtx, key: string) {
@@ -115,13 +118,63 @@ export const store = internalMutation({
   },
 });
 
+const backfillArgs = v.object({
+  cursor: v.union(v.string(), v.null()),
+  resume: v.optional(
+    v.object({
+      itemId: v.id("items"),
+      offset: v.number(),
+      citiesHash: v.string(),
+    }),
+  ),
+});
+
+async function backfillBatch(
+  ctx: QueryCtx,
+  { cursor, resume }: Infer<typeof backfillArgs>,
+) {
+  const result = await ctx.db.query("items").paginate({
+    cursor,
+    numItems: BACKFILL_PAGE,
+    maximumBytesRead: 4 * 1024 * 1024,
+  });
+  const start = result.page.findIndex((item) => item._id === resume?.itemId);
+  const page: Doc<"items">[] = [];
+  let remaining = BACKFILL_CITIES;
+  for (const item of result.page.slice(Math.max(0, start))) {
+    if (!item.cities?.length) continue;
+    const checkpoint = item._id === resume?.itemId ? resume : undefined;
+    if (!checkpoint && item.cities.length <= remaining) {
+      page.push(item);
+      remaining -= item.cities.length;
+      continue;
+    }
+    const citiesHash = await sha256Hex(JSON.stringify(item.cities));
+    const offset =
+      checkpoint?.citiesHash === citiesHash ? checkpoint.offset : 0;
+    const end = offset + remaining;
+    const cities = item.cities.slice(offset, end);
+    page.push({ ...item, cities });
+    if (end < item.cities.length) {
+      const next = {
+        cursor,
+        resume: { itemId: item._id, offset: end, citiesHash },
+      };
+      return { page, next };
+    }
+    remaining -= cities.length;
+  }
+  return {
+    page,
+    next: result.isDone ? null : { cursor: result.continueCursor },
+  };
+}
+
 export const backfillPage = internalMutation({
-  args: { cursor: v.union(v.string(), v.null()) },
+  args: backfillArgs.fields,
   returns: v.null(),
   handler: async (ctx, args) => {
-    const page = await ctx.db
-      .query("items")
-      .paginate({ cursor: args.cursor, numItems: BACKFILL_PAGE });
+    const page = await backfillBatch(ctx, args);
     const allowed = new Map<string, boolean>();
     const cities: string[] = [];
     for (const item of page.page) {
@@ -136,11 +189,11 @@ export const backfillPage = internalMutation({
       uniqueCities(cities),
       BACKFILL_SPACING_MS,
     );
-    if (!page.isDone) {
+    if (page.next !== null) {
       await ctx.scheduler.runAfter(
         scheduled * BACKFILL_SPACING_MS,
         internal.cityPhotos.backfillPage,
-        { cursor: page.continueCursor },
+        page.next,
       );
     }
     return null;
