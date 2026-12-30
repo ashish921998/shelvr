@@ -29,10 +29,13 @@ mkdir -p "$ios/build"
 release="$ios/build/release-$build"
 out=$(mktemp -d "$release.XXXXXX")
 trap 'rm -rf "$out"' EXIT
+warn() { echo "$*" >&2 || :; }
 
 xcodebuild -project "$ios/Shelvr.xcodeproj" -scheme Shelvr -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/Shelvr.xcarchive" \
   -allowProvisioningUpdates "$@" CURRENT_PROJECT_VERSION="$build" archive
+trap 'warn "Release $destination did not finish. Archive retained at $out/Shelvr.xcarchive"' EXIT
+trap 'exit 1' HUP INT TERM
 
 cat >"$out/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -53,7 +56,6 @@ previous="$out.previous"
 rename() {
   node -e 'require("node:fs").renameSync(...process.argv.slice(1))' "$1" "$2"
 }
-warn() { echo "$*" >&2 || :; }
 recover() {
   [ -d "$out" ] || return 0
   if [ -d "$previous" ] && ! rename "$previous" "$release"; then
@@ -65,7 +67,6 @@ recover() {
 xcodebuild -exportArchive -archivePath "$out/Shelvr.xcarchive" -exportPath "$out" \
   -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates "$@"
 trap recover EXIT
-trap 'exit 1' HUP INT TERM
 
 if [ -d "$release" ]; then rename "$release" "$previous"; fi
 rename "$out" "$release"

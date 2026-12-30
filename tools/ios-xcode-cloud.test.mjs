@@ -87,6 +87,7 @@ else
   printf %s "$out" > "$0.stage"
 fi
 if [ "$step" = "$FAIL" ]; then exit 65; fi
+case "$step $FAIL" in "export stop-"*) kill -s "\${FAIL#stop-}" "$PPID" ;; esac
 `,
   );
   command(
@@ -111,7 +112,7 @@ if [ "$step" = "$FAIL" ]; then exit 65; fi
 
 test("a Mac release retry replaces the prior archive only after export succeeds", (t) => {
   const { ios, release, archive, retry } = macRelease(t);
-  for (const step of ["billing", "archive", "export"]) {
+  for (const step of ["billing", "archive"]) {
     const result = retry(step);
     assert.equal(result.status, step === "billing" ? 1 : 65, result.stderr);
     assert.equal(readFileSync(join(archive, "marker"), "utf8"), "previous");
@@ -132,6 +133,30 @@ test("a Mac release retry replaces the prior archive only after export succeeds"
     "Shelvr.xcarchive",
   ]);
 });
+
+for (const [failure, status] of [
+  ["export", 65],
+  ["stop-HUP", 1],
+  ["stop-INT", 1],
+  ["stop-TERM", 1],
+]) {
+  test(`a Mac release keeps both archives if the upload does not finish (${failure})`, (t) => {
+    const { release, archive, retry, staged } = macRelease(t);
+    const result = retry(failure);
+    assert.equal(result.status, status, result.stderr);
+    assert.equal(readFileSync(join(archive, "marker"), "utf8"), "previous");
+    assert.equal(readFileSync(join(release, "old.ipa"), "utf8"), "previous");
+    const kept = join(staged(), "Shelvr.xcarchive");
+    assert.equal(readFileSync(join(kept, "marker"), "utf8"), "new");
+    assert.ok(result.stderr.includes(kept));
+    assert.match(result.stderr, /did not finish/);
+
+    const again = retry();
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
+    assert.equal(readFileSync(join(kept, "marker"), "utf8"), "new");
+  });
+}
 
 for (const [failure, status] of [
   ["rename", 1],
