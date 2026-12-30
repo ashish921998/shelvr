@@ -63,6 +63,15 @@ func passportStorySkipsAStampedCityAliasWhenChoosingAnotherCity(country: String?
   #expect(story.cityNames == ["Lisbon", "Lisboa"])
 }
 
+@Test func passportStoryNeverRepeatsAStampedCityName() {
+  let cities = [PassportCityStamp(city: "london", country: "GB", stampedAt: 1)]
+  let namesakes = [stamp("A", "London", "CA"), stamp("B", " LONDON ", "CA")]
+  let story = PassportStory(places: namesakes, cities: cities) { _ in "London" }
+  #expect(story.cityNames == ["London"])
+  let another = PassportStory(places: namesakes + [stamp("C", "Toronto", "CA")], cities: cities) { _ in "London" }
+  #expect(another.cityNames == ["London", "Toronto"])
+}
+
 @Test func passportStoryMatchesExpoVector() throws {
   struct Vector: Decodable {
     struct Expected: Decodable {

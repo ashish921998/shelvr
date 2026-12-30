@@ -28,10 +28,12 @@ public struct PassportStory: Sendable {
         stampedCountries[PassportSection.cityKey(alias)] = stamp.country
       }
     }
+    let shown = Set(result.map { PassportSection.cityKey($0) })
     var order: [String] = [], names: [String: String] = [:], counts: [String: Int] = [:]
     for place in places {
       guard let city = place.city, !city.isEmpty else { continue }
       let key = PassportSection.cityKey(city)
+      guard !shown.contains(key) else { continue }
       if let country = stampedCountries[key], place.countryCode == nil || place.countryCode == country { continue }
       if counts[key] == nil { order.append(key); names[key] = city }
       counts[key, default: 0] += 1
