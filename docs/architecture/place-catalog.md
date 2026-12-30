@@ -2492,21 +2492,6 @@ Deploy the catalog backend before shipping the Swift search client in PR #911. R
 for existing places in batches and can be restarted. During the rollout, search also reads
 the raw-name index for rows awaiting backfill. Discover remains limited to curated rows.
 
-### Search catalog import
-
-Download a bounded city area from the official Overture places release. Prepare a batch file and inspect it before any database write.
-
-```sh
-overturemaps download --bbox=-122.4105,37.7827,-122.4050,37.7880 -f geojson --type=place -r 2026-12-16.0 -o /tmp/shelvr-venues.geojson
-node tools/prepare-catalog-import.mjs /tmp/shelvr-venues.geojson 'San Francisco' 2026-12-16.0 > /tmp/shelvr-catalog-batches.jsonl
-```
-
-Each line can be passed as JSON arguments to the internal `places:storeCatalog` mutation through `convex run` from `apps/backend`, using an explicitly selected deployment. The result is `{added, existing, conflicts}`. A record inside an area that a newer completed import covered counts in `stale` and changes nothing. A record whose ids belong to another venue no longer fails the batch: it changes nothing, opens a `placeMatchReviews` row, and counts in `conflicts`. Read the open reviews before importing the next area. The release is required, and it must be the one downloaded, because it dates every fact in the batch. A batch holds at most 100 places, and a place with an `appleId` counts twice. The importer accepts venues whose record says `open` in the named locality with a supported category and recognized license. It emits public venue facts and stable IDs only. Search-only imports are separate from the editor-picked Discover feed. Keep the [Overture Places attributions and license notices](https://docs.overturemaps.org/attribution/#places) with the dataset.
-
-The `open` rule and the exact locality name leave very little. In central Lisbon, 99% of Overture's
-records state no operating status and the city is spelled several ways, so this tool keeps 41 of 10,616.
-[Import open data](#import-open-data) replaces it.
-
 ### Preview an open-data import
 
 This reads a downloaded file and the selected deployment, and writes to neither. Node 22.18 or later is
