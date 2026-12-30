@@ -69,14 +69,14 @@ export const oracleVerdictSchema = z.object({
   spaces: z
     .array(
       z.object({
-        name: z.string().describe("A short space name, 1-3 words."),
+        name: z.string().describe("A short theme name, 1-3 words."),
         reason: z
           .string()
-          .describe("One short sentence on what this space would hold."),
+          .describe("One short sentence on what this theme covers."),
       }),
     )
     .length(3)
-    .describe("Exactly 3 spaces Shelvr would build for them."),
+    .describe("Exactly 3 themes in what they showed."),
   guesses: z
     .array(
       z.object({
@@ -91,9 +91,9 @@ export const oracleVerdictSchema = z.object({
       "Their Someday score, an integer from 0 to 100: how much of what they showed is saved for a someday that never comes. Commit to a specific number that fits the evidence, not a round one.",
     ),
   moreSpaces: z
-    .array(z.string().describe("A short space name, 1-3 words."))
+    .array(z.string().describe("A short theme name, 1-3 words."))
     .describe(
-      "Exactly 3 more spaces Shelvr would build for them, different from the first 3.",
+      "Exactly 3 more themes in what they showed, different from the first 3.",
     ),
 });
 

@@ -26,7 +26,7 @@ const exampleStops = [
 const steps = [
   {
     title: "Choose your city and days",
-    body: "Open a city in Shelvr and tap Plan a trip, then Generate an itinerary. Choose how many days you have, what you’re into, and your pace.",
+    body: "Open a city in Shelvr and tap Plan a trip. Say when you’re going and what you like, add where you’re staying if you know it, then tap Plan it for me.",
   },
   {
     title: "See your itinerary on a map",
