@@ -8,14 +8,21 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
   return try JSONDecoder().decode(LibrarySave.self, from: Data(#"{"_id":"a","_creationTime":1,"status":"ready","cities":[\#(names)],"placePins":[\#(pins)]}"#.utf8))
 }
 
+private func expectedSpots(_ save: LibrarySave, waited: TimeInterval = 0, failure: Comment = "Missing spots",
+  sourceLocation: SourceLocation = #_sourceLocation) -> (cities: [String], pins: [EditablePlace], unplaced: [EditablePlace])? {
+  guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: waited, readyFor: 0) else {
+    Issue.record(failure, sourceLocation: sourceLocation)
+    return nil
+  }
+  return (cities, pins, unplaced)
+}
+
 @Test func spotRevealShowsEveryPlaceAcrossCitiesTopCityFirst() throws {
   let save = try readySave(["A", "B"], """
     {"name":"Solo","city":"A","lat":0,"lng":2},
     {"name":"First","city":"B","lat":1,"lng":1},{"name":"Legacy","lat":2,"lng":1},{"name":"Second","city":"b ","lat":1,"lng":2}
     """)
-  guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 20, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (cities, pins, unplaced) = expectedSpots(save, waited: 20) else { return }
   #expect(cities == ["B", "A"])
   #expect(pins.map(\.name) == ["First", "Second", "Solo"])
   #expect(unplaced.map(\.name) == ["Legacy"])
@@ -32,9 +39,7 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
     """)
   let filled = (save.placePins ?? []).map { EditablePlace(name: $0.name, city: $0.city ?? "Lisbon", lat: $0.lat, lng: $0.lng, appleId: $0.appleId, category: $0.category) }
   #expect(SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) == .spots(["Lisbon"], filled, unplaced: []))
-  guard case let .spots(cities, pins, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (cities, pins, _) = expectedSpots(save) else { return }
   #expect(pins.map { SaveSpotReveal.city(of: $0, in: cities) } == ["Lisbon", "Lisbon", "Lisbon"])
 }
 
@@ -59,9 +64,7 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
     {"name":"Cafe","city":"A","lat":1,"lng":1.001},{"name":"Cafe","city":"B","lat":1,"lng":1},
     {"name":"Kiosk","lat":5,"lng":5},{"name":"Kiosk","lat":5,"lng":5},{"name":"Kiosk","lat":5,"lng":5,"appleId":"k"}
     """)
-  guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (cities, pins, unplaced) = expectedSpots(save) else { return }
   #expect(cities == ["A", "B"])
   #expect(pins.map { [$0.name, $0.city ?? "", "\($0.lng ?? 0)"] } == [["Cafe", "A", "1.0"], ["cafe ", "A", "1.0"], ["Cafe", "A", "1.001"], ["Cafe", "B", "1.0"]])
   #expect(unplaced.map { $0.appleId ?? "" } == ["", "k"])
@@ -72,16 +75,12 @@ private func readySave(_ cities: [String], _ pins: String) throws -> LibrarySave
     {"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"cafe ","city":"A","lat":1,"lng":1},
     {"name":"Bar","city":"A","lat":1,"lng":2,"appleId":"b"},{"name":"Bar","city":"a","lat":1,"lng":2,"appleId":"b"}
     """)
-  guard case let .spots(_, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (_, shown, _) = expectedSpots(save) else { return }
   #expect(shown.map(\.name) == ["Cafe", "cafe ", "Bar"])
   for card in shown {
     let kept = SpotRemoval.kept(save.placePins ?? [], removing: [SpotRemoval.stage(card, among: shown)])
-    let pins = try String(decoding: JSONEncoder().encode(kept), as: UTF8.self).dropFirst().dropLast()
-    guard case let .spots(_, refreshed, _) = SaveSpotReveal.result(save: try readySave(["A"], String(pins)), loaded: true, waited: 0, readyFor: 0) else {
-      Issue.record("Missing spots after removing \(card.name)"); continue
-    }
+    let updated = try readySave(["A"], encode(kept))
+    guard let (_, refreshed, _) = expectedSpots(updated, failure: "Missing spots after removing \(card.name)") else { continue }
     #expect(refreshed == shown.filter { $0 != card }, "removing \(card.name)")
   }
 }
@@ -146,9 +145,7 @@ private func encode(_ pins: [EditablePlace]) throws -> String {
     {"name":"Cafe","city":"A","lat":1,"lng":1.001},{"name":"Cafe","city":"B","lat":1,"lng":1},
     {"name":"Cafe","lat":1,"lng":1},{"name":"Kiosk","lat":5,"lng":5},{"name":"Kiosk","lat":5,"lng":5,"appleId":"k"}
     """)
-  guard case let .spots(cities, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (cities, pins, unplaced) = expectedSpots(save) else { return }
   let cards = pins + unplaced
   #expect(Set(cards.map { SaveSpotReveal.cardID($0) }).count == cards.count)
   let tapped = try #require(pins.first { $0.city == "B" })
@@ -161,17 +158,14 @@ private func encode(_ pins: [EditablePlace]) throws -> String {
     {"name":"Cafe","city":"A","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},
     {"name":"Cafe","city":"B","lat":1,"lng":1},{"name":"Cafe","city":"B","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1}
     """)
-  guard case let .spots(_, shown, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (_, shown, unplaced) = expectedSpots(save) else { return }
   #expect(shown.map { $0.city ?? "" } == ["A", "B"])
   for card in shown {
     let staged = SpotRemoval.stage(card, among: shown)
     #expect(shown.filter { !SpotRemoval.samePin($0, staged) } == shown.filter { $0 != card }, "display after removing \(card.city ?? "")")
     let kept = SpotRemoval.kept(save.placePins ?? [], removing: [staged])
-    guard case let .spots(_, refreshed, left) = SaveSpotReveal.result(save: try readySave(["A", "B"], try encode(kept)), loaded: true, waited: 0, readyFor: 0) else {
-      Issue.record("Missing spots after removing \(card.city ?? "")"); continue
-    }
+    let updated = try readySave(["A", "B"], encode(kept))
+    guard let (_, refreshed, left) = expectedSpots(updated, failure: "Missing spots after removing \(card.city ?? "")") else { continue }
     #expect(refreshed == shown.filter { $0 != card }, "persisted after removing \(card.city ?? "")")
     #expect(left == unplaced, "unplaced twin after removing \(card.city ?? "")")
   }
@@ -181,9 +175,7 @@ private func singleCityScreenMatchesServer(_ city: String, _ raw: String, shows 
   let save = try readySave([city], raw)
   let pins = save.placePins ?? []
   let filled = pins.map { EditablePlace(name: $0.name, city: $0.city ?? city, lat: $0.lat, lng: $0.lng, appleId: $0.appleId, category: $0.category) }
-  guard case let .spots(_, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (_, shown, _) = expectedSpots(save) else { return }
   #expect(shown.map { "\($0.name)/\($0.city ?? "-")" } == expected)
   for card in shown {
     let staged = SpotRemoval.stage(card, among: shown)
@@ -202,9 +194,7 @@ private func singleCityScreenMatchesServer(_ city: String, _ raw: String, shows 
   try singleCityScreenMatchesServer("A", #"{"name":"Cafe","lat":1,"lng":1},{"name":"Cafe","city":"a ","lat":1,"lng":1},{"name":"Bar","city":"A","lat":1,"lng":2}"#, shows: ["Cafe/A", "Bar/A"])
   try singleCityScreenMatchesServer("Lisbon", #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1},{"name":"Bar","lat":1,"lng":2}"#, shows: ["Cafe/Lisbon", "Bar/Lisbon", "Cafe/Sintra"])
   let save = try readySave(["Lisbon"], #"{"name":"Cafe","city":"Sintra","lat":1,"lng":1},{"name":"Cafe","lat":1,"lng":1}"#)
-  guard case let .spots(cities, shown, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (cities, shown, _) = expectedSpots(save) else { return }
   #expect(cities == ["Sintra", "Lisbon"])
   #expect(shown.map { SaveSpotReveal.city(of: $0, in: cities) } == ["Sintra", "Lisbon"])
   let cityless = try #require(shown.first { $0.city == "Lisbon" })
@@ -235,9 +225,7 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
 
 @Test func aReelsSpotsCountOnceAcrossTheReviewAndTheMap() throws {
   let save = try readySave(["Miami"], miamiPins)
-  guard case let .spots(_, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("Missing spots"); return
-  }
+  guard let (_, pins, unplaced) = expectedSpots(save) else { return }
   #expect(unplaced.isEmpty)
   #expect(pins.count == 11)
   #expect(Set(pins.compactMap(\.appleId)).count == pins.count)
@@ -266,26 +254,17 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
 
 @Test func onePlaceSavedUnderTwoNamesInAMultiCitySaveIsOneCard() throws {
   let save = try readySave(["Miami", "Miami Beach"], #"{"name":"Joe's Stone Crab","appleId":"I-JOE","lat":25.76,"lng":-80.13},{"name":"Joe's Stone Crab Miami Beach","appleId":"I-JOE","city":"Miami Beach","lat":25.76,"lng":-80.13}"#)
-  guard case let .spots(_, pins, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("expected spots")
-    return
-  }
+  guard let (_, pins, unplaced) = expectedSpots(save, failure: "expected spots") else { return }
   #expect(pins.map(\.name) == ["Joe's Stone Crab Miami Beach"])
   #expect(unplaced.isEmpty)
 }
 
 @Test func aPinPlacedInAnotherCityBeatsItsCitylessTwinInASingleCitySave() throws {
   let save = try readySave(["Lisbon"], #"{"name":"Palacio","appleId":"I-PENA","lat":38.78,"lng":-9.39},{"name":"Palacio da Pena","appleId":"I-PENA","city":"Sintra","lat":38.78,"lng":-9.39}"#)
-  guard case let .spots(_, pins, _) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("expected spots")
-    return
-  }
+  guard let (_, pins, _) = expectedSpots(save, failure: "expected spots") else { return }
   #expect(pins.map(\.city) == ["Sintra"])
   let named = try readySave(["Lisbon"], #"{"name":"Palacio","appleId":"I-PENA","lat":38.78,"lng":-9.39},{"name":"Palacio","appleId":"I-PENA","city":"Lisbon","lat":38.78,"lng":-9.39},{"name":"Palacio da Pena","appleId":"I-PENA","city":"Sintra","lat":38.78,"lng":-9.39}"#)
-  guard case let .spots(_, first, _) = SaveSpotReveal.result(save: named, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("expected spots")
-    return
-  }
+  guard let (_, first, _) = expectedSpots(named, failure: "expected spots") else { return }
   #expect(first.map(\.city) == ["Lisbon"])
 }
 
@@ -312,10 +291,7 @@ private let miamiPins = ["Shelborne Hotel", "Carbone Vino", "Bouchon", "Claudie"
   let quoted = names.map { "\"\($0)\"" }.joined(separator: ",")
   let share = try JSONDecoder().decode(ShareResult.self, from: Data(#"{"status":"ready","places":[\#(quoted)],"cities":["Paris"],"placePins":[\#(pins)]}"#.utf8))
   let save = try readySave(["Paris"], pins)
-  guard case let .spots(_, shown, unplaced) = SaveSpotReveal.result(save: save, loaded: true, waited: 0, readyFor: 0) else {
-    Issue.record("expected spots")
-    return
-  }
+  guard let (_, shown, unplaced) = expectedSpots(save, failure: "expected spots") else { return }
   let unmapped = SaveSpotReveal.unmapped(listed(save, names: names))
   #expect(shown.count + unplaced.count == share.mappedCount)
   #expect(unmapped.count == share.unmappedCount)
