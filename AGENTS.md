@@ -88,6 +88,11 @@ for marketing: no accounts, only public share pages and free tools.
 - Without asking: commit on your own branch, push, open a ready pull request, fix valid findings.
   Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
   choice that changes what people see, costs money or touches production.
+- For review triage, run `node tools/pr-threads.mjs <number>` directly. It uses `gh api graphql`
+  to return the head and all unresolved thread locations, including outdated ones. Read the
+  relevant discussion before acting on a finding.
+- Reuse a PR snapshot for questions about that snapshot. Refresh for a new status request,
+  after changes and before acting. Checks and reviews can change on the same commit.
 - For a status overview of several open pull requests, batch the read with
   `gh pr list --json number,headRefOid,statusCheckRollup`. The list is capped. Compare it with the
   requested numbers and run `gh pr view <number>` with the same fields for each missing one.
