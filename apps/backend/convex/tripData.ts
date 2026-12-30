@@ -48,7 +48,7 @@ export async function deleteTripsForSpace(
   }
 }
 
-// ponytail: the newest 10 trips, up to 105 day stops and one membership read each; older trips' stops stay on the shelf.
+// ponytail: the newest 10 trips, up to 105 day stops and one membership read each; older trips' stops can still be reminded about.
 const TRIP_STOP_SCAN = 10;
 const PLANNED_STOP_SCAN = 300;
 

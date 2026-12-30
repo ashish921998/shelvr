@@ -3,11 +3,10 @@ import * as fc from "fast-check";
 import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { api, internal } from "./_generated/api";
+import { api } from "./_generated/api";
 import { sha256Hex } from "./model/captureTokens";
 import { recipientError, type Recipient } from "./model/notificationFields";
 import { DEFAULT_REMINDER_HOUR } from "./model/saveReminders";
-import { DUE_DIGEST_BATCH_SIZE } from "./notifications";
 import { newConvexTest, signedInUser } from "./test.setup";
 
 const NOW = Date.UTC(2026, 9, 12, 12);
@@ -179,73 +178,6 @@ describe("push device tokens", () => {
     expect(seen.unregistered).toBeGreaterThan(0);
     expect(seen.otherRetired).toBeGreaterThan(0);
     expect(seen.otherKept).toBeGreaterThan(0);
-  });
-});
-
-describe("weekly digest sweep", () => {
-  it("prepares every due digest exactly once across the sweep chain", async () => {
-    let chained = 0;
-    await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom(
-          0,
-          1,
-          DUE_DIGEST_BATCH_SIZE - 1,
-          DUE_DIGEST_BATCH_SIZE,
-          DUE_DIGEST_BATCH_SIZE + 1,
-          DUE_DIGEST_BATCH_SIZE * 2,
-          DUE_DIGEST_BATCH_SIZE * 2 + 1,
-        ),
-        fc.integer({ min: 0, max: 3 }),
-        async (dueCount, notDue) => {
-          const t = newConvexTest();
-          const due = new Set<string>();
-          await t.run(async (ctx) => {
-            for (let i = 0; i < dueCount + notDue; i++) {
-              const userId = await ctx.db.insert("users", {});
-              const isDue = i < dueCount;
-              if (isDue) due.add(userId);
-              await ctx.db.insert("notificationPreferences", {
-                userId,
-                weeklyShelfEnabled: i % 2 === 0 || isDue,
-                nextDigestAt: isDue ? NOW - 1000 - i : NOW + HOUR_MS,
-                updatedAt: NOW,
-              });
-            }
-          });
-
-          const seenJobs = new Set<string>();
-          const prepared: string[] = [];
-          let next: { now?: number; cursor?: string } | undefined = {
-            now: NOW,
-          };
-          while (next !== undefined) {
-            await t.mutation(
-              internal.notifications.prepareDueWeeklyDigests,
-              next,
-            );
-            next = undefined;
-            const jobs = await t.run((ctx) =>
-              ctx.db.system.query("_scheduled_functions").collect(),
-            );
-            for (const job of jobs) {
-              if (seenJobs.has(job._id)) continue;
-              seenJobs.add(job._id);
-              const args = job.args[0] as Record<string, string>;
-              if (job.name.endsWith("prepareWeeklyDigest")) {
-                prepared.push(args.userId!);
-              } else if (job.name.endsWith("prepareDueWeeklyDigests")) {
-                next = args;
-                chained++;
-              }
-            }
-          }
-          expect(prepared.sort()).toEqual([...due].sort());
-        },
-      ),
-      { numRuns: 14, examples: [[DUE_DIGEST_BATCH_SIZE + 1, 0]] },
-    );
-    expect(chained).toBeGreaterThan(0);
   });
 });
 

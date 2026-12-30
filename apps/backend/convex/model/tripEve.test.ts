@@ -106,15 +106,9 @@ describe("nextTripEveAt and the reminder budget", () => {
 
   it("holds a save reminder from 20 hours before an eve until it has passed", () => {
     const eve = at("2026-09-25T18:00:00Z");
-    expect(reminderBlocked(eve - 19 * HOUR, [], [], undefined, eve)).toBe(
-      "too_soon",
-    );
-    expect(reminderBlocked(eve + HOUR, [], [], undefined, eve)).toBe(
-      "too_soon",
-    );
-    expect(
-      reminderBlocked(eve - 21 * HOUR, [], [], undefined, eve),
-    ).toBeUndefined();
-    expect(reminderBlocked(eve, [], [], undefined, undefined)).toBeUndefined();
+    expect(reminderBlocked(eve - 19 * HOUR, [], [], eve)).toBe("too_soon");
+    expect(reminderBlocked(eve + HOUR, [], [], eve)).toBe("too_soon");
+    expect(reminderBlocked(eve - 21 * HOUR, [], [], eve)).toBeUndefined();
+    expect(reminderBlocked(eve, [], [])).toBeUndefined();
   });
 });
