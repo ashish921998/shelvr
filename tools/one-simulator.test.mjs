@@ -196,6 +196,10 @@ echo "${booted}"
       true,
     ],
     [`xcrun simctl --set "/tmp/Other Set" boot ${BOOTED}`, true],
+    [`cd /tmp && xcrun simctl --set relative boot ${OTHER}`, true],
+    [`xcrun simctl --set=relative boot ${OTHER}`, true],
+    [`xcrun simctl --set ~/Devices bootstatus ${OTHER} -b`, true],
+    ["xcrun simctl --set relative list devices", false],
     [`xcrun simctl boot ${OTHER}; emulator -avd Pixel_10`, true],
     [`emulator -avd Pixel_10 & xcrun simctl boot ${OTHER}`, true],
     [

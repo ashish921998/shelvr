@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 
 const UDID = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
 const TOKEN =
@@ -172,12 +173,18 @@ function simulatorSteps(text) {
         : words;
     if (program(args[0]) !== "simctl") return {};
     const options = args.slice(1).map(plain);
-    const custom = options[0] === "--set";
-    const [verb, ...given] = custom ? options.slice(2) : options;
+    let deviceSet;
+    if (options[0] === "--set") {
+      options.shift();
+      deviceSet = options.shift() ?? "";
+    } else if (options[0]?.startsWith("--set=")) {
+      deviceSet = options.shift().slice(6);
+    }
+    const [verb, ...given] = options;
     return {
       act: verb === "bootstatus" && given.includes("-b") ? "boot" : verb,
       device: given.find((word) => !word.startsWith("-")),
-      deviceSet: custom ? options[1] : undefined,
+      deviceSet,
     };
   });
 }
@@ -200,6 +207,17 @@ const wanted = steps().filter(({ act }) =>
   /^(boot|create|clone|shutdown|emulator|unresolved)$/.test(act),
 );
 if (wanted.length === 0) process.exit(0);
+
+if (
+  wanted.some(
+    ({ deviceSet }) => deviceSet !== undefined && !isAbsolute(deviceSet),
+  )
+) {
+  console.error(
+    "Use an absolute path to the simulator device set so the check and the command select the same one.",
+  );
+  process.exit(2);
+}
 
 const variableTarget = wanted.some(
   ({ device, deviceSet }) => device?.includes("$") || deviceSet?.includes("$"),
