@@ -72,7 +72,7 @@ class StringResourcesTest {
     fun everyMessageReadsBackAsTheCatalogText() {
         for (locale in StringResources.catalogLocales(locales)) {
             val catalog = StringResources.parse(File(locales, "$locale.json").readText())
-            val read = readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
+            val read = readLocale(locale)
             assertEquals(locale, read.getValue(StringResources.LOCALE_NAME))
             for ((key, message) in catalog) {
                 val name = StringResources.resourceName(key)
@@ -94,15 +94,14 @@ class StringResourcesTest {
             "trip_start_date" to "tripSetup.startDate",
             "item_needs_pro" to "item.needsPro",
         )
-        val defaults = listOf("strings", "city_strings", "library_strings")
-            .flatMap { readBack(File(resources, "values/$it.xml")).entries }.associate { it.toPair() }
-        for (locale in StringResources.catalogLocales(locales)) {
-            val catalog = StringResources.parse(File(locales, "$locale.json").readText())
-            val translated = readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
-            for ((name, key) in labels) {
-                val target = defaults.getValue(name).removePrefix("@string/")
-                assertEquals("$locale $name", (catalog.getValue(key) as Message.Text).value, translated[target])
-            }
+        val defaults = readBack(File(resources, "values/strings.xml")) +
+            readBack(File(resources, "values/city_strings.xml")) +
+            readBack(File(resources, "values/library_strings.xml"))
+        val translations = StringResources.catalogLocales(locales).associateWith(::readLocale)
+        for ((name, key) in labels) {
+            val target = StringResources.resourceName(key)
+            assertEquals(name, "@string/$target", defaults[name])
+            for ((locale, strings) in translations) assertFalse("$locale $name", strings[target].isNullOrBlank())
         }
     }
 
@@ -119,7 +118,7 @@ class StringResourcesTest {
     fun frenchAndGermanMatchTheirSnapshots() {
         for (locale in listOf("fr", "de")) {
             val snapshot = javaClass.classLoader.getResource("locale-snapshots/$locale.txt")!!.readText()
-            val read = readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
+            val read = readLocale(locale)
             val rendered = snapshot.lines().filter(String::isNotBlank).joinToString("\n", postfix = "\n") { line ->
                 val name = line.substringBefore(" = ")
                 "$name = ${read[name]}"
@@ -127,6 +126,9 @@ class StringResourcesTest {
             assertEquals(locale, snapshot, rendered)
         }
     }
+
+    private fun readLocale(locale: String) =
+        readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
 
     private fun readBack(file: File): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
