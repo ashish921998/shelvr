@@ -8,8 +8,6 @@ export type LibraryStats = {
 
 export type LibraryRow = { label: string; domain: string; savedAt?: number };
 
-type LibraryFormat = "netscape" | "instagram" | "lines";
-
 const MAX_LABEL_CHARS = 200;
 
 function httpUrl(value: unknown): string | undefined {
@@ -105,22 +103,12 @@ function parseLines(blob: string): LibraryEntry[] {
   });
 }
 
-const parsers: Record<LibraryFormat, (blob: string) => LibraryEntry[]> = {
-  netscape: parseNetscape,
-  instagram: parseInstagram,
-  lines: parseLines,
-};
-
-function detectFormat(blob: string): LibraryFormat {
-  if (/<a\s[^>]*href=/i.test(blob)) return "netscape";
-  if (blob.trimStart().startsWith("{") && blob.includes("saved_saved_media")) {
-    return "instagram";
-  }
-  return "lines";
-}
-
 export function parseLibraryExport(blob: string): LibraryEntry[] {
-  return parsers[detectFormat(blob)](blob);
+  if (/<a\s[^>]*href=/i.test(blob)) return parseNetscape(blob);
+  if (blob.trimStart().startsWith("{") && blob.includes("saved_saved_media")) {
+    return parseInstagram(blob);
+  }
+  return parseLines(blob);
 }
 
 function domainOf(url: string): string {
