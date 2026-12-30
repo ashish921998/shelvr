@@ -226,10 +226,9 @@ signed_in() {
   fail onboarding "skipping onboarding did not open the app"
 }
 
-account() {
-  open_link "shelvr-preview:///profile" >&2
-  wait_for account_id "" 60 >&2
-  text account_id
+open_profile() {
+  open_link "shelvr-preview:///profile"
+  wait_for account_id
 }
 
 name_if_asked() {
@@ -248,7 +247,8 @@ adb logcat -b crash -c || true
 log "1. the first account opens Trips and the Passport"
 launch
 signed_in
-OWNER=$(account)
+open_profile
+OWNER=$(text account_id)
 [[ $OWNER == *[![:space:]]* ]] || fail account-owner "no account_id for the first account"
 open_link "shelvr-preview:///trips"
 wait_for trips_links "" 60
@@ -275,8 +275,7 @@ log "read the invite link; its token stays out of the logs and screenshots"
 sleep 2
 
 log "3. sign out and sign in as a second account"
-open_link "shelvr-preview:///profile"
-wait_for account_id "" 60
+open_profile
 hide_keyboard
 for ((i = 0; i < 3; i++)); do
   has sign_in_anonymous && break
@@ -295,7 +294,8 @@ done
 wait_for sign_in_anonymous "" 60
 tap sign_in_anonymous
 signed_in
-MEMBER=$(account)
+open_profile
+MEMBER=$(text account_id)
 [[ $MEMBER == *[![:space:]]* ]] || fail account-member "no account_id for the second account"
 [[ $MEMBER != "$OWNER" ]] || fail account-same "the second sign-in reused the first account"
 

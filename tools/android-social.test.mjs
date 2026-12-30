@@ -19,7 +19,7 @@ adb() {
       local id=first node
       if [[ -f $OUT/switched ]]; then id=$SECOND; fi
       echo '<hierarchy>'
-      echo '<node resource-id="account_id" text="'$id'"/>'
+      printf '<node resource-id="account_id" text="%s"/>' "$id"
       echo '<node resource-id="sign_in_anonymous" bounds="[2,2][4,4]"/>'
       echo '<node resource-id="list_invite_link" text="shelvr-preview://list-invite/synthetic"/>'
       for node in tab_toggle trips_links passport list_name list_cities list_create list_join shared_list list_member list_member; do
@@ -49,9 +49,11 @@ test("different timestamps cannot make the same account look different", (t) => 
 });
 
 test("a log message cannot stand in for a missing second ID", (t) => {
-  const result = run(t, "");
-  assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stderr, /no account_id for the second account/);
+  for (const second of ["", "   "]) {
+    const result = run(t, second);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /no account_id for the second account/);
+  }
 });
 
 test("different accounts can complete the social workflow", (t) => {
