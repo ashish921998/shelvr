@@ -20,11 +20,15 @@ test("agents start a simulator only when none is running, and never shut one dow
     booted = `    Dev Phone (${BOOTED}) (Booted)`,
     tool = "Bash",
     listStatus = 0,
+    listError = "",
   ) => {
     writeFileSync(
       join(bin, "xcrun"),
       `#!/bin/sh
-if [ ${listStatus} -ne 0 ]; then exit ${listStatus}; fi
+if [ ${listStatus} -ne 0 ]; then
+  echo '${listError}' >&2
+  exit ${listStatus}
+fi
 if [ "$2" = "--set" ]; then
   if [ "$3" = "/tmp/Other Set" ]; then echo "Other Phone (${OTHER}) (Booted)"; fi
   exit 0
@@ -243,6 +247,38 @@ echo "${booted}"
     true,
   );
   assert.equal(refused({ command: "emulator -avd Pixel_10" }, ""), false);
+  const missingTools =
+    'xcrun: error: unable to find utility "simctl", not a developer tool or in PATH';
+  assert.equal(
+    refused(
+      { command: "emulator -avd Pixel_10" },
+      "",
+      "Bash",
+      72,
+      missingTools,
+    ),
+    false,
+  );
+  assert.equal(
+    refused(
+      { command: "emulator -avd Pixel_10" },
+      "",
+      "Bash",
+      1,
+      "list failed",
+    ),
+    true,
+  );
+  assert.equal(
+    refused(
+      { command: `xcrun simctl boot ${OTHER}` },
+      "",
+      "Bash",
+      72,
+      missingTools,
+    ),
+    true,
+  );
   assert.equal(
     refused({ command: `xcrun simctl boot ${OTHER}` }, "", "Bash", 1),
     true,

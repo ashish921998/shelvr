@@ -223,15 +223,18 @@ const sets = new Map();
 function runningIn(deviceSet) {
   if (!sets.has(deviceSet)) {
     const prefix = deviceSet === undefined ? [] : ["--set", deviceSet];
-    const { stdout, status } = spawnSync(
+    const { stdout, stderr, status, error } = spawnSync(
       "xcrun",
       ["simctl", ...prefix, "list", "devices"],
       { encoding: "utf8" },
     );
-    const androidOnly =
-      process.platform !== "darwin" &&
-      wanted.every(({ act }) => act === "emulator");
-    if (status !== 0 && !androidOnly) {
+    const androidOnly = wanted.every(({ act }) => act === "emulator");
+    const missingTools =
+      error?.code === "ENOENT" ||
+      /unable to find utility ["']?simctl\b|no developer tools were found/i.test(
+        stderr ?? "",
+      );
+    if (status !== 0 && !(androidOnly && missingTools)) {
       console.error(
         "Could not list simulators. Check which devices are running before starting one.",
       );
