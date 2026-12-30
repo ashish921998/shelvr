@@ -708,6 +708,36 @@ describe("share extension credentials", () => {
     ).toBe(200);
   });
 
+  it("reads the current preview without loading the share operation twice", async () => {
+    const { base, token, userId } = await shareSetup();
+    expect((await post(base, "/share/link", link, token)).status).toBe(200);
+    const item = await base.run((ctx) => ctx.db.query("items").unique());
+    if (!item?.processingRunId) throw new Error("Missing processing run");
+    const args = { operationId, tokenHash: await sha256Hex(token) };
+    const progress = () =>
+      base.run((ctx) =>
+        ctx.runMutation(internal.appIntents.sharedLinkProgress, args, {
+          transactionLimits: { documentsRead: 7 },
+        }),
+      );
+    await base.mutation(internal.items.previewSharePlaces, {
+      itemId: item._id,
+      runId: item.processingRunId,
+      names: ["Park"],
+    });
+    expect(await progress()).toEqual({
+      status: "processing",
+      previewNames: ["Park"],
+    });
+    await base.run((ctx) => setTestConsent(ctx, userId, "declined"));
+    expect(await progress()).toEqual({ status: "processing" });
+    await base.run(async (ctx) => {
+      await setTestConsent(ctx, userId, "granted");
+      await ctx.db.patch(item._id, { processingRunId: "next-run" });
+    });
+    expect(await progress()).toEqual({ status: "processing" });
+  });
+
   it("keeps progress on the issuing session when the foreground inbox wins the race", async () => {
     const { base, t, token } = await shareSetup();
     await t.mutation(api.items.createLinkItem, {

@@ -233,7 +233,7 @@ async function measure(s: Scenario) {
   const t = newConvexTest();
   const userId = await t.run((ctx) => insertConsentingUser(ctx));
   const runId = "latency-run";
-  const itemId: Id<"items"> = await t.run(async (ctx) => {
+  const { itemId, operationId } = await t.run(async (ctx) => {
     const id = await ctx.db.insert("items", {
       userId,
       type: "link",
@@ -244,7 +244,7 @@ async function measure(s: Scenario) {
       tags: [],
       searchText: "",
     });
-    await ctx.db.insert("itemOperations", {
+    const operationId = await ctx.db.insert("itemOperations", {
       userId,
       itemId: id,
       operationId: "share:latency",
@@ -252,9 +252,18 @@ async function measure(s: Scenario) {
       status: "complete",
       updatedAt: Date.now(),
     });
-    return id;
+    return { itemId: id, operationId };
   });
-  const progress = () => t.run((ctx) => readShareProgress(ctx, userId, itemId));
+  const progress = () =>
+    t.run(async (ctx) => {
+      const operation = await ctx.db.get(operationId);
+      return await readShareProgress(
+        ctx,
+        userId,
+        itemId,
+        operation?.sharePreview,
+      );
+    });
   const started = Date.now();
   let settled = false;
   const run = t

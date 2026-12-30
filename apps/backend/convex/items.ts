@@ -727,12 +727,12 @@ export async function readShareProgress(
   ctx: QueryCtx,
   userId: Id<"users">,
   id: Id<"items">,
+  preview: Doc<"itemOperations">["sharePreview"],
 ) {
   const item = await ctx.db.get(id);
   if (!item || item.userId !== userId || item.type !== "link") return null;
   const { status } = item;
   if (status === "processing") {
-    const preview = (await linkOperation(ctx, item))?.sharePreview;
     if (
       preview &&
       preview.runId === item.processingRunId &&
