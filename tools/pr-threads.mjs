@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { isDeepStrictEqual } from "node:util";
 import { isMainModule } from "./main-module.mjs";
 
 const query = `query($owner: String!, $repo: String!, $number: Int!, $endCursor: String) {
@@ -48,14 +49,12 @@ export function reviewThreads(number, read = fetchPages) {
       reviewThreads: { nodes, totalCount, pageInfo },
       ...fields
     } = pr;
-    if (
-      summary &&
-      (summary.headRefOid !== pr.headRefOid ||
-        summary.totalThreads !== totalCount)
-    )
+    const current = { ...fields, totalThreads: totalCount };
+    if (summary && !isDeepStrictEqual(summary, current))
       throw new Error("Pull request changed during pagination. Read it again.");
-    summary = { ...fields, totalThreads: totalCount };
-    if (pageInfo.hasNextPage !== i < pages.length - 1)
+    summary = current;
+    const more = i + 1 < pages.length;
+    if (pageInfo.hasNextPage !== more)
       throw new Error("Incomplete review thread list");
     for (const { id, path, line, isResolved, isOutdated } of nodes) {
       if (

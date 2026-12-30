@@ -87,3 +87,23 @@ test("invalid PR numbers do not contact GitHub", () => {
   for (const arg of ["", "0", "-1", "abc", "7 8", "1e2", "999999999999"])
     assert.throws(() => reviewThreads(arg, read), /Usage/);
 });
+
+test("reject a retargeted PR or changed review decision on the same head", () => {
+  for (const change of [
+    { baseRefName: "release" },
+    { reviewDecision: "CHANGES_REQUESTED" },
+    { state: "CLOSED" },
+    { isDraft: true },
+  ]) {
+    const second = page([thread("b")], { total: 2 });
+    Object.assign(second.data.repository.pullRequest, change);
+    assert.throws(
+      () =>
+        reviewThreads("7", () => [
+          page([thread("a")], { total: 2, more: true }),
+          second,
+        ]),
+      /changed during pagination/,
+    );
+  }
+});
