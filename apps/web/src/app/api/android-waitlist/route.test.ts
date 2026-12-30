@@ -137,37 +137,19 @@ describe("POST /api/android-waitlist", () => {
     });
   });
 
-  it("forwards the plan vote page as its own source", async () => {
+  it.each([
+    ["plan vote", "plan"],
+    ["invite", "invite"],
+    ["bio link", "bio"],
+  ])("forwards the %s page as its own source", async (_, source) => {
     vi.stubEnv("CONVEX_URL", "https://deployment.convex.cloud");
     vi.stubEnv("WAITLIST_SHARED_SECRET", "test-secret");
     mocks.fetch.mockResolvedValue(response({ saved: true }));
 
-    await POST(request({ email: "person@example.com", source: "plan" }));
+    await POST(request({ email: "person@example.com", source }));
 
     const [, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({ source: "plan" });
-  });
-
-  it("forwards the invite page as its own source", async () => {
-    vi.stubEnv("CONVEX_URL", "https://deployment.convex.cloud");
-    vi.stubEnv("WAITLIST_SHARED_SECRET", "test-secret");
-    mocks.fetch.mockResolvedValue(response({ saved: true }));
-
-    await POST(request({ email: "person@example.com", source: "invite" }));
-
-    const [, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({ source: "invite" });
-  });
-
-  it("forwards the bio link page as its own source", async () => {
-    vi.stubEnv("CONVEX_URL", "https://deployment.convex.cloud");
-    vi.stubEnv("WAITLIST_SHARED_SECRET", "test-secret");
-    mocks.fetch.mockResolvedValue(response({ saved: true }));
-
-    await POST(request({ email: "person@example.com", source: "bio" }));
-
-    const [, init] = mocks.fetch.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({ source: "bio" });
+    expect(JSON.parse(String(init.body))).toMatchObject({ source });
   });
 
   it("derives the Convex site URL and normalizes unknown sources", async () => {
