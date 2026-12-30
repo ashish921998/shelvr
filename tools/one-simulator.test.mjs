@@ -12,7 +12,7 @@ const HOOK = fileURLToPath(
 const BOOTED = "0D5E1F6A-3B7C-4C21-9E84-6A1B2C3D4E5F";
 const OTHER = "4DFE62F2-7FD7-4E93-8E72-98F98C1F8F0F";
 
-test("agents use an already running simulator and leave it running", (t) => {
+test("agents start a simulator only when none is running, and never shut one down", (t) => {
   const bin = mkdtempSync(join(tmpdir(), "one-simulator-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   const refused = (
@@ -152,10 +152,37 @@ echo "${booted}"
 
   assert.equal(
     refused({ command: `xcrun simctl boot ${OTHER}` }, ""),
-    true,
+    false,
     "nothing booted",
   );
-  assert.equal(refused({ udid: BOOTED }, "", "mcp__argent__boot-device"), true);
+  assert.equal(
+    refused({ udid: BOOTED }, "", "mcp__argent__boot-device"),
+    false,
+  );
+  for (const [command, expected] of [
+    [
+      `xcrun simctl boot ${OTHER} && xcrun simctl bootstatus ${OTHER} -b`,
+      false,
+    ],
+    ['xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b', false],
+    [
+      `xcrun simctl --set "/tmp/A" boot ${OTHER} && xcrun simctl --set "/tmp/A" bootstatus ${OTHER} -b`,
+      false,
+    ],
+    [
+      `xcrun simctl --set "/tmp/A" boot ${OTHER}; xcrun simctl --set "/tmp/B" boot ${OTHER}`,
+      true,
+    ],
+    [`xcrun simctl --set "/tmp/Other Set" boot ${BOOTED}`, true],
+    [`xcrun simctl boot ${OTHER}; emulator -avd Pixel_10`, true],
+    [`xcrun simctl boot ${OTHER}; xcrun simctl shutdown ${OTHER}`, true],
+    [`xcrun simctl shutdown ${OTHER}`, true],
+    ["xcrun simctl shutdown all", true],
+    [`xcrun simctl clone ${OTHER} Temp`, true],
+    ["xcrun simctl boot", true],
+    [`argent run boot-device --udid ${OTHER} --force`, true],
+  ])
+    assert.equal(refused({ command }, ""), expected, command);
   assert.equal(
     refused(
       { udid: BOOTED, force: true },
@@ -166,7 +193,7 @@ echo "${booted}"
   );
   assert.equal(
     refused({ command: `argent run boot-device --udid ${OTHER}` }, ""),
-    true,
+    false,
   );
   assert.equal(
     refused({ command: "argent run boot-device --udid emulator-5554" }, ""),

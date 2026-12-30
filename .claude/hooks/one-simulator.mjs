@@ -211,11 +211,21 @@ for (const { act, device, deviceSet } of wanted) {
     name === device ||
     id.toLowerCase() === device?.toLowerCase();
   if (act === "boot" && runningIn(deviceSet).some(same)) continue;
-  if (act === "emulator" && runningIn().length === 0) continue;
+  const own = runningIn(deviceSet);
+  const idle =
+    runningIn().length === 0 &&
+    [...sets.values()].every((running) => running.length === 0);
+  if (act === "emulator" && idle) continue;
+  if (act === "boot" && device && idle) {
+    own.push({ name: device, id: device });
+    continue;
+  }
   console.error(
     act === "emulator"
       ? "An iOS simulator is already running. Leave it alone and wait before starting an emulator."
-      : "Use only the selected simulator if it is already running. Leave it running. If it is unavailable, report that and stop.",
+      : act === "boot"
+        ? "Another simulator may be running. Start the selected one only when no other is running. If the selected one is already running, write its id out in full. Otherwise report that and stop."
+        : "Start only the selected simulator, by its id, and leave every simulator running. Never create, clone, restart or shut one down.",
   );
   process.exit(2);
 }
