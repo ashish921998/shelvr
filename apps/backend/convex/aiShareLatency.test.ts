@@ -46,7 +46,6 @@ type Scenario = {
   name: string;
   site: "Instagram" | "TikTok";
   readMs: number;
-  heroSizeMs: number;
   caption: string | undefined;
   captionNamesAt: number[];
   captionPlaces: string[];
@@ -64,7 +63,6 @@ const SCENARIOS: Scenario[] = [
     name: "Reel whose caption names the places",
     site: "Instagram",
     readMs: 1500,
-    heroSizeMs: 400,
     caption: "Lisbon eats: Santelmo, Antiga, Tasca do Chico",
     captionNamesAt: [1200, 2000, 2400],
     captionPlaces: ["Santelmo", "Antiga", "Tasca do Chico"],
@@ -80,7 +78,6 @@ const SCENARIOS: Scenario[] = [
     name: "TikTok with no caption, places only spoken",
     site: "TikTok",
     readMs: 1500,
-    heroSizeMs: 0,
     caption: undefined,
     captionNamesAt: [],
     captionPlaces: [],
@@ -96,7 +93,6 @@ const SCENARIOS: Scenario[] = [
     name: "Reel the model marks as a places video",
     site: "Instagram",
     readMs: 1500,
-    heroSizeMs: 400,
     caption: "Best food in Lisbon 🇵🇹 Santelmo",
     captionNamesAt: [1500],
     captionPlaces: ["Santelmo"],
@@ -115,10 +111,6 @@ const URLS = {
   TikTok: "https://www.tiktok.com/@eats/video/7350000000000000000",
 };
 const POSTER = "https://cdn.example.test/poster.png";
-const PNG_SQUARE = new Uint8Array([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44,
-  0x52, 0, 0, 0x02, 0, 0, 0, 0x02, 0, 8, 2, 0, 0, 0,
-]);
 const PNG_1080_BY_1920 = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44,
   0x52, 0, 0, 0x04, 0x38, 0, 0, 0x07, 0x80, 8, 2, 0, 0, 0,
@@ -172,27 +164,21 @@ function stream(
 }
 
 function serve(s: Scenario) {
-  readPage.mockImplementation(
-    async (_url: string, options?: { measureHero?: boolean }) => {
-      const measureHero = options?.measureHero !== false && s.heroSizeMs > 0;
-      await wait(s.readMs + (measureHero ? s.heroSizeMs : 0));
-      return {
-        status: "ok",
-        shortForm: { site: s.site, video: true },
-        page: {
-          title: s.caption ?? "TikTok",
-          siteName: s.site,
-          heroImageUrl: POSTER,
-          heroAspectRatio: 9 / 16,
-          ...(measureHero || s.heroSizeMs === 0
-            ? {}
-            : { heroSizeGuessed: true }),
-          video: true,
-          ...(s.caption ? { content: s.caption } : { incomplete: true }),
-        },
-      };
-    },
-  );
+  readPage.mockImplementation(async () => {
+    await wait(s.readMs);
+    return {
+      status: "ok",
+      shortForm: { site: s.site, video: true },
+      page: {
+        title: s.caption ?? "TikTok",
+        siteName: s.site,
+        heroImageUrl: POSTER,
+        heroAspectRatio: 9 / 16,
+        video: true,
+        ...(s.caption ? { content: s.caption } : { incomplete: true }),
+      },
+    };
+  });
   streamObject.mockImplementation((call: { prompt: string }) =>
     call.prompt.startsWith("This is a short video saved")
       ? stream(s.spokenNamesAt, s.spokenPlaces, s.speechMs, {
@@ -335,7 +321,7 @@ it.each(SCENARIOS)(
       ),
     ]);
     expect(item?.storageId).toBeDefined();
-    expect(item?.aspectRatio).toBe(1080 / 1920);
+    expect(item?.aspectRatio).toBe(9 / 16);
     expect(firstName).toBeDefined();
     expect(ready).toBeDefined();
   },
@@ -593,37 +579,7 @@ it("sends no transcript request early for an account that declined AI", async ()
   expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("ready");
 });
 
-it("measures a guessed hero with a ranged read when the poster download fails", async () => {
-  const { t, itemId } = await shareOf(REEL);
-  safeFetch.mockImplementation(
-    async (_url: string, options: { headers?: Record<string, string> }) =>
-      options.headers?.Range
-        ? {
-            ok: true,
-            finalUrl: POSTER,
-            status: 206,
-            contentType: "image/png",
-            bytes: PNG_SQUARE,
-          }
-        : { ok: false, code: "http_error", status: 503 },
-  );
-  await drive(
-    t.action(internal.ai.processItem, {
-      itemId,
-      runId: "run",
-      previewShare: true,
-    }),
-  );
-  expect(readPage).toHaveBeenCalledWith(
-    URLS.Instagram,
-    expect.objectContaining({ measureHero: false }),
-  );
-  const item = await t.run((ctx) => ctx.db.get(itemId));
-  expect(item).toMatchObject({ status: "ready", aspectRatio: 1 });
-  expect(item?.storageId).toBeUndefined();
-});
-
-it("keeps the reel's usual shape when neither image read answers", async () => {
+it("finishes the reel when the poster download fails", async () => {
   const { t, itemId } = await shareOf(REEL);
   safeFetch.mockResolvedValue({ ok: false, code: "http_error", status: 503 });
   await drive(

@@ -9,7 +9,6 @@ import {
   decodeEntities,
   extractCanonical,
   extractMetaContent,
-  fetchImageAspectRatio,
   fetchErrorCategory,
   isTransientFetchFailure,
   logEvent,
@@ -196,28 +195,16 @@ async function fetchInstagramPost(url: string) {
   };
 }
 
-async function heroFields(
+function heroFields(
   heroImageUrl: string | undefined,
   kind: string | undefined,
-  measureHero: boolean,
-): Promise<
-  Pick<PageData, "heroImageUrl" | "heroAspectRatio" | "heroSizeGuessed">
-> {
-  if (heroImageUrl === undefined) return {};
-  const usualShape = kind === "p" ? 1 : 9 / 16;
-  if (!measureHero) {
-    return { heroImageUrl, heroAspectRatio: usualShape, heroSizeGuessed: true };
-  }
-  return {
-    heroImageUrl,
-    heroAspectRatio: (await fetchImageAspectRatio(heroImageUrl)) ?? usualShape,
-  };
+): Pick<PageData, "heroImageUrl" | "heroAspectRatio"> {
+  return heroImageUrl === undefined
+    ? {}
+    : { heroImageUrl, heroAspectRatio: kind === "p" ? 1 : 9 / 16 };
 }
 
-export async function fetchInstagram(
-  url: string,
-  { measureHero = true }: { measureHero?: boolean } = {},
-): Promise<PageData> {
+export async function fetchInstagram(url: string): Promise<PageData> {
   const { pageTruncated, incomplete, html, kind, embed, postUrl } =
     await fetchInstagramPost(url);
   const embedded: InstagramEmbedFields =
@@ -246,7 +233,7 @@ export async function fetchInstagram(
     description: caption ? cardTitle : card?.description,
     siteName: "Instagram",
     author: handle ? `@${handle}` : undefined,
-    ...(await heroFields(embedded.posterUrl ?? card?.image, kind, measureHero)),
+    ...heroFields(embedded.posterUrl ?? card?.image, kind),
     content: caption,
     video: card?.video,
     ...(truncated ? { truncated: true as const } : {}),

@@ -11,7 +11,6 @@ import {
 import { isPinterestHost, normalizeExternalUrl } from "./externalUrl";
 import type { PostMedia } from "./itemFields";
 import type { ListedPlace } from "./placeList";
-import { readImageSize } from "./imageSize";
 import { clipText } from "./clipText";
 
 export { z } from "zod";
@@ -122,37 +121,6 @@ export function extractMetaContent(
   return undefined;
 }
 
-export async function fetchImageAspectRatio(
-  imageUrl: string,
-): Promise<number | undefined> {
-  const result = await safeFetch(imageUrl, {
-    timeoutMs: 10000,
-    maxBytes: 131072,
-    onOverflow: "truncate",
-    allowContentType: (ct) =>
-      ct === "image/png" ||
-      ct === "image/gif" ||
-      ct === "image/webp" ||
-      ct === "image/jpeg" ||
-      ct.startsWith("image/png;") ||
-      ct.startsWith("image/gif;") ||
-      ct.startsWith("image/webp;") ||
-      ct.startsWith("image/jpeg;"),
-    headers: {
-      "User-Agent": BROWSER_USER_AGENT,
-      Range: "bytes=0-131071",
-    },
-  });
-  return result.ok ? imageAspectRatio(result.bytes) : undefined;
-}
-
-export function imageAspectRatio(bytes: Uint8Array): number | undefined {
-  const size = readImageSize(bytes);
-  return size && size.width > 0 && size.height > 0
-    ? size.width / size.height
-    : undefined;
-}
-
 function firstTitleText(html: string): string | undefined {
   const open = html.search(/<title/i);
   const tagEnd = open === -1 ? -1 : html.indexOf(">", open);
@@ -255,7 +223,6 @@ export type PageData = {
   description?: string;
   heroImageUrl?: string;
   heroAspectRatio?: number;
-  heroSizeGuessed?: true;
   siteName?: string;
   author?: string;
   content?: string;
@@ -414,8 +381,6 @@ export async function fetchPage(
       ogHeight > 0
     ) {
       heroAspectRatio = ogWidth / ogHeight;
-    } else {
-      heroAspectRatio = await fetchImageAspectRatio(heroImageUrl);
     }
   }
 

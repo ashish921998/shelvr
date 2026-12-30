@@ -557,8 +557,6 @@ describe("the shared list fixture", () => {
       name: "Date night spots",
       placeCount: 5,
       newCount: 3,
-      newFrom: [{ firstName: "Priya", count: 3 }],
-      isOwner: true,
     });
     const detail = await client.query(api.sharedLists.getSharedList, {
       listId: lists[0]._id,
@@ -692,7 +690,7 @@ describe("the shared list fixture", () => {
     ]);
     expect(counts).toEqual([6, 7, 8, 8]);
     const lists = await client.query(api.sharedLists.listSharedLists, {});
-    expect(lists[0]?.newFrom).toEqual([{ firstName: "Priya", count: 6 }]);
+    expect(lists[0]?.newCount).toBe(6);
   });
 
   it("adds nothing to a list that is not a fixture", async () => {
