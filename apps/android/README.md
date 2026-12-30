@@ -126,7 +126,8 @@ reported as a sign-in failure. CI points the emulator at public DNS servers. It 
 subscription, then checks that the same account still reads after process death, after the
 network drops and comes back, and after process death once more. After the network comes back,
 the screen's subscription number must be higher than before the outage, so a result left over from
-the old subscription cannot pass. It then opens every link shape, checks that a push without this session's registration opens nothing, and opens the bottom bar's
+the old subscription cannot pass. While the network is down, and when the app starts without one, the
+"You're offline" strip must show, and it must go once the network is back. It then opens every link shape, checks that a push without this session's registration opens nothing, and opens the bottom bar's
 actions, and saves a screenshot at each step. It then makes the stored session unreadable, which shows the
 Offline screen, and checks that Try again and the network returning each reconnect the same account and that
 Sign out stays signed out. A subscription opened after a trip to the background

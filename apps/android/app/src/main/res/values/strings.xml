@@ -13,7 +13,6 @@
     <string name="connection_label">Connection</string>
     <string name="connection_connected">Connected</string>
     <string name="connection_connecting">Connecting</string>
-    <string name="offline_title">You\'re offline</string>
     <string name="offline_body">Shelvr will reconnect when your network is back.</string>
     <string name="navigation_back">Back</string>
     <string name="action_add">@string/common_add</string>

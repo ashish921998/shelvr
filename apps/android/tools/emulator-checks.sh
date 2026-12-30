@@ -311,12 +311,16 @@ shot 03-after-process-death
 log "4. reconnect after ${OFFLINE_SECONDS}s offline"
 BEFORE_OUTAGE=$(text live_query_subscription)
 [[ $BEFORE_OUTAGE =~ ^[0-9]+$ ]] || fail "no subscription number before the outage" failure-subscription
+shown offline_strip && fail "the offline strip shows on a working network" failure-offline-strip
 airplane enable
+wait_for offline_strip "" 20
 wait_for connection "Connecting" 120
 shot 04-offline
 sleep "$OFFLINE_SECONDS"
 airplane disable
 wait_for connection "Connected" 180
+sleep 2
+shown offline_strip && fail "the offline strip stayed after the network returned" failure-offline-strip
 fresh_subscription "$BEFORE_OUTAGE"
 log "a new subscription after ${OFFLINE_SECONDS}s offline reads $ACCOUNT"
 shot 05-after-reconnect
@@ -327,6 +331,25 @@ launch
 wait_for live_query "$SIGNED_IN" 90
 same_account "after the reconnect and process death"
 shot 06-after-reconnect-and-process-death
+
+log "a start with no network says so"
+adb shell am force-stop "$PKG"
+airplane enable
+open_link "shelvr-preview:///(app)/(tabs)/(spaces)"
+wait_for library_tab "" 90
+wait_for offline_strip "" 20
+shot 06b-offline-library
+airplane disable
+for _ in $(seq 1 30); do
+  shown offline_strip || break
+  sleep 2
+done
+shown offline_strip && fail "the offline strip stayed 60s after the network returned" failure-offline-strip
+open_link "shelvr-preview://"
+wait_for map_tab "" 30
+open_link "shelvr-preview:///profile"
+wait_for live_query "$SIGNED_IN" 90
+same_account "after a start with no network"
 
 log "6. every link shape opens its screen"
 open_link "shelvr-preview:///item/abc"
