@@ -53,12 +53,13 @@ previous="$out.previous"
 rename() {
   node -e 'require("node:fs").renameSync(...process.argv.slice(1))' "$1" "$2"
 }
+warn() { echo "$*" >&2 || :; }
 recover() {
   [ -d "$out" ] || return 0
   if [ -d "$previous" ] && ! rename "$previous" "$release"; then
-    echo "Could not restore $release. Previous release retained at $previous" >&2
+    warn "Could not restore $release. Previous release retained at $previous"
   fi
-  echo "Release $destination completed but local publication failed. Archive retained at $out/Shelvr.xcarchive" >&2
+  warn "Release $destination completed but local publication failed. Archive retained at $out/Shelvr.xcarchive"
 }
 
 xcodebuild -exportArchive -archivePath "$out/Shelvr.xcarchive" -exportPath "$out" \
@@ -69,5 +70,5 @@ trap 'exit 1' HUP INT TERM
 if [ -d "$release" ]; then rename "$release" "$previous"; fi
 rename "$out" "$release"
 if [ -d "$previous" ] && ! rm -rf "$previous"; then
-  echo "Warning: Release succeeded, but cleanup failed for the backup at $previous" >&2
+  warn "Warning: Release succeeded, but cleanup failed for the backup at $previous"
 fi
