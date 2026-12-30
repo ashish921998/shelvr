@@ -88,7 +88,7 @@ const prompts: {
   },
   library: {
     intro:
-      "Someone pasted their bookmarks or saved-posts export: the stats and a sample of rows follow. Write exactly 3 guesses, one per dominant theme (label = the theme, why = what it says about them). Then name their saver persona and 3 more themes for this pile that the guesses do not cover.",
+      "Someone pasted their bookmarks or saved-posts export: the stats and a sample of rows follow. Write exactly 3 guesses, one per dominant theme (label = the theme, why = what it says about them). Then name their saver persona and 3 themes for this pile that the guesses do not cover.",
     body: (input) =>
       [
         `Total saves: ${input.stats.count}`,
