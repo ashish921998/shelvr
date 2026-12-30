@@ -56,8 +56,8 @@ jobs:
             echo "swift=false" >> "$GITHUB_OUTPUT"
           fi
 
-  swift-ios:
-    name: Swift tests and simulator build
+  swift-tests:
+    name: ShelvrKit tests
     needs: scope
     if: needs.scope.outputs.swift == 'true'
     runs-on: macos-26
@@ -74,6 +74,21 @@ jobs:
       - name: Test ShelvrKit
         run: swift test --package-path ShelvrKit --cache-path "$RUNNER_TEMP/swift-packages" --skip Live
 
+  swift-ios:
+    name: iOS simulator build
+    needs: scope
+    if: needs.scope.outputs.swift == 'true'
+    runs-on: macos-26
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/ios
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
       - name: Configure the dev RevenueCat store
         env:
           EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
@@ -89,21 +104,21 @@ jobs:
 
   swift-gate:
     name: swift gate
-    needs: [scope, swift-ios]
+    needs: [scope, swift-tests, swift-ios]
     # GitHub counts a skipped required check as passed, so this job never skips.
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Follow the Swift job
+      - name: Follow both Swift jobs
         env:
-          OUTCOME: ${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-ios.result }}
+          OUTCOME: ${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-tests.result }}/${{ needs.swift-ios.result }}
         run: |
           case "$OUTCOME" in
-            success/true/success) echo "The Swift job passed." ;;
-            success/false/skipped) echo "No Swift path changed, so the Swift job did not run." ;;
+            success/true/success/success) echo "Both Swift jobs passed." ;;
+            success/false/skipped/skipped) echo "No Swift path changed." ;;
             *)
-              echo "::error::The Swift job did not pass ($OUTCOME)."
+              echo "::error::Swift checks did not pass ($OUTCOME)."
               exit 1
               ;;
           esac

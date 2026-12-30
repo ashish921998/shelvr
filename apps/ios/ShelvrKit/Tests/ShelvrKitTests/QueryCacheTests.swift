@@ -68,6 +68,50 @@ struct QueryCacheTests {
     #expect(cache.read(account: "alice", key: try #require(QueryCache.key("items:getItem", args: ["id": "3"]))) == Data("3".utf8))
   }
 
+  @Test func refreshingAnEntryMakesItNewerThanUntouchedEntries() throws {
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let cache = QueryCache(directory: directory, maxEntries: 2)
+    cache.write(Data([1]), account: "alice", key: "first")
+    cache.write(Data([2]), account: "alice", key: "second")
+    cache.flush()
+    let folder = try #require(FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).first)
+    for name in ["first", "second"] {
+      let file = folder.appending(path: name + ".json")
+      try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 100)], ofItemAtPath: file.path)
+    }
+    cache.write(Data([3]), account: "alice", key: "first")
+    cache.write(Data([4]), account: "alice", key: "third")
+    #expect(cache.read(account: "alice", key: "first") == Data([3]))
+    #expect(cache.read(account: "alice", key: "second") == nil)
+    #expect(cache.read(account: "alice", key: "third") == Data([4]))
+  }
+
+  @Test func aPinnedWriteAtLaunchRepairsAnOverfullFolder() throws {
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let user = try #require(QueryCache.key("users:getCurrentUser", args: [:]))
+    let old = QueryCache(directory: directory, maxEntries: 3)
+    for key in ["one", "two", "three", user] { old.write(Data([1]), account: "alice", key: key) }
+    old.flush()
+    let cache = QueryCache(directory: directory, maxEntries: 1)
+    cache.write(Data([2]), account: "alice", key: user)
+    #expect(cache.read(account: "alice", key: user) == Data([2]))
+    let remaining = ["one", "two", "three"].compactMap { cache.read(account: "alice", key: $0) }
+    #expect(remaining.count == 1)
+  }
+
+  @Test func aPurgedFolderIsRecreatedAndStaysBounded() throws {
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let cache = QueryCache(directory: directory, maxEntries: 1)
+    cache.write(Data([1]), account: "alice", key: "one")
+    cache.flush()
+    try FileManager.default.removeItem(at: directory)
+    cache.write(Data([2]), account: "alice", key: "one")
+    #expect(cache.read(account: "alice", key: "one") == Data([2]))
+    cache.write(Data([3]), account: "alice", key: "two")
+    let remaining = ["one", "two"].compactMap { cache.read(account: "alice", key: $0) }
+    #expect(remaining.count == 1)
+  }
+
   @Test func aRoundTripThroughJSONValueDecodesTheSameRows() throws {
     struct Row: Decodable, Equatable {
       let _id: String
@@ -177,6 +221,43 @@ private let liveMapRows = #"[{"itemId":"new","name":"New","lat":41.1,"lng":-8.6,
   let fetched = try #require(try await backend.currentSavedMapPlaces(within: 30))
   #expect(fetched.cached == false)
   #expect(fetched.value.map(\.city) == ["Porto"])
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aLiveUpdateRetainsTheFullResponseForOtherReaders() async throws {
+  struct Item: Decodable { let name: String }
+  let response = #"{ "name":"café", "extra": [null, true, 9007199254740993] }"#
+  let backend = try await mapPlacesBackend(stale: false, ffi: LiveRowsFFI(response))
+  let fetched = try #require(try await backend.current("items:getItem", as: Item.self, within: 30))
+  #expect(fetched.value.name == "café")
+  let key = try #require(QueryCache.key("items:getItem", args: [:]))
+  #expect(backend.cache.read(account: "alice", key: key) == Data(response.utf8))
+}
+
+@MainActor @Test(.timeLimit(.minutes(1))) func aLiveNullReplacesAnOptionalCachedValue() async throws {
+  let backend = try await mapPlacesBackend(stale: false, ffi: LiveRowsFFI("null"))
+  let key = try #require(QueryCache.key("users:getMyFirstName", args: [:]))
+  backend.cache.write(Data(#""Alice""#.utf8), account: "alice", key: key)
+  let fetched = try #require(try await backend.current("users:getMyFirstName", as: String?.self, within: 30))
+  #expect(!fetched.cached)
+  #expect(fetched.value == nil)
+  #expect(backend.cache.read(account: "alice", key: key) == Data("null".utf8))
+}
+
+@MainActor @Test(.timeLimit(.minutes(1)), arguments: ["[", "[{}]", "null"])
+func anInvalidUpdateFailsWithoutReplacingTheLastGoodData(_ response: String) async throws {
+  let backend = try await mapPlacesBackend(stale: true, ffi: LiveRowsFFI(response))
+  let failure = await #expect(throws: (any Error).self) {
+    for try await fetched in backend.fetchedQuery("mapPlaces:listMapPlaces", as: [MapPlace.SavedRow].self) {
+      #expect(fetched.cached)
+    }
+  }
+  if response == "[" {
+    #expect(failure is ClientError)
+  } else {
+    #expect(failure is DecodingError)
+  }
+  let key = try #require(QueryCache.key("mapPlaces:listMapPlaces", args: [:]))
+  #expect(backend.cache.read(account: "alice", key: key) == Data(staleMapRows.utf8))
 }
 
 @MainActor @Test(.timeLimit(.minutes(1))) func currentSavedMapPlacesFallsBackToTheCacheWhenTheServerIsSilent() async throws {

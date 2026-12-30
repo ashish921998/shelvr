@@ -195,8 +195,11 @@ export async function visibleSave(
   item: Doc<"items">,
   removals?: readonly Removal[],
 ): Promise<Doc<"items">> {
-  return visibleItemPlaces(
-    item,
-    removals ?? (await removalsForSave(ctx, item)),
-  );
+  if (removals !== undefined) return visibleItemPlaces(item, removals);
+  const hasCityLabels =
+    item.cities?.length &&
+    (item.places?.length ||
+      item.intents?.some((intent) => intent.kind === "open_maps"));
+  if (!item.placePins?.length && !hasCityLabels) return item;
+  return visibleItemPlaces(item, await removalsForSave(ctx, item));
 }

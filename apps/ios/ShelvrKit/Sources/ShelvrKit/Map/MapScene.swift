@@ -37,11 +37,24 @@ public struct MapFilters: Equatable, Sendable {
   }
 
   public func effective(saved: [MapPlace]?, visits: [MapVisit]) -> MapFilters {
+    resolved(saved: saved, visits: visits).filters
+  }
+
+  fileprivate func resolved(saved: [MapPlace]?, visits: [MapVisit])
+    -> (filters: MapFilters, places: [MapPlace], visited: Set<String>) {
     var next = self
     let all = saved ?? []
-    if next.scope != .discover, saved != nil, next.scope.places(in: all).isEmpty { next.scope = .all }
-    if MapVisit.visitedIDs(visits, among: all, in: next.scope).isEmpty { next.went = .all }
-    return next
+    var own = scope.places(in: all)
+    if scope != .discover, saved != nil, own.isEmpty {
+      next.scope = .all
+      own = all
+    }
+    var visited = own.isEmpty ? [] : MapVisit.visitedIDs(visits, among: all)
+    if case .save = next.scope, !visited.isEmpty {
+      visited.formIntersection(own.lazy.map(\.id))
+    }
+    if visited.isEmpty { next.went = .all }
+    return (next, own, visited)
   }
 
   public var showsDiscover: Bool { went == .all && (scope == .all || scope == .discover) }
@@ -68,9 +81,7 @@ public struct MapScene {
     catalog: [MapPlace] = [], city: String? = nil, starter: [MapPlace] = []) {
     let all = saved ?? []
     let starters = saved?.isEmpty == true ? MapPlace.starters(starter, besides: discover + catalog) : []
-    let effective = filters.effective(saved: saved, visits: visits)
-    let own = effective.scope.places(in: all)
-    let visited = MapVisit.visitedIDs(visits, among: all, in: effective.scope)
+    let (effective, own, visited) = filters.resolved(saved: saved, visits: visits)
 
     let allPlaces = effective.went == .all
     let showsDiscover = effective.showsDiscover

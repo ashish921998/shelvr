@@ -6,7 +6,8 @@ import { api, components, internal } from "./_generated/api";
 import { indexPlace } from "./model/placeIndex";
 import { foldedSearchName } from "./model/placeName";
 import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
-import { newConvexTest } from "./test.setup";
+import { searchCatalog } from "./places";
+import { newConvexTest, signedInUser } from "./test.setup";
 
 const fetchGoogleMapsList = vi.hoisted(() => vi.fn());
 
@@ -404,15 +405,20 @@ describe("places:searchCatalog", () => {
         catalogCafe("exact", "Black Sugar"),
         catalogCafe("accented", "Bláck Sugar Coffee"),
         catalogCafe("unrelated", "White House Black Market"),
+        catalogCafe("apostrophe", "L'Avenue"),
       ],
     });
+    for (const text of ["BLACK sug", "Bláck sug"]) {
+      const result = await user.query(api.places.searchCatalog, { text });
+      expect(result.map((row) => row.name)).toEqual([
+        "Black Sugar",
+        "Bláck Sugar Coffee",
+      ]);
+    }
     const result = await user.query(api.places.searchCatalog, {
-      text: "BLACK sug",
+      text: "avenue",
     });
-    expect(result.map((row) => row.name)).toEqual([
-      "Black Sugar",
-      "Bláck Sugar Coffee",
-    ]);
+    expect(result.map((row) => row.name)).toEqual(["L'Avenue"]);
   });
 
   it("keeps the combining dot inside a lowercased Turkish venue token", async () => {
@@ -463,6 +469,47 @@ describe("places:searchCatalog", () => {
     });
     expect(result).toHaveLength(20);
     expect(result[0].name).toBe("Juniper");
+  });
+
+  it("reads each search index once, so that Convex refreshes a cached search", async () => {
+    const base = newConvexTest();
+    const { userId } = await signedInUser(base);
+    await base.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [cafe("live", "Central Cafe")],
+    });
+    await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [catalogCafe("catalog", "Central Bakery")],
+    });
+    const { _handler: search } = searchCatalog as typeof searchCatalog & {
+      _handler: (ctx: unknown, args: { text: string }) => Promise<unknown[]>;
+    };
+    await base.run(async (ctx) => {
+      const read: string[] = [];
+      const db = new Proxy(ctx.db, {
+        get: (target, key) =>
+          key === "query"
+            ? (table: "places") => {
+                const query = target.query(table);
+                const searched = query.withSearchIndex.bind(query);
+                return Object.assign(query, {
+                  withSearchIndex: (...args: Parameters<typeof searched>) => {
+                    read.push(args[0]);
+                    return searched(...args);
+                  },
+                });
+              }
+            : Reflect.get(target, key),
+      });
+      const auth = {
+        getUserIdentity: async () => ({ subject: `${userId}|session` }),
+      };
+      const found = await search({ db, auth }, { text: "central" });
+      expect(found).toHaveLength(2);
+      expect(read.length).toBeGreaterThan(1);
+      expect(new Set(read).size).toBe(read.length);
+    });
   });
 });
 

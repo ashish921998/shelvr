@@ -18,7 +18,7 @@ Only claim what was actually run and seen. "Should work" is not verification.
 
 <!-- Commands, tests, and manual checks, each with its result. For example:
 - `pnpm run check`: passed
-- iOS simulator (iPhone 17, iOS 27): saved a link, it filed into Recipes
+- iOS simulator (iPhone 17, iOS 27): saved a link, its place showed on the Map
 - Live test against 5 real Pinterest links: 5 of 5 saved with images
 New or changed visible copy belongs in all nine catalogs, with `pnpm localization:generate` run.
 -->
