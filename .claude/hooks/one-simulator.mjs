@@ -121,7 +121,13 @@ function argentCommand(args) {
   if (index >= 0) {
     const target =
       args[index] === "--udid" ? args[index + 1] : args[index].slice(7);
-    return argentStep(action, target, flags.includes("--force"));
+    const force = flags.some((flag, i) => {
+      if (flag !== "--force" && flag !== "--force-json") return false;
+      const value =
+        args[i] === flag ? args[i + 1] : args[i].slice(flag.length + 1);
+      return !/^(false|0)$/i.test(value?.trim() ?? "");
+    });
+    return argentStep(action, target, force);
   }
   if (action === "boot-device") {
     if (flags.includes("--avdName") || flags.includes("--avd-name"))
