@@ -94,3 +94,29 @@ export async function joiner(
   });
   return { ...person, joined };
 }
+
+type Member = Awaited<ReturnType<typeof signedInUser>>;
+
+export async function joinSecondList(owner: Member, bo: Member) {
+  const second = await owner.t.mutation(api.sharedLists.createSharedList, {
+    name: "Pastries",
+    cities: ["Lisbon"],
+  });
+  await bo.t.mutation(api.sharedLists.joinSharedList, {
+    token: second.inviteToken,
+  });
+  return second;
+}
+
+export async function findSeedPlace(member: Member, listId: Id<"sharedLists">) {
+  const list = await member.t.query(api.sharedLists.getSharedList, { listId });
+  return list?.places.find((p) => p.name === "Manteigaria");
+}
+
+export async function friendPlace() {
+  const { base, owner, token, listId } = await listWithOwner();
+  const bo = await joiner(base, token);
+  const place = await findSeedPlace(bo, listId);
+  if (place === undefined) throw new Error("seed place missing");
+  return { base, owner, bo, listId, place };
+}

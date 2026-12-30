@@ -4,24 +4,19 @@ import { describe, expect, it } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { joiner, listWithOwner } from "./sharedLists.test.helpers";
+import {
+  findSeedPlace,
+  friendPlace,
+  joiner,
+  joinSecondList,
+} from "./sharedLists.test.helpers";
 import { signedInUser, type TestBackend } from "./test.setup";
 
-async function twoMembers() {
-  const { base, owner, token, listId } = await listWithOwner();
-  const bo = await joiner(base, token);
-  const list = await bo.t.query(api.sharedLists.getSharedList, { listId });
-  const place = list?.places.find((p) => p.name === "Manteigaria");
-  if (place === undefined) throw new Error("seed place missing");
-  return { base, owner, bo, listId, place };
-}
-
 async function placeAs(
-  member: { t: { query: TestBackend["query"] } },
+  member: Awaited<ReturnType<typeof signedInUser>>,
   listId: Id<"sharedLists">,
 ) {
-  const list = await member.t.query(api.sharedLists.getSharedList, { listId });
-  const place = list?.places.find((p) => p.name === "Manteigaria");
+  const place = await findSeedPlace(member, listId);
   if (place === undefined) throw new Error("place missing");
   return place;
 }
@@ -38,7 +33,7 @@ async function stampCount(base: TestBackend, userId: Id<"users">) {
 
 describe("Went for each member of a shared list", () => {
   it("skips visit history for an empty picker but keeps it for plan suggestions", async () => {
-    const { owner, bo, listId } = await twoMembers();
+    const { owner, bo, listId } = await friendPlace();
     const list = await bo.t.query(api.sharedLists.getSharedList, { listId });
     const lisbon = { listId, city: "Lisbon" };
     const starts = (city: string) =>
@@ -68,7 +63,7 @@ describe("Went for each member of a shared list", () => {
   });
 
   it("shows each member who went, you first, and stamps each Passport", async () => {
-    const { base, owner, bo, listId, place } = await twoMembers();
+    const { base, owner, bo, listId, place } = await friendPlace();
     await owner.t.mutation(api.sharedLists.setSharedListPlaceWent, {
       placeId: place._id,
       went: true,
@@ -89,7 +84,7 @@ describe("Went for each member of a shared list", () => {
   });
 
   it("undoes only your own Went and keeps the place marked while anyone went", async () => {
-    const { base, owner, bo, listId, place } = await twoMembers();
+    const { base, owner, bo, listId, place } = await friendPlace();
     for (const member of [owner, bo]) {
       await member.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId: place._id,
@@ -114,7 +109,7 @@ describe("Went for each member of a shared list", () => {
   });
 
   it("drops a member's Went when they leave or are removed", async () => {
-    const { base, owner, bo, listId, place } = await twoMembers();
+    const { base, owner, bo, listId, place } = await friendPlace();
     const list = await base.run((ctx) => ctx.db.get(listId));
     if (list === null) throw new Error("list missing");
     const cy = await joiner(base, list.inviteToken, { name: "Cy Reis" });
@@ -135,7 +130,7 @@ describe("Went for each member of a shared list", () => {
   });
 
   it("refuses someone outside the list", async () => {
-    const { base, place } = await twoMembers();
+    const { base, place } = await friendPlace();
     const stranger = await signedInUser(base, {});
     await expect(
       stranger.t.mutation(api.sharedLists.setSharedListPlaceWent, {
@@ -146,7 +141,7 @@ describe("Went for each member of a shared list", () => {
   });
 
   it("forgets a deleted member's Went on a list that stays", async () => {
-    const { base, owner, bo, place } = await twoMembers();
+    const { base, owner, bo, place } = await friendPlace();
     for (const member of [owner, bo]) {
       await member.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId: place._id,
@@ -165,7 +160,7 @@ describe("Went for each member of a shared list", () => {
   });
 
   it("takes your Went off the list when you remove the stamp from Passport", async () => {
-    const { owner, bo, listId, place } = await twoMembers();
+    const { owner, bo, listId, place } = await friendPlace();
     for (const member of [owner, bo]) {
       await member.t.mutation(api.sharedLists.setSharedListPlaceWent, {
         placeId: place._id,
@@ -181,14 +176,8 @@ describe("Went for each member of a shared list", () => {
   });
 
   it("takes your Went off every list that gave the stamp you remove", async () => {
-    const { owner, bo, listId, place } = await twoMembers();
-    const second = await owner.t.mutation(api.sharedLists.createSharedList, {
-      name: "Pastries",
-      cities: ["Lisbon"],
-    });
-    await bo.t.mutation(api.sharedLists.joinSharedList, {
-      token: second.inviteToken,
-    });
+    const { owner, bo, listId, place } = await friendPlace();
+    const second = await joinSecondList(owner, bo);
     const other = await placeAs(bo, second.listId);
     for (const placeId of [place._id, other._id]) {
       await bo.t.mutation(api.sharedLists.setSharedListPlaceWent, {
