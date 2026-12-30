@@ -344,8 +344,6 @@ export function keepDateSuggestion(
   if (key === "" || context.been.has(key) || context.chains.has(key))
     return false;
   if (isKnownChain(found.name) || PLAYGROUND.test(found.name)) return false;
-  // A result with no category cannot show it is a bar or a park.
-  if (found.category === undefined) return false;
   if (dateSlotOf(context.kind, found.category, [], true) !== context.slot)
     return false;
   if (distanceKm(found, context.anchor) > MAX_WALK_KM) return false;
