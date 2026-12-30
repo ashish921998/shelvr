@@ -280,9 +280,9 @@ Sign in on the `.preview` build and allow notifications. The account needs:
 - save reminders on: `SAVE_REMINDERS_ENABLED` is `"true"` on the deployment, and its
   `notificationPreferences` row has `nextReminderAt` in the last two hours (set it in the
   dashboard);
-- a ready save that a reminder can name: a titled web article (not a social post), saved over a day
-  ago and never opened, or a save naming a place, saved over three days ago and not opened in the
-  last week;
+- a ready save that a reminder can name: a titled web article (not a social post), saved
+  between 1 and 90 days ago and never opened, or a save naming a place, saved over three days ago
+  and not opened in the last week;
 - no push in the last 20 hours, fewer than four in the last week, no reminder yet for that save, no
   trip that starts in the next two days, and not three ignored reminders in a row in the last week.
 

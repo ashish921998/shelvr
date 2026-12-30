@@ -26,8 +26,9 @@ voted on.
 ### Weekly shelf (retired)
 
 No app has a shelf screen, so nothing makes a new shelf. The delivery code
-stays until every shelf already made has settled, at most a day. The stored
-switch and `nextDigestAt` stay too, because installed apps read and write
+stays until no `weeklyDigests` row is `pending`: count them before removing it.
+Rows from before delivery tracking have no `deliveryStatus` and are never
+sent, so they do not count. The stored switch and `nextDigestAt` stay too, because installed apps read and write
 the switch, but they no longer send anything.
 
 ### Save reminders

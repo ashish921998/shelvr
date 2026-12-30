@@ -63,7 +63,7 @@ Backend paths are under `apps/backend/convex`.
 | C1  | NOTE-05  | A push Expo accepted is recorded as failed, so the same save can be reminded again                      | display   | fixed by #1230, #1231                  |
 | C2  | none     | Two weekly shelves 23 hours apart after a time-zone change                                              | display   | gone: no new shelves                   |
 | C3  | SPACE-11 | Two spaces whose names differ only in case can both exist                                               | display   | live, no effect now                    |
-| C4  | NOTE-27  | A trip-eve push 9 hours after a weekly shelf, against the documented 20-hour gap                        | display   | gone: no new shelves                   |
+| C4  | NOTE-27  | A trip-eve push 9 hours after a weekly shelf, against the documented 20-hour gap                        | display   | temporary: until sent shelves age out  |
 | C5  | IOS-08   | The iOS "read-only" retry spends a second rate-limit token                                              | money     | live, small                            |
 | C6  | AND-46   | Android shows "Saved to day" for a different evening at the same coordinates                            | display   | fixed by #1191                         |
 | C7  | AND-01   | One failed Keystore read at launch deletes queued shares and revokes push                               | data loss | fixed by #1209                         |
