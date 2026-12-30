@@ -7,7 +7,7 @@ import type { Id } from "./_generated/dataModel";
 import { WAITLIST_CLIENT_IP_HEADER, WAITLIST_SECRET_HEADER } from "./http";
 import { PLAN_SHARE_TTL_MS } from "./model/plan";
 import { MAX_PLAN_VOTERS } from "./planShares";
-import { newConvexTest, signedInUser } from "./test.setup";
+import { newConvexTest, signedInUser, type TestBackend } from "./test.setup";
 
 const SECRET = "plan-vote-test-secret";
 
@@ -55,20 +55,39 @@ async function setup(options: { pro?: boolean } = {}) {
   return { backend, t, userId, spaceId, itemIds, places };
 }
 
+function createLink(fixture: Awaited<ReturnType<typeof setup>>, city?: string) {
+  return fixture.t.mutation(api.planShares.createPlanShare, {
+    spaceId: fixture.spaceId,
+    ...(city === undefined ? {} : { city }),
+    places: fixture.places,
+  });
+}
+
+async function linkFor(city?: string) {
+  const fixture = await setup();
+  const token = await createLink(fixture, city);
+  return { ...fixture, token };
+}
+
 function vote(
-  backend: ReturnType<typeof newConvexTest>,
+  backend: TestBackend,
   token: string,
   voterId: string,
   picks: string[],
-  passes: string[] = [],
-  ip = "203.0.113.7",
+  options: {
+    passes?: string[];
+    revision?: number;
+    name?: string;
+    ip?: string;
+  } = {},
 ) {
   return backend.mutation(internal.planShares.recordPlanVote, {
     token,
     voterId,
     picks,
-    passes,
-    ip,
+    passes: [],
+    ip: "203.0.113.7",
+    ...options,
   });
 }
 
@@ -144,7 +163,7 @@ describe("getPublicPlanShare", () => {
       city: "Goa",
       places: [...places, { name: "Market", why: "", itemId }],
     });
-    await vote(backend, token, "a", ["p2"], ["p0"]);
+    await vote(backend, token, "a", ["p2"], { passes: ["p0"] });
     const budget = { transactionLimits: { bytesRead: 64_000 } };
     const read = () =>
       backend.run((ctx) =>
@@ -208,19 +227,14 @@ describe("getPublicPlanShare", () => {
 
 describe("votes", () => {
   it("keeps one answer per visitor and tallies them for the owner", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
+    const { backend, t, token } = await linkFor("Goa");
 
-    expect(await vote(backend, token, "a", ["p0", "zz"], ["p1"])).toBe(
-      "recorded",
-    );
-    expect(await vote(backend, token, "a", ["p1"], ["p0", "p1"])).toBe(
-      "recorded",
-    );
+    expect(
+      await vote(backend, token, "a", ["p0", "zz"], { passes: ["p1"] }),
+    ).toBe("recorded");
+    expect(
+      await vote(backend, token, "a", ["p1"], { passes: ["p0", "p1"] }),
+    ).toBe("recorded");
     expect(await vote(backend, token, "b", ["p1"])).toBe("recorded");
 
     expect(
@@ -236,21 +250,9 @@ describe("votes", () => {
   });
 
   it("keeps the newer ballot when an older revision lands late", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
+    const { backend, t, token } = await linkFor("Goa");
     const ballot = (picks: string[], revision: number) =>
-      backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId: "a",
-        picks,
-        passes: [],
-        revision,
-        ip: "203.0.113.7",
-      });
+      vote(backend, token, "a", picks, { revision });
     const tally = async () =>
       (
         await t.query(api.planShares.cityPlanVotes, { city: "Goa" })
@@ -266,65 +268,48 @@ describe("votes", () => {
   });
 
   it("caps voters per link", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const { backend, token } = await linkFor();
     for (let i = 0; i < MAX_PLAN_VOTERS; i++) {
-      await vote(backend, token, `v${i}`, ["p0"], [], `203.0.113.${i}`);
+      await vote(backend, token, `v${i}`, ["p0"], { ip: `203.0.113.${i}` });
     }
-    expect(await vote(backend, token, "late", ["p0"], [], "198.51.100.1")).toBe(
-      "full",
-    );
-    expect(await vote(backend, token, "v0", ["p1"], [], "198.51.100.1")).toBe(
-      "recorded",
-    );
+    expect(
+      await vote(backend, token, "late", ["p0"], { ip: "198.51.100.1" }),
+    ).toBe("full");
+    expect(
+      await vote(backend, token, "v0", ["p1"], { ip: "198.51.100.1" }),
+    ).toBe("recorded");
   });
 
   it("lets one address add only a few new voters to a link", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const { backend, token } = await linkFor();
     for (let i = 0; i < 8; i++) {
       expect(await vote(backend, token, `v${i}`, ["p0"])).toBe("recorded");
     }
     await expect(vote(backend, token, "late", ["p0"])).rejects.toThrow();
     expect(await vote(backend, token, "v0", ["p1"])).toBe("recorded");
-    expect(await vote(backend, token, "late", ["p0"], [], "198.51.100.9")).toBe(
-      "recorded",
-    );
+    expect(
+      await vote(backend, token, "late", ["p0"], { ip: "198.51.100.9" }),
+    ).toBe("recorded");
   });
 
   it("counts every address in one IPv6 /64 as one network", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const { backend, token } = await linkFor();
     for (let i = 0; i < 8; i++) {
       const ip = `2001:db8:1:2::${(i + 1).toString(16)}`;
-      expect(await vote(backend, token, `v${i}`, ["p0"], [], ip)).toBe(
+      expect(await vote(backend, token, `v${i}`, ["p0"], { ip })).toBe(
         "recorded",
       );
     }
     await expect(
-      vote(backend, token, "late", ["p0"], [], "2001:db8:1:2:ffff::9"),
+      vote(backend, token, "late", ["p0"], { ip: "2001:db8:1:2:ffff::9" }),
     ).rejects.toThrow();
     expect(
-      await vote(backend, token, "late", ["p0"], [], "2001:db8:1:3::1"),
+      await vote(backend, token, "late", ["p0"], { ip: "2001:db8:1:3::1" }),
     ).toBe("recorded");
   });
 
   it("gives no slot to an empty ballot from someone new", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
+    const { backend, t, token } = await linkFor("Goa");
     expect(await vote(backend, token, "empty", [])).toBe("recorded");
     expect(
       await t.query(api.planShares.cityPlanVotes, { city: "Goa" }),
@@ -332,21 +317,9 @@ describe("votes", () => {
   });
 
   it("keeps a withdrawn pick withdrawn when the empty ballot lands first", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
+    const { backend, t, token } = await linkFor("Goa");
     const ballot = (picks: string[], revision: number) =>
-      backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId: "new",
-        picks,
-        passes: [],
-        revision,
-        ip: "203.0.113.7",
-      });
+      vote(backend, token, "new", picks, { revision });
     expect(await ballot([], 2)).toBe("recorded");
     expect(await ballot(["p0"], 1)).toBe("recorded");
     expect(
@@ -358,21 +331,9 @@ describe("votes", () => {
   });
 
   it("keeps take-backs out of the voter cap", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
+    const { backend, t, token } = await linkFor("Goa");
     const ballot = (voterId: string, picks: string[], ip: string) =>
-      backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId,
-        picks,
-        passes: [],
-        revision: 1,
-        ip,
-      });
+      vote(backend, token, voterId, picks, { ip, revision: 1 });
     for (let i = 0; i < MAX_PLAN_VOTERS; i++) {
       expect(await ballot(`empty${i}`, [], `203.0.113.${i}`)).toBe("recorded");
     }
@@ -380,11 +341,7 @@ describe("votes", () => {
       expect(await ballot(`v${i}`, ["p0"], `198.51.100.${i}`)).toBe("recorded");
     }
     expect(
-      await backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId: "empty0",
-        picks: ["p1"],
-        passes: [],
+      await vote(backend, token, "empty0", ["p1"], {
         revision: 2,
         ip: "203.0.113.0",
       }),
@@ -396,12 +353,7 @@ describe("votes", () => {
 
   it("closes the link after a week", async () => {
     vi.useFakeTimers();
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
+    const { backend, token } = await linkFor("Goa");
     vi.advanceTimersByTime(PLAN_SHARE_TTL_MS + 1);
 
     expect(await vote(backend, token, "a", ["p0"])).toBe("missing");
@@ -411,12 +363,7 @@ describe("votes", () => {
   });
 
   it("drops places whose save was deleted, and the link once none remain", async () => {
-    const { backend, t, spaceId, itemIds, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      city: "Goa",
-      places,
-    });
+    const { backend, t, itemIds, token } = await linkFor("Goa");
     await t.run((ctx) => ctx.db.delete(itemIds[0]));
     expect(
       await backend.query(internal.planShares.getPublicPlanShare, { token }),
@@ -438,20 +385,7 @@ describe("votes", () => {
 });
 
 describe("voter names and newest choices", () => {
-  async function linkFor(city?: string) {
-    const fixture = await setup();
-    const token = await fixture.t.mutation(api.planShares.createPlanShare, {
-      spaceId: fixture.spaceId,
-      ...(city === undefined ? {} : { city }),
-      places: fixture.places,
-    });
-    return { ...fixture, token };
-  }
-
-  async function voterRow(
-    backend: ReturnType<typeof newConvexTest>,
-    voterId: string,
-  ) {
+  async function voterRow(backend: TestBackend, voterId: string) {
     return await backend.run(async (ctx) =>
       (await ctx.db.query("planVotes").collect()).find(
         (row) => row.voterId === voterId,
@@ -461,24 +395,14 @@ describe("voter names and newest choices", () => {
 
   it("keeps a clean first name until the voter changes it", async () => {
     const { backend, token } = await linkFor();
-    const ballot = (voterId: string, picks: string[], name?: string) =>
-      backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId,
-        picks,
-        passes: [],
-        ...(name === undefined ? {} : { name }),
-        ip: "203.0.113.7",
-      });
-
-    await ballot("maya", ["p0"], "  Maya   Lopez ");
+    await vote(backend, token, "maya", ["p0"], { name: "  Maya   Lopez " });
     expect((await voterRow(backend, "maya"))?.name).toBe("Maya");
-    await ballot("maya", ["p1"]);
+    await vote(backend, token, "maya", ["p1"]);
     expect((await voterRow(backend, "maya"))?.name).toBe("Maya");
-    await ballot("maya", ["p1"], "");
+    await vote(backend, token, "maya", ["p1"], { name: "" });
     expect(await voterRow(backend, "maya")).not.toHaveProperty("name");
 
-    await ballot("site", ["p0"], "evil.com");
+    await vote(backend, token, "site", ["p0"], { name: "evil.com" });
     expect(await voterRow(backend, "site")).not.toHaveProperty("name");
   });
 
@@ -486,14 +410,7 @@ describe("voter names and newest choices", () => {
     vi.useFakeTimers();
     const { backend, token } = await linkFor();
     const ballot = (revision: number, picks: string[], passes: string[]) =>
-      backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId: "a",
-        picks,
-        passes,
-        revision,
-        ip: "203.0.113.7",
-      });
+      vote(backend, token, "a", picks, { passes, revision });
     const last = async () => (await voterRow(backend, "a"))?.last;
 
     const before = Date.now();
@@ -523,17 +440,6 @@ describe("voter names and newest choices", () => {
 });
 
 describe("cityPlanVotes", () => {
-  async function cityLink(
-    fixture: Awaited<ReturnType<typeof setup>>,
-    city: string,
-  ) {
-    return await fixture.t.mutation(api.planShares.createPlanShare, {
-      spaceId: fixture.spaceId,
-      city,
-      places: fixture.places,
-    });
-  }
-
   it("answers null with no link, for another account, and for a blank city", async () => {
     const fixture = await setup();
     const { backend, t, userId, spaceId, places } = fixture;
@@ -541,7 +447,7 @@ describe("cityPlanVotes", () => {
       await t.query(api.planShares.cityPlanVotes, { city: "Austin" }),
     ).toBeNull();
 
-    await cityLink(fixture, "Austin");
+    await createLink(fixture, "Austin");
     await t.run((ctx) =>
       ctx.db.insert("planShares", {
         token: "blank-city",
@@ -563,9 +469,9 @@ describe("cityPlanVotes", () => {
 
   it("follows the newest link for the city, whatever its spelling", async () => {
     const fixture = await setup();
-    await cityLink(fixture, "Austin");
-    const newest = await cityLink(fixture, "AUSTIN ");
-    await cityLink(fixture, "Goa");
+    await createLink(fixture, "Austin");
+    const newest = await createLink(fixture, "AUSTIN ");
+    await createLink(fixture, "Goa");
 
     expect(
       await fixture.t.query(api.planShares.cityPlanVotes, { city: "austin" }),
@@ -576,16 +482,12 @@ describe("cityPlanVotes", () => {
     vi.useFakeTimers();
     const fixture = await setup();
     const { backend, t, itemIds, places } = fixture;
-    const token = await cityLink(fixture, "Austin");
+    const token = await createLink(fixture, "Austin");
     const named = (voterId: string, picks: string[], passes: string[]) =>
-      backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId,
-        picks,
+      vote(backend, token, voterId, picks, {
         passes,
         revision: 1,
         name: voterId,
-        ip: "203.0.113.7",
       });
 
     await named("Maya", ["p0"], ["p1"]);
@@ -636,7 +538,7 @@ describe("cityPlanVotes", () => {
 
   it("leaves latest out when no vote has a newest choice", async () => {
     const fixture = await setup();
-    const token = await cityLink(fixture, "Austin");
+    const token = await createLink(fixture, "Austin");
     await fixture.t.run(async (ctx) => {
       const share = await ctx.db
         .query("planShares")
@@ -661,7 +563,7 @@ describe("cityPlanVotes", () => {
   it("still shows a closed link, but not one whose space is gone", async () => {
     vi.useFakeTimers();
     const fixture = await setup();
-    const token = await cityLink(fixture, "Austin");
+    const token = await createLink(fixture, "Austin");
     vi.advanceTimersByTime(PLAN_SHARE_TTL_MS + 60_000);
 
     const closed = await fixture.t.query(api.planShares.cityPlanVotes, {
@@ -679,12 +581,7 @@ describe("cityPlanVotes", () => {
 
 describe("queueing the first-vote push", () => {
   async function link(city?: string) {
-    const fixture = await setup();
-    const token = await fixture.t.mutation(api.planShares.createPlanShare, {
-      spaceId: fixture.spaceId,
-      ...(city === undefined ? {} : { city }),
-      places: fixture.places,
-    });
+    const fixture = await linkFor(city);
     const all = () =>
       fixture.backend.run((ctx) => ctx.db.query("planVoteNotices").collect());
     const notices = async () =>
@@ -695,7 +592,7 @@ describe("queueing the first-vote push", () => {
           ctx.db.system.query("_scheduled_functions").collect(),
         )
       ).filter((job) => job.name === "notificationDelivery:sendPlanVote");
-    return { ...fixture, token, all, notices, sendJobs };
+    return { ...fixture, all, notices, sendJobs };
   }
 
   it("queues nothing while the server switch is off, but records that the link had its first vote", async () => {
@@ -739,7 +636,7 @@ describe("queueing the first-vote push", () => {
     const now = Date.now();
     await vote(backend, token, "a", ["p0"]);
     await vote(backend, token, "b", ["p1"]);
-    await vote(backend, token, "a", [], ["p0"]);
+    await vote(backend, token, "a", [], { passes: ["p0"] });
 
     const [queued, ...rest] = await notices();
     expect(rest).toEqual([]);
@@ -761,14 +658,7 @@ describe("queueing the first-vote push", () => {
     vi.stubEnv("PLAN_VOTE_PUSH_ENABLED", "true");
     const { backend, token, notices } = await link("Austin");
     const ballot = (picks: string[], revision: number) =>
-      backend.mutation(internal.planShares.recordPlanVote, {
-        token,
-        voterId: "late",
-        picks,
-        passes: [],
-        revision,
-        ip: "203.0.113.7",
-      });
+      vote(backend, token, "late", picks, { revision });
     await ballot([], 1);
     expect(await notices()).toEqual([]);
     await ballot(["p1"], 2);
@@ -787,7 +677,7 @@ describe("queueing the first-vote push", () => {
 });
 
 describe("deletion", () => {
-  async function countRows(backend: ReturnType<typeof newConvexTest>) {
+  async function countRows(backend: TestBackend) {
     return backend.run(async (ctx) => ({
       shares: (await ctx.db.query("planShares").collect()).length,
       votes: (await ctx.db.query("planVotes").collect()).length,
@@ -796,11 +686,7 @@ describe("deletion", () => {
 
   it("removes the account's links and votes with the account", async () => {
     vi.useFakeTimers();
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const { backend, t, token } = await linkFor();
     await vote(backend, token, "a", ["p0"]);
 
     await t.mutation(api.users.deleteCurrentUserAccount, {});
@@ -812,17 +698,12 @@ describe("deletion", () => {
 describe("purgeExpiredPlanShares", () => {
   it("deletes links a week past expiry, with their votes, and keeps the rest", async () => {
     vi.useFakeTimers();
-    const { backend, t, spaceId, places } = await setup();
-    const old = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const fixture = await setup();
+    const { backend } = fixture;
+    const old = await createLink(fixture);
     await vote(backend, old, "a", ["p0"]);
     vi.advanceTimersByTime(2 * PLAN_SHARE_TTL_MS + 60_000);
-    const fresh = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const fresh = await createLink(fixture);
 
     await backend.mutation(internal.planShares.purgeExpiredPlanShares, {});
     const left = await backend.run(async (ctx) => ({
@@ -834,11 +715,7 @@ describe("purgeExpiredPlanShares", () => {
 });
 
 describe("HTTP routes", () => {
-  function postVote(
-    backend: ReturnType<typeof newConvexTest>,
-    body: unknown,
-    secret = SECRET,
-  ) {
+  function postVote(backend: TestBackend, body: unknown, secret = SECRET) {
     return backend.fetch("/plan/votes", {
       method: "POST",
       headers: {
@@ -851,11 +728,7 @@ describe("HTTP routes", () => {
   }
 
   it("serves a live link and 404s an unknown one", async () => {
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const { backend, token } = await linkFor();
     const found = await backend.fetch(`/plan/shares/${token}`);
     expect(found.status).toBe(200);
     expect(await found.json()).toMatchObject({ senderName: "Priya" });
@@ -864,11 +737,7 @@ describe("HTTP routes", () => {
 
   it("records a vote only from the web route", async () => {
     vi.stubEnv("WAITLIST_SHARED_SECRET", SECRET);
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const { backend, token } = await linkFor();
     const body = { token, voterId: "a", picks: ["p0"], passes: [] };
 
     expect((await postVote(backend, body, "wrong")).status).toBe(401);
@@ -888,11 +757,7 @@ describe("HTTP routes", () => {
 
   it("takes an optional name of up to 64 characters", async () => {
     vi.stubEnv("WAITLIST_SHARED_SECRET", SECRET);
-    const { backend, t, spaceId, places } = await setup();
-    const token = await t.mutation(api.planShares.createPlanShare, {
-      spaceId,
-      places,
-    });
+    const { backend, token } = await linkFor();
     const body = { token, voterId: "a", picks: ["p0"], passes: [] };
 
     for (const name of ["x".repeat(65), 7, null]) {
