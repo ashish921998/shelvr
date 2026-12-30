@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
+  internalQuery,
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
@@ -27,54 +28,139 @@ async function photoRow(ctx: QueryCtx, key: string) {
     .unique();
 }
 
-function uniqueCities(cities: readonly string[]): Map<string, string> {
-  const wanted = new Map<string, string>();
-  for (const raw of cities) {
-    const city = tidyCity(raw);
-    const key = cityKey(city);
-    if (key === "" || city.length > MAX_CITY_CHARS || wanted.has(key)) continue;
-    wanted.set(key, city);
+type Source = Pick<Doc<"items">, "_id" | "userId" | "cities">;
+const SOURCES_PER_CITY = 2;
+const SOURCE_READ_RESERVE = 4 * 1024 * 1024;
+
+async function requests(ctx: QueryCtx, key: string) {
+  return await ctx.db
+    .query("cityPhotoRequests")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .take(SOURCES_PER_CITY);
+}
+
+async function sourceCity(ctx: QueryCtx, request: Doc<"cityPhotoRequests">) {
+  const item = await ctx.db.get(request.itemId);
+  if (item?.status !== "ready" || item.userId !== request.userId) return;
+  const city = item.cities?.find((name) => cityKey(name) === request.key);
+  if (city !== undefined && (await aiAllowed(ctx, request.userId)))
+    return tidyCity(city);
+}
+
+async function lookupSource(ctx: QueryCtx, key: string) {
+  const stale: Doc<"cityPhotoRequests">["_id"][] = [];
+  for (const request of await requests(ctx, key)) {
+    const city = await sourceCity(ctx, request);
+    if (city !== undefined) return { city, stale };
+    stale.push(request._id);
   }
-  return wanted;
+  return { city: null, stale };
+}
+
+export const hasPhotoSource = internalQuery({
+  args: { key: v.string() },
+  returns: v.boolean(),
+  handler: async (ctx, { key }) => (await lookupSource(ctx, key)).city !== null,
+});
+
+async function eligibleCity(ctx: MutationCtx, row: Doc<"cityPhotos">) {
+  const { city, stale } = await lookupSource(ctx, row.key);
+  for (const id of stale) await ctx.db.delete(id);
+  if (city === null) await ctx.db.delete(row._id);
+  return city;
+}
+
+export const cityToLookUp = internalMutation({
+  args: { key: v.string() },
+  returns: v.union(v.string(), v.null()),
+  handler: async (ctx, { key }) => {
+    const row = await photoRow(ctx, key);
+    return row?.status === "pending" ? await eligibleCity(ctx, row) : null;
+  },
+});
+
+async function enqueuePhoto(
+  ctx: MutationCtx,
+  photo: Doc<"cityPhotos"> | { key: string; city: string },
+  delay: number,
+) {
+  const pending = { status: "pending", checkedAt: Date.now() } as const;
+  if ("_id" in photo) await ctx.db.patch(photo._id, pending);
+  else await ctx.db.insert("cityPhotos", { ...photo, ...pending });
+  await ctx.scheduler.runAfter(delay, internal.cityPhotoLookup.lookUp, {
+    key: photo.key,
+  });
+}
+
+async function evictSource(
+  ctx: MutationCtx,
+  current: Doc<"cityPhotoRequests">[],
+  userId: string,
+) {
+  const [first, second] = current;
+  const [replace, keep] =
+    first.userId !== userId && second.userId === userId
+      ? [second, first]
+      : current;
+  const { bytesRead } = await ctx.meta.getTransactionMetrics();
+  const stale =
+    bytesRead.remaining >= SOURCE_READ_RESERVE &&
+    (await sourceCity(ctx, keep)) === undefined;
+  await ctx.db.delete(stale ? keep._id : replace._id);
+}
+
+function* citySources(saves: readonly Source[]) {
+  const seen = new Map<string, Set<Source["_id"]>>();
+  for (const { _id: itemId, userId, cities } of saves) {
+    for (const raw of cities ?? []) {
+      const city = tidyCity(raw);
+      if (!city || city.length > MAX_CITY_CHARS) continue;
+      const key = cityKey(city);
+      const requestKey = `${userId}:${key}`;
+      const sources = seen.get(requestKey) ?? new Set<Source["_id"]>();
+      if (sources.has(itemId) || sources.size === SOURCES_PER_CITY) continue;
+      sources.add(itemId);
+      seen.set(requestKey, sources);
+      yield { itemId, userId, key, city };
+    }
+  }
 }
 
 async function scheduleLookUps(
   ctx: MutationCtx,
-  wanted: Map<string, string>,
+  saves: readonly Source[],
+  allowed: Map<string, boolean>,
   spacingMs: number,
   limit = Infinity,
 ): Promise<number> {
   const now = Date.now();
   let scheduled = 0;
-  for (const [key, city] of wanted) {
-    if (scheduled >= limit) break;
+  for (const { itemId, userId, key, city } of citySources(saves)) {
+    if (!allowed.has(userId)) allowed.set(userId, await aiAllowed(ctx, userId));
+    if (!allowed.get(userId)) continue;
+
     const row = await photoRow(ctx, key);
-    if (!shouldLookUp(row, now)) continue;
-    if (row === null) {
-      await ctx.db.insert("cityPhotos", {
-        key,
-        city,
-        status: "pending",
-        checkedAt: now,
-      });
-    } else {
-      await ctx.db.patch(row._id, { status: "pending", checkedAt: now });
+    const due = scheduled < limit && shouldLookUp(row, now);
+    if (!due && row?.status !== "pending" && row?.status !== "failed") continue;
+
+    const current = row === null ? [] : await requests(ctx, key);
+    if (!current.some((request) => request.itemId === itemId)) {
+      if (current.length === SOURCES_PER_CITY)
+        await evictSource(ctx, current, userId);
+      await ctx.db.insert("cityPhotoRequests", { key, userId, itemId });
     }
-    await ctx.scheduler.runAfter(
-      scheduled * spacingMs,
-      internal.cityPhotoLookup.lookUp,
-      { key, city },
-    );
-    scheduled += 1;
+    if (!due) continue;
+    await enqueuePhoto(ctx, row ?? { key, city }, scheduled * spacingMs);
+    scheduled++;
   }
   return scheduled;
 }
 
 export async function requestCityPhotos(
   ctx: MutationCtx,
-  cities: readonly string[],
+  saves: readonly Source[],
 ): Promise<void> {
-  await scheduleLookUps(ctx, uniqueCities(cities), 0, CITIES_PER_REQUEST);
+  await scheduleLookUps(ctx, saves, new Map(), 0, CITIES_PER_REQUEST);
 }
 
 export async function cityPhotoUrls(
@@ -107,7 +193,12 @@ export const store = internalMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const row = await photoRow(ctx, args.key);
-    if (row === null) return null;
+    if (row === null || row.status === "found") return null;
+    if (row.status !== "pending" && args.status !== "found") return null;
+    if (args.status !== "failed") {
+      for (const request of await requests(ctx, args.key))
+        await ctx.db.delete(request._id);
+    }
     await ctx.db.patch(row._id, {
       status: args.status,
       url: args.status === "found" ? args.url : undefined,
@@ -176,17 +267,10 @@ export const backfillPage = internalMutation({
   handler: async (ctx, args) => {
     const page = await backfillBatch(ctx, args);
     const allowed = new Map<string, boolean>();
-    const cities: string[] = [];
-    for (const item of page.page) {
-      if (item.status !== "ready" || (item.cities ?? []).length === 0) continue;
-      if (!allowed.has(item.userId)) {
-        allowed.set(item.userId, await aiAllowed(ctx, item.userId));
-      }
-      if (allowed.get(item.userId)) cities.push(...(item.cities ?? []));
-    }
     const scheduled = await scheduleLookUps(
       ctx,
-      uniqueCities(cities),
+      page.page.filter((item) => item.status === "ready"),
+      allowed,
       BACKFILL_SPACING_MS,
     );
     if (page.next !== null) {
@@ -215,8 +299,14 @@ export const recoverStale = internalMutation({
     const oldest = [...(await stale("failed")), ...(await stale("pending"))]
       .sort((a, b) => a.checkedAt - b.checkedAt)
       .slice(0, CITY_PHOTO_RECOVER_BATCH);
-    const wanted = new Map(oldest.map((row) => [row.key, row.city]));
-    await scheduleLookUps(ctx, wanted, BACKFILL_SPACING_MS);
+    let scheduled = 0;
+    for (const row of oldest) {
+      const { bytesRead } = await ctx.meta.getTransactionMetrics();
+      if (bytesRead.remaining < SOURCE_READ_RESERVE) break;
+      if ((await eligibleCity(ctx, row)) === null) continue;
+      await enqueuePhoto(ctx, row, scheduled * BACKFILL_SPACING_MS);
+      scheduled++;
+    }
     return null;
   },
 });

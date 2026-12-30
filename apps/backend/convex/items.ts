@@ -1725,7 +1725,7 @@ export async function createReadyPlaceSave(
       { itemId },
     );
   }
-  await requestCityPhotos(ctx, cities);
+  await requestCityPhotos(ctx, [item]);
   return itemId;
 }
 
@@ -2157,7 +2157,9 @@ export const finalizeItem = internalMutation({
     await syncSavePlaceOf(ctx, { ...item, ...patch });
     await settleFreeSave(ctx, args.itemId);
     if (allowed) {
-      await requestCityPhotos(ctx, patch.cities ?? item.cities ?? []);
+      await requestCityPhotos(ctx, [
+        { ...item, cities: patch.cities ?? item.cities },
+      ]);
     }
     if (
       allowed &&
@@ -2290,7 +2292,7 @@ export const addPlaceListParts = internalMutation({
     ) {
       return 0;
     }
-    let added = 0;
+    const added = [];
     for (const part of fresh) {
       const cities = normalizeCities(part.cities);
       const places = normalizePlaces(part.places, cities);
@@ -2341,13 +2343,10 @@ export const addPlaceListParts = internalMutation({
           itemId: partId,
         });
       }
-      added++;
+      added.push({ _id: partId, userId: item.userId, cities });
     }
-    await requestCityPhotos(
-      ctx,
-      fresh.flatMap((part) => normalizeCities(part.cities)),
-    );
-    return added;
+    await requestCityPhotos(ctx, added);
+    return added.length;
   },
 });
 
