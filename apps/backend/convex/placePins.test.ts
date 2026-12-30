@@ -86,6 +86,16 @@ async function lookupJobs(t: ReturnType<typeof newConvexTest>) {
     .map((job) => job.args[0] as Record<string, unknown>);
 }
 
+async function runBackfillAndJobs(t: ReturnType<typeof newConvexTest>) {
+  vi.useFakeTimers();
+  try {
+    await t.mutation(internal.placePins.backfillPage, { cursor: null });
+    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -1549,13 +1559,7 @@ describe("placePins", () => {
         searchText: "",
       });
     });
-    vi.useFakeTimers();
-    try {
-      await t.mutation(internal.placePins.backfillPage, { cursor: null });
-      await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
+    await runBackfillAndJobs(t);
     const rows = await t.run(async (ctx) => [
       (await ctx.db.get(itemId))?.placePins ?? null,
       (await ctx.db.get(other))?.placePins ?? null,
@@ -1572,13 +1576,7 @@ describe("placePins", () => {
         placePins: [{ name: "Micho", lat: 13.0001, lng: -13, city: "Lisbon" }],
       }),
     );
-    vi.useFakeTimers();
-    try {
-      await t.mutation(internal.placePins.backfillPage, { cursor: null });
-      await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
+    await runBackfillAndJobs(t);
     expect(await pins()).toMatchObject([
       { lat: 13.0001, lng: -13, category: "Cafe" },
     ]);
@@ -1589,13 +1587,7 @@ describe("placePins", () => {
     const { t, itemId, pins } = await setup(["Micho"]);
     const stored = { name: "Micho", lat: 12, lng: -12, city: "Lisbon" };
     await t.run((ctx) => ctx.db.patch(itemId, { placePins: [stored] }));
-    vi.useFakeTimers();
-    try {
-      await t.mutation(internal.placePins.backfillPage, { cursor: null });
-      await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
+    await runBackfillAndJobs(t);
     expect(await pins()).toEqual([stored]);
   });
 
@@ -1623,13 +1615,7 @@ describe("placePins", () => {
         return Response.json({ results });
       }),
     );
-    vi.useFakeTimers();
-    try {
-      await t.mutation(internal.placePins.backfillPage, { cursor: null });
-      await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
+    await runBackfillAndJobs(t);
     expect(await pins()).toEqual([stored]);
   });
 
@@ -1853,13 +1839,7 @@ describe("pin cuisines", () => {
         placePins: [micho, { ...bar, cuisine: "wine" }],
       }),
     );
-    vi.useFakeTimers();
-    try {
-      await t.mutation(internal.placePins.backfillPage, { cursor: null });
-      await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    } finally {
-      vi.useRealTimers();
-    }
+    await runBackfillAndJobs(t);
     expect(queries()).toEqual([]);
     expect(await pins()).toEqual([{ ...micho, cuisine: "tacos" }, bar]);
   });
@@ -2144,15 +2124,12 @@ describe("confirmed places", () => {
     venue,
   });
 
+  const found = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
+  const cafe = { ...found, category: "Cafe" };
+
   it("drops the evidence of a branch that another branch replaced", async () => {
     const { t, itemId, pins } = await setup(["Ramiro"]);
-    const old = {
-      name: "Ramiro",
-      lat: 38.7,
-      lng: -9.1,
-      appleId: "I1",
-      category: "Cafe",
-    };
+    const old = { ...cafe };
     const next = { ...old, lat: 38.74, appleId: "I2" };
     await t.run((ctx) =>
       ctx.db.patch(itemId, {
@@ -2171,14 +2148,7 @@ describe("confirmed places", () => {
 
   it("keeps only the owner's branch and its evidence when Apple names another", async () => {
     const { t, itemId, pins } = await setup(["Ramiro"]);
-    const own = {
-      name: "Ramiro",
-      lat: 38.7,
-      lng: -9.1,
-      appleId: "I1",
-      category: "Cafe",
-      city: "Lisbon",
-    };
+    const own = { ...cafe, city: "Lisbon" };
     const other = { ...own, lat: 38.74, appleId: "I2" };
     await t.run((ctx) =>
       ctx.db.patch(itemId, {
@@ -2198,13 +2168,7 @@ describe("confirmed places", () => {
 
   it("drops the evidence of only the branch that Apple answered for", async () => {
     const { t, itemId } = await setup(["Ramiro"]);
-    const here = {
-      name: "Ramiro",
-      lat: 38.7,
-      lng: -9.1,
-      appleId: "I1",
-      city: "Lisbon",
-    };
+    const here = { ...found, city: "Lisbon" };
     const there = { ...here, lat: 38.74, appleId: "I2", category: "Cafe" };
     const both = [{ ...here, category: "Cafe" }, there];
     await t.run((ctx) =>
@@ -2220,9 +2184,6 @@ describe("confirmed places", () => {
     });
     expect(await confirmedOf(t, itemId)).toEqual([proof(there)]);
   });
-
-  const found = { name: "Ramiro", lat: 38.7, lng: -9.1, appleId: "I1" };
-  const cafe = { ...found, category: "Cafe" };
 
   it("forgets a category that a later reply no longer gives", async () => {
     const { t, itemId, pins } = await setup(["Ramiro"]);
