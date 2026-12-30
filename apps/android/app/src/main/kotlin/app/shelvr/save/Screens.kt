@@ -23,12 +23,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,7 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontFamily
@@ -81,6 +89,7 @@ import dev.convex.android.WebSocketState
 fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (String) -> Boolean) {
     val state by session.state.collectAsStateWithLifecycle()
     val pending by shell.pending.collectAsStateWithLifecycle()
+    val offline by session.offline.collectAsStateWithLifecycle()
     LaunchedEffect(state, pending) {
         when (val current = state) {
             Backend.State.SignedOut -> shell.signedOut()
@@ -95,17 +104,45 @@ fun ShelvrRoot(session: SessionViewModel, shell: ShellViewModel, openBrowser: (S
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         color = MaterialTheme.colorScheme.background,
     ) {
-        AnimatedContent(targetState = state, contentKey = { it.screen }, label = "session") { current ->
-            when (current) {
-                Backend.State.Starting -> Starting()
-                Backend.State.SignedOut -> SignedOut(session, shell, openBrowser)
-                is Backend.State.SignedIn -> OnboardingGate(current.userId) {
-                    SignedInShell(session, shell, current.userId) { openBrowser(it) }
+        Column {
+            if (offline) OfflineStrip()
+            AnimatedContent(
+                targetState = state,
+                modifier = Modifier.weight(1f).consumeWindowInsets(if (offline) topInsets else WindowInsets(0)),
+                contentKey = { it.screen },
+                label = "session",
+            ) { current ->
+                when (current) {
+                    Backend.State.Starting -> Starting()
+                    Backend.State.SignedOut -> SignedOut(session, shell, openBrowser)
+                    is Backend.State.SignedIn -> OnboardingGate(current.userId) {
+                        SignedInShell(session, shell, current.userId) { openBrowser(it) }
+                    }
+                    Backend.State.Offline -> Offline(session)
                 }
-                Backend.State.Offline -> Offline(session)
             }
         }
         ShareInboxReceiver()
+    }
+}
+
+private val topInsets: WindowInsets
+    @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
+
+@Composable
+private fun OfflineStrip() {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.errors_offline),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .windowInsetsPadding(topInsets)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .testTag("offline_strip"),
+        )
     }
 }
 
@@ -162,7 +199,7 @@ private fun Offline(session: SessionViewModel) {
     FillingScroll("offline") {
         Spacer(Modifier.weight(1f))
         Text(
-            stringResource(R.string.offline_title),
+            stringResource(R.string.errors_offline),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
