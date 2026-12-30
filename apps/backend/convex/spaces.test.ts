@@ -75,7 +75,7 @@ describe("space creation", () => {
     const { t, userId } = await entitledUser();
 
     const first = await t.mutation(api.spaces.createSpace, {
-      name: "\n\t Read later  ",
+      name: "\n\t Read later \n\t",
     });
     const second = await t.mutation(api.spaces.createSpace, {
       name: "Read later",
