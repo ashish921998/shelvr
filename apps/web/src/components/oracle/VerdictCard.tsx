@@ -95,7 +95,7 @@ export default function VerdictCard({
         )}
 
         <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
-          Your spaces in Shelvr
+          Themes the oracle sees
         </h3>
         <ul className="mt-3 grid gap-3 sm:grid-cols-3">
           {verdict.spaces.map((space, i) => (

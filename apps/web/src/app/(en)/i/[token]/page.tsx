@@ -11,7 +11,7 @@ type PageProps = { params: Promise<{ token: string }> };
 
 const FALLBACK_TITLE = "Someone saved this with Shelvr";
 const FALLBACK_DESCRIPTION =
-  "Shelvr captures links, images, and notes, then sorts them into spaces so you can find them later.";
+  "Shelvr saves links, images, and notes, and puts the places in them on a map of their city.";
 
 function previewSummary(
   preview: Awaited<ReturnType<typeof fetchSharePreview>>,

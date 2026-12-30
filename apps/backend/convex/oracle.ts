@@ -66,18 +66,18 @@ const prompts: {
 } = {
   links: {
     intro:
-      "Someone pasted links they saved and never went back to. Name their saver persona, write one guess per link (in order) about why they saved it, and name the 3 spaces Shelvr would sort these into.",
+      "Someone pasted links they saved and never went back to. Name their saver persona, write one guess per link (in order) about why they saved it, and name 3 themes for these and saves like them.",
     body: (input, pages) =>
       input.urls.map((url, i) => describeLink(url, i, pages[i])).join("\n\n"),
   },
   screenshot: {
     intro:
-      "Someone picked one screenshot from their camera roll. Write exactly one guess: the label says what it is, and the why says why they took it and how long ago they probably forgot about it. Then name their saver persona and the 3 spaces Shelvr would file this and its camera-roll siblings into.",
+      "Someone picked one screenshot from their camera roll. Write exactly one guess: the label says what it is, and the why says why they took it and how long ago they probably forgot about it. Then name their saver persona and 3 themes for this and its camera-roll siblings.",
     body: () => "The screenshot is attached.",
   },
   tabs: {
     intro:
-      "Someone confessed how many browser tabs they have open and listed some titles. Roast them gently. Write one guess per tab title (in order) about why that tab is still open; with no titles, write one guess about the tab count itself. Then name their saver persona and the 3 spaces Shelvr would move these tabs into.",
+      "Someone confessed how many browser tabs they have open and listed some titles. Roast them gently. Write one guess per tab title (in order) about why that tab is still open; with no titles, write one guess about the tab count itself. Then name their saver persona and 3 themes for these tabs and others like them.",
     body: (input) =>
       [
         `Open tabs: ${input.count}`,
@@ -88,7 +88,7 @@ const prompts: {
   },
   library: {
     intro:
-      "Someone pasted their bookmarks or saved-posts export: the stats and a sample of rows follow. Write exactly 3 guesses, one per dominant theme (label = the theme, why = what it says about them). Then name their saver persona and the 3 spaces Shelvr would build from this pile.",
+      "Someone pasted their bookmarks or saved-posts export: the stats and a sample of rows follow. Write exactly 3 guesses, one per dominant theme (label = the theme, why = what it says about them). Then name their saver persona and 3 themes for this pile that the guesses do not cover.",
     body: (input) =>
       [
         `Total saves: ${input.stats.count}`,

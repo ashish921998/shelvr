@@ -79,7 +79,7 @@ export default async function SharedVerdictPage(props: PageProps) {
         >
           What are you? Ask the oracle →
         </Link>
-        <StoreCta headline="Save what you love. Shelvr sorts it for you." />
+        <StoreCta />
       </div>
     </main>
   );
