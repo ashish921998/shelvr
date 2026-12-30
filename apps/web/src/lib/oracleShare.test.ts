@@ -4,7 +4,6 @@ import {
   decodeSharedVerdict,
   encodeSharedVerdict,
   type SharedVerdict,
-  sharedVerdictPath,
 } from "./oracleShare";
 
 const VERDICT: SharedVerdict = {
@@ -55,12 +54,6 @@ describe("shared verdict codes", () => {
     const code = encodeSharedVerdict(withoutScore);
 
     expect(decodeSharedVerdict(code)).toEqual(withoutScore);
-  });
-
-  it("builds a path under /oracle/s", () => {
-    expect(sharedVerdictPath(VERDICT)).toBe(
-      `/oracle/s?c=${encodeSharedVerdict(VERDICT)}`,
-    );
   });
 
   it.each([

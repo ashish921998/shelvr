@@ -110,10 +110,6 @@ export function decodeSharedVerdict(code: string): SharedVerdict | undefined {
   };
 }
 
-export function sharedVerdictPath(verdict: SharedVerdict): string {
-  return `/oracle/s?c=${encodeSharedVerdict(verdict)}`;
-}
-
 export function sharedVerdictImagePath(code: string, format?: "story"): string {
   return `/oracle/og?c=${code}${format ? `&format=${format}` : ""}`;
 }
