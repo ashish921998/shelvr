@@ -57,7 +57,6 @@ export const tripPlanStopValidator = v.object({
 });
 export type TripPlanStop = Infer<typeof tripPlanStopValidator>;
 
-/** The longest trip name a rename keeps. */
 export const MAX_TRIP_NAME_CHARS = 80;
 
 export const tripPlanSummaryValidator = v.object({

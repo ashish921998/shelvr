@@ -199,10 +199,6 @@ export const listDateKinds = authedQuery({
   },
 });
 
-/**
- * Checks the caller may plan a date, spends one plan from the rate limit before anything is
- * looked up, and reads the city's ready saves with their pins, tags and age.
- */
 export const claimDatePlanInternal = internalMutation({
   args: { city: v.string(), listId: v.optional(v.id("sharedLists")) },
   returns: v.union(

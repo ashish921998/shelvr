@@ -103,7 +103,6 @@ function tripDays(days: number): number {
   return Math.min(MAX_TRIP_DAYS, Math.max(MIN_TRIP_DAYS, whole));
 }
 
-/** The interests in the order asked, each once. */
 function tripInterests(interests: TripInterest[]): TripInterest[] {
   return [...new Set(interests)];
 }
