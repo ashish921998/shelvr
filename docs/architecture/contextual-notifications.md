@@ -299,7 +299,7 @@ Verified against the repository.
 | `notificationDelivery.ts`     | claim / finish / recover, 8 attempts, receipt polling, backoff                                                         |
 | `crons.ts`                    | Hourly `prepareDueSaveReminders` and `prepareDueTripEves`, 5-minute recovery                                           |
 | `model/notificationFields.ts` | `digestCopy` plus nine locale catalogs                                                                                 |
-| `itemReads`                   | Per-user read state; already the digest's unread filter                                                                |
+| `itemReads`                   | Per-user read state; already the reminders' opened check                                                               |
 | Deep links                    | `data.url`, read by `PushNotificationOpen` (`apps/ios/ShelvrKit`)                                                      |
 | Android channel               | `weekly-shelf`, `save-reminders`, `plan-votes` and `trial-reminder` (`PushChannel`), created in `PushNotifications.kt` |
 
@@ -911,7 +911,7 @@ notificationOutbox: defineTable({
 The previous draft called this "a rename plus a payload indirection". It is
 not. Four things must survive it:
 
-1. **In-flight scheduled jobs.** `prepareWeeklyDigest` calls
+1. **In-flight scheduled jobs.** `recover` calls
    `ctx.scheduler.runAfter(0, internal.notificationDelivery.send, { digestId })`.
    Jobs already queued at deploy time will fail argument validation if `send`
    stops accepting `digestId`. The repo already has precedent for this:
@@ -929,7 +929,7 @@ not. Four things must survive it:
    migrated rows with a `migratedToOutboxId` field and have the legacy sweep
    skip them.
 4. **Bounded batches.** Run the backfill as a chained, paginated internal
-   mutation in the style of `prepareDueWeeklyDigests` and
+   mutation in the style of `prepareDueSaveReminders` and
    `cleanupStaleImageImports`, never a single scan.
 
 Order: expand `send`, deploy, backfill, switch writers, then contract. The

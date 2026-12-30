@@ -280,10 +280,11 @@ Sign in on the `.preview` build and allow notifications. The account needs:
 - save reminders on: `SAVE_REMINDERS_ENABLED` is `"true"` on the deployment, and its
   `notificationPreferences` row has `nextReminderAt` in the last two hours (set it in the
   dashboard);
-- a ready save that a reminder can name: a link with readable text, saved over a day ago and not
-  opened, or a save naming a place, saved over three days ago;
-- no push in the last 20 hours, fewer than four in the last week, and no reminder yet for that
-  save.
+- a ready save that a reminder can name: a titled web article (not a social post), saved over a day
+  ago and never opened, or a save naming a place, saved over three days ago and not opened in the
+  last week;
+- no push in the last 20 hours, fewer than four in the last week, no reminder yet for that save, no
+  trip that starts in the next two days, and not three ignored reminders in a row in the last week.
 
 Run the command from the Convex package (`apps/backend`) against
 the dev deployment the Debug build talks to: `apps/backend/.env.local` must name
@@ -295,7 +296,8 @@ pending until the clock reaches it, and an earlier one than `nextReminderAt` sen
 pnpm exec convex run notifications:prepareSaveReminder "{\"userId\":\"<user id>\",\"now\":$(date +%s000)}"
 ```
 
-Each call moves `nextReminderAt` to a later day, so reset it before running the command again.
+Each call moves `nextReminderAt` to the next reminder hour. To send again, reset it and delete the
+`saveReminders` row the last call made.
 
 The reminder goes out on the `save-reminders` channel. `notificationDevices` shows the registered
 row with `platform: "android"` and the `registrationId` the app sent; a failed delivery shows on

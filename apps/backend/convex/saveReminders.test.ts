@@ -477,7 +477,7 @@ describe("choosing a save reminder", () => {
     ]);
   });
 
-  it("skips an article already planned as a trip stop", async () => {
+  it("skips an article planned on a trip day, but not one that left the trip's space", async () => {
     const { t, userId, ids, prepare, reminders } = await setup({
       saves: [
         [2, article],
@@ -487,12 +487,24 @@ describe("choosing a save reminder", () => {
     await t.run(async (ctx) => {
       const spaceId = await ctx.db.insert("spaces", { userId, name: "Lisbon" });
       await ctx.db.insert("spaceItems", { userId, spaceId, itemId: ids[0] });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId,
+        itemId: ids[1],
+        status: "dismissed",
+      });
       const stop = { name: "Café", why: "saved", slot: "morning" as const };
       await ctx.db.insert("trips", {
         userId,
         spaceId,
         pace: "easy",
-        days: [{ areas: [], stops: [{ ...stop, itemId: ids[0] }], gaps: [] }],
+        days: [
+          {
+            areas: [],
+            stops: ids.map((itemId) => ({ ...stop, itemId })),
+            gaps: [],
+          },
+        ],
         wishlist: [],
       });
     });
