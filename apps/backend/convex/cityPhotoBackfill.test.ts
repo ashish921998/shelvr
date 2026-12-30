@@ -34,14 +34,20 @@ async function backfill(sizes: number[]) {
     return ids;
   });
   const jobs = () =>
-    backend.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    backend.run(async (ctx) => {
+      const rows = await ctx.db.system.query("_scheduled_functions").collect();
+      return {
+        pages: rows.filter((job) => job.name === "cityPhotos:backfillPage"),
+        lookups: rows.filter((job) => job.name === "cityPhotoLookup:lookUp"),
+      };
+    });
   await backend.mutation(internal.cityPhotos.backfillPage, { cursor: null });
   return { backend, cities, items, jobs };
 }
 
 it("keeps cities that move before a saved offset when the list is edited", async () => {
   const { backend, cities, items, jobs } = await backfill([501]);
-  const next = (await jobs()).find((job) => job.name.includes("backfillPage"));
+  const [next] = (await jobs()).pages;
   assert(next, "Expected a continuation for the oversized save");
   await backend.run((ctx) =>
     ctx.db.patch(items[0], { cities: cities.slice(11) }),
@@ -64,20 +70,15 @@ it.each([
   async ({ sizes }) => {
     const { backend, cities, jobs } = await backfill(sizes);
     let scheduled = await jobs();
-    for (let i = 0; ; i++) {
-      const pages = scheduled.filter((job) =>
-        job.name.includes("backfillPage"),
-      );
-      const next = pages[i];
-      if (!next) break;
+    for (let i = 0; i < scheduled.pages.length; i++) {
       assert(i < 20, "City photo backfill did not finish");
-      await backend.mutation(internal.cityPhotos.backfillPage, next.args[0]);
+      await backend.mutation(
+        internal.cityPhotos.backfillPage,
+        scheduled.pages[i].args[0],
+      );
       scheduled = await jobs();
     }
-    const queued = scheduled.filter((job) =>
-      job.name.startsWith("cityPhotoLookup"),
-    );
-    expect(queued.map((job) => job.args[0].key).sort()).toEqual(
+    expect(scheduled.lookups.map((job) => job.args[0].key).sort()).toEqual(
       cities.map((city) => city.toLowerCase()).sort(),
     );
   },

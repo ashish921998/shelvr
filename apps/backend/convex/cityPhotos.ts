@@ -1,6 +1,6 @@
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import {
   internalMutation,
   type MutationCtx,
@@ -118,10 +118,20 @@ export const store = internalMutation({
   },
 });
 
+const backfillArgs = v.object({
+  cursor: v.union(v.string(), v.null()),
+  resume: v.optional(
+    v.object({
+      itemId: v.id("items"),
+      offset: v.number(),
+      citiesHash: v.string(),
+    }),
+  ),
+});
+
 async function backfillBatch(
   ctx: QueryCtx,
-  cursor: string | null,
-  resume?: { itemId: Id<"items">; offset: number; citiesHash?: string },
+  { cursor, resume }: Infer<typeof backfillArgs>,
 ) {
   const result = await ctx.db.query("items").paginate({
     cursor,
@@ -132,28 +142,25 @@ async function backfillBatch(
   const page: Doc<"items">[] = [];
   let remaining = BACKFILL_CITIES;
   for (const item of result.page.slice(Math.max(0, start))) {
-    if (!item.cities) continue;
-    const resuming = resume?.itemId === item._id;
-    const citiesHash =
-      resuming || item.cities.length > remaining
-        ? await sha256Hex(JSON.stringify(item.cities))
-        : undefined;
+    if (!item.cities?.length) continue;
+    const checkpoint = item._id === resume?.itemId ? resume : undefined;
+    if (!checkpoint && item.cities.length <= remaining) {
+      page.push(item);
+      remaining -= item.cities.length;
+      continue;
+    }
+    const citiesHash = await sha256Hex(JSON.stringify(item.cities));
     const offset =
-      resuming && resume.citiesHash === citiesHash ? resume.offset : 0;
-    const cities = item.cities.slice(offset, offset + remaining);
+      checkpoint?.citiesHash === citiesHash ? checkpoint.offset : 0;
+    const end = offset + remaining;
+    const cities = item.cities.slice(offset, end);
     page.push({ ...item, cities });
-    if (offset + cities.length < item.cities.length) {
-      return {
-        page,
-        next: {
-          cursor,
-          resume: {
-            itemId: item._id,
-            offset: offset + cities.length,
-            citiesHash,
-          },
-        },
+    if (end < item.cities.length) {
+      const next = {
+        cursor,
+        resume: { itemId: item._id, offset: end, citiesHash },
       };
+      return { page, next };
     }
     remaining -= cities.length;
   }
@@ -164,19 +171,10 @@ async function backfillBatch(
 }
 
 export const backfillPage = internalMutation({
-  args: {
-    cursor: v.union(v.string(), v.null()),
-    resume: v.optional(
-      v.object({
-        itemId: v.id("items"),
-        offset: v.number(),
-        citiesHash: v.optional(v.string()),
-      }),
-    ),
-  },
+  args: backfillArgs.fields,
   returns: v.null(),
   handler: async (ctx, args) => {
-    const page = await backfillBatch(ctx, args.cursor, args.resume);
+    const page = await backfillBatch(ctx, args);
     const allowed = new Map<string, boolean>();
     const cities: string[] = [];
     for (const item of page.page) {
