@@ -442,6 +442,44 @@ open_link "shelvr-preview:///profile"
 wait_for live_query "$SIGNED_IN" 90
 same_account "after the link checks"
 
-log "7. app logs"
+log "7. the Offline screen reconnects and signs out"
+offline_screen() {
+  kill_app
+  adb shell run-as "$PKG" mkdir -p no_backup/pending-sign-out
+  launch
+  wait_for offline_retry "" 90
+}
+allow_session() {
+  adb shell run-as "$PKG" rmdir no_backup/pending-sign-out
+  sleep 5
+  shown offline_retry || fail "the Offline screen closed before $1" failure-offline-early
+}
+reconnected() {
+  wait_for live_query "$SIGNED_IN" 90
+  same_account "$1"
+}
+offline_screen
+shot 15-offline-screen
+allow_session "Try again"
+tap offline_retry
+reconnected "after Try again"
+log "Try again on the Offline screen reconnects"
+airplane enable
+offline_screen
+allow_session "the network returned"
+airplane disable
+reconnected "after the network returned on the Offline screen"
+log "the Offline screen reconnects when the network returns"
+offline_screen
+tap offline_sign_out
+wait_for sign_in_google "" 60
+airplane enable
+sleep 5
+airplane disable
+sleep 15
+wait_for sign_in_google "" 5
+log "a network change after signing out stays signed out"
+
+log "8. app logs"
 check_logs || fail "main-thread disk access in app code (strictmode.txt)" failure-strictmode
 log "PASS"
