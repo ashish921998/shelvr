@@ -132,11 +132,13 @@ function simulatorSteps(text) {
         ? rest.slice(rest.findIndex((word) => program(word) === "simctl"))
         : words;
     if (program(args[0]) !== "simctl") return {};
-    const [, verb, ...given] = args;
+    const options = args.slice(1).map(plain);
+    const [verb, ...given] =
+      options[0] === "--set" ? options.slice(2) : options;
     const device = given.find((word) => !word.startsWith("-")) ?? "";
     return {
       act: verb === "bootstatus" && given.includes("-b") ? "boot" : verb,
-      device: plain(device),
+      device,
     };
   });
 }
