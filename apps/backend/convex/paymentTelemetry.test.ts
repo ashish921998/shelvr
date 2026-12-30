@@ -570,4 +570,23 @@ describe("payment owner", () => {
     ]);
     expect(await w.receipts()).toHaveLength(1);
   });
+
+  it("counts a purchase that arrives after a newer entitlement event", async () => {
+    const w = await webhook();
+    const later = event.purchased_at_ms + 86400000;
+
+    await w.post({
+      id: "newer",
+      app_user_id: w.userId,
+      type: "RENEWAL",
+      purchased_at_ms: later,
+      event_timestamp_ms: later,
+    });
+    await w.post({ id: "late", app_user_id: w.userId });
+
+    expect((await w.captured()).map((payment) => payment.eventId)).toEqual([
+      "newer",
+      "late",
+    ]);
+  });
 });
