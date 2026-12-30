@@ -167,7 +167,17 @@ echo "${booted}"
       false,
     ],
     ['xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b', false],
+    ['xcrun simctl boot "$UDID"; xcrun simctl boot "$udid"', true],
+    [
+      `xcrun simctl boot ${OTHER}; xcrun simctl bootstatus ${OTHER.toLowerCase()} -b`,
+      false,
+    ],
     [`for id in ${BOOTED} ${OTHER}; do xcrun simctl boot "$id"; done`, true],
+    ['for avd in Pixel_10 Pixel_11; do emulator -avd "$avd" & done', true],
+    [
+      'for avd in Pixel_10 Pixel_11; do argent run boot-device --avdName "$avd"; done',
+      true,
+    ],
     [
       `UDID=${BOOTED}; xcrun simctl boot "$UDID"; UDID=${OTHER}; xcrun simctl boot "$UDID"`,
       true,

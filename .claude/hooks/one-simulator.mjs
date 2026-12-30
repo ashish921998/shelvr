@@ -130,8 +130,17 @@ function argentCommand(args) {
     return argentStep(action, target, force);
   }
   if (action === "boot-device") {
-    if (flags.includes("--avdName") || flags.includes("--avd-name"))
-      return { act: "emulator" };
+    const avd = flags.findIndex(
+      (flag) => flag === "--avdName" || flag === "--avd-name",
+    );
+    if (avd >= 0)
+      return {
+        act: "emulator",
+        device:
+          args[avd] === flags[avd]
+            ? args[avd + 1]
+            : args[avd].slice(flags[avd].length + 1),
+      };
     if (
       [
         "--macosAppPath",
@@ -149,10 +158,14 @@ function simulatorSteps(text) {
   return commands(text).map((words) => {
     const [name, ...rest] = words;
     if (program(name) === "argent") return argentCommand(rest.map(plain));
-    if (program(name) === "emulator")
-      return rest.some((word) => /^(-avd|@)/.test(word))
-        ? { act: "emulator" }
-        : {};
+    if (program(name) === "emulator") {
+      const avd = rest.findIndex((word) => /^(-avd|@)/.test(word));
+      if (avd < 0) return {};
+      return {
+        act: "emulator",
+        device: rest[avd] === "-avd" ? rest[avd + 1] : rest[avd],
+      };
+    }
     const args =
       program(name) === "xcrun"
         ? rest.slice(rest.findIndex((word) => program(word) === "simctl"))
@@ -241,7 +254,7 @@ for (const { act, device, deviceSet } of wanted) {
   const same = ({ name, id }) =>
     device === "booted" ||
     name === device ||
-    id.toLowerCase() === device?.toLowerCase();
+    (UDID.test(device) && id.toLowerCase() === device.toLowerCase());
   if (act === "boot" && runningIn(deviceSet).some(same)) continue;
   const idle = [...sets.values()].every((running) => running.length === 0);
   if (act === "emulator" && idle && !emulator) {
