@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { placeKey } from "./model/plan";
 import {
   insertSave,
@@ -23,20 +24,6 @@ type Spot = { lat: number; lng: number; appleId?: string };
 afterEach(() => {
   vi.unstubAllEnvs();
 });
-
-async function stubMaps() {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", btoa(String.fromCharCode(...der)));
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
-}
 
 async function webPassport(backend: TestBackend, token: string) {
   const response = await backend.fetch(`/passport/shares/${token}`);
@@ -218,7 +205,7 @@ describe("the public passport", () => {
   });
 
   it("adds a signed Apple map with one city-level pin per city, busiest first", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const backend = newConvexTest();
     const maya = await sharedMaya(backend);
     const { mapUrl } = await webPassport(backend, maya.token);
@@ -237,7 +224,7 @@ describe("the public passport", () => {
   });
 
   it("leaves the map out when the owner declined AI", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const backend = newConvexTest();
     const maya = await sharedMaya(backend);
     await backend.run((ctx) => setTestConsent(ctx, maya.userId, "declined"));

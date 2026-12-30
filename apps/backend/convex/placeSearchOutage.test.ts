@@ -3,21 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const LISBON = { lat: 38.7223, lng: -9.1393 };
-
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
 
 type Reply = () => Response;
 
@@ -102,11 +91,7 @@ async function setup() {
   };
 }
 
-beforeEach(async () => {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
-});
+beforeEach(stubAppleMapsEnv);
 
 afterEach(() => {
   vi.unstubAllEnvs();

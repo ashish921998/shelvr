@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { appleMapsTestKey } from "../appleMaps.test.helpers";
 import {
   appleMapsAccessToken,
   appleMapsConfig,
@@ -12,18 +13,6 @@ import {
   placesOf,
 } from "./appleMaps";
 import { distanceKm } from "./trip";
-
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
 
 function decode(part: string): unknown {
   return JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
@@ -48,7 +37,7 @@ describe("appleMapsAccessToken", () => {
       Response.json({ accessToken: "maps-token", expiresInSeconds: 1800 }),
     );
     const token = await appleMapsAccessToken(
-      { privateKey: await testKey(), keyId: "KEY1", teamId: "TEAM1" },
+      { privateKey: await appleMapsTestKey(), keyId: "KEY1", teamId: "TEAM1" },
       fetchImpl as unknown as typeof fetch,
     );
     expect(token).toBe("maps-token");
@@ -83,7 +72,7 @@ describe("appleMapsAccessToken", () => {
     const fetchImpl = vi.fn(async () => new Response("", { status: 401 }));
     expect(
       await appleMapsAccessToken(
-        { privateKey: await testKey(), keyId: "K", teamId: "T" },
+        { privateKey: await appleMapsTestKey(), keyId: "K", teamId: "T" },
         fetchImpl as unknown as typeof fetch,
       ),
     ).toBeNull();

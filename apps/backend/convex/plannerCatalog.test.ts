@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import type { DatePlanResult } from "./model/datePlan";
 import type { EditorialCandidate } from "./model/editorialCandidates";
 import type { PlannerCatalogSource } from "./model/plannerCatalog";
@@ -154,17 +155,7 @@ const setConsent = (
 ) => base.run((ctx) => setTestConsent(ctx, userId, status));
 
 async function stubMaps(found: { name: string; category: string }[] = []) {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", btoa(String.fromCharCode(...der)));
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  await stubAppleMapsEnv();
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname === "/v1/token")

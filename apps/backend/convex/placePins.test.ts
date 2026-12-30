@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { appleVenue } from "./savePlaceLinks.test.helpers";
 import {
   newConvexTest,
@@ -13,22 +14,8 @@ import {
   signedInUser,
 } from "./test.setup";
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
 async function withMaps(ids = false, resultName?: string) {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  await stubAppleMapsEnv();
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname === "/v1/token") {
@@ -739,9 +726,7 @@ describe("placePins", () => {
   ])(
     "drops a pin an older lookup found once a reread names another branch (new lookup lands %s it)",
     async (_order, newFirst) => {
-      vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-      vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-      vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+      await stubAppleMapsEnv();
       vi.stubGlobal(
         "fetch",
         vi.fn(async (input: string) => {
@@ -807,9 +792,7 @@ describe("placePins", () => {
   );
 
   it("pins the new branch when a reread respells the place and changes its branch", async () => {
-    vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-    vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-    vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+    await stubAppleMapsEnv();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string) => {
@@ -2405,9 +2388,7 @@ describe("confirmed places", () => {
 
 describe("identifyPins", () => {
   async function appleAnswers(at: Record<string, [number, number]>) {
-    vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-    vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-    vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+    await stubAppleMapsEnv();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string) => {
