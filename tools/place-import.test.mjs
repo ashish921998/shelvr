@@ -21,7 +21,7 @@ import {
   start,
   validate,
 } from "./place-import.mjs";
-import { assertCancelRefused } from "./verify-place-import.mjs";
+import { assertCancelRefused, localCall } from "./verify-place-import.mjs";
 import { chooseTarget, configuredEnv } from "./place-import-run.mjs";
 
 const RELEASE = "2026-11-18.0";
@@ -743,6 +743,26 @@ test("the local check takes only the refusal of a finalizing import", async () =
     assertCancelRefused(async () => ({ state: "cancelled" }), "run"),
     /Missing expected rejection/,
   );
+});
+
+test("the local check reads why the Convex command line failed", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "shelvr-place-import-"));
+  const { PATH } = process.env;
+  t.after(() => {
+    process.env.PATH = PATH;
+    rmSync(directory, { recursive: true });
+  });
+  const answer = (message) =>
+    writeFileSync(
+      join(directory, "pnpm"),
+      `#!/bin/sh\necho "Uncaught Error: ${message}" >&2\nexit 1\n`,
+      { mode: 0o755 },
+    );
+  process.env.PATH = `${directory}:${PATH}`;
+  answer(REFUSAL);
+  await assertCancelRefused(localCall, "run");
+  answer("Could not reach the backend");
+  await assert.rejects(assertCancelRefused(localCall, "run"));
 });
 
 test("the local check refuses a deploy key under either name", () => {

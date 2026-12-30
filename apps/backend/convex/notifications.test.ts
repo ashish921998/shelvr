@@ -402,6 +402,32 @@ describe("weekly shelf notifications", () => {
     }
   });
 
+  it("does not chain when the due set fits in one batch", async () => {
+    const t = newConvexTest();
+    const now = Date.now();
+    const total = DUE_DIGEST_BATCH_SIZE - 1;
+    await t.run(async (ctx) => {
+      for (let i = 0; i < total; i++) {
+        await ctx.db.insert("notificationPreferences", {
+          userId: `due-${i}`,
+          weeklyShelfEnabled: true,
+          nextDigestAt: now - 1000,
+          updatedAt: now,
+        });
+      }
+    });
+    await t.mutation(internal.notifications.prepareDueWeeklyDigests, {});
+    const scheduled = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    expect(
+      scheduled.filter((job) => job.name.endsWith("prepareDueWeeklyDigests")),
+    ).toHaveLength(0);
+    expect(
+      scheduled.filter((job) => job.name.endsWith("prepareWeeklyDigest")),
+    ).toHaveLength(total);
+  });
+
   it("keeps a newly registered device disabled and out of the due queue", async () => {
     const t = await signInA();
     await t.mutation(api.notifications.registerDevice, {
