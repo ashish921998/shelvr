@@ -591,12 +591,13 @@ async function pinListPart(
   ctx: ActionCtx,
   run: { itemId: Id<"items">; runId?: string },
   part: PlaceListPart | undefined,
-): Promise<void> {
-  if (part === undefined || part.pins.length === 0) return;
-  await ctx.runMutation(internal.items.pinListPlaces, {
+): Promise<boolean> {
+  if (part === undefined || part.pins.length === 0) return false;
+  return await ctx.runMutation(internal.items.pinListPlaces, {
     itemId: run.itemId,
     runId: run.runId,
     cities: part.cities,
+    places: part.places,
     pins: part.pins,
   });
 }
@@ -1322,12 +1323,14 @@ export const processItem = internalAction({
       );
       const classification = model && classificationOf(model);
 
-      if (model) await pinListPart(ctx, args, outcome.listPart);
+      const keepPins =
+        model !== undefined && (await pinListPart(ctx, args, outcome.listPart));
       const finalized = await ctx.runMutation(internal.items.finalizeItem, {
         itemId: args.itemId,
         runId: args.runId,
         reading,
         classification,
+        keepPins,
       });
       if (finalized !== "applied") {
         await discardPoster(ctx, posterStorageId);

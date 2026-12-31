@@ -2,6 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "@convex/_generated/api";
+import type { FunctionArgs } from "convex/server";
 import type { Id } from "@convex/_generated/dataModel";
 import {
   expectSavePlacesMatch,
@@ -35,10 +36,20 @@ const PLACES: [string, string, string, string][] = [
   ["Noyanopan", "", "Toranomon, Tokyo", "Tokyo"],
 ];
 
-function listBody() {
-  const entries = PLACES.map(([name, note, address], i) => [
+function listBody(
+  places = PLACES,
+  latitudes: (number | undefined)[] = PLACES.map((_, i) => (3560 + i) / 100),
+) {
+  const entries = places.map(([name, note, address], i) => [
     null,
-    [null, null, name, null, address, [null, null, (3560 + i) / 100, 139.7]],
+    [
+      null,
+      null,
+      name,
+      null,
+      address,
+      latitudes[i] === undefined ? null : [null, null, latitudes[i], 139.7],
+    ],
     name,
     note,
   ]);
@@ -60,10 +71,10 @@ function respond(url: string, contentType: string, body: string) {
   };
 }
 
-function serveList() {
+function serveList(body = listBody()) {
   safeFetch.mockImplementation(async (url: string) => {
     if (url === SHORT) return respond(LANDED, "text/html", "<html></html>");
-    if (url === ENDPOINT) return respond(url, "application/json", listBody());
+    if (url === ENDPOINT) return respond(url, "application/json", body);
     return { ok: false, code: "http_error", status: 599 };
   });
 }
@@ -319,6 +330,208 @@ describe("processItem on a shared Google Maps list", () => {
       expect(save.enrichment).toBeUndefined();
       expect(save.stepFailed).toBeUndefined();
     }
+  });
+});
+
+describe("the points a shared list gives", () => {
+  type Listed = [name: string, latitude?: number, city?: string];
+
+  function serve(listed: Listed[]) {
+    const places = listed.map(
+      ([name, , city = "Tokyo"]): (typeof PLACES)[number] => [
+        name,
+        "",
+        city,
+        city,
+      ],
+    );
+    serveList(
+      listBody(
+        places,
+        listed.map(([, latitude]) => latitude),
+      ),
+    );
+    model(async () => ({
+      object: {
+        cities: places.map(([, , , city], i) => ({ index: i + 1, city })),
+      },
+    }));
+  }
+
+  async function readList(
+    t: ReturnType<typeof newConvexTest>,
+    save: Awaited<ReturnType<typeof saveList>>,
+    runId = "run-1",
+  ) {
+    await t.run((ctx) =>
+      ctx.db.patch(save.itemId, {
+        status: "processing",
+        processingRunId: runId,
+      }),
+    );
+    await t.action(internal.ai.processItem, { itemId: save.itemId, runId });
+    const jobs = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    for (const job of jobs.filter(({ name }) => name.includes("locateItem")))
+      await t.action(
+        internal.placePins.locateItem,
+        job.args[0] as FunctionArgs<typeof internal.placePins.locateItem>,
+      );
+    return (await savesOf(t, save.userId)).map((item) =>
+      item.placePins?.map(({ name, lat }) => [name, lat]),
+    );
+  }
+
+  async function imported(listed: Listed[]) {
+    serve(listed);
+    const t = newConvexTest();
+    return await readList(t, await saveList(t));
+  }
+
+  it.each<[string, Listed[]]>([
+    [
+      "two branches with one name",
+      [
+        ["Cafe Uno", 35.6],
+        ["Savoy", 35.61],
+        ["Cafe Uno", 35.64],
+      ],
+    ],
+    [
+      "two branches spelled in different case",
+      [
+        ["Cafe Uno", 35.6],
+        ["Savoy", 35.61],
+        ["CAFE UNO", 35.64],
+      ],
+    ],
+    [
+      "one place far from the others",
+      [
+        ["Marcy Land", 35.6],
+        ["Savoy", 35.61],
+        ["Noyanopan", 35.62],
+        ["Mori Mori Tei", 36.6],
+      ],
+    ],
+    [
+      "far places beside a name with a far branch",
+      [
+        ["Cafe Uno", 35.6],
+        ["Cafe Uno", 38.05],
+        ["Marcy Land", 35.61],
+        ["Savoy", 35.62],
+        ["Noyanopan", 36.5],
+        ["Mori Mori Tei", 36.51],
+      ],
+    ],
+  ])("keeps %s", async (_, listed) => {
+    expect(await imported(listed)).toEqual([listed]);
+  });
+
+  it("keeps two branches on the save of a second city", async () => {
+    expect(
+      await imported([
+        ["Marcy Land", 35.6],
+        ["Savoy", 35.61],
+        ["Noyanopan", 35.62],
+        ["Cafe Uno", 36.34, "Karuizawa"],
+        ["Cafe Uno", 36.36, "Karuizawa"],
+      ]),
+    ).toEqual([
+      [
+        ["Marcy Land", 35.6],
+        ["Savoy", 35.61],
+        ["Noyanopan", 35.62],
+      ],
+      [
+        ["Cafe Uno", 36.34],
+        ["Cafe Uno", 36.36],
+      ],
+    ]);
+  });
+
+  it.each(["Cafe Uno", "CAFE UNO"])(
+    "pins a place once when the list repeats it at one point as %s",
+    async (repeat) => {
+      expect(
+        await imported([
+          ["Cafe Uno", 35.6],
+          ["Savoy", 35.61],
+          [repeat, 35.6],
+        ]),
+      ).toEqual([
+        [
+          ["Cafe Uno", 35.6],
+          ["Savoy", 35.61],
+        ],
+      ]);
+    },
+  );
+
+  it("drops the pin of a place the list no longer has on a second read", async () => {
+    const t = newConvexTest();
+    const save = await saveList(t);
+    serve([
+      ["Cafe Uno", 35.6],
+      ["Savoy", 35.61],
+      ["Cafe Uno", 35.64],
+    ]);
+    await readList(t, save);
+    const shorter: Listed[] = [
+      ["Cafe Uno", 35.6],
+      ["Cafe Uno", 35.64],
+    ];
+    serve(shorter);
+    expect(await readList(t, save, "run-2")).toEqual([shorter]);
+  });
+
+  it("replaces a pin stored earlier under the place's name and city", async () => {
+    const t = newConvexTest();
+    const save = await saveList(t);
+    const listed: Listed[] = [
+      ["Cafe Uno", 35.6],
+      ["Savoy", 35.61],
+    ];
+    serve(listed);
+    await t.run((ctx) =>
+      ctx.db.patch(save.itemId, {
+        placePins: [{ name: "Cafe Uno, Tokyo", lat: 35.7, lng: 139.7 }],
+      }),
+    );
+    expect(await readList(t, save)).toEqual([listed]);
+  });
+
+  it("still lets the lookup correct pins the list did not give", async () => {
+    model(async () => {
+      throw new Error("model down");
+    });
+    const t = newConvexTest();
+    const save = await saveList(t);
+    await t.run((ctx) =>
+      ctx.db.patch(save.itemId, {
+        placePins: [{ name: "Old Place", lat: 35.6, lng: 139.7 }],
+      }),
+    );
+    expect(await readList(t, save)).toEqual([[]]);
+  });
+
+  it("keeps the pin found earlier for a listed place without a point", async () => {
+    const t = newConvexTest();
+    const save = await saveList(t);
+    serve([["Cafe Uno", 35.6], ["Savoy"]]);
+    await t.run((ctx) =>
+      ctx.db.patch(save.itemId, {
+        placePins: [{ name: "Savoy", lat: 35.61, lng: 139.7, city: "Tokyo" }],
+      }),
+    );
+    expect(await readList(t, save)).toEqual([
+      [
+        ["Cafe Uno", 35.6],
+        ["Savoy", 35.61],
+      ],
+    ]);
   });
 });
 

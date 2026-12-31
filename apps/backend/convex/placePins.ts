@@ -42,6 +42,7 @@ import { syncSavePlaceOf } from "./model/savePlaces";
 import { effectiveStatus } from "./model/memberships";
 import type { Cuisine } from "./model/placeKinds";
 import { isStreetAddress, placeKey, splitSavedPlace } from "./model/plan";
+import { isGoogleMapsUrl } from "./model/externalUrl";
 import { SAME_SPOT_KM } from "./model/placeList";
 import {
   cityKey,
@@ -368,15 +369,18 @@ async function addPinsBesideOwnerPins(
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
-  const matches = new Map(
-    found.map((pin) => [savedPlaceKey(pin.name, cities), pin]),
-  );
-  const stored = enrich
-    ? ownerPins.map((pin) => {
-        const match = matches.get(savedPlaceKey(pin.name, cities));
-        return match ? enrichStoredPin(pin, inSourceCity(match, cities)) : pin;
-      })
-    : ownerPins;
+  const stored = [...ownerPins];
+  for (const match of enrich ? found : []) {
+    const key = savedPlaceKey(match.name, cities);
+    const [nearest] = stored
+      .filter((pin) => savedPlaceKey(pin.name, cities) === key)
+      .sort((a, b) => distanceKm(a, match) - distanceKm(b, match));
+    if (nearest)
+      stored[stored.indexOf(nearest)] = enrichStoredPin(
+        nearest,
+        inSourceCity(match, cities),
+      );
+  }
   const pinned = new Set(stored.map((pin) => savedPlaceKey(pin.name, cities)));
   const fresh = found
     .filter((pin) => {
@@ -780,6 +784,7 @@ export const backfillPage = internalMutation({
     const todo: {
       itemId: Id<"items">;
       refresh?: true;
+      keepPins?: true;
       preserveCoordinates?: true;
     }[] = [];
     for (const item of page) {
@@ -806,7 +811,10 @@ export const backfillPage = internalMutation({
           preserveCoordinates: true,
         });
       else if ((await namesToLocate(ctx, item, false)).length > 0)
-        todo.push({ itemId: item._id });
+        todo.push({
+          itemId: item._id,
+          ...(isGoogleMapsUrl(item.url) ? { keepPins: true } : {}),
+        });
     }
     for (const [i, job] of todo.entries()) {
       await ctx.scheduler.runAfter(

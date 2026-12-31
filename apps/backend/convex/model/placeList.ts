@@ -2,6 +2,7 @@ import {
   MAX_ITEM_PLACES,
   normalizeCities,
   normalizePlaceName,
+  savedPlaceKey,
 } from "./itemFields";
 import { placeKey } from "./plan";
 import { cityKey, distanceKm } from "./trip";
@@ -239,22 +240,41 @@ export function withListPins(
   cities: readonly string[],
 ): StoredPin[] {
   const city = cities.length === 1 ? cities[0] : undefined;
-  const byKey = new Map(stored.map((pin) => [placeKey(pin.name), pin]));
-  const listed = pins.map((pin): StoredPin => {
-    const known = byKey.get(placeKey(pin.name));
-    const same = known !== undefined && distanceKm(known, pin) <= SAME_SPOT_KM;
+  const distinct = pins.filter(
+    (pin, index) =>
+      pins.findIndex(
+        (other) =>
+          savedPlaceKey(other.name, cities) ===
+            savedPlaceKey(pin.name, cities) &&
+          other.lat === pin.lat &&
+          other.lng === pin.lng,
+      ) === index,
+  );
+  const storedAt = new Map<ListPin, StoredPin>();
+  for (const pin of stored) {
+    const key = savedPlaceKey(pin.name, cities);
+    const [nearest] = distinct
+      .filter((point) => savedPlaceKey(point.name, cities) === key)
+      .sort((a, b) => distanceKm(a, pin) - distanceKm(b, pin));
+    if (!nearest) continue;
+    const held = storedAt.get(nearest);
+    const reach = held ? distanceKm(nearest, held) : SAME_SPOT_KM;
+    if (distanceKm(nearest, pin) <= reach) storedAt.set(nearest, pin);
+  }
+  const listed = distinct.map((pin): StoredPin => {
+    const known = storedAt.get(pin);
     return {
       name: pin.name,
       lat: pin.lat,
       lng: pin.lng,
       ...(city ? { city } : {}),
-      ...(same && known.appleId ? { appleId: known.appleId } : {}),
-      ...(same && known.category ? { category: known.category } : {}),
+      ...(known?.appleId ? { appleId: known.appleId } : {}),
+      ...(known?.category ? { category: known.category } : {}),
     };
   });
-  const keys = new Set(listed.map((pin) => placeKey(pin.name)));
+  const keys = new Set(listed.map((pin) => savedPlaceKey(pin.name, cities)));
   return [
     ...listed,
-    ...stored.filter((pin) => !keys.has(placeKey(pin.name))),
+    ...stored.filter((pin) => !keys.has(savedPlaceKey(pin.name, cities))),
   ].slice(0, MAX_ITEM_PLACES);
 }

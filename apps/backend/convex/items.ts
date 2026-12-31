@@ -58,6 +58,7 @@ import {
   normalizePlaceCuisines,
   normalizePlaceName,
   normalizePlaces,
+  savedPlaceKey,
   placeCuisinesValidator,
   placeLocationsValidator,
   placePinsValidator,
@@ -2138,6 +2139,7 @@ export const finalizeItem = internalMutation({
   args: {
     itemId: v.id("items"),
     runId: v.optional(v.string()),
+    keepPins: v.optional(v.boolean()),
     ...runFields,
   },
   returns: runWriteOutcomeValidator,
@@ -2168,6 +2170,7 @@ export const finalizeItem = internalMutation({
     ) {
       await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {
         itemId: args.itemId,
+        keepPins: args.keepPins,
       });
     }
     const { storageId, enrichment } = args.reading;
@@ -2210,6 +2213,7 @@ export const pinListPlaces = internalMutation({
     itemId: v.id("items"),
     runId: v.optional(v.string()),
     cities: v.array(v.string()),
+    places: v.optional(v.array(v.string())),
     pins: listPinsValidator,
   },
   returns: v.boolean(),
@@ -2224,12 +2228,13 @@ export const pinListPlaces = internalMutation({
     ) {
       return false;
     }
+    const cities = normalizeCities(args.cities);
+    const listed = args.places?.map((name) => savedPlaceKey(name, cities));
+    const stored = (item.placePins ?? []).filter(
+      (pin) => listed?.includes(savedPlaceKey(pin.name, cities)) ?? true,
+    );
     await ctx.db.patch(args.itemId, {
-      placePins: withListPins(
-        item.placePins ?? [],
-        args.pins,
-        normalizeCities(args.cities),
-      ),
+      placePins: withListPins(stored, args.pins, cities),
     });
     await syncSavePlace(ctx, args.itemId);
     return true;
@@ -2330,6 +2335,7 @@ export const addPlaceListParts = internalMutation({
         // Finds a pin for any place the list gave no point for; pinned places are skipped.
         await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {
           itemId: partId,
+          keepPins: true,
         });
       }
       if (placePins.length > 0) {
