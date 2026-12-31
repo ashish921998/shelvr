@@ -24,8 +24,9 @@ struct HomeBanner: View {
       }
       VStack(alignment: .leading, spacing: 2) {
         message.fixedSize(horizontal: false, vertical: true)
-        actions(palette)
+        actions(palette).padding(.leading, -8)
       }
+      .padding(.top, 8)
     }
     .font(.subheadline)
     .foregroundStyle(palette.foreground)
