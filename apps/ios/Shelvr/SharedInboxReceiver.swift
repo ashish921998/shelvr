@@ -24,7 +24,6 @@ struct SharedInboxReceiver: ViewModifier {
   @Environment(\.copy) private var copy
   @State private var failure: ShareInboxProcessor.Failure?
   @State private var billing: BillingDestination?
-  @State private var retryAfterBilling = false
   @State private var lookup: Task<Void, Never>?
   @State private var unrevealed: [Shared] = []
   @State private var waiting: ShareInbox.Waiting?
@@ -46,7 +45,6 @@ struct SharedInboxReceiver: ViewModifier {
         unrevealed = []
         waiting = nil
         savingRoom = nil
-        retryAfterBilling = false
         billing = nil
         syncOwner()
       }
@@ -62,15 +60,9 @@ struct SharedInboxReceiver: ViewModifier {
         catch { if !Task.isCancelled { Analytics.failure("share_credential_setup_failed") } }
       }
       .task { await receive() }
-      .sheet(item: $billing, onDismiss: {
-        if retryAfterBilling {
-          retryAfterBilling = false
-          InboxSignal.shared.wake()
-        }
-      }) { destination in
+      .sheet(item: $billing, onDismiss: { InboxSignal.shared.wake() }) { destination in
         BillingSheet(destination: destination, placement: "share", confirmed: {
           release(.init(pro: true, freeSaves: 0))
-          retryAfterBilling = true
         })
       }
       .alert(copy("share.singleFailure"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {

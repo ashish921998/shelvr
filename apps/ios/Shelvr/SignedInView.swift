@@ -144,7 +144,8 @@ struct SignedInView: View {
           .id(banner)
         } else if let waiting = waitingToShow, path.isEmpty {
           HomeBanner(title: copy(waiting.onlyLinks ? "share.linksWaiting" : "share.itemsWaiting", count: waiting.count),
-            detail: copy("freePlan.leftBody"), action: copy("freePlan.seePlans"), expires: false,
+            detail: copy(waiting.onlyPhotos ? "freePlan.photosNeedPro" : "freePlan.leftBody"),
+            action: copy("freePlan.seePlans"), expires: false,
             perform: waitingShares.seePlans, dismiss: waitingShares.dismiss)
             .padding(.horizontal, 20)
             .padding(.bottom, bannerBottom)

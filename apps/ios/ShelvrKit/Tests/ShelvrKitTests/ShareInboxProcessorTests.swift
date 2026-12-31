@@ -532,14 +532,38 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     _ = try await inbox.drain(owner: "first", send: { _ in throw SaveFailure.proRequired }, needsPlan: { _ in true })
     #expect(inbox.waiting(owner: "first")?.count == 3)
     #expect(inbox.waiting(owner: "first")?.onlyLinks == false)
+    #expect(inbox.waiting(owner: "first")?.onlyPhotos == false)
 
     #expect(try inbox.release(owner: "first", pro: false, freeSaves: 1))
     let saver = RecordingShareSaver()
     #expect(try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first") == nil)
     #expect(saver.sentLinks == [links[0].value])
     #expect(try inbox.release(owner: "first", pro: false, freeSaves: 5))
+    #expect(inbox.waiting(owner: "first")?.onlyPhotos == true)
     #expect(try !inbox.release(owner: "first", pro: false, freeSaves: 5))
     #expect(try inbox.release(owner: "first", pro: true, freeSaves: 0))
+  }
+}
+
+@MainActor @Test func aReleasedLinkStillWaitingToSendUsesUpItsFreeSave() async throws {
+  try await withShareInbox { inbox in
+    let links = try queueLinks(["one", "two", "three"], in: inbox)
+    _ = try await inbox.drain(owner: "first", send: { _ in throw SaveFailure.proRequired }, needsPlan: { _ in true })
+    try inbox.dismissWaiting(owner: "first")
+
+    var freeSaves = 2
+    #expect(try inbox.release(owner: "first", pro: false, freeSaves: freeSaves))
+    let saver = RecordingShareSaver()
+    saver.onLink = {
+      if freeSaves == 0 { throw SaveFailure.proRequired }
+      freeSaves -= 1
+      _ = try inbox.release(owner: "first", pro: false, freeSaves: freeSaves)
+    }
+    #expect(try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first") == nil)
+    #expect(saver.sentLinks == links.prefix(2).map(\.value))
+    #expect(saver.attempts == 2)
+    #expect(inbox.waiting(owner: "first")?.operationIDs == [links[2].operationID])
+    #expect(inbox.waiting(owner: "first")?.dismissed == true)
   }
 }
 

@@ -140,19 +140,19 @@ public struct PendingShare: Sendable {
     }
   }
 
-  private static let dismissedMark = Data("dismissed".utf8)
+  fileprivate enum Hold: String { case waiting, dismissed, released }
   private var holdMarker: URL { manifest.appendingPathExtension("held") }
 
-  fileprivate var held: Bool {
-    guard case .success(let delivery) = delivery, !delivery.confirmed else { return false }
-    return FileManager.default.fileExists(atPath: holdMarker.path)
+  fileprivate var hold: Hold? {
+    guard case .success(let delivery) = delivery, !delivery.confirmed,
+      let mark = try? String(contentsOf: holdMarker, encoding: .utf8) else { return nil }
+    return Hold(rawValue: mark)
   }
-  fileprivate var dismissed: Bool { (try? Data(contentsOf: holdMarker)) == Self.dismissedMark }
+  fileprivate var held: Bool { hold == .waiting || hold == .dismissed }
 
-  fileprivate func hold(dismissed: Bool = false) throws {
-    try (dismissed ? Self.dismissedMark : Data()).write(to: holdMarker, options: .atomic)
+  fileprivate func mark(_ hold: Hold) throws {
+    try Data(hold.rawValue.utf8).write(to: holdMarker, options: .atomic)
   }
-  fileprivate func release() throws { try FileManager.default.removeItem(at: holdMarker) }
 
   public func discard() throws {
     try removeManifest()
@@ -193,6 +193,7 @@ public struct ShareInbox: Sendable {
   public struct Waiting: Equatable, Sendable {
     public let operationIDs: Set<String>
     public let onlyLinks: Bool
+    public let onlyPhotos: Bool
     public let dismissed: Bool
     public var count: Int { operationIDs.count }
   }
@@ -350,35 +351,37 @@ public struct ShareInbox: Sendable {
     return links
   }
 
-  private func held(owner: String) -> [(share: PendingShare, delivery: PendingShare.Delivery)] {
+  private func refused(owner: String) -> [(share: PendingShare, delivery: PendingShare.Delivery)] {
     guard activeOwner == owner else { return [] }
     return ((try? batches()) ?? []).filter { (try? self.owner(of: $0)) == owner }
       .flatMap { (try? manifests(in: $0)) ?? [] }
       .compactMap { manifest in
         let share = PendingShare(manifest: manifest, inbox: self, owner: owner)
-        guard share.held, let delivery = try? share.delivery.get() else { return nil }
+        guard share.hold != nil, let delivery = try? share.delivery.get() else { return nil }
         return (share, delivery)
       }
   }
 
   public func waiting(owner: String) -> Waiting? {
-    let held = held(owner: owner)
+    let held = refused(owner: owner).filter(\.share.held)
     guard !held.isEmpty else { return nil }
     return Waiting(operationIDs: Set(held.map(\.delivery.operationID)),
       onlyLinks: held.allSatisfy { if case .link = $0.delivery.content { true } else { false } },
-      dismissed: held.allSatisfy(\.share.dismissed))
+      onlyPhotos: held.allSatisfy { if case .image = $0.delivery.content { true } else { false } },
+      dismissed: held.allSatisfy { $0.share.hold == .dismissed })
   }
 
   public func dismissWaiting(owner: String) throws {
-    for (share, _) in held(owner: owner) { try share.hold(dismissed: true) }
+    for (share, _) in refused(owner: owner) where share.held { try share.mark(.dismissed) }
   }
 
   public func release(owner: String, pro: Bool, freeSaves: Int) throws -> Bool {
-    let held = held(owner: owner)
+    let refused = refused(owner: owner)
+    let held = refused.filter(\.share.held)
     let allowed = pro ? held[...] : held.filter {
       if case .image = $0.delivery.content { false } else { true }
-    }.prefix(freeSaves)
-    for (share, _) in allowed { try share.release() }
+    }.prefix(max(0, freeSaves - (refused.count - held.count)))
+    for (share, _) in allowed { try share.mark(.released) }
     return !allowed.isEmpty
   }
 
@@ -403,7 +406,7 @@ public struct ShareInbox: Sendable {
           try checkOwner(owner, of: batch)
           var failure = error
           if needsPlan(error) {
-            do { try share.hold(); continue } catch { failure = error }
+            do { try share.mark(.waiting); continue } catch { failure = error }
           }
           if firstFailure == nil { firstFailure = FailedShare(share: share, error: failure) }
         }
