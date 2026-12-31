@@ -2,7 +2,6 @@ package app.shelvr.kit.map
 
 import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToLong
 
 data class MapViewport(val latitude: Double, val longitude: Double, val zoom: Double) {
@@ -33,25 +32,15 @@ data class MapBounds(val south: Double, val west: Double, val north: Double, val
     companion object {
         fun around(places: List<MapPlace>, padMeters: Double = 700.0): MapBounds? {
             val first = places.firstOrNull() ?: return null
-            var south = first.lat
-            var north = first.lat
-            var west = first.lng
-            var east = first.lng
-            for (place in places) {
-                val lng = place.lng - ((place.lng - first.lng) / 360).roundToLong() * 360
-                south = min(south, place.lat)
-                north = max(north, place.lat)
-                west = min(west, lng)
-                east = max(east, lng)
-            }
+            val lngs = places.map { it.lng - ((it.lng - first.lng) / 360).roundToLong() * 360 }
             val latPad = padMeters / 111_320
             val lngPad = latPad / max(0.01, cos(first.lat * Math.PI / 180))
             val reach = MAX_LATITUDE - latPad
             return MapBounds(
-                south = south.coerceIn(-reach, reach) - latPad,
-                west = wrap(west - lngPad),
-                north = north.coerceIn(-reach, reach) + latPad,
-                east = wrap(east + lngPad),
+                south = places.minOf { it.lat }.coerceIn(-reach, reach) - latPad,
+                west = wrap(lngs.min() - lngPad),
+                north = places.maxOf { it.lat }.coerceIn(-reach, reach) + latPad,
+                east = wrap(lngs.max() + lngPad),
             )
         }
 

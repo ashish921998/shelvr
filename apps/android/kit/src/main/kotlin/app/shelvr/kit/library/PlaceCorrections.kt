@@ -1,5 +1,6 @@
 package app.shelvr.kit.library
 
+import app.shelvr.kit.pro.SaveFailure
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonNull
@@ -66,10 +67,5 @@ data class PlaceEdits(val original: SavePlaces, val places: List<EditablePlace> 
 }
 
 object ServerError {
-    fun code(data: String?): String? = try {
-        data?.let { (LibraryJson.parseToJsonElement(it) as? JsonObject)?.get("code") as? JsonPrimitive }
-            ?.takeIf { it.isString }?.content
-    } catch (_: Exception) {
-        null
-    }
+    fun code(data: String?): String? = SaveFailure.jsonString(data, "code")
 }

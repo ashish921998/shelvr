@@ -22,23 +22,8 @@ data class PassportStory(
                 used += PassportSection.cityKey(stamp.city)
                 used += PassportSection.cityKey(name)
             }
-            val order = mutableListOf<String>()
-            val names = mutableMapOf<String, String>()
-            val counts = mutableMapOf<String, Int>()
-            for (place in places) {
-                val city = place.city?.takeIf { it.isNotEmpty() } ?: continue
-                val key = PassportSection.cityKey(city)
-                if (key in used) continue
-                if (key !in counts) {
-                    order += key
-                    names[key] = city
-                }
-                counts[key] = (counts[key] ?: 0) + 1
-            }
-            for (key in order.sortedByDescending { counts[it] ?: 0 }) {
-                if (result.size >= 2) break
-                names[key]?.let { result += it }
-            }
+            val groups = places.mapNotNull { it.city?.takeIf(String::isNotEmpty) }.groupBy(PassportSection::cityKey) - used
+            result += groups.values.sortedByDescending { it.size }.map { it.first() }.take(2 - result.size)
             return PassportStory(
                 places = places.size,
                 cities = totals.cities,
