@@ -7,7 +7,10 @@ KEYBOARD = "com.google.android.inputmethod.latin"
 
 
 def adb(*args):
-    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=90).stdout
+    try:
+        return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=60).stdout
+    except subprocess.TimeoutExpired:
+        return ""
 
 
 def nodes():
@@ -46,16 +49,16 @@ def keyboard_shown():
 
 def restore(name):
     adb("emu", "avd", "snapshot", "load", name)
-    adb("wait-for-device")
     for _ in range(20):
         if "1" in adb("shell", "getprop", "sys.boot_completed"):
             return
         time.sleep(0.5)
 
 
-def trial(number, name, wait):
-    restore(name)
-    time.sleep(1)
+def trial(number, name, wait, fresh=False):
+    if not fresh:
+        restore(name)
+        time.sleep(1)
     adb("logcat", "-c")
     field = find(box)
     if field is None:
@@ -69,12 +72,8 @@ def trial(number, name, wait):
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
     time.sleep(3)
     log = adb("logcat", "-d", "-v", "time", "-s", "TYPING")
-    if target == "harness":
-        typed = re.findall(r"text '(.*)'", log)
-        result = typed[-1] if typed else ""
-    else:
-        field = find(box)
-        result = field.get("text") if field is not None else "no box"
+    typed = re.findall(r"text '(.*)'", log)
+    result = typed[-1] if typed else "nothing"
     if result != "ramen" or number < 6:
         with open(f"{out}/{number:03d}-{name}-{'wait' if wait else 'now'}-{result or 'empty'}.txt".replace(" ", "_"), "w") as f:
             f.write(log)
@@ -101,6 +100,8 @@ else:
     conditions = [("app", False), ("app", True)]
 print(adb("emu", "avd", "snapshot", "list"), flush=True)
 tally = collections.defaultdict(collections.Counter)
+if target == "app":
+    print("RESULT fresh boot types at once:", repr(trial(900, "fresh", False, fresh=True)), flush=True)
 end, number = time.time() + minutes * 60, 0
 while time.time() < end:
     for condition in conditions:
