@@ -5,7 +5,7 @@ import {
   env,
   safeFetch,
   parseJson,
-  SHELVR_USER_AGENT,
+  JSON_FETCH_OPTIONS,
   fetchPage,
   fetchErrorCategory,
   logEvent,
@@ -18,12 +18,7 @@ const OEMBED_REFUSALS = new Set([400, 401, 403, 404]);
 /** YouTube serves servers a consent/bot-check page; oEmbed gives title, channel and thumbnail. */
 export async function fetchYouTubeOEmbed(url: string): Promise<PageData> {
   const endpoint = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`;
-  const result = await safeFetch(endpoint, {
-    timeoutMs: 15000,
-    maxBytes: 64 * 1024,
-    allowContentType: (ct) => ct.startsWith("application/json"),
-    headers: { "User-Agent": SHELVR_USER_AGENT, Accept: "application/json" },
-  });
+  const result = await safeFetch(endpoint, JSON_FETCH_OPTIONS);
   let data: Record<string, unknown> | undefined;
   if (result.ok) {
     try {
@@ -123,12 +118,7 @@ async function readYouTube(url: string): Promise<PageData> {
   let read: PageData | undefined;
   let errorCategory = "unreadable_video";
   try {
-    const result = await safeFetch(endpoint.toString(), {
-      timeoutMs: 15000,
-      maxBytes: 64 * 1024,
-      allowContentType: (ct) => ct.startsWith("application/json"),
-      headers: { "User-Agent": SHELVR_USER_AGENT, Accept: "application/json" },
-    });
+    const result = await safeFetch(endpoint.toString(), JSON_FETCH_OPTIONS);
     if (!result.ok) {
       errorCategory = `page_fetch_error:${result.code}`;
     } else if (!result.truncated) {

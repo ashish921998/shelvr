@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { linkEnrichment, pinterestPage, readPage } from "./pageRead";
+import { linkEnrichment, readPage } from "./pageRead";
+import { pinterestPage } from "./readers/pinterest";
 
 const safeFetch = vi.hoisted(() => vi.fn());
 const logEvent = vi.hoisted(() => vi.fn());

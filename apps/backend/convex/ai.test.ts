@@ -3,17 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import {
-  extractBodyText,
-  fetchInstagram,
-  fetchXoEmbed,
-  fetchXPost,
-  firstLinkedUrl,
-  linkEnrichment,
-  parseInstagramEmbed,
-  readPage,
-  storePoster,
-} from "./model/pageRead";
+import { linkEnrichment, readPage, storePoster } from "./model/pageRead";
+import { extractBodyText, firstLinkedUrl } from "./model/pageReadCore";
+import { fetchInstagram, parseInstagramEmbed } from "./model/readers/instagram";
+import { fetchXoEmbed, fetchXPost } from "./model/readers/x";
 import articleSyndication from "./testdata/xSyndication/article.json";
 import escapedSyndication from "./testdata/xSyndication/escaped.json";
 import videoArticleSyndication from "./testdata/xSyndication/videoArticle.json";

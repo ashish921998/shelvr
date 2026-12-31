@@ -24,16 +24,8 @@ import { fetchPinterestPin } from "./readers/pinterest";
 import { fetchGoogleMapsList } from "./readers/googleMaps";
 import { clipText } from "./clipText";
 
-export {
-  extractBodyText,
-  firstLinkedUrl,
-  fetchErrorCategory,
-  PROMPT_CONTENT_CHARS,
-} from "./pageReadCore";
+export { fetchErrorCategory, PROMPT_CONTENT_CHARS } from "./pageReadCore";
 export type { PageData } from "./pageReadCore";
-export { fetchXoEmbed, fetchXPost } from "./readers/x";
-export { parseInstagramEmbed, fetchInstagram } from "./readers/instagram";
-export { pinterestPage } from "./readers/pinterest";
 
 const MAX_POSTER_BYTES = 8 * 1024 * 1024;
 

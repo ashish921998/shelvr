@@ -6,7 +6,7 @@ import {
   safeFetch,
   parseJson,
   PageFetchError,
-  SHELVR_USER_AGENT,
+  JSON_FETCH_OPTIONS,
   postField,
   type PageData,
 } from "../pageReadCore";
@@ -27,12 +27,7 @@ function tikTokPostUrl(
 /** TikTok refuses bot page loads; oEmbed answers. It returns 400 for unsupported URLs, so only 404/410 mean gone. */
 async function fetchTikTokOEmbed(url: string): Promise<PageData> {
   const endpoint = `https://www.tiktok.com/oembed?url=${encodeURIComponent(url)}`;
-  const result = await safeFetch(endpoint, {
-    timeoutMs: 15000,
-    maxBytes: 64 * 1024,
-    allowContentType: (ct) => ct.startsWith("application/json"),
-    headers: { "User-Agent": SHELVR_USER_AGENT, Accept: "application/json" },
-  });
+  const result = await safeFetch(endpoint, JSON_FETCH_OPTIONS);
   if (!result.ok) {
     throw new PageFetchError(result.code, result.status);
   }

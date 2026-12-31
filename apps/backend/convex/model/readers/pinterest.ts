@@ -5,7 +5,7 @@ import {
   safeFetch,
   parseJson,
   PageFetchError,
-  SHELVR_USER_AGENT,
+  JSON_FETCH_OPTIONS,
   PAGE_FETCH_OPTIONS,
   decodeEntities,
   fetchPage,
@@ -84,15 +84,7 @@ async function readPinterestWidget(id: string): Promise<PinterestWidget> {
   try {
     result = await safeFetch(
       `https://widgets.pinterest.com/v3/pidgets/pins/info/?pin_ids=${id}`,
-      {
-        timeoutMs: 15000,
-        maxBytes: 256 * 1024,
-        allowContentType: (ct) => ct.startsWith("application/json"),
-        headers: {
-          "User-Agent": SHELVR_USER_AGENT,
-          Accept: "application/json",
-        },
-      },
+      { ...JSON_FETCH_OPTIONS, maxBytes: 256 * 1024 },
     );
   } catch (error) {
     return { status: "transient", errorCategory: fetchErrorCategory(error) };
