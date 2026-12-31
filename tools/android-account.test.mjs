@@ -9,8 +9,9 @@ const device = `
 sleep() { SECONDS=$((SECONDS + $1)); }
 swipe() {
   if [[ -f $OUT/popup ]]; then return; fi
-  if (($2 > $4)); then touch "$OUT/scrolled"; else rm -f "$OUT/scrolled"; fi
-  touch "$OUT/popup"
+  if (($2 < $4)); then rm -f "$OUT/scrolled"; touch "$OUT/popup"; return; fi
+  if [[ ! -f $OUT/swiped ]]; then touch "$OUT/swiped" "$OUT/popup"; fi
+  touch "$OUT/scrolled"
 }
 node() { printf '<node resource-id="%s" text="%s" bounds="%s" checked="%s"/>' "$1" "$2" "$3" "$4"; }
 screen() {

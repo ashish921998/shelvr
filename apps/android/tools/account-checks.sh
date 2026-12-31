@@ -136,13 +136,19 @@ scroll_profile() {
 }
 
 account() {
+  local id deadline
   tap open_profile >&2
   wait_for sign_out 60 >&2
   sleep 2
   scroll_profile up
-  wait_for account_id 30 >&2
-  find_node account_id text
+  deadline=$((SECONDS + 30))
+  until id=$(find_node account_id text) && [[ -n $id ]]; do
+    ((SECONDS < deadline)) || break
+    sleep 2
+    dismiss_system_dialog >&2
+  done
   scroll_profile down
+  echo "$id"
 }
 
 source "$(dirname "${BASH_SOURCE[0]}")/emulator-dns.sh"
@@ -216,12 +222,12 @@ FIRST=$(account)
 log "signed in as $FIRST"
 log "the city picked during onboarding is stamped on the account"
 deadline=$((SECONDS + 90))
-dismiss_system_dialog
 scroll_profile up
 until [[ ,$(find_node city_stamps text), == *,austin,* ]]; do
   ((SECONDS < deadline)) || fail "the account has no Austin stamp: '$(find_node city_stamps text)'" failure-stamp
   sleep 2
   dismiss_system_dialog
+  scroll_profile up
 done
 shot 18-profile
 
