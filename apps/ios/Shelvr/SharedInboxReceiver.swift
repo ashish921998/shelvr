@@ -204,7 +204,10 @@ struct SharedInboxReceiver: ViewModifier {
       readWaiting()
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
-          deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
+          deliverSiri: { delivery, owner, checkpoint in
+            try await SiriInboxDelivery(backend: backend).send(delivery, owner: owner, checkpoint: checkpoint)
+            savedAny = true
+          }, observe: { event in
             capture(event)
             if case .saved = event { savedAny = true }
             if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
