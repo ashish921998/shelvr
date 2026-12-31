@@ -75,19 +75,11 @@ function isValidEmail(email: string): boolean {
 }
 
 export function isWaitlistProduct(value: unknown): value is WaitlistProduct {
-  return value === "shelvr" || value === "shelvr-android";
+  return productValidator.members.some((product) => product.value === value);
 }
 
 export function isWaitlistSource(value: unknown): value is WaitlistSource {
-  return (
-    value === "hero" ||
-    value === "preview" ||
-    value === "footer" ||
-    value === "plan" ||
-    value === "invite" ||
-    value === "bio" ||
-    value === "unknown"
-  );
+  return sourceValidator.members.some((source) => source.value === value);
 }
 
 export const upsertSignup = internalMutation({
@@ -195,24 +187,19 @@ export const updateResendStatus = internalMutation({
   },
 });
 
+const syncSignupValidator = v.object({
+  id: v.id("waitlistSignups"),
+  email: v.string(),
+  product: productValidator,
+  resendAttempts: v.number(),
+});
+
 export const listSignupsNeedingResendSync = internalQuery({
   args: {},
-  returns: v.array(
-    v.object({
-      id: v.id("waitlistSignups"),
-      email: v.string(),
-      product: productValidator,
-      resendAttempts: v.number(),
-    }),
-  ),
+  returns: v.array(syncSignupValidator),
   handler: async (ctx) => {
     const statuses = ["failed", "pending", "unconfigured"] as const;
-    const out: {
-      id: Id<"waitlistSignups">;
-      email: string;
-      product: WaitlistProduct;
-      resendAttempts: number;
-    }[] = [];
+    const out: Infer<typeof syncSignupValidator>[] = [];
     for (const status of statuses) {
       const page = await ctx.db
         .query("waitlistSignups")
@@ -486,15 +473,7 @@ export const getSignup = internalQuery({
 
 export const confirmSignup = internalMutation({
   args: { tokenHash: v.string() },
-  returns: v.union(
-    v.null(),
-    v.object({
-      id: v.id("waitlistSignups"),
-      email: v.string(),
-      product: productValidator,
-      resendAttempts: v.number(),
-    }),
-  ),
+  returns: v.union(v.null(), syncSignupValidator),
   handler: async (ctx, args) => {
     const row = await ctx.db
       .query("waitlistSignups")
