@@ -81,10 +81,10 @@ object PushNotifications {
     }
 
     private fun name(channel: PushChannel): Int = when (channel) {
-        PushChannel.WEEKLY_SHELF -> R.string.channel_weekly_shelf
-        PushChannel.SAVE_REMINDERS -> R.string.channel_save_reminders
-        PushChannel.PLAN_VOTES -> R.string.channel_plan_votes
-        PushChannel.TRIAL_REMINDER -> R.string.channel_trial_reminder
+        PushChannel.WEEKLY_SHELF -> R.string.notifications_weeklyShelf
+        PushChannel.SAVE_REMINDERS -> R.string.notifications_remindersChannel
+        PushChannel.PLAN_VOTES -> R.string.notifications_planVotesChannel
+        PushChannel.TRIAL_REMINDER -> R.string.notifications_trialChannel
         PushChannel.FALLBACK -> R.string.channel_fallback
     }
 }
