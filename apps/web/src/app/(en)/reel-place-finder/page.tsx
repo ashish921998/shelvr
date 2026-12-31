@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import Logo from "@/components/common/Logo";
+import FaqList, { SECTION_HEADING } from "@/components/guides/FaqList";
 import Footer from "@/components/home/Footer";
 import AppBanner from "@/components/tools/AppBanner";
 import ReelPlaceFinder from "@/components/tools/ReelPlaceFinder";
@@ -132,9 +133,7 @@ export default function ReelPlaceFinderPage() {
         </section>
 
         <section className="mt-16">
-          <h2 className="font-display text-[32px] leading-tight sm:text-[40px]">
-            How it works
-          </h2>
+          <h2 className={SECTION_HEADING}>How it works</h2>
           <ol className="mt-5 flex flex-col gap-4">
             {STEPS.map((step, i) => (
               <li key={step} className="flex gap-4">
@@ -158,29 +157,7 @@ export default function ReelPlaceFinderPage() {
           </Link>
         </section>
 
-        <section className="mt-16">
-          <h2 className="font-display text-[32px] leading-tight sm:text-[40px]">
-            Questions
-          </h2>
-          <div className="mt-4 border-t border-line">
-            {FAQS.map((faq) => (
-              <details key={faq.q} className="group border-b border-line">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-[17px] font-bold [&::-webkit-details-marker]:hidden">
-                  <h3>{faq.q}</h3>
-                  <span
-                    aria-hidden
-                    className="flex size-7 flex-none items-center justify-center rounded-full bg-paper-deep text-lg leading-none transition-transform group-open:rotate-45"
-                  >
-                    +
-                  </span>
-                </summary>
-                <p className="max-w-[56ch] pr-11 pb-[18px] text-base leading-[1.55] text-pretty text-muted">
-                  {faq.a}
-                </p>
-              </details>
-            ))}
-          </div>
-        </section>
+        <FaqList faqs={FAQS} />
       </main>
       <Footer />
       <script
