@@ -31,7 +31,12 @@ function type(t, opensAfter, shotStatus = 0) {
   const dir = mkdtempSync(join(tmpdir(), "typing-checks-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const result = spawnSync("bash", ["-c", device], {
-    env: { ...process.env, OUT: dir, OPENS_AFTER: String(opensAfter), SHOT_STATUS: String(shotStatus) },
+    env: {
+      ...process.env,
+      OUT: dir,
+      OPENS_AFTER: String(opensAfter),
+      SHOT_STATUS: String(shotStatus),
+    },
     encoding: "utf8",
     timeout: 30000,
   });
