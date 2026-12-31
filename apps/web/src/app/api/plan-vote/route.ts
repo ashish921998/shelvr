@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 
-import {
-  WAITLIST_CLIENT_IP_HEADER,
-  WAITLIST_SECRET_HEADER,
-  clientIp,
-  forwardErrorCategory,
-} from "@/lib/convexForward";
+import { convexJsonHeaders, forwardErrorCategory } from "@/lib/convexForward";
 import { convexSiteUrl } from "@/lib/convexSiteUrl";
 import { serverLog } from "@/lib/serverLog";
 import { BodyTooLargeError, readBoundedText } from "@/lib/requestBody";
@@ -35,14 +30,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const ip = clientIp(request);
     const response = await fetch(`${siteUrl}/plan/votes`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        [WAITLIST_SECRET_HEADER]: secret,
-        ...(ip ? { [WAITLIST_CLIENT_IP_HEADER]: ip } : {}),
-      },
+      headers: convexJsonHeaders(request, secret),
       body,
       signal: AbortSignal.timeout(10_000),
     });

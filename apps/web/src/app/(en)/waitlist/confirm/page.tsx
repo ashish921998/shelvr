@@ -1,11 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import {
-  clientIp,
-  WAITLIST_CLIENT_IP_HEADER,
-  WAITLIST_SECRET_HEADER,
-} from "@/lib/convexForward";
+import { convexJsonHeaders } from "@/lib/convexForward";
 import type { Metadata } from "next";
 import { convexSiteUrl } from "@/lib/convexSiteUrl";
 import ConfirmButton from "@/components/ConfirmButton";
@@ -29,20 +25,17 @@ export default async function ConfirmationPage({
     if (!site || !secret) redirect("/waitlist/confirm?status=unavailable");
     if (!token || !/^[a-f0-9]{64}$/.test(token))
       redirect("/waitlist/confirm?status=expired");
-    const ip = clientIp(
+    const requestHeaders = convexJsonHeaders(
       new Request("https://tryshelvr.app/waitlist/confirm", {
         headers: await headers(),
       }),
+      secret,
     );
     let response: Response;
     try {
       response = await fetch(`${site}/waitlist/confirm`, {
         method: "POST",
-        headers: {
-          "content-type": "application/json",
-          [WAITLIST_SECRET_HEADER]: secret,
-          ...(ip ? { [WAITLIST_CLIENT_IP_HEADER]: ip } : {}),
-        },
+        headers: requestHeaders,
         body: JSON.stringify({ token }),
         signal: AbortSignal.timeout(20_000),
       });
