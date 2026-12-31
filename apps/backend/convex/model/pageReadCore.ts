@@ -337,6 +337,13 @@ export const PAGE_FETCH_OPTIONS = {
   },
 } as const;
 
+export const JSON_FETCH_OPTIONS = {
+  timeoutMs: 15000,
+  maxBytes: 64 * 1024,
+  allowContentType: (ct: string) => ct.startsWith("application/json"),
+  headers: { "User-Agent": SHELVR_USER_AGENT, Accept: "application/json" },
+};
+
 export async function fetchPage(
   url: string,
   isGone?: (finalUrl: string) => boolean,

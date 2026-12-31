@@ -14,7 +14,7 @@ import {
   widenedThumbnail,
 } from "./model/cityPhoto";
 import { logEvent } from "./model/log";
-import { SHELVR_USER_AGENT } from "./model/pageReadCore";
+import { JSON_FETCH_OPTIONS, SHELVR_USER_AGENT } from "./model/pageReadCore";
 import { parseJson, safeFetch } from "./model/safeFetch";
 
 type Lookup =
@@ -23,20 +23,14 @@ type Lookup =
 
 const IMAGE_TIMEOUT_MS = 30000;
 
-const HEADERS = {
-  "User-Agent": SHELVR_USER_AGENT,
-  Accept: "application/json",
-};
-
 async function fetchJson(
   url: string,
   trace: Trace,
 ): Promise<{ ok: true; body: unknown } | { ok: false; status?: number }> {
   const result = await safeFetch(url, {
+    ...JSON_FETCH_OPTIONS,
     timeoutMs: 10000,
     maxBytes: 256 * 1024,
-    allowContentType: (type) => type.startsWith("application/json"),
-    headers: HEADERS,
   });
   if (!result.ok) {
     trace.lastFailure = `json_${result.status ?? result.code}`;

@@ -5,7 +5,7 @@ import {
   safeFetch,
   parseJson,
   PageFetchError,
-  SHELVR_USER_AGENT,
+  JSON_FETCH_OPTIONS,
   decodeEntities,
   firstLinkedUrl,
   logEvent,
@@ -18,12 +18,7 @@ import { clipText } from "../clipText";
 /** oEmbed markup: `<blockquote><p>post text</p>&mdash; Author (@handle) <a>date</a></blockquote>`. */
 export async function fetchXoEmbed(url: string): Promise<PageData> {
   const endpoint = `https://publish.twitter.com/oembed?url=${encodeURIComponent(url)}&omit_script=true`;
-  const result = await safeFetch(endpoint, {
-    timeoutMs: 15000,
-    maxBytes: 64 * 1024,
-    allowContentType: (ct) => ct.startsWith("application/json"),
-    headers: { "User-Agent": SHELVR_USER_AGENT, Accept: "application/json" },
-  });
+  const result = await safeFetch(endpoint, JSON_FETCH_OPTIONS);
   if (!result.ok) {
     throw new PageFetchError(result.code, result.status);
   }
@@ -212,12 +207,7 @@ export async function fetchXPost(url: string): Promise<PageData> {
   }
   const result = await safeFetch(
     `https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${xSyndicationToken(id)}`,
-    {
-      timeoutMs: 10000,
-      maxBytes: 256 * 1024,
-      allowContentType: (ct) => ct.startsWith("application/json"),
-      headers: { "User-Agent": SHELVR_USER_AGENT, Accept: "application/json" },
-    },
+    { ...JSON_FETCH_OPTIONS, timeoutMs: 10000, maxBytes: 256 * 1024 },
   );
   let read: PageData | undefined;
   if (result.ok) {
