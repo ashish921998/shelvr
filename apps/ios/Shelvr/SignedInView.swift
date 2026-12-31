@@ -307,9 +307,7 @@ struct SignedInView: View {
     }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }
-    .onChange(of: scenePhase == .active ? access.savingRoom : nil, initial: true) { _, room in
-      if let room { waitingShares.release(room) }
-    }
+    .onChange(of: scenePhase == .active ? access.savingRoom : nil, initial: true) { _, room in waitingShares.release(room) }
     .task(id: goOutLookup.searchAttempt) { await goOutLookup.followSearch(backend.curatedCity(named: "")) }
     .task(id: "\(goOutLookup.search?.open == true):\(goOutLookup.savedAttempt)") {
       if goOutLookup.search?.open == true { await goOutLookup.followSaved(backend.fetchedLibraryCities()) }

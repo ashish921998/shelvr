@@ -9,7 +9,7 @@ struct WaitingShares {
   var waiting: ShareInbox.Waiting?
   var seePlans: () -> Void = {}
   var dismiss: () -> Void = {}
-  var release: (PlanAccess.SavingRoom) -> Void = { _ in }
+  var release: (PlanAccess.SavingRoom?) -> Void = { _ in }
 }
 
 extension EnvironmentValues {
@@ -74,6 +74,7 @@ struct SharedInboxReceiver: ViewModifier {
         if let failure, !failure.canRecoverNote, let share = failure.share {
           Button(copy("common.delete"), role: .destructive) {
             try? share.discard()
+            release(savingRoom)
             InboxSignal.shared.wake()
           }
         }
@@ -100,9 +101,9 @@ struct SharedInboxReceiver: ViewModifier {
     readWaiting()
   }
 
-  private func release(_ room: PlanAccess.SavingRoom) {
-    guard let owner = backend.userID else { return }
+  private func release(_ room: PlanAccess.SavingRoom?) {
     savingRoom = room
+    guard let owner = backend.userID, let room else { return }
     do {
       if try ShareInbox.system()?.release(owner: owner, pro: room.pro, freeSaves: room.freeSaves) == true {
         InboxSignal.shared.wake()
@@ -113,7 +114,7 @@ struct SharedInboxReceiver: ViewModifier {
   private func releaseOnceSettled() {
     Task {
       try? await Task.sleep(for: .seconds(1))
-      if let savingRoom { release(savingRoom) }
+      release(savingRoom)
     }
   }
 
@@ -198,18 +199,16 @@ struct SharedInboxReceiver: ViewModifier {
       guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
       var shared: [Shared] = []
-      var savedAny = false
+      var delivered = 0
       let request = plansRequest
       let roomAtStart = savingRoom
       readWaiting()
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
-          deliverSiri: { delivery, owner, checkpoint in
-            try await SiriInboxDelivery(backend: backend).send(delivery, owner: owner, checkpoint: checkpoint)
-            savedAny = true
-          }, observe: { event in
+          deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
             capture(event)
-            if case .saved = event { savedAny = true }
+            if case .started = event { delivered += 1 }
+            if case .failed = event { delivered -= 1 }
             if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
           })
         if !Task.isCancelled, backend.userID == owner {
@@ -227,7 +226,7 @@ struct SharedInboxReceiver: ViewModifier {
       }
       catch {}
       guard !Task.isCancelled, backend.userID == owner else { continue }
-      if savedAny || savingRoom != roomAtStart { releaseOnceSettled() }
+      if delivered > 0 || savingRoom != roomAtStart { releaseOnceSettled() }
       if InboxSignal.shared.phase == .background {
         unrevealed += shared
         lookup?.cancel()
