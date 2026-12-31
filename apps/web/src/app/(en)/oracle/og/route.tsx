@@ -101,23 +101,15 @@ function Score({ score, story }: { score: number; story: boolean }) {
   );
 }
 
-function Card({
-  verdict,
-  format,
-}: {
-  verdict?: SharedVerdict;
-  format: Format;
-}) {
+function Card({ verdict, format }: { verdict: SharedVerdict; format: Format }) {
   const size = SIZES[format];
   const story = format === "story";
-  const headline = verdict?.persona ?? "The Shelvr Oracle";
-  const line =
-    verdict?.tagline ?? "Show me what you saved and I’ll tell you who you are.";
+  const { persona, tagline, score, spaces } = verdict;
   const headlineSize = story
-    ? headline.length > 40
+    ? persona.length > 40
       ? 96
       : 128
-    : headline.length > 40
+    : persona.length > 40
       ? 52
       : 76;
   return (
@@ -153,7 +145,7 @@ function Card({
           flexShrink: 0,
         }}
       >
-        {headline}
+        {persona}
       </div>
       <div
         style={{
@@ -164,12 +156,10 @@ function Card({
           flexShrink: 0,
         }}
       >
-        {line}
+        {tagline}
       </div>
-      {verdict?.score !== undefined && (
-        <Score score={verdict.score} story={story} />
-      )}
-      {verdict && verdict.spaces.length > 0 && (
+      {score !== undefined && <Score score={score} story={story} />}
+      {spaces.length > 0 && (
         <div
           style={{
             display: "flex",
@@ -180,7 +170,7 @@ function Card({
             flexShrink: 0,
           }}
         >
-          {verdict.spaces.map((space, index) => (
+          {spaces.map((space, index) => (
             <div
               key={index}
               style={{
