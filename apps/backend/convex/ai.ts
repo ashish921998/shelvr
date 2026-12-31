@@ -1,6 +1,6 @@
 "use node";
 
-import { v } from "convex/values";
+import { v, type ObjectType } from "convex/values";
 import { internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { GenericActionCtx } from "convex/server";
@@ -67,13 +67,6 @@ const CLASSIFY_TIMEOUT_MS = 60_000;
 const LINK_PROMPT_CONTENT_CHARS = 30_000;
 const SMALL_TIMEOUT_MS = 30_000;
 
-type CategorizationOutcome =
-  | "succeeded"
-  | "partial"
-  | "not_found"
-  | "rejected"
-  | "failed";
-
 const MAX_CATEGORIZATION_ATTEMPTS = 3;
 
 const categorizationTelemetryArgs = {
@@ -91,14 +84,8 @@ const categorizationTelemetryArgs = {
   attempt: v.optional(v.number()),
 };
 
-type CategorizationTelemetry = {
-  outcome: CategorizationOutcome;
-  itemType: "image" | "link" | "note";
-  durationMs: number;
-  errorCategory?: string;
-  deliveryId?: string;
-  attempt?: number;
-};
+type CategorizationTelemetry = ObjectType<typeof categorizationTelemetryArgs>;
+type CategorizationOutcome = CategorizationTelemetry["outcome"];
 
 async function captureCategorizationTelemetry(
   ctx: GenericActionCtx<DataModel>,
