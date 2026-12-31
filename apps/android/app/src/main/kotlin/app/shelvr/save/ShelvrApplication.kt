@@ -47,7 +47,7 @@ class ShelvrApplication : Application() {
             vault = SecretTokenVault(KeystoreSecretStore(this, "tokens")),
             signOutMarker = SignOutMarker(File(applicationInfo.dataDir, "no_backup/pending-sign-out")),
         )
-        client = ConvexClientWithAuth(environment.convexUrl.toString(), SessionAuthProvider(session))
+        client = convexClient(environment.convexUrl.toString(), SessionAuthProvider(session))
         val oauth = OAuthFlow(session, environment.oauthRedirect, KeystoreSecretStore(this, "oauth"))
         backend = Backend(environment, session, oauth, AndroidConvexConnection(client, this), scope)
         TrialReminders.watch(this, backend.state, scope)
