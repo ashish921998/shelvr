@@ -25,7 +25,8 @@ public struct DateStart: Codable, ConvexEncodable, Hashable, Sendable {
       URLQueryItem(name: "firstLng", value: "\(lng)")] + (appleId.map { [URLQueryItem(name: "firstApple", value: $0)] } ?? [])
   }
 
-  public func matching(in starts: [DateStart]) -> DateStart? {
+  public func matching(in starts: [DateStart]?) -> DateStart? {
+    guard let starts else { return self }
     if let appleId, let same = starts.first(where: { $0.appleId == appleId }) { return same }
     let key = PlaceIdentity.key(name)
     func km(_ start: DateStart) -> Double { PlaceIdentity.km(lat, lng, start.lat, start.lng) }

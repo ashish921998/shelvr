@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import ShelvrInbox
 @testable import ShelvrKit
 
 @Test func aNewTripAsksWhereWhenLikesStayThenReviews() {
@@ -120,6 +121,20 @@ import Testing
   setup.goBack()
   #expect(setup.step == .likes)
   #expect(setup.planInterests == ["outdoors", "shopping"])
+}
+
+@Test func aTripsDatesNameTheYearOnlyWhenItIsNotThisOne() throws {
+  let copy = Copy(locale: "en", messages: ["tripPlanner.dateRange": "%{start} – %{end}"])
+  func date(_ key: String) throws -> Date { try #require(PlanDay(key)).localDate() }
+  let today = try #require(PlanDay("2026-12-31"))
+  var setup = TripSetup(city: "Lisbon")
+  #expect(setup.span == nil)
+  setup.timing = .dates(start: try date("2027-01-03"), end: try date("2027-01-07"))
+  #expect(setup.span?.text(copy, today: today) == "Jan 3, 2027 – Jan 7, 2027")
+  setup.timing = .dates(start: try date("2026-12-05"), end: try date("2026-12-07"))
+  #expect(setup.span?.text(copy, today: today) == "Dec 5 – Dec 7")
+  setup.timing = .dates(start: try date("2026-12-05"), end: try date("2026-12-04"))
+  #expect(setup.span?.upperBound.key == "2026-12-05")
 }
 
 @Test func everyInterestTheBackendKnowsHasATile() {
