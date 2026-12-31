@@ -3,14 +3,13 @@ import type { QueryCtx } from "../_generated/server";
 import { CITY_CONFIRM_KM } from "./cityResolution";
 import { isHidden } from "./editorialCandidates";
 import { LATITUDE_REACH, MATCH_KM } from "./matchDistance";
-import { kindsClash } from "./placeMatcher";
+import { kindsClash, MAX_CANDIDATES, namedWithin } from "./placeMatcher";
 import { foldedSearchName } from "./placeName";
 import { canonicalPlace } from "./providerRefs";
 import { distanceKm, SAME_PLACE_KM } from "./trip";
 
 type Place = Doc<"places">;
 
-const MAX_NAMESAKES = 100;
 const MAX_SIMILAR = 50;
 
 export type Spot = Pick<Place, "name" | "lat" | "lng" | "kind" | "cityId">;
@@ -24,22 +23,6 @@ export type Twin = {
 
 export type Twins = { twins: Twin[]; complete: boolean };
 
-const namesakes = (
-  ctx: QueryCtx,
-  searchName: string,
-  lat: number,
-  reach: number,
-) =>
-  ctx.db
-    .query("places")
-    .withIndex("by_search_name_and_lat", (q) =>
-      q
-        .eq("searchName", searchName)
-        .gte("lat", lat - reach)
-        .lte("lat", lat + reach),
-    )
-    .take(MAX_NAMESAKES);
-
 function sameSpot(spot: Spot, row: Place, km: number): boolean {
   if (isHidden(row)) return km <= SAME_PLACE_KM;
   return km <= MATCH_KM && !kindsClash(row.kind, spot.kind);
@@ -51,13 +34,13 @@ export async function venueTwins(
   self?: Id<"places">,
 ): Promise<Twins> {
   const searchName = foldedSearchName(spot.name);
-  const near = await namesakes(
+  const at = { searchName, lat: spot.lat };
+  const near = await namedWithin(
     ctx,
-    searchName,
-    spot.lat,
+    at,
     (LATITUDE_REACH * SAME_PLACE_KM) / CITY_CONFIRM_KM,
   );
-  const named = await namesakes(ctx, searchName, spot.lat, LATITUDE_REACH);
+  const named = await namedWithin(ctx, at, LATITUDE_REACH);
   const similar = await ctx.db
     .query("places")
     .withSearchIndex("search_folded_name", (q) =>
@@ -102,6 +85,6 @@ export async function venueTwins(
         a.km - b.km ||
         (a.place._id < b.place._id ? -1 : 1),
     ),
-    complete: near.length < MAX_NAMESAKES,
+    complete: near.length < MAX_CANDIDATES,
   };
 }

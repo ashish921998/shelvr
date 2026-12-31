@@ -281,22 +281,6 @@ const importRecord = (place: {
 
 type Stored = "added" | "existing" | "conflict";
 
-async function refusePair(
-  ctx: MutationCtx,
-  places: Doc<"places">[],
-  { provider, ref }: { provider: Provider; ref: string },
-  record: ImportRecord,
-): Promise<Stored> {
-  await recordReview(ctx, {
-    reason: "provider_conflict",
-    provider,
-    ref,
-    placeIds: places.map((place) => place._id),
-    record,
-  });
-  return "conflict";
-}
-
 async function heldRefs(
   ctx: MutationCtx,
   place: Doc<"places">,
@@ -343,6 +327,16 @@ async function reconcileVerifiedPair(
   record: ImportRecord,
   observedAt: number,
 ): Promise<Stored> {
+  const refuse = async (): Promise<Stored> => {
+    await recordReview(ctx, {
+      reason: "provider_conflict",
+      provider: "overture",
+      ref: overtureId,
+      placeIds: [curated._id, catalog._id],
+      record,
+    });
+    return "conflict";
+  };
   if (
     curated.status === "catalog" ||
     curated.hiddenBy !== undefined ||
@@ -354,25 +348,14 @@ async function reconcileVerifiedPair(
     (await isOperators(ctx, catalog._id)) ||
     (await isSelected(ctx, catalog._id))
   )
-    return await refusePair(
-      ctx,
-      [curated, catalog],
-      { provider: "overture", ref: overtureId },
-      record,
-    );
+    return await refuse();
   const moving = await heldRefs(ctx, catalog, [
     { provider: "apple", ref: appleId },
   ]);
   const alias = { from: catalog._id, to: curated };
   for (const { provider, ref } of moving) {
     const own = await ownership(ctx, provider, ref, { alias });
-    if (own.kind === "shared" || own.kind === "broken")
-      return await refusePair(
-        ctx,
-        [curated, catalog],
-        { provider: "overture", ref: overtureId },
-        record,
-      );
+    if (own.kind === "shared" || own.kind === "broken") return await refuse();
   }
   for (const provider of PROVIDERS) {
     const held = new Set(
@@ -382,12 +365,7 @@ async function reconcileVerifiedPair(
       (row) => row.provider === provider && !held.has(row.ref),
     ).length;
     if (gained && held.size + gained > MAX_REFS_PER_PROVIDER)
-      return await refusePair(
-        ctx,
-        [curated, catalog],
-        { provider: "overture", ref: overtureId },
-        record,
-      );
+      return await refuse();
   }
   await ctx.db.patch(catalog._id, {
     mergedInto: curated._id,
@@ -420,13 +398,7 @@ async function reconcileVerifiedPair(
       mergedInto: undefined,
       status: catalog.status,
     });
-    if (refused === undefined)
-      return await refusePair(
-        ctx,
-        [curated, catalog],
-        { provider: "overture", ref: overtureId },
-        record,
-      );
+    if (refused === undefined) return await refuse();
     await recordReview(ctx, {
       ...refused.review,
       placeIds: [...refused.review.placeIds, catalog._id],
