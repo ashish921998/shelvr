@@ -46,7 +46,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -106,7 +105,7 @@ fun LibraryHomeScreen(
             if (term.isEmpty() && city == null) {
                 item(key = "header", contentType = "header") { header() }
             }
-            item(key = "search", contentType = "search") { TypingLog { SearchField(query) { note("text '$it'"); library.setQuery(it) } } }
+            item(key = "search", contentType = "search") { SearchField(query, library::setQuery) }
             val chipSource = if (term.isEmpty()) feed.rows else (search.display(term) as? LibrarySearch.Display.Items)?.rows.orEmpty()
             val chips = LibraryBrowse.cityChips(chipSource, city)
             if (chips.isNotEmpty()) {
@@ -129,31 +128,6 @@ fun BackButton(onBack: () -> Unit) {
     IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
     }
-}
-
-private fun note(message: String) { android.util.Log.i("TYPING", message) }
-
-private class LoggedConnection(target: android.view.inputmethod.InputConnection) : android.view.inputmethod.InputConnectionWrapper(target, true) {
-    private fun around() = "'${getTextBeforeCursor(20, 0)}|${getTextAfterCursor(20, 0)}'"
-    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean { note("ime commitText '$text' at ${around()}"); return super.commitText(text, newCursorPosition) }
-    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean { note("ime setComposingText '$text' at ${around()}"); return super.setComposingText(text, newCursorPosition) }
-    override fun setComposingRegion(start: Int, end: Int): Boolean { note("ime setComposingRegion $start-$end at ${around()}"); return super.setComposingRegion(start, end) }
-    override fun setSelection(start: Int, end: Int): Boolean { note("ime setSelection $start-$end at ${around()}"); return super.setSelection(start, end) }
-    override fun finishComposingText(): Boolean { note("ime finishComposingText at ${around()}"); return super.finishComposingText() }
-    override fun sendKeyEvent(event: android.view.KeyEvent): Boolean { note("ime sendKeyEvent ${event.action} ${event.keyCode} at ${around()}"); return super.sendKeyEvent(event) }
-}
-
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-@Composable
-private fun TypingLog(content: @Composable () -> Unit) {
-    androidx.compose.ui.platform.InterceptPlatformTextInput({ request, next ->
-        next.startInputMethod(androidx.compose.ui.platform.PlatformTextInputMethodRequest { info ->
-            request.createInputConnection(info).let {
-                note("connection created, selection ${info.initialSelStart}-${info.initialSelEnd}")
-                LoggedConnection(it)
-            }
-        })
-    }) { content() }
 }
 
 @Composable
@@ -179,11 +153,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit) {
         ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("library_search")
-            .onPreviewKeyEvent { event ->
-                if (event.nativeKeyEvent.action == 0) note("key ${event.nativeKeyEvent.keyCode} pressed ${android.os.SystemClock.uptimeMillis() - event.nativeKeyEvent.eventTime}ms ago")
-                false
-            },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("library_search"),
     )
 }
 
