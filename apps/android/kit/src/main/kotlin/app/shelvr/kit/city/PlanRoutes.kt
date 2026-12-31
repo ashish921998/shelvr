@@ -1,14 +1,12 @@
 package app.shelvr.kit.city
 
+import app.shelvr.kit.links.AppLink
 import java.net.URLDecoder
-import java.nio.charset.StandardCharsets
 
 data class PlanLink(val path: List<String>, val query: List<Pair<String, String?>>) {
     fun value(name: String): String? = query.firstOrNull { it.first == name }?.second
 
     companion object {
-        private const val UNRESERVED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~"
-
         fun parse(link: String): PlanLink? {
             if (!link.startsWith("/") || link.startsWith("//")) return null
             val target = link.substringBefore('#')
@@ -24,12 +22,7 @@ data class PlanLink(val path: List<String>, val query: List<Pair<String, String?
             }.getOrNull()
         }
 
-        fun encode(value: String): String = buildString {
-            for (byte in value.toByteArray(StandardCharsets.UTF_8)) {
-                val char = (byte.toInt() and 0xff).toChar()
-                if (char in UNRESERVED) append(char) else append("%%%02X".format(byte.toInt() and 0xff))
-            }
-        }
+        fun encode(value: String): String = AppLink.encode(value)
 
         private fun decode(value: String): String = URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
     }

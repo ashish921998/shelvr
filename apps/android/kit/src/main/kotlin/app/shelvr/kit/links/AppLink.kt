@@ -140,7 +140,7 @@ data class AppLink(val path: List<String>, val query: List<QueryItem> = emptyLis
             }
         }
 
-        private fun encode(text: String, allowed: String): String = buildString {
+        internal fun encode(text: String, allowed: String = UNRESERVED): String = buildString {
             for (byte in text.toByteArray(Charsets.UTF_8)) {
                 val char = (byte.toInt() and 0xFF).toChar()
                 if (char.code < 0x80 && char in allowed) append(char) else append("%%%02X".format(byte.toInt() and 0xFF))
