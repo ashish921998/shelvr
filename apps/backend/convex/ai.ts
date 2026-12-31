@@ -518,7 +518,10 @@ async function readLink(
     classifyEarly(),
   ]);
   if (read.status === "rejected") throw read.reason;
-  if (early.status === "rejected") throw early.reason;
+  if (early.status === "rejected") {
+    if (await stillAllowed(ctx, aiAllowed, item)) throw early.reason;
+    return { read: read.value };
+  }
   return { read: read.value, early: early.value };
 }
 

@@ -517,6 +517,26 @@ it.each([
   },
 );
 
+it("saves the page alone when AI is declined and the early Reel reading then fails", async () => {
+  const { t, itemId } = await shareOf(REEL);
+  const { configure } = await serveInstagram(400);
+  configure();
+  failModelAfter(1000);
+  const declined = wait(1000).then(() =>
+    t.run(async (ctx) => {
+      const item = await ctx.db.get(itemId);
+      await setTestConsent(ctx, item!.userId, "declined");
+    }),
+  );
+  const item = await run(t, itemId);
+  await declined;
+  expect(streamObject).toHaveBeenCalledOnce();
+  expect(generateObject).not.toHaveBeenCalled();
+  expect(item).toMatchObject({ status: "ready", content: REEL.caption });
+  expect(item?.places ?? []).toEqual([]);
+  expect(item?.storageId).toBeDefined();
+});
+
 it("fails once and leaves no poster when an early Reel reading fails", async () => {
   const { t, itemId } = await shareOf(REEL);
   const { configure } = await serveInstagram(400);
