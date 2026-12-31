@@ -11,7 +11,7 @@ trap 'echo "ERR trap"' ERR
 waited=0
 sleep() { waited=$((waited + $1)); }
 log() { echo "$*"; }
-shot() { echo "screenshot $1"; }
+shot() { echo "screenshot $1"; return 1; }
 dismiss_system_dialog() { :; }
 adb() {
   case "$*" in
