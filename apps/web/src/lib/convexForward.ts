@@ -8,6 +8,18 @@ export function clientIp(request: Request): string | undefined {
   return ip.length > 0 && ip.length <= 64 ? ip : undefined;
 }
 
+export function convexJsonHeaders(
+  request: Request,
+  secret: string,
+): Record<string, string> {
+  const ip = clientIp(request);
+  return {
+    "content-type": "application/json",
+    [WAITLIST_SECRET_HEADER]: secret,
+    ...(ip ? { [WAITLIST_CLIENT_IP_HEADER]: ip } : {}),
+  };
+}
+
 export function forwardErrorCategory(error: unknown): string {
   const statusMatch =
     error instanceof Error

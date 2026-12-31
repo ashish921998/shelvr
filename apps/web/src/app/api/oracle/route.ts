@@ -2,12 +2,7 @@ import { signVerdict } from "@/lib/oracleProof";
 import type { OracleMode, OracleVerdict } from "@/lib/oracle";
 import { NextResponse } from "next/server";
 
-import {
-  WAITLIST_CLIENT_IP_HEADER,
-  WAITLIST_SECRET_HEADER,
-  clientIp,
-  forwardErrorCategory,
-} from "@/lib/convexForward";
+import { convexJsonHeaders, forwardErrorCategory } from "@/lib/convexForward";
 import { convexSiteUrl } from "@/lib/convexSiteUrl";
 import { serverLog } from "@/lib/serverLog";
 import {
@@ -62,14 +57,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const ip = clientIp(request);
     const response = await fetch(`${siteUrl}/oracle`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        [WAITLIST_SECRET_HEADER]: secret,
-        ...(ip ? { [WAITLIST_CLIENT_IP_HEADER]: ip } : {}),
-      },
+      headers: convexJsonHeaders(request, secret),
       body: text,
       signal: AbortSignal.timeout(kind === "screenshot" ? 45_000 : 20_000),
     });
