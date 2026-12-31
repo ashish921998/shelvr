@@ -63,9 +63,12 @@ fail() {
 }
 
 dismiss_system_dialog() {
-  local center
-  center=$(find_node android:id/aerr_wait center) || return 0
-  [[ -z $center ]] || { log "dismissing a system 'isn't responding' dialog"; adb shell input tap $center || true; }
+  local title button=close center
+  [[ -n $(find_node android:id/aerr_wait present) ]] || return 0
+  title=$(find_node android:id/alertTitle text) || return 0
+  [[ -n $title && $title != *Shelvr* ]] || button=wait
+  center=$(find_node "android:id/aerr_$button" center) || return 0
+  [[ -z $center ]] || { log "tapping $button on a system dialog: ${title:-untitled}"; adb shell input tap $center || true; }
 }
 
 wait_for() {

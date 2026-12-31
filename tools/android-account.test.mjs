@@ -14,9 +14,15 @@ swipe() {
 }
 node() { printf '<node resource-id="%s" text="%s" bounds="%s" checked="%s"/>' "$1" "$2" "$3" "$4"; }
 screen() {
-  local id account=first dark=false
+  local id account=first dark=false hung="Pixel Launcher"
   if [[ -f $OUT/clean && $(<"$OUT/clean") == xx ]]; then touch "$OUT/popup"; fi
-  if [[ -f $OUT/popup ]]; then node android:id/aerr_wait Wait "[2,2][4,4]" false; return; fi
+  if [[ -f $OUT/dark ]]; then hung=Shelvr; fi
+  if [[ -f $OUT/popup ]]; then
+    node android:id/alertTitle "$hung isn't responding" "[0,0][2,2]" false
+    node android:id/aerr_close "Close app" "[10,10][12,12]" false
+    node android:id/aerr_wait Wait "[2,2][4,4]" false
+    return
+  fi
   printf x >>"$OUT/clean"
   if [[ -f $OUT/again ]]; then account=$SECOND; fi
   if [[ -f $OUT/dark ]]; then dark=true; fi
@@ -40,13 +46,15 @@ adb() {
     "shell ping "*) echo PING ;;
     "exec-out cat "*) echo "<hierarchy>$(screen)</hierarchy>" ;;
     "shell input tap 3 3")
-      if [[ -f $OUT/dark && ! -f $OUT/refused ]]; then touch "$OUT/refused"; return 1; fi
+      if [[ ! -f $OUT/dark ]]; then return; fi
+      if [[ ! -f $OUT/refused ]]; then touch "$OUT/refused"; return 1; fi
       rm -f "$OUT/popup" "$OUT/clean"
       ;;
     "shell input tap 5 5")
       if [[ -f $OUT/signed-in ]]; then touch "$OUT/again"; fi
       touch "$OUT/signed-in"
       ;;
+    "shell input tap 11 11") if [[ ! -f $OUT/dark ]]; then rm -f "$OUT/popup" "$OUT/clean"; fi ;;
     "shell input swipe "*) swipe "\${@:4}" ;;
     "shell input tap 7 7") touch "$OUT/popup" ;;
     "shell input tap 9 9") touch "$OUT/dark" "$OUT/popup" ;;
@@ -75,8 +83,9 @@ test("recurring system pop-ups do not fail the account checks", (t) => {
   assert.equal(status, 0, stdout + stderr);
   assert.match(stdout, /signed in as first\n/);
   assert.match(stdout, /deleting second signed it out\n/);
-  assert.match(stderr, /dismissing a system/);
-  assert.match(log, /dismissing a system[^]*signed in as first\n/);
+  assert.match(stderr, /tapping close on a system dialog: Pixel Launcher/);
+  assert.match(stdout, /tapping wait on a system dialog: Shelvr/);
+  assert.match(log, /tapping close[^]*signed in as first\n/);
 });
 
 test("dismissed pop-ups cannot make the same account look different", (t) => {
