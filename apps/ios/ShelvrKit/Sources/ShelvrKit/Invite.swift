@@ -3,22 +3,9 @@ import Foundation
 public nonisolated struct InviteState: Decodable, Equatable, Sendable {
   public let code: String?
   public let redeemUntil: Double?
-  public let earnedMonths: Int
   public let pendingFriends: Int
   public let yearlyCap: Int
   public let claimsCountUntil: [Double]
-
-  public init(
-    code: String?, redeemUntil: Double?, earnedMonths: Int, pendingFriends: Int,
-    yearlyCap: Int, claimsCountUntil: [Double]
-  ) {
-    self.code = code
-    self.redeemUntil = redeemUntil
-    self.earnedMonths = earnedMonths
-    self.pendingFriends = pendingFriends
-    self.yearlyCap = yearlyCap
-    self.claimsCountUntil = claimsCountUntil
-  }
 
   public func claimed(at date: Date) -> Int {
     min(claimsCountUntil.filter { $0 > date.timeIntervalSince1970 * 1000 }.count, yearlyCap)
