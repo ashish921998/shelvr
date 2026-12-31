@@ -2510,14 +2510,35 @@ describe("branches that share a name", () => {
     ).toEqual([38.7, 38.74, 39.6]);
   });
 
-  it("drops a branch far from the save's other places", async () => {
+  it("drops a branch far from the save's other places, in any order", async () => {
+    const near = { name: "Cafe Uno", lat: 38.7, lng: -9.1 };
+    const far = { name: "Cafe Uno", lat: 41.15, lng: -8.61 };
+    const other = { name: "Time Out", lat: 38.71, lng: -9.14 };
+    expect(await relocated([far, near, other])).toEqual([38.7, 38.71]);
+    expect(await relocated([near, far, other])).toEqual([38.7, 38.71]);
+    expect(await relocated([other, near, far])).toEqual([38.71, 38.7]);
+  });
+
+  it("reaches the same pins on every run when branches are spread out", async () => {
     expect(
       await relocated([
-        { name: "Cafe Uno", lat: 41.15, lng: -8.61 },
+        { name: "Cafe Uno", lat: 38.69, lng: -9.14 },
+        { name: "Cafe Uno", lat: 38.73, lng: -9.14 },
+        { name: "Cafe Duo", lat: 39.42, lng: -9.14 },
+        { name: "Cafe Duo", lat: 41.15, lng: -9.14 },
+        { name: "Tower", lat: 39.43, lng: -9.14 },
+      ]),
+    ).not.toContain(41.15);
+  });
+
+  it("keeps a repeated place where it was first listed", async () => {
+    expect(
+      await relocated([
         { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
         { name: "Time Out", lat: 38.71, lng: -9.14 },
+        { name: "Cafe Uno", lat: 38.7001, lng: -9.1 },
       ]),
-    ).toEqual([38.7, 38.71]);
+    ).toEqual([38.7001, 38.71]);
   });
 
   it("settles overlapping repeats of one name in one pass", async () => {

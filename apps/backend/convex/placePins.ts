@@ -300,27 +300,37 @@ function isSameName(a: Pin, b: Pin, cities: string[]): boolean {
 }
 
 function distinctBranches(stored: Pin[], cities: string[]): Pin[] {
-  const branches: { spelling: string; pin: Pin }[] = [];
-  for (const pin of [...stored].reverse()) {
+  const branches: { spelling: string; first: number; pin: Pin }[] = [];
+  for (const [first, pin] of [...stored.entries()].reverse()) {
     const kept = branches.find(
       (branch) =>
         isSameName(branch.pin, pin, cities) &&
         (branch.spelling !== pin.name ||
           distanceKm(branch.pin, pin) <= SAME_SPOT_KM),
     );
-    if (kept) kept.pin = keepAppleId(pin, kept.pin);
-    else branches.push({ spelling: pin.name, pin: inSourceCity(pin, cities) });
+    if (kept) {
+      kept.first = first;
+      kept.pin = keepAppleId(pin, kept.pin);
+    } else {
+      const placed = inSourceCity(pin, cities);
+      branches.push({ spelling: pin.name, first, pin: placed });
+    }
   }
-  return branches.map(({ pin }) => pin).reverse();
+  return branches.sort((a, b) => a.first - b.first).map(({ pin }) => pin);
 }
 
 function dropStrayBranches(pins: Pin[], cities: string[]): Pin[] {
   const city = lookupCity(cities);
-  const onePerName = [
-    ...new Map(
-      pins.map((pin) => [savedPlaceKey(pin.name, cities), pin]),
-    ).values(),
-  ];
+  const middle = middleOf(pins);
+  if (middle === null) return pins;
+  const onePerName = pins.filter(
+    (pin) =>
+      pin ===
+      nearest(
+        pins.filter((other) => isSameName(other, pin, cities)),
+        middle,
+      ),
+  );
   const near = nearEachOther(onePerName, city);
   return pins.filter((pin) =>
     onePerName.includes(pin)
@@ -342,10 +352,15 @@ function addAnswers(stored: Pin[], found: Pin[], cities: string[]): Pin[] {
   return pins;
 }
 
+function nearest(pins: Pin[], to: LatLng): Pin | undefined {
+  return [...pins].sort((a, b) => distanceKm(a, to) - distanceKm(b, to))[0];
+}
+
 function nearestAtSpot(pins: Pin[], to: Pin): Pin | undefined {
-  return pins
-    .filter((pin) => distanceKm(pin, to) <= SAME_SPOT_KM)
-    .sort((a, b) => distanceKm(a, to) - distanceKm(b, to))[0];
+  return nearest(
+    pins.filter((pin) => distanceKm(pin, to) <= SAME_SPOT_KM),
+    to,
+  );
 }
 
 function enrichStoredPin(stored: Pin, found: Pin): Pin {
