@@ -319,24 +319,14 @@ function distinctBranches(stored: Pin[], cities: string[]): Pin[] {
   return branches.sort((a, b) => a.first - b.first).map(({ pin }) => pin);
 }
 
-function dropStrayBranches(pins: Pin[], cities: string[]): Pin[] {
-  const city = lookupCity(cities);
-  const middle = middleOf(pins);
-  if (middle === null) return pins;
-  const onePerName = pins.filter(
-    (pin) =>
-      pin ===
-      nearest(
-        pins.filter((other) => isSameName(other, pin, cities)),
-        middle,
-      ),
+function dropStraySingles(pins: Pin[], cities: string[]): Pin[] {
+  const isBranch = (pin: Pin) =>
+    pins.some((other) => other !== pin && isSameName(other, pin, cities));
+  const near = nearEachOther(
+    pins.filter((pin) => !isBranch(pin)),
+    lookupCity(cities),
   );
-  const near = nearEachOther(onePerName, city);
-  return pins.filter((pin) =>
-    onePerName.includes(pin)
-      ? near.includes(pin)
-      : nearEachOther([...near, pin], city).includes(pin),
-  );
+  return pins.filter((pin) => isBranch(pin) || near.includes(pin));
 }
 
 function addAnswers(stored: Pin[], found: Pin[], cities: string[]): Pin[] {
@@ -352,15 +342,10 @@ function addAnswers(stored: Pin[], found: Pin[], cities: string[]): Pin[] {
   return pins;
 }
 
-function nearest(pins: Pin[], to: LatLng): Pin | undefined {
-  return [...pins].sort((a, b) => distanceKm(a, to) - distanceKm(b, to))[0];
-}
-
 function nearestAtSpot(pins: Pin[], to: Pin): Pin | undefined {
-  return nearest(
-    pins.filter((pin) => distanceKm(pin, to) <= SAME_SPOT_KM),
-    to,
-  );
+  return pins
+    .filter((pin) => distanceKm(pin, to) <= SAME_SPOT_KM)
+    .sort((a, b) => distanceKm(a, to) - distanceKm(b, to))[0];
 }
 
 function enrichStoredPin(stored: Pin, found: Pin): Pin {
@@ -531,7 +516,7 @@ export const storePins = internalMutation({
       cities,
     );
     const cuisines = cuisinesByPlace(item);
-    const pins = dropStrayBranches(next, cities)
+    const pins = dropStraySingles(next, cities)
       .slice(0, MAX_PINS)
       .map((pin) => withCuisine(pin, cuisines, item.cities));
     const before = item.placePins ?? [];

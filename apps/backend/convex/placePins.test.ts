@@ -2497,7 +2497,7 @@ describe("branches that share a name", () => {
         { name: "Cafe Uno", lat: 41.17, lng: -8.61 },
         { name: "Cafe Uno", lat: 41.18, lng: -8.61 },
       ]),
-    ).toEqual([38.71, 38.72]);
+    ).toEqual([38.71, 38.72, 41.15, 41.17, 41.18]);
   });
 
   it("keeps a far place when two of three pins share a name", async () => {
@@ -2510,25 +2510,41 @@ describe("branches that share a name", () => {
     ).toEqual([38.7, 38.74, 39.6]);
   });
 
-  it("drops a branch far from the save's other places, in any order", async () => {
-    const near = { name: "Cafe Uno", lat: 38.7, lng: -9.1 };
-    const far = { name: "Cafe Uno", lat: 41.15, lng: -8.61 };
-    const other = { name: "Time Out", lat: 38.71, lng: -9.14 };
-    expect(await relocated([far, near, other])).toEqual([38.7, 38.71]);
-    expect(await relocated([near, far, other])).toEqual([38.7, 38.71]);
-    expect(await relocated([other, near, far])).toEqual([38.71, 38.7]);
+  it("keeps every branch the list placed, in any order", async () => {
+    const at = (name: string, lat: number) => ({ name, lat, lng: -9.14 });
+    const lists = [
+      [at("Uno", 41.15), at("Uno", 38.7), at("Time Out", 38.71)],
+      [at("Time Out", 38.71), at("Uno", 38.7), at("Uno", 41.15)],
+      [
+        at("Uno", 38),
+        at("Uno", 39.6),
+        at("Uno", 38.5),
+        at("Duo", 39.4),
+        at("Tres", 38.8),
+      ],
+      [
+        at("Duo", 38),
+        at("Uno", 38.72),
+        at("Tres", 38.71),
+        at("Uno", 38.7),
+        at("Cuatro", 38.73),
+        at("Uno", 38.69),
+      ],
+    ];
+    for (const list of lists)
+      expect(await relocated(list)).toEqual(list.map((pin) => pin.lat));
   });
 
-  it("reaches the same pins on every run when branches are spread out", async () => {
+  it("still drops a single wrong match beside branches", async () => {
     expect(
       await relocated([
-        { name: "Cafe Uno", lat: 38.69, lng: -9.14 },
-        { name: "Cafe Uno", lat: 38.73, lng: -9.14 },
-        { name: "Cafe Duo", lat: 39.42, lng: -9.14 },
-        { name: "Cafe Duo", lat: 41.15, lng: -9.14 },
-        { name: "Tower", lat: 39.43, lng: -9.14 },
+        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
+        { name: "Cafe Uno", lat: 38.74, lng: -9.15 },
+        { name: "Time Out", lat: 38.71, lng: -9.14 },
+        { name: "Local Cafe", lat: 38.72, lng: -9.14 },
+        { name: "Micho", lat: 43.7858, lng: -85.5028 },
       ]),
-    ).not.toContain(41.15);
+    ).toEqual([38.7, 38.74, 38.71, 38.72]);
   });
 
   it("keeps a repeated place where it was first listed", async () => {
