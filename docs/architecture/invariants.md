@@ -913,7 +913,7 @@ A display row only shows something wrong, so it gets the cheapest check that hol
 | IOS-55   | display | example           | type or schema change: generate the Swift country list from `tripCountries.json`.                                        |
 | IOS-60   | display | example           | property test: any page arrival order gives a complete chain or none, with ≤ 300 unique saves.                           |
 | IOS-61   | display | example           | property test: send, settle and stored-change orders never clear a newer start time.                                     |
-| IOS-62   | display | example           | shared fixture: a route-to-placement table read by both apps and checked against the server gate.                        |
+| IOS-62   | display | example           | shared fixture: a route-to-placement table read by iOS and checked against the server gate.                              |
 | AND-25   | display | example           | property test: random open, reserve, close and delete sequences keep image bytes ≤ 256 MiB.                              |
 | AND-26   | display | example           | property test: generated incoming shares over any limit are refused.                                                     |
 | AND-35   | display | example           | property test: event sequences with account changes settle once and drop pending access.                                 |
@@ -924,6 +924,7 @@ A display row only shows something wrong, so it gets the cheapest check that hol
 | AND-48   | display | example           | property test: random places and zoom pairs keep one point per cell and hide nothing on zoom-in.                         |
 | AND-49   | display | example           | property test: random pins keep one per Apple id and one per 0.3 km name cluster.                                        |
 | AND-51   | display | example           | property test: any page arrival order accepts only current pages and shows each row once.                                |
+| AND-53   | display | review            | server test: each plan route's function refuses a free account with `pro_required`.                                      |
 | PAR-01   | display | example           | property test: generated Unicode names and points give the same answer on all three sides.                               |
 | PAR-02   | display | example           | property test: generated vectors agree with `sameTripPlace` on both apps.                                                |
 | PAR-03   | display | example           | property test: generated stop sets agree with the server's date plan and visit matcher.                                  |
