@@ -53,5 +53,6 @@ type_text() {
   done
   log "FAIL: the keyboard never opened to type '$1'"
   shot failure-keyboard
+  adb logcat -d >"$OUT/logcat.txt" || true
   exit 1
 }

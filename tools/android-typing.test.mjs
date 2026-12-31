@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 
 const device = `
@@ -16,6 +19,7 @@ adb() {
       if ((waited < 2)); then return 1; fi
       if ((waited >= OPENS_AFTER)); then echo "  mInputShown=true"; else echo "  mInputShown=false"; fi
       ;;
+    "logcat -d") echo "FATAL EXCEPTION" ;;
     "shell input text "*) echo "typed \${*:4} after $waited" ;;
   esac
 }
@@ -23,23 +27,31 @@ source apps/android/tools/session-library-ui.sh
 type_text ramen
 `;
 
-const type = (opensAfter) =>
-  spawnSync("bash", ["-c", device], {
-    env: { ...process.env, OPENS_AFTER: String(opensAfter) },
+function type(t, opensAfter) {
+  const dir = mkdtempSync(join(tmpdir(), "typing-checks-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const result = spawnSync("bash", ["-c", device], {
+    env: { ...process.env, OUT: dir, OPENS_AFTER: String(opensAfter) },
     encoding: "utf8",
     timeout: 30000,
   });
+  return { ...result, dir };
+}
 
-test("text is typed only once the keyboard is open", () => {
-  const result = type(6);
+test("text is typed only once the keyboard is open", (t) => {
+  const result = type(t, 6);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stdout, "typed ramen after 6\n");
 });
 
-test("a keyboard that never opens fails the check without typing", () => {
-  const result = type(1000);
+test("a keyboard that never opens fails the check without typing", (t) => {
+  const result = type(t, 1000);
   assert.equal(result.status, 1, result.stderr);
   assert.match(result.stdout, /FAIL: the keyboard never opened/);
   assert.match(result.stdout, /screenshot failure-keyboard/);
   assert.doesNotMatch(result.stdout, /typed/);
+  assert.match(
+    readFileSync(join(result.dir, "logcat.txt"), "utf8"),
+    /FATAL EXCEPTION/,
+  );
 });
