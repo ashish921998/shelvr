@@ -466,6 +466,62 @@ function retryReadNothingNew(item: Doc<"items">, read: LinkRead): boolean {
   return Boolean(item.description || item.places?.length);
 }
 
+async function readLink(
+  ctx: ActionCtx,
+  item: Doc<"items">,
+  aiAllowed: boolean,
+  startPoster: (page: PageData | undefined) => void,
+  preview: ShareReporter | undefined,
+): Promise<{
+  read: Awaited<ReturnType<typeof readPage>>;
+  early?: LinkAnalysis;
+}> {
+  if (!item.url) {
+    throw new Error("Link item has no url");
+  }
+  const fixture = fixtureRead(item.url);
+  if (fixture) return { read: fixture };
+  const caption =
+    preview && aiAllowed && !item.enrichment
+      ? Promise.withResolvers<PageData>()
+      : undefined;
+  const reading = readPage(item.url, {
+    claimPaidRead: async () =>
+      (await stillAllowed(ctx, aiAllowed, item)) &&
+      (await claimVideoRead(ctx, "tikTokCaption", item.userId)) &&
+      ((await stillAllowed(ctx, aiAllowed, item)) ||
+        (await refundVideoRead(ctx, "tikTokCaption", item.userId))),
+    allowTregAfterMonid: () => stillAllowed(ctx, aiAllowed, item),
+    onReelCaption: caption?.resolve,
+  });
+  const page =
+    caption &&
+    (await Promise.race([caption.promise, reading.then(() => undefined)]));
+  if (!page) return { read: await reading };
+  const classifyEarly = async () =>
+    (await stillAllowed(ctx, aiAllowed, item))
+      ? await classifyLink(
+          item,
+          {
+            status: "ok",
+            page,
+            shortForm: { site: "Instagram", video: true },
+          },
+          preview,
+        )
+      : undefined;
+  const [read, early] = await Promise.allSettled([
+    reading.then((done) => {
+      if (done.status === "ok") startPoster(done.page);
+      return done;
+    }),
+    classifyEarly(),
+  ]);
+  if (read.status === "rejected") throw read.reason;
+  if (early.status === "rejected") throw early.reason;
+  return { read: read.value, early: early.value };
+}
+
 async function analyzeLinkItem(
   ctx: ActionCtx,
   args: { itemId: Id<"items">; runId?: string; previewShare?: boolean },
@@ -474,19 +530,17 @@ async function analyzeLinkItem(
   aiAllowed: boolean,
   startPoster: (page: PageData | undefined) => void,
 ): Promise<AnalysisOutcome> {
-  if (!item.url) {
-    throw new Error("Link item has no url");
-  }
-  const read =
-    fixtureRead(item.url) ??
-    (await readPage(item.url, {
-      claimPaidRead: async () =>
-        (await stillAllowed(ctx, aiAllowed, item)) &&
-        (await claimVideoRead(ctx, "tikTokCaption", item.userId)) &&
-        ((await stillAllowed(ctx, aiAllowed, item)) ||
-          (await refundVideoRead(ctx, "tikTokCaption", item.userId))),
-      allowTregAfterMonid: () => stillAllowed(ctx, aiAllowed, item),
-    }));
+  const reporter =
+    args.previewShare && args.runId && !FAKE_AI_ENABLED
+      ? shareReporter(ctx, args.itemId, args.runId)
+      : undefined;
+  const { read, early } = await readLink(
+    ctx,
+    item,
+    aiAllowed,
+    startPoster,
+    reporter,
+  );
   if (read.status === "gone") {
     logEvent("error", "process_item_gone", {
       item_id: args.itemId,
@@ -520,26 +574,14 @@ async function analyzeLinkItem(
   if (!(await stillAllowed(ctx, aiAllowed, item))) {
     return { page, linkRead: read };
   }
-  const preview =
-    args.previewShare && args.runId && !FAKE_AI_ENABLED && !page?.placeList
-      ? shareReporter(ctx, args.itemId, args.runId)
-      : undefined;
+  const preview = page?.placeList ? undefined : reporter;
   const transcriptCancel = new AbortController();
   const heard = speechCertain(item, read)
     ? startTranscript(ctx, item, read, aiAllowed, transcriptCancel.signal)
     : undefined;
   let result: LinkAnalysis;
   try {
-    result = await classifyLink(
-      {
-        model: MODEL,
-        ...modelCallOptions(CLASSIFY_TIMEOUT_MS),
-        system: SYSTEM_PROMPT,
-        prompt: linkAnalysisPrompt(item, page, read),
-      },
-      read.status === "ok" && read.shortForm?.video === true,
-      preview,
-    );
+    result = early ?? (await classifyLink(item, read, preview));
   } catch (error) {
     transcriptCancel.abort();
     await heard;
@@ -720,11 +762,21 @@ async function streamPlaces<T extends { places: string[] }>(
 }
 
 async function classifyLink(
-  call: LinkCall,
-  shortVideo: boolean,
+  item: Doc<"items">,
+  read: LinkRead,
   preview?: ShareReporter,
 ): Promise<LinkAnalysis> {
-  const schema = shortVideo ? videoAnalysisSchema : itemAnalysisSchema;
+  const page = read.status === "ok" ? read.page : undefined;
+  const call = {
+    model: MODEL,
+    ...modelCallOptions(CLASSIFY_TIMEOUT_MS),
+    system: SYSTEM_PROMPT,
+    prompt: linkAnalysisPrompt(item, page, read),
+  };
+  const schema =
+    read.status === "ok" && read.shortForm?.video === true
+      ? videoAnalysisSchema
+      : itemAnalysisSchema;
   if (preview) {
     const { places, ...rest } = schema.shape;
     return streamPlaces(call, z.object({ places, ...rest }), preview);

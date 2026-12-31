@@ -228,8 +228,9 @@ function serve(s: Scenario) {
   );
 }
 
-async function measure(s: Scenario) {
+async function measure(s: Scenario, configure?: () => void) {
   serve(s);
+  configure?.();
   const t = newConvexTest();
   const userId = await t.run((ctx) => insertConsentingUser(ctx));
   const runId = "latency-run";
@@ -387,6 +388,148 @@ async function run(t: ReturnType<typeof newConvexTest>, itemId: Id<"items">) {
 const TRANSCRIPT_BURST = 50;
 const REEL = SCENARIOS[0]!;
 const SPOKEN_TIKTOK = SCENARIOS[1]!;
+
+const POST_PAGE_MS = 2400;
+const EMBED_URL = `${URLS.Instagram}embed/captioned/`;
+
+async function serveInstagram(
+  embedMs: number,
+  embed: { brokenMedia?: boolean; truncated?: boolean; caption?: string } = {},
+  postPage: { ok: boolean } = { ok: true },
+) {
+  const { readPage: realReadPage } =
+    await vi.importActual<typeof import("./model/pageRead")>(
+      "./model/pageRead",
+    );
+  const requested: string[] = [];
+  const configure = () => {
+    readPage.mockImplementation(realReadPage);
+    const servePoster = safeFetch.getMockImplementation()!;
+    safeFetch.mockImplementation(async (url: string, options: unknown) => {
+      requested.push(url);
+      if (url === POSTER) return await servePoster(url, options);
+      const isEmbed = url === EMBED_URL;
+      await wait(isEmbed ? embedMs : POST_PAGE_MS);
+      if (!isEmbed && !postPage.ok) {
+        return { ok: false, code: "http_error", status: 429 };
+      }
+      const html = isEmbed
+        ? `<div class="Caption">${embed.caption ?? REEL.caption}<div class="CaptionComments"></div></div><img class="EmbeddedMediaImage" src="${POSTER}">${embed.brokenMedia ? '<div class="EmbedBrokenMedia"></div>' : ""}`
+        : `<meta property="og:title" content="Sample"><meta property="og:image" content="${POSTER}">`;
+      return {
+        ok: true,
+        status: 200,
+        contentType: "text/html",
+        finalUrl: url,
+        bytes: new TextEncoder().encode(html),
+        ...(isEmbed && embed.truncated ? { truncated: true } : {}),
+      };
+    });
+  };
+  return { configure, requested };
+}
+
+it.each([
+  { kind: "complete", embedMs: 400, embed: {}, startsAt: 400 },
+  {
+    kind: "truncated",
+    embedMs: 400,
+    embed: { truncated: true },
+    startsAt: POST_PAGE_MS,
+  },
+  {
+    kind: "broken",
+    embedMs: 400,
+    embed: { brokenMedia: true },
+    startsAt: POST_PAGE_MS,
+  },
+  { kind: "late", embedMs: 3000, embed: {}, startsAt: 3000 },
+])(
+  "reads a Reel once and names its places as soon as a $kind caption allows",
+  async ({ embedMs, embed, startsAt }) => {
+    const { configure, requested } = await serveInstagram(embedMs, embed);
+    const { firstName, item } = await measure(REEL, configure);
+    expect(firstName).toBe(startsAt + REEL.captionNamesAt[0]!);
+    expect(streamObject).toHaveBeenCalledOnce();
+    expect(streamObject.mock.calls[0]![0].prompt).toContain(REEL.caption);
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(requested.sort()).toEqual(
+      [URLS.Instagram, EMBED_URL, POSTER].sort(),
+    );
+    expect(item).toMatchObject({
+      status: "ready",
+      places: REEL.captionPlaces,
+      content: REEL.caption,
+      siteName: "Instagram",
+    });
+    expect(item?.storageId).toBeDefined();
+  },
+);
+
+it("keeps an early Reel reading when Instagram then refuses the post page", async () => {
+  const { configure } = await serveInstagram(400, {}, { ok: false });
+  const { firstName, item } = await measure(REEL, configure);
+  expect(firstName).toBe(400 + REEL.captionNamesAt[0]!);
+  expect(streamObject).toHaveBeenCalledOnce();
+  expect(item).toMatchObject({ status: "ready", places: REEL.captionPlaces });
+  expect(item?.storageId).toBeDefined();
+});
+
+it("waits for the post page when nobody is watching a share", async () => {
+  const { t, itemId } = await shareOf(REEL);
+  const { configure } = await serveInstagram(400);
+  configure();
+  generateObject.mockImplementation(async () => ({
+    object: await streamObject({ prompt: "" }).object,
+  }));
+  const started = Date.now();
+  let classifiedAt = 0;
+  const serveStream = streamObject.getMockImplementation()!;
+  streamObject.mockImplementation((call: { prompt: string }) => {
+    classifiedAt = Date.now() - started;
+    return serveStream(call);
+  });
+  await drive(t.action(internal.ai.processItem, { itemId, runId: "run" }));
+  expect(classifiedAt).toBe(POST_PAGE_MS);
+  expect(generateObject).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { when: "before the caption arrives", declineAt: 200, sent: 0 },
+  { when: "while the post page loads", declineAt: 1000, sent: 1 },
+])(
+  "keeps no AI reading of a Reel when AI is declined $when",
+  async ({ declineAt, sent }) => {
+    const { t, itemId } = await shareOf(REEL);
+    const { configure } = await serveInstagram(400);
+    configure();
+    const declined = wait(declineAt).then(() =>
+      t.run(async (ctx) => {
+        const item = await ctx.db.get(itemId);
+        await setTestConsent(ctx, item!.userId, "declined");
+      }),
+    );
+    const item = await run(t, itemId);
+    await declined;
+    expect(streamObject).toHaveBeenCalledTimes(sent);
+    expect(generateObject).not.toHaveBeenCalled();
+    expect(item?.places ?? []).toEqual([]);
+  },
+);
+
+it("fails once and leaves no poster when an early Reel reading fails", async () => {
+  const { t, itemId } = await shareOf(REEL);
+  const { configure } = await serveInstagram(400);
+  configure();
+  failModelAfter(100);
+  await drive(processShare(t, itemId).catch(() => {}));
+  expect(streamObject).toHaveBeenCalledOnce();
+  expect(generateObject).not.toHaveBeenCalled();
+  expect((await t.run((ctx) => ctx.db.get(itemId)))?.status).toBe("failed");
+  expect(
+    await t.run((ctx) => ctx.db.system.query("_storage").collect()),
+  ).toEqual([]);
+});
 
 it("deletes the poster it stored while the model ran when the model then fails", async () => {
   const { t, itemId } = await shareOf(REEL);

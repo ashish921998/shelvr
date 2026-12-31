@@ -142,16 +142,51 @@ function hasPost(embedHtml: string): boolean {
   return embedded.caption !== undefined || embedded.posterUrl !== undefined;
 }
 
-async function fetchInstagramPost(url: string) {
+function captionTitle(caption: string | undefined): string {
+  return Array.from(caption?.split("\n")[0] ?? "")
+    .slice(0, 100)
+    .join("");
+}
+
+function wholeCaptionPage(embed: InstagramEmbed): PageData | undefined {
+  if (embed.status !== "ok" || embed.truncated) return undefined;
+  const { caption, username, brokenMedia } = parseInstagramEmbed(embed.html);
+  if (!caption || brokenMedia || caption.length > MAX_STORED_CONTENT_CHARS) {
+    return undefined;
+  }
+  return {
+    siteName: "Instagram",
+    title: captionTitle(caption),
+    author: username ? `@${username}` : undefined,
+    content: caption,
+    video: true,
+  };
+}
+
+async function fetchInstagramPost(
+  url: string,
+  onReelCaption?: (page: PageData) => void,
+) {
   const linked = instagramMedia(url);
   const direct = isInstagramPost(linked) ? linked : undefined;
   const embedFor = (post: InstagramPost | undefined) =>
     post
       ? fetchInstagramEmbed(`${instagramPostUrl(post)}embed/captioned/`)
       : Promise.resolve<InstagramEmbed>({ status: "missing" });
+  let pageLoading = true;
   const [page, directEmbed] = await Promise.all([
-    fetchInstagramHtml(direct ? instagramPostUrl(direct) : url),
-    direct ? embedFor(direct) : Promise.resolve(undefined),
+    fetchInstagramHtml(direct ? instagramPostUrl(direct) : url).finally(() => {
+      pageLoading = false;
+    }),
+    direct &&
+      embedFor(direct).then((embed) => {
+        const captioned =
+          onReelCaption && pageLoading && direct.kind === "reel"
+            ? wholeCaptionPage(embed)
+            : undefined;
+        if (captioned) onReelCaption?.(captioned);
+        return embed;
+      }),
   ]);
   if (!page.ok) {
     // Instagram often refuses the post page to servers while its embed still answers.
@@ -204,9 +239,12 @@ function heroFields(
     : { heroImageUrl, heroAspectRatio: kind === "p" ? 1 : 9 / 16 };
 }
 
-export async function fetchInstagram(url: string): Promise<PageData> {
+export async function fetchInstagram(
+  url: string,
+  onReelCaption?: (page: PageData) => void,
+): Promise<PageData> {
   const { pageTruncated, incomplete, html, kind, embed, postUrl } =
-    await fetchInstagramPost(url);
+    await fetchInstagramPost(url, onReelCaption);
   const embedded: InstagramEmbedFields =
     embed.status === "ok" ? parseInstagramEmbed(embed.html) : {};
   const card = instagramCard(html);
@@ -226,10 +264,7 @@ export async function fetchInstagram(url: string): Promise<PageData> {
     embedded.caption && clipText(embedded.caption, MAX_STORED_CONTENT_CHARS);
   return {
     ...postField(postUrl),
-    title:
-      Array.from(caption?.split("\n")[0] ?? "")
-        .slice(0, 100)
-        .join("") || cardTitle,
+    title: captionTitle(caption) || cardTitle,
     description: caption ? cardTitle : card?.description,
     siteName: "Instagram",
     author: handle ? `@${handle}` : undefined,
