@@ -73,22 +73,15 @@ struct HomeMapBadge: View {
 
 struct HomeHeaderTitle: View {
   let title: String
-  let subtitle: String?
   var chevron = false
-  var font = Font.headline.weight(.bold)
   let palette: HomeChromePalette
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 4) {
-        Text(title).font(font).lineLimit(1).minimumScaleFactor(0.6)
-        if chevron {
-          Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
-            .foregroundStyle(palette.muted).accessibilityHidden(true)
-        }
-      }
-      if let subtitle {
-        Text(subtitle).font(.subheadline).foregroundStyle(palette.muted).lineLimit(1)
+    HStack(spacing: 4) {
+      Text(title).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.6)
+      if chevron {
+        Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
+          .foregroundStyle(palette.muted).accessibilityHidden(true)
       }
     }
     .frame(minHeight: 44, alignment: .leading)

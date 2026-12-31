@@ -22,7 +22,7 @@ struct HomeBarPressStyle: ButtonStyle {
 struct HomeChromePalette {
   var background, frame, surface: Color
   let foreground, muted, primaryText, border, ink, onInk: Color
-  let action, onAction, stroke, well, window, windowText: Color
+  let action, onAction, stroke, well: Color
   let mapStyle: MapStyle
   let stampInks: [Color]
   let tripDays: [Color]
@@ -51,8 +51,6 @@ struct HomeChromePalette {
       onAction = onInk
       stroke = .clear
       well = background
-      window = .black
-      windowText = .white
       mapStyle = .standard
       raisedSurface = nil
       stampInks = [0xb3261e, 0x176b3a, 0x1f56b8, 0x6b3fb0, 0x095f63, 0x7d5100].map(Color.init(rgb:))
@@ -70,8 +68,6 @@ struct HomeChromePalette {
       onAction = onInk
       stroke = border
       well = foreground.opacity(0.06)
-      window = Color(rgb: 0x0c0b09)
-      windowText = foreground
       mapStyle = .standard(emphasis: .muted, pointsOfInterest: .excludingAll)
       raisedSurface = Color(rgb: 0x2e2a24)
       stampInks = [0xf08b80, 0x6fcf8c, 0x7fabf5, 0xb79af2, 0x52cbd0, 0xe3b45a].map(Color.init(rgb:))

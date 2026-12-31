@@ -222,7 +222,7 @@ struct OnboardingForm: View {
         guard let reel, width > 64, mapsDue else { return }
         async let photos = SampleMapPictures.photos(reel.coordinates)
         _ = await SampleMapPictures.picture(reel.coordinates, key: reel.id, size: CGSize(width: width - 48, height: spotsMapHeight),
-          top: OnboardingSampleMap.top(badge: false), dark: scheme == .dark)
+          top: OnboardingSampleMap.top, dark: scheme == .dark)
         _ = await photos
       }
       .sheet(isPresented: $practiceShare) {
@@ -385,8 +385,8 @@ struct OnboardingForm: View {
     }
   }
 
-  private func sampleMap(_ reel: SampleReel, badge: String? = nil, drop: Bool = false, height: CGFloat = 240) -> some View {
-    OnboardingSampleMap(key: reel.id, names: reel.places.map(\.name), places: reel.coordinates, badge: badge, drop: drop, height: height)
+  private func sampleMap(_ reel: SampleReel, drop: Bool = false, height: CGFloat = 240) -> some View {
+    OnboardingSampleMap(key: reel.id, names: reel.places.map(\.name), places: reel.coordinates, drop: drop, height: height)
   }
 
   private func title(_ key: String) -> some View {
