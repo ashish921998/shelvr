@@ -7,6 +7,7 @@ import {
   BodyTooLargeError,
   readBoundedText,
   authorizeRequestBody,
+  message,
 } from "@/lib/requestBody";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -37,17 +38,14 @@ export async function POST(request: Request) {
   try {
     body = JSON.parse(await readBoundedText(request, 4096));
   } catch (error) {
-    if (error instanceof BodyTooLargeError) {
-      return NextResponse.json(
-        { message: "Invalid request." },
-        { status: 413 },
-      );
-    }
-    return NextResponse.json({ message: "Invalid request." }, { status: 400 });
+    return message(
+      "Invalid request.",
+      error instanceof BodyTooLargeError ? 413 : 400,
+    );
   }
 
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    return NextResponse.json({ message: "Invalid request." }, { status: 400 });
+    return message("Invalid request.", 400);
   }
 
   if (body.company) return NextResponse.json({ ok: true });
@@ -55,10 +53,7 @@ export async function POST(request: Request) {
   const email =
     typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   if (!emailPattern.test(email) || email.length > 254) {
-    return NextResponse.json(
-      { message: "Enter a valid email address." },
-      { status: 400 },
-    );
+    return message("Enter a valid email address.", 400);
   }
 
   const siteUrl = convexSiteUrl();
@@ -68,9 +63,9 @@ export async function POST(request: Request) {
       has_site_url: siteUrl !== undefined,
       has_shared_secret: Boolean(secret),
     });
-    return NextResponse.json(
-      { message: "The waitlist is being connected. Please try again shortly." },
-      { status: 503 },
+    return message(
+      "The waitlist is being connected. Please try again shortly.",
+      503,
     );
   }
 
@@ -87,16 +82,10 @@ export async function POST(request: Request) {
     });
 
     if (response.status === 429) {
-      return NextResponse.json(
-        { message: "Too many attempts. Please try again later." },
-        { status: 429 },
-      );
+      return message("Too many attempts. Please try again later.", 429);
     }
     if (response.status === 400) {
-      return NextResponse.json(
-        { message: "Enter a valid email address." },
-        { status: 400 },
-      );
+      return message("Enter a valid email address.", 400);
     }
     if (!response.ok) {
       throw new Error(`Convex waitlist endpoint returned ${response.status}.`);
@@ -108,12 +97,9 @@ export async function POST(request: Request) {
     }
 
     if (result.confirmationSent === false)
-      return NextResponse.json(
-        {
-          message:
-            "Confirmation email is temporarily unavailable. Please try again later.",
-        },
-        { status: 503 },
+      return message(
+        "Confirmation email is temporarily unavailable. Please try again later.",
+        503,
       );
     return NextResponse.json({
       ok: true,
@@ -124,9 +110,6 @@ export async function POST(request: Request) {
     serverLog("error", "android_waitlist_failed", {
       error_category: forwardErrorCategory(error),
     });
-    return NextResponse.json(
-      { message: "Could not join right now. Please try again." },
-      { status: 502 },
-    );
+    return message("Could not join right now. Please try again.", 502);
   }
 }

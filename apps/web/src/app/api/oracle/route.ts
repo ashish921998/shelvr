@@ -9,15 +9,12 @@ import {
   BodyTooLargeError,
   readBoundedText,
   authorizeRequestBody,
+  message,
 } from "@/lib/requestBody";
 
 export const maxDuration = 60;
 
 const MAX_BODY_CHARS = 6 * 1024 * 1024;
-
-function message(text: string, status: number) {
-  return NextResponse.json({ message: text }, { status });
-}
 
 function requestKind(text: string): string | undefined {
   try {
