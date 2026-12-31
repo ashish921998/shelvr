@@ -827,7 +827,7 @@ describe("durable digest delivery", () => {
 
   it("records one send event when delivery reaches a terminal state", async () => {
     vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
-    const { t, userId, digestId, advance } = await seed();
+    const { t, userId, digestId } = await seed();
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
@@ -843,7 +843,6 @@ describe("durable digest delivery", () => {
         )
       ).filter((job) => job.name.includes("captureNotification"));
     expect(await telemetry()).toHaveLength(0);
-    await advance();
     vi.setSystemTime(firstSendAt + 45 * 60 * 1000);
     await t.action(internal.notificationDelivery.send, { digestId });
     const jobs = await telemetry();
@@ -990,22 +989,19 @@ describe("first-vote push", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  async function voteLink(
-    options: { city?: string; locale?: string; device?: boolean } = {},
-  ) {
+  async function voteLink(options: { city?: string; locale?: string } = {}) {
     const t = newConvexTest();
     const now = Date.now();
     const { userId, spaceId, shareId, itemIds } = await t.run(async (ctx) => {
       const userId = await ctx.db.insert("users", { name: "Ashish" });
-      if (options.device !== false)
-        await ctx.db.insert("notificationDevices", {
-          userId,
-          token: "token-a",
-          enabled: true,
-          platform: "ios",
-          lastSeenAt: now,
-          ...(options.locale !== undefined ? { locale: options.locale } : {}),
-        });
+      await ctx.db.insert("notificationDevices", {
+        userId,
+        token: "token-a",
+        enabled: true,
+        platform: "ios",
+        lastSeenAt: now,
+        ...(options.locale !== undefined ? { locale: options.locale } : {}),
+      });
       const spaceId = await ctx.db.insert("spaces", { userId, name: "City" });
       const itemIds = [];
       for (const title of ["Jo's Coffee", "Houndstooth Coffee"])

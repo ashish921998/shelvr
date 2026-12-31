@@ -73,7 +73,6 @@ describe("push device tokens", () => {
   it("move to another account only when disabled or proven by the install secret, and refuse with a stable error code", async () => {
     const seen = {
       refused: 0,
-      moved: 0,
       movedDisabled: 0,
       movedProven: 0,
       unregistered: 0,
@@ -150,7 +149,6 @@ describe("push device tokens", () => {
                 seen.otherRetired++;
               else if (otherBefore?.enabled === true) seen.otherKept++;
               if (before !== null && before.userId !== me.userId) {
-                seen.moved++;
                 if (!before.enabled) seen.movedDisabled++;
                 if (proven) seen.movedProven++;
               }

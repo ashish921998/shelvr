@@ -398,7 +398,6 @@ describe("consent delivery reliability", () => {
   });
   it("spends an attempt when lease recovery rescues an abandoned action", async () => {
     const f = await fixture();
-    mockRevenueCat();
     await f.review(true);
     const row = await f.row();
     if (!row) throw new Error("Missing consent");
@@ -413,8 +412,6 @@ describe("consent delivery reliability", () => {
   it("terminal-fails a grant whose attempts exhaust during lease recovery", async () => {
     const f = await fixture();
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const fetchMock = vi.fn().mockRejectedValue(new Error("rc_down"));
-    vi.stubGlobal("fetch", fetchMock);
     await f.review(true);
     const row = await f.row();
     if (!row) throw new Error("Missing consent");
@@ -435,7 +432,6 @@ describe("consent delivery reliability", () => {
   });
   it("recovers an abandoned action after its runtime limit and rejects stale completions", async () => {
     const f = await fixture();
-    mockRevenueCat();
     await f.review(true);
     const row = await f.row();
     if (!row) throw new Error("Missing consent");

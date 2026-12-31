@@ -71,7 +71,6 @@ const observation: fc.Arbitrary<FieldObservation> = fc
     observedAt: fc.integer({ min: 1, max: 6 }),
     summary: fc.constantFrom("weekdays", "weekends", undefined),
     retired: fc.boolean(),
-    lockedSeed: fc.boolean(),
   })
   .map((row) => ({
     source: row.source,
