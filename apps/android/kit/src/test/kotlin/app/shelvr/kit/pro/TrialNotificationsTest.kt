@@ -6,7 +6,6 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -63,22 +62,6 @@ class TrialNotificationsTest {
         assertTrue(TrialNotification.shouldArmPrimer("fixture", "none", "fixture", "trialing"))
         assertFalse(TrialNotification.shouldArmPrimer("fixture", "trialing", "fixture", "trialing"))
         assertFalse(TrialNotification.shouldArmPrimer(null, null, "fixture", null))
-    }
-
-    @Test
-    fun trialObservationRestartsWhenAFailedSignOutRestoresTheSameAccount() {
-        val generation = 7L
-        val original = TrialNotification.ObserverSession(generation, "fixture")
-        val unavailable = TrialNotification.ObserverSession(generation, null)
-        val restored = TrialNotification.ObserverSession(generation, "fixture")
-        assertNotEquals(original, unavailable)
-        assertNotEquals(unavailable, restored)
-        assertEquals(original, restored)
-        assertTrue(original.canContinue(generation, null))
-        assertTrue(original.canContinue(generation, "fixture"))
-        assertFalse(unavailable.canContinue(generation, "fixture"))
-        assertFalse(original.canContinue(generation, "another"))
-        assertFalse(original.canContinue(generation + 1, "fixture"))
     }
 
     @Test

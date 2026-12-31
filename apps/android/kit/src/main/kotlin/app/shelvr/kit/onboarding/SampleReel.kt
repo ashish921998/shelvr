@@ -9,8 +9,6 @@ data class SampleReel(val id: String, val url: String, val creator: String, val 
     @Serializable
     data class Spot(val name: String, val lat: Double, val lng: Double)
 
-    val embedUrl: String get() = url.trimEnd('/') + "/embed/"
-
     companion object {
         const val DEFAULT_CITY = "austin"
         private val JSON = Json { ignoreUnknownKeys = true }

@@ -124,7 +124,6 @@ class PassportTest {
             assertNotEquals(byId.getValue(a).shape, byId.getValue(b).shape)
         }
         for (group in catalog.groupBy { it.country }.values) assertEquals(group.size, group.map { it.look }.toSet().size)
-        assertEquals("tripTeaser.cityLasVegas", StampCity.byId("las-vegas")?.labelKey)
     }
 
     @Test

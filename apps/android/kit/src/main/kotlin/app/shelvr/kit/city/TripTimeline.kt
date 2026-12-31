@@ -16,7 +16,6 @@ enum class TripTravelMode { WALK, DRIVE }
 data class TripLeg(val minutes: Int, val km: Double, val mode: TripTravelMode)
 
 data class TripTimelineStop(
-    val stop: CityTrip.Stop,
     val leg: TripLeg?,
     val start: Int,
     val minutes: Int,
@@ -24,7 +23,6 @@ data class TripTimelineStop(
     val wait: Int,
     val missed: Boolean,
 ) {
-    val id: String get() = stop.id
     val end: Int get() = start + minutes
     val warns: Boolean get() = late || missed
 
@@ -141,7 +139,6 @@ object TripTimeline {
             now = begins + length
             previous = here
             TripTimelineStop(
-                stop = stop,
                 leg = travel,
                 start = begins,
                 minutes = length,

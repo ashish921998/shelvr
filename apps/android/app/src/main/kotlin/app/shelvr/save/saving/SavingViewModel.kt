@@ -146,7 +146,6 @@ class SavingViewModel(application: Application, private val saved: SavedStateHan
             is ShareInboxProcessor.Event.Failed -> if (event.attempt.kind == InboxPayload.Kind.IMAGE.wire) {
                 Analytics.capture("images_save_failed", mapOf("reason" to event.imageReason, "image_count" to 1))
             }
-            is ShareInboxProcessor.Event.Started -> Unit
         }
     }
 
