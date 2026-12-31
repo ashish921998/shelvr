@@ -362,7 +362,7 @@ open_link "shelvr-preview:///new-trip?city=Lisbon"
 wait_for blank_trip "" 30
 tap trip_setup_countries
 tap trip_country_search
-adb shell input text Portugal
+type_text Portugal
 tap trip_country_PT
 for _ in 1 2 3; do
   [[ -n $(find_node trip_country_search present) ]] || break
