@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 
-import AppStoreButton from "@/components/AppStoreButton";
 import Logo from "@/components/common/Logo";
+import GuideSteps from "@/components/guides/GuideSteps";
+import PragueMapFigure from "@/components/guides/PragueMapFigure";
 import Footer from "@/components/home/Footer";
 import { pageMetadata } from "@/lib/siteMetadata";
 
@@ -48,40 +48,13 @@ export default function SaveTikTokPlacesPage() {
               only in the caption. Share the TikTok to Shelvr on iPhone, and the
               places it names land on a map of their city.
             </p>
-            <ol className="mt-8 grid list-decimal gap-5 border-t border-line pt-6 pl-5 marker:font-bold">
-              {steps.map((step) => (
-                <li key={step.title} className="pl-1">
-                  <h2 className="text-lg font-bold">{step.title}</h2>
-                  <p className="mt-1 max-w-[52ch] leading-relaxed text-pretty text-muted">
-                    {step.body}
-                  </p>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-6">
-              <AppStoreButton source="hero" />
-            </div>
+            <GuideSteps steps={steps} />
           </div>
 
-          <figure className="w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-cream shadow-card">
-            <Image
-              src="/images/landing/app-prague-map.jpg"
-              alt="Shelvr’s map of Prague with pins for Kampa Park, Hemingway Bar, and Café Louvre"
-              width={1056}
-              height={863}
-              sizes="(min-width: 1024px) 460px, (min-width: 640px) 576px, 94vw"
-              className="block h-auto w-full"
-            />
-            <figcaption className="grid gap-2 border-t border-line p-5 sm:p-6">
-              <span className="font-display text-3xl leading-tight">
-                One map for every app
-              </span>
-              <span className="leading-relaxed text-muted">
-                TikToks and Reels land on the same city map, so everything you
-                saved for Prague is in one place, whichever app you found it in.
-              </span>
-            </figcaption>
-          </figure>
+          <PragueMapFigure title="One map for every app">
+            TikToks and Reels land on the same city map, so everything you saved
+            for Prague is in one place, whichever app you found it in.
+          </PragueMapFigure>
         </div>
 
         <div className="mt-12 grid gap-6 border-t border-line pt-6 text-base leading-relaxed text-muted sm:mt-16 sm:grid-cols-2 sm:gap-10">

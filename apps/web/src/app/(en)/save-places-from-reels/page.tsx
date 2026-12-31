@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 
 import AppStoreButton from "@/components/AppStoreButton";
 import Logo from "@/components/common/Logo";
 import FaqList, { SECTION_HEADING } from "@/components/guides/FaqList";
+import PragueMapFigure from "@/components/guides/PragueMapFigure";
 import Footer from "@/components/home/Footer";
 import { pageMetadata } from "@/lib/siteMetadata";
 
@@ -127,25 +127,10 @@ export default function SavePlacesFromReelsPage() {
             </ol>
           </div>
 
-          <figure className="w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-cream shadow-card">
-            <Image
-              src="/images/landing/app-prague-map.jpg"
-              alt="Shelvr’s map of Prague with pins for Kampa Park, Hemingway Bar, and Café Louvre"
-              width={1056}
-              height={863}
-              sizes="(min-width: 1024px) 460px, (min-width: 640px) 576px, 94vw"
-              className="block h-auto w-full"
-            />
-            <figcaption className="grid gap-2 border-t border-line p-5 sm:p-6">
-              <span className="font-display text-3xl leading-tight">
-                Three saves in Prague
-              </span>
-              <span className="leading-relaxed text-muted">
-                Kampa Park, Hemingway Bar, and Café Louvre appear on one city
-                map. Each save links back to its original video.
-              </span>
-            </figcaption>
-          </figure>
+          <PragueMapFigure title="Three saves in Prague">
+            Kampa Park, Hemingway Bar, and Café Louvre appear on one city map.
+            Each save links back to its original video.
+          </PragueMapFigure>
         </div>
 
         <div className="max-w-2xl">
