@@ -3,7 +3,6 @@ package app.shelvr.kit.map
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -52,12 +51,6 @@ class MapPinDensity(mapPointsPerScreenPoint: Double) {
 
     companion object {
         fun forGoogleZoom(zoom: Double): MapPinDensity = MapPinDensity(2.0.pow(20 - zoom))
-
-        fun between(start: MapPoint, end: MapPoint, screenDistance: Double): MapPinDensity {
-            val wrapped = abs(end.x - start.x) % MapPoint.WORLD
-            val distance = hypot(min(wrapped, MapPoint.WORLD - wrapped), end.y - start.y)
-            return MapPinDensity(distance / screenDistance)
-        }
 
         fun metersPerDp(latitude: Double, zoom: Double): Double =
             EARTH_CIRCUMFERENCE * cos(latitude * Math.PI / 180) / (256 * 2.0.pow(zoom))

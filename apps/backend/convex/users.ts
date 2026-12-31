@@ -1,6 +1,7 @@
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import {
+  internalAction,
   internalMutation,
   internalQuery,
   mutation,
@@ -25,11 +26,20 @@ import {
   appleTokenId,
   storeAppleToken,
 } from "./model/appleTokens";
+import {
+  cursorArgs,
+  OVER_BUDGET,
+  pageResult,
+  paging,
+  scan,
+  startScan,
+} from "./model/countScan";
 import { takeWithinBytes } from "./model/readBudget";
 import { logEvent } from "./model/log";
 import { deletePassportSharesForUser } from "./passportShares";
 import { deletePlanSharesForUser } from "./planShares";
 import { deleteSharedListsBatch } from "./sharedLists";
+import { removeInvitedFriend } from "./model/invite";
 
 /** Null when unauthenticated or the account is being deleted. */
 export const getCurrentUser = query({
@@ -118,6 +128,56 @@ async function scheduleAppleRevoke(
     logEvent("info", "apple_revoke_skipped", { code: "no_token" });
   }
 }
+
+export const countAnonymityPage = internalQuery({
+  args: { ...cursorArgs, isAnonymous: v.optional(v.boolean()) },
+  returns: pageResult({ count: v.number() }),
+  handler: async (ctx, { cursor, pageSize, isAnonymous }) => {
+    const { page, isDone, continueCursor, pageStatus } = await ctx.db
+      .query("users")
+      .withIndex("by_is_anonymous", (q) => q.eq("isAnonymous", isAnonymous))
+      .paginate(paging(cursor, pageSize));
+    if (pageStatus === "SplitRequired") return OVER_BUDGET;
+    if (!isDone && continueCursor === cursor)
+      throw new Error("User count cursor did not advance");
+    return {
+      kind: "page" as const,
+      count: page.length,
+      isDone,
+      continueCursor,
+    };
+  },
+});
+
+const userCounts = v.object({ total: v.number(), anonymous: v.number() });
+
+export const countByAnonymity = internalAction({
+  args: {},
+  returns: userCounts,
+  handler: async (ctx): Promise<typeof userCounts.type> => {
+    const state = startScan(2000);
+    const counts = { total: 0, anonymous: 0 };
+    for (const isAnonymous of [true, false, undefined]) {
+      await scan(
+        state,
+        100,
+        (cursor, pageSize) =>
+          ctx.runQuery(internal.users.countAnonymityPage, {
+            cursor,
+            pageSize,
+            isAnonymous,
+          }),
+        ({ count }) => {
+          counts.total += count;
+          if (isAnonymous) counts.anonymous += count;
+        },
+      );
+      if (!state.complete)
+        throw new Error(`User count incomplete: ${state.stopped}`);
+    }
+    return counts;
+  },
+});
 
 export const isLiveOwner = internalQuery({
   args: { userId: v.string() },
@@ -354,13 +414,7 @@ async function deleteInvitesBatch(
     .query("invites")
     .withIndex("by_friend", (q) => q.eq("friendId", userId))
     .take(DELETE_BATCH);
-  for (const row of joined) {
-    if (row.status === "pending" || row.status === "lapsed") {
-      await ctx.db.delete(row._id);
-    } else {
-      await ctx.db.patch(row._id, { friendId: undefined });
-    }
-  }
+  for (const row of joined) await removeInvitedFriend(ctx, row);
   return joined.length < DELETE_BATCH;
 }
 
@@ -511,6 +565,7 @@ async function deleteSharingAndPlansBatch(
   return (
     (await deleteShareLinksBatch(ctx, userId)) &&
     (await deletePlaceVisitsBatch(ctx, userId)) &&
+    (await deleteCityPhotoRequestsBatch(ctx, userId)) &&
     (await deleteCityStampsBatch(ctx, userId)) &&
     (await deletePlaceRemovalsBatch(ctx, userId)) &&
     (await deleteTripsBatch(ctx, userId)) &&
@@ -578,6 +633,18 @@ async function deletePlaceVisitsBatch(
     await ctx.db.delete(visit._id);
   }
   return visits.length !== DELETE_BATCH;
+}
+
+async function deleteCityPhotoRequestsBatch(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+): Promise<boolean> {
+  const rows = await ctx.db
+    .query("cityPhotoRequests")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .take(DELETE_BATCH);
+  for (const row of rows) await ctx.db.delete(row._id);
+  return rows.length !== DELETE_BATCH;
 }
 
 async function deleteCityStampsBatch(

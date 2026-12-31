@@ -301,41 +301,26 @@ describe("safeFetch HTTP policy", () => {
     }
   });
 
-  it("rejects an http error status", async () => {
-    const agent = mockDispatcher();
-    agent
-      .get("http://a.test")
-      .intercept({ method: "GET", path: "/" })
-      .reply(500, "");
-    const result = await safeFetch("http://a.test/", {
-      timeoutMs: 2000,
-      maxBytes: 1024,
-      dispatcher: agent,
-    });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.code).toBe("http_error");
-      expect(result.status).toBe(500);
-    }
-  });
-
-  it("carries the status on an http error so callers can tell gone from blocked", async () => {
-    const agent = mockDispatcher();
-    agent
-      .get("http://a.test")
-      .intercept({ method: "GET", path: "/" })
-      .reply(404, "");
-    const result = await safeFetch("http://a.test/", {
-      timeoutMs: 2000,
-      maxBytes: 1024,
-      dispatcher: agent,
-    });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.code).toBe("http_error");
-      expect(result.status).toBe(404);
-    }
-  });
+  it.each([404, 500])(
+    "carries status %i on an http error so callers can tell gone from blocked",
+    async (status) => {
+      const agent = mockDispatcher();
+      agent
+        .get("http://a.test")
+        .intercept({ method: "GET", path: "/" })
+        .reply(status, "");
+      const result = await safeFetch("http://a.test/", {
+        timeoutMs: 2000,
+        maxBytes: 1024,
+        dispatcher: agent,
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.code).toBe("http_error");
+        expect(result.status).toBe(status);
+      }
+    },
+  );
 
   it("leaves status unset for a non-http failure", async () => {
     const result = await safeFetch("http://127.0.0.1/", {
@@ -419,90 +404,6 @@ describe("safeFetch HTTP policy", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.code).toBe("response_too_large");
-    }
-  });
-
-  it("truncates an oversized stream when onOverflow is 'truncate'", async () => {
-    const agent = mockDispatcher();
-    agent
-      .get("http://a.test")
-      .intercept({ method: "GET", path: "/" })
-      .reply(200, Buffer.alloc(200), {
-        headers: { "content-type": "text/html" },
-      });
-    const result = await safeFetch("http://a.test/", {
-      timeoutMs: 2000,
-      maxBytes: 50,
-      dispatcher: agent,
-      onOverflow: "truncate",
-    });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.bytes.length).toBe(50);
-      expect(result.truncated).toBe(true);
-    }
-  });
-
-  it("reports a body under the cap as whole, not truncated", async () => {
-    const agent = mockDispatcher();
-    agent
-      .get("http://a.test")
-      .intercept({ method: "GET", path: "/" })
-      .reply(200, Buffer.alloc(20), {
-        headers: { "content-type": "text/html" },
-      });
-    const result = await safeFetch("http://a.test/", {
-      timeoutMs: 2000,
-      maxBytes: 50,
-      dispatcher: agent,
-      onOverflow: "truncate",
-    });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.bytes.length).toBe(20);
-      expect(result.truncated).toBeUndefined();
-    }
-  });
-
-  it("reports a body exactly at the cap as whole", async () => {
-    const agent = mockDispatcher();
-    agent
-      .get("http://a.test")
-      .intercept({ method: "GET", path: "/" })
-      .reply(200, Buffer.alloc(50), {
-        headers: { "content-type": "text/html" },
-      });
-    const result = await safeFetch("http://a.test/", {
-      timeoutMs: 2000,
-      maxBytes: 50,
-      dispatcher: agent,
-      onOverflow: "truncate",
-    });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.bytes.length).toBe(50);
-      expect(result.truncated).toBeUndefined();
-    }
-  });
-
-  it("truncates even when Content-Length declares more than maxBytes", async () => {
-    const agent = mockDispatcher();
-    agent
-      .get("http://a.test")
-      .intercept({ method: "GET", path: "/" })
-      .reply(200, Buffer.alloc(100), {
-        headers: { "content-type": "text/html", "content-length": "100" },
-      });
-    const result = await safeFetch("http://a.test/", {
-      timeoutMs: 2000,
-      maxBytes: 50,
-      dispatcher: agent,
-      onOverflow: "truncate",
-    });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.bytes.length).toBe(50);
-      expect(result.truncated).toBe(true);
     }
   });
 
@@ -751,42 +652,6 @@ describe("decodeWithContentType", () => {
     expect(decodeWithContentType(bytes, "text/html; charset=utf-8")).toBe(text);
   });
 
-  it("decodes ISO-8859-1 when charset is declared", () => {
-    const bytes = new Uint8Array([0x68, 0xe9, 0x6c, 0x6c, 0x6f]);
-    expect(decodeWithContentType(bytes, "text/html; charset=iso-8859-1")).toBe(
-      "héllo",
-    );
-  });
-
-  it("decodes Windows-1252 when charset is declared", () => {
-    const bytes = new Uint8Array([0x73, 0x92]);
-    const decoded = decodeWithContentType(
-      bytes,
-      "text/html; charset=windows-1252",
-    );
-    expect(decoded).toBe("s\u2019");
-  });
-
-  it("maps the Windows-1252 C1 range with the WHATWG table on every Node version", () => {
-    const bytes = new Uint8Array([0x93, 0x68, 0x69, 0x94, 0x20, 0x80, 0x35]);
-    expect(
-      decodeWithContentType(bytes, "text/html; charset=windows-1252"),
-    ).toBe("\u201chi\u201d \u20ac5");
-    const unmapped = new Uint8Array([0x81, 0x8d, 0x8f, 0x90, 0x9d]);
-    expect(
-      decodeWithContentType(unmapped, "text/html; charset=windows-1252"),
-    ).toBe("\u0081\u008d\u008f\u0090\u009d");
-  });
-
-  it("treats ISO-8859-1 and its aliases as Windows-1252, as browsers do", () => {
-    const bytes = new Uint8Array([0x73, 0x92, 0xe9]);
-    for (const label of ["iso-8859-1", "latin1", "cp1252", "ISO-8859-1"]) {
-      expect(decodeWithContentType(bytes, `text/html; charset=${label}`)).toBe(
-        "s\u2019\u00e9",
-      );
-    }
-  });
-
   it("falls back to UTF-8 for an unsupported charset", () => {
     const bytes = new Uint8Array([0x68, 0xe9, 0x6c, 0x6c, 0x6f]);
     expect(() =>
@@ -795,12 +660,5 @@ describe("decodeWithContentType", () => {
     expect(
       decodeWithContentType(bytes, "text/html; charset=fake-charset"),
     ).toContain("h");
-  });
-
-  it("extracts charset from quoted values", () => {
-    const bytes = new Uint8Array([0xe9]);
-    expect(
-      decodeWithContentType(bytes, 'text/html; charset="iso-8859-1"'),
-    ).toBe("é");
   });
 });

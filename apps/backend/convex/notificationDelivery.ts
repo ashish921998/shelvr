@@ -74,23 +74,6 @@ export const recover = internalMutation({
   returns: v.null(),
   handler: async (ctx) => {
     const now = Date.now();
-    const legacy = await ctx.db
-      .query("weeklyDigests")
-      .withIndex("by_delivery_status_and_attempt", (q) =>
-        q.eq("deliveryStatus", undefined),
-      )
-      .take(50);
-    for (const digest of legacy) {
-      await ctx.db.patch(digest._id, {
-        deliveryStatus:
-          digest.deliveredAt !== undefined
-            ? "complete"
-            : now - digest.createdAt >= MAX_AGE_MS
-              ? "failed"
-              : "pending",
-        deliveryNextAttemptAt: now,
-      });
-    }
     const due = await ctx.db
       .query("weeklyDigests")
       .withIndex("by_delivery_status_and_attempt", (q) =>
@@ -406,9 +389,7 @@ export const claim = internalMutation({
     const now = Date.now();
     if (
       !digest ||
-      digest.deliveredAt !== undefined ||
-      (digest.deliveryStatus !== undefined &&
-        digest.deliveryStatus !== "pending") ||
+      digest.deliveryStatus !== "pending" ||
       (digest.deliveryNextAttemptAt ?? 0) > now
     )
       return null;

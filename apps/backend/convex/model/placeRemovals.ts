@@ -190,13 +190,30 @@ export async function removalsForSave(
     .collect();
 }
 
+function mayHidePlace(item: PlaceFields): boolean {
+  return Boolean(
+    item.placePins?.length || (item.cities?.length && placeLabels(item).length),
+  );
+}
+
+export async function visibleSaves(
+  ctx: QueryCtx,
+  items: Doc<"items">[],
+): Promise<Doc<"items">[]> {
+  const affected = items.filter(mayHidePlace);
+  if (!affected.length) return items;
+  const oldest = affected.reduce((a, b) =>
+    b._creationTime < a._creationTime ? b : a,
+  );
+  const removals = await removalsForSave(ctx, oldest);
+  return items.map((item) => visibleItemPlaces(item, removals));
+}
+
 export async function visibleSave(
   ctx: QueryCtx,
   item: Doc<"items">,
   removals?: readonly Removal[],
 ): Promise<Doc<"items">> {
-  return visibleItemPlaces(
-    item,
-    removals ?? (await removalsForSave(ctx, item)),
-  );
+  if (removals) return visibleItemPlaces(item, removals);
+  return (await visibleSaves(ctx, [item]))[0];
 }

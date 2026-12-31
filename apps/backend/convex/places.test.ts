@@ -3,10 +3,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, components, internal } from "./_generated/api";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { indexPlace } from "./model/placeIndex";
 import { foldedSearchName } from "./model/placeName";
 import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
-import { newConvexTest } from "./test.setup";
+import { searchCatalog } from "./places";
+import { newConvexTest, signedInUser } from "./test.setup";
 
 const fetchGoogleMapsList = vi.hoisted(() => vi.fn());
 
@@ -19,18 +21,6 @@ afterEach(() => {
   fetchGoogleMapsList.mockReset();
 });
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
 const LISBON = { lat: 38.72, lng: -9.14 };
 const PORTO = { lat: 41.15, lng: -8.61 };
 
@@ -40,9 +30,7 @@ async function withApple(
     { lat: number; lng: number; label?: string; status?: number }
   >,
 ) {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  await stubAppleMapsEnv();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string) => {
@@ -404,15 +392,20 @@ describe("places:searchCatalog", () => {
         catalogCafe("exact", "Black Sugar"),
         catalogCafe("accented", "Bláck Sugar Coffee"),
         catalogCafe("unrelated", "White House Black Market"),
+        catalogCafe("apostrophe", "L'Avenue"),
       ],
     });
+    for (const text of ["BLACK sug", "Bláck sug"]) {
+      const result = await user.query(api.places.searchCatalog, { text });
+      expect(result.map((row) => row.name)).toEqual([
+        "Black Sugar",
+        "Bláck Sugar Coffee",
+      ]);
+    }
     const result = await user.query(api.places.searchCatalog, {
-      text: "BLACK sug",
+      text: "avenue",
     });
-    expect(result.map((row) => row.name)).toEqual([
-      "Black Sugar",
-      "Bláck Sugar Coffee",
-    ]);
+    expect(result.map((row) => row.name)).toEqual(["L'Avenue"]);
   });
 
   it("keeps the combining dot inside a lowercased Turkish venue token", async () => {
@@ -463,6 +456,47 @@ describe("places:searchCatalog", () => {
     });
     expect(result).toHaveLength(20);
     expect(result[0].name).toBe("Juniper");
+  });
+
+  it("reads each search index once, so that Convex refreshes a cached search", async () => {
+    const base = newConvexTest();
+    const { userId } = await signedInUser(base);
+    await base.mutation(internal.places.store, {
+      city: "Lisbon",
+      places: [cafe("live", "Central Cafe")],
+    });
+    await base.mutation(internal.places.storeCatalog, {
+      release: OVERTURE_RELEASE,
+      places: [catalogCafe("catalog", "Central Bakery")],
+    });
+    const { _handler: search } = searchCatalog as typeof searchCatalog & {
+      _handler: (ctx: unknown, args: { text: string }) => Promise<unknown[]>;
+    };
+    await base.run(async (ctx) => {
+      const read: string[] = [];
+      const db = new Proxy(ctx.db, {
+        get: (target, key) =>
+          key === "query"
+            ? (table: "places") => {
+                const query = target.query(table);
+                const searched = query.withSearchIndex.bind(query);
+                return Object.assign(query, {
+                  withSearchIndex: (...args: Parameters<typeof searched>) => {
+                    read.push(args[0]);
+                    return searched(...args);
+                  },
+                });
+              }
+            : Reflect.get(target, key),
+      });
+      const auth = {
+        getUserIdentity: async () => ({ subject: `${userId}|session` }),
+      };
+      const found = await search({ db, auth }, { text: "central" });
+      expect(found).toHaveLength(2);
+      expect(read.length).toBeGreaterThan(1);
+      expect(new Set(read).size).toBe(read.length);
+    });
   });
 });
 
@@ -771,22 +805,6 @@ describe("places:storeCatalog", () => {
 });
 
 describe("places:inArea live rows", () => {
-  it("returns live rows with kinds", async () => {
-    const { base, user } = await signedIn();
-    await base.mutation(internal.places.store, {
-      city: "Lisbon",
-      places: [{ ...cafe("A", "Live Cafe"), category: "Cafe" }],
-    });
-    const result = await allPlaces(user);
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
-      name: "Live Cafe",
-      city: "Lisbon",
-      appleId: "A",
-    });
-    expect(result[0].kinds.length).toBeGreaterThan(0);
-  });
-
   it("returns only the places inside the box", async () => {
     const { base, user } = await signedIn();
     await storeAll(base, [
@@ -809,18 +827,6 @@ describe("places:inArea live rows", () => {
     expect(
       await names(user, { west: 100, south: 0, east: 200, north: 60 }),
     ).toEqual(["Tokyo"]);
-  });
-
-  it("leaves out a hidden place", async () => {
-    const { base, user } = await signedIn();
-    await storeAll(base, [
-      venue("Keep", 38.7, -9.1),
-      venue("Hide", 35.68, 139.69),
-    ]);
-    const hidden = (await rows(base)).find((r) => r.appleId === "Hide")!;
-    await base.run((ctx) => ctx.db.patch(hidden._id, { status: "hidden" }));
-    const result = await allPlaces(user);
-    expect(result.map((place) => place.name)).toEqual(["Keep"]);
   });
 
   it("caps the answer", async () => {

@@ -88,7 +88,11 @@ function md5(text: string): string {
   return createHash("md5").update(text).digest("hex");
 }
 
-async function findPhoto(city: string, trace: Trace): Promise<Lookup> {
+async function findPhoto(
+  city: string,
+  trace: Trace,
+  canContinue: () => Promise<boolean>,
+): Promise<Lookup | null> {
   const page = await fetchJson(
     `https://en.wikipedia.org/api/rest_v1/page/summary/${summaryTitle(city)}`,
     trace,
@@ -98,6 +102,7 @@ async function findPhoto(city: string, trace: Trace): Promise<Lookup> {
   }
   const summary = parseSummary(page.body);
   if (summary === null || !isPlacePage(summary)) return { status: "missing" };
+  if (summary.wikibaseItem !== undefined && !(await canContinue())) return null;
   const { file, unreachable: claimsUnreachable } = await commonsFile(
     summary.wikibaseItem,
     trace,
@@ -113,6 +118,7 @@ async function findPhoto(city: string, trace: Trace): Promise<Lookup> {
   if (plain !== undefined) candidates.push({ url: plain });
   let unreachable = claimsUnreachable;
   for (const candidate of candidates) {
+    if (!(await canContinue())) return null;
     const check = await checkImage(candidate.url, trace);
     if (check === "image") return { status: "found", ...candidate };
     if (check === "unreachable") unreachable = true;
@@ -126,13 +132,24 @@ function photoSource(outcome: Lookup): string {
 }
 
 export const lookUp = internalAction({
-  args: { key: v.string(), city: v.string() },
+  args: { key: v.string(), city: v.optional(v.string()) },
   returns: v.null(),
-  handler: async (ctx, args) => {
+  handler: async (ctx, { key }) => {
+    const currentCity = (): Promise<string | null> =>
+      ctx.runMutation(internal.cityPhotos.cityToLookUp, { key });
+    const city = await currentCity();
+    if (city === null) return null;
+    const canContinue = async (): Promise<boolean> => {
+      if (await ctx.runQuery(internal.cityPhotos.hasPhotoSource, { key }))
+        return true;
+      return (await currentCity()) !== null;
+    };
     let outcome: Lookup;
     const trace: Trace = { lastFailure: "none" };
     try {
-      outcome = await findPhoto(args.city, trace);
+      const result = await findPhoto(city, trace, canContinue);
+      if (result === null) return null;
+      outcome = result;
     } catch {
       outcome = { status: "failed" };
     }
@@ -145,10 +162,7 @@ export const lookUp = internalAction({
         last_failure: trace.lastFailure,
       },
     );
-    await ctx.runMutation(internal.cityPhotos.store, {
-      key: args.key,
-      ...outcome,
-    });
+    await ctx.runMutation(internal.cityPhotos.store, { key, ...outcome });
     return null;
   },
 });

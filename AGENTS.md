@@ -60,6 +60,7 @@ for marketing: no accounts, only public share pages and free tools.
 - Make the smallest complete change that matches nearby code. Keep other people's edits.
 - Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
   to CI.
+- Before a focused Vitest run, use the workspace-tests skill to check dependencies in this checkout.
 - Fix a lint or complexity failure instead of disabling the rule.
 - Do not add code comments, unless they explain an outside constraint we cannot change.
 - New visible copy ships in every language the apps support.
@@ -69,12 +70,14 @@ for marketing: no accounts, only public share pages and free tools.
   you are changing. Use the `write-swift` skill for Swift.
 - Read `apps/backend/convex/_generated/ai/guidelines.md` before Convex work.
 - Only the person runs production Convex. Hand over one checked command to paste at the repository
-  root.
+  root. For counts on growing tables, use an existing aggregate or a bounded, indexed counting
+  operation. Never hand over a full scan or present a sample or partial result as the total.
 - Before changing code that deletes, imports or processes a person's data, look for a matching skill
   in `.agents/skills` or model in `tools/formal`, and use it.
 - Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the
   development simulator for everything else, both named in the local iOS env file. Keep the final QA
-  simulator stock, and never swap one for the other. If one is missing, say so.
+  simulator stock. Start the chosen one if it is off and no other is running. Never shut one down.
+  If it is missing, or off while another runs, report that and stop. Never substitute another one.
 - Work that may outlive a compaction keeps a `NOTES.md` at the root of its checkout: the goal,
   decisions, dead ends and next step. It is never committed.
 - When you are corrected on a rule, fix the mistake and make it hard to repeat: a type, a lint or CI
@@ -85,6 +88,11 @@ for marketing: no accounts, only public share pages and free tools.
 - Without asking: commit on your own branch, push, open a ready pull request, fix valid findings.
   Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
   choice that changes what people see, costs money or touches production.
+- For review triage, run `node tools/pr-threads.mjs <number>` directly. It uses `gh api graphql`
+  to return the head and all unresolved thread locations, including outdated ones. Read the
+  relevant discussion before acting on a finding.
+- Reuse a PR snapshot for questions about that snapshot. Refresh for a new status request,
+  after changes and before acting. Checks and reviews can change on the same commit.
 - For a status overview of several open pull requests, batch the read with
   `gh pr list --json number,headRefOid,statusCheckRollup`. The list is capped. Compare it with the
   requested numbers and run `gh pr view <number>` with the same fields for each missing one.

@@ -1,5 +1,4 @@
-import { convexSiteUrl } from "@/lib/convexSiteUrl";
-import { serverLog } from "@/lib/serverLog";
+import { loadPublicLink, type PublicLinkOutcome } from "@/lib/loadPublicLink";
 
 type ListInvite = {
   inviterName?: string;
@@ -9,31 +8,13 @@ type ListInvite = {
   placeNames: string[];
 };
 
-type ListInviteOutcome = "found" | "missing" | "unavailable";
-
 export async function loadListInvite(
   token: string,
-): Promise<{ outcome: ListInviteOutcome; invite?: ListInvite }> {
-  const siteUrl = convexSiteUrl();
-  if (!siteUrl) return { outcome: "unavailable" };
-
-  try {
-    const response = await fetch(
-      `${siteUrl}/list/invites/${encodeURIComponent(token)}`,
-      { cache: "no-store" },
-    );
-    if (response.status === 404) return { outcome: "missing" };
-    if (!response.ok) {
-      serverLog("error", "list_invite_failed", { status: response.status });
-      return { outcome: "unavailable" };
-    }
-    return { outcome: "found", invite: (await response.json()) as ListInvite };
-  } catch (error) {
-    serverLog("error", "list_invite_failed", {
-      error_name: error instanceof Error ? error.name : "unknown",
-    });
-    return { outcome: "unavailable" };
-  }
+): Promise<{ outcome: PublicLinkOutcome; invite?: ListInvite }> {
+  const result = await loadPublicLink<ListInvite>("/list/invites", token);
+  return result.outcome === "found"
+    ? { outcome: "found", invite: result.data }
+    : result;
 }
 
 export function inviteHeading(invite: ListInvite): string {

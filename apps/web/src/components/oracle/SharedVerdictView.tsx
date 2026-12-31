@@ -11,10 +11,7 @@ export default function SharedVerdictView({ mode }: { mode: OracleMode }) {
     if (!arrivalCampaign(window.location.search)) {
       arrivalCampaign("?ct=oracle_share");
     }
-    captureWebAnalyticsEvent("oracle_share_viewed", {
-      mode,
-      $current_url: `${window.location.origin}/oracle/s`,
-    });
+    captureWebAnalyticsEvent("oracle_share_viewed", { mode });
   }, [mode]);
   return null;
 }

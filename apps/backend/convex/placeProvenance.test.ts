@@ -64,7 +64,10 @@ async function propose(
 }
 
 async function expire(t: Backend, now: number) {
-  await t.mutation(internal.placeProvenance.expireDue, { now, cursor: null });
+  return await t.mutation(internal.placeProvenance.expireDue, {
+    now,
+    cursor: null,
+  });
 }
 
 async function sources(t: Backend, placeId: Id<"places">) {
@@ -219,10 +222,7 @@ describe("place provenance", () => {
       { city: "Lisbon", address: "New" },
       { observedAt: 8 },
     );
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 30,
-      cursor: null,
-    });
+    await expire(t, 30);
     const place = await t.run((ctx) => ctx.db.get(placeId));
     expect(place).toMatchObject({
       name: "Cafe",
@@ -262,10 +262,7 @@ describe("place provenance", () => {
       { lat: 38.72, lng: -9.14 },
       { observedAt: 3, expiresAt: 5 },
     );
-    const first = await t.mutation(internal.placeProvenance.expireDue, {
-      now: 10,
-      cursor: null,
-    });
+    const first = await expire(t, 10);
     expect(first.cleared).toBe(1);
     expect(first.skippedDisabled).toBe(0);
     const place = await t.run((ctx) => ctx.db.get(placeId));
@@ -278,10 +275,7 @@ describe("place provenance", () => {
       lng: -9.14,
       operatingStatus: "open",
     });
-    const again = await t.mutation(internal.placeProvenance.expireDue, {
-      now: 10,
-      cursor: null,
-    });
+    const again = await expire(t, 10);
     expect(again.cleared).toBe(0);
     const rows = await sources(t, placeId);
     expect(rows.map((row) => row.field)).toEqual([
@@ -307,10 +301,7 @@ describe("place provenance", () => {
         locked: true,
       });
     });
-    const report = await t.mutation(internal.placeProvenance.expireDue, {
-      now: 10,
-      cursor: null,
-    });
+    const report = await expire(t, 10);
     expect(report).toMatchObject({ cleared: 0, skippedDisabled: 1 });
     const place = await t.run((ctx) => ctx.db.get(placeId));
     expect(place).toMatchObject({ lat: 38.72, lng: -9.14 });
@@ -405,10 +396,7 @@ describe("place provenance", () => {
     expect(await sources(t, placeId)).toMatchObject([
       { source: "foursquare", expiresAt: 50 },
     ]);
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 60,
-      cursor: null,
-    });
+    await expire(t, 60);
     expect((await t.run((ctx) => ctx.db.get(placeId)))?.address).toBe(
       undefined,
     );
@@ -436,11 +424,7 @@ describe("place provenance", () => {
     expect(await sources(t, placeId)).toMatchObject([
       { source: "editor", locked: true, expiresAt: 50 },
     ]);
-    for (const now of [60, 70])
-      await t.mutation(internal.placeProvenance.expireDue, {
-        now,
-        cursor: null,
-      });
+    for (const now of [60, 70]) await expire(t, now);
     const place = await t.run((ctx) => ctx.db.get(placeId));
     expect(place?.kind).toBeUndefined();
     expect(place?.cuisine).toBe("pasta");
@@ -466,10 +450,7 @@ describe("place provenance", () => {
     );
     await t.mutation(internal.places.curate, { id: placeId, cuisine: "pasta" });
     await t.mutation(internal.places.curate, { id: placeId, kind: "dessert" });
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 60,
-      cursor: null,
-    });
+    await expire(t, 60);
     expect(await t.run((ctx) => ctx.db.get(placeId))).toMatchObject({
       kind: "dessert",
       cuisine: "pasta",
@@ -521,10 +502,7 @@ describe("place provenance", () => {
       );
     await price("overture", 2, 4, { expiresAt: 50 });
     expect(await price("foursquare", 3, 6)).toEqual(["conflict"]);
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 60,
-      cursor: null,
-    });
+    await expire(t, 60);
     const [review] = await t.run((ctx) =>
       ctx.db.query("placeMatchReviews").collect(),
     );
@@ -544,10 +522,7 @@ describe("place provenance", () => {
       { city: "Lisbon", address: "1 Rua" },
       { expiresAt: 50 },
     );
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 60,
-      cursor: null,
-    });
+    await expire(t, 60);
     const [row] = await sources(t, placeId);
     expect(row).toMatchObject({
       source: "overture",
@@ -576,10 +551,7 @@ describe("place provenance", () => {
         { cuisine: "pasta" },
         { observedAt: 11, expiresAt: 50 },
       );
-      await t.mutation(internal.placeProvenance.expireDue, {
-        now: 60,
-        cursor: null,
-      });
+      await expire(t, 60);
       const place = await t.run((ctx) => ctx.db.get(placeId));
       expect(place?.kind).toBe("coffee");
       expect(place?.cuisine).toBeUndefined();
@@ -608,10 +580,7 @@ describe("place provenance", () => {
       { summary: "9-5 always" },
       { observedAt: 11 },
     );
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 60,
-      cursor: null,
-    });
+    await expire(t, 60);
     expect(await sources(t, placeId)).toMatchObject([
       { source: "editor", summary: "9-5 always", locked: true },
     ]);
@@ -627,10 +596,7 @@ describe("place provenance", () => {
     expect(
       await propose(t, placeId, "overture", "type", { kind: "coffee" }, dated),
     ).toEqual(["unchanged"]);
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 60,
-      cursor: null,
-    });
+    await expire(t, 60);
     const place = await t.run((ctx) => ctx.db.get(placeId));
     expect(place?.kind).toBeUndefined();
     expect(place?.cuisine).toBeUndefined();
@@ -648,10 +614,7 @@ describe("place provenance", () => {
       { expiresAt: 50 },
     );
     await t.mutation(internal.places.curate, { id: placeId, cuisine: null });
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 60,
-      cursor: null,
-    });
+    await expire(t, 60);
     expect((await t.run((ctx) => ctx.db.get(placeId)))?.kind).toBeUndefined();
     expect(
       await propose(
@@ -1396,10 +1359,7 @@ describe("place provenance", () => {
         { observedAt: 2, expiresAt: 5 },
       ),
     ).toEqual(["refuse_unattributed"]);
-    await t.mutation(internal.placeProvenance.expireDue, {
-      now: 10,
-      cursor: null,
-    });
+    await expire(t, 10);
     const place = await t.run((ctx) => ctx.db.get(placeId));
     expect(place?.address).toBe("Old");
     expect(place?.neighborhood).toBeUndefined();

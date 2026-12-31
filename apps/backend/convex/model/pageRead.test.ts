@@ -1071,6 +1071,25 @@ describe("readPage on a Google Maps list", () => {
   });
 });
 
+describe("readPage for a web page", () => {
+  it("keeps the picture without fetching it when the page states no size", async () => {
+    const url = "https://www.example.com/guide";
+    const picture = "https://www.example.com/cover.jpg";
+    serve({
+      [url]: html(
+        url,
+        `<html><head><meta property="og:image" content="${picture}"></head><body></body></html>`,
+      ),
+    });
+    const read = await readPage(url);
+    expect(read).toMatchObject({
+      status: "ok",
+      page: { heroImageUrl: picture },
+    });
+    expect(safeFetch.mock.calls.map(([fetched]) => fetched)).toEqual([url]);
+  });
+});
+
 describe("reader signals for content that is absent, not unavailable", () => {
   const captionEmbed = (url: string) =>
     html(

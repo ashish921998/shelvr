@@ -41,6 +41,7 @@ data class SavedDatePlan(
     val city: String,
     val date: String,
     val stops: List<Stop>,
+    val listId: String? = null,
 ) {
     @Serializable
     data class Stop(val name: String, val lat: Double, val lng: Double, val area: String? = null, val appleId: String? = null) {
@@ -53,8 +54,8 @@ data class SavedDatePlan(
         }
     }
 
-    fun matches(evening: List<EveningStop>): Boolean =
-        stops.size == evening.size && stops.zip(evening).all { (saved, stop) -> saved.matches(stop) }
+    fun matches(evening: List<EveningStop>, listId: String?): Boolean =
+        this.listId == listId && stops.size == evening.size && stops.zip(evening).all { (saved, stop) -> saved.matches(stop) }
 }
 
 data class PlanDay(val date: LocalDate) : Comparable<PlanDay> {

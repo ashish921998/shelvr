@@ -1,11 +1,24 @@
 {
+  "env": {
+    "CLAUDE_CODE_SHELL": "/bin/bash"
+  },
   "permissions": {
     "ask": ["Edit(/apps/ios/ShelvrUITests/**)"]
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"$CLAUDE_PROJECT_DIR/.claude/hooks/android-sdk.sh\""
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
-        "matcher": "Bash|mcp__argent__boot-device|mcp__Claude_Code_iOS_Simulator__control",
+        "matcher": "Bash|mcp__argent__boot-device|mcp__argent__shutdown-device|mcp__Claude_Code_iOS_Simulator__control",
         "hooks": [
           {
             "type": "command",

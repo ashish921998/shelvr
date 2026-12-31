@@ -8,6 +8,7 @@ import app.shelvr.kit.Backend
 import app.shelvr.kit.account.AccountDeletion
 import app.shelvr.kit.auth.OAuthOutcome
 import app.shelvr.kit.auth.SignInCredential
+import app.shelvr.kit.offlineNotice
 import app.shelvr.kit.onboarding.WelcomeHandoff
 import app.shelvr.kit.onboarding.WelcomePurpose
 import app.shelvr.save.platform.Analytics
@@ -79,6 +80,12 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
         .flatMapLatest { if (it is Backend.State.SignedIn) currentUser(it.userId) else flowOf(LiveRead(LiveAccount.Waiting, 0)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), LiveRead(LiveAccount.Waiting, 0))
 
+    val offline: StateFlow<Boolean> = offlineNotice(
+        signedIn = backend.state.map { it is Backend.State.SignedIn },
+        network = application.networkAvailability(),
+        connected = connection.map { it == WebSocketState.CONNECTED },
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000, replayExpirationMillis = 0), false)
+
     private fun currentUser(expected: String): Flow<LiveRead> = flow {
         val subscription = subscriptions.incrementAndGet()
         emit(LiveRead(LiveAccount.Waiting, subscription))
@@ -121,6 +128,10 @@ class SessionViewModel(application: Application, private val saved: SavedStateHa
         _failed.value = false
         stage(welcome)
         backend.signIn(SignInCredential.Anonymous)
+    }
+
+    fun reconnect() {
+        viewModelScope.launch { backend.start() }
     }
 
     fun signOut() {

@@ -17,11 +17,6 @@ data class TrialNotification(val kind: Kind, val date: Instant) {
 
     enum class Stored { KEEP, CLEAR, POST, RESCHEDULE }
 
-    data class ObserverSession(val generation: Long, val account: String?) {
-        fun canContinue(generation: Long, account: String?): Boolean =
-            this.account != null && this.generation == generation && (account == null || account == this.account)
-    }
-
     companion object {
         fun onAlarm(signedIn: String?, storedOwner: String?, alarmOwner: String?, stored: Boolean): Stored = when {
             storedOwner == null -> Stored.KEEP

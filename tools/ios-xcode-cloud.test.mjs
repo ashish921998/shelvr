@@ -5,6 +5,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -50,6 +51,174 @@ function run(ios, file, args, env) {
 function secrets(ios) {
   return readFileSync(join(ios, "Config", "Secrets.xcconfig"), "utf8");
 }
+
+function command(ios, name, body) {
+  writeFileSync(join(ios, name), `#!/bin/sh\nset -eu\n${body}\n`, {
+    mode: 0o755,
+  });
+}
+
+function macRelease(t) {
+  const ios = copyIos();
+  t.after(() => rmSync(join(ios, ".."), { recursive: true }));
+  const release = join(ios, "build", "release-74");
+  const archive = join(release, "Shelvr.xcarchive");
+  mkdirSync(archive, { recursive: true });
+  writeFileSync(join(archive, "marker"), "previous");
+  writeFileSync(join(release, "old.ipa"), "previous");
+  command(
+    ios,
+    "xcodebuild",
+    `
+step=archive
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -archivePath) archive=$2 ;;
+    -exportPath) step=export; out=$2 ;;
+  esac
+  shift
+done
+if [ "$step" = archive ]; then
+  mkdir -p "$archive"
+  printf new > "$archive/marker"
+else
+  test "$(cat "$archive/marker")" = new
+  printf new > "$out/Shelvr.ipa"
+  printf %s "$out" > "$0.stage"
+fi
+if [ "$step" = "$FAIL" ]; then exit 65; fi
+case "$step $FAIL" in "export stop-"*) kill -s "\${FAIL#stop-}" "$PPID" ;; esac
+`,
+  );
+  command(
+    ios,
+    "closed.sh",
+    'exec "$(dirname "$0")/Config/release.sh" "$@" 2>&-',
+  );
+  function retry(fail = "") {
+    const script = fail === "stderr" ? "closed.sh" : "Config/release.sh";
+    return run(ios, script, ["74", "export"], {
+      ...VALID,
+      PATH: `${ios}:${process.env.PATH}`,
+      FAIL: fail,
+      REAL_NODE: process.execPath,
+      RELEASE: release,
+      ...(fail === "billing" && { EXPO_PUBLIC_REVENUECAT_IOS_KEY: "" }),
+    });
+  }
+  const staged = () => readFileSync(join(ios, "xcodebuild.stage"), "utf8");
+  return { ios, release, archive, retry, staged };
+}
+
+test("a Mac release retry replaces the prior archive only after export succeeds", (t) => {
+  const { ios, release, archive, retry } = macRelease(t);
+  for (const step of ["billing", "archive"]) {
+    const result = retry(step);
+    assert.equal(result.status, step === "billing" ? 1 : 65, result.stderr);
+    assert.equal(readFileSync(join(archive, "marker"), "utf8"), "previous");
+    assert.deepEqual(readdirSync(release).sort(), [
+      "Shelvr.xcarchive",
+      "old.ipa",
+    ]);
+    assert.deepEqual(readdirSync(join(ios, "build")), ["release-74"]);
+  }
+  const result = retry();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
+  assert.equal(readFileSync(join(release, "Shelvr.ipa"), "utf8"), "new");
+  assert.deepEqual(readdirSync(join(ios, "build")), ["release-74"]);
+  assert.deepEqual(readdirSync(release).sort(), [
+    "ExportOptions.plist",
+    "Shelvr.ipa",
+    "Shelvr.xcarchive",
+  ]);
+});
+
+for (const [failure, status] of [
+  ["export", 65],
+  ["stop-HUP", 1],
+  ["stop-INT", 1],
+  ["stop-TERM", 1],
+]) {
+  test(`a Mac release keeps both archives if the upload does not finish (${failure})`, (t) => {
+    const { release, archive, retry, staged } = macRelease(t);
+    const result = retry(failure);
+    assert.equal(result.status, status, result.stderr);
+    assert.equal(readFileSync(join(archive, "marker"), "utf8"), "previous");
+    assert.equal(readFileSync(join(release, "old.ipa"), "utf8"), "previous");
+    const kept = join(staged(), "Shelvr.xcarchive");
+    assert.equal(readFileSync(join(kept, "marker"), "utf8"), "new");
+    assert.ok(result.stderr.includes(kept));
+    assert.match(result.stderr, /did not finish/);
+
+    const again = retry();
+    assert.equal(again.status, 0, again.stderr);
+    assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
+    assert.equal(readFileSync(join(kept, "marker"), "utf8"), "new");
+  });
+}
+
+for (const [failure, status] of [
+  ["rename", 1],
+  ["INT", 130],
+  ["TERM", 143],
+  ["restore", 1],
+  ["stderr", 1],
+]) {
+  test(`a Mac release preserves both archives on publication failure (${failure})`, (t) => {
+    const { ios, release, retry, staged: stagedPath } = macRelease(t);
+    command(
+      ios,
+      "node",
+      `
+if [ -d "$RELEASE" ] || { [ -f "$0.failed" ] && [ "$FAIL" != restore ]; }; then
+  exec "$REAL_NODE" "$@"
+fi
+echo "$FAIL" >> "$0.failed"
+case "$FAIL" in INT|TERM) kill -s "$FAIL" $$ ;; esac
+exit 1
+`,
+    );
+    const result = retry(failure);
+    const faults = readFileSync(join(ios, "node.failed"), "utf8")
+      .trim()
+      .split("\n");
+    assert.deepEqual(
+      faults,
+      failure === "restore" ? ["restore", "restore"] : [failure],
+    );
+    assert.equal(result.status, status, result.stderr);
+    const staged = stagedPath();
+    const previous = failure === "restore" ? staged + ".previous" : release;
+    assert.equal(readFileSync(join(previous, "old.ipa"), "utf8"), "previous");
+    assert.equal(
+      readFileSync(join(previous, "Shelvr.xcarchive", "marker"), "utf8"),
+      "previous",
+    );
+    assert.equal(
+      readFileSync(join(staged, "Shelvr.xcarchive", "marker"), "utf8"),
+      "new",
+    );
+    if (failure === "stderr") return assert.equal(result.stderr, "");
+    assert.ok(result.stderr.includes(join(staged, "Shelvr.xcarchive")));
+    assert.match(result.stderr, /local publication failed/);
+    if (failure === "restore") assert.ok(result.stderr.includes(previous));
+  });
+}
+
+test("a Mac release succeeds and warns with the backup path if cleanup fails", (t) => {
+  const { ios, release, archive, retry, staged } = macRelease(t);
+  command(ios, "rm", "exit 1");
+  const result = retry();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFileSync(join(archive, "marker"), "utf8"), "new");
+  assert.equal(readFileSync(join(release, "Shelvr.ipa"), "utf8"), "new");
+  const path = staged() + ".previous";
+  assert.equal(readFileSync(join(path, "old.ipa"), "utf8"), "previous");
+  assert.match(result.stderr, /warning/i);
+  assert.ok(result.stderr.includes(path));
+  assert.equal(retry("stderr").status, 0);
+});
 
 test("Xcode Cloud writes what the Mac release scripts write, plus the build number", (t) => {
   const cloud = copyIos();

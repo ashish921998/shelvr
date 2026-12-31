@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import type { DatePlanResult } from "./model/datePlan";
 import {
   joiner,
@@ -22,22 +23,8 @@ const RED_FROG = {
   city: "Lisbon",
 };
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
 async function stubMaps() {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  await stubAppleMapsEnv();
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname === "/v1/token") {

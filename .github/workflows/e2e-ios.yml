@@ -3,7 +3,7 @@ name: iOS journeys
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths:
+    paths: &journey-paths
       - "apps/ios/**"
       - "apps/backend/convex/**"
       - "!apps/backend/convex/**/*.test.ts"
@@ -17,18 +17,7 @@ on:
       - ".github/workflows/e2e-ios.yml"
   push:
     branches: [main]
-    paths:
-      - "apps/ios/**"
-      - "apps/backend/convex/**"
-      - "!apps/backend/convex/**/*.test.ts"
-      - "locales/**"
-      - "tools/e2e-ios.mjs"
-      - "tools/main-module.mjs"
-      - "apps/backend/package.json"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/e2e-ios.yml"
+    paths: *journey-paths
   workflow_dispatch:
 
 permissions:

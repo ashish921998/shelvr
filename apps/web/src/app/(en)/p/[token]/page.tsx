@@ -5,10 +5,10 @@ import { headers } from "next/headers";
 
 import AppStoreButton from "@/components/AppStoreButton";
 import PlanVote from "@/components/PlanVote";
+import ReportPageLink from "@/components/ReportPageLink";
 import Logo from "@/components/common/Logo";
 import AndroidWaitlist from "@/components/home/AndroidWaitlist";
 import { loadPlanShare, planTitle } from "@/lib/planShare";
-import { SUPPORT_EMAIL } from "@/lib/support";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -117,15 +117,10 @@ export default async function PlanVotePage({ params }: PageProps) {
         )}
 
         <p className="mt-6 text-xs text-line-strong">
-          <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-              `Report Shelvr shortlist page /p/${token}`,
-            )}`}
-            className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-cream"
-          >
-            Report this page
-          </a>{" "}
-          or email <span className="select-all">{SUPPORT_EMAIL}</span>
+          <ReportPageLink
+            subject={`Report Shelvr shortlist page /p/${token}`}
+            dark
+          />
         </p>
       </div>
     </main>

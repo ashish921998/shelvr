@@ -5,8 +5,6 @@ enum class StampShape { CIRCLE, OCTAGON, ARCH, SHIELD }
 data class StampLook(val ink: Int, val shape: StampShape)
 
 data class StampCity(val id: String, val country: String, val names: List<String>, val look: StampLook) {
-    val labelKey: String get() = "tripTeaser.city" + id.split('-').joinToString("") { part -> part.replaceFirstChar { it.uppercase() } }
-
     data class Counts(val cities: Int, val countries: Int)
 
     companion object {

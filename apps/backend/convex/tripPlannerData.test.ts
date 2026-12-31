@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import {
   newConvexTest,
   setTestConsent,
@@ -106,6 +107,27 @@ const TRIP: Seed[] = [
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+});
+
+it("keeps the save reference without copying its URL into date or trip plans", async () => {
+  const { t, itemId } = await setup([]);
+  const city = "Lisbon";
+  const date = await t.mutation(internal.datePlanData.claimDatePlanInternal, {
+    city,
+  });
+  const trip = await t.mutation(
+    internal.tripPlannerData.claimTripPlanInternal,
+    {
+      city,
+      days: 2,
+      interests: [],
+    },
+  );
+  for (const claim of [date, trip]) {
+    if (claim.from !== "saves") throw new Error("Expected a saves claim");
+    expect(claim.sources.map((source) => source.itemId)).toEqual([itemId]);
+    expect(claim.sources[0]).not.toHaveProperty("url");
+  }
 });
 
 it("returns only owned list trips from the shared-only read", async () => {
@@ -703,6 +725,36 @@ describe("removeTripStop", () => {
 });
 
 describe("addTripStop", () => {
+  it("keeps the saved source and recounts within one trip read when search moves a stop", async () => {
+    const { base, t, tripId, ids } = await setup([
+      ...TRIP,
+      { name: "Market", day: 0, source: "save" },
+    ]);
+    const place = {
+      kind: "search" as const,
+      place: { name: "Market", ...LISBON },
+    };
+    const moved = await t.run((ctx) =>
+      ctx.runMutation(
+        api.tripPlannerData.addTripStop,
+        { tripId, day: 1, index: 1, place },
+        { transactionLimits: { documentsRead: 16 } },
+      ),
+    );
+    expect(moved).toBe(ids.Market);
+    expect(await layout(t, tripId)).toEqual({
+      days: [["A", "Market", "B", "C"], ["D"]],
+      unplanned: ["Extra"],
+    });
+    expect(await counts(base, tripId)).toEqual({ stopCount: 5, savedCount: 1 });
+    await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 0,
+      place,
+    });
+    expect(await counts(base, tripId)).toEqual({ stopCount: 4, savedCount: 0 });
+  });
+
   it("adds a searched place as an added stop at the end of the day", async () => {
     const { t, tripId } = await setup(TRIP);
     await t.mutation(api.tripPlannerData.addTripStop, {
@@ -1317,24 +1369,6 @@ describe("setTripCover", () => {
   });
 });
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
-async function stubMaps() {
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
-}
-
 function fakeApple() {
   return vi.fn(async (input: string) => {
     const url = new URL(input);
@@ -1369,7 +1403,7 @@ function fakeApple() {
 
 describe("searchTripPlaces", () => {
   it("searches Apple near the trip and drops far results", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t, tripId } = await setup(TRIP);
@@ -1399,7 +1433,7 @@ describe("searchTripPlaces", () => {
   });
 
   it("sends Apple nothing for a short query or a declined account", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { base, t, tripId, userId } = await setup(TRIP);
@@ -1571,7 +1605,7 @@ describe("searching a new blank trip", () => {
   }
 
   it("searches near the stay before the first stop", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t, tripId } = await countryTrip(PARIS_STAY);
@@ -1587,7 +1621,7 @@ describe("searching a new blank trip", () => {
   });
 
   it("searches near the base city when there is no stay yet", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t } = await setup([]);
@@ -1609,7 +1643,7 @@ describe("searching a new blank trip", () => {
   });
 
   it("searches the whole country when no city or stay was chosen", async () => {
-    await stubMaps();
+    await stubAppleMapsEnv();
     const fetchMock = fakeApple();
     vi.stubGlobal("fetch", fetchMock);
     const { t, tripId } = await countryTrip();

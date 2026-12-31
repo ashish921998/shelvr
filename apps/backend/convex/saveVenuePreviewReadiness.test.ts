@@ -1,42 +1,16 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
-import type { WithoutSystemFields } from "convex/server";
 import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import { placeSave, tabernaSave } from "./saveVenuePreview.test.helpers";
 import { insertSave, newConvexTest } from "./test.setup";
-
-function placeSave(
-  userId: Id<"users">,
-  fields: Partial<WithoutSystemFields<Doc<"items">>> = {},
-): WithoutSystemFields<Doc<"items">> {
-  return {
-    userId,
-    type: "link",
-    status: "ready",
-    tags: [],
-    searchText: "",
-    cities: ["Lisbon"],
-    places: ["Taberna Moderna"],
-    placePins: [
-      {
-        name: "Taberna Moderna",
-        lat: 38.7101,
-        lng: -9.1401,
-        city: "Lisbon",
-        appleId: "apple-taberna",
-      },
-    ],
-    ...fields,
-  };
-}
 
 describe("saveVenuePreview readiness", () => {
   it("is ready on consistent data, with every counter reported", async () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {
       const ana = await ctx.db.insert("users", {});
-      await insertSave(ctx, placeSave(ana));
+      await insertSave(ctx, tabernaSave(ana));
     });
     const report = await backend.action(internal.saveVenuePreview.preview, {});
     expect(report.scanComplete).toBe(true);
@@ -54,7 +28,7 @@ describe("saveVenuePreview readiness", () => {
     const backend = newConvexTest();
     await backend.run(async (ctx) => {
       const ana = await ctx.db.insert("users", {});
-      const id = await insertSave(ctx, placeSave(ana));
+      const id = await insertSave(ctx, tabernaSave(ana));
       await ctx.db.patch(id, { status: "failed" });
     });
     const report = await backend.action(internal.saveVenuePreview.preview, {});
@@ -75,7 +49,7 @@ describe("saveVenuePreview readiness", () => {
     await backend.run(async (ctx) => {
       const ana = await ctx.db.insert("users", {});
       const bea = await ctx.db.insert("users", {});
-      await insertSave(ctx, placeSave(ana));
+      await insertSave(ctx, tabernaSave(ana));
       for (const row of await ctx.db.query("savePlaces").collect())
         await ctx.db.patch(row._id, { userId: bea });
       await ctx.db.patch(ana, { deleting: true });
@@ -96,7 +70,7 @@ describe("saveVenuePreview readiness", () => {
     await backend.run(async (ctx) => {
       const ana = await ctx.db.insert("users", {});
       const bea = await ctx.db.insert("users", {});
-      await insertSave(ctx, placeSave(ana));
+      await insertSave(ctx, tabernaSave(ana));
       const [row] = await ctx.db.query("savePlaces").collect();
       const { _id, _creationTime, ...fields } = row;
       await ctx.db.insert("savePlaces", { ...fields, userId: bea });
@@ -115,7 +89,7 @@ describe("saveVenuePreview readiness", () => {
           name: "x".repeat(900_000),
           deleting: true,
         });
-        await insertSave(ctx, placeSave(owner));
+        await insertSave(ctx, tabernaSave(owner));
       }
     });
     const read = (pageSize: number) =>
@@ -153,6 +127,7 @@ describe("saveVenuePreview readiness", () => {
       await insertSave(
         ctx,
         placeSave(ana, {
+          cities: ["Lisbon"],
           places: [],
           placePins: appleIds.map((appleId, index) => ({
             name: `Venue ${index}`,

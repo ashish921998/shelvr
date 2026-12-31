@@ -75,7 +75,7 @@ describe("space creation", () => {
     const { t, userId } = await entitledUser();
 
     const first = await t.mutation(api.spaces.createSpace, {
-      name: "  Read later  ",
+      name: "\n\t Read later \n\t",
     });
     const second = await t.mutation(api.spaces.createSpace, {
       name: "Read later",
@@ -149,7 +149,7 @@ describe("space creation", () => {
 
   it("bounds the name on create with a message the client can show", async () => {
     const { t } = await entitledUser();
-    const atLimit = "x".repeat(MAX_SPACE_NAME_LENGTH);
+    const atLimit = "x".repeat(60);
     const overLimit = atLimit + "x";
 
     // ConvexError, not Error: production redacts a plain Error to "Server Error".

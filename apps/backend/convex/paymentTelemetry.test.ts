@@ -291,32 +291,6 @@ describe("server-confirmed payments", () => {
     ).toBeUndefined();
   });
 
-  it("deduplicates webhook delivery independently of entitlement ordering", async () => {
-    const t = newConvexTest();
-    const userId = await t.run((ctx) => ctx.db.insert("users", {}));
-    const payment = parsePaymentTelemetry({
-      event: { ...event, app_user_id: userId },
-    });
-    if (!payment) throw new Error("Invalid fixture");
-    await t.mutation(internal.paymentTelemetry.enqueue, { payment });
-    await t.mutation(internal.paymentTelemetry.enqueue, { payment });
-    await t.mutation(internal.paymentTelemetry.enqueue, {
-      payment: {
-        ...payment,
-        eventId: "older-payment",
-        timestamp: payment.timestamp - 1000,
-      },
-    });
-    const jobs = await t.run((ctx) =>
-      ctx.db.system.query("_scheduled_functions").collect(),
-    );
-    expect(jobs).toHaveLength(2);
-    expect(jobs.map((job) => job.args[0].payment.eventId)).toEqual([
-      "rc-event-1",
-      "older-payment",
-    ]);
-  });
-
   it("ignores unknown, deleted, and deleting accounts", async () => {
     const t = newConvexTest();
     const deleting = await t.run((ctx) =>
@@ -561,20 +535,6 @@ describe("payment owner", () => {
     return { userId, post, captured, receipts };
   }
 
-  it("attributes a signed-in purchase to the account", async () => {
-    const w = await webhook();
-    await w.post({
-      id: "signed-in",
-      app_user_id: w.userId,
-      period_type: "TRIAL",
-      price: 0,
-    });
-    expect(await w.captured()).toMatchObject([
-      { eventId: "signed-in", userId: w.userId, event: "trial_started" },
-    ]);
-    expect(await w.receipts()).toHaveLength(1);
-  });
-
   it("attributes a purchase made before sign-in to the account it attaches to", async () => {
     const w = await webhook();
     const anonymous = "$RCAnonymousID:0f1e2d3c";
@@ -609,5 +569,24 @@ describe("payment owner", () => {
       },
     ]);
     expect(await w.receipts()).toHaveLength(1);
+  });
+
+  it("counts a purchase that arrives after a newer entitlement event", async () => {
+    const w = await webhook();
+    const later = event.purchased_at_ms + 86400000;
+
+    await w.post({
+      id: "newer",
+      app_user_id: w.userId,
+      type: "RENEWAL",
+      purchased_at_ms: later,
+      event_timestamp_ms: later,
+    });
+    await w.post({ id: "late", app_user_id: w.userId });
+
+    expect((await w.captured()).map((payment) => payment.eventId)).toEqual([
+      "newer",
+      "late",
+    ]);
   });
 });

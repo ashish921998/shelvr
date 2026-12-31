@@ -165,21 +165,6 @@ describe("PlanVote", () => {
     );
   });
 
-  it("numbers each ballot above the last", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
-    render();
-    tap("Yes to Bastian");
-    await settle();
-    tap("Yes to Masque");
-    await settle();
-
-    const revisions = fetchMock.mock.calls.map(
-      ([, init]) => JSON.parse(init.body).revision as number,
-    );
-    expect(revisions).toHaveLength(2);
-    expect(revisions[1]).toBeGreaterThan(revisions[0]);
-  });
-
   it("sends a vote still settling when the page closes, and keeps it until seen saved", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     render();

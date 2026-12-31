@@ -63,9 +63,12 @@ fail() {
 }
 
 dismiss_system_dialog() {
-  local center
-  center=$(find_node android:id/aerr_wait center)
-  [[ -z $center ]] || { log "dismissing a system 'isn't responding' dialog"; adb shell input tap $center; }
+  local title button=close center
+  [[ -n $(find_node android:id/aerr_wait present) ]] || return 0
+  title=$(find_node android:id/alertTitle text) || return 0
+  [[ -n $title && $title != *Shelvr* ]] || button=wait
+  center=$(find_node "android:id/aerr_$button" center) || return 0
+  [[ -z $center ]] || { log "tapping $button on a system dialog: ${title:-untitled}"; adb shell input tap $center || true; }
 }
 
 wait_for() {
@@ -133,13 +136,23 @@ scroll_profile() {
 }
 
 account() {
-  tap open_profile
-  wait_for sign_out 60
+  local id deadline
+  tap open_profile >&2
+  wait_for sign_out 60 >&2
   sleep 2
   scroll_profile up
-  find_node account_id text
+  deadline=$((SECONDS + 30))
+  until id=$(find_node account_id text) && [[ -n $id ]]; do
+    ((SECONDS < deadline)) || break
+    sleep 2
+    dismiss_system_dialog >&2
+  done
   scroll_profile down
+  echo "$id"
 }
+
+source "$(dirname "${BASH_SOURCE[0]}")/emulator-dns.sh"
+wait_for_dns
 
 adb shell pm clear "$PKG" >/dev/null
 adb logcat -c || true
@@ -213,6 +226,8 @@ scroll_profile up
 until [[ ,$(find_node city_stamps text), == *,austin,* ]]; do
   ((SECONDS < deadline)) || fail "the account has no Austin stamp: '$(find_node city_stamps text)'" failure-stamp
   sleep 2
+  dismiss_system_dialog
+  scroll_profile up
 done
 shot 18-profile
 
@@ -263,6 +278,7 @@ deadline=$((SECONDS + 30))
 until [[ -n $(find_node appearance_warmDark selected) ]]; do
   ((SECONDS < deadline)) || fail "Warm dark is not selected after 30s" failure-warm-dark
   sleep 1
+  dismiss_system_dialog
 done
 sleep 1
 shot 21b-settings-warm-dark

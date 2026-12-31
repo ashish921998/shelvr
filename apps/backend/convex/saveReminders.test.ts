@@ -291,67 +291,13 @@ describe("choosing a save reminder", () => {
     expect((await preferencesRow())?.nextReminderAt).toBe(NOW + DAY);
   });
 
-  it("makes room for a weekly shelf due within the day", async () => {
-    const { prepare, reminders, preferencesRow } = await setup({
+  it("still reminds someone whose weekly shelf date has passed", async () => {
+    const { prepare, reminders } = await setup({
       saves: [[2, article]],
       preferences: {
         weeklyShelfEnabled: true,
-        nextDigestAt: NOW + 15 * 60 * 60 * 1000,
+        nextDigestAt: NOW - 30 * DAY,
       },
-    });
-    await prepare();
-    expect(await reminders()).toEqual([]);
-    expect((await preferencesRow())?.nextReminderAt).toBe(NOW + DAY);
-  });
-
-  it("holds no room for a weekly shelf only the Swift iOS app would get", async () => {
-    const { t, userId, prepare, reminders } = await setup({
-      saves: [[2, article]],
-      preferences: {
-        weeklyShelfEnabled: true,
-        nextDigestAt: NOW + 15 * 60 * 60 * 1000,
-      },
-    });
-    await t.run(async (ctx) => {
-      const device = await ctx.db
-        .query("notificationDevices")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .unique();
-      await ctx.db.patch(device!._id, {
-        registrationId: "swift-registration",
-        nativeToken: "a1b2",
-        nativeKind: "apns",
-      });
-    });
-    await prepare();
-    expect(await reminders()).toMatchObject([{ kind: "read" }]);
-  });
-
-  it("does not count a pending shelf that only a Swift iOS device would get", async () => {
-    const { t, userId, prepare, reminders } = await setup({
-      saves: [[2, article]],
-      preferences: {
-        weeklyShelfEnabled: true,
-        nextDigestAt: NOW + 7 * DAY,
-      },
-    });
-    await t.run(async (ctx) => {
-      const device = await ctx.db
-        .query("notificationDevices")
-        .withIndex("by_user", (q) => q.eq("userId", userId))
-        .unique();
-      await ctx.db.patch(device!._id, {
-        nativeToken: "a1b2",
-        nativeKind: "apns",
-      });
-      await ctx.db.insert("weeklyDigests", {
-        userId,
-        weekStart: NOW,
-        itemIds: [],
-        createdAt: NOW - 60 * 1000,
-        deliveryStatus: "pending",
-        deliveryNextAttemptAt: NOW,
-      });
     });
     await prepare();
     expect(await reminders()).toMatchObject([{ kind: "read" }]);
@@ -531,7 +477,7 @@ describe("choosing a save reminder", () => {
     ]);
   });
 
-  it("skips an article already planned as a trip stop", async () => {
+  it("skips an article planned on a trip day, but not one that left the trip's space", async () => {
     const { t, userId, ids, prepare, reminders } = await setup({
       saves: [
         [2, article],
@@ -541,12 +487,24 @@ describe("choosing a save reminder", () => {
     await t.run(async (ctx) => {
       const spaceId = await ctx.db.insert("spaces", { userId, name: "Lisbon" });
       await ctx.db.insert("spaceItems", { userId, spaceId, itemId: ids[0] });
+      await ctx.db.insert("spaceItems", {
+        userId,
+        spaceId,
+        itemId: ids[1],
+        status: "dismissed",
+      });
       const stop = { name: "Café", why: "saved", slot: "morning" as const };
       await ctx.db.insert("trips", {
         userId,
         spaceId,
         pace: "easy",
-        days: [{ areas: [], stops: [{ ...stop, itemId: ids[0] }], gaps: [] }],
+        days: [
+          {
+            areas: [],
+            stops: ids.map((itemId) => ({ ...stop, itemId })),
+            gaps: [],
+          },
+        ],
         wishlist: [],
       });
     });
@@ -914,7 +872,29 @@ describe("delivering a save reminder", () => {
     });
     await context.prepare();
     const [reminder] = await context.reminders();
-    return { ...context, reminder };
+    const send = () =>
+      context.t.action(internal.notificationDelivery.sendReminder, {
+        reminderId: reminder._id,
+      });
+    return { ...context, reminder, send };
+  }
+
+  function mockExpoTicket() {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  function mockExpoTicketAndReceipt() {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
+        .mockResolvedValue(json({ "ticket-a": { status: "ok" } })),
+    );
   }
 
   const sendJobs = async (t: Awaited<ReturnType<typeof queued>>["t"]) =>
@@ -927,14 +907,9 @@ describe("delivering a save reminder", () => {
     ).length;
 
   it("names the save, links straight to it, and tags the kind", async () => {
-    const { t, reminder } = await queued();
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    const { reminder, send } = await queued();
+    const fetchMock = mockExpoTicket();
+    await send();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual([
       {
         to: "token-a",
@@ -954,18 +929,13 @@ describe("delivering a save reminder", () => {
   });
 
   it("names the device's registration in the reminder", async () => {
-    const { t, reminder } = await queued();
+    const { t, reminder, send } = await queued();
     await t.run(async (ctx) => {
       const device = await ctx.db.query("notificationDevices").unique();
       await ctx.db.patch(device!._id, { registrationId: "REG-A" });
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    const fetchMock = mockExpoTicket();
+    await send();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].data).toEqual({
       url: `/item/${reminder.itemId}`,
       kind: "read_reminder",
@@ -975,13 +945,11 @@ describe("delivering a save reminder", () => {
   });
 
   it("closes a cook reminder queued before recipes were retired, unsent", async () => {
-    const { t, reminder } = await queued();
+    const { t, reminder, send } = await queued();
     await t.run((ctx) => ctx.db.patch(reminder._id, { kind: "cook" }));
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    await send();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await t.run((ctx) => ctx.db.get(reminder._id))).toMatchObject({
       deliveryStatus: "failed",
@@ -990,32 +958,22 @@ describe("delivering a save reminder", () => {
   });
 
   it("names the save in the device's language", async () => {
-    const { t, reminder } = await queued();
+    const { t, send } = await queued();
     await t.run(async (ctx) => {
       const device = await ctx.db.query("notificationDevices").unique();
       await ctx.db.patch(device!._id, { locale: "ja" });
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    const fetchMock = mockExpoTicket();
+    await send();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].title).toBe(
       translations.ja.reminder.read.title,
     );
   });
 
   it("asks about the place and links to the save it came from", async () => {
-    const { t, reminder } = await queued("visit");
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    const { reminder, send } = await queued("visit");
+    const fetchMock = mockExpoTicket();
+    await send();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0]).toMatchObject({
       title: "From your saved places",
       body: "Still want to go to “As Bifanas do Afonso”?",
@@ -1024,24 +982,19 @@ describe("delivering a save reminder", () => {
   });
 
   it("does not name a place removed since it was queued", async () => {
-    const { t, userId, reminder } = await queued("visit");
+    const { t, userId, send } = await queued("visit");
     await t.run((ctx) =>
       ctx.db.insert("placeRemovals", removalOf("As Bifanas do Afonso", userId)),
     );
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    const fetchMock = mockExpoTicket();
+    await send();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].body).toBe(
       "Still want to go to “Castelo de São Jorge”?",
     );
   });
 
   it("moves on to the next place, or stays quiet, after a We went since", async () => {
-    const { t, userId, reminder } = await queued("visit");
+    const { t, userId, reminder, send } = await queued("visit");
     const went = (name: string) =>
       t.run((ctx) =>
         ctx.db.insert("placeVisits", {
@@ -1053,13 +1006,8 @@ describe("delivering a save reminder", () => {
         }),
       );
     await went("As Bifanas do Afonso");
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    const fetchMock = mockExpoTicket();
+    await send();
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].body).toBe(
       "Still want to go to “Castelo de São Jorge”?",
     );
@@ -1077,9 +1025,7 @@ describe("delivering a save reminder", () => {
       );
     const quiet = vi.fn();
     vi.stubGlobal("fetch", quiet);
-    await second.t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: second.reminder._id,
-    });
+    await second.send();
     expect(quiet).not.toHaveBeenCalled();
     const [closed] = await second.reminders();
     expect(closed).toMatchObject({
@@ -1089,18 +1035,8 @@ describe("delivering a save reminder", () => {
   });
 
   it("records one send event once the receipt settles", async () => {
-    const { t, reminder, userId } = await queued();
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
-        .mockResolvedValue(json({ "ticket-a": { status: "ok" } })),
-    );
-    const send = () =>
-      t.action(internal.notificationDelivery.sendReminder, {
-        reminderId: reminder._id,
-      });
+    const { t, reminder, userId, send } = await queued();
+    mockExpoTicketAndReceipt();
     const telemetry = async () =>
       (
         await t.run((ctx) =>
@@ -1128,15 +1064,8 @@ describe("delivering a save reminder", () => {
   });
 
   it("counts a push Expo accepted as delivered when the switch turns off", async () => {
-    const { t, reminder } = await queued();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(json([{ status: "ok", id: "ticket-a" }])),
-    );
-    const send = () =>
-      t.action(internal.notificationDelivery.sendReminder, {
-        reminderId: reminder._id,
-      });
+    const { t, reminder, send } = await queued();
+    mockExpoTicket();
     await send();
     expect(await t.run((ctx) => ctx.db.get(reminder._id))).toMatchObject({
       deliveryStatus: "pending",
@@ -1156,18 +1085,8 @@ describe("delivering a save reminder", () => {
   });
 
   it("does not remind about a save twice when the phone signed out before the receipt came", async () => {
-    const { t, reminder, prepare, due, reminders } = await queued();
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
-        .mockResolvedValue(json({ "ticket-a": { status: "ok" } })),
-    );
-    const send = () =>
-      t.action(internal.notificationDelivery.sendReminder, {
-        reminderId: reminder._id,
-      });
+    const { t, reminder, prepare, due, reminders, send } = await queued();
+    mockExpoTicketAndReceipt();
     const signedIn = (enabled: boolean) =>
       t.run(async (ctx) => {
         const device = await ctx.db
@@ -1197,9 +1116,7 @@ describe("delivering a save reminder", () => {
 
     const deleted = await queued();
     await deleted.t.run((ctx) => ctx.db.delete(deleted.reminder.itemId));
-    await deleted.t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: deleted.reminder._id,
-    });
+    await deleted.send();
     expect(
       await deleted.t.run((ctx) => ctx.db.get(deleted.reminder._id)),
     ).toMatchObject({ deliveryStatus: "failed", deliveryError: "no_items" });
@@ -1209,9 +1126,7 @@ describe("delivering a save reminder", () => {
       const row = await ctx.db.query("notificationPreferences").unique();
       await ctx.db.patch(row!._id, { remindersEnabled: false });
     });
-    await off.t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: off.reminder._id,
-    });
+    await off.send();
     expect(
       await off.t.run((ctx) => ctx.db.get(off.reminder._id)),
     ).toMatchObject({
@@ -1222,14 +1137,12 @@ describe("delivering a save reminder", () => {
   });
 
   it("closes a reminder whose owner is gone instead of queueing it again", async () => {
-    const { t, userId, reminder } = await queued();
+    const { t, userId, reminder, send } = await queued();
     await t.run((ctx) => ctx.db.delete(userId));
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const before = await sendJobs(t);
-    await t.action(internal.notificationDelivery.sendReminder, {
-      reminderId: reminder._id,
-    });
+    await send();
     await t.mutation(internal.notificationDelivery.recover, {});
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await t.run((ctx) => ctx.db.get(reminder._id))).toMatchObject({
@@ -1240,15 +1153,8 @@ describe("delivering a save reminder", () => {
   });
 
   it("closes a reminder already sent once when its owner is gone, with no send event", async () => {
-    const { t, userId, reminder } = await queued();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(json([{ status: "ok", id: "ticket-a" }])),
-    );
-    const send = () =>
-      t.action(internal.notificationDelivery.sendReminder, {
-        reminderId: reminder._id,
-      });
+    const { t, userId, reminder, send } = await queued();
+    mockExpoTicket();
     await send();
     const sent = await t.run((ctx) => ctx.db.get(reminder._id));
     expect(sent?.deliveryRecipients).toMatchObject([{ state: "receipt" }]);
@@ -1288,12 +1194,8 @@ describe("delivering a save reminder", () => {
   });
 
   it("drops a reminder that could not go out the same day", async () => {
-    const { t, reminder } = await queued();
+    const { t, reminder, send } = await queued();
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    const send = () =>
-      t.action(internal.notificationDelivery.sendReminder, {
-        reminderId: reminder._id,
-      });
     await send();
     vi.setSystemTime(NOW + 6 * 60 * 60 * 1000);
     await send();
@@ -1304,13 +1206,9 @@ describe("delivering a save reminder", () => {
   });
 
   it("does not say an article is unread once it was opened before a retry", async () => {
-    const { t, reminder, open } = await queued();
+    const { t, reminder, open, send } = await queued();
     const fetchMock = vi.fn().mockRejectedValue(new Error("offline"));
     vi.stubGlobal("fetch", fetchMock);
-    const send = () =>
-      t.action(internal.notificationDelivery.sendReminder, {
-        reminderId: reminder._id,
-      });
     await send();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await open(reminder.itemId, NOW + 60_000);
@@ -1325,7 +1223,7 @@ describe("delivering a save reminder", () => {
   });
 
   it("counts a reminder one device confirmed, even if another never answered", async () => {
-    const { t, reminder, userId } = await queued();
+    const { t, reminder, userId, send } = await queued();
     await t.run((ctx) =>
       ctx.db.insert("notificationDevices", {
         userId,
@@ -1347,10 +1245,6 @@ describe("delivering a save reminder", () => {
         )
         .mockResolvedValue(json({ "ticket-a": { status: "ok" } })),
     );
-    const send = () =>
-      t.action(internal.notificationDelivery.sendReminder, {
-        reminderId: reminder._id,
-      });
     await send();
     const row = await t.run((ctx) => ctx.db.get(reminder._id));
     vi.setSystemTime(row!.deliveryNextAttemptAt!);

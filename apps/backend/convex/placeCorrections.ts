@@ -326,7 +326,7 @@ export const savePlaces = authedMutation({
       await ctx.scheduler.runAfter(0, internal.placePins.locateItem, {
         itemId: item._id,
       });
-    if (await aiAllowed(ctx, ctx.userId)) await requestCityPhotos(ctx, cities);
+    await requestCityPhotos(ctx, [{ ...item, cities }]);
     return null;
   },
 });

@@ -139,28 +139,6 @@ export async function setTestConsent(
   else await ctx.db.patch(row._id, values);
 }
 
-export async function latestDigest(
-  t: { run: TestBackend["run"] },
-  userId: string,
-): Promise<(Doc<"weeklyDigests"> & { items: Doc<"items">[] }) | null> {
-  return await t.run(async (ctx) => {
-    const digest = await ctx.db
-      .query("weeklyDigests")
-      .withIndex("by_user", (q) => q.eq("userId", userId))
-      .order("desc")
-      .first();
-    if (digest === null) return null;
-    const items: Doc<"items">[] = [];
-    for (const itemId of digest.itemIds) {
-      const item = await ctx.db.get(itemId);
-      if (item !== null && item.userId === userId && item.status === "ready") {
-        items.push(item);
-      }
-    }
-    return { ...digest, items };
-  });
-}
-
 export async function rotateTokenDuringApnsRefusal(
   t: TestBackend,
 ): Promise<() => Promise<boolean>> {
@@ -346,12 +324,6 @@ export async function expectProviderRefsConsistent(
     reviews: await ctx.db.query("placeMatchReviews").collect(),
   }));
   const byId = new Map(places.map((place) => [place._id, place]));
-  const surviving = (id: Id<"places">) => {
-    const place = byId.get(id);
-    if (place?.mergedInto === undefined) return place;
-    const target = byId.get(place.mergedInto);
-    return target?.mergedInto === undefined ? target : undefined;
-  };
   const owner = new Map<RefKey, Id<"places">>();
   for (const ref of refs) {
     const key: RefKey = `${ref.provider}|${ref.ref}`;
@@ -385,8 +357,7 @@ export async function expectProviderRefsConsistent(
       ).toBeUndefined();
       const key: RefKey = `${provider}|${ref}`;
       const set = holders.get(key) ?? new Set();
-      const survivor = surviving(place._id);
-      if (survivor) set.add(survivor._id);
+      set.add(place._id);
       holders.set(key, set);
     }
   for (const [key, set] of holders) {
@@ -416,13 +387,8 @@ export async function expectProviderRefsConsistent(
         active.length,
         `${place.name} ${provider} active refs`,
       ).toBeLessThanOrEqual(1);
-      const mirror =
-        provider === "apple"
-          ? place.appleId
-          : provider === "overture"
-            ? place.overtureId
-            : undefined;
       if (provider !== "apple" && provider !== "overture") continue;
+      const mirror = provider === "apple" ? place.appleId : place.overtureId;
       if (active.length === 1)
         expect(mirror, `${place.name} ${provider} mirror`).toBe(active[0].ref);
     }

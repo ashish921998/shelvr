@@ -168,7 +168,6 @@ const DATE_TAGS = [
 /** Categories an Apple pin can carry and still be a dessert or coffee stop the save is about. */
 const FOOD_CATEGORIES = new Set(["Restaurant", "Cafe", "Bakery"]);
 
-/** Kinds a date night can happen at. */
 const DATE_KINDS = new Set<PlaceKind>([
   "food",
   "coffee",
@@ -177,10 +176,8 @@ const DATE_KINDS = new Set<PlaceKind>([
   "activities",
 ]);
 
-/** Every word or phrase a kind or date night listens for. */
 const KNOWN_WORDS = [...Object.values(TAG_KINDS).flat(), ...DATE_TAGS];
 
-/** A tag or known phrase as its lowercase words, punctuation dropped. */
 function wordsOf(text: string): string[] {
   return text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }

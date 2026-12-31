@@ -1,7 +1,7 @@
 import {
   visibleSave,
+  visibleSaves,
   visibleCitySave,
-  visibleItemPlaces,
   userRemovals,
   type Removal,
 } from "./model/placeRemovals";
@@ -34,7 +34,7 @@ import {
 import { logEvent } from "./model/log";
 import { rateLimiter } from "./model/rateLimiter";
 import { approximateDocBytes, takeWithinBytes } from "./model/readBudget";
-import { userVisits, visitMatcher } from "./model/placeVisits";
+import { userVisits, visitMatcher, type VisitMark } from "./model/placeVisits";
 import {
   cityKey,
   countCities,
@@ -278,41 +278,41 @@ export async function toItemCard(
 }
 
 export async function toItemCards(ctx: QueryCtx, items: Doc<"items">[]) {
-  const removals = items.length ? await userRemovals(ctx, items[0].userId) : [];
-  return await Promise.all(
-    items.map((item) => toItemCard(ctx, item, removals)),
-  );
+  const visible = await visibleSaves(ctx, items);
+  return await Promise.all(visible.map((item) => toItemCard(ctx, item, [])));
 }
 
-async function readySavePlaceRows(
-  ctx: QueryCtx,
-  userId: string,
-): Promise<Doc<"savePlaces">[]> {
-  const { rows, bytes } = await takeWithinBytes(
-    ctx.db
-      .query("savePlaces")
-      .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
-      .order("desc"),
-    {
-      maxRows: CITY_SCAN_ROWS,
-      maxBytes: CITY_SCAN_BYTES,
-      sizeOf: (row) => approximateDocBytes(placeSaveOf(row)),
-    },
-  );
-  if (rows.length >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES) {
-    logEvent("info", "ready_scan_limit_reached", {
-      rows: rows.length,
-      limit: rows.length >= CITY_SCAN_ROWS ? "rows" : "bytes",
-    });
+async function* readySavePlaceRows(ctx: QueryCtx, userId: string) {
+  let rows = 0;
+  let bytes = 0;
+  const places = ctx.db
+    .query("savePlaces")
+    .withIndex("by_user_and_savedAt", (q) => q.eq("userId", userId))
+    .order("desc");
+  for await (const row of places) {
+    const save = placeSaveOf(row);
+    rows++;
+    bytes += approximateDocBytes(save);
+    const full = rows >= CITY_SCAN_ROWS || bytes >= CITY_SCAN_BYTES;
+    if (full) {
+      logEvent("info", "ready_scan_limit_reached", {
+        rows,
+        limit: rows >= CITY_SCAN_ROWS ? "rows" : "bytes",
+      });
+    }
+    yield { row, save };
+    if (full) break;
   }
-  return rows;
 }
 
 export async function rawReadyPlaceSavesNewestFirst(
   ctx: QueryCtx,
   userId: string,
 ): Promise<PlaceSave[]> {
-  return (await readySavePlaceRows(ctx, userId)).map(placeSaveOf);
+  const saves = [];
+  for await (const { save } of readySavePlaceRows(ctx, userId))
+    saves.push(save);
+  return saves;
 }
 
 export async function readyPlaceSavesNewestFirst(
@@ -327,6 +327,32 @@ export async function readyPlaceSavesNewestFirst(
   return saves.map((save) => visibleCitySave(save, decisions));
 }
 
+export async function readyCityRows(
+  ctx: QueryCtx,
+  userId: string,
+  city: string,
+  limit: number,
+  removals?: readonly Removal[],
+) {
+  const wanted = cityKey(city);
+  if (wanted === "" || limit <= 0) return { rows: [], decisions: [] };
+  const pending = removals ?? userRemovals(ctx, userId);
+  async function select() {
+    const matches = [];
+    let known = removals;
+    for await (const { row, save: raw } of readySavePlaceRows(ctx, userId)) {
+      known ??= await pending;
+      const save = visibleCitySave(raw, known);
+      if (!save.cities?.some((name) => cityKey(name) === wanted)) continue;
+      matches.push({ row, save });
+      if (matches.length === limit) break;
+    }
+    return matches;
+  }
+  const [rows, decisions] = await Promise.all([select(), pending]);
+  return { rows, decisions };
+}
+
 /** The user's ready saves in one city, newest first, capped at `limit`. */
 export async function readyCitySaves(
   ctx: QueryCtx,
@@ -336,12 +362,16 @@ export async function readyCitySaves(
   removals?: readonly Removal[],
   maxBytes = CITY_SCAN_BYTES,
 ): Promise<Doc<"items">[]> {
-  if (cityKey(city) === "") return [];
-  const decisions = removals ?? (await userRemovals(ctx, userId));
-  const saves = await readyPlaceSavesNewestFirst(ctx, userId, decisions);
+  const { rows, decisions } = await readyCityRows(
+    ctx,
+    userId,
+    city,
+    limit,
+    removals,
+  );
   return await fullReadySaves(
     ctx,
-    citySaves(saves, city, limit),
+    rows.map(({ save }) => save),
     decisions,
     maxBytes,
   );
@@ -388,13 +418,12 @@ export function citySaves<T extends { cities?: string[] }>(
     .slice(0, limit);
 }
 
-function coverCandidates(items: PlaceSave[], key: string): PlaceSave[] {
+function coverCandidates(items: PlaceSave[]): PlaceSave[] {
   return (
     items
       .filter(
         (item) =>
-          (item.storageId !== undefined || item.heroImageUrl !== undefined) &&
-          (item.cities ?? []).some((name) => cityKey(name) === key),
+          item.storageId !== undefined || item.heroImageUrl !== undefined,
       )
       // Stable, so saves naming as many cities stay newest first.
       .sort(
@@ -413,7 +442,7 @@ function coverCandidates(items: PlaceSave[], key: string): PlaceSave[] {
  */
 async function cityCovers(
   ctx: QueryCtx,
-  items: PlaceSave[],
+  groups: Map<string, PlaceSave[]>,
   cities: string[],
 ): Promise<Map<string, string>> {
   const urls = new Map<Id<"items">, string | null>();
@@ -430,7 +459,7 @@ async function cityCovers(
   for (const city of cities) {
     const key = cityKey(city);
     if (key !== "" && !order.has(key)) {
-      order.set(key, coverCandidates(items, key));
+      order.set(key, coverCandidates(groups.get(key) ?? []));
     }
   }
   const firsts = new Set(
@@ -481,36 +510,36 @@ export const listCities = authedQuery({
   ),
   handler: async (ctx) => {
     const items = await readyPlaceSavesNewestFirst(ctx, ctx.userId);
-    const visits = await userVisits(ctx, ctx.userId, items);
-    const cities = countCities(items)
-      .map(({ city, count }) => {
-        const pins = uniquePlacePins(
-          items
-            .filter((item) =>
-              (item.cities ?? []).some(
-                (name) => cityKey(name) === cityKey(city),
-              ),
-            )
-            .slice(0, CITY_ITEMS_MAX)
-            .flatMap((item) => pinsForCity(item, city)),
-        );
-        const visited = visitMatcher(visits, pins);
-        const visitedCount = pins.filter((pin) => visited(pin)).length;
-        return {
-          city,
-          // Older installed clients use count as the number of saves.
-          count,
-          placeCount: pins.length,
-          ...(visitedCount > 0 ? { visitedCount } : {}),
-        };
-      })
-      .sort(
-        (a, b) => b.placeCount - a.placeCount || (a.city < b.city ? -1 : 1),
+    const groups = new Map<string, PlaceSave[]>();
+    let visits: VisitMark[] | undefined;
+    const cities = [];
+    for (const { city, count, saves } of countCities(items)) {
+      groups.set(cityKey(city), saves);
+      const pins = uniquePlacePins(
+        saves
+          .slice(0, CITY_ITEMS_MAX)
+          .flatMap((item) => pinsForCity(item, city)),
       );
+      let visitedCount = 0;
+      if (pins.length > 0) {
+        visits ??= await userVisits(ctx, ctx.userId, items);
+        visitedCount = pins.filter(visitMatcher(visits, pins)).length;
+      }
+      cities.push({
+        city,
+        // Older installed clients use count as the number of saves.
+        count,
+        placeCount: pins.length,
+        ...(visitedCount > 0 ? { visitedCount } : {}),
+      });
+    }
+    cities.sort(
+      (a, b) => b.placeCount - a.placeCount || (a.city < b.city ? -1 : 1),
+    );
     const names = cities.map(({ city }) => city);
     const [photos, covers] = await Promise.all([
       cityPhotoUrls(ctx, names),
-      cityCovers(ctx, items, names),
+      cityCovers(ctx, groups, names),
     ]);
     return cities.map((entry) => {
       const key = cityKey(entry.city);
@@ -574,22 +603,14 @@ export const listCitySaves = authedQuery({
   args: { city: v.string() },
   returns: v.array(citySaveValidator),
   handler: async (ctx, args) => {
-    const wanted = cityKey(args.city);
-    if (wanted === "") return [];
-    const [rows, removals] = await Promise.all([
-      readySavePlaceRows(ctx, ctx.userId),
-      userRemovals(ctx, ctx.userId),
-    ]);
-    const picked = rows.flatMap((row) => {
-      const save = visibleCitySave(placeSaveOf(row), removals);
-      return (save.cities ?? []).some((city) => cityKey(city) === wanted)
-        ? [{ row, save }]
-        : [];
-    });
+    const { rows } = await readyCityRows(
+      ctx,
+      ctx.userId,
+      args.city,
+      CITY_ITEMS_MAX,
+    );
     return await Promise.all(
-      picked
-        .slice(0, CITY_ITEMS_MAX)
-        .map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
+      rows.map(({ row, save }) => citySaveRow(ctx, row, save, args.city)),
     );
   },
 });
@@ -706,12 +727,12 @@ export async function readShareProgress(
   ctx: QueryCtx,
   userId: Id<"users">,
   id: Id<"items">,
+  preview: Doc<"itemOperations">["sharePreview"],
 ) {
   const item = await ctx.db.get(id);
   if (!item || item.userId !== userId || item.type !== "link") return null;
   const { status } = item;
   if (status === "processing") {
-    const preview = (await linkOperation(ctx, item))?.sharePreview;
     if (
       preview &&
       preview.runId === item.processingRunId &&
@@ -766,7 +787,6 @@ export const getItem = authedQuery({
       .query("spaceItems")
       .withIndex("by_item", (q) => q.eq("itemId", item._id))
       .collect();
-    // The space reads and the image URL go out together.
     const [rows, enriched] = await Promise.all([
       Promise.all(
         joins
@@ -781,6 +801,15 @@ export const getItem = authedQuery({
     return { ...enriched, spaces };
   },
 });
+
+async function toSearchCards(ctx: QueryCtx, matches: Doc<"items">[]) {
+  return await Promise.all(
+    matches.map(async (item) => ({
+      ...(await toItemCard(ctx, item, [])),
+      places: item.places,
+    })),
+  );
+}
 
 export const searchCityItemsPage = authedQuery({
   args: {
@@ -802,17 +831,34 @@ export const searchCityItemsPage = authedQuery({
         q.search("searchText", query).eq("userId", ctx.userId),
       )
       .paginate(args.paginationOpts);
-    const removals = await userRemovals(ctx, ctx.userId);
-    const matches = result.page
-      .map((item) => visibleItemPlaces(item, removals))
-      .filter((item) => item.cities?.some((city) => cityKey(city) === wanted));
-    const page = await Promise.all(
-      matches.map(async (item) => ({
-        ...(await toItemCard(ctx, item, [])),
-        places: item.places,
-      })),
+    const matches = result.page.filter((item) =>
+      item.cities?.some((city) => cityKey(city) === wanted),
     );
-    return { ...result, page };
+    const visible = await visibleSaves(ctx, matches);
+    return { ...result, page: await toSearchCards(ctx, visible) };
+  },
+});
+
+async function searchMatches(ctx: QueryCtx, userId: Id<"users">, term: string) {
+  const query = searchQueryText(term);
+  if (!query) return [];
+  const items = await ctx.db
+    .query("items")
+    .withSearchIndex("search_text", (q) =>
+      q.search("searchText", query).eq("userId", userId),
+    )
+    .take(50);
+  return await visibleSaves(ctx, items);
+}
+
+export const searchItemCards = authedQuery({
+  args: { query: v.string() },
+  returns: v.array(
+    itemCardValidator.extend({ places: v.optional(v.array(v.string())) }),
+  ),
+  handler: async (ctx, args) => {
+    const matches = await searchMatches(ctx, ctx.userId, args.query);
+    return await toSearchCards(ctx, matches);
   },
 });
 
@@ -824,23 +870,12 @@ export const searchItems = authedQuery({
     }),
   ),
   handler: async (ctx, args) => {
-    const { userId } = ctx;
-    const query = searchQueryText(args.query);
-    if (query === "") {
-      return [];
-    }
-    const items = await ctx.db
-      .query("items")
-      .withSearchIndex("search_text", (q) =>
-        q.search("searchText", query).eq("userId", userId),
-      )
-      .take(50);
-    const removals = await userRemovals(ctx, userId);
+    const matches = await searchMatches(ctx, ctx.userId, args.query);
     return await Promise.all(
-      items.map(async (raw) => {
-        const item = visibleItemPlaces(raw, removals);
-        return { ...(await enrichItem(ctx, item, [])), places: item.places };
-      }),
+      matches.map(async (item) => ({
+        ...(await enrichItem(ctx, item, [])),
+        places: item.places,
+      })),
     );
   },
 });
@@ -871,10 +906,17 @@ export const backfillPlaceSearch = internalMutation({
   },
 });
 
+async function syncNewSave(ctx: MutationCtx, itemId: Id<"items">) {
+  const item = await ctx.db.get(itemId);
+  if (item === null) throw new Error("Item not found");
+  await syncSavePlaceOf(ctx, item);
+  return item;
+}
+
 async function saveIntoSpace(
   ctx: MutationCtx,
   userId: string,
-  itemId: Id<"items">,
+  item: Doc<"items">,
   spaceId: Id<"spaces">,
 ): Promise<void> {
   const space = await ctx.db.get(spaceId);
@@ -884,13 +926,12 @@ async function saveIntoSpace(
       message: "Space not found",
     });
   }
-  const item = await ctx.db.get(itemId);
   await ctx.db.insert("spaceItems", {
     userId,
     spaceId,
-    itemId,
+    itemId: item._id,
     status: "saved",
-    savedAt: item?._creationTime ?? Date.now(),
+    savedAt: item._creationTime,
   });
 }
 
@@ -1352,9 +1393,9 @@ export async function finalizeImageImportForUser(
     tags: [],
     searchText: "",
   });
-  await syncSavePlace(ctx, itemId);
+  const item = await syncNewSave(ctx, itemId);
   if (args.spaceId !== undefined) {
-    await saveIntoSpace(ctx, userId, itemId, args.spaceId);
+    await saveIntoSpace(ctx, userId, item, args.spaceId);
   }
   await ctx.db.patch(op._id, {
     status: "complete",
@@ -1366,7 +1407,7 @@ export async function finalizeImageImportForUser(
     runId: run.processingRunId,
     captureContext: args.captureContext,
   });
-  await scheduleSaveTelemetry(ctx, itemId, {
+  await scheduleSaveTelemetry(ctx, item, {
     sessionId: args.analyticsSessionId,
     saveSource: args.saveSource,
     operationId: args.operationId,
@@ -1598,10 +1639,10 @@ async function createLinkOrNote(
         ? buildSearchText({ tags: [], note: payload.note })
         : "",
   });
-  await syncSavePlace(ctx, itemId);
+  const item = await syncNewSave(ctx, itemId);
   if (free) await recordFreeSave(ctx, userId, itemId);
   if (options.spaceId !== undefined) {
-    await saveIntoSpace(ctx, userId, itemId, options.spaceId);
+    await saveIntoSpace(ctx, userId, item, options.spaceId);
   }
   await ctx.scheduler.runAfter(0, internal.ai.processItem, {
     itemId,
@@ -1613,7 +1654,7 @@ async function createLinkOrNote(
       ? { previewShare: true }
       : {}),
   });
-  await scheduleSaveTelemetry(ctx, itemId, {
+  await scheduleSaveTelemetry(ctx, item, {
     sessionId: options.analyticsSessionId,
     saveSource: options.saveSource,
     operationId: options.operationId,
@@ -1664,12 +1705,12 @@ export async function createReadyPlaceSave(
         }
       : {}),
   });
-  await syncSavePlace(ctx, itemId);
+  const item = await syncNewSave(ctx, itemId);
   if (free) {
     await recordFreeSave(ctx, userId, itemId);
     await settleFreeSave(ctx, itemId);
   }
-  await scheduleSaveTelemetry(ctx, itemId, telemetry);
+  await scheduleSaveTelemetry(ctx, item, telemetry);
   if (!pin) {
     await ctx.scheduler.runAfter(locateAfterMs, internal.placePins.locateItem, {
       itemId,
@@ -1683,13 +1724,13 @@ export async function createReadyPlaceSave(
       { itemId },
     );
   }
-  await requestCityPhotos(ctx, cities);
+  await requestCityPhotos(ctx, [item]);
   return itemId;
 }
 
 async function scheduleSaveTelemetry(
   ctx: MutationCtx,
-  itemId: Id<"items">,
+  item: Doc<"items">,
   telemetry?: {
     sessionId?: string;
     saveSource?: SaveSource;
@@ -1698,10 +1739,8 @@ async function scheduleSaveTelemetry(
     storedBytes?: number;
   },
 ): Promise<void> {
-  const item = await ctx.db.get(itemId);
-  if (!item) return;
   await ctx.scheduler.runAfter(0, internal.analytics.captureSave, {
-    itemId,
+    itemId: item._id,
     userId: item.userId,
     itemType: item.type,
     savedAt: item._creationTime,
@@ -2114,10 +2153,12 @@ export const finalizeItem = internalMutation({
     await clearSharePreview(ctx, item);
     const patch = completionPatch(item, args, allowed);
     await ctx.db.patch(args.itemId, patch);
-    await syncSavePlace(ctx, args.itemId);
+    await syncSavePlaceOf(ctx, { ...item, ...patch });
     await settleFreeSave(ctx, args.itemId);
     if (allowed) {
-      await requestCityPhotos(ctx, patch.cities ?? item.cities ?? []);
+      await requestCityPhotos(ctx, [
+        { ...item, cities: patch.cities ?? item.cities },
+      ]);
     }
     if (
       allowed &&
@@ -2195,10 +2236,6 @@ export const pinListPlaces = internalMutation({
   },
 });
 
-/**
- * Once the run settled a list save: names its list pins, and adds the rest of the list as one ready save per
- * part while the owner still has Pro; a part already saved stays as it is.
- */
 export const addPlaceListParts = internalMutation({
   args: {
     itemId: v.id("items"),
@@ -2225,7 +2262,6 @@ export const addPlaceListParts = internalMutation({
         itemId: args.itemId,
       });
     }
-    // The other parts are new saves, so they need Pro now, not just when the list was saved.
     const url = item.url;
     const saved = await ctx.db
       .query("items")
@@ -2250,7 +2286,7 @@ export const addPlaceListParts = internalMutation({
     ) {
       return 0;
     }
-    let added = 0;
+    const added = [];
     for (const part of fresh) {
       const cities = normalizeCities(part.cities);
       const places = normalizePlaces(part.places, cities);
@@ -2301,13 +2337,10 @@ export const addPlaceListParts = internalMutation({
           itemId: partId,
         });
       }
-      added++;
+      added.push({ _id: partId, userId: item.userId, cities });
     }
-    await requestCityPhotos(
-      ctx,
-      fresh.flatMap((part) => normalizeCities(part.cities)),
-    );
-    return added;
+    await requestCityPhotos(ctx, added);
+    return added.length;
   },
 });
 

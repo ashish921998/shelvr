@@ -100,6 +100,22 @@ describe("durable digest delivery", () => {
     });
   });
 
+  it("does not say an older save was saved this week", async () => {
+    const { t, digestId } = await seed();
+    const now = Date.now() + 8 * 24 * 60 * 60 * 1000;
+    vi.setSystemTime(now);
+    await t.run((ctx) => ctx.db.patch(digestId, { createdAt: now }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    const [payload] = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(payload.body).toBe(
+      translations.en.namedShelfSingle.replace("%{title}", "A note"),
+    );
+  });
+
   it("resends with the same collapse id so a second copy replaces the first", async () => {
     const { t, digestId, advance } = await seed();
     const fetchMock = vi
@@ -777,35 +793,6 @@ describe("durable digest delivery", () => {
     });
   });
 
-  it("recovers legacy unsent digests without resending completed ones", async () => {
-    const { t, userId, digestId, digest } = await seed();
-    const completedId = await t.run(async (ctx) => {
-      const original = await ctx.db.get(digestId);
-      await ctx.db.patch(digestId, {
-        deliveryStatus: undefined,
-        deliveryNextAttemptAt: undefined,
-      });
-      return ctx.db.insert("weeklyDigests", {
-        userId,
-        weekStart: Date.now() - 7 * 86400000,
-        createdAt: Date.now() - 7 * 86400000,
-        itemIds: original!.itemIds,
-        deliveredAt: Date.now() - 7 * 86400000,
-      });
-    });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(json([{ status: "ok", id: "ticket-a" }]));
-    vi.stubGlobal("fetch", fetchMock);
-    await t.mutation(internal.notificationDelivery.recover, {});
-    await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((await digest())?.deliveryRecipients?.[0].state).toBe("receipt");
-    expect(
-      (await t.run((ctx) => ctx.db.get(completedId)))?.deliveryStatus,
-    ).toBe("complete");
-  });
-
   it("names a fully enriched save ahead of one guessed from its URL", async () => {
     const { t, userId, digestId } = await seed();
     await t.run(async (ctx) => {
@@ -840,7 +827,7 @@ describe("durable digest delivery", () => {
 
   it("records one send event when delivery reaches a terminal state", async () => {
     vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
-    const { t, userId, digestId, advance } = await seed();
+    const { t, userId, digestId } = await seed();
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json([{ status: "ok", id: "ticket-a" }]))
@@ -856,7 +843,6 @@ describe("durable digest delivery", () => {
         )
       ).filter((job) => job.name.includes("captureNotification"));
     expect(await telemetry()).toHaveLength(0);
-    await advance();
     vi.setSystemTime(firstSendAt + 45 * 60 * 1000);
     await t.action(internal.notificationDelivery.send, { digestId });
     const jobs = await telemetry();
@@ -938,6 +924,22 @@ describe("durable digest delivery", () => {
     expect(await sendJobs(t)).toBe(0);
   });
 
+  it("closes a digest whose owner began deleting, and sends nothing", async () => {
+    const { t, userId, digestId, digest } = await seed();
+    await t.run((ctx) => ctx.db.patch(userId, { deleting: true }));
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await t.action(internal.notificationDelivery.send, { digestId });
+    await t.mutation(internal.notificationDelivery.recover, {});
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await digest()).toMatchObject({
+      deliveryStatus: "failed",
+      deliveryError: "owner_unavailable",
+    });
+    expect((await digest())?.deliveryNextAttemptAt).toBeUndefined();
+    expect(await sendJobs(t)).toBe(0);
+  });
+
   it("closes a digest already sent once when its owner is gone, with no send event", async () => {
     const { t, userId, digestId, digest, advance } = await seed();
     vi.stubGlobal(
@@ -987,22 +989,19 @@ describe("first-vote push", () => {
   });
   afterEach(() => vi.unstubAllEnvs());
 
-  async function voteLink(
-    options: { city?: string; locale?: string; device?: boolean } = {},
-  ) {
+  async function voteLink(options: { city?: string; locale?: string } = {}) {
     const t = newConvexTest();
     const now = Date.now();
     const { userId, spaceId, shareId, itemIds } = await t.run(async (ctx) => {
       const userId = await ctx.db.insert("users", { name: "Ashish" });
-      if (options.device !== false)
-        await ctx.db.insert("notificationDevices", {
-          userId,
-          token: "token-a",
-          enabled: true,
-          platform: "ios",
-          lastSeenAt: now,
-          ...(options.locale !== undefined ? { locale: options.locale } : {}),
-        });
+      await ctx.db.insert("notificationDevices", {
+        userId,
+        token: "token-a",
+        enabled: true,
+        platform: "ios",
+        lastSeenAt: now,
+        ...(options.locale !== undefined ? { locale: options.locale } : {}),
+      });
       const spaceId = await ctx.db.insert("spaces", { userId, name: "City" });
       const itemIds = [];
       for (const title of ["Jo's Coffee", "Houndstooth Coffee"])

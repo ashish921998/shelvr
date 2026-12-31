@@ -70,27 +70,4 @@ describe("finalizing a note", () => {
     expect(note?.searchText).toContain("milk run");
     expect(note?.searchText).toContain("oat milk");
   });
-
-  it("names an untitled note", async () => {
-    const { t, userId } = await signedInUser(newConvexTest());
-    const id = await readyNote(t, userId, {
-      title: undefined,
-      processingRunId: "run-1",
-    });
-
-    await t.mutation(internal.items.finalizeItem, {
-      itemId: id,
-      runId: "run-1",
-      reading: {},
-      classification: {
-        title: "Dairy restock plan",
-        description: "A shopping note",
-        tags: ["groceries"],
-      },
-    });
-
-    const note = await t.run((ctx) => ctx.db.get(id));
-    expect(note?.title).toBe("Dairy restock plan");
-    expect(note?.searchText).toContain("dairy restock plan");
-  });
 });

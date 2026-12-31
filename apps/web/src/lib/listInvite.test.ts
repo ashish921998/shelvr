@@ -1,20 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { publicLinkLoaderChecks } from "@/test/publicLinkLoader";
 
 import { inviteHeading, inviteSummary, loadListInvite } from "./listInvite";
 
 const mocks = vi.hoisted(() => ({ serverLog: vi.fn() }));
 vi.mock("@/lib/serverLog", () => ({ serverLog: mocks.serverLog }));
-
-beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn());
-  vi.stubEnv("CONVEX_SITE_URL", "https://deployment.convex.site");
-  mocks.serverLog.mockReset();
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
 
 const invite = {
   inviterName: "Ashish",
@@ -25,12 +16,9 @@ const invite = {
 };
 
 describe("loadListInvite", () => {
-  it("is unavailable without a Convex deployment", async () => {
-    vi.stubEnv("CONVEX_SITE_URL", "");
-    vi.stubEnv("CONVEX_URL", "");
-    expect(await loadListInvite("abc")).toEqual({ outcome: "unavailable" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
+  const checks = publicLinkLoaderChecks(loadListInvite, mocks.serverLog);
+
+  it("is unavailable without a Convex deployment", checks.withoutDeployment);
 
   it("fetches the invite uncached", async () => {
     vi.mocked(fetch).mockResolvedValue(
@@ -43,17 +31,7 @@ describe("loadListInvite", () => {
     );
   });
 
-  it("tells a dead link from an outage", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }));
-    expect(await loadListInvite("gone")).toEqual({ outcome: "missing" });
-    expect(mocks.serverLog).not.toHaveBeenCalled();
-
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }));
-    expect(await loadListInvite("x")).toEqual({ outcome: "unavailable" });
-    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
-    expect(await loadListInvite("x")).toEqual({ outcome: "unavailable" });
-    expect(mocks.serverLog).toHaveBeenCalledTimes(2);
-  });
+  it("tells a dead link from an outage", checks.missingVersusOutage);
 });
 
 describe("invite copy", () => {

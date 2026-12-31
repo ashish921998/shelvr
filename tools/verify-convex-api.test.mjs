@@ -173,29 +173,34 @@ test("an unchanged tree says so", () => {
   );
 });
 
-test("a validator reached through a re-export is part of the contract", () => {
+function reexportedValidatorDiff(alias) {
+  const name = alias ?? "tagValidator";
   const leaf = (extra) => `
 import { v } from "convex/values";
 export const tagValidator = v.object({ name: v.string()${extra} });
 `;
   const relay = `
 import { tagValidator } from "./model/tags";
-export { tagValidator };
+export { tagValidator${alias ? ` as ${alias}` : ""} };
 `;
   const api = `
 import { v } from "convex/values";
 import { query } from "./_generated/server";
-import { tagValidator } from "./tags";
+import { ${name} } from "./tags";
 
 export const listTags = query({
   args: {},
-  returns: v.array(tagValidator),
+  returns: v.array(${name}),
   handler: async () => [],
 });
 `;
   const build = (extra) =>
     signatures(tree({ "model/tags": leaf(extra), tags: relay, api }));
-  const diff = diffSignatures(build(""), build(", color: v.string()"));
+  return diffSignatures(build(""), build(", color: v.string()"));
+}
+
+test("a validator reached through a re-export is part of the contract", () => {
+  const diff = reexportedValidatorDiff();
   assert.deepEqual(diff.changed, ["api:listTags"]);
   assert.equal(isBreaking(diff), true);
 });
@@ -244,28 +249,7 @@ test("changing a query to a mutation is a change", () => {
 });
 
 test("a validator re-exported under a different name is still followed", () => {
-  const leaf = (extra) => `
-import { v } from "convex/values";
-export const tagValidator = v.object({ name: v.string()${extra} });
-`;
-  const relay = `
-import { tagValidator } from "./model/tags";
-export { tagValidator as publicTag };
-`;
-  const api = `
-import { v } from "convex/values";
-import { query } from "./_generated/server";
-import { publicTag } from "./tags";
-
-export const listTags = query({
-  args: {},
-  returns: v.array(publicTag),
-  handler: async () => [],
-});
-`;
-  const build = (extra) =>
-    signatures(tree({ "model/tags": leaf(extra), tags: relay, api }));
-  const diff = diffSignatures(build(""), build(", color: v.string()"));
+  const diff = reexportedValidatorDiff("publicTag");
   assert.deepEqual(diff.changed, ["api:listTags"]);
 });
 

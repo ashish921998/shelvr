@@ -83,6 +83,7 @@ import {
   searchQueues,
   tasteQueries,
   type DayTrip,
+  type PlannedSearch,
   type PlannedStop,
   type Suggestion,
 } from "./model/tripSuggest";
@@ -157,8 +158,6 @@ export function unvisitedSavedPlaces(
   const places = suggestSavedPlaces(
     claim.sources,
     new Set(claim.been.map(placeKey)),
-    Number.MAX_SAFE_INTEGER,
-    { distinctSaves: true },
   );
   return places.flatMap<{ place: PlanPlace; pin: SavedPin | null }>((place) => {
     const matching = claim.pins.filter((pin) => pinNamesPlace(pin, place));
@@ -275,6 +274,19 @@ function suggestedStop(found: Suggestion): PlannedStop {
   return { source: "suggested", ...poi };
 }
 
+function searchBatch(maps: Maps, batch: readonly PlannedSearch[]) {
+  maps.left -= batch.length;
+  return Promise.all(
+    batch.map((search) =>
+      appleMapsSearchPlaces(maps.token, search.query, {
+        near: search.at,
+        categories: search.categories,
+        ...(maps.lang !== undefined ? { lang: maps.lang } : {}),
+      }),
+    ),
+  );
+}
+
 /** Apple Maps places for the chosen interests, searched from the saves' taste first, balanced across interests. */
 async function suggestStops(
   claim: Claim,
@@ -333,17 +345,8 @@ async function suggestStops(
       Math.min(interests.length, maps.left),
     );
     if (batch.length === 0) break;
-    maps.left -= batch.length;
     searches += batch.length;
-    const replies = await Promise.all(
-      batch.map((search) =>
-        appleMapsSearchPlaces(maps.token, search.query, {
-          near: search.at,
-          categories: search.categories,
-          ...(maps.lang !== undefined ? { lang: maps.lang } : {}),
-        }),
-      ),
-    );
+    const replies = await searchBatch(maps, batch);
     batch.forEach((search, i) => {
       for (const found of replies[i]) {
         seen.push(found);
@@ -388,16 +391,7 @@ async function suggestDayTripStops(
     maps.left,
   );
   if (planned.length === 0) return { stops: [], searches: 0 };
-  maps.left -= planned.length;
-  const replies = await Promise.all(
-    planned.map((search) =>
-      appleMapsSearchPlaces(maps.token, search.query, {
-        near: search.at,
-        categories: search.categories,
-        ...(maps.lang !== undefined ? { lang: maps.lang } : {}),
-      }),
-    ),
-  );
+  const replies = await searchBatch(maps, planned);
   const been = new Set(claim.been.map(placeKey));
   const visited = visitAtPin(claim.visitMarks);
   const kept: { name: string; lat: number; lng: number; appleId?: string }[][] =
@@ -587,7 +581,6 @@ async function planTrip(
   },
   claim: Claim,
 ): Promise<PlannedTrip> {
-  // No interests means no suggestions: the trip is planned from the saves alone.
   const interests = claim.interests;
   // The city, the stay and points from the saves would all reach Apple, so a declined
   // account plans from its stored pins alone, as pin lookup does.
@@ -771,6 +764,14 @@ const MIN_SEARCH_CHARS = 2;
 const MAX_SEARCH_CHARS = 100;
 const MAX_SEARCH_RESULTS = 15;
 
+async function openCitySearch(ctx: ActionCtx, locale: string | undefined) {
+  const allowed = await ctx.runMutation(
+    internal.tripPlannerData.claimCitySearchInternal,
+    {},
+  );
+  return allowed ? openMaps(appleLang(locale)) : null;
+}
+
 export const searchTripCities = action({
   args: { query: v.string(), locale: v.optional(v.string()) },
   returns: v.array(
@@ -784,14 +785,7 @@ export const searchTripCities = action({
     const query = args.query.trim();
     if (query.length < MIN_SEARCH_CHARS || query.length > MAX_CITY_CHARS)
       return [];
-    if (
-      !(await ctx.runMutation(
-        internal.tripPlannerData.claimCitySearchInternal,
-        {},
-      ))
-    )
-      return [];
-    const maps = await openMaps(appleLang(args.locale));
+    const maps = await openCitySearch(ctx, args.locale);
     return maps === null
       ? []
       : appleMapsSearchCities(maps.token, query, maps.lang);
@@ -893,14 +887,7 @@ export const searchTripStays = action({
       args.countries.some((code) => !countryName(code))
     )
       return { available: true, places: [] };
-    if (
-      !(await ctx.runMutation(
-        internal.tripPlannerData.claimCitySearchInternal,
-        {},
-      ))
-    )
-      return SEARCH_UNAVAILABLE;
-    const maps = await openMaps(appleLang(args.locale));
+    const maps = await openCitySearch(ctx, args.locale);
     if (maps === null) return SEARCH_UNAVAILABLE;
     const city = args.city?.trim().slice(0, MAX_CITY_CHARS);
     const places = await appleMapsFindPlaces(

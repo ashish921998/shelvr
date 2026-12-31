@@ -103,7 +103,6 @@ function tripDays(days: number): number {
   return Math.min(MAX_TRIP_DAYS, Math.max(MIN_TRIP_DAYS, whole));
 }
 
-/** The interests in the order asked, each once. */
 function tripInterests(interests: TripInterest[]): TripInterest[] {
   return [...new Set(interests)];
 }
@@ -789,10 +788,13 @@ async function placeStop(
   stopId: Id<"tripStops">,
   day: number,
   index: number,
+  othersOnDay?: Doc<"tripStops">[],
 ): Promise<void> {
-  const others = (await stopsOnDay(ctx, plan._id, day)).filter(
-    (stop) => stop._id !== stopId,
-  );
+  const others =
+    othersOnDay ??
+    (await stopsOnDay(ctx, plan._id, day)).filter(
+      (stop) => stop._id !== stopId,
+    );
   const at = Number.isFinite(index)
     ? Math.min(others.length, Math.max(0, Math.round(index)))
     : others.length;
@@ -806,8 +808,12 @@ async function placeStop(
 }
 
 /** My trips' counts follow the days; the unplanned stops are not part of the trip yet. */
-async function recount(ctx: MutationCtx, plan: Doc<"tripPlans">) {
-  const planned = (await stopsOf(ctx, plan._id)).filter(
+async function recount(
+  ctx: MutationCtx,
+  plan: Doc<"tripPlans">,
+  stops?: Pick<Doc<"tripStops">, "day" | "source">[],
+) {
+  const planned = (stops ?? (await stopsOf(ctx, plan._id))).filter(
     (stop) => stop.day !== UNPLANNED_DAY,
   );
   await ctx.db.patch(plan._id, {
@@ -982,8 +988,14 @@ async function putStop(
       order: 0,
     });
   }
-  await placeStop(ctx, plan, stopId, day, index);
-  await recount(ctx, plan);
+  const others =
+    stops.length < MAX_TRIP_STOPS
+      ? stops.filter((stop) => stop._id !== stopId)
+      : undefined;
+  const destination = others?.filter((stop) => stop.day === day);
+  await placeStop(ctx, plan, stopId, day, index, destination);
+  const placed = { day, source: (existing ?? next).source };
+  await recount(ctx, plan, others && [...others, placed]);
   return stopId;
 }
 

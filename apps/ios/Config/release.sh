@@ -8,9 +8,6 @@ destination=${2:-upload}
 case "$destination" in upload | export) ;; *) usage ;; esac
 
 ios=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
-out="$ios/build/release-$build"
-rm -rf "$out"
-mkdir -p "$out"
 
 debug_token=$(sed -n 's/^POSTHOG_PROJECT_TOKEN=//p' "$ios/.env.local" 2>/dev/null | tail -n 1)
 if [ -n "$debug_token" ] && [ "${POSTHOG_PROJECT_TOKEN:-}" = "$debug_token" ]; then
@@ -28,9 +25,17 @@ if [ -n "${APP_STORE_CONNECT_KEY_ID:-}" ]; then
     -authenticationKeyPath "$APP_STORE_CONNECT_KEY_PATH"
 fi
 
+mkdir -p "$ios/build"
+release="$ios/build/release-$build"
+out=$(mktemp -d "$release.XXXXXX")
+trap 'rm -rf "$out"' EXIT
+warn() { echo "$*" >&2 || :; }
+
 xcodebuild -project "$ios/Shelvr.xcodeproj" -scheme Shelvr -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$out/Shelvr.xcarchive" \
   -allowProvisioningUpdates "$@" CURRENT_PROJECT_VERSION="$build" archive
+trap 'warn "Release $destination did not finish. Archive retained at $out/Shelvr.xcarchive"' EXIT
+trap 'exit 1' HUP INT TERM
 
 cat >"$out/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -47,5 +52,24 @@ cat >"$out/ExportOptions.plist" <<PLIST
 </plist>
 PLIST
 
+previous="$out.previous"
+rename() {
+  node -e 'require("node:fs").renameSync(...process.argv.slice(1))' "$1" "$2"
+}
+recover() {
+  [ -d "$out" ] || return 0
+  if [ -d "$previous" ] && ! rename "$previous" "$release"; then
+    warn "Could not restore $release. Previous release retained at $previous"
+  fi
+  warn "Release $destination completed but local publication failed. Archive retained at $out/Shelvr.xcarchive"
+}
+
 xcodebuild -exportArchive -archivePath "$out/Shelvr.xcarchive" -exportPath "$out" \
   -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates "$@"
+trap recover EXIT
+
+if [ -d "$release" ]; then rename "$release" "$previous"; fi
+rename "$out" "$release"
+if [ -d "$previous" ] && ! rm -rf "$previous"; then
+  warn "Warning: Release succeeded, but cleanup failed for the backup at $previous"
+fi

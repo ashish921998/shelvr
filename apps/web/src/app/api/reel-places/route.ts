@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 
-import {
-  WAITLIST_CLIENT_IP_HEADER,
-  WAITLIST_SECRET_HEADER,
-  clientIp,
-  forwardErrorCategory,
-} from "@/lib/convexForward";
+import { convexJsonHeaders, forwardErrorCategory } from "@/lib/convexForward";
 import { convexSiteUrl } from "@/lib/convexSiteUrl";
 import { parseReelLink, parseReelPlaces } from "@/lib/reelPlaces";
 import {
@@ -54,14 +49,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const ip = clientIp(request);
     const response = await fetch(`${siteUrl}/reel-places`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        [WAITLIST_SECRET_HEADER]: secret,
-        ...(ip ? { [WAITLIST_CLIENT_IP_HEADER]: ip } : {}),
-      },
+      headers: convexJsonHeaders(request, secret),
       body: JSON.stringify({ url }),
       signal: AbortSignal.timeout(30_000),
     });

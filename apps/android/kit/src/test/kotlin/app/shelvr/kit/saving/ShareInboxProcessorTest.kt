@@ -191,14 +191,13 @@ class ShareInboxProcessorTest {
         assertEquals("freePlan.leftBody", refusal.copyKey)
         assertTrue(refusal.requiresPro)
         val attempt = ShareInboxProcessor.Attempt(share)
-        assertEquals(listOf(ShareInboxProcessor.Event.Started(attempt),
-            ShareInboxProcessor.Event.Failed(attempt, "pro_required")), events)
+        assertEquals(listOf<ShareInboxProcessor.Event>(ShareInboxProcessor.Event.Failed(attempt, "pro_required")), events)
         assertEquals("link", attempt.kind)
 
         saver.refuseLink = null
         events.clear()
         assertNull(processor.drain("first") { events += it })
-        assertEquals(listOf(ShareInboxProcessor.Event.Started(attempt), ShareInboxProcessor.Event.Saved(1)), events)
+        assertEquals(listOf<ShareInboxProcessor.Event>(ShareInboxProcessor.Event.Saved(1)), events)
         assertEquals(listOf(share.value), saver.sentLinks)
         assertTrue(inbox.batches().isEmpty())
     }

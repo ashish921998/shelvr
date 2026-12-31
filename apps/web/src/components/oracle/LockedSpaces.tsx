@@ -10,8 +10,8 @@ export default function LockedSpaces({
     <section className="mt-5 rounded-3xl border border-dashed border-line-strong bg-card px-6 py-6 sm:px-8">
       <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">
         {unlocked
-          ? `${names.length} more spaces the oracle sees`
-          : `${names.length} more spaces, locked`}
+          ? `${names.length} more themes the oracle sees`
+          : `${names.length} more themes, locked`}
       </h3>
       <ul className="mt-3 flex flex-wrap gap-2">
         {names.map((name, i) => (

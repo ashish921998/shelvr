@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
 
-import AppStoreButton from "@/components/AppStoreButton";
 import Logo from "@/components/common/Logo";
+import GuideSteps from "@/components/guides/GuideSteps";
+import PragueMapFigure from "@/components/guides/PragueMapFigure";
 import Footer from "@/components/home/Footer";
 import { pageMetadata } from "@/lib/siteMetadata";
 
@@ -48,40 +48,13 @@ export default function ImportGoogleMapsListPage() {
               to Shelvr on iPhone, and its places land on a map of their city,
               next to the ones you saved from Reels and TikToks.
             </p>
-            <ol className="mt-8 grid list-decimal gap-5 border-t border-line pt-6 pl-5 marker:font-bold">
-              {steps.map((step) => (
-                <li key={step.title} className="pl-1">
-                  <h2 className="text-lg font-bold">{step.title}</h2>
-                  <p className="mt-1 max-w-[52ch] leading-relaxed text-pretty text-muted">
-                    {step.body}
-                  </p>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-6">
-              <AppStoreButton source="hero" />
-            </div>
+            <GuideSteps steps={steps} />
           </div>
 
-          <figure className="w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-cream shadow-card">
-            <Image
-              src="/images/landing/app-prague-map.jpg"
-              alt="Shelvr’s map of Prague with pins for Kampa Park, Hemingway Bar, and Café Louvre"
-              width={1056}
-              height={863}
-              sizes="(min-width: 1024px) 460px, (min-width: 640px) 576px, 94vw"
-              className="block h-auto w-full"
-            />
-            <figcaption className="grid gap-2 border-t border-line p-5 sm:p-6">
-              <span className="font-display text-3xl leading-tight">
-                Your lists and your reels, one map
-              </span>
-              <span className="leading-relaxed text-muted">
-                Places from a Google Maps list sit on the same city map as the
-                ones you found in videos, ready for a date or a trip.
-              </span>
-            </figcaption>
-          </figure>
+          <PragueMapFigure title="Your lists and your reels, one map">
+            Places from a Google Maps list sit on the same city map as the ones
+            you found in videos, ready for a date or a trip.
+          </PragueMapFigure>
         </div>
 
         <div className="mt-12 grid gap-6 border-t border-line pt-6 text-base leading-relaxed text-muted sm:mt-16 sm:grid-cols-2 sm:gap-10">

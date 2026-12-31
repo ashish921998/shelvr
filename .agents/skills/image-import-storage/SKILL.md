@@ -38,7 +38,7 @@ step.
 
 ## Coverage
 
-Last confirmed to describe the code at **869a3a76**. Move this commit forward only
+Last confirmed to describe the code at **a6742a24f**. Move this commit forward only
 after you have checked that every action below still matches its function at the new
 commit.
 
@@ -50,7 +50,7 @@ commit.
 | `Finish`       | `finishImageUpload` with a `storageId`, `items.ts`                         |
 | `Abort`        | the `finally` call to `finishImageUpload` with no `storageId`, `http.ts`   |
 | `Attach`       | `attachImageUploadForUser`, `items.ts`                                     |
-| `Finalize`     | `finalizeImageImportForUser`, `items.ts`                                   |
+| `Finalize`     | `finalizeImageImportForUser`, `items.ts` (atomic save and completion)      |
 | `DeleteItem`   | `deleteItem`, `items.ts`                                                   |
 | `StaleCleanup` | `cleanupStaleImageImports`, `items.ts`                                     |
 | `OrphanSweep`  | `cleanupOrphanStorage`, `items.ts`                                         |
@@ -60,7 +60,7 @@ commit.
 To see whether covered code moved since the sync commit:
 
 ```bash
-git log --oneline 869a3a76..HEAD -- {apps/backend,apps/native}/convex/{items,http,crons,model/storage}.ts
+git log --oneline a6742a24f..HEAD -- {apps/backend,apps/native}/convex/{items,http,crons,model/storage}.ts
 ```
 
 Then read the diff of each listed function, not just the commit messages.

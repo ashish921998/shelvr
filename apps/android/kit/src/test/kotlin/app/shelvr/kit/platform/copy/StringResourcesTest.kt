@@ -72,7 +72,7 @@ class StringResourcesTest {
     fun everyMessageReadsBackAsTheCatalogText() {
         for (locale in StringResources.catalogLocales(locales)) {
             val catalog = StringResources.parse(File(locales, "$locale.json").readText())
-            val read = readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
+            val read = readLocale(locale)
             assertEquals(locale, read.getValue(StringResources.LOCALE_NAME))
             for ((key, message) in catalog) {
                 val name = StringResources.resourceName(key)
@@ -85,11 +85,32 @@ class StringResourcesTest {
     }
 
     @Test
+    fun navigationPlanningAndProLabelsResolveToTheSelectedLanguage() {
+        val labels = mapOf(
+            "action_add" to "common.add",
+            "action_go_out" to "plan.goOut",
+            "plan_go_out" to "plan.goOut",
+            "go_out_question" to "goOut.question",
+            "trip_start_date" to "tripSetup.startDate",
+            "item_needs_pro" to "item.needsPro",
+        )
+        val defaults = readXml(File(resources, "values/strings.xml")) +
+            readXml(File(resources, "values/city_strings.xml")) +
+            readXml(File(resources, "values/library_strings.xml"))
+        val translations = StringResources.catalogLocales(locales).associateWith(::readLocale)
+        for ((name, key) in labels) {
+            val target = StringResources.resourceName(key)
+            assertEquals(name, "@string/$target", defaults[name])
+            for ((locale, strings) in translations) assertFalse("$locale $name", strings[target].isNullOrBlank())
+        }
+    }
+
+    @Test
     fun noGeneratedNameCollidesWithAHandWrittenString() {
-        val generated = readBack(File(resources, "values/${StringResources.FILE_NAME}")).keys.map { it.substringBefore('#') }.toSet()
+        val generated = readXml(File(resources, "values/${StringResources.FILE_NAME}")).keys.map { it.substringBefore('#') }.toSet()
         val handWritten = resources.listFiles()!!.filter { it.name.startsWith("values") }
             .flatMap { dir -> dir.listFiles()!!.filter { it.extension == "xml" && it.name != StringResources.FILE_NAME } }
-            .flatMap { readBack(it).keys }
+            .flatMap { readXml(it).keys }
         assertEquals(emptyList<String>(), handWritten.filter { it in generated })
     }
 
@@ -97,7 +118,7 @@ class StringResourcesTest {
     fun frenchAndGermanMatchTheirSnapshots() {
         for (locale in listOf("fr", "de")) {
             val snapshot = javaClass.classLoader.getResource("locale-snapshots/$locale.txt")!!.readText()
-            val read = readBack(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
+            val read = readLocale(locale)
             val rendered = snapshot.lines().filter(String::isNotBlank).joinToString("\n", postfix = "\n") { line ->
                 val name = line.substringBefore(" = ")
                 "$name = ${read[name]}"
@@ -106,13 +127,17 @@ class StringResourcesTest {
         }
     }
 
-    private fun readBack(file: File): Map<String, String> {
+    private fun readLocale(locale: String) =
+        readXml(File(resources, "${StringResources.directory(locale)}/${StringResources.FILE_NAME}"))
+            .mapValues { (_, text) -> unescape(text) }
+
+    private fun readXml(file: File): Map<String, String> {
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val values = mutableMapOf<String, String>()
         val strings = document.getElementsByTagName("string")
         for (i in 0 until strings.length) {
             val element = strings.item(i) as Element
-            values[element.getAttribute("name")] = unescape(element.textContent)
+            values[element.getAttribute("name")] = element.textContent
         }
         val plurals = document.getElementsByTagName("plurals")
         for (i in 0 until plurals.length) {
@@ -120,7 +145,7 @@ class StringResourcesTest {
             val items = element.getElementsByTagName("item")
             for (j in 0 until items.length) {
                 val item = items.item(j) as Element
-                values["${element.getAttribute("name")}#${item.getAttribute("quantity")}"] = unescape(item.textContent)
+                values["${element.getAttribute("name")}#${item.getAttribute("quantity")}"] = item.textContent
             }
         }
         return values

@@ -20,7 +20,9 @@ import {
   signedInUser,
 } from "./test.setup";
 import { api, internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx } from "./_generated/server";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { visitMatcher } from "./model/placeVisits";
 import { rateLimiter } from "./model/rateLimiter";
 
@@ -28,7 +30,14 @@ const PARIS = { lat: 48.8566, lng: 2.3522 };
 const NEXT_DOOR = { lat: 48.8576, lng: 2.3522 };
 const LONDON = { lat: 51.5074, lng: -0.1278 };
 
-async function setup(options: { pro?: boolean } = {}) {
+function legacyTigreVisit(userId: Id<"users">, itemId: Id<"items">) {
+  return { userId, key: "tigre", name: "Tigre", itemId, visitedAt: 1 };
+}
+
+async function setup(
+  options: { pro?: boolean } = {},
+  save: Pick<Doc<"items">, "cities" | "heroImageUrl" | "placePins"> = {},
+) {
   const backend = newConvexTest();
   const { t, userId } = await signedInUser(backend, {
     pro: options.pro ?? true,
@@ -41,6 +50,7 @@ async function setup(options: { pro?: boolean } = {}) {
       title: "Tigre",
       tags: [],
       searchText: "Tigre",
+      ...save,
     }),
   );
   const visits = () =>
@@ -65,6 +75,14 @@ async function setup(options: { pro?: boolean } = {}) {
 }
 
 describe("setVisited", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("still takes what installed apps send, and an optional spot", () => {
     expectTypeOf<{
       itemId: Id<"items">;
@@ -382,13 +400,7 @@ describe("setVisited", () => {
         searchText: "Tigre",
         placePins: [{ name: "Tigre", ...spot }],
       });
-      await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId: sourceId,
-        visitedAt: 1,
-      });
+      await ctx.db.insert("placeVisits", legacyTigreVisit(userId, sourceId));
     });
 
     await mark("Tigre", true);
@@ -411,13 +423,7 @@ describe("setVisited", () => {
             { name: "Tigre", ...LONDON },
           ],
         });
-        await ctx.db.insert("placeVisits", {
-          userId,
-          key: "tigre",
-          name: "Tigre",
-          itemId,
-          visitedAt: 1,
-        });
+        await ctx.db.insert("placeVisits", legacyTigreVisit(userId, itemId));
       });
       await mark("Tigre", true, kind === "inferred" ? paris : dallas);
       expect((await visits())[0]?.spots).toEqual(
@@ -494,6 +500,14 @@ describe("setVisited", () => {
 });
 
 describe("listVisits", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("agrees with Home for an address-qualified legacy mark on a bare pin", async () => {
     const { t, userId, itemId } = await setup();
     const pin = { name: "Tigre", ...PARIS };
@@ -538,23 +552,9 @@ describe("listVisits", () => {
   });
 });
 
-async function testKey(): Promise<string> {
-  const pair = await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  );
-  const der = new Uint8Array(
-    await crypto.subtle.exportKey("pkcs8", pair.privateKey),
-  );
-  return btoa(String.fromCharCode(...der));
-}
-
 async function withMaps(failures = 0) {
   let failed = 0;
-  vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-  vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-  vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+  await stubAppleMapsEnv();
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input);
     if (url.pathname === "/v1/token") {
@@ -578,32 +578,26 @@ async function withMaps(failures = 0) {
 const PIN = { name: "Tigre", lat: 38.71, lng: -9.14 };
 
 async function passportSetup(options: { pro?: boolean } = {}) {
-  const backend = newConvexTest();
-  const { t, userId } = await signedInUser(backend, {
-    pro: options.pro ?? true,
+  const { backend, t, userId, itemId, visits } = await setup(options, {
+    cities: ["Lisbon"],
+    heroImageUrl: "https://example.com/tigre.jpg",
+    placePins: [PIN],
   });
-  const itemId = await t.run(async (ctx) =>
-    insertSave(ctx, {
-      userId,
-      type: "link",
-      status: "ready",
-      title: "Tigre",
-      tags: [],
-      searchText: "Tigre",
-      cities: ["Lisbon"],
-      heroImageUrl: "https://example.com/tigre.jpg",
-      placePins: [PIN],
-    }),
-  );
-  const visits = () =>
-    t.run(async (ctx) =>
-      ctx.db
-        .query("placeVisits")
-        .withIndex("by_user_and_visited", (q) => q.eq("userId", userId))
-        .collect(),
-    );
   const stamps = () => t.query(api.placeVisits.listPassportStamps, {});
   return { backend, t, userId, itemId, visits, stamps };
+}
+
+function insertPortoSave(ctx: MutationCtx, userId: Id<"users">) {
+  return insertSave(ctx, {
+    userId,
+    type: "link",
+    status: "ready",
+    title: "Tigre Porto",
+    tags: [],
+    searchText: "Tigre",
+    cities: ["Porto"],
+    placePins: [{ ...PIN, lat: 41.15, lng: -8.61 }],
+  });
 }
 
 async function settle(
@@ -613,6 +607,75 @@ async function settle(
   await run();
   await t.finishAllScheduledFunctions(vi.runOnlyPendingTimers);
 }
+
+describe("Passport city completion", () => {
+  it(
+    "reads stored locations in a fixed query budget and keeps the save cutoff for older stamps",
+    { timeout: 60_000 },
+    async () => {
+      const { t, userId } = await signedInUser(
+        newConvexTest({ transactionLimits: true }),
+      );
+      await t.run(async (ctx) => {
+        for (let i = 0; i < 44; i++) {
+          const name = `Stop ${i}`;
+          const spot = { lat: 38.71 + i / 1000, lng: -9.14 };
+          const itemId = await insertSave(ctx, {
+            userId,
+            type: "link",
+            status: "ready",
+            content: "x".repeat(100_000),
+            tags: [],
+            searchText: name,
+          });
+          await ctx.db.insert("placeVisits", {
+            userId,
+            name,
+            key: placeKey(name),
+            itemId,
+            visitedAt: i + 1,
+            spots: [spot],
+            stampPlaces: [{ ...spot, city: "Lisbon" }],
+          });
+        }
+      });
+      const stored = [{ city: "Lisbon", stamped: 44, total: 44 }];
+      const { cities, queries } = await t.run(async (ctx) => {
+        const cities = await ctx.runQuery(api.placeVisits.cityCompletion, {});
+        const { databaseQueries } = await ctx.meta.getTransactionMetrics();
+        return { cities, queries: databaseQueries.used };
+      });
+      expect(cities).toEqual(stored);
+      expect(queries).toBeLessThanOrEqual(4);
+
+      const legacy = await t.run(async (ctx) => {
+        const itemId = await insertSave(ctx, {
+          userId,
+          type: "link",
+          status: "processing",
+          placePins: [{ name: PIN.name, ...PARIS, city: "Paris" }],
+          tags: [],
+          searchText: PIN.name,
+        });
+        return ctx.db.insert("placeVisits", {
+          userId,
+          name: PIN.name,
+          key: placeKey(PIN.name),
+          itemId,
+          visitedAt: 0,
+          spots: [PARIS],
+        });
+      });
+      const completion = () => t.query(api.placeVisits.cityCompletion, {});
+      expect(await completion()).toEqual(stored);
+      await t.run((ctx) => ctx.db.patch(legacy, { visitedAt: 50 }));
+      expect(await completion()).toEqual([
+        { city: "Paris", stamped: 1, total: 1 },
+        ...stored,
+      ]);
+    },
+  );
+});
 
 describe("the passport", () => {
   beforeEach(() => {
@@ -669,11 +732,7 @@ describe("the passport", () => {
     const second = { lat: 41.15, lng: -8.61 };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [
           { ...first, city: "Lisbon", countryCode: "PT" },
           { ...second, city: "Porto", countryCode: "PT" },
@@ -695,11 +754,7 @@ describe("the passport", () => {
     const { t, userId, itemId, visits } = await passportSetup();
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [{ lat: PIN.lat, lng: PIN.lng, city: "Lisbon" }],
       });
       await ctx.db.delete(itemId);
@@ -717,11 +772,7 @@ describe("the passport", () => {
     const second = { name: "Tigre", lat: 41.15, lng: -8.61 };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [
           { lat: PIN.lat, lng: PIN.lng, city: "Lisbon" },
           { lat: second.lat, lng: second.lng, city: "Porto" },
@@ -746,11 +797,7 @@ describe("the passport", () => {
     const second = { lat: 41.15, lng: -8.61 };
     await t.run((ctx) =>
       ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [
           { lat: PIN.lat, lng: PIN.lng, city: "Lisbon", countryCode: "PT" },
           { ...second, city: "Porto", countryCode: "PT" },
@@ -886,13 +933,7 @@ describe("the passport", () => {
     const lookups = await withMaps();
     const { t, userId, itemId, stamps } = await passportSetup();
     await t.run((ctx) =>
-      ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
-      }),
+      ctx.db.insert("placeVisits", legacyTigreVisit(userId, itemId)),
     );
     await settle(t, () =>
       t.mutation(internal.placeVisits.backfillCountries, { cursor: null }),
@@ -927,13 +968,7 @@ describe("the passport", () => {
     await withMaps();
     const { t, userId, itemId, visits, stamps } = await passportSetup();
     await t.run((ctx) =>
-      ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
-      }),
+      ctx.db.insert("placeVisits", legacyTigreVisit(userId, itemId)),
     );
     await settle(t, () =>
       t.mutation(internal.placeVisits.backfillCountries, { cursor: null }),
@@ -954,13 +989,7 @@ describe("the passport", () => {
     const lookups = await withMaps();
     const { t, userId, itemId, visits } = await passportSetup();
     await t.run(async (ctx) => {
-      await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
-      });
+      await ctx.db.insert("placeVisits", legacyTigreVisit(userId, itemId));
       await ctx.db.patch(userId, { deleting: true });
     });
     await settle(t, () =>
@@ -999,18 +1028,7 @@ describe("the passport", () => {
   it("stamps the city of the pin a city page marks, and keeps the same name elsewhere unstamped", async () => {
     await withMaps();
     const { backend, t, userId, itemId, stamps } = await passportSetup();
-    await t.run((ctx) =>
-      insertSave(ctx, {
-        userId,
-        type: "link",
-        status: "ready",
-        title: "Tigre Porto",
-        tags: [],
-        searchText: "Tigre",
-        cities: ["Porto"],
-        placePins: [{ ...PIN, lat: 41.15, lng: -8.61 }],
-      }),
-    );
+    await t.run((ctx) => insertPortoSave(ctx, userId));
     await settle(backend, () =>
       t.mutation(api.placeVisits.setVisited, {
         itemId,
@@ -1093,11 +1111,7 @@ describe("the passport", () => {
     const moved = { ...PIN, lat: PIN.lat + 0.0005 };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [
           { lat: PIN.lat, lng: PIN.lng, city: "Lisbon", countryCode: "PT" },
         ],
@@ -1122,11 +1136,7 @@ describe("the passport", () => {
     const branch = { ...PIN, lat: PIN.lat + 0.001 };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         spots: [{ lat: PIN.lat, lng: PIN.lng }],
         stampPlaces: [
           { lat: PIN.lat, lng: PIN.lng, city: "Lisbon", countryCode: "ES" },
@@ -1158,11 +1168,7 @@ describe("the passport", () => {
     const moved = { ...PIN, lat: PIN.lat + 0.0005 };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [{ lat: PIN.lat, lng: PIN.lng, city: "Lisbon" }],
       });
       await patchSave(ctx, itemId, { placePins: [moved] });
@@ -1188,11 +1194,7 @@ describe("the passport", () => {
     const far = { ...PIN, lat: PIN.lat + 0.05 };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         spots: [
           { lat: PIN.lat, lng: PIN.lng },
           { lat: far.lat, lng: far.lng },
@@ -1235,11 +1237,7 @@ describe("the passport", () => {
     const corrected = { ...PIN, lat: PIN.lat + 0.00045 };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [
           { lat: PIN.lat, lng: PIN.lng, city: "Lisbon", countryCode: "ES" },
           { ...oldBranch, city: "Lisbon", countryCode: "FR" },
@@ -1264,11 +1262,7 @@ describe("the passport", () => {
     const second = { lat: PIN.lat + 0.0018, lng: PIN.lng };
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         spots: [{ lat: PIN.lat, lng: PIN.lng }, second],
         stampPlaces: [
           { lat: PIN.lat + 0.0009, lng: PIN.lng, countryCode: "FR" },
@@ -1312,11 +1306,7 @@ describe("the passport", () => {
     const { t, userId, itemId, stamps } = await passportSetup();
     await t.run(async (ctx) => {
       await ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
+        ...legacyTigreVisit(userId, itemId),
         stampPlaces: [{ lat: PIN.lat, lng: PIN.lng, city: "Lisbon" }],
       });
       await patchSave(ctx, itemId, {
@@ -1351,18 +1341,7 @@ describe("the passport", () => {
 
   it("stamps one name once in each city a batch marks it in", async () => {
     const { t, userId, itemId, stamps } = await passportSetup();
-    const porto = await t.run(async (ctx) =>
-      insertSave(ctx, {
-        userId,
-        type: "link",
-        status: "ready",
-        title: "Tigre Porto",
-        tags: [],
-        searchText: "Tigre",
-        cities: ["Porto"],
-        placePins: [{ ...PIN, lat: 41.15, lng: -8.61 }],
-      }),
-    );
+    const porto = await t.run(async (ctx) => insertPortoSave(ctx, userId));
     await t.mutation(api.placeVisits.markVisitedBefore, {
       places: [
         { itemId, name: "Tigre" },
@@ -1474,9 +1453,7 @@ describe("the passport", () => {
   });
 
   it("finds the country past a malformed result", async () => {
-    vi.stubEnv("APPLE_MAPS_PRIVATE_KEY", await testKey());
-    vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
-    vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
+    await stubAppleMapsEnv();
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: string) =>
@@ -1501,13 +1478,7 @@ describe("the passport", () => {
   it("lists stamps newest first with covers, and pins old plan marks from their save", async () => {
     const { t, userId, itemId } = await passportSetup();
     await t.run((ctx) =>
-      ctx.db.insert("placeVisits", {
-        userId,
-        key: "tigre",
-        name: "Tigre",
-        itemId,
-        visitedAt: 1,
-      }),
+      ctx.db.insert("placeVisits", legacyTigreVisit(userId, itemId)),
     );
     await t.mutation(api.placeVisits.markVisitedBefore, {
       places: [{ itemId, name: "Cervejaria" }],

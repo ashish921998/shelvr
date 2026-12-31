@@ -1,8 +1,5 @@
 import CoreImage
 import Foundation
-#if canImport(SubjectLift)
-internal import SubjectLift
-#endif
 
 /// What Siri's words ask Shelvr to cut out of a photo. "Save this chair to Shelvr" names a chair,
 /// so the capture becomes a die-cut sticker of the chair alone; "save this image" names nothing
@@ -15,14 +12,13 @@ nonisolated struct StickerTarget {
   /// The user asked for a sticker or cutout outright.
   let explicit: Bool
 
-  /// Nil when the words ask for no object. `explicit` marks words that only name the object
-  /// (`SaveImageIntent`'s "Cut Out" parameter), which is a sticker request by itself.
-  init?(words: String, explicit: Bool = false) {
+  /// Nil when the words ask for no object.
+  init?(words: String) {
     let tokens = words.lowercased()
       .components(separatedBy: CharacterSet.letters.inverted)
       .filter { !$0.isEmpty }
     let explicit =
-      explicit || tokens.contains { $0 == "sticker" || $0 == "stickers" || $0 == "cutout" }
+      tokens.contains { $0 == "sticker" || $0 == "stickers" || $0 == "cutout" }
       || zip(tokens, tokens.dropFirst()).contains { $0 == "cut" && $1 == "out" }
     // Long words are Siri describing the screen ("Screenshot of a post showing a lamp"), not
     // the user naming one thing.

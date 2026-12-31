@@ -9,7 +9,8 @@ describe("the trip planner page", () => {
 
     expect(html).toContain("Plan a trip from places you saved");
     expect(html).toContain("Personal trip planning requires Shelvr Pro.");
-    expect(html).toContain("tap Plan a trip, then Generate an itinerary");
+    expect(html).toContain("tap Plan a trip.");
+    expect(html).toContain("then tap Plan it for me.");
     expect(html).toMatch(
       /Example day in Lisbon.*Miradouro da Graça.*Time Out Market.*LX Factory.*Pastéis de Belém/,
     );

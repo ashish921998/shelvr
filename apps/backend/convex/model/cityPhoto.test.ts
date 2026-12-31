@@ -1,8 +1,11 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import bundledCityPhotos from "./bundledCityPhotos.json";
 import {
   CITY_PHOTO_MISSING_RETRY_MS,
   CITY_PHOTO_RETRY_MS,
   commonsThumbUrl,
+  hasBundledCityPhoto,
   isPhotoFile,
   isPlacePage,
   parseImageClaim,
@@ -11,6 +14,36 @@ import {
   summaryTitle,
   widenedThumbnail,
 } from "./cityPhoto";
+
+describe("hasBundledCityPhoto", () => {
+  it("matches the city photos shared by the two apps", () => {
+    const folder = new URL(
+      "../../../ios/Shelvr/CityPictures/",
+      import.meta.url,
+    );
+    const files = readdirSync(folder).filter((name) =>
+      /^library-city-.*\.jpg$/.test(name),
+    );
+    const names = Object.keys(bundledCityPhotos);
+    expect(names.map((name) => `library-city-${name}.jpg`).sort()).toEqual(
+      files.sort(),
+    );
+    for (const name of names)
+      expect(hasBundledCityPhoto(name.replaceAll("-", " "))).toBe(true);
+  });
+
+  it("requires a whole name or alias", () => {
+    for (const city of [
+      "York",
+      "Paris, Texas",
+      "New York Mills",
+      "Kyoto",
+      "東京",
+    ]) {
+      expect(hasBundledCityPhoto(city)).toBe(false);
+    }
+  });
+});
 
 describe("summaryTitle", () => {
   it("turns a city name into a Wikipedia title", () => {

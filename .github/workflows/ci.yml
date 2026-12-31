@@ -44,21 +44,21 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - &pnpm
+      - &setup-pnpm
         name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.33.0
 
       # Keep CI on the supported Node 22 line used by the release workflow.
-      - &node
+      - &setup-node
         name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: pnpm
 
-      - &install
+      - &install-dependencies
         name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -99,9 +99,9 @@ jobs:
         shard: [1, 2, 3, 4]
     steps:
       - *checkout
-      - *pnpm
-      - *node
-      - *install
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
 
       - name: Collect partial coverage for the combined check
         run: >-
@@ -138,9 +138,9 @@ jobs:
           fi
 
       - *checkout
-      - *pnpm
-      - *node
-      - *install
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
 
       - name: Download backend coverage
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -185,21 +185,13 @@ jobs:
             fetch --no-tags --unshallow --filter=blob:none origin "$GITHUB_SHA"
           test "$(git rev-parse --is-shallow-repository)" = false
 
-      - name: Set up pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.33.0
+      - *setup-pnpm
 
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: pnpm
+      - *setup-node
 
       # Reads both refs out of git rather than checking them out, but it parses
       # them with the repo's own TypeScript, so this one does need an install.
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - *install-dependencies
 
       - name: Public Convex contract
         run: node tools/verify-convex-api.mjs HEAD^1 HEAD

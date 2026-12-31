@@ -1,5 +1,6 @@
 package app.shelvr.kit.pro
 
+import app.shelvr.kit.saving.assertThrows as failing
 import java.time.Instant
 import java.time.ZoneOffset
 import kotlinx.coroutines.test.runTest
@@ -93,16 +94,6 @@ class ProRulesTest {
             calls += "finalize:$aspectRatio:$saveSource:$analyticsSessionId"
             return "item1"
         }
-    }
-
-    private suspend inline fun <reified T : Throwable> failing(block: () -> Unit): T {
-        try {
-            block()
-        } catch (error: Throwable) {
-            if (error is T) return error
-            throw error
-        }
-        throw AssertionError("Expected ${T::class.simpleName}")
     }
 
     private val photo = ImportPhoto(byteArrayOf(1, 2, 3), "image/jpeg", 1.5)

@@ -4,7 +4,6 @@ import {
   notificationLocale,
   type NativeKind,
 } from "./model/notificationFields";
-import { enabledDevices } from "./model/pushDevices";
 import { ConvexError, v } from "convex/values";
 import {
   internalMutation,
@@ -13,7 +12,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import { tripStopItemIds } from "./tripData";
 import { liveOwner, authedMutation, authedQuery } from "./model/auth";
 import { MAX_CAPTURE_TOKEN_LENGTH, sha256Hex } from "./model/captureTokens";
@@ -24,21 +23,9 @@ import {
   parseTimezoneInput,
   rebookedSchedule,
   resolveTimezone,
+  wallClockFormatter,
 } from "./model/notificationSchedule";
 import { takeWithinBytes } from "./model/readBudget";
-import {
-  SHELF_HISTORY,
-  SHELF_SCAN_BYTES,
-  SHELF_SCAN_ITEMS,
-  SHELF_SIZE,
-  archiveCheckOrder,
-  archiveLimit,
-  chooseRecent,
-  composeShelf,
-  shelfCandidates,
-  showsWeeklyShelf,
-  weekStart,
-} from "./model/weeklyShelf";
 import {
   DEFAULT_REMINDER_HOUR,
   HOUR_SAMPLE_WINDOW_MS,
@@ -65,7 +52,7 @@ import {
   tripHasSavedStop,
 } from "./model/tripEve";
 import { visibleItemPlaces, userRemovals } from "./model/placeRemovals";
-import { userVisits, visitedKeysOnItem } from "./model/placeVisits";
+import { userVisits, visitedKeysByItem } from "./model/placeVisits";
 
 const preferencesValidator = v.object({
   weeklyShelfEnabled: v.boolean(),
@@ -74,7 +61,6 @@ const preferencesValidator = v.object({
   remindersEnabled: v.boolean(),
 });
 
-export const DUE_DIGEST_BATCH_SIZE = 50;
 const DUE_REMINDER_BATCH_SIZE = 50;
 const DUE_TRIP_EVE_BATCH_SIZE = 50;
 const UPCOMING_TRIPS_SCANNED = 5;
@@ -449,160 +435,6 @@ export const markItemOpened = authedMutation({
   },
 });
 
-export const prepareDueWeeklyDigests = internalMutation({
-  args: {
-    now: v.optional(v.number()),
-    cursor: v.optional(v.string()),
-  },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    const now = args.now ?? Date.now();
-    const due = await ctx.db
-      .query("notificationPreferences")
-      .withIndex("by_enabled_and_next_digest_at", (q) =>
-        q.eq("weeklyShelfEnabled", true).lte("nextDigestAt", now),
-      )
-      .paginate({
-        cursor: args.cursor ?? null,
-        numItems: DUE_DIGEST_BATCH_SIZE,
-      });
-    for (const preferences of due.page) {
-      await ctx.scheduler.runAfter(
-        0,
-        internal.notifications.prepareWeeklyDigest,
-        {
-          userId: preferences.userId,
-          now,
-        },
-      );
-    }
-    if (!due.isDone) {
-      await ctx.scheduler.runAfter(
-        0,
-        internal.notifications.prepareDueWeeklyDigests,
-        { now, cursor: due.continueCursor },
-      );
-    }
-    return null;
-  },
-});
-
-async function wasOpened(
-  ctx: QueryCtx,
-  userId: string,
-  itemId: Id<"items">,
-): Promise<boolean> {
-  const read = await ctx.db
-    .query("itemReads")
-    .withIndex("by_user_and_item", (q) =>
-      q.eq("userId", userId).eq("itemId", itemId),
-    )
-    .unique();
-  return read !== null;
-}
-
-export const prepareWeeklyDigest = internalMutation({
-  args: { userId: v.string(), now: v.number() },
-  returns: v.null(),
-  handler: async (ctx, args) => {
-    if ((await liveOwner(ctx, args.userId)) === null) return null;
-    const preferences = await ctx.db
-      .query("notificationPreferences")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .unique();
-    if (
-      preferences === null ||
-      !preferences.weeklyShelfEnabled ||
-      preferences.nextDigestAt > args.now
-    ) {
-      return null;
-    }
-
-    const { rows: items } = await takeWithinBytes(
-      ctx.db
-        .query("items")
-        .withIndex("by_user_and_status", (q) =>
-          q.eq("userId", args.userId).eq("status", "ready"),
-        )
-        .order("desc"),
-      { maxRows: SHELF_SCAN_ITEMS, maxBytes: SHELF_SCAN_BYTES },
-    );
-    const recentDigests = await ctx.db
-      .query("weeklyDigests")
-      .withIndex("by_user", (q) => q.eq("userId", args.userId))
-      .order("desc")
-      .take(SHELF_HISTORY);
-    // A shelf that never reached a device has not shown its saves to anyone.
-    const previouslyIncluded = new Set<string>(
-      recentDigests
-        .filter(
-          (digest) =>
-            digest.deliveryStatus !== "failed" ||
-            digest.deliverySentAt !== undefined,
-        )
-        .flatMap((digest) => digest.itemIds),
-    );
-    const planned = await tripStopItemIds(ctx, args.userId);
-    const candidates = shelfCandidates(
-      items,
-      new Set([...previouslyIncluded, ...planned]),
-      args.now,
-    );
-
-    const recentOpened = await Promise.all(
-      candidates.recent.map((item) => wasOpened(ctx, args.userId, item._id)),
-    );
-    const recent = chooseRecent(
-      candidates.recent.filter((_, index) => !recentOpened[index]),
-    );
-
-    const archive: Doc<"items">[] = [];
-    const wanted = archiveLimit(recent.length);
-    for (const item of archiveCheckOrder(
-      candidates.archive,
-      args.userId,
-      args.now,
-    )) {
-      if (archive.length >= wanted) break;
-      if (!(await wasOpened(ctx, args.userId, item._id))) archive.push(item);
-    }
-    const selected = composeShelf(recent, archive);
-
-    const nextDigestAt = nextWeeklyDigestAt(args.now, preferences.timezone);
-    await ctx.db.patch(preferences._id, {
-      nextDigestAt,
-      updatedAt: args.now,
-    });
-    if (selected.length < SHELF_SIZE) {
-      return null;
-    }
-
-    const currentWeekStart = weekStart(args.now);
-    const existing = await ctx.db
-      .query("weeklyDigests")
-      .withIndex("by_user_and_week", (q) =>
-        q.eq("userId", args.userId).eq("weekStart", currentWeekStart),
-      )
-      .unique();
-    if (existing !== null) {
-      return null;
-    }
-
-    const digestId = await ctx.db.insert("weeklyDigests", {
-      userId: args.userId,
-      weekStart: currentWeekStart,
-      itemIds: selected.map((item) => item._id),
-      createdAt: args.now,
-      deliveryStatus: "pending",
-      deliveryNextAttemptAt: args.now,
-    });
-    await ctx.scheduler.runAfter(0, internal.notificationDelivery.send, {
-      digestId,
-    });
-    return null;
-  },
-});
-
 export const prepareDueSaveReminders = internalMutation({
   args: {
     now: v.optional(v.number()),
@@ -769,10 +601,9 @@ export const prepareSaveReminder = internalMutation({
         .order("desc"),
       { maxRows: REMINDER_SCAN_ROWS, maxBytes: REMINDER_SCAN_BYTES },
     );
+    const clock = wallClockFormatter(preferences.timezone);
     const hour = preferredReminderHour(
-      recent.rows.map((item) =>
-        localHour(item._creationTime, preferences.timezone),
-      ),
+      recent.rows.map((item) => localHour(item._creationTime, clock)),
     );
     await ctx.db.patch(preferences._id, {
       nextReminderAt: nextLocalHourAt(now, preferences.timezone, hour),
@@ -792,18 +623,8 @@ export const prepareSaveReminder = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", userId))
       .order("desc")
       .take(2);
-    const shelfReachable =
-      preferences.weeklyShelfEnabled &&
-      (await enabledDevices(ctx, userId, showsWeeklyShelf)).length > 0;
     const shelvesSent = digests
-      .filter(
-        (digest) =>
-          digest.deliveryStatus !== "failed" &&
-          (shelfReachable ||
-            digest.deliveryStatus !== "pending" ||
-            digest.deliverySentAt !== undefined ||
-            (digest.deliveryAttempts ?? 0) > 0),
-      )
+      .filter((digest) => digest.deliveryStatus !== "failed")
       .map((digest) => digest.createdAt);
     const tripEvesSent = (await recentEves(ctx, userId, now, WEEK_MS)).map(
       (eve) => eve.createdAt,
@@ -833,15 +654,7 @@ export const prepareSaveReminder = internalMutation({
         };
       }),
     );
-    const shelf = shelfReachable
-      ? {
-          nextAt: preferences.nextDigestAt,
-          sentThisWeek: shelvesSent.some((at) => now - at < WEEK_MS),
-        }
-      : undefined;
-    if (
-      reminderBlocked(now, sentAt, streak, shelf, upcomingEveAt) !== undefined
-    )
+    if (reminderBlocked(now, sentAt, streak, upcomingEveAt) !== undefined)
       return null;
 
     const items = await withOlderReadySaves(ctx, userId, windowStart, recent);
@@ -853,7 +666,7 @@ export const prepareSaveReminder = internalMutation({
       now,
       reminders[0]?.kind,
       await tripStopItemIds(ctx, userId),
-      (item) => visitedKeysOnItem(visits, item),
+      visitedKeysByItem(visits),
     )) {
       if (checks[candidate.kind]++ >= REMINDER_CHECKS_PER_KIND) continue;
       const earlier = await ctx.db

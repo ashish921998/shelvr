@@ -722,44 +722,26 @@ type Recipe = {
 };
 
 const RECIPES: Record<string, Recipe> = {
-  "notifications.ts#prepareWeeklyDigest": {
+  "cityPhotos.ts#scheduleLookUps": {
     fence:
-      "liveOwner at the top of the handler, so a draining account gets no digest",
-    table: "weeklyDigests",
-    padding: 3 * DELETE_BATCH + 1,
-    fillers: {},
-    seed: async (backend, userId, now) => {
-      await backend.run(async (ctx) => {
-        await ctx.db.insert("notificationPreferences", {
+      "aiAllowed rejects a draining owner before a backfill can request a photo",
+    table: "cityPhotoRequests",
+    padding: 0,
+    fillers: { spaces: 3 * DELETE_BATCH + 1 },
+    seed: async (backend, userId) => {
+      await backend.run((ctx) =>
+        ctx.db.insert("items", {
           userId,
-          weeklyShelfEnabled: true,
-          nextDigestAt: 0,
-          timezone: "UTC",
-          updatedAt: now,
-        });
-        await ctx.db.insert("notificationDevices", {
-          userId,
-          token: `ExponentPushToken[${userId}]`,
-          platform: "ios",
-          enabled: true,
-          lastSeenAt: now,
-        });
-      });
-      await seedNotes(backend, userId, 3);
-    },
-    call: (backend, userId, now) =>
-      backend.mutation(internal.notifications.prepareWeeklyDigest, {
-        userId,
-        now,
-      }),
-    claim: async (backend) => {
-      const digest = await backend.run((ctx) =>
-        ctx.db.query("weeklyDigests").order("desc").first(),
+          type: "link",
+          status: "ready",
+          cities: ["Town"],
+          tags: [],
+          searchText: "",
+        }),
       );
-      return await backend.mutation(internal.notificationDelivery.claim, {
-        digestId: digest!._id,
-      });
     },
+    call: (backend) =>
+      backend.mutation(internal.cityPhotos.backfillPage, { cursor: null }),
   },
   "notifications.ts#prepareSaveReminder": {
     fence:

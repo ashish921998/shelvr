@@ -91,6 +91,7 @@
     <string name="capture_linkSaved" formatted="false">링크를 저장했어요. 장소를 찾는 중…</string>
     <string name="capture_viewSave" formatted="false">저장한 항목 보기</string>
     <string name="item_note" formatted="false">메모</string>
+    <string name="item_needsPro" formatted="false">이 기능을 사용하려면 Shelvr Pro가 필요해요.</string>
     <string name="common_retry" formatted="false">재시도</string>
     <string name="errors_savePhoto" formatted="false">사진을 저장하지 못했어요. 다시 시도해 주세요.</string>
     <string name="common_undo" formatted="false">되돌리기</string>
@@ -147,6 +148,7 @@
     <string name="pro_restoreFailed" formatted="false">구매를 복원하지 못했어요</string>
     <string name="account_signOutFailed" formatted="false">로그아웃하지 못했어요</string>
     <string name="errors_connection" formatted="false">연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="errors_offline" formatted="false">오프라인 상태예요</string>
     <string name="errors_offlineBanner" formatted="false">오프라인 상태예요. 마지막으로 동기화된 내용을 보여 드려요.</string>
     <string name="account_deleteTitle" formatted="false">계정을 삭제할까요?</string>
     <string name="account_deleteIntro" formatted="false">Shelvr 계정과 저장한 모든 항목이 영구 삭제돼요:</string>

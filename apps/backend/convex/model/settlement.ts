@@ -80,10 +80,7 @@ function readingWords(item: Doc<"items">, reading: Reading): Words {
   };
 }
 
-function classifiedWords(
-  reading: Reading,
-  classification: Classification,
-): Words {
+function classifiedWords(classification: Classification): Words {
   return {
     title: classification.title,
     description: classification.description,
@@ -121,7 +118,7 @@ function settledWords(
   aiAllowed: boolean,
 ): Words {
   return classification !== undefined && aiAllowed
-    ? classifiedWords(reading, classification)
+    ? classifiedWords(classification)
     : readingWords(item, reading);
 }
 

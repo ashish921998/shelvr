@@ -78,9 +78,6 @@ data class SharedListDetail(
             ?: cities.firstOrNull()
             ?: ""
 
-    fun includes(name: String, lat: Double, lng: Double, apple: String?, item: String? = null): Boolean =
-        places.any { it.matches(name, lat, lng, apple, item) }
-
     fun inviteUrl(preview: Boolean): String =
         if (preview) "shelvr-preview://list-invite/${PlanLink.encode(inviteToken)}" else "https://tryshelvr.app/l/${PlanLink.encode(inviteToken)}"
 

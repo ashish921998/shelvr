@@ -79,7 +79,6 @@ struct OnboardingSampleMap: View {
   let key: String
   let names: [String]
   let places: [CLLocationCoordinate2D]
-  var badge: String?
   var drop = false
   var height: CGFloat = 240
   @Environment(\.colorScheme) private var scheme
@@ -91,7 +90,7 @@ struct OnboardingSampleMap: View {
   @State private var shown = 0
   @State private var selected: Int?
 
-  static func top(badge: Bool) -> CGFloat { badge ? 64 : 10 }
+  static let top: CGFloat = 10
 
   var body: some View {
     GeometryReader { geometry in
@@ -117,7 +116,7 @@ struct OnboardingSampleMap: View {
       }
       .task(id: "\(key)-\(Int(geometry.size.width))x\(Int(geometry.size.height))-\(scheme == .dark)") {
         let loaded = await SampleMapPictures.picture(places, key: key, size: geometry.size,
-          top: Self.top(badge: badge != nil), dark: scheme == .dark)
+          top: Self.top, dark: scheme == .dark)
         guard !Task.isCancelled else { return }
         withAnimation(.easeOut(duration: 0.25)) { picture = loaded; failed = loaded == nil }
         guard loaded != nil else { shown = places.count; return }
@@ -141,14 +140,6 @@ struct OnboardingSampleMap: View {
     }
     .frame(height: height)
     .background(palette.surface)
-    .overlay(alignment: .top) {
-      if let badge, shown == places.count {
-        Label(badge, systemImage: "checkmark.circle.fill").font(.subheadline.bold())
-          .padding(.horizontal, 12).padding(.vertical, 7)
-          .background(.regularMaterial, in: Capsule()).padding(.top, 12)
-          .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
-      }
-    }
     .animation(reduced ? .easeOut(duration: 0.2) : .spring(response: 0.4, dampingFraction: 0.8), value: shown == places.count)
     .clipShape(.rect(cornerRadius: 16))
     .sensoryFeedback(.selection, trigger: shown) { old, new in drop && !reduced && new == old + 1 }

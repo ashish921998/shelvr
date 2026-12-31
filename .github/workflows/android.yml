@@ -3,7 +3,7 @@ name: Android
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths:
+    paths: &android-paths
       - "apps/android/**"
       - "!apps/android/package.json"
       - "apps/ios/TestData/**"
@@ -21,22 +21,7 @@ on:
       - ".github/workflows/android-release.yml"
   push:
     branches: [main]
-    paths:
-      - "apps/android/**"
-      - "!apps/android/package.json"
-      - "apps/ios/TestData/**"
-      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/map-*.json"
-      - "apps/ios/Shelvr/CityPictures/**"
-      - "apps/ios/Shelvr/LaunchPictures/**"
-      - "apps/ios/Shelvr/Fonts/**"
-      - "apps/ios/Shelvr/OnboardingReels.json"
-      - "apps/backend/convex/model/tripCountries.json"
-      - "apps/backend/convex/testdata/push/**"
-      - "locales/*.json"
-      - "apps/ios/Shelvr/Analytics.swift"
-      - "apps/ios/ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift"
-      - ".github/workflows/android.yml"
-      - ".github/workflows/android-release.yml"
+    paths: *android-paths
   workflow_dispatch:
 
 permissions:
@@ -80,13 +65,15 @@ jobs:
             echo "emulator=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Set up Java
+      - &java
+        name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle
+      - &gradle
+        name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
 
       - name: Test kit and check it against Android 8 APIs
@@ -95,7 +82,8 @@ jobs:
       - name: Lint the app
         run: ./gradlew :app:lintDebug
 
-      - name: Use the shared debug keystore
+      - &debug-key
+        name: Use the shared debug keystore
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
@@ -104,12 +92,10 @@ jobs:
             echo "SHELVR_DEBUG_KEYSTORE=$RUNNER_TEMP/android-debug.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Debug, Release, the unsigned release bundle and the benchmark
+      - name: Build Debug for the emulator
         env:
-          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
           GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
-          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
-        run: ./gradlew :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleBenchmark :benchmark:assembleBenchmark
+        run: ./gradlew :app:assembleDebug
 
       - name: Keep the Debug build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -118,8 +104,58 @@ jobs:
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
 
+  variants:
+    name: Release and benchmark builds
+    if: github.event.action != 'labeled' || contains(fromJSON('["android-soak", "android-screens", "android-benchmark"]'), github.event.label.name)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/android
+    steps:
+      - &checkout
+        name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - *java
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+        with:
+          cache-read-only: true
+
+      - *debug-key
+
+      - name: Build Release, the unsigned release bundle and the benchmark
+        env:
+          REVENUECAT_ANDROID_KEY: ${{ secrets.REVENUECAT_ANDROID_KEY }}
+          GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: ./gradlew :app:assembleRelease :app:bundleRelease :app:assembleBenchmark :benchmark:assembleBenchmark
+
   emulator:
-    name: Emulator session checks
+    name: Emulator checks (${{ matrix.suite }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: session
+            script: |
+              bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
+              REPLACE_INSTALL=1 bash apps/android/tools/locale-screenshots.sh build/app-debug.apk build/emulator-checks/locales
+              REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
+          - suite: library
+            script: |
+              bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
+              bash apps/android/tools/map-checks.sh build/emulator-checks/map --separate-account
+          - suite: account
+            script: |
+              adb install -t build/app-debug.apk
+              bash apps/android/tools/account-checks.sh build/emulator-checks/account
+              [ "$SCREENS" != 1 ] || adb shell cmd uimode night yes
+              [ "$SCREENS" != 1 ] || bash apps/android/tools/account-checks.sh build/emulator-checks/account-dark
     needs: build
     if: >-
       needs.build.outputs.emulator != 'false' ||
@@ -133,10 +169,7 @@ jobs:
       OFFLINE_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && '3900' || '15' }}
       ANDROID_SERIAL: emulator-5554
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+      - *checkout
 
       - name: Download the Debug build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -144,7 +177,8 @@ jobs:
           name: shelvr-preview-debug-apk
           path: build
 
-      - name: Enable KVM
+      - &kvm
+        name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -159,54 +193,32 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -dns-server 8.8.8.8,1.1.1.1
-          script: |
-            bash apps/android/tools/emulator-checks.sh build/app-debug.apk build/emulator-checks
-            REPLACE_INSTALL=1 bash apps/android/tools/locale-screenshots.sh build/app-debug.apk build/emulator-checks/locales
-            REPLACE_INSTALL=1 bash apps/android/tools/share-checks.sh build/app-debug.apk build/emulator-checks/share
-            REPLACE_INSTALL=1 bash apps/android/tools/library-checks.sh build/app-debug.apk build/emulator-checks/library
-            bash apps/android/tools/map-checks.sh build/emulator-checks/map
-            [ "$SCREENS" != 1 ] || adb shell cmd uimode night yes
-            [ "$SCREENS" != 1 ] || bash apps/android/tools/account-checks.sh build/emulator-checks/account-dark
+          script: ${{ matrix.script }}
 
       - name: Keep the screenshots and logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: emulator-checks
+          name: emulator-checks-${{ matrix.suite }}
           path: build/emulator-checks
           retention-days: 30
 
   benchmark:
     name: Startup and scroll benchmark
-    needs: build
+    needs: [build, variants]
     if: github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-benchmark')
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       ANDROID_SERIAL: emulator-5554
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+      - *checkout
 
-      - name: Set up Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
-        with:
-          distribution: temurin
-          java-version: "21"
+      - *java
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - *gradle
 
-      - name: Use the shared debug keystore
-        env:
-          ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$ANDROID_DEBUG_KEYSTORE_BASE64" ]; then
-            printf '%s' "$ANDROID_DEBUG_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/android-debug.keystore"
-            echo "SHELVR_DEBUG_KEYSTORE=$RUNNER_TEMP/android-debug.keystore" >> "$GITHUB_ENV"
-          fi
+      - *debug-key
 
       - name: Build the benchmark app and its tests
         working-directory: apps/android
@@ -214,11 +226,7 @@ jobs:
           GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
         run: ./gradlew :app:assembleBenchmark :benchmark:assembleBenchmark
 
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+      - *kvm
 
       - name: Run the benchmarks
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d

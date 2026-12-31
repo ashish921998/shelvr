@@ -57,7 +57,6 @@ final class LocalTrialNotifications {
 }
 
 nonisolated struct TrialNotificationPreferences: Decodable, Equatable {
-  let weeklyShelfEnabled: Bool
   let remindersEnabled: Bool
 }
 

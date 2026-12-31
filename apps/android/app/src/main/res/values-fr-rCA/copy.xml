@@ -93,6 +93,7 @@
     <string name="capture_linkSaved" formatted="false">Lien enregistré. Recherche de lieux…</string>
     <string name="capture_viewSave" formatted="false">Voir le lien enregistré</string>
     <string name="item_note" formatted="false">Note</string>
+    <string name="item_needsPro" formatted="false">Cette action nécessite Shelvr Pro.</string>
     <string name="common_retry" formatted="false">Réessayer</string>
     <string name="errors_savePhoto" formatted="false">Impossible d\'enregistrer cette photo. Réessayez.</string>
     <string name="common_undo" formatted="false">Annuler l\'action</string>
@@ -149,6 +150,7 @@
     <string name="pro_restoreFailed" formatted="false">Impossible de restaurer les achats</string>
     <string name="account_signOutFailed" formatted="false">Déconnexion impossible</string>
     <string name="errors_connection" formatted="false">Vérifiez votre connexion et réessayez.</string>
+    <string name="errors_offline" formatted="false">Vous êtes hors ligne</string>
     <string name="errors_offlineBanner" formatted="false">Vous êtes hors ligne. Voici votre dernière synchronisation.</string>
     <string name="account_deleteTitle" formatted="false">Supprimer le compte ?</string>
     <string name="account_deleteIntro" formatted="false">Votre compte Shelvr et tous vos contenus seront définitivement supprimés :</string>

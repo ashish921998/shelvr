@@ -9,6 +9,7 @@ import {
   newConvexTest,
   insertConsentingUser,
   setTestConsent,
+  type TestBackend,
 } from "./test.setup";
 
 const safeFetch = vi.hoisted(() => vi.fn());
@@ -86,15 +87,15 @@ function transcript(text: string) {
 }
 
 async function tiktok(
-  t: ReturnType<typeof newConvexTest>,
-  owner?: Id<"users">,
+  t: TestBackend,
+  { owner, url = TIKTOK }: { owner?: Id<"users">; url?: string } = {},
 ) {
   const userId = owner ?? (await t.run((ctx) => insertConsentingUser(ctx)));
   return await t.run((ctx) =>
     ctx.db.insert("items", {
       userId,
       type: "link",
-      url: TIKTOK,
+      url,
       status: "processing",
       processingRunId: "run-1",
       processingStartedAt: Date.now(),
@@ -104,13 +105,25 @@ async function tiktok(
   );
 }
 
-async function process(
-  t: ReturnType<typeof newConvexTest>,
-  owner?: Id<"users">,
-) {
-  const itemId = await tiktok(t, owner);
+async function process(t: TestBackend, owner?: Id<"users">) {
+  const itemId = await tiktok(t, { owner });
   await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
   return await t.run((ctx) => ctx.db.get(itemId));
+}
+
+async function reprocess(t: TestBackend, itemId: Id<"items">, runId = "run-2") {
+  await t.run((ctx) =>
+    ctx.db.patch(itemId, { status: "processing", processingRunId: runId }),
+  );
+  await t.action(internal.ai.processItem, { itemId, runId });
+  return await t.run((ctx) => ctx.db.get(itemId));
+}
+
+async function declineAI(t: TestBackend, itemId: Id<"items">) {
+  await t.run(async (ctx) => {
+    const item = await ctx.db.get(itemId);
+    await setTestConsent(ctx, item!.userId, "declined");
+  });
 }
 
 beforeEach(() => {
@@ -238,10 +251,7 @@ describe("processItem reading a video's speech", () => {
       const t = newConvexTest();
       const itemId = await tiktok(t);
       fetchMock.mockImplementation(async () => {
-        await t.run(async (ctx) => {
-          const item = await ctx.db.get(itemId);
-          await setTestConsent(ctx, item!.userId, "declined");
-        });
+        await declineAI(t, itemId);
         return reply();
       });
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
@@ -351,7 +361,7 @@ describe("processItem reading a video's speech", () => {
     }
 
     async function expectNothingSpent(
-      t: ReturnType<typeof newConvexTest>,
+      t: TestBackend,
       userId: string,
       name: "videoTranscript" | "tikTokCaption",
     ) {
@@ -387,10 +397,7 @@ describe("processItem reading a video's speech", () => {
     transcript("Butter and cream.");
     const t = newConvexTest();
     const itemId = await tiktok(t);
-    await t.run(async (ctx) => {
-      const item = await ctx.db.get(itemId);
-      await setTestConsent(ctx, item!.userId, "declined");
-    });
+    await declineAI(t, itemId);
     await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
     const item = await t.run((ctx) => ctx.db.get(itemId));
 
@@ -439,19 +446,7 @@ describe("processItem reading a video's speech", () => {
     model(true);
     transcript("Butter and cream.");
     const t = newConvexTest();
-    const userId = await t.run((ctx) => insertConsentingUser(ctx));
-    const itemId = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        url: "https://vm.tiktok.com/ZMabc123/",
-        status: "processing",
-        processingRunId: "run-1",
-        processingStartedAt: Date.now(),
-        tags: [],
-        searchText: "",
-      }),
-    );
+    const itemId = await tiktok(t, { url: "https://vm.tiktok.com/ZMabc123/" });
     await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
 
     const url = new URL(fetchMock.mock.calls[0][0] as string);
@@ -461,20 +456,7 @@ describe("processItem reading a video's speech", () => {
   it("keeps the save ready when the transcript claim throws", async () => {
     model(true);
     const t = newConvexTest();
-    const userId = await t.run((ctx) => insertConsentingUser(ctx));
-    const itemId = await t.run((ctx) =>
-      ctx.db.insert("items", {
-        userId,
-        type: "link",
-        url: TIKTOK,
-        status: "processing",
-        processingRunId: "run-1",
-        processingStartedAt: Date.now(),
-        tags: [],
-        searchText: "",
-      }),
-    );
-    const { rateLimiter } = await import("./model/rateLimiter");
+    const itemId = await tiktok(t);
     const limit = vi
       .spyOn(rateLimiter, "limit")
       .mockRejectedValue(new Error("contention"));
@@ -492,21 +474,10 @@ describe("processItem reading a video's speech", () => {
     model(true);
     transcript("Butter and cream.");
     const t = newConvexTest();
-    const userId = await t.run((ctx) => insertConsentingUser(ctx));
+    const owner = await t.run((ctx) => insertConsentingUser(ctx));
     let itemId;
     for (let i = 0; i < 51; i++) {
-      itemId = await t.run((ctx) =>
-        ctx.db.insert("items", {
-          userId,
-          type: "link",
-          url: TIKTOK,
-          status: "processing",
-          processingRunId: "run-1",
-          processingStartedAt: Date.now(),
-          tags: [],
-          searchText: "",
-        }),
-      );
+      itemId = await tiktok(t, { owner });
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
     }
     expect(fetchMock).toHaveBeenCalledTimes(50);
@@ -525,10 +496,7 @@ describe("processItem reading a video's speech", () => {
       },
     ],
   ] as const)("when a limit refuses a %s read", (_name, limit, serve) => {
-    async function tokensLeft(
-      t: ReturnType<typeof newConvexTest>,
-      userId: Id<"users">,
-    ) {
+    async function tokensLeft(t: TestBackend, userId: Id<"users">) {
       return await t.run(
         async (ctx) =>
           (await rateLimiter.getValue(ctx, limit, { key: userId })).value,
@@ -665,19 +633,8 @@ describe("processItem places from a video's speech", () => {
       await t.query(internal.items.getItemInternal, { itemId: item._id }),
     ).toHaveProperty("placeLocations", item.placeLocations);
     placesModel([], { caption: ["Carette"], cities: ["Paris"] });
-    await t.run((ctx) =>
-      ctx.db.patch(item._id, {
-        status: "processing",
-        processingRunId: "run-2",
-      }),
-    );
-    await t.action(internal.ai.processItem, {
-      itemId: item._id,
-      runId: "run-2",
-    });
-    expect(
-      (await t.run((ctx) => ctx.db.get(item._id)))?.placeLocations,
-    ).toEqual(item.placeLocations);
+    const second = await reprocess(t, item._id);
+    expect(second?.placeLocations).toEqual(item.placeLocations);
   });
   it("tries speech when TikTok has no caption to classify", async () => {
     serveEmptyOEmbed();
@@ -734,10 +691,7 @@ describe("processItem places from a video's speech", () => {
       placesModel([], { placesVideo: false });
       const t = newConvexTest();
       const itemId = await tiktok(t);
-      await t.run(async (ctx) => {
-        const item = await ctx.db.get(itemId);
-        await setTestConsent(ctx, item!.userId, "declined");
-      });
+      await declineAI(t, itemId);
       await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
 
       expect(fetchMock).not.toHaveBeenCalled();
@@ -849,18 +803,7 @@ describe("processItem places from a video's speech", () => {
     expect(first?.places ?? []).toEqual([]);
 
     placesModel([], { caption: [], placesVideo: false });
-    await t.run((ctx) =>
-      ctx.db.patch(first!._id, {
-        status: "processing",
-        processingRunId: "run-2",
-      }),
-    );
-    await t.action(internal.ai.processItem, {
-      itemId: first!._id,
-      runId: "run-2",
-    });
-
-    const item = await t.run((ctx) => ctx.db.get(first!._id));
+    const item = await reprocess(t, first!._id);
     expect(item?.cities).toEqual(["Lisbon"]);
   });
 
@@ -1007,17 +950,7 @@ describe("processItem places from a video's speech", () => {
             }
           : { ok: false, code: "http_error", status: 599 },
       );
-      await t.run((ctx) =>
-        ctx.db.patch(first!._id, {
-          status: "processing",
-          processingRunId: "run-2",
-        }),
-      );
-      await t.action(internal.ai.processItem, {
-        itemId: first!._id,
-        runId: "run-2",
-      });
-      const item = await t.run((ctx) => ctx.db.get(first!._id));
+      const item = await reprocess(t, first!._id);
 
       expect(item).toMatchObject({ enrichment: "partial", stepFailed: true });
     });
@@ -1035,17 +968,7 @@ describe("processItem places from a video's speech", () => {
       ]);
 
       placesModel(["Santelmo"], { caption: ["Antiga"] });
-      await t.run((ctx) =>
-        ctx.db.patch(first!._id, {
-          status: "processing",
-          processingRunId: "run-2",
-        }),
-      );
-      await t.action(internal.ai.processItem, {
-        itemId: first!._id,
-        runId: "run-2",
-      });
-      const item = await t.run((ctx) => ctx.db.get(first!._id));
+      const item = await reprocess(t, first!._id);
 
       expect(item).toMatchObject({ enrichment: "partial", stepFailed: true });
       expect(item?.placeCuisines).toEqual([
@@ -1064,17 +987,7 @@ describe("processItem places from a video's speech", () => {
 
       placesModel(["Santelmo"], { caption: [] });
       transcript("Antiga, then Santelmo.");
-      await t.run((ctx) =>
-        ctx.db.patch(first!._id, {
-          status: "processing",
-          processingRunId: "run-2",
-        }),
-      );
-      await t.action(internal.ai.processItem, {
-        itemId: first!._id,
-        runId: "run-2",
-      });
-      const item = await t.run((ctx) => ctx.db.get(first!._id));
+      const item = await reprocess(t, first!._id);
 
       expect(item).toMatchObject({
         places: ["Santelmo", "Antiga"],
@@ -1118,29 +1031,23 @@ function shortTranscript(lines: string[]) {
 }
 
 async function processShort(
-  t: ReturnType<typeof newConvexTest>,
+  t: TestBackend,
   runId: string,
   itemId?: Id<"items">,
 ) {
-  const id =
-    itemId ??
-    (await t.run(async (ctx) =>
-      ctx.db.insert("items", {
-        userId: await insertConsentingUser(ctx),
-        type: "link",
-        url: SHORT,
-        status: "processing",
-        processingRunId: runId,
-        processingStartedAt: Date.now(),
-        tags: [],
-        searchText: "",
-      }),
-    ));
-  if (itemId) {
-    await t.run((ctx) =>
-      ctx.db.patch(id, { status: "processing", processingRunId: runId }),
-    );
-  }
+  if (itemId) return (await reprocess(t, itemId, runId))!;
+  const id = await t.run(async (ctx) =>
+    ctx.db.insert("items", {
+      userId: await insertConsentingUser(ctx),
+      type: "link",
+      url: SHORT,
+      status: "processing",
+      processingRunId: runId,
+      processingStartedAt: Date.now(),
+      tags: [],
+      searchText: "",
+    }),
+  );
   await t.action(internal.ai.processItem, { itemId: id, runId });
   return (await t.run((ctx) => ctx.db.get(id)))!;
 }
@@ -1177,12 +1084,17 @@ describe("processItem places from a YouTube Short's speech", () => {
     });
   });
 
-  it("keeps a failed transcript retryable while the switch is off", async () => {
+  async function shortWithFailedTranscript() {
     const t = newConvexTest();
     serveShort("Come with me!");
     placesModel(["Lucali"], { placesVideo: false });
     fetchMock.mockResolvedValue(new Response("", { status: 503 }));
     const first = await processShort(t, "run-1");
+    return { t, first };
+  }
+
+  it("keeps a failed transcript retryable while the switch is off", async () => {
+    const { t, first } = await shortWithFailedTranscript();
     expect(first).toMatchObject({ enrichment: "partial", stepFailed: true });
 
     vi.stubEnv("VIDEO_TRANSCRIPTS_ENABLED", "false");
@@ -1200,11 +1112,7 @@ describe("processItem places from a YouTube Short's speech", () => {
   });
 
   it("clears partial once a failed transcript is read on retry", async () => {
-    const t = newConvexTest();
-    serveShort("Come with me!");
-    placesModel(["Lucali"], { placesVideo: false });
-    fetchMock.mockResolvedValue(new Response("", { status: 503 }));
-    const first = await processShort(t, "run-1");
+    const { t, first } = await shortWithFailedTranscript();
     expect(first).toMatchObject({ enrichment: "partial", stepFailed: true });
 
     shortTranscript(["Lucali, the best pie in Brooklyn."]);

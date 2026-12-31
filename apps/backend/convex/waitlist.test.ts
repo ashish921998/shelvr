@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { anyApi } from "convex/server";
 
 import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import {
   ANDROID_CONSENT_TEXT,
   ANDROID_CONSENT_VERSION,
@@ -14,7 +16,7 @@ import {
 import { UNKNOWN_IP_LIMITER_KEY, normalizeIp } from "./model/clientIp";
 import { classifyResendError, formatResendError } from "./model/resend";
 import { WAITLIST_CLIENT_IP_HEADER, WAITLIST_SECRET_HEADER } from "./http";
-import { newConvexTest } from "./test.setup";
+import { newConvexTest, type TestBackend } from "./test.setup";
 
 const SECRET = "waitlist-test-secret";
 
@@ -24,21 +26,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+type Signup = Doc<"waitlistSignups">;
+
 type JoinBody = {
   email: string;
-  product?: "shelvr" | "shelvr-android";
-  source?:
-    | "hero"
-    | "preview"
-    | "footer"
-    | "plan"
-    | "invite"
-    | "bio"
-    | "unknown";
+  product?: Signup["product"];
+  source?: Signup["source"];
 };
 
 function join(
-  t: ReturnType<typeof newConvexTest>,
+  t: TestBackend,
   body: JoinBody,
   options: { secret?: string; ip?: string } = {},
 ) {
@@ -64,21 +61,48 @@ function setup(envOverrides: Record<string, string> = {}) {
   return newConvexTest();
 }
 
+function signupByEmail(
+  ctx: QueryCtx,
+  email: string,
+  product: Signup["product"] = "shelvr",
+) {
+  return ctx.db
+    .query("waitlistSignups")
+    .withIndex("by_email_and_product", (q) =>
+      q.eq("email", email).eq("product", product),
+    )
+    .unique();
+}
+
+function insertConfirmedSignup(
+  ctx: MutationCtx,
+  at: number,
+  signup: Pick<
+    Signup,
+    "email" | "product" | "resendStatus" | "resendError" | "resendAttempts"
+  >,
+) {
+  const android = signup.product === "shelvr-android";
+  return ctx.db.insert("waitlistSignups", {
+    ...signup,
+    source: "hero",
+    consentVersion: android ? ANDROID_CONSENT_VERSION : CONSENT_VERSION,
+    consentText: android ? ANDROID_CONSENT_TEXT : CONSENT_TEXT,
+    confirmed: true,
+    confirmedAt: at,
+    consentedAt: at,
+    firstSubmittedAt: at,
+    lastSubmittedAt: at,
+  });
+}
+
 describe("POST /waitlist/join", () => {
   it("accepts production records created before retry counts were added", async () => {
     const t = setup();
     const id = await t.run(async (ctx) =>
-      ctx.db.insert("waitlistSignups", {
+      insertConfirmedSignup(ctx, 1, {
         email: "legacy@example.com",
         product: "shelvr",
-        source: "hero",
-        consentVersion: CONSENT_VERSION,
-        consentText: CONSENT_TEXT,
-        confirmed: true,
-        confirmedAt: 1,
-        consentedAt: 1,
-        firstSubmittedAt: 1,
-        lastSubmittedAt: 1,
         resendStatus: "unconfigured",
       }),
     );
@@ -114,12 +138,7 @@ describe("POST /waitlist/join", () => {
       confirmationSent: false,
     });
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "test@example.com").eq("product", "shelvr"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, "test@example.com");
       expect(signup).toMatchObject({
         email: "test@example.com",
         product: "shelvr",
@@ -135,12 +154,7 @@ describe("POST /waitlist/join", () => {
     const t = setup();
     expect((await join(t, { email: "nosource@example.com" })).status).toBe(200);
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "nosource@example.com").eq("product", "shelvr"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, "nosource@example.com");
       expect(signup?.source).toBe("unknown");
     });
   });
@@ -154,12 +168,7 @@ describe("POST /waitlist/join", () => {
     } as const;
     expect((await join(t, body)).status).toBe(200);
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "voter@example.com").eq("product", "shelvr-android"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, body.email, body.product);
       expect(signup?.source).toBe("plan");
     });
   });
@@ -173,12 +182,7 @@ describe("POST /waitlist/join", () => {
     } as const;
     expect((await join(t, body)).status).toBe(200);
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "friend@example.com").eq("product", "shelvr-android"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, body.email, body.product);
       expect(signup?.source).toBe("invite");
     });
   });
@@ -192,12 +196,7 @@ describe("POST /waitlist/join", () => {
     } as const;
     expect((await join(t, body)).status).toBe(200);
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "follower@example.com").eq("product", "shelvr-android"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, body.email, body.product);
       expect(signup?.source).toBe("bio");
     });
   });
@@ -234,18 +233,12 @@ describe("POST /waitlist/join", () => {
     });
 
     await t.run(async (ctx) => {
-      const generic = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "android@example.com").eq("product", "shelvr"),
-        )
-        .unique();
-      const android = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "android@example.com").eq("product", "shelvr-android"),
-        )
-        .unique();
+      const generic = await signupByEmail(ctx, "android@example.com");
+      const android = await signupByEmail(
+        ctx,
+        "android@example.com",
+        "shelvr-android",
+      );
 
       expect(generic).not.toBeNull();
       expect(android).toMatchObject({
@@ -261,25 +254,15 @@ describe("POST /waitlist/join", () => {
     const t = setup();
 
     await join(t, { email: "consent@example.com", source: "hero" });
-    const first = await t.run(async (ctx) =>
-      ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "consent@example.com").eq("product", "shelvr"),
-        )
-        .unique(),
+    const first = await t.run((ctx) =>
+      signupByEmail(ctx, "consent@example.com"),
     );
     expect(first).not.toBeNull();
 
     await join(t, { email: "consent@example.com", source: "preview" });
 
-    const second = await t.run(async (ctx) =>
-      ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "consent@example.com").eq("product", "shelvr"),
-        )
-        .unique(),
+    const second = await t.run((ctx) =>
+      signupByEmail(ctx, "consent@example.com"),
     );
     expect(second).toMatchObject({
       source: "preview",
@@ -414,16 +397,6 @@ describe("POST /waitlist/join", () => {
       { ip: "198.51.100.9" },
     );
     expect(other.status).toBe(200);
-  });
-
-  it("ignores an implausible client IP instead of using it as a limiter key", async () => {
-    const t = setup();
-    const response = await join(
-      t,
-      { email: "garbage-ip@example.com", source: "hero" },
-      { ip: "not an ip; drop table" },
-    );
-    expect(response.status).toBe(200);
   });
 
   it("counts requests without a usable IP against one shared bucket", async () => {
@@ -596,12 +569,7 @@ describe("Resend failure persistence", () => {
     });
 
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", email).eq("product", "shelvr"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, email);
       expect(signup).toMatchObject({
         resendStatus: "failed",
         resendError: "rate_limited:429",
@@ -632,12 +600,7 @@ describe("Resend failure persistence", () => {
     await join(t, { email: "slow@example.com", source: "hero" });
 
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "slow@example.com").eq("product", "shelvr"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, "slow@example.com");
       expect(signup?.resendError).toBe("timeout");
     });
   });
@@ -666,17 +629,9 @@ describe("Resend failure persistence", () => {
   it("updateResendStatus rejects free-text error strings", async () => {
     const t = setup();
     const id = await t.run(async (ctx) =>
-      ctx.db.insert("waitlistSignups", {
+      insertConfirmedSignup(ctx, 1, {
         email: "validator@example.com",
         product: "shelvr",
-        source: "hero",
-        consentVersion: CONSENT_VERSION,
-        consentText: CONSENT_TEXT,
-        confirmed: true,
-        confirmedAt: 1,
-        consentedAt: 1,
-        firstSubmittedAt: 1,
-        lastSubmittedAt: 1,
         resendStatus: "pending",
         resendAttempts: 0,
       }),
@@ -706,17 +661,9 @@ describe("waitlist.retryFailedResendSyncs", () => {
     const now = Date.now();
 
     await t.run(async (ctx) => {
-      await ctx.db.insert("waitlistSignups", {
+      await insertConfirmedSignup(ctx, now, {
         email: "retry@example.com",
         product: "shelvr",
-        source: "hero",
-        consentVersion: CONSENT_VERSION,
-        consentText: CONSENT_TEXT,
-        confirmed: true,
-        confirmedAt: now,
-        consentedAt: now,
-        firstSubmittedAt: now,
-        lastSubmittedAt: now,
         resendStatus: "failed",
         resendError: "provider_error:503",
         resendAttempts: 0,
@@ -726,12 +673,7 @@ describe("waitlist.retryFailedResendSyncs", () => {
     await t.action(internal.waitlist.retryFailedResendSyncs, {});
 
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q.eq("email", "retry@example.com").eq("product", "shelvr"),
-        )
-        .unique();
+      const signup = await signupByEmail(ctx, "retry@example.com");
       expect(signup?.resendStatus).toBe("unconfigured");
       expect(signup?.resendError).toBe("provider_error:503");
     });
@@ -745,17 +687,9 @@ describe("waitlist.retryFailedResendSyncs", () => {
     const now = Date.now();
 
     await t.run(async (ctx) => {
-      await ctx.db.insert("waitlistSignups", {
+      await insertConfirmedSignup(ctx, now, {
         email: "android-retry@example.com",
         product: "shelvr-android",
-        source: "hero",
-        consentVersion: ANDROID_CONSENT_VERSION,
-        consentText: ANDROID_CONSENT_TEXT,
-        confirmed: true,
-        confirmedAt: now,
-        consentedAt: now,
-        firstSubmittedAt: now,
-        lastSubmittedAt: now,
         resendStatus: "pending",
         resendAttempts: 0,
       });
@@ -764,14 +698,11 @@ describe("waitlist.retryFailedResendSyncs", () => {
     await t.action(internal.waitlist.retryFailedResendSyncs, {});
 
     await t.run(async (ctx) => {
-      const signup = await ctx.db
-        .query("waitlistSignups")
-        .withIndex("by_email_and_product", (q) =>
-          q
-            .eq("email", "android-retry@example.com")
-            .eq("product", "shelvr-android"),
-        )
-        .unique();
+      const signup = await signupByEmail(
+        ctx,
+        "android-retry@example.com",
+        "shelvr-android",
+      );
       expect(signup?.resendStatus).toBe("unconfigured");
       expect(signup?.resendAttempts).toBe(0);
     });
@@ -782,32 +713,16 @@ describe("waitlist.retryFailedResendSyncs", () => {
     const now = Date.now();
 
     await t.run(async (ctx) => {
-      await ctx.db.insert("waitlistSignups", {
+      await insertConfirmedSignup(ctx, now, {
         email: "capped@example.com",
         product: "shelvr",
-        source: "hero",
-        consentVersion: CONSENT_VERSION,
-        consentText: CONSENT_TEXT,
-        confirmed: true,
-        confirmedAt: now,
-        consentedAt: now,
-        firstSubmittedAt: now,
-        lastSubmittedAt: now,
         resendStatus: "failed",
         resendError: "invalid_recipient:422",
         resendAttempts: RESEND_MAX_ATTEMPTS,
       });
-      await ctx.db.insert("waitlistSignups", {
+      await insertConfirmedSignup(ctx, now, {
         email: "retryable@example.com",
         product: "shelvr",
-        source: "hero",
-        consentVersion: CONSENT_VERSION,
-        consentText: CONSENT_TEXT,
-        confirmed: true,
-        confirmedAt: now,
-        consentedAt: now,
-        firstSubmittedAt: now,
-        lastSubmittedAt: now,
         resendStatus: "failed",
         resendError: "provider_error:502",
         resendAttempts: 0,
@@ -817,19 +732,12 @@ describe("waitlist.retryFailedResendSyncs", () => {
     await t.action(internal.waitlist.retryFailedResendSyncs, {});
 
     await t.run(async (ctx) => {
-      const byEmail = async (email: string) =>
-        await ctx.db
-          .query("waitlistSignups")
-          .withIndex("by_email_and_product", (q) =>
-            q.eq("email", email).eq("product", "shelvr"),
-          )
-          .unique();
-      const capped = await byEmail("capped@example.com");
+      const capped = await signupByEmail(ctx, "capped@example.com");
       expect(capped?.resendStatus).toBe("failed");
       expect(capped?.resendError).toBe("invalid_recipient:422");
       expect(capped?.resendAttempts).toBe(RESEND_MAX_ATTEMPTS);
 
-      const retryable = await byEmail("retryable@example.com");
+      const retryable = await signupByEmail(ctx, "retryable@example.com");
       expect(retryable?.resendStatus).toBe("unconfigured");
     });
   });

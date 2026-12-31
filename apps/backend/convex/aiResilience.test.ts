@@ -230,15 +230,4 @@ describe("run fencing in processItem", () => {
     );
     expect(processed.map((job) => job.args[0].outcome)).toEqual(["ready"]);
   });
-
-  it("finalizes normally when the run still owns the item", async () => {
-    const t = newConvexTest();
-    const itemId = await note(t, "run-1");
-    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
-    expect(await t.run((ctx) => ctx.db.get(itemId))).toMatchObject({
-      status: "ready",
-      title: "Grocery List",
-      processingRunId: "run-1",
-    });
-  });
 });

@@ -34,21 +34,6 @@ public struct MapPlace: Hashable, Identifiable, Sendable {
 
   public internal(set) var photo: URL?
 
-  init(source: Source, name: String, lat: Double, lng: Double, appleId: String?, city: String?,
-    category: String?, cuisine: String?, kinds: [PlaceKind], todayHours: PlaceDayHours? = nil, photo: URL? = nil) {
-    self.source = source
-    self.name = name
-    self.lat = lat
-    self.lng = lng
-    self.appleId = appleId
-    self.city = city
-    self.category = category
-    self.cuisine = cuisine
-    self.kinds = kinds
-    self.todayHours = todayHours
-    self.photo = photo
-  }
-
   public var id: String {
     switch source {
     case let .saved(itemID):

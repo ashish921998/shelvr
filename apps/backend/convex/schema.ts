@@ -88,7 +88,8 @@ export default defineSchema({
   })
     .index("email", ["email"])
     .index("phone", ["phone"])
-    .index("by_email_key", ["emailKey"]),
+    .index("by_email_key", ["emailKey"])
+    .index("by_is_anonymous", ["isAnonymous"]),
 
   appleTokens: defineTable({
     userId: v.id("users"),
@@ -836,6 +837,14 @@ export default defineSchema({
     stampedAt: v.number(),
   }).index("by_user_and_city", ["userId", "city"]),
 
+  cityPhotoRequests: defineTable({
+    key: v.string(),
+    userId: v.string(),
+    itemId: v.id("items"),
+  })
+    .index("by_key", ["key"])
+    .index("by_user", ["userId"]),
+
   cityPhotos: defineTable({
     key: v.string(),
     city: v.string(),
@@ -1199,12 +1208,19 @@ export default defineSchema({
   inviteCodes: defineTable({
     userId: v.id("users"),
     code: v.string(),
+    counts: v.optional(
+      v.object({
+        pendingFriends: v.number(),
+        earnedMonths: v.number(),
+      }),
+    ),
   })
     .index("by_user", ["userId"])
     .index("by_code", ["code"]),
 
   invites: defineTable({
     referrerId: v.id("users"),
+    counted: v.optional(v.literal(true)),
     friendId: v.optional(v.id("users")),
     status: v.union(
       v.literal("pending"),
@@ -1223,5 +1239,10 @@ export default defineSchema({
     .index("by_status_and_grantDueAt", ["status", "grantDueAt"])
     .index("by_friend", ["friendId"])
     .index("by_referrer_and_status", ["referrerId", "status"])
+    .index("by_counted_and_status_and_referrerId", [
+      "counted",
+      "status",
+      "referrerId",
+    ])
     .index("by_referrer_and_claimedAt", ["referrerId", "claimedAt"]),
 });

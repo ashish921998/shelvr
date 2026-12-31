@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
-import type { TableNames } from "./_generated/dataModel";
+import type { Doc, TableNames } from "./_generated/dataModel";
 import { MAX_CITY_NAME_ROWS } from "./model/cityResolution";
 import type { SentPlace } from "./model/openPlaces";
 import { placeKey } from "./model/plan";
@@ -224,6 +224,10 @@ describe("a record that a newer release changed", () => {
 describe("a second id that several records carry", () => {
   const [f1, f2, f3] = ["1", "2", "3"].map((digit) => digit.repeat(24));
   const other = named("z", "Another Place", { lat: 38.75, foursquareRef: f3 });
+  const sharingF2 = () => [
+    { ...other, foursquareRef: f2 },
+    cafe("a", { foursquareRef: f2 }),
+  ];
   const reviewsOf = async (t: TestBackend, ref: string) =>
     (await reviews(t)).filter((row) => row.ref === ref);
   const openFrom = async (t: TestBackend, sender: string) =>
@@ -245,10 +249,7 @@ describe("a second id that several records carry", () => {
 
   it("is asked about once for each record, and one answer settles both", async () => {
     const { t, review, venue } = await asked();
-    const both = [
-      { ...other, foursquareRef: f2 },
-      cafe("a", { foursquareRef: f2 }),
-    ];
+    const both = sharingF2();
     await importNewer(t, both);
     expect(await openFrom(t, "a")).toMatchObject([
       { _id: review._id, name: "Cafe", lat: 38.72 },
@@ -310,10 +311,7 @@ describe("a second id that several records carry", () => {
 
   it("closes with its own record, not with another", async () => {
     const { t, review } = await asked();
-    await importNewer(t, [
-      { ...other, foursquareRef: f2 },
-      cafe("a", { foursquareRef: f2 }),
-    ]);
+    await importNewer(t, sharingF2());
     const [second] = await openFrom(t, "z");
     await t.run(async (ctx) => {
       const [held] = (await ctx.db.query("placeProviderRefs").collect()).filter(
@@ -321,10 +319,7 @@ describe("a second id that several records carry", () => {
       );
       await ctx.db.delete(held._id);
     });
-    await importNewer(t, [
-      { ...other, foursquareRef: f2 },
-      cafe("a", { foursquareRef: f2 }),
-    ]);
+    await importNewer(t, sharingF2());
     const status = async (id: typeof review._id) =>
       (await reviews(t)).find(({ _id }) => _id === id)?.status;
     expect(await status(review._id)).toBe("resolved");
@@ -767,6 +762,21 @@ it("warns that a new venue was suggested to be one of another name", async () =>
 });
 
 describe("choosing an existing venue", () => {
+  const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
+  const keepCurrentId = (venue: Doc<"places">) => ({
+    choice: "existing" as const,
+    placeId: venue._id,
+    id: "keep" as const,
+  });
+
+  async function foursquareConflict(options?: { release: string }) {
+    const t = newConvexTest();
+    await seedLisbon(t);
+    await importAll(t, [cafe("a", { foursquareRef: f1 })], options);
+    await importAll(t, [cafe(f2)], { provider: "foursquare" });
+    return t;
+  }
+
   it("keeps the current id and retires the record's, and later imports agree", async () => {
     const { t, venue, review } = await held(twin());
     expect(review.reason).toBe("provider_conflict");
@@ -814,17 +824,9 @@ describe("choosing an existing venue", () => {
   it.each(["existing", "new"] as const)(
     "asks once about a renamed record beside it that carries a kept id: %s",
     async (choice) => {
-      const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
-      const t = newConvexTest();
-      await seedLisbon(t);
-      await importAll(t, [cafe("a", { foursquareRef: f1 })]);
-      await importAll(t, [cafe(f2)], { provider: "foursquare" });
+      const t = await foursquareConflict();
       const venue = await venueNamed(t, "Cafe");
-      const existing = {
-        choice: "existing" as const,
-        placeId: venue._id,
-        id: "keep" as const,
-      };
+      const existing = keepCurrentId(venue);
       await settle(t, {
         ...existing,
         reviewId: (await openReviewOf(t, f2))._id,
@@ -847,18 +849,10 @@ describe("choosing an existing venue", () => {
   );
 
   it("never measures from an Apple point to a record that carries a kept id", async () => {
-    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
-    const t = newConvexTest();
-    await seedLisbon(t);
-    await importAll(t, [cafe("a", { foursquareRef: f1 })], {
-      release: RELEASES.middle,
-    });
-    await importAll(t, [cafe(f2)], { provider: "foursquare" });
+    const t = await foursquareConflict({ release: RELEASES.middle });
     await settle(t, {
       reviewId: (await openReviewOf(t, f2))._id,
-      choice: "existing",
-      placeId: (await venueNamed(t, "Cafe"))._id,
-      id: "keep",
+      ...keepCurrentId(await venueNamed(t, "Cafe")),
     });
     const { _id } = await venueNamed(t, "Cafe");
     await t.run(async (ctx) => {
@@ -883,19 +877,10 @@ describe("choosing an existing venue", () => {
   });
 
   it("is not asked about a kept id again when another record carries it", async () => {
-    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
-    const t = newConvexTest();
-    await seedLisbon(t);
-    await importAll(t, [cafe("a", { foursquareRef: f1 })]);
-    await importAll(t, [cafe(f2)], { provider: "foursquare" });
+    const t = await foursquareConflict();
     const venue = await venueNamed(t, "Cafe");
     const review = await openReviewOf(t, f2);
-    const keep = {
-      reviewId: review._id,
-      choice: "existing" as const,
-      placeId: venue._id,
-      id: "keep" as const,
-    };
+    const keep = { reviewId: review._id, ...keepCurrentId(venue) };
     const confirmation = await settlementConfirmed(t, keep);
     await settleWith(t, keep, confirmation);
     await expect(
@@ -914,21 +899,12 @@ describe("choosing an existing venue", () => {
   });
 
   it("asks about a new name at the point where a kept id was accepted", async () => {
-    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
-    const t = newConvexTest();
-    await seedLisbon(t);
-    await importAll(t, [cafe("a", { foursquareRef: f1 })]);
-    await importAll(t, [cafe(f2)], { provider: "foursquare" });
+    const t = await foursquareConflict();
     const venue = await venueNamed(t, "Cafe");
     const { _id: reviewId } = await openReviewOf(t, f2);
     const lat = 38.72 + 1_000 * METRES;
     await t.run((ctx) => ctx.db.patch(reviewId, { lat }));
-    await settle(t, {
-      reviewId,
-      choice: "existing",
-      placeId: venue._id,
-      id: "keep",
-    });
+    await settle(t, { reviewId, ...keepCurrentId(venue) });
     await importNewer(t, [named("c", "Other Bar", { lat, foursquareRef: f2 })]);
     expect(await openReviewOf(t, "c")).toMatchObject({
       reason: "provider_conflict",
@@ -936,19 +912,19 @@ describe("choosing an existing venue", () => {
     });
   });
 
-  it("remembers a rejected venue after many later answers", async () => {
-    const f1 = "1".repeat(24);
+  async function decisionWithOtherVenue() {
     const { t, venue, review } = await held(twin());
     await importAll(t, [
       named("c", "Other", { lat: 38.75, foursquareRef: f1 }),
     ]);
     const other = await venueNamed(t, "Other");
-    const { decisionId } = await settle(t, {
-      reviewId: review._id,
-      choice: "existing",
-      placeId: venue._id,
-      id: "keep",
-    });
+    const keep = keepCurrentId(venue);
+    const { decisionId } = await settle(t, { ...keep, reviewId: review._id });
+    return { t, other, keep, decisionId };
+  }
+
+  it("remembers a rejected venue after many later answers", async () => {
+    const { t, other, decisionId } = await decisionWithOtherVenue();
     await t.run(async (ctx) => {
       const decision = await ctx.db.get(decisionId);
       if (decision === null) throw new Error("No decision");
@@ -965,18 +941,7 @@ describe("choosing an existing venue", () => {
   });
 
   it("respects the newest answer after many about one id", async () => {
-    const f1 = "1".repeat(24);
-    const { t, venue, review } = await held(twin());
-    await importAll(t, [
-      named("c", "Other", { lat: 38.75, foursquareRef: f1 }),
-    ]);
-    const other = await venueNamed(t, "Other");
-    const keep = {
-      choice: "existing" as const,
-      placeId: venue._id,
-      id: "keep" as const,
-    };
-    const { decisionId } = await settle(t, { ...keep, reviewId: review._id });
+    const { t, other, keep, decisionId } = await decisionWithOtherVenue();
     await t.run(async (ctx) => {
       const decision = await ctx.db.get(decisionId);
       if (decision === null) throw new Error("No decision");
@@ -1070,7 +1035,6 @@ describe("choosing an existing venue", () => {
   it("lets an operator settle an id that came along with another provider's record", async () => {
     const t = newConvexTest();
     await seedLisbon(t);
-    const [f1, f2] = ["1".repeat(24), "2".repeat(24)];
     await importAll(t, [cafe("a", { foursquareRef: f1 })], {
       release: RELEASES.middle,
     });

@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,22 +69,6 @@ fun ProGateHost(gate: ProGate, pro: ProViewModel) {
             title = { Text(stringResource(R.string.errors_tryAgain)) },
         )
     }
-}
-
-@Composable
-fun ProActionGate(placement: String, pro: ProViewModel) {
-    val gate = rememberProGate(placement)
-    var offered by rememberSaveable(placement) { mutableStateOf(false) }
-    LaunchedEffect(placement) {
-        if (!offered) {
-            offered = true
-            gate.askToPurchase()
-        }
-    }
-    GateMessage(stringResource(R.string.pro_unlockShelvr), null, "pro_action_gate") {
-        Button(onClick = { gate.askToPurchase() }) { Text(stringResource(R.string.planGate_seePlans)) }
-    }
-    ProGateHost(gate, pro)
 }
 
 @Composable
