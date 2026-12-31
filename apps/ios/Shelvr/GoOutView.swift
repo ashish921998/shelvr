@@ -18,7 +18,7 @@ struct GoOutView: View {
   @State private var noSpot = false
   @State private var pickFailed = false
   @State private var pick: Task<Void, Never>?
-  @State private var startable: DateStart?
+  @State private var starts: [DateStart]?
   @State private var startHere = false
 
   var body: some View {
@@ -33,18 +33,19 @@ struct GoOutView: View {
           }
         }
         .padding(.bottom, ShelvrStyle.Space.related)
-        if let chosen = startable?.name ?? tripInclude?.name {
+        if let chosen = anchor?.name ?? tripInclude?.name {
           Toggle(isOn: $startHere) {
             VStack(alignment: .leading, spacing: 2) {
               Text(copy("goOut.include", ["name": chosen])).font(.subheadline.weight(.semibold))
-              Text(copy(startable == nil ? "goOut.includeTripOnly" : tripInclude == nil ? "goOut.includeDateOnly" : "goOut.includeBoth"))
+              Text(copy(anchor == nil ? "goOut.includeTripOnly" : tripInclude == nil ? "goOut.includeDateOnly" : "goOut.includeBoth"))
                 .font(.footnote).foregroundStyle(palette.muted)
+                .opacity(checking ? 0 : 1).accessibilityHidden(checking)
             }
           }
           .tint(palette.honey)
         }
         choice(.date, copy("homePlaces.planDate"), copy("goOut.dateDetail")) {
-          let anchor = startHere ? startable : nil
+          let anchor = startHere ? anchor : nil
           Analytics.capture("city_plan_started", ["kind": "date", "when": date == nil ? "tonight" : "day", "from": from,
             "first_spot": anchor != nil])
           open(.plan(.evening(date), city: city, listID: listID, first: anchor))
@@ -77,13 +78,15 @@ struct GoOutView: View {
       if !opened { opened = true; Analytics.capture("go_out_opened", ["shared": listID != nil, "from": from]) }
     }
     .task(id: first) {
-      guard let first else { return }
-      do { for try await starts in backend.dateStarts(city: city, listID: listID) { startable = first.matching(in: starts); break } }
+      guard first != nil else { return }
+      do { for try await starts in backend.dateStarts(city: city, listID: listID) { self.starts = starts; break } }
       catch { if !Task.isCancelled { Analytics.failure("go_out_first_spot_failed") } }
     }
   }
 
   private var tripInclude: TripInclude? { listID == nil ? include : nil }
+  private var anchor: DateStart? { first?.matching(in: starts) }
+  private var checking: Bool { first != nil && starts == nil }
 
   private func choice(_ icon: ClayIcon, _ title: String, _ detail: String, busy: Bool = false, action: @escaping () -> Void) -> some View {
     let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.action, style: .continuous)
