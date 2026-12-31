@@ -6,16 +6,17 @@ import { test } from "node:test";
 import { parse } from "yaml";
 import { createRepo } from "./temp-repo.mjs";
 
-const workflow = readFileSync(".github/workflows/android.yml", "utf8");
+const { on, jobs } = parse(
+  readFileSync(".github/workflows/android.yml", "utf8"),
+);
 
 function triggerPaths(trigger) {
-  const block = workflow.match(
-    new RegExp(
-      `\\n  ${trigger}:\\n[\\s\\S]*?\\n    paths:\\n((?:      - .+\\n)+)`,
-    ),
-  )?.[1];
-  assert.ok(block, `${trigger} has no paths filter`);
-  return [...block.matchAll(/- "([^"]+)"/g)].map(([, glob]) => glob);
+  const paths = on[trigger]?.paths;
+  assert.ok(
+    Array.isArray(paths) && paths.length > 0,
+    `${trigger} has no paths filter`,
+  );
+  return paths;
 }
 
 function symlinkTargets(dir) {
@@ -71,9 +72,7 @@ test("Android watches the shared map fixtures and skips Swift-only changes", () 
 test("emulator scope distinguishes test inputs from runtime changes", (t) => {
   const repo = createRepo("android-scope-");
   t.after(repo.remove);
-  const script = workflow.match(
-    /id: scope[\s\S]*?run: \|\n((?:          .+\n)+)/,
-  )?.[1];
+  const script = jobs.build.steps.find((step) => step.id === "scope")?.run;
   assert.ok(script);
   const outputFile = join(repo.dir, "github-output");
   repo.commit("base");
@@ -99,7 +98,7 @@ test("emulator scope distinguishes test inputs from runtime changes", (t) => {
 });
 
 test("Android starts each emulator with its prerequisites and keeps separate evidence", () => {
-  const { build, variants, emulator, benchmark } = parse(workflow).jobs;
+  const { build, variants, emulator, benchmark } = jobs;
   assert.equal(variants.if, build.if);
   assert.deepEqual(benchmark.needs, ["build", "variants"]);
   assert.equal(emulator.needs, "build");

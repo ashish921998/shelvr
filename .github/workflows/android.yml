@@ -3,7 +3,7 @@ name: Android
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
-    paths:
+    paths: &android-paths
       - "apps/android/**"
       - "!apps/android/package.json"
       - "apps/ios/TestData/**"
@@ -21,22 +21,7 @@ on:
       - ".github/workflows/android-release.yml"
   push:
     branches: [main]
-    paths:
-      - "apps/android/**"
-      - "!apps/android/package.json"
-      - "apps/ios/TestData/**"
-      - "apps/ios/ShelvrKit/Tests/ShelvrKitTests/Fixtures/map-*.json"
-      - "apps/ios/Shelvr/CityPictures/**"
-      - "apps/ios/Shelvr/LaunchPictures/**"
-      - "apps/ios/Shelvr/Fonts/**"
-      - "apps/ios/Shelvr/OnboardingReels.json"
-      - "apps/backend/convex/model/tripCountries.json"
-      - "apps/backend/convex/testdata/push/**"
-      - "locales/*.json"
-      - "apps/ios/Shelvr/Analytics.swift"
-      - "apps/ios/ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift"
-      - ".github/workflows/android.yml"
-      - ".github/workflows/android-release.yml"
+    paths: *android-paths
   workflow_dispatch:
 
 permissions:
@@ -87,7 +72,8 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle
+      - &gradle
+        name: Set up Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
 
       - name: Test kit and check it against Android 8 APIs
@@ -127,7 +113,8 @@ jobs:
       run:
         working-directory: apps/android
     steps:
-      - name: Check out the repository
+      - &checkout
+        name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -182,10 +169,7 @@ jobs:
       OFFLINE_SECONDS: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'android-soak')) && '3900' || '15' }}
       ANDROID_SERIAL: emulator-5554
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+      - *checkout
 
       - name: Download the Debug build
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -193,7 +177,8 @@ jobs:
           name: shelvr-preview-debug-apk
           path: build
 
-      - name: Enable KVM
+      - &kvm
+        name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -227,15 +212,11 @@ jobs:
     env:
       ANDROID_SERIAL: emulator-5554
     steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+      - *checkout
 
       - *java
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - *gradle
 
       - *debug-key
 
@@ -245,11 +226,7 @@ jobs:
           GOOGLE_MAPS_API_KEY_DEBUG: ${{ secrets.GOOGLE_MAPS_API_KEY_DEBUG }}
         run: ./gradlew :app:assembleBenchmark :benchmark:assembleBenchmark
 
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+      - *kvm
 
       - name: Run the benchmarks
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
