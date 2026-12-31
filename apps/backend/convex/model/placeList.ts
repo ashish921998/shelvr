@@ -4,6 +4,7 @@ import {
   normalizePlaceName,
 } from "./itemFields";
 import { placeKey } from "./plan";
+import { sameValue } from "./sameValue";
 import { cityKey, distanceKm } from "./trip";
 import { clipText } from "./clipText";
 
@@ -240,7 +241,10 @@ export function withListPins(
 ): StoredPin[] {
   const city = cities.length === 1 ? cities[0] : undefined;
   const byKey = new Map(stored.map((pin) => [placeKey(pin.name), pin]));
-  const listed = pins.map((pin): StoredPin => {
+  const distinct = pins.filter(
+    (pin, index) => pins.findIndex((other) => sameValue(other, pin)) === index,
+  );
+  const listed = distinct.map((pin): StoredPin => {
     const known = byKey.get(placeKey(pin.name));
     const same = known !== undefined && distanceKm(known, pin) <= SAME_SPOT_KM;
     return {

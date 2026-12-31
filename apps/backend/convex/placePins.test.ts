@@ -1750,7 +1750,7 @@ describe("placePins", () => {
       });
     });
     await t.mutation(internal.placePins.backfillPage, { cursor: null });
-    expect(await lookupJobs(t)).toEqual([{ itemId }]);
+    expect(await lookupJobs(t)).toEqual([{ itemId, keepPins: true }]);
   });
 });
 
@@ -2425,182 +2425,28 @@ describe("branches that share a name", () => {
     { name: "Cafe Uno", lat: 38.74, lng: -9.15, city: "Lisbon" },
   ];
 
-  it("keeps two stored branches of one name when nothing is left to look up", async () => {
-    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: branches }));
-    await t.action(internal.placePins.locateItem, { itemId });
-    expect(await pins()).toEqual(branches);
-  });
-
-  it("updates only the stored branch an answer sits at", async () => {
-    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: branches }));
-    await storeCurrentPins(t, {
-      itemId,
-      found: [{ name: "Cafe Uno", lat: 38.7, lng: -9.1, appleId: "FIRST" }],
-    });
-    expect(await pins()).toEqual([
-      { ...branches[0], appleId: "FIRST" },
-      branches[1],
-    ]);
-    await storeCurrentPins(t, {
-      itemId,
-      found: [{ name: "Cafe Uno", lat: 38.8, lng: -9.3, appleId: "THIRD" }],
-    });
-    expect(await pins()).toEqual([
-      { ...branches[0], appleId: "FIRST" },
-      branches[1],
-    ]);
-  });
-
-  it("stores one pin for a name repeated at one spot", async () => {
-    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
-    const pin = { name: "Cafe Uno", lat: 38.7, lng: -9.1, city: "Lisbon" };
-    await t.run((ctx) =>
-      ctx.db.patch(itemId, {
-        placePins: [{ ...pin, appleId: "FIRST" }, pin],
-      }),
-    );
-    await t.action(internal.placePins.locateItem, { itemId });
-    expect(await pins()).toEqual([{ ...pin, appleId: "FIRST" }]);
-  });
-
-  async function relocated(
-    stored: { name: string; lat: number; lng: number }[],
-  ) {
+  it("keeps both when the backfill looks for a place still unpinned", async () => {
+    await withMaps();
     const { t, itemId, pins } = await setup([], {
-      read: [...new Set(stored.map((pin) => pin.name))],
+      read: ["Cafe Uno", "Time Out"],
     });
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: stored }));
-    await t.action(internal.placePins.locateItem, { itemId });
-    const once = await pins();
-    await t.action(internal.placePins.locateItem, { itemId });
-    expect(await pins()).toEqual(once);
-    return once?.map((pin) => pin.lat);
-  }
-
-  it("keeps only the last pin of a place stored under two spellings", async () => {
-    expect(
-      await relocated([
-        { name: "Cafe Uno", lat: 40.4, lng: -3.7 },
-        { name: "Cafe Uno, Lisbon", lat: 38.7, lng: -9.1 },
-      ]),
-    ).toEqual([38.7]);
-  });
-
-  it("does not let one name's branches outvote the save's other places", async () => {
-    expect(
-      await relocated([
-        { name: "Time Out", lat: 38.71, lng: -9.14 },
-        { name: "Local Cafe", lat: 38.72, lng: -9.14 },
-        { name: "Cafe Uno", lat: 41.15, lng: -8.61 },
-        { name: "Cafe Uno", lat: 41.17, lng: -8.61 },
-        { name: "Cafe Uno", lat: 41.18, lng: -8.61 },
-      ]),
-    ).toEqual([38.71, 38.72, 41.15, 41.17, 41.18]);
-  });
-
-  it("keeps a far place when two of three pins share a name", async () => {
-    expect(
-      await relocated([
-        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
-        { name: "Cafe Uno", lat: 38.74, lng: -9.15 },
-        { name: "Obidos Castle", lat: 39.6, lng: -9.15 },
-      ]),
-    ).toEqual([38.7, 38.74, 39.6]);
-  });
-
-  it("keeps every branch the list placed, in any order", async () => {
-    const at = (name: string, lat: number) => ({ name, lat, lng: -9.14 });
-    const lists = [
-      [at("Uno", 41.15), at("Uno", 38.7), at("Time Out", 38.71)],
-      [at("Time Out", 38.71), at("Uno", 38.7), at("Uno", 41.15)],
-      [
-        at("Uno", 38),
-        at("Uno", 39.6),
-        at("Uno", 38.5),
-        at("Duo", 39.4),
-        at("Tres", 38.8),
-      ],
-      [
-        at("Duo", 38),
-        at("Uno", 38.72),
-        at("Tres", 38.71),
-        at("Uno", 38.7),
-        at("Cuatro", 38.73),
-        at("Uno", 38.69),
-      ],
-    ];
-    for (const list of lists)
-      expect(await relocated(list)).toEqual(list.map((pin) => pin.lat));
-  });
-
-  it("still drops a single wrong match beside branches", async () => {
-    expect(
-      await relocated([
-        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
-        { name: "Cafe Uno", lat: 38.74, lng: -9.15 },
-        { name: "Time Out", lat: 38.71, lng: -9.14 },
-        { name: "Local Cafe", lat: 38.72, lng: -9.14 },
-        { name: "Micho", lat: 43.7858, lng: -85.5028 },
-      ]),
-    ).toEqual([38.7, 38.74, 38.71, 38.72]);
-  });
-
-  it("keeps a repeated place where it was first listed", async () => {
-    expect(
-      await relocated([
-        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
-        { name: "Time Out", lat: 38.71, lng: -9.14 },
-        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
-      ]),
-    ).toEqual([38.7, 38.71]);
-  });
-
-  it("keeps branches a few doors apart", async () => {
-    expect(
-      await relocated([
-        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
-        { name: "Cafe Uno", lat: 38.704, lng: -9.1 },
-        { name: "Cafe Uno", lat: 38.7025, lng: -9.1 },
-      ]),
-    ).toEqual([38.7, 38.704, 38.7025]);
-  });
-
-  it("keeps a place beside a branch when two others are far away", async () => {
-    expect(
-      await relocated([
-        { name: "Cafe Uno", lat: 38.7, lng: -9.14 },
-        { name: "Cafe Uno", lat: 38.72, lng: -9.14 },
-        { name: "Time Out", lat: 38.71, lng: -9.14 },
-        { name: "Obidos Castle", lat: 39.6, lng: -9.14 },
-        { name: "Obidos Inn", lat: 39.61, lng: -9.14 },
-      ]),
-    ).toEqual([38.7, 38.72, 38.71, 39.6, 39.61]);
-  });
-
-  it("drops a wrong match when a branch and one place agree", async () => {
-    expect(
-      await relocated([
-        { name: "Micho", lat: 43.7858, lng: -85.5028 },
-        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
-        { name: "Cafe Uno", lat: 38.74, lng: -9.15 },
-        { name: "Time Out", lat: 38.71, lng: -9.14 },
-      ]),
-    ).toEqual([38.7, 38.74, 38.71]);
+    const located = branches.map((pin) => ({ ...pin, category: "Cafe" }));
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: located }));
+    await runBackfillAndJobs(t);
+    expect((await pins())?.slice(0, 2)).toEqual(located);
   });
 
   it("gives an answer to the nearest branch only", async () => {
     const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
     const near = branches[0];
     const next = { ...near, lat: 38.702 };
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: [near, next] }));
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: [next, near] }));
     await storeCurrentPins(t, {
       itemId,
       found: [{ ...near, appleId: "FIRST" }],
       preserveCoordinates: true,
     });
-    expect(await pins()).toEqual([{ ...near, appleId: "FIRST" }, next]);
+    expect(await pins()).toEqual([next, { ...near, appleId: "FIRST" }]);
   });
 
   it("names each of two branches with one name from the match at its own spot", async () => {
