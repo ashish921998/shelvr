@@ -162,7 +162,7 @@ wait_for library_search "" 10
 
 log "3. search"
 tap library_search
-adb shell input text ramen
+type_text ramen
 adb shell input keyevent KEYCODE_ENTER
 wait_for_search "Weeknight Miso Ramen" "Houston eats"
 sleep 2
@@ -172,7 +172,7 @@ wait_for library_all_saves
 
 log "3b. city chips: filter results, browse a city, and no results in that city"
 tap library_search
-adb shell input text tower
+type_text tower
 adb shell input keyevent KEYCODE_ENTER
 wait_for city_chip "" 30
 tap city_chip
@@ -187,7 +187,7 @@ wait_for save_row "" 30
 sleep 2
 shot 13c-city-browse
 tap library_search
-adb shell input text ramen
+type_text ramen
 adb shell input keyevent KEYCODE_ENTER
 wait_for search_none "" 30
 sleep 1
