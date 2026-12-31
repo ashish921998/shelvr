@@ -212,6 +212,12 @@
     <string name="share_savedNoPlaces" formatted="false">リンクは Shelvr の「%{library}」→「%{allSaves}」に保存されています。</string>
     <string name="share_readFailedHelp" formatted="false">Shelvr の「%{library}」→「%{allSaves}」にリンクがあれば開き、「%{retry}」が表示されたらタップしてください。</string>
     <string name="share_linkWaiting" formatted="false">このリンクはこのデバイスで保存待ちです。もう一度共有する必要はありません。</string>
+    <plurals name="share_linksWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}件のリンクが保存待ちです</item>
+    </plurals>
+    <plurals name="share_itemsWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="other">%{formattedCount}件の項目が保存待ちです</item>
+    </plurals>
     <string name="share_openForPlans" formatted="false">Shelvrを開いてプランを確認してください。</string>
     <string name="share_queued" formatted="false">追加しました。Shelvrを開くと保存が完了します。</string>
     <string name="share_queuedSignIn" formatted="false">追加しました。Shelvrを開いてサインインすると、保存が完了します。</string>

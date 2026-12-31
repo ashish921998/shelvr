@@ -211,6 +211,16 @@
   "share.savedNoPlaces": "El enlace está guardado en Shelvr en %{library} → %{allSaves}.",
   "share.readFailedHelp": "Si el enlace aparece en Shelvr en %{library} → %{allSaves}, ábrelo y toca «%{retry}» si está disponible.",
   "share.linkWaiting": "Este enlace queda pendiente en este dispositivo. No hace falta que lo compartas otra vez.",
+  "share.linksWaiting": {
+    "one": "%{formattedCount} enlace pendiente",
+    "many": "%{formattedCount} enlaces pendientes",
+    "other": "%{formattedCount} enlaces pendientes"
+  },
+  "share.itemsWaiting": {
+    "one": "%{formattedCount} elemento pendiente",
+    "many": "%{formattedCount} elementos pendientes",
+    "other": "%{formattedCount} elementos pendientes"
+  },
   "share.openForPlans": "Abre Shelvr para ver los planes.",
   "share.queued": "Agregado. Abre Shelvr para terminar de guardarlo.",
   "share.queuedSignIn": "Agregado. Abre Shelvr e inicia sesión para terminar de guardarlo.",

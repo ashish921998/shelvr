@@ -105,3 +105,11 @@ func voteSelectionShowsTheCurrentCountAndLimit(_ selected: Int) throws {
   let copy = Copy(bundle: bundle, preferredLanguages: ["en"])
   #expect(copy("plan.askSelected", ["selected": String(selected), "limit": "5"]) == "\(selected) of 5 selected")
 }
+
+@Test func theWaitingMessageCountsOneLinkAndSeveral() throws {
+  let copy = Copy(bundle: try #require(Bundle(url: CopyTests.locales)), preferredLanguages: ["en-US"])
+  #expect(copy("share.linksWaiting", count: 1) == "1 link is waiting")
+  #expect(copy("share.linksWaiting", count: 9) == "9 links are waiting")
+  #expect(copy("share.itemsWaiting", count: 1) == "1 item is waiting")
+  #expect(copy("share.itemsWaiting", count: 9) == "9 items are waiting")
+}

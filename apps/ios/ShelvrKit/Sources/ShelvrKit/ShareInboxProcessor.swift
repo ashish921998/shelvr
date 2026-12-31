@@ -36,30 +36,25 @@ public struct ShareInboxProcessor {
   public enum Event: Equatable, Sendable {
     case started(Attempt)
     case failed(Attempt, SaveFailure)
-    case held(operationID: String)
     case saved(count: Int)
     case linkShared(operationID: String, itemID: String?)
   }
 
   public struct Failure: Sendable {
     public let share: PendingShare?
-    public var operationID: String? { try? share?.delivery.get().operationID }
     public let copyKey: String
     public let canRecoverNote: Bool
-    public let requiresPro: Bool
     public let canRetry: Bool
 
     public init(
       share: PendingShare? = nil,
       copyKey: String = "share.retryHelp",
       canRecoverNote: Bool = false,
-      requiresPro: Bool = false,
       canRetry: Bool = true
     ) {
       self.share = share
       self.copyKey = copyKey
       self.canRecoverNote = canRecoverNote
-      self.requiresPro = requiresPro
       self.canRetry = canRetry
     }
   }
@@ -96,8 +91,7 @@ public struct ShareInboxProcessor {
     let refusal = try await inbox.drain(owner: owner, send: { delivery in
       try checkpoint()
       let attempt = Attempt(delivery)
-      let held = delivery.held
-      if !held { observe(.started(attempt)) }
+      observe(.started(attempt))
       do {
         let itemID = try await send(delivery, owner: owner, source: attempt.source, analyticsSessionID: analyticsSessionID,
           deliverSiri: deliverSiri, checkpoint: checkpoint)
@@ -115,16 +109,11 @@ public struct ShareInboxProcessor {
           }
           return
         }
+        observe(.failed(attempt, SaveFailure(error)))
         failed = true
-        let failure = SaveFailure(error)
-        if held, failure == .proRequired {
-          observe(.held(operationID: attempt.operationID))
-          throw ShareInboxError.held
-        }
-        observe(.failed(attempt, failure))
         throw error
       }
-    }, batchFinished: {
+    }, needsPlan: { SaveFailure($0) == .proRequired }, batchFinished: {
       if !failed, saved > 0 { observe(.saved(count: saved)) }
       saved = 0
       failed = false
@@ -134,8 +123,8 @@ public struct ShareInboxProcessor {
         return Failure(share: $0.share, copyKey: "share.longNoteRecovery", canRecoverNote: true, canRetry: false)
       }
       let failure = SaveFailure($0.error)
-      return Failure(share: $0.share, copyKey: Self.copyKey(for: $0.share, failure: failure),
-        requiresPro: failure == .proRequired, canRetry: failure == .other)
+      return Failure(share: $0.share, copyKey: failure == .other ? "share.retryHelp" : failure.photoCopyKey,
+        canRetry: failure == .other)
     }
   }
 
@@ -166,16 +155,5 @@ public struct ShareInboxProcessor {
         analyticsSessionID: analyticsSessionID, checkpoint: checkpoint)
     }
     return nil
-  }
-
-  private static func copyKey(for share: PendingShare, failure: SaveFailure) -> String {
-    if failure == .other { return "share.retryHelp" }
-    if failure == .proRequired, case .success(let delivery) = share.delivery {
-      switch delivery.content {
-      case .link, .note, .place: return "freePlan.leftBody"
-      case .image: break
-      }
-    }
-    return failure.photoCopyKey
   }
 }

@@ -8,6 +8,7 @@ import Testing
 @MainActor private final class RecordingShareSaver: ShareSaver {
   var userID: String? = "first"
   let photoClient = RecordingPhotoMutations()
+  var attempts = 0
   var sentLinks: [String] = []
   var linkSessions: [String?] = []
   var sentNotes: [String] = []
@@ -20,6 +21,7 @@ import Testing
 
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) throws -> String {
     try checkpoint()
+    attempts += 1
     try onLink?()
     if refuseLink { throw ClientError.ConvexError(data: #"{"code":"\#(refusalCode)"}"#) }
     #expect(source == .shareExtension)
@@ -175,7 +177,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   }
 }
 
-@MainActor @Test func processorOnlySendsCurrentOwnerSharesAndUsesLinkFailureCopy() async throws {
+@MainActor @Test func processorOnlySendsCurrentOwnerSharesAndHoldsARefusedLink() async throws {
   try await withShareInbox { inbox in
     try inbox.activate("second")
     let otherStage = try inbox.stage(owner: "second")
@@ -189,17 +191,15 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
     saver.refuseLink = true
     var events: [ShareInboxProcessor.Event] = []
-    let refusal = try #require(await processor.drain(owner: "first", observe: { events.append($0) }))
-    #expect(refusal.copyKey == "freePlan.leftBody")
-    #expect(refusal.requiresPro)
-    #expect(!refusal.canRetry)
-    let delivery = try #require(refusal.share).delivery.get()
-    #expect(delivery.operationID == link.operationID)
-    let attempt = ShareInboxProcessor.Attempt(delivery)
+    #expect(try await processor.drain(owner: "first", observe: { events.append($0) }) == nil)
+    #expect(inbox.waiting(owner: "first")?.operationIDs == [link.operationID])
+    guard case .started(let attempt) = events.first else { Issue.record("Missing attempt"); return }
+    #expect(attempt.operationID == link.operationID)
     #expect(events == [.started(attempt), .failed(attempt, .proRequired)])
     #expect(attempt.kind == "link" && attempt.source == .shareExtension)
 
     saver.refuseLink = false
+    #expect(try inbox.release(owner: "first", pro: true, freeSaves: 0))
     events = []
     #expect(try await processor.drain(owner: "first", analyticsSessionID: "fixture", observe: { events.append($0) }) == nil)
     #expect(events == [.started(attempt), .linkShared(operationID: link.operationID, itemID: link.operationID),
@@ -301,18 +301,16 @@ private func queuePhoto(in inbox: ShareInbox) throws {
 }
 
 
-@MainActor @Test func aQueuedSiriNoteThatNeedsProUsesTheGeneralSaveAllowanceCopy() async throws {
+@MainActor @Test func aQueuedSiriNoteThatNeedsProWaitsAsAnItem() async throws {
   try await withShareInbox { inbox in
     let stage = try inbox.stage(owner: "first")
     let note = InboxPayload(kind: .note, value: String(repeating: "a", count: 20_001), siri: true)
     try inbox.publish([note], in: stage)
     let processor = ShareInboxProcessor(inbox: inbox, saver: RecordingShareSaver())
-    let failure = try #require(await processor.drain(owner: "first", deliverSiri: { _, _, _ in
-      throw SaveFailure.proRequired
-    }))
-    #expect(failure.copyKey == "freePlan.leftBody")
-    #expect(!failure.canRecoverNote)
-    #expect(try failure.share?.delivery.get().operationID == note.operationID)
+    #expect(try await processor.drain(owner: "first", deliverSiri: { _, _, _ in throw SaveFailure.proRequired }) == nil)
+    let waiting = try #require(inbox.waiting(owner: "first"))
+    #expect(waiting.operationIDs == [note.operationID])
+    #expect(!waiting.onlyLinks)
   }
 }
 
@@ -446,69 +444,177 @@ private func queuePhoto(in inbox: ShareInbox) throws {
       saver.refusalCode = code
       let refusal = try #require(await processor.drain(owner: "first", observe: { _ in }))
       #expect(refusal.canRetry == retry, "\(code)")
-      #expect(!refusal.requiresPro)
     }
   }
 }
 
-@MainActor @Test func aHeldRefusalWaitsQuietlyUntilItCanSave() async throws {
+@MainActor private func queueLinks(_ names: [String], in inbox: ShareInbox) throws -> [InboxPayload] {
+  try inbox.activate("first")
+  return try names.enumerated().map { offset, name in
+    let link = InboxPayload(kind: .link, value: "https://example.com/" + name)
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([link], in: stage)
+    let batch = stage.deletingPathExtension().appendingPathExtension("ready")
+    try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_000_000 + Double(offset))],
+      ofItemAtPath: batch.path)
+    return link
+  }
+}
+
+@MainActor @Test func linksRefusedByTheFreeLimitAreNotResentOnTheNextOpen() async throws {
   try await withShareInbox { inbox in
-    try inbox.activate("first")
-    let one = InboxPayload(kind: .link, value: "https://example.com/one")
-    try inbox.publish([one], in: inbox.stage(owner: "first"))
+    _ = try queueLinks(["one", "two", "three"], in: inbox)
     let saver = RecordingShareSaver()
-    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
     saver.refuseLink = true
-    #expect(try await processor.drain(owner: "first")?.requiresPro == true)
+    for _ in 0..<3 { _ = try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first") }
+    #expect(saver.attempts == 3)
+    #expect(try inbox.batches().count == 3)
+  }
+}
 
-    try inbox.hold(one.operationID, owner: "first")
-    var events: [ShareInboxProcessor.Event] = []
-    #expect(try await processor.drain(owner: "first", observe: { events.append($0) }) == nil)
-    #expect(events == [.held(operationID: one.operationID)])
-    #expect(try inbox.batches().count == 1)
+@MainActor @Test func aNetworkFailureIsStillRetriedOnTheNextOpen() async throws {
+  try await withShareInbox { inbox in
+    let links = try queueLinks(["one"], in: inbox)
+    let saver = RecordingShareSaver()
+    saver.onLink = { throw URLError(.notConnectedToInternet) }
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    let failure = try #require(await processor.drain(owner: "first"))
+    #expect(failure.canRetry)
+    saver.onLink = nil
+    #expect(try await processor.drain(owner: "first") == nil)
+    #expect(saver.attempts == 2)
+    #expect(saver.sentLinks == links.map(\.value))
+  }
+}
 
-    let two = InboxPayload(kind: .link, value: "https://example.com/two")
-    try inbox.publish([two], in: inbox.stage(owner: "first"))
-    let fresh = try #require(await processor.drain(owner: "first"))
-    #expect(fresh.operationID == two.operationID)
+@MainActor @Test(arguments: [1, 9]) func theWaitingCountCoversEveryRefusedLinkAcrossOpens(_ count: Int) async throws {
+  try await withShareInbox { inbox in
+    let links = try queueLinks((1...count).map(String.init), in: inbox)
+    let saver = RecordingShareSaver()
+    saver.refuseLink = true
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    #expect(inbox.waiting(owner: "first") == nil)
+    for _ in 0..<2 {
+      #expect(try await processor.drain(owner: "first") == nil)
+      let waiting = try #require(inbox.waiting(owner: "first"))
+      #expect(waiting.count == count)
+      #expect(waiting.operationIDs == Set(links.map(\.operationID)))
+      #expect(waiting.onlyLinks && !waiting.dismissed)
+    }
+    #expect(inbox.waiting(owner: "second") == nil)
+  }
+}
 
-    saver.refusalCode = "boom"
-    try fresh.share?.discard()
-    #expect(try await processor.drain(owner: "first")?.canRetry == true)
+@MainActor @Test func everyWaitingLinkIsSavedOnceAfterGoingPro() async throws {
+  try await withShareInbox { inbox in
+    let links = try queueLinks(["one", "two", "three"], in: inbox)
+    let saver = RecordingShareSaver()
+    saver.refuseLink = true
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    _ = try await processor.drain(owner: "first")
+    #expect(try !inbox.release(owner: "first", pro: false, freeSaves: 0))
 
     saver.refuseLink = false
-    events = []
-    #expect(try await processor.drain(owner: "first", observe: { events.append($0) }) == nil)
-    #expect(events == [.linkShared(operationID: one.operationID, itemID: one.operationID), .saved(count: 1)])
-    #expect(saver.sentLinks == [one.value])
+    #expect(try inbox.release(owner: "first", pro: true, freeSaves: 0))
+    for _ in 0..<2 { #expect(try await processor.drain(owner: "first") == nil) }
+    #expect(saver.sentLinks == links.map(\.value))
+    #expect(inbox.waiting(owner: "first") == nil)
     #expect(try inbox.batches().isEmpty)
   }
 }
 
-@MainActor @Test func everyRefusedShareIsAskedAboutOnce() async throws {
+@MainActor @Test func aFreedSaveReleasesTheOldestLinkButNeverAPhoto() async throws {
   try await withShareInbox { inbox in
     try inbox.activate("first")
-    let links = ["one", "two", "three"].map { InboxPayload(kind: .link, value: "https://example.com/" + $0) }
-    try inbox.publish(Array(links[...1]), in: inbox.stage(owner: "first"))
+    let photo = try inbox.stage(owner: "first")
+    try inbox.publish([inbox.newImage(in: photo).payload], in: photo)
+    let links = try queueLinks(["one", "two"], in: inbox)
+    _ = try await inbox.drain(owner: "first", send: { _ in throw SaveFailure.proRequired }, needsPlan: { _ in true })
+    #expect(inbox.waiting(owner: "first")?.count == 3)
+    #expect(inbox.waiting(owner: "first")?.onlyLinks == false)
+    #expect(inbox.waiting(owner: "first")?.onlyPhotos == false)
+
+    #expect(try inbox.release(owner: "first", pro: false, freeSaves: 1))
     let saver = RecordingShareSaver()
-    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    #expect(try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first") == nil)
+    #expect(saver.sentLinks == [links[0].value])
+    #expect(try inbox.release(owner: "first", pro: false, freeSaves: 5))
+    #expect(inbox.waiting(owner: "first")?.onlyPhotos == true)
+    #expect(try !inbox.release(owner: "first", pro: false, freeSaves: 5))
+    #expect(try inbox.release(owner: "first", pro: true, freeSaves: 0))
+  }
+}
+
+@MainActor @Test func aReleasedLinkStillWaitingToSendUsesUpItsFreeSave() async throws {
+  try await withShareInbox { inbox in
+    let links = try queueLinks(["one", "two", "three"], in: inbox)
+    _ = try await inbox.drain(owner: "first", send: { _ in throw SaveFailure.proRequired }, needsPlan: { _ in true })
+    try inbox.dismissWaiting(owner: "first")
+
+    var freeSaves = 2
+    #expect(try inbox.release(owner: "first", pro: false, freeSaves: freeSaves))
+    let saver = RecordingShareSaver()
+    saver.onLink = {
+      if freeSaves == 0 { throw SaveFailure.proRequired }
+      freeSaves -= 1
+      _ = try inbox.release(owner: "first", pro: false, freeSaves: freeSaves)
+    }
+    #expect(try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first") == nil)
+    #expect(saver.sentLinks == links.prefix(2).map(\.value))
+    #expect(saver.attempts == 2)
+    #expect(inbox.waiting(owner: "first")?.operationIDs == [links[2].operationID])
+    #expect(inbox.waiting(owner: "first")?.dismissed == true)
+  }
+}
+
+@MainActor @Test func aDismissedMessageReturnsOnlyWhenAnotherLinkIsRefused() async throws {
+  try await withShareInbox { inbox in
+    _ = try queueLinks(["one", "two"], in: inbox)
+    let saver = RecordingShareSaver()
     saver.refuseLink = true
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    _ = try await processor.drain(owner: "first")
+    try inbox.dismissWaiting(owner: "first")
+    _ = try await processor.drain(owner: "first")
+    #expect(inbox.waiting(owner: "first")?.dismissed == true)
+    #expect(inbox.waiting(owner: "first")?.count == 2)
 
-    let first = try #require(await processor.drain(owner: "first"))
-    #expect(first.operationID == links[0].operationID)
-    try inbox.hold(links[0].operationID, owner: "first")
+    _ = try queueLinks(["three"], in: inbox)
+    _ = try await processor.drain(owner: "first")
+    #expect(inbox.waiting(owner: "first")?.dismissed == false)
+    #expect(inbox.waiting(owner: "first")?.count == 3)
+    #expect(saver.attempts == 3)
+  }
+}
 
-    let second = try #require(await processor.drain(owner: "first"))
-    #expect(second.operationID == links[1].operationID)
-    try inbox.publish([links[2]], in: inbox.stage(owner: "first"))
-    try second.share?.discard()
+@MainActor @Test func aHeldLinkDoesNotHideAnotherFailure() async throws {
+  try await withShareInbox { inbox in
+    let links = try queueLinks(["one", "two"], in: inbox)
+    let saver = RecordingShareSaver()
+    saver.onLink = {
+      if saver.attempts == 1 { throw SaveFailure.proRequired }
+      throw URLError(.timedOut)
+    }
+    let failure = try #require(await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first"))
+    #expect(failure.canRetry)
+    #expect(try failure.share?.delivery.get().operationID == links[1].operationID)
+    #expect(inbox.waiting(owner: "first")?.operationIDs == [links[0].operationID])
+  }
+}
 
-    let third = try #require(await processor.drain(owner: "first"))
-    #expect(third.operationID == links[2].operationID)
-    #expect(throws: ShareInboxError.ownerChanged) { try inbox.hold(links[2].operationID, owner: "second") }
-    try inbox.hold(links[2].operationID, owner: "first")
-
+@MainActor @Test func aHeldLinkTheExtensionThenSavedStopsWaiting() async throws {
+  try await withShareInbox { inbox in
+    let stage = try inbox.stage(owner: "first")
+    let link = InboxPayload(kind: .link, value: "https://example.com/late")
+    try inbox.publish([link], in: stage)
+    let saver = RecordingShareSaver()
+    saver.refuseLink = true
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    _ = try await processor.drain(owner: "first")
+    try inbox.acknowledgeLink(link, stagedAt: stage, owner: "first")
+    #expect(inbox.waiting(owner: "first") == nil)
     #expect(try await processor.drain(owner: "first") == nil)
-    #expect(try inbox.batches().count == 2)
+    #expect(saver.attempts == 1)
+    #expect(try inbox.batches().isEmpty)
   }
 }

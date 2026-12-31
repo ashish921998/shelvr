@@ -4,9 +4,11 @@ import SwiftUI
 @Observable
 final class PlanAccess {
   nonisolated struct Allowance: Decodable { let open: Bool; let limit, left: Int }
+  nonisolated struct SavingRoom: Equatable { let pro: Bool; let freeSaves: Int }
   private(set) var plan: ServerPlan?
   private(set) var allowance: Allowance?
   private(set) var receivedAllowance = false
+  private var confirmedAllowance = false
   private(set) var failed = false
   var retry = 0
   private var account: String?
@@ -17,9 +19,14 @@ final class PlanAccess {
   var loading: Bool { failed || plan == nil || (!pro && !receivedAllowance && confirmed) }
   var locked: Bool { !loading && !pro && allowance == nil && confirmed }
   var restrictsPersonalAccess: Bool { loading || locked }
+  var savingRoom: SavingRoom? {
+    guard confirmed, pro || confirmedAllowance else { return nil }
+    let left = allowance.map { $0.open ? $0.left : 0 } ?? 0
+    return SavingRoom(pro: pro, freeSaves: left)
+  }
 
   func readPlan(_ backend: Backend) async {
-    plan = nil; pro = false; confirmed = false; receivedAllowance = false; failed = false
+    plan = nil; pro = false; confirmed = false; receivedAllowance = false; confirmedAllowance = false; failed = false
     account = backend.userID
     do {
       for try await fetched in backend.fetchedQuery("subscriptions:getEntitlement", as: ServerPlan.self) {
@@ -48,13 +55,13 @@ final class PlanAccess {
 
   func readAllowance(_ backend: Backend) async {
     let reading = retry
-    receivedAllowance = false
+    receivedAllowance = false; confirmedAllowance = false
     guard plan != nil, !pro else { return }
     do {
-      for try await row in backend.query("freeSaves:getFreeSaves", as: Allowance?.self) {
+      for try await fetched in backend.fetchedQuery("freeSaves:getFreeSaves", as: Allowance?.self) {
         try Task.checkCancellation()
         guard reading == retry, plan != nil, !pro else { return }
-        allowance = row; receivedAllowance = true
+        allowance = fetched.value; receivedAllowance = true; confirmedAllowance = !fetched.cached
       }
     } catch { if !Task.isCancelled { failed = true } }
   }

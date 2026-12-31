@@ -87,7 +87,7 @@ public enum ShareAttachment: Sendable {
 }
 
 public enum ShareInboxError: Error, Equatable, Sendable {
-  case ownerChanged, nothingToSave, longNoteNeedsRecovery, held
+  case ownerChanged, nothingToSave, longNoteNeedsRecovery
 }
 
 public struct PendingShare: Sendable {
@@ -105,12 +105,10 @@ public struct PendingShare: Sendable {
     public let spaceID, context: String?
     public let sticker: Bool
     fileprivate let receipt: URL?
-    fileprivate let hold: URL
     public var confirmed: Bool {
       guard let receipt else { return false }
       return FileManager.default.fileExists(atPath: receipt.path)
     }
-    public var held: Bool { FileManager.default.fileExists(atPath: hold.path) }
   }
 
   public let delivery: Result<Delivery, any Error>
@@ -138,9 +136,22 @@ public struct PendingShare: Sendable {
       }
       return Delivery(content: content, operationID: payload.operationID, siri: payload.siri == true,
         spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true,
-        receipt: payload.kind == .link ? manifest.appendingPathExtension("confirmed") : nil,
-        hold: manifest.appendingPathExtension("held"))
+        receipt: payload.kind == .link ? manifest.appendingPathExtension("confirmed") : nil)
     }
+  }
+
+  fileprivate enum Hold: String { case waiting, dismissed, released }
+  private var holdMarker: URL { manifest.appendingPathExtension("held") }
+
+  fileprivate var hold: Hold? {
+    guard case .success(let delivery) = delivery, !delivery.confirmed,
+      let mark = try? String(contentsOf: holdMarker, encoding: .utf8) else { return nil }
+    return Hold(rawValue: mark)
+  }
+  fileprivate var held: Bool { hold == .waiting || hold == .dismissed }
+
+  fileprivate func mark(_ hold: Hold) throws {
+    try Data(hold.rawValue.utf8).write(to: holdMarker, options: .atomic)
   }
 
   public func discard() throws {
@@ -177,6 +188,14 @@ public struct ShareInbox: Sendable {
   public struct FailedShare: Sendable {
     public let share: PendingShare
     public let error: any Error
+  }
+
+  public struct Waiting: Equatable, Sendable {
+    public let operationIDs: Set<String>
+    public let onlyLinks: Bool
+    public let onlyPhotos: Bool
+    public let dismissed: Bool
+    public var count: Int { operationIDs.count }
   }
 
   public init(directory: URL) { self.directory = directory }
@@ -306,19 +325,6 @@ public struct ShareInbox: Sendable {
     }
   }
 
-  public func hold(_ operationID: String, owner: String) throws {
-    try withLock {
-      guard try currentOwner() == owner else { throw ShareInboxError.ownerChanged }
-      for batch in try batches() where (try? self.owner(of: batch)) == owner {
-        for manifest in try manifests(in: batch) {
-          guard case let .success(delivery) = PendingShare(manifest: manifest, inbox: self, owner: owner).delivery,
-            delivery.operationID == operationID else { continue }
-          return try Data().write(to: delivery.hold)
-        }
-      }
-    }
-  }
-
   public func queuedSiriDelivery(operationID: String, owner: String) -> PendingShare.Delivery? {
     guard activeOwner == owner else { return nil }
     for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {
@@ -345,8 +351,42 @@ public struct ShareInbox: Sendable {
     return links
   }
 
+  private func refused(owner: String) -> [(share: PendingShare, delivery: PendingShare.Delivery)] {
+    guard activeOwner == owner else { return [] }
+    return ((try? batches()) ?? []).filter { (try? self.owner(of: $0)) == owner }
+      .flatMap { (try? manifests(in: $0)) ?? [] }
+      .compactMap { manifest in
+        let share = PendingShare(manifest: manifest, inbox: self, owner: owner)
+        guard share.hold != nil, let delivery = try? share.delivery.get() else { return nil }
+        return (share, delivery)
+      }
+  }
+
+  public func waiting(owner: String) -> Waiting? {
+    let held = refused(owner: owner).filter(\.share.held)
+    guard !held.isEmpty else { return nil }
+    return Waiting(operationIDs: Set(held.map(\.delivery.operationID)),
+      onlyLinks: held.allSatisfy { if case .link = $0.delivery.content { true } else { false } },
+      onlyPhotos: held.allSatisfy { if case .image = $0.delivery.content { true } else { false } },
+      dismissed: held.allSatisfy { $0.share.hold == .dismissed })
+  }
+
+  public func dismissWaiting(owner: String) throws {
+    for (share, _) in refused(owner: owner) where share.held { try share.mark(.dismissed) }
+  }
+
+  public func release(owner: String, pro: Bool, freeSaves: Int) throws -> Bool {
+    let refused = refused(owner: owner)
+    let held = refused.filter(\.share.held)
+    let allowed = pro ? held[...] : held.filter {
+      if case .image = $0.delivery.content { false } else { true }
+    }.prefix(max(0, freeSaves - (refused.count - held.count)))
+    for (share, _) in allowed { try share.mark(.released) }
+    return !allowed.isEmpty
+  }
+
   @MainActor public func drain(owner: String, send: (PendingShare.Delivery) async throws -> Void,
-    batchFinished: () -> Void = {}) async throws -> FailedShare? {
+    needsPlan: (any Error) -> Bool = { _ in false }, batchFinished: () -> Void = {}) async throws -> FailedShare? {
     guard activeOwner == owner else { throw ShareInboxError.ownerChanged }
     var firstFailure: FailedShare?
     for batch in try batches() where (try? self.owner(of: batch)) == owner {
@@ -354,6 +394,7 @@ public struct ShareInbox: Sendable {
         try Task.checkCancellation()
         try checkOwner(owner, of: batch)
         let share = PendingShare(manifest: file, inbox: self, owner: owner)
+        if share.held { continue }
         do {
           try await send(share.delivery.get())
           try Task.checkCancellation()
@@ -363,7 +404,11 @@ public struct ShareInbox: Sendable {
         catch {
           try Task.checkCancellation()
           try checkOwner(owner, of: batch)
-          if firstFailure == nil, error as? ShareInboxError != .held { firstFailure = FailedShare(share: share, error: error) }
+          var failure = error
+          if needsPlan(error) {
+            do { try share.mark(.waiting); continue } catch { failure = error }
+          }
+          if firstFailure == nil { firstFailure = FailedShare(share: share, error: failure) }
         }
       }
       if try manifests(in: batch).isEmpty { try removeIfPresent(batch) }
