@@ -492,22 +492,6 @@ async function memberPlace(
   return { list, place };
 }
 
-async function removePlaces(
-  ctx: MutationCtx,
-  list: Doc<"sharedLists">,
-  places: Doc<"sharedListPlaces">[],
-): Promise<number> {
-  for (const place of places) {
-    await ctx.db.delete(place._id);
-  }
-  if (places.length > 0) {
-    await ctx.db.patch(list._id, {
-      placeCount: Math.max(0, list.placeCount - places.length),
-    });
-  }
-  return places.length;
-}
-
 export const addSavePlaces = authedMutation({
   args: {
     listId: v.id("sharedLists"),
@@ -565,7 +549,10 @@ export const removeSharedListPlace = authedMutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const { list, place } = await memberPlace(ctx, args.placeId, ctx.userId);
-    await removePlaces(ctx, list, [place]);
+    await ctx.db.delete(place._id);
+    await ctx.db.patch(list._id, {
+      placeCount: Math.max(0, list.placeCount - 1),
+    });
     return null;
   },
 });

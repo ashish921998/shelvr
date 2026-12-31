@@ -661,13 +661,3 @@ export async function requireProviderRef(
 export function newestRelease(refs: readonly Ref[]): number {
   return Math.max(...refs.map((row) => row.newestRelease ?? -Infinity));
 }
-
-export async function refToStamp(
-  ctx: QueryCtx,
-  provider: Provider,
-  ref: string,
-  observedAt: number,
-): Promise<Ref | undefined> {
-  const [row] = await refRows(ctx, provider, ref);
-  return row && newestRelease([row]) < observedAt ? row : undefined;
-}

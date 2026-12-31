@@ -7,7 +7,6 @@ import {
   env,
   type ActionCtx,
 } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
 import { newCaptureToken, sha256Hex } from "./model/captureTokens";
 import { ipKey, normalizeIp } from "./model/clientIp";
 import { logEvent } from "./model/log";
@@ -303,11 +302,8 @@ async function syncResendContact(
 
 async function persistResendSync(
   ctx: ActionCtx,
-  id: Id<"waitlistSignups">,
-  email: string,
-  product: WaitlistProduct,
-  attempts: number,
-): Promise<boolean> {
+  { id, email, product, resendAttempts }: Infer<typeof syncSignupValidator>,
+): Promise<void> {
   const apiKey = env.RESEND_API_KEY;
   const missingAndroidSegment =
     product === "shelvr-android" && !env.RESEND_ANDROID_SEGMENT_ID;
@@ -317,7 +313,7 @@ async function persistResendSync(
       status: "unconfigured",
       preserveError: true,
     });
-    return false;
+    return;
   }
 
   try {
@@ -327,7 +323,6 @@ async function persistResendSync(
       status: "synced",
       contactId,
     });
-    return true;
   } catch (error) {
     const { category, status } = classifyResendError(
       error,
@@ -338,16 +333,15 @@ async function persistResendSync(
       category,
       status,
       step,
-      attempt: attempts + 1,
+      attempt: resendAttempts + 1,
     });
     await ctx.runMutation(internal.waitlist.updateResendStatus, {
       id,
       status: "failed",
       errorCategory: category,
       errorStatus: status,
-      attempts: attempts + 1,
+      attempts: resendAttempts + 1,
     });
-    return false;
   }
 }
 
@@ -450,13 +444,7 @@ export const retryFailedResendSyncs = internalAction({
       {},
     );
     for (const row of rows) {
-      await persistResendSync(
-        ctx,
-        row.id,
-        row.email,
-        row.product,
-        row.resendAttempts,
-      );
+      await persistResendSync(ctx, row);
     }
     return null;
   },
@@ -514,13 +502,7 @@ export async function confirmWaitlist(
     tokenHash: await sha256Hex(token),
   });
   if (!row) return false;
-  await persistResendSync(
-    ctx,
-    row.id,
-    row.email,
-    row.product,
-    row.resendAttempts,
-  );
+  await persistResendSync(ctx, row);
   return true;
 }
 
