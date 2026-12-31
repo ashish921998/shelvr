@@ -1,15 +1,4 @@
 {
-  "defaultLocale": "en",
-  "brandLiterals": [
-    "Shelvr",
-    "Shelvr Pro",
-    "Pro",
-    "iPhone",
-    "iPad",
-    "Apple Watch",
-    "App Store",
-    "Google Play"
-  ],
   "storeLocales": {
     "de-DE": "de",
     "en-AU": "en",
