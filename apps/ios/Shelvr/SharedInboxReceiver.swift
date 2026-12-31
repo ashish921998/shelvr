@@ -28,6 +28,7 @@ struct SharedInboxReceiver: ViewModifier {
   @State private var lookup: Task<Void, Never>?
   @State private var unrevealed: [Shared] = []
   @State private var waiting: ShareInbox.Waiting?
+  @State private var savingRoom: PlanAccess.SavingRoom?
 
   private typealias Shared = (operationID: String, itemID: String?)
 
@@ -44,6 +45,7 @@ struct SharedInboxReceiver: ViewModifier {
         failure = nil
         unrevealed = []
         waiting = nil
+        savingRoom = nil
         retryAfterBilling = false
         billing = nil
         syncOwner()
@@ -108,11 +110,19 @@ struct SharedInboxReceiver: ViewModifier {
 
   private func release(_ room: PlanAccess.SavingRoom) {
     guard let owner = backend.userID else { return }
+    savingRoom = room
     do {
       if try ShareInbox.system()?.release(owner: owner, pro: room.pro, freeSaves: room.freeSaves) == true {
         InboxSignal.shared.wake()
       }
     } catch { Analytics.failure("share_inbox_release_failed") }
+  }
+
+  private func releaseOnceSettled() {
+    Task {
+      try? await Task.sleep(for: .seconds(1))
+      if let savingRoom { release(savingRoom) }
+    }
   }
 
   private func copyRecoveredNote(_ share: PendingShare) {
@@ -196,12 +206,15 @@ struct SharedInboxReceiver: ViewModifier {
       guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
       var shared: [Shared] = []
+      var savedAny = false
       let request = plansRequest
+      let roomAtStart = savingRoom
       readWaiting()
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
           deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
             capture(event)
+            if case .saved = event { savedAny = true }
             if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
           })
         if !Task.isCancelled, backend.userID == owner {
@@ -219,6 +232,7 @@ struct SharedInboxReceiver: ViewModifier {
       }
       catch {}
       guard !Task.isCancelled, backend.userID == owner else { continue }
+      if savedAny || savingRoom != roomAtStart { releaseOnceSettled() }
       if InboxSignal.shared.phase == .background {
         unrevealed += shared
         lookup?.cancel()
