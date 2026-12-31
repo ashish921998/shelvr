@@ -217,42 +217,6 @@ function noteResolution(counts: Counts<"saves">, resolution: Resolution) {
   }
 }
 
-function noteAppleId(
-  tally: SavesTally,
-  appleId: string,
-  firstInSave: boolean,
-  matched: boolean,
-) {
-  const seen = tally.appleIds.get(appleId) ?? {
-    appleId,
-    references: 0,
-    saves: 0,
-    matched: false,
-  };
-  seen.references++;
-  if (firstInSave) seen.saves++;
-  seen.matched ||= matched;
-  tally.appleIds.set(appleId, seen);
-}
-
-function noteCity(
-  tally: SavesTally,
-  key: string,
-  firstInSave: boolean,
-  matched: boolean,
-) {
-  const seen = tally.cities.get(key) ?? {
-    city: key,
-    saves: 0,
-    occurrences: 0,
-    matched: 0,
-  };
-  seen.occurrences++;
-  if (matched) seen.matched++;
-  if (firstInSave) seen.saves++;
-  tally.cities.set(key, seen);
-}
-
 export function noteOccurrences(
   tally: SavesTally,
   item: Doc<"items">,
@@ -271,17 +235,22 @@ export function noteOccurrences(
     if (occurrence.city === undefined) bump(counts, "occurrencesWithoutCity");
     noteResolution(counts, resolutions[index]);
     if (occurrence.appleId) {
-      noteAppleId(
-        tally,
-        occurrence.appleId,
-        !savedIds.has(occurrence.appleId),
+      mergeAppleId(tally.appleIds, {
+        appleId: occurrence.appleId,
+        references: 1,
+        saves: savedIds.has(occurrence.appleId) ? 0 : 1,
         matched,
-      );
+      });
       savedIds.add(occurrence.appleId);
     }
     const key = occurrence.city ? placeKey(occurrence.city) : "";
     if (key === "") return;
-    noteCity(tally, key, !savedCities.has(key), matched);
+    mergeCity(tally.cities, {
+      city: key,
+      saves: savedCities.has(key) ? 0 : 1,
+      occurrences: 1,
+      matched: matched ? 1 : 0,
+    });
     savedCities.add(key);
   });
   const audit = auditSources(item, occurrences);
