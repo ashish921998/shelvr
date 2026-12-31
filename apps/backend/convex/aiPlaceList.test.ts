@@ -452,20 +452,23 @@ describe("the points a shared list gives", () => {
     ]);
   });
 
-  it("pins a place once when the list repeats it at one point", async () => {
-    expect(
-      await imported([
-        ["Cafe Uno", 35.6],
-        ["Savoy", 35.61],
-        ["Cafe Uno", 35.6],
-      ]),
-    ).toEqual([
-      [
-        ["Cafe Uno", 35.6],
-        ["Savoy", 35.61],
-      ],
-    ]);
-  });
+  it.each(["Cafe Uno", "CAFE UNO"])(
+    "pins a place once when the list repeats it at one point as %s",
+    async (repeat) => {
+      expect(
+        await imported([
+          ["Cafe Uno", 35.6],
+          ["Savoy", 35.61],
+          [repeat, 35.6],
+        ]),
+      ).toEqual([
+        [
+          ["Cafe Uno", 35.6],
+          ["Savoy", 35.61],
+        ],
+      ]);
+    },
+  );
 
   it("drops the pin of a place the list no longer has on a second read", async () => {
     const t = newConvexTest();

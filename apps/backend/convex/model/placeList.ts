@@ -5,7 +5,6 @@ import {
   savedPlaceKey,
 } from "./itemFields";
 import { placeKey } from "./plan";
-import { sameValue } from "./sameValue";
 import { cityKey, distanceKm } from "./trip";
 import { clipText } from "./clipText";
 
@@ -242,7 +241,14 @@ export function withListPins(
 ): StoredPin[] {
   const city = cities.length === 1 ? cities[0] : undefined;
   const distinct = pins.filter(
-    (pin, index) => pins.findIndex((other) => sameValue(other, pin)) === index,
+    (pin, index) =>
+      pins.findIndex(
+        (other) =>
+          savedPlaceKey(other.name, cities) ===
+            savedPlaceKey(pin.name, cities) &&
+          other.lat === pin.lat &&
+          other.lng === pin.lng,
+      ) === index,
   );
   const storedAt = new Map<ListPin, StoredPin>();
   for (const pin of stored) {
