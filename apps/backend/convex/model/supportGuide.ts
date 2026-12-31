@@ -41,7 +41,7 @@ Library, then Passport, shows the cities you have marked as visited. You can sav
 
 # Free plan and Pro
 
-- When the free plan is available, it includes 10 free saves. A failed or placeless save gives its slot back. Deleting a placed save does not.
+- When the free plan is available, it includes 25 free saves. A failed or placeless save gives its slot back. Deleting a placed save does not.
 - Pro unlocks unlimited saves, Plan a date, Plan a trip, editing a save's places, starting shared lists, vote links, photo saves and iPhone Search (Spotlight).
 - Plans are Yearly (with a 7-day free trial for accounts that have not had one) and Weekly. Both renew until cancelled. Do not quote prices: the app shows the price for the person's country on the plan picker.
 - To cancel: iPhone Settings, then your name, then Subscriptions, then Shelvr. Cancel at least 24 hours before a trial ends to avoid a charge. Deleting the Shelvr account does not cancel the subscription.
