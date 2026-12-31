@@ -81,7 +81,8 @@ import Observation
     pinCheck?.cancel()
     pinsChecked = false
     state = .checking(operationID: id)
-    let deadline = now().advanced(by: .seconds(20))
+    let started = now()
+    let deadline = started.advanced(by: .seconds(20))
     timeout = Task {
       do { try await sleepUntil(deadline) } catch { return }
       guard !Task.isCancelled else { return }
@@ -89,14 +90,20 @@ import Observation
     }
     polling = Task {
       while !Task.isCancelled {
-        guard now() < deadline else { expire(client); return }
+        let requested = now()
+        guard requested < deadline else { expire(client); return }
         let next = await state.poll(using: client)
         guard !Task.isCancelled else { return }
         guard client.isCurrentOwner else { close(); return }
-        guard now() < deadline else { expire(client); return }
+        let received = now()
+        guard received < deadline else { expire(client); return }
         state = next
-        guard next.pollingID != nil else { break }
-        do { try await sleepUntil(now().advanced(by: .milliseconds(500))) } catch { return }
+        guard case .finding(_, let result) = next else { break }
+        let awaitingFirstNames = result.spots.count < 2 && received < started.advanced(by: .seconds(2))
+        let nextCheck = (awaitingFirstNames ? requested : received).advanced(by: .milliseconds(500))
+        if nextCheck > received {
+          do { try await sleepUntil(nextCheck) } catch { return }
+        }
       }
       guard !Task.isCancelled else { return }
       timeout?.cancel()

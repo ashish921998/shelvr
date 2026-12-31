@@ -355,7 +355,7 @@ struct ShareSheetStateTests {
 private actor ProgressServer {
   enum Reply: Sendable {
     case http(Int), timeout, processing, ready, located, partial, skipped, suspended(Gate, Gate), suspendedPartial(Gate, Gate)
-    case readyPair, locatedOneOfPair
+    case previewing(Gate, Gate, [String]), readyPair, locatedOneOfPair
   }
 
   private var replies: [Reply]
@@ -380,6 +380,11 @@ private actor ProgressServer {
     case .processing:
       status = 200
       json = #"{"status":"processing","previewNames":["Park"]}"#
+    case let .previewing(entered, release, names):
+      entered.open()
+      await release.wait()
+      status = 200
+      json = #"{"status":"processing","previewNames":\#(String(decoding: try JSONEncoder().encode(names), as: UTF8.self))}"#
     case .suspended(let entered, let release):
       entered.open()
       await release.wait()
@@ -420,6 +425,7 @@ private actor ProgressServer {
   let waitingForDeadline = Gate()
   let interval = Gate()
   let waitingForInterval = Gate()
+  private(set) var intervalDuration: Duration?
   let dismissal = Gate()
   let waitingForDismissal = Gate()
   var voiceOver = true
@@ -430,8 +436,10 @@ private actor ProgressServer {
       now: { self.now }, sleepUntil: { instant in
         try Task.checkCancellation()
         let gate: Gate
-        switch self.now.duration(to: instant) {
-        case .milliseconds(500):
+        let duration = self.now.duration(to: instant)
+        switch duration {
+        case ...Duration.milliseconds(500):
+          self.intervalDuration = duration
           self.waitingForInterval.open()
           gate = self.interval
         case .seconds(4):
@@ -463,6 +471,44 @@ private actor ProgressServer {
   private func tap(_ button: ShareSheetSession.Button, on session: ShareSheetSession) {
     session.dispatch(button, publish: { Issue.record("Replayed save") }, retryInput: { Issue.record("Reread attachment") },
       seePlans: { _ in Issue.record("Opened plans") })
+  }
+
+  @Test(arguments: [[], ["A"], ["A", "B"]])
+  func waitingForTheFirstTwoNamesDoesNotAddTheResponseTime(names: [String]) async throws {
+    try await withShareInbox { inbox in
+      let entered = Gate(), release = Gate(), clock = SheetClock()
+      let server = ProgressServer([.previewing(entered, release, names)])
+      let session = try start(inbox, server, clock: clock)
+      await entered.wait()
+      clock.now += .milliseconds(180)
+      release.open()
+      await clock.waitingForInterval.wait()
+      #expect(session.state.result?.spots.map(\.name) == names)
+      #expect(clock.intervalDuration == .milliseconds(names.count < 2 ? 320 : 500))
+      session.close()
+      await session.polling?.value
+      #expect(await server.requests == 1)
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1))) func aSlowResponseIsFollowedByOneCheckAndTheFasterChecksEndAfterTwoSeconds() async throws {
+    try await withShareInbox { inbox in
+      let first = Gate(), slow = Gate(), second = Gate(), late = Gate(), clock = SheetClock()
+      let server = ProgressServer([.previewing(first, slow, []), .previewing(second, late, ["A"])])
+      let session = try start(inbox, server, clock: clock)
+      await first.wait()
+      clock.now += .milliseconds(800)
+      #expect(await server.requests == 1)
+      slow.open()
+      await second.wait()
+      clock.now += .milliseconds(1200)
+      late.open()
+      await clock.waitingForInterval.wait()
+      #expect(clock.intervalDuration == .milliseconds(500))
+      session.close()
+      await session.polling?.value
+      #expect(await server.requests == 2)
+    }
   }
 
   @Test(arguments: [400, 401, 403, 404, 410, nil] as [Int?])
