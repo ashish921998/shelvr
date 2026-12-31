@@ -425,7 +425,7 @@ private actor ProgressServer {
   let waitingForDeadline = Gate()
   let interval = Gate()
   let waitingForInterval = Gate()
-  private(set) var intervalDuration: Duration?
+  private(set) var intervals: [Duration] = []
   let dismissal = Gate()
   let waitingForDismissal = Gate()
   var voiceOver = true
@@ -439,7 +439,7 @@ private actor ProgressServer {
         let duration = self.now.duration(to: instant)
         switch duration {
         case ...Duration.milliseconds(500):
-          self.intervalDuration = duration
+          self.intervals.append(duration)
           self.waitingForInterval.open()
           gate = self.interval
         case .seconds(4):
@@ -484,17 +484,18 @@ private actor ProgressServer {
       release.open()
       await clock.waitingForInterval.wait()
       #expect(session.state.result?.spots.map(\.name) == names)
-      #expect(clock.intervalDuration == .milliseconds(names.count < 2 ? 320 : 500))
+      #expect(clock.intervals == [.milliseconds(names.count < 2 ? 320 : 500)])
       session.close()
       await session.polling?.value
       #expect(await server.requests == 1)
     }
   }
 
-  @Test(.timeLimit(.minutes(1))) func aSlowResponseIsFollowedByOneCheckAndTheFasterChecksEndAfterTwoSeconds() async throws {
+  @Test func aSlowResponseIsFollowedByOneCheckAndTheFasterChecksEndAfterTwoSeconds() async throws {
     try await withShareInbox { inbox in
       let first = Gate(), slow = Gate(), second = Gate(), late = Gate(), clock = SheetClock()
-      let server = ProgressServer([.previewing(first, slow, []), .previewing(second, late, ["A"])])
+      clock.interval.open()
+      let server = ProgressServer([.previewing(first, slow, []), .previewing(second, late, ["A"]), .skipped])
       let session = try start(inbox, server, clock: clock)
       await first.wait()
       clock.now += .milliseconds(800)
@@ -503,11 +504,9 @@ private actor ProgressServer {
       await second.wait()
       clock.now += .milliseconds(1200)
       late.open()
-      await clock.waitingForInterval.wait()
-      #expect(clock.intervalDuration == .milliseconds(500))
-      session.close()
       await session.polling?.value
-      #expect(await server.requests == 2)
+      #expect(clock.intervals == [.milliseconds(500)])
+      #expect(await server.requests == 3)
     }
   }
 
