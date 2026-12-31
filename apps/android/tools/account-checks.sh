@@ -213,6 +213,7 @@ FIRST=$(account)
 log "signed in as $FIRST"
 log "the city picked during onboarding is stamped on the account"
 deadline=$((SECONDS + 90))
+dismiss_system_dialog
 scroll_profile up
 until [[ ,$(find_node city_stamps text), == *,austin,* ]]; do
   ((SECONDS < deadline)) || fail "the account has no Austin stamp: '$(find_node city_stamps text)'" failure-stamp
