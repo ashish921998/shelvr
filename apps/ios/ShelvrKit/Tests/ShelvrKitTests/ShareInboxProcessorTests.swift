@@ -8,6 +8,7 @@ import Testing
 @MainActor private final class RecordingShareSaver: ShareSaver {
   var userID: String? = "first"
   let photoClient = RecordingPhotoMutations()
+  var attempts = 0
   var sentLinks: [String] = []
   var linkSessions: [String?] = []
   var sentNotes: [String] = []
@@ -20,6 +21,7 @@ import Testing
 
   func saveLink(_ url: String, operationID: String, source: SaveSource, analyticsSessionID: String?, checkpoint: () throws -> Void) throws -> String {
     try checkpoint()
+    attempts += 1
     try onLink?()
     if refuseLink { throw ClientError.ConvexError(data: #"{"code":"\#(refusalCode)"}"#) }
     #expect(source == .shareExtension)
@@ -448,5 +450,44 @@ private func queuePhoto(in inbox: ShareInbox) throws {
       #expect(refusal.canRetry == retry, "\(code)")
       #expect(!refusal.requiresPro)
     }
+  }
+}
+
+@MainActor private func queueLinks(_ names: [String], in inbox: ShareInbox) throws -> [InboxPayload] {
+  try inbox.activate("first")
+  return try names.enumerated().map { offset, name in
+    let link = InboxPayload(kind: .link, value: "https://example.com/" + name)
+    let stage = try inbox.stage(owner: "first")
+    try inbox.publish([link], in: stage)
+    let batch = stage.deletingPathExtension().appendingPathExtension("ready")
+    try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSince1970: 1_000_000 + Double(offset))],
+      ofItemAtPath: batch.path)
+    return link
+  }
+}
+
+@MainActor @Test func linksRefusedByTheFreeLimitAreNotResentOnTheNextOpen() async throws {
+  try await withShareInbox { inbox in
+    _ = try queueLinks(["one", "two", "three"], in: inbox)
+    let saver = RecordingShareSaver()
+    saver.refuseLink = true
+    for _ in 0..<3 { _ = try await ShareInboxProcessor(inbox: inbox, saver: saver).drain(owner: "first") }
+    #expect(saver.attempts == 3)
+    #expect(try inbox.batches().count == 3)
+  }
+}
+
+@MainActor @Test func aNetworkFailureIsStillRetriedOnTheNextOpen() async throws {
+  try await withShareInbox { inbox in
+    let links = try queueLinks(["one"], in: inbox)
+    let saver = RecordingShareSaver()
+    saver.onLink = { throw URLError(.notConnectedToInternet) }
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    let failure = try #require(await processor.drain(owner: "first"))
+    #expect(failure.canRetry)
+    saver.onLink = nil
+    #expect(try await processor.drain(owner: "first") == nil)
+    #expect(saver.attempts == 2)
+    #expect(saver.sentLinks == links.map(\.value))
   }
 }
