@@ -2465,6 +2465,71 @@ describe("branches that share a name", () => {
     expect(await pins()).toEqual([{ ...pin, appleId: "FIRST" }]);
   });
 
+  async function relocated(
+    stored: { name: string; lat: number; lng: number }[],
+  ) {
+    const { t, itemId, pins } = await setup([], {
+      read: [...new Set(stored.map((pin) => pin.name))],
+    });
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: stored }));
+    await t.action(internal.placePins.locateItem, { itemId });
+    const once = await pins();
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await pins()).toEqual(once);
+    return once?.map((pin) => pin.lat);
+  }
+
+  it("keeps only the last pin of a place stored under two spellings", async () => {
+    expect(
+      await relocated([
+        { name: "Cafe Uno", lat: 40.4, lng: -3.7 },
+        { name: "Cafe Uno, Lisbon", lat: 38.7, lng: -9.1 },
+      ]),
+    ).toEqual([38.7]);
+  });
+
+  it("does not let one name's branches outvote the save's other places", async () => {
+    expect(
+      await relocated([
+        { name: "Time Out", lat: 38.71, lng: -9.14 },
+        { name: "Local Cafe", lat: 38.72, lng: -9.14 },
+        { name: "Cafe Uno", lat: 41.15, lng: -8.61 },
+        { name: "Cafe Uno", lat: 41.17, lng: -8.61 },
+        { name: "Cafe Uno", lat: 41.18, lng: -8.61 },
+      ]),
+    ).toEqual([38.71, 38.72]);
+  });
+
+  it("keeps a far place when two of three pins share a name", async () => {
+    expect(
+      await relocated([
+        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
+        { name: "Cafe Uno", lat: 38.74, lng: -9.15 },
+        { name: "Obidos Castle", lat: 39.6, lng: -9.15 },
+      ]),
+    ).toEqual([38.7, 38.74, 39.6]);
+  });
+
+  it("drops a branch far from the save's other places", async () => {
+    expect(
+      await relocated([
+        { name: "Cafe Uno", lat: 41.15, lng: -8.61 },
+        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
+        { name: "Time Out", lat: 38.71, lng: -9.14 },
+      ]),
+    ).toEqual([38.7, 38.71]);
+  });
+
+  it("settles overlapping repeats of one name in one pass", async () => {
+    expect(
+      await relocated([
+        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
+        { name: "Cafe Uno", lat: 38.704, lng: -9.1 },
+        { name: "Cafe Uno", lat: 38.7025, lng: -9.1 },
+      ]),
+    ).toEqual([38.7025]);
+  });
+
   it("names each of two branches with one name from the match at its own spot", async () => {
     await stubAppleMapsEnv();
     vi.stubGlobal(

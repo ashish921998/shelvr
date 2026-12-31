@@ -300,18 +300,33 @@ function isSameName(a: Pin, b: Pin, cities: string[]): boolean {
 }
 
 function distinctBranches(stored: Pin[], cities: string[]): Pin[] {
-  const branches: Pin[] = [];
-  for (const pin of stored) {
-    const at = branches.findIndex(
+  const branches: { spelling: string; pin: Pin }[] = [];
+  for (const pin of [...stored].reverse()) {
+    const kept = branches.find(
       (branch) =>
-        isSameName(branch, pin, cities) &&
-        distanceKm(branch, pin) <= SAME_SPOT_KM,
+        isSameName(branch.pin, pin, cities) &&
+        (branch.spelling !== pin.name ||
+          distanceKm(branch.pin, pin) <= SAME_SPOT_KM),
     );
-    const placed = keepAppleId(branches[at], inSourceCity(pin, cities));
-    if (at === -1) branches.push(placed);
-    else branches[at] = placed;
+    if (kept) kept.pin = keepAppleId(pin, kept.pin);
+    else branches.push({ spelling: pin.name, pin: inSourceCity(pin, cities) });
   }
-  return branches;
+  return branches.map(({ pin }) => pin).reverse();
+}
+
+function dropStrayBranches(pins: Pin[], cities: string[]): Pin[] {
+  const city = lookupCity(cities);
+  const onePerName = [
+    ...new Map(
+      pins.map((pin) => [savedPlaceKey(pin.name, cities), pin]),
+    ).values(),
+  ];
+  const near = nearEachOther(onePerName, city);
+  return pins.filter((pin) =>
+    onePerName.includes(pin)
+      ? near.includes(pin)
+      : nearEachOther([...near, pin], city).includes(pin),
+  );
 }
 
 function addAnswers(stored: Pin[], found: Pin[], cities: string[]): Pin[] {
@@ -500,9 +515,8 @@ export const storePins = internalMutation({
       found.filter(isWanted),
       cities,
     );
-    const city = lookupCity(cities);
     const cuisines = cuisinesByPlace(item);
-    const pins = nearEachOther(next, city)
+    const pins = dropStrayBranches(next, cities)
       .slice(0, MAX_PINS)
       .map((pin) => withCuisine(pin, cuisines, item.cities));
     const before = item.placePins ?? [];
