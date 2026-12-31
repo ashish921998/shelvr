@@ -5,7 +5,7 @@ import ts from "typescript";
 
 import { trailerValues } from "./git-trailer.mjs";
 import { isMainModule } from "./main-module.mjs";
-import { workingTree } from "./working-tree.mjs";
+import { forkPoint, workingTree } from "./working-tree.mjs";
 
 const TRAILER_KEY = "Comments";
 const TRAILER_VALUE = "kept";
@@ -118,17 +118,6 @@ export function formatReport({ baseRef, headRef, added, acknowledged }) {
 
 const git = (...args) =>
   execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-
-function forkPoint(baseRef, headRef) {
-  try {
-    return git("merge-base", baseRef, headRef).trim();
-  } catch (error) {
-    if (error.status !== 1) throw error;
-    throw new Error(
-      `${baseRef} and ${headRef} share no history. Fetch it all (actions/checkout fetch-depth: 0).`,
-    );
-  }
-}
 
 export function changedFiles(fork, headRef) {
   const output = git(

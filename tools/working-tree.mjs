@@ -3,6 +3,19 @@ import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+export function forkPoint(baseRef, headRef) {
+  try {
+    return execFileSync("git", ["merge-base", baseRef, headRef], {
+      encoding: "utf8",
+    }).trim();
+  } catch (error) {
+    if (error.status !== 1) throw error;
+    throw new Error(
+      `${baseRef} and ${headRef} share no history. Fetch it all (actions/checkout fetch-depth: 0).`,
+    );
+  }
+}
+
 export function workingTree() {
   const folder = mkdtempSync(join(tmpdir(), "working-tree-"));
   const index = join(folder, "index");
