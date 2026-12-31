@@ -13,7 +13,3 @@ export async function shareRef(token: string): Promise<string | undefined> {
     return undefined;
   }
 }
-
-export function sharePageUrl(): string {
-  return `${window.location.origin}/i/[token]`;
-}

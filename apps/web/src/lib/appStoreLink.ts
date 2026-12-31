@@ -4,7 +4,7 @@ import { captureWebAnalyticsEvent } from "@/lib/analytics";
 import { appStoreUrl, arrivalCampaign } from "@/lib/appStore";
 import { bioAppStoreUrl } from "@/lib/bioLink";
 import { useBrowserValue } from "@/lib/browserValue";
-import { sharePageUrl, shareRef } from "@/lib/shareRef";
+import { shareRef } from "@/lib/shareRef";
 
 type AppStoreLinkSource =
   | "header"
@@ -37,15 +37,7 @@ export function useAppStoreLink(
 
   const onClick = () => {
     if (!shareToken) {
-      captureWebAnalyticsEvent("app_store_clicked", {
-        source,
-        campaign,
-        ...(source === "oracle"
-          ? {
-              $current_url: `${window.location.origin}${window.location.pathname}`,
-            }
-          : {}),
-      });
+      captureWebAnalyticsEvent("app_store_clicked", { source, campaign });
       return;
     }
     void shareRef(shareToken).then((ref) =>
@@ -53,7 +45,6 @@ export function useAppStoreLink(
         source,
         campaign,
         ...(ref ? { share_ref: ref } : {}),
-        $current_url: sharePageUrl(),
       }),
     );
   };
