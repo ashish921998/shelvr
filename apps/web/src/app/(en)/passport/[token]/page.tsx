@@ -1,4 +1,3 @@
-import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { after } from "next/server";
@@ -12,6 +11,7 @@ import {
   passportTitle,
   recordPassportOpen,
 } from "@/lib/passportShare";
+import { sharedLinkMetadata } from "@/lib/siteMetadata";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -25,20 +25,12 @@ export async function generateMetadata({
     ? `${passportSummary(passport)}. Compare it with yours on Shelvr.`
     : "Places someone went to, kept with Shelvr.";
 
-  return {
-    title: `${title} — Shelvr`,
+  return sharedLinkMetadata(
+    `/passport/${token}`,
+    title,
     description,
-    alternates: { canonical: `${APP_LINK_ORIGIN}/passport/${token}` },
-    robots: { index: false, follow: false },
-    openGraph: {
-      title,
-      description,
-      url: `${APP_LINK_ORIGIN}/passport/${token}`,
-      siteName: "Shelvr",
-      type: "website",
-    },
-    twitter: { card: "summary_large_image", title, description },
-  };
+    "summary_large_image",
+  );
 }
 
 export default async function PassportPage({ params }: PageProps) {

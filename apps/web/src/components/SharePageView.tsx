@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 import { captureWebAnalyticsEvent } from "@/lib/analytics";
 import { arrivalCampaign } from "@/lib/appStore";
-import type { SharePreviewOutcome } from "@/lib/sharePreview";
+import type { PublicLinkOutcome } from "@/lib/loadPublicLink";
 import { shareRef } from "@/lib/shareRef";
 
 export default function SharePageView({
@@ -12,7 +12,7 @@ export default function SharePageView({
   outcome,
 }: {
   token: string;
-  outcome: SharePreviewOutcome;
+  outcome: PublicLinkOutcome;
 }) {
   useEffect(() => {
     if (!arrivalCampaign(window.location.search)) arrivalCampaign("?ct=share");

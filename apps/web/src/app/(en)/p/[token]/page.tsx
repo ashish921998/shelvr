@@ -1,4 +1,3 @@
-import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 import { MapPinIcon } from "@heroicons/react/24/solid";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -9,6 +8,7 @@ import ReportPageLink from "@/components/ReportPageLink";
 import Logo from "@/components/common/Logo";
 import AndroidWaitlist from "@/components/home/AndroidWaitlist";
 import { loadPlanShare, planTitle } from "@/lib/planShare";
+import { sharedLinkMetadata } from "@/lib/siteMetadata";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -24,21 +24,7 @@ export async function generateMetadata({
         .join(", ")}.`
     : "A shortlist of places, made with Shelvr.";
 
-  return {
-    title: `${title} — Shelvr`,
-    description,
-    // Without its own canonical and og:url the page inherits "/", and Facebook and Messenger preview the homepage.
-    alternates: { canonical: `${APP_LINK_ORIGIN}/p/${token}` },
-    robots: { index: false, follow: false },
-    openGraph: {
-      title,
-      description,
-      url: `${APP_LINK_ORIGIN}/p/${token}`,
-      siteName: "Shelvr",
-      type: "website",
-    },
-    twitter: { card: "summary", title, description },
-  };
+  return sharedLinkMetadata(`/p/${token}`, title, description);
 }
 
 export default async function PlanVotePage({ params }: PageProps) {

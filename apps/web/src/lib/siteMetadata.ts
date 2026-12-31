@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 import { APP_STORE_ID } from "@/lib/appStore";
 
 export const SITE_ORIGIN = "https://tryshelvr.app";
@@ -47,5 +48,19 @@ export function pageMetadata(
       siteName: SITE_NAME,
       type: "website",
     },
+  };
+}
+
+export function sharedLinkMetadata(
+  path: string,
+  title: string,
+  description: string,
+  card: "summary" | "summary_large_image" = "summary",
+): Metadata {
+  return {
+    ...pageMetadata(`${APP_LINK_ORIGIN}${path}`, title, description),
+    title: `${title} — Shelvr`,
+    robots: { index: false, follow: false },
+    twitter: { card, title, description },
   };
 }

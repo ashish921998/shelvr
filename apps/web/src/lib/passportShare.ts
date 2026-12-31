@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { convexSiteUrl } from "@/lib/convexSiteUrl";
+import { loadPublicLink } from "@/lib/loadPublicLink";
 import { serverLog } from "@/lib/serverLog";
 
 const TIMEOUT_MS = 5_000;
@@ -17,34 +18,15 @@ type PassportResult =
   | { outcome: "found"; passport: SharedPassport }
   | { outcome: "missing" | "unavailable"; passport?: undefined };
 
-function shareUrl(siteUrl: string, token: string): string {
-  return `${siteUrl}/passport/shares/${encodeURIComponent(token)}`;
-}
-
 async function fetchPassport(token: string): Promise<PassportResult> {
-  const siteUrl = convexSiteUrl();
-  if (!siteUrl) return { outcome: "unavailable" };
-
-  try {
-    const response = await fetch(shareUrl(siteUrl, token), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (response.status === 404) return { outcome: "missing" };
-    if (!response.ok) {
-      serverLog("error", "passport_share_failed", { status: response.status });
-      return { outcome: "unavailable" };
-    }
-    return {
-      outcome: "found",
-      passport: (await response.json()) as SharedPassport,
-    };
-  } catch (error) {
-    serverLog("error", "passport_share_failed", {
-      error_name: error instanceof Error ? error.name : "unknown",
-    });
-    return { outcome: "unavailable" };
-  }
+  const result = await loadPublicLink<SharedPassport>(
+    "/passport/shares",
+    token,
+    AbortSignal.timeout(TIMEOUT_MS),
+  );
+  return result.outcome === "found"
+    ? { outcome: "found", passport: result.data }
+    : result;
 }
 
 export const loadPassport = cache(fetchPassport);
@@ -53,10 +35,10 @@ export async function recordPassportOpen(token: string): Promise<void> {
   const siteUrl = convexSiteUrl();
   if (!siteUrl) return;
   try {
-    const response = await fetch(shareUrl(siteUrl, token), {
-      method: "POST",
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    const response = await fetch(
+      `${siteUrl}/passport/shares/${encodeURIComponent(token)}`,
+      { method: "POST", signal: AbortSignal.timeout(TIMEOUT_MS) },
+    );
     if (!response.ok && response.status !== 404) {
       serverLog("error", "passport_open_failed", { status: response.status });
     }

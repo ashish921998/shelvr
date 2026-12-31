@@ -1,4 +1,3 @@
-import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 import type { Metadata } from "next";
 
 import AppStoreButton from "@/components/AppStoreButton";
@@ -6,6 +5,7 @@ import InviteActions from "@/components/InviteActions";
 import ReportPageLink from "@/components/ReportPageLink";
 import Logo from "@/components/common/Logo";
 import { inviteHeading, inviteSummary, loadListInvite } from "@/lib/listInvite";
+import { sharedLinkMetadata } from "@/lib/siteMetadata";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -19,20 +19,7 @@ export async function generateMetadata({
     ? `Join ${invite.name} on Shelvr. Free to join. You don’t need Pro.`
     : "A shared list of places, made with Shelvr.";
 
-  return {
-    title: `${title} — Shelvr`,
-    description,
-    alternates: { canonical: `${APP_LINK_ORIGIN}/l/${token}` },
-    robots: { index: false, follow: false },
-    openGraph: {
-      title,
-      description,
-      url: `${APP_LINK_ORIGIN}/l/${token}`,
-      siteName: "Shelvr",
-      type: "website",
-    },
-    twitter: { card: "summary", title, description },
-  };
+  return sharedLinkMetadata(`/l/${token}`, title, description);
 }
 
 export default async function ListInvitePage({ params }: PageProps) {
