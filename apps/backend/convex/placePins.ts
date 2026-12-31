@@ -42,6 +42,7 @@ import { syncSavePlaceOf } from "./model/savePlaces";
 import { effectiveStatus } from "./model/memberships";
 import type { Cuisine } from "./model/placeKinds";
 import { isStreetAddress, placeKey, splitSavedPlace } from "./model/plan";
+import { isGoogleMapsUrl } from "./model/externalUrl";
 import { SAME_SPOT_KM } from "./model/placeList";
 import {
   cityKey,
@@ -380,7 +381,9 @@ async function addPinsBesideOwnerPins(
         inSourceCity(match, cities),
       );
   }
-  const pinned = new Set(stored.map((pin) => savedPlaceKey(pin.name, cities)));
+  const pinned = new Map(
+    stored.map((pin) => [savedPlaceKey(pin.name, cities), pin]),
+  );
   const fresh = found
     .filter((pin) => {
       const key = savedPlaceKey(pin.name, cities);
@@ -392,7 +395,7 @@ async function addPinsBesideOwnerPins(
     enrich && city ? (lookupCentre(stored) ?? stored[0]) : undefined;
   const near = anchor
     ? keepNearby(fresh, anchor)
-    : nearEachOther([...stored, ...fresh], city);
+    : nearEachOther([...pinned.values(), ...fresh], city);
   const added = fresh
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));
@@ -810,7 +813,10 @@ export const backfillPage = internalMutation({
           preserveCoordinates: true,
         });
       else if ((await namesToLocate(ctx, item, false)).length > 0)
-        todo.push({ itemId: item._id, keepPins: true });
+        todo.push({
+          itemId: item._id,
+          ...(isGoogleMapsUrl(item.url) ? { keepPins: true } : {}),
+        });
     }
     for (const [i, job] of todo.entries()) {
       await ctx.scheduler.runAfter(

@@ -1750,7 +1750,7 @@ describe("placePins", () => {
       });
     });
     await t.mutation(internal.placePins.backfillPage, { cursor: null });
-    expect(await lookupJobs(t)).toEqual([{ itemId, keepPins: true }]);
+    expect(await lookupJobs(t)).toEqual([{ itemId }]);
   });
 });
 
@@ -2425,15 +2425,48 @@ describe("branches that share a name", () => {
     { name: "Cafe Uno", lat: 38.74, lng: -9.15, city: "Lisbon" },
   ];
 
-  it("keeps both when the backfill looks for a place still unpinned", async () => {
+  it("keeps a list's two branches when the backfill looks for a place still unpinned", async () => {
     await withMaps();
     const { t, itemId, pins } = await setup([], {
       read: ["Cafe Uno", "Time Out"],
     });
     const located = branches.map((pin) => ({ ...pin, category: "Cafe" }));
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: located }));
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, {
+        url: "https://maps.app.goo.gl/MMjvFNWpUTjiupHc9",
+        placePins: located,
+      }),
+    );
     await runBackfillAndJobs(t);
     expect((await pins())?.slice(0, 2)).toEqual(located);
+  });
+
+  it("counts far branches of one name once when it judges a new match", async () => {
+    const { t, itemId, pins } = await setup([], {
+      read: ["Cafe Uno", "Time Out", "Local Cafe", "Savoy", "Micho"],
+    });
+    const stored = [
+      { name: "Cafe Uno", lat: 43.78, lng: -85.5, city: "Lisbon" },
+      { name: "Cafe Uno", lat: 43.8, lng: -85.5, city: "Lisbon" },
+      { name: "Time Out", lat: 38.71, lng: -9.14, city: "Lisbon" },
+      { name: "Local Cafe", lat: 38.72, lng: -9.14, city: "Lisbon" },
+    ];
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: stored }));
+    await storeCurrentPins(t, {
+      itemId,
+      found: [
+        { name: "Savoy", lat: 38.73, lng: -9.14 },
+        { name: "Micho", lat: 43.7858, lng: -85.5028 },
+      ],
+      keepPins: true,
+    });
+    expect((await pins())?.map((pin) => pin.name)).toEqual([
+      "Cafe Uno",
+      "Cafe Uno",
+      "Time Out",
+      "Local Cafe",
+      "Savoy",
+    ]);
   });
 
   it("gives an answer to the nearest branch only", async () => {

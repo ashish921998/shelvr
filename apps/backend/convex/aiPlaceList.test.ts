@@ -484,6 +484,36 @@ describe("the points a shared list gives", () => {
     expect(await readList(t, save, "run-2")).toEqual([shorter]);
   });
 
+  it("replaces a pin stored earlier under the place's name and city", async () => {
+    const t = newConvexTest();
+    const save = await saveList(t);
+    const listed: Listed[] = [
+      ["Cafe Uno", 35.6],
+      ["Savoy", 35.61],
+    ];
+    serve(listed);
+    await t.run((ctx) =>
+      ctx.db.patch(save.itemId, {
+        placePins: [{ name: "Cafe Uno, Tokyo", lat: 35.7, lng: 139.7 }],
+      }),
+    );
+    expect(await readList(t, save)).toEqual([listed]);
+  });
+
+  it("still lets the lookup correct pins the list did not give", async () => {
+    model(async () => {
+      throw new Error("model down");
+    });
+    const t = newConvexTest();
+    const save = await saveList(t);
+    await t.run((ctx) =>
+      ctx.db.patch(save.itemId, {
+        placePins: [{ name: "Old Place", lat: 35.6, lng: 139.7 }],
+      }),
+    );
+    expect(await readList(t, save)).toEqual([[]]);
+  });
+
   it("keeps the pin found earlier for a listed place without a point", async () => {
     const t = newConvexTest();
     const save = await saveList(t);

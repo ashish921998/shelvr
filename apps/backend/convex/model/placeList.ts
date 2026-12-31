@@ -2,6 +2,7 @@ import {
   MAX_ITEM_PLACES,
   normalizeCities,
   normalizePlaceName,
+  savedPlaceKey,
 } from "./itemFields";
 import { placeKey } from "./plan";
 import { sameValue } from "./sameValue";
@@ -240,12 +241,14 @@ export function withListPins(
   cities: readonly string[],
 ): StoredPin[] {
   const city = cities.length === 1 ? cities[0] : undefined;
-  const byKey = new Map(stored.map((pin) => [placeKey(pin.name), pin]));
+  const byKey = new Map(
+    stored.map((pin) => [savedPlaceKey(pin.name, cities), pin]),
+  );
   const distinct = pins.filter(
     (pin, index) => pins.findIndex((other) => sameValue(other, pin)) === index,
   );
   const listed = distinct.map((pin): StoredPin => {
-    const known = byKey.get(placeKey(pin.name));
+    const known = byKey.get(savedPlaceKey(pin.name, cities));
     const same = known !== undefined && distanceKm(known, pin) <= SAME_SPOT_KM;
     return {
       name: pin.name,
@@ -256,9 +259,9 @@ export function withListPins(
       ...(same && known.category ? { category: known.category } : {}),
     };
   });
-  const keys = new Set(listed.map((pin) => placeKey(pin.name)));
+  const keys = new Set(listed.map((pin) => savedPlaceKey(pin.name, cities)));
   return [
     ...listed,
-    ...stored.filter((pin) => !keys.has(placeKey(pin.name))),
+    ...stored.filter((pin) => !keys.has(savedPlaceKey(pin.name, cities))),
   ].slice(0, MAX_ITEM_PLACES);
 }
