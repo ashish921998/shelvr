@@ -2552,19 +2552,55 @@ describe("branches that share a name", () => {
       await relocated([
         { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
         { name: "Time Out", lat: 38.71, lng: -9.14 },
-        { name: "Cafe Uno", lat: 38.7001, lng: -9.1 },
+        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
       ]),
-    ).toEqual([38.7001, 38.71]);
+    ).toEqual([38.7, 38.71]);
   });
 
-  it("settles overlapping repeats of one name in one pass", async () => {
+  it("keeps branches a few doors apart", async () => {
     expect(
       await relocated([
         { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
         { name: "Cafe Uno", lat: 38.704, lng: -9.1 },
         { name: "Cafe Uno", lat: 38.7025, lng: -9.1 },
       ]),
-    ).toEqual([38.7025]);
+    ).toEqual([38.7, 38.704, 38.7025]);
+  });
+
+  it("keeps a place beside a branch when two others are far away", async () => {
+    expect(
+      await relocated([
+        { name: "Cafe Uno", lat: 38.7, lng: -9.14 },
+        { name: "Cafe Uno", lat: 38.72, lng: -9.14 },
+        { name: "Time Out", lat: 38.71, lng: -9.14 },
+        { name: "Obidos Castle", lat: 39.6, lng: -9.14 },
+        { name: "Obidos Inn", lat: 39.61, lng: -9.14 },
+      ]),
+    ).toEqual([38.7, 38.72, 38.71, 39.6, 39.61]);
+  });
+
+  it("drops a wrong match when a branch and one place agree", async () => {
+    expect(
+      await relocated([
+        { name: "Micho", lat: 43.7858, lng: -85.5028 },
+        { name: "Cafe Uno", lat: 38.7, lng: -9.1 },
+        { name: "Cafe Uno", lat: 38.74, lng: -9.15 },
+        { name: "Time Out", lat: 38.71, lng: -9.14 },
+      ]),
+    ).toEqual([38.7, 38.74, 38.71]);
+  });
+
+  it("gives an answer to the nearest branch only", async () => {
+    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
+    const near = branches[0];
+    const next = { ...near, lat: 38.702 };
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: [near, next] }));
+    await storeCurrentPins(t, {
+      itemId,
+      found: [{ ...near, appleId: "FIRST" }],
+      preserveCoordinates: true,
+    });
+    expect(await pins()).toEqual([{ ...near, appleId: "FIRST" }, next]);
   });
 
   it("names each of two branches with one name from the match at its own spot", async () => {

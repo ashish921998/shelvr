@@ -306,7 +306,7 @@ function distinctBranches(stored: Pin[], cities: string[]): Pin[] {
       (branch) =>
         isSameName(branch.pin, pin, cities) &&
         (branch.spelling !== pin.name ||
-          distanceKm(branch.pin, pin) <= SAME_SPOT_KM),
+          (branch.pin.lat === pin.lat && branch.pin.lng === pin.lng)),
     );
     if (kept) {
       kept.first = first;
@@ -320,13 +320,19 @@ function distinctBranches(stored: Pin[], cities: string[]): Pin[] {
 }
 
 function dropStraySingles(pins: Pin[], cities: string[]): Pin[] {
-  const isBranch = (pin: Pin) =>
-    pins.some((other) => other !== pin && isSameName(other, pin, cities));
-  const near = nearEachOther(
-    pins.filter((pin) => !isBranch(pin)),
-    lookupCity(cities),
-  );
-  return pins.filter((pin) => isBranch(pin) || near.includes(pin));
+  const city = lookupCity(cities);
+  const byName = new Map<string, Pin[]>();
+  for (const pin of pins) {
+    const key = savedPlaceKey(pin.name, cities);
+    byName.set(key, [...(byName.get(key) ?? []), pin]);
+  }
+  const names = [...byName.values()];
+  const strays = names.flatMap(([pin, ...branches]) => {
+    if (branches.length > 0) return [];
+    const votes = names.map((named) => nearest(named, pin));
+    return nearEachOther(votes, city).includes(pin) ? [] : [pin];
+  });
+  return pins.filter((pin) => !strays.includes(pin));
 }
 
 function addAnswers(stored: Pin[], found: Pin[], cities: string[]): Pin[] {
@@ -342,10 +348,15 @@ function addAnswers(stored: Pin[], found: Pin[], cities: string[]): Pin[] {
   return pins;
 }
 
+function nearest(pins: Pin[], to: Pin): Pin {
+  return pins.reduce((best, pin) =>
+    distanceKm(pin, to) < distanceKm(best, to) ? pin : best,
+  );
+}
+
 function nearestAtSpot(pins: Pin[], to: Pin): Pin | undefined {
-  return pins
-    .filter((pin) => distanceKm(pin, to) <= SAME_SPOT_KM)
-    .sort((a, b) => distanceKm(a, to) - distanceKm(b, to))[0];
+  const near = pins.filter((pin) => distanceKm(pin, to) <= SAME_SPOT_KM);
+  return near.length > 0 ? nearest(near, to) : undefined;
 }
 
 function enrichStoredPin(stored: Pin, found: Pin): Pin {
@@ -418,15 +429,18 @@ async function addPinsBesideOwnerPins(
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
-  const stored = enrich
-    ? ownerPins.map((pin) => {
-        const match = nearestAtSpot(
-          found.filter((answer) => isSameName(answer, pin, cities)),
-          pin,
-        );
-        return match ? enrichStoredPin(pin, inSourceCity(match, cities)) : pin;
-      })
-    : ownerPins;
+  const stored = [...ownerPins];
+  for (const answer of enrich ? found : []) {
+    const pin = nearestAtSpot(
+      stored.filter((owned) => isSameName(owned, answer, cities)),
+      answer,
+    );
+    if (pin)
+      stored[stored.indexOf(pin)] = enrichStoredPin(
+        pin,
+        inSourceCity(answer, cities),
+      );
+  }
   const pinned = new Set(stored.map((pin) => savedPlaceKey(pin.name, cities)));
   const fresh = found
     .filter((pin) => {
