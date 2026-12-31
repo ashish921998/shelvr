@@ -11,7 +11,7 @@ trap 'echo "ERR trap"' ERR
 waited=0
 sleep() { waited=$((waited + $1)); }
 log() { echo "$*"; }
-shot() { echo "screenshot $1"; return 1; }
+shot() { echo "screenshot $1"; return "$SHOT_STATUS"; }
 dismiss_system_dialog() { :; }
 adb() {
   case "$*" in
@@ -27,11 +27,11 @@ source apps/android/tools/session-library-ui.sh
 type_text ramen
 `;
 
-function type(t, opensAfter) {
+function type(t, opensAfter, shotStatus = 0) {
   const dir = mkdtempSync(join(tmpdir(), "typing-checks-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const result = spawnSync("bash", ["-c", device], {
-    env: { ...process.env, OUT: dir, OPENS_AFTER: String(opensAfter) },
+    env: { ...process.env, OUT: dir, OPENS_AFTER: String(opensAfter), SHOT_STATUS: String(shotStatus) },
     encoding: "utf8",
     timeout: 30000,
   });
@@ -44,14 +44,19 @@ test("text is typed only once the keyboard is open", (t) => {
   assert.equal(result.stdout, "typed ramen after 6\n");
 });
 
-test("a keyboard that never opens fails the check without typing", (t) => {
-  const result = type(t, 1000);
-  assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stdout, /FAIL: the keyboard never opened/);
-  assert.match(result.stdout, /screenshot failure-keyboard/);
-  assert.doesNotMatch(result.stdout, /typed/);
-  assert.match(
-    readFileSync(join(result.dir, "logcat.txt"), "utf8"),
-    /FATAL EXCEPTION/,
-  );
-});
+for (const [name, shotStatus] of [
+  ["works", 0],
+  ["fails", 1],
+]) {
+  test(`a keyboard that never opens fails the check when the screenshot ${name}`, (t) => {
+    const result = type(t, 1000, shotStatus);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stdout, /FAIL: the keyboard never opened/);
+    assert.match(result.stdout, /screenshot failure-keyboard/);
+    assert.doesNotMatch(result.stdout, /typed/);
+    assert.match(
+      readFileSync(join(result.dir, "logcat.txt"), "utf8"),
+      /FATAL EXCEPTION/,
+    );
+  });
+}
