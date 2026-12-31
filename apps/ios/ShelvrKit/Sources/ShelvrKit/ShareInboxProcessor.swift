@@ -43,6 +43,7 @@ public struct ShareInboxProcessor {
 
   public struct Failure: Sendable {
     public let share: PendingShare?
+    public var operationID: String? { try? share?.delivery.get().operationID }
     public let copyKey: String
     public let canRecoverNote: Bool
     public let requiresPro: Bool

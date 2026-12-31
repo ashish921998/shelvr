@@ -12,7 +12,6 @@ struct SharedInboxReceiver: ViewModifier {
   @Environment(\.scenePhase) private var phase
   @Environment(\.copy) private var copy
   @State private var failure: ShareInboxProcessor.Failure?
-  @State private var refused: Set<String> = []
   @State private var billing: BillingDestination?
   @State private var retryAfterBilling = false
   @State private var lookup: Task<Void, Never>?
@@ -57,7 +56,7 @@ struct SharedInboxReceiver: ViewModifier {
       }
       .alert(copy("share.singleFailure"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
         if failure?.requiresPro == true {
-          Button(copy("freePlan.seePlans")) { showPlans() }
+          Button(copy("freePlan.seePlans")) { [failure] in showPlans(for: failure?.operationID) }
         } else if let failure, failure.canRecoverNote, let share = failure.share {
           Button(copy("share.copyNote")) { copyRecoveredNote(share) }
         } else if failure?.canRetry != false {
@@ -70,23 +69,23 @@ struct SharedInboxReceiver: ViewModifier {
           }
         }
         Button(copy("common.close"), role: .cancel) { [failure] in
-          if failure?.requiresPro == true { holdRefused() }
+          if failure?.requiresPro == true { hold(failure?.operationID) }
         }
       } message: {
         if let failure { Text(copy(failure.copyKey)) }
       }
   }
 
-  private func showPlans() {
+  private func showPlans(for operationID: String?) {
     plansRequest = nil
-    holdRefused()
+    hold(operationID)
     PaywallFunnel.shared.block("share")
     billing = .paywall
   }
 
-  private func holdRefused() {
-    guard let owner = backend.userID else { return }
-    do { try ShareInbox.system()?.hold(refused, owner: owner) }
+  private func hold(_ operationID: String?) {
+    guard let operationID, let owner = backend.userID else { return }
+    do { try ShareInbox.system()?.hold(operationID, owner: owner) }
     catch { Analytics.failure("share_inbox_hold_failed") }
   }
 
@@ -185,9 +184,8 @@ struct SharedInboxReceiver: ViewModifier {
             }
           })
         if !Task.isCancelled, backend.userID == owner {
-          self.refused = refused
           switch PlansRequest(requested: plansRequest, atStart: request, refused: refused) {
-          case .showPlans: showPlans()
+          case .showPlans: showPlans(for: plansRequest)
           case .retryFirst: break
           case .showFailure: failure = result; plansRequest = nil
           }

@@ -306,14 +306,14 @@ public struct ShareInbox: Sendable {
     }
   }
 
-  public func hold(_ operationIDs: Set<String>, owner: String) throws {
+  public func hold(_ operationID: String, owner: String) throws {
     try withLock {
       guard try currentOwner() == owner else { throw ShareInboxError.ownerChanged }
       for batch in try batches() where (try? self.owner(of: batch)) == owner {
         for manifest in try manifests(in: batch) {
           guard case let .success(delivery) = PendingShare(manifest: manifest, inbox: self, owner: owner).delivery,
-            operationIDs.contains(delivery.operationID) else { continue }
-          try Data().write(to: delivery.hold)
+            delivery.operationID == operationID else { continue }
+          return try Data().write(to: delivery.hold)
         }
       }
     }
