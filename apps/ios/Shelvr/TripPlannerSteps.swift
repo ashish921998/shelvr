@@ -198,11 +198,9 @@ struct TripWhenStep: View {
   }
 
   private var summary: String {
-    guard case let .dates(start, end) = setup.timing else { return copy("tripSetup.pickStart") }
+    guard let span = setup.span else { return copy("tripSetup.pickStart") }
     if setup.pickingEnd { return copy("tripSetup.pickEnd") }
-    let style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
-    return copy("tripPlanner.lengthWithDates", ["days": copy("trip.dayCount", count: setup.dayCount ?? 1),
-      "dates": copy("tripPlanner.dateRange", ["start": start.formatted(style), "end": end.formatted(style)])])
+    return copy("tripPlanner.lengthWithDates", ["days": copy("trip.dayCount", count: setup.dayCount ?? 1), "dates": span.text(copy)])
   }
 
   private func change(_ step: Int) {

@@ -137,6 +137,7 @@ private func mine(_ pin: EditablePlace, item: String = "s1") throws -> MapPlace 
   #expect(plain.matching(in: [DateStart(name: "Wynwood Walls", lat: 25.8041, lng: -80.1990, appleId: nil)]) == nil)
   #expect(plain.matching(in: listed) == nil)
   #expect(start.matching(in: []) == nil)
+  #expect(start.matching(in: nil) == start)
   let otherBranch = DateStart(name: "Wynwood Walls", lat: 25.8013, lng: -80.1992, appleId: "w2")
   #expect(start.matching(in: [otherBranch]) == nil)
   #expect(plain.matching(in: [otherBranch]) == otherBranch)

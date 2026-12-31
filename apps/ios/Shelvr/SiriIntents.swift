@@ -149,7 +149,6 @@ private struct SiriPlaceSearchFailed: LocalizedError {
   var errorDescription: String? { String(localized: "Couldn’t search. Try again.") }
 }
 
-@available(iOS, introduced: 18, obsoleted: 27)
 struct SavePlainNoteIntent: AppIntent {
   static let title: LocalizedStringResource = "Save a Place"
   @Parameter(title: "Place") var text: String
