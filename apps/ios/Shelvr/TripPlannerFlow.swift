@@ -243,10 +243,9 @@ struct TripPlannerFlow: View {
 
   private var whenSummary: String {
     switch setup.timing {
-    case let .dates(start, end):
-      let style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
+    case .dates:
       return copy("tripPlanner.lengthWithDates", ["days": copy("trip.dayCount", count: setup.dayCount ?? 1),
-        "dates": copy("tripPlanner.dateRange", ["start": start.formatted(style), "end": end.formatted(style)])])
+        "dates": setup.span?.text(copy) ?? ""])
     case let .days(count): return copy("trip.dayCount", count: count)
     case nil: return ""
     }

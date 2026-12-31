@@ -59,10 +59,8 @@ struct TripSummaryHeader<Trailing: View>: View {
     let length = copy("trip.dayCount", count: trip.days.count)
     let places = copy("homePlaces.spotCount", count: trip.placeCount)
     guard let start = trip.startDay else { return length + " · " + places }
-    let style = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: copy.locale))
-    let end = start.adding(max(0, trip.days.count - 1))
-    let dates = copy("tripPlanner.dateRange", ["start": start.formatted(style), "end": end.formatted(style)])
-    return dates + " · " + length + " · " + places
+    let days = start...start.adding(max(0, trip.days.count - 1))
+    return days.text(copy) + " · " + length + " · " + places
   }
 }
 

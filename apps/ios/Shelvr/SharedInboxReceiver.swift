@@ -56,7 +56,7 @@ struct SharedInboxReceiver: ViewModifier {
       }
       .alert(copy("share.singleFailure"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
         if failure?.requiresPro == true {
-          Button(copy("freePlan.seePlans")) { showPlans() }
+          Button(copy("freePlan.seePlans")) { [failure] in showPlans(for: failure?.operationID) }
         } else if let failure, failure.canRecoverNote, let share = failure.share {
           Button(copy("share.copyNote")) { copyRecoveredNote(share) }
         } else if failure?.canRetry != false {
@@ -68,16 +68,25 @@ struct SharedInboxReceiver: ViewModifier {
             InboxSignal.shared.wake()
           }
         }
-        Button(copy("common.close"), role: .cancel) {}
+        Button(copy("common.close"), role: .cancel) { [failure] in
+          if failure?.requiresPro == true { hold(failure?.operationID) }
+        }
       } message: {
         if let failure { Text(copy(failure.copyKey)) }
       }
   }
 
-  private func showPlans() {
+  private func showPlans(for operationID: String?) {
     plansRequest = nil
+    hold(operationID)
     PaywallFunnel.shared.block("share")
     billing = .paywall
+  }
+
+  private func hold(_ operationID: String?) {
+    guard let operationID, let owner = backend.userID else { return }
+    do { try ShareInbox.system()?.hold(operationID, owner: owner) }
+    catch { Analytics.failure("share_inbox_hold_failed") }
   }
 
   private func copyRecoveredNote(_ share: PendingShare) {
@@ -112,7 +121,7 @@ struct SharedInboxReceiver: ViewModifier {
     case .saved(let count):
       Analytics.capture("shared_content_saved", ["item_count": count])
       if let resumed = PaywallFunnel.shared.resume("share") { Analytics.capture("paywall_blocked_action_resumed", resumed) }
-    case .linkShared: break
+    case .held, .linkShared: break
     }
   }
 
@@ -167,12 +176,16 @@ struct SharedInboxReceiver: ViewModifier {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
           deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
             capture(event)
-            if case .failed(let attempt, .proRequired) = event { refused.insert(attempt.operationID) }
-            if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
+            switch event {
+            case .failed(let attempt, .proRequired): refused.insert(attempt.operationID)
+            case .held(let operationID): refused.insert(operationID)
+            case let .linkShared(operationID, itemID): shared.append((operationID, itemID))
+            default: break
+            }
           })
         if !Task.isCancelled, backend.userID == owner {
           switch PlansRequest(requested: plansRequest, atStart: request, refused: refused) {
-          case .showPlans: showPlans()
+          case .showPlans: showPlans(for: plansRequest)
           case .retryFirst: break
           case .showFailure: failure = result; plansRequest = nil
           }

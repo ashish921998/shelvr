@@ -102,6 +102,12 @@ public struct TripSetup: Sendable, Equatable {
     }
   }
 
+  public var span: ClosedRange<PlanDay>? {
+    guard case let .dates(start, end) = timing else { return nil }
+    let first = PlanDay(start)
+    return first...max(first, PlanDay(end))
+  }
+
   public var startDate: Date? {
     if case let .dates(start, _) = timing { start } else { nil }
   }

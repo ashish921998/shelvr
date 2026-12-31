@@ -1,4 +1,5 @@
 import MapKit
+import ShelvrInbox
 import ShelvrKit
 import SwiftUI
 
@@ -16,7 +17,8 @@ struct TripStayPicker: View {
   @State private var query = ""
   @State private var results = [TripSetup.Stay]()
   @State private var searching = false
-  @State private var searchFailed = false
+  @State private var searchMessage: String?
+  @State private var attempt = 0
   @State private var savedCenter: CLLocationCoordinate2D?
   @State private var cityCenter: CLLocationCoordinate2D?
   @State private var pickingPin = false
@@ -38,7 +40,7 @@ struct TripStayPicker: View {
         for try await allowed in backend.query("aiConsent:allowed", with: [:], as: Bool.self) { searchAllowed = allowed }
       } catch { searchAllowed = nil }
     }
-    .task(id: SearchKey(kind: kind, query: query, allowed: searchAllowed)) { await find() }
+    .task(id: SearchKey(kind: kind, query: query, allowed: searchAllowed, attempt: attempt)) { await find() }
     .sheet(isPresented: $pickingPin) {
       TripStayPin(center: savedCenter ?? cityCenter) { place in
         pickingPin = false
@@ -50,7 +52,7 @@ struct TripStayPicker: View {
 
   private var searchPlace: String { label ?? city }
 
-  private struct SearchKey: Equatable { let kind: TripSetup.StayKind?; let query: String; let allowed: Bool? }
+  private struct SearchKey: Equatable { let kind: TripSetup.StayKind?; let query: String; let allowed: Bool?; let attempt: Int }
 
   private var kinds: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -84,6 +86,7 @@ struct TripStayPicker: View {
     if searchAllowed == true {
       TripSearchField(prompt: copy(kind == .hotel ? "tripSetup.searchHotelIn" : "tripSetup.searchAddress", ["city": searchPlace]),
         text: $query, palette: palette)
+        .onSubmit { if searchMessage != nil { attempt += 1 } }
     }
     if searching && results.isEmpty {
       ProgressView().frame(maxWidth: .infinity).padding(.vertical, 8)
@@ -94,8 +97,8 @@ struct TripStayPicker: View {
       }
       .buttonStyle(HomeChromePressStyle())
     }
-    if searchFailed {
-      Text(copy("tripPlanner.searchEmpty")).font(.footnote).foregroundStyle(palette.muted)
+    if let searchMessage {
+      Text(copy(searchMessage)).font(.footnote).foregroundStyle(palette.muted)
     }
     if query.isEmpty || searchAllowed != true {
       if let savedCenter {
@@ -159,7 +162,7 @@ struct TripStayPicker: View {
 
   private func find() async {
     results = []
-    searchFailed = false
+    searchMessage = nil
     let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let kind, text.count >= 2, searchAllowed == true else { return }
     searching = true
@@ -185,9 +188,9 @@ struct TripStayPicker: View {
         let address = item.placemark.title
         return .init(kind: kind, name: item.name ?? address ?? text, area: address, lat: coordinate.latitude, lng: coordinate.longitude)
       }
-      searchFailed = results.isEmpty
+      if results.isEmpty { searchMessage = "tripPlanner.searchEmpty" }
     } catch {
-      if !Task.isCancelled { searchFailed = true }
+      if !Task.isCancelled { searchMessage = PlaceSearch.outcome(error) == .none ? "tripPlanner.searchEmpty" : "placeSearch.failed" }
     }
   }
 
