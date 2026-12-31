@@ -924,7 +924,7 @@ A display row only shows something wrong, so it gets the cheapest check that hol
 | AND-48   | display | example           | property test: random places and zoom pairs keep one point per cell and hide nothing on zoom-in.                         |
 | AND-49   | display | example           | property test: random pins keep one per Apple id and one per 0.3 km name cluster.                                        |
 | AND-51   | display | example           | property test: any page arrival order accepts only current pages and shows each row once.                                |
-| AND-53   | display | review            | server test: each plan route's function refuses a free account with `pro_required`.                                      |
+| AND-53   | display | review            | server test: a free account gets `pro_required` for a personal plan or an uncovered list plan, never a covered one.      |
 | PAR-01   | display | example           | property test: generated Unicode names and points give the same answer on all three sides.                               |
 | PAR-02   | display | example           | property test: generated vectors agree with `sameTripPlace` on both apps.                                                |
 | PAR-03   | display | example           | property test: generated stop sets agree with the server's date plan and visit matcher.                                  |
