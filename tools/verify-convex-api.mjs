@@ -7,7 +7,7 @@ import ts from "typescript";
 
 import { trailerValues } from "./git-trailer.mjs";
 import { isMainModule } from "./main-module.mjs";
-import { workingTree } from "./working-tree.mjs";
+import { forkPoint, workingTree } from "./working-tree.mjs";
 
 const CONVEX_DIR = "apps/backend/convex";
 const TRAILER_KEY = "Convex-Api";
@@ -374,19 +374,6 @@ export function formatReport({ baseRef, headRef, diff, acknowledged }) {
     `    ${ACKNOWLEDGEMENT}`,
   );
   return lines.join("\n");
-}
-
-function forkPoint(baseRef, headRef) {
-  try {
-    return execFileSync("git", ["merge-base", baseRef, headRef], {
-      encoding: "utf8",
-    }).trim();
-  } catch (error) {
-    if (error.status !== 1) throw error;
-    throw new Error(
-      `${baseRef} and ${headRef} share no history. Fetch it all (actions/checkout fetch-depth: 0).`,
-    );
-  }
 }
 
 function main(argv) {
