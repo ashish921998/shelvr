@@ -241,22 +241,27 @@ export function withListPins(
   cities: readonly string[],
 ): StoredPin[] {
   const city = cities.length === 1 ? cities[0] : undefined;
-  const byKey = new Map(
-    stored.map((pin) => [savedPlaceKey(pin.name, cities), pin]),
-  );
   const distinct = pins.filter(
     (pin, index) => pins.findIndex((other) => sameValue(other, pin)) === index,
   );
+  const storedAt = new Map<ListPin, StoredPin>();
+  for (const pin of stored) {
+    const key = savedPlaceKey(pin.name, cities);
+    const [nearest] = distinct
+      .filter((point) => savedPlaceKey(point.name, cities) === key)
+      .sort((a, b) => distanceKm(a, pin) - distanceKm(b, pin));
+    if (nearest && distanceKm(nearest, pin) <= SAME_SPOT_KM)
+      storedAt.set(nearest, pin);
+  }
   const listed = distinct.map((pin): StoredPin => {
-    const known = byKey.get(savedPlaceKey(pin.name, cities));
-    const same = known !== undefined && distanceKm(known, pin) <= SAME_SPOT_KM;
+    const known = storedAt.get(pin);
     return {
       name: pin.name,
       lat: pin.lat,
       lng: pin.lng,
       ...(city ? { city } : {}),
-      ...(same && known.appleId ? { appleId: known.appleId } : {}),
-      ...(same && known.category ? { category: known.category } : {}),
+      ...(known?.appleId ? { appleId: known.appleId } : {}),
+      ...(known?.category ? { category: known.category } : {}),
     };
   });
   const keys = new Set(listed.map((pin) => savedPlaceKey(pin.name, cities)));

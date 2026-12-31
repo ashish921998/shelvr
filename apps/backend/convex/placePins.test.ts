@@ -2441,34 +2441,6 @@ describe("branches that share a name", () => {
     expect((await pins())?.slice(0, 2)).toEqual(located);
   });
 
-  it("counts far branches of one name once when it judges a new match", async () => {
-    const { t, itemId, pins } = await setup([], {
-      read: ["Cafe Uno", "Time Out", "Local Cafe", "Savoy", "Micho"],
-    });
-    const stored = [
-      { name: "Cafe Uno", lat: 43.78, lng: -85.5, city: "Lisbon" },
-      { name: "Cafe Uno", lat: 43.8, lng: -85.5, city: "Lisbon" },
-      { name: "Time Out", lat: 38.71, lng: -9.14, city: "Lisbon" },
-      { name: "Local Cafe", lat: 38.72, lng: -9.14, city: "Lisbon" },
-    ];
-    await t.run((ctx) => ctx.db.patch(itemId, { placePins: stored }));
-    await storeCurrentPins(t, {
-      itemId,
-      found: [
-        { name: "Savoy", lat: 38.73, lng: -9.14 },
-        { name: "Micho", lat: 43.7858, lng: -85.5028 },
-      ],
-      keepPins: true,
-    });
-    expect((await pins())?.map((pin) => pin.name)).toEqual([
-      "Cafe Uno",
-      "Cafe Uno",
-      "Time Out",
-      "Local Cafe",
-      "Savoy",
-    ]);
-  });
-
   it("gives an answer to the nearest branch only", async () => {
     const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
     const near = branches[0];

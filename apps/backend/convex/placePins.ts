@@ -381,9 +381,7 @@ async function addPinsBesideOwnerPins(
         inSourceCity(match, cities),
       );
   }
-  const pinned = new Map(
-    stored.map((pin) => [savedPlaceKey(pin.name, cities), pin]),
-  );
+  const pinned = new Set(stored.map((pin) => savedPlaceKey(pin.name, cities)));
   const fresh = found
     .filter((pin) => {
       const key = savedPlaceKey(pin.name, cities);
@@ -395,7 +393,7 @@ async function addPinsBesideOwnerPins(
     enrich && city ? (lookupCentre(stored) ?? stored[0]) : undefined;
   const near = anchor
     ? keepNearby(fresh, anchor)
-    : nearEachOther([...pinned.values(), ...fresh], city);
+    : nearEachOther([...stored, ...fresh], city);
   const added = fresh
     .filter((pin) => near.includes(pin))
     .slice(0, Math.max(0, MAX_PINS - stored.length));

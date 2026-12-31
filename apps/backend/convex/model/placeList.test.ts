@@ -240,4 +240,20 @@ describe("list pins", () => {
       stored[2],
     ]);
   });
+
+  it("gives a stored Apple id only to the nearest of two branches", () => {
+    const west = { name: "Savoy", lat: 35.65, lng: 139.736 };
+    const east = { name: "Savoy", lat: 35.65, lng: 139.739 };
+    const ids = (stored: Parameters<typeof withListPins>[0]) =>
+      withListPins(stored, [west, east], ["Tokyo"]).map((pin) => pin.appleId);
+    expect(
+      ids([
+        { ...west, appleId: "WEST" },
+        { ...east, appleId: "EAST" },
+      ]),
+    ).toEqual(["WEST", "EAST"]);
+    expect(
+      ids([{ ...west, name: "Savoy, Tokyo", lng: 139.737, appleId: "WEST" }]),
+    ).toEqual(["WEST", undefined]);
+  });
 });
