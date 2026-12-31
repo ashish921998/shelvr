@@ -585,7 +585,6 @@ async function planTrip(
   },
   claim: Claim,
 ): Promise<PlannedTrip> {
-  // No interests means no suggestions: the trip is planned from the saves alone.
   const interests = claim.interests;
   // The city, the stay and points from the saves would all reach Apple, so a declined
   // account plans from its stored pins alone, as pin lookup does.

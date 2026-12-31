@@ -787,7 +787,6 @@ export const getItem = authedQuery({
       .query("spaceItems")
       .withIndex("by_item", (q) => q.eq("itemId", item._id))
       .collect();
-    // The space reads and the image URL go out together.
     const [rows, enriched] = await Promise.all([
       Promise.all(
         joins
@@ -2237,10 +2236,6 @@ export const pinListPlaces = internalMutation({
   },
 });
 
-/**
- * Once the run settled a list save: names its list pins, and adds the rest of the list as one ready save per
- * part while the owner still has Pro; a part already saved stays as it is.
- */
 export const addPlaceListParts = internalMutation({
   args: {
     itemId: v.id("items"),
@@ -2267,7 +2262,6 @@ export const addPlaceListParts = internalMutation({
         itemId: args.itemId,
       });
     }
-    // The other parts are new saves, so they need Pro now, not just when the list was saved.
     const url = item.url;
     const saved = await ctx.db
       .query("items")

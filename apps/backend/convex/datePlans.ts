@@ -59,7 +59,6 @@ type Claim = FunctionReturnType<
 type ListClaim = Extract<Claim, { from: "list" }>;
 type SavesClaim = Extract<Claim, { from: "saves" }>;
 
-/** The kind to plan: the one asked for, or for "surprise" one the saves can make an evening of. */
 function chooseKind(
   ask: DateAsk,
   candidates: DateCandidate[],
