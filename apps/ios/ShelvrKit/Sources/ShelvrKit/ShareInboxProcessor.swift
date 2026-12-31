@@ -36,6 +36,7 @@ public struct ShareInboxProcessor {
   public enum Event: Equatable, Sendable {
     case started(Attempt)
     case failed(Attempt, SaveFailure)
+    case held(operationID: String)
     case saved(count: Int)
     case linkShared(operationID: String, itemID: String?)
   }
@@ -94,7 +95,8 @@ public struct ShareInboxProcessor {
     let refusal = try await inbox.drain(owner: owner, send: { delivery in
       try checkpoint()
       let attempt = Attempt(delivery)
-      observe(.started(attempt))
+      let held = delivery.held
+      if !held { observe(.started(attempt)) }
       do {
         let itemID = try await send(delivery, owner: owner, source: attempt.source, analyticsSessionID: analyticsSessionID,
           deliverSiri: deliverSiri, checkpoint: checkpoint)
@@ -112,8 +114,13 @@ public struct ShareInboxProcessor {
           }
           return
         }
-        observe(.failed(attempt, SaveFailure(error)))
         failed = true
+        let failure = SaveFailure(error)
+        if held, failure == .proRequired {
+          observe(.held(operationID: attempt.operationID))
+          throw ShareInboxError.held
+        }
+        observe(.failed(attempt, failure))
         throw error
       }
     }, batchFinished: {

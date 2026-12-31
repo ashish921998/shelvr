@@ -87,7 +87,7 @@ public enum ShareAttachment: Sendable {
 }
 
 public enum ShareInboxError: Error, Equatable, Sendable {
-  case ownerChanged, nothingToSave, longNoteNeedsRecovery
+  case ownerChanged, nothingToSave, longNoteNeedsRecovery, held
 }
 
 public struct PendingShare: Sendable {
@@ -105,10 +105,12 @@ public struct PendingShare: Sendable {
     public let spaceID, context: String?
     public let sticker: Bool
     fileprivate let receipt: URL?
+    fileprivate let hold: URL
     public var confirmed: Bool {
       guard let receipt else { return false }
       return FileManager.default.fileExists(atPath: receipt.path)
     }
+    public var held: Bool { FileManager.default.fileExists(atPath: hold.path) }
   }
 
   public let delivery: Result<Delivery, any Error>
@@ -136,7 +138,8 @@ public struct PendingShare: Sendable {
       }
       return Delivery(content: content, operationID: payload.operationID, siri: payload.siri == true,
         spaceID: payload.spaceID, context: payload.context, sticker: payload.sticker == true,
-        receipt: payload.kind == .link ? manifest.appendingPathExtension("confirmed") : nil)
+        receipt: payload.kind == .link ? manifest.appendingPathExtension("confirmed") : nil,
+        hold: manifest.appendingPathExtension("held"))
     }
   }
 
@@ -303,6 +306,19 @@ public struct ShareInbox: Sendable {
     }
   }
 
+  public func hold(_ operationIDs: Set<String>, owner: String) throws {
+    try withLock {
+      guard try currentOwner() == owner else { throw ShareInboxError.ownerChanged }
+      for batch in try batches() where (try? self.owner(of: batch)) == owner {
+        for manifest in try manifests(in: batch) {
+          guard case let .success(delivery) = PendingShare(manifest: manifest, inbox: self, owner: owner).delivery,
+            operationIDs.contains(delivery.operationID) else { continue }
+          try Data().write(to: delivery.hold)
+        }
+      }
+    }
+  }
+
   public func queuedSiriDelivery(operationID: String, owner: String) -> PendingShare.Delivery? {
     guard activeOwner == owner else { return nil }
     for batch in (try? batches()) ?? [] where (try? self.owner(of: batch)) == owner {
@@ -347,7 +363,7 @@ public struct ShareInbox: Sendable {
         catch {
           try Task.checkCancellation()
           try checkOwner(owner, of: batch)
-          if firstFailure == nil { firstFailure = FailedShare(share: share, error: error) }
+          if firstFailure == nil, error as? ShareInboxError != .held { firstFailure = FailedShare(share: share, error: error) }
         }
       }
       if try manifests(in: batch).isEmpty { try removeIfPresent(batch) }

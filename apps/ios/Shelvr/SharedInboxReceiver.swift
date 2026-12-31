@@ -12,6 +12,7 @@ struct SharedInboxReceiver: ViewModifier {
   @Environment(\.scenePhase) private var phase
   @Environment(\.copy) private var copy
   @State private var failure: ShareInboxProcessor.Failure?
+  @State private var refused: Set<String> = []
   @State private var billing: BillingDestination?
   @State private var retryAfterBilling = false
   @State private var lookup: Task<Void, Never>?
@@ -68,7 +69,9 @@ struct SharedInboxReceiver: ViewModifier {
             InboxSignal.shared.wake()
           }
         }
-        Button(copy("common.close"), role: .cancel) {}
+        Button(copy("common.close"), role: .cancel) { [failure] in
+          if failure?.requiresPro == true { holdRefused() }
+        }
       } message: {
         if let failure { Text(copy(failure.copyKey)) }
       }
@@ -76,8 +79,15 @@ struct SharedInboxReceiver: ViewModifier {
 
   private func showPlans() {
     plansRequest = nil
+    holdRefused()
     PaywallFunnel.shared.block("share")
     billing = .paywall
+  }
+
+  private func holdRefused() {
+    guard let owner = backend.userID else { return }
+    do { try ShareInbox.system()?.hold(refused, owner: owner) }
+    catch { Analytics.failure("share_inbox_hold_failed") }
   }
 
   private func copyRecoveredNote(_ share: PendingShare) {
@@ -112,7 +122,7 @@ struct SharedInboxReceiver: ViewModifier {
     case .saved(let count):
       Analytics.capture("shared_content_saved", ["item_count": count])
       if let resumed = PaywallFunnel.shared.resume("share") { Analytics.capture("paywall_blocked_action_resumed", resumed) }
-    case .linkShared: break
+    case .held, .linkShared: break
     }
   }
 
@@ -167,10 +177,15 @@ struct SharedInboxReceiver: ViewModifier {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
           deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
             capture(event)
-            if case .failed(let attempt, .proRequired) = event { refused.insert(attempt.operationID) }
-            if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
+            switch event {
+            case .failed(let attempt, .proRequired): refused.insert(attempt.operationID)
+            case .held(let operationID): refused.insert(operationID)
+            case let .linkShared(operationID, itemID): shared.append((operationID, itemID))
+            default: break
+            }
           })
         if !Task.isCancelled, backend.userID == owner {
+          self.refused = refused
           switch PlansRequest(requested: plansRequest, atStart: request, refused: refused) {
           case .showPlans: showPlans()
           case .retryFirst: break

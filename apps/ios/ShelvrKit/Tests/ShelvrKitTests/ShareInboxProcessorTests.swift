@@ -450,3 +450,54 @@ private func queuePhoto(in inbox: ShareInbox) throws {
     }
   }
 }
+
+@MainActor @Test func aHeldRefusalWaitsQuietlyUntilItCanSave() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let one = InboxPayload(kind: .link, value: "https://example.com/one")
+    try inbox.publish([one], in: inbox.stage(owner: "first"))
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.refuseLink = true
+    #expect(try await processor.drain(owner: "first")?.requiresPro == true)
+
+    try inbox.hold([one.operationID], owner: "first")
+    var events: [ShareInboxProcessor.Event] = []
+    #expect(try await processor.drain(owner: "first", observe: { events.append($0) }) == nil)
+    #expect(events == [.held(operationID: one.operationID)])
+    #expect(try inbox.batches().count == 1)
+
+    let two = InboxPayload(kind: .link, value: "https://example.com/two")
+    try inbox.publish([two], in: inbox.stage(owner: "first"))
+    let fresh = try #require(await processor.drain(owner: "first"))
+    #expect(try fresh.share?.delivery.get().operationID == two.operationID)
+
+    saver.refusalCode = "boom"
+    try fresh.share?.discard()
+    #expect(try await processor.drain(owner: "first")?.canRetry == true)
+
+    saver.refuseLink = false
+    events = []
+    #expect(try await processor.drain(owner: "first", observe: { events.append($0) }) == nil)
+    #expect(events == [.linkShared(operationID: one.operationID, itemID: one.operationID), .saved(count: 1)])
+    #expect(saver.sentLinks == [one.value])
+    #expect(try inbox.batches().isEmpty)
+  }
+}
+
+@MainActor @Test func deletingOneRefusedShareStillAsksAboutTheNext() async throws {
+  try await withShareInbox { inbox in
+    try inbox.activate("first")
+    let links = ["one", "two"].map { InboxPayload(kind: .link, value: "https://example.com/" + $0) }
+    try inbox.publish(links, in: inbox.stage(owner: "first"))
+    let saver = RecordingShareSaver()
+    let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
+    saver.refuseLink = true
+    try #require(await processor.drain(owner: "first")).share?.discard()
+    let next = try #require(await processor.drain(owner: "first"))
+    #expect(try next.share?.delivery.get().operationID == links[1].operationID)
+    #expect(throws: ShareInboxError.ownerChanged) { try inbox.hold([links[1].operationID], owner: "second") }
+    try inbox.hold([links[1].operationID], owner: "first")
+    #expect(try await processor.drain(owner: "first") == nil)
+  }
+}
