@@ -2419,6 +2419,89 @@ describe("identifyPins", () => {
   });
 });
 
+describe("branches that share a name", () => {
+  const branches = [
+    { name: "Cafe Uno", lat: 38.7, lng: -9.1, city: "Lisbon" },
+    { name: "Cafe Uno", lat: 38.74, lng: -9.15, city: "Lisbon" },
+  ];
+
+  it("keeps two stored branches of one name when nothing is left to look up", async () => {
+    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: branches }));
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await pins()).toEqual(branches);
+  });
+
+  it("updates only the stored branch an answer sits at", async () => {
+    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: branches }));
+    await storeCurrentPins(t, {
+      itemId,
+      found: [{ name: "Cafe Uno", lat: 38.7, lng: -9.1, appleId: "FIRST" }],
+    });
+    expect(await pins()).toEqual([
+      { ...branches[0], appleId: "FIRST" },
+      branches[1],
+    ]);
+    await storeCurrentPins(t, {
+      itemId,
+      found: [{ name: "Cafe Uno", lat: 38.8, lng: -9.3, appleId: "THIRD" }],
+    });
+    expect(await pins()).toEqual([
+      { ...branches[0], appleId: "FIRST" },
+      branches[1],
+    ]);
+  });
+
+  it("stores one pin for a name repeated at one spot", async () => {
+    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
+    const pin = { name: "Cafe Uno", lat: 38.7, lng: -9.1, city: "Lisbon" };
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, {
+        placePins: [{ ...pin, appleId: "FIRST" }, pin],
+      }),
+    );
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(await pins()).toEqual([{ ...pin, appleId: "FIRST" }]);
+  });
+
+  it("names each of two branches with one name from the match at its own spot", async () => {
+    await stubAppleMapsEnv();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = new URL(input);
+        if (url.pathname === "/v1/token") {
+          return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+        }
+        const [latitude, longitude] = (
+          url.searchParams.get("searchLocation") ?? ""
+        )
+          .split(",")
+          .map(Number);
+        return Response.json({
+          results: [
+            {
+              id: `ID-${latitude}`,
+              name: "Cafe Uno",
+              poiCategory: "Cafe",
+              structuredAddress: { locality: "Lisbon" },
+              coordinate: { latitude, longitude },
+            },
+          ],
+        });
+      }),
+    );
+    const { t, itemId, pins } = await setup([], { read: ["Cafe Uno"] });
+    await t.run((ctx) => ctx.db.patch(itemId, { placePins: branches }));
+    await t.action(internal.placePins.identifyPins, { itemId });
+    expect(await pins()).toEqual([
+      { ...branches[0], appleId: "ID-38.7", category: "Cafe" },
+      { ...branches[1], appleId: "ID-38.74", category: "Cafe" },
+    ]);
+  });
+});
+
 it("uses a precise address when POI search has no match", async () => {
   await withMaps();
   const { t, itemId, pins } = await setup([], {
