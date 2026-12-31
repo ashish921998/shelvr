@@ -9,14 +9,6 @@ public struct CalendarTrip: Decodable, Equatable, Sendable {
   public let startDate: String?
   public let dayCount: Int
 
-  public init(_id: String, name: String?, city: String, startDate: String?, dayCount: Int) {
-    self._id = _id
-    self.name = name
-    self.city = city
-    self.startDate = startDate
-    self.dayCount = dayCount
-  }
-
   public var title: String { name ?? city }
   public var days: ClosedRange<PlanDay>? { PlanDay.span(from: startDate, count: dayCount) }
 }

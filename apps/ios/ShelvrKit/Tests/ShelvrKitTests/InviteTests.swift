@@ -3,17 +3,17 @@ import Testing
 @testable import ShelvrKit
 
 @Test func inviteRedeemRowShowsOnlyBeforeTheDeadline() {
-  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: [])
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: [])
   #expect(state.canRedeem(at: Date(timeIntervalSince1970: 1_999)))
   #expect(!state.canRedeem(at: Date(timeIntervalSince1970: 2_000)))
-  #expect(!InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: []).canRedeem(at: .now))
+  #expect(!InviteState(code: nil, redeemUntil: nil, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: []).canRedeem(at: .now))
 }
 
 @Test func inviteRedeemRowKnowsWhenItCloses() {
-  let state = InviteState(code: nil, redeemUntil: 2_000_000, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: [])
+  let state = InviteState(code: nil, redeemUntil: 2_000_000, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: [])
   #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 1_500)) == 500)
   #expect(state.secondsUntilRedeemCloses(at: Date(timeIntervalSince1970: 2_000)) == nil)
-  #expect(InviteState(code: nil, redeemUntil: nil, earnedMonths: 0, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: []).secondsUntilRedeemCloses(at: .now) == nil)
+  #expect(InviteState(code: nil, redeemUntil: nil, pendingFriends: 0, yearlyCap: 3, claimsCountUntil: []).secondsUntilRedeemCloses(at: .now) == nil)
 }
 
 @Test func inviteStatusesDecodeAndMapToCopyKeys() throws {
@@ -51,7 +51,7 @@ private let slotClock = Date(timeIntervalSince1970: 1_000_000)
 private func slotState(pending: Int, claimed: Int, expired: Int = 0) -> [InviteSlot] {
   let now = slotClock.timeIntervalSince1970 * 1000
   let counting = Array(repeating: now + 1, count: claimed) + Array(repeating: now - 1, count: expired)
-  return InviteState(code: nil, redeemUntil: nil, earnedMonths: claimed, pendingFriends: pending, yearlyCap: 3, claimsCountUntil: counting)
+  return InviteState(code: nil, redeemUntil: nil, pendingFriends: pending, yearlyCap: 3, claimsCountUntil: counting)
     .slots(at: slotClock)
 }
 
