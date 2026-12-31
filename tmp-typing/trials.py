@@ -1,0 +1,106 @@
+import collections, os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+
+target, minutes, out = sys.argv[1], float(sys.argv[2]), sys.argv[3]
+os.makedirs(out, exist_ok=True)
+KEYBOARD = "com.google.android.inputmethod.latin"
+
+
+def adb(*args):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=90).stdout
+
+
+def nodes():
+    adb("shell", "uiautomator", "dump", "/sdcard/t.xml")
+    try:
+        return list(ET.fromstring(adb("exec-out", "cat", "/sdcard/t.xml")).iter("node"))
+    except ET.ParseError:
+        return []
+
+
+def center(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds")))
+    return str((x1 + x2) // 2), str((y1 + y2) // 2)
+
+
+def find(match):
+    for _ in range(10):
+        seen = nodes()
+        for button in seen:
+            if button.get("resource-id") == "android:id/aerr_close":
+                adb("shell", "input", "tap", *center(button))
+        for node in seen:
+            if match(node):
+                return node
+        time.sleep(1)
+    return None
+
+
+def box(node):
+    return node.get("resource-id") == "library_search" if target == "app" else node.get("class") == "android.widget.EditText"
+
+
+def keyboard_shown():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
+def trial(number, mode, cold, wait):
+    if target == "harness":
+        adb("shell", "am", "force-stop", "h.app")
+        adb("shell", "am", "start", "-W", "-n", "h.app/h.TypingActivity", "--es", "mode", mode)
+        time.sleep(1)
+    if cold:
+        adb("shell", "pkill", "-9", "-f", KEYBOARD)
+    adb("logcat", "-c")
+    field = find(box)
+    if field is None:
+        return "no box"
+    adb("shell", "input", "tap", *center(field))
+    if wait:
+        end = time.time() + 20
+        while not keyboard_shown() and time.time() < end:
+            time.sleep(0.5)
+    adb("shell", "input", "text", "ramen")
+    adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    time.sleep(2)
+    log = adb("logcat", "-d", "-v", "time", "-s", "TYPING")
+    if target == "harness":
+        typed = re.findall(r"text '(.*)'", log)
+        result = typed[-1] if typed else ""
+    else:
+        field = find(box)
+        result = field.get("text") if field is not None else "no box"
+        clear = find(lambda n: n.get("resource-id") == "library_search_clear")
+        if clear is not None:
+            adb("shell", "input", "tap", *center(clear))
+            time.sleep(1)
+    if result != "ramen" or number < 6:
+        with open(f"{out}/{number:03d}-{mode}-{'cold' if cold else 'warm'}-{'wait' if wait else 'now'}-{result or 'empty'}.txt".replace(" ", "_"), "w") as f:
+            f.write(log)
+            f.write(adb("logcat", "-d", "-v", "time", "-t", "400"))
+    return result
+
+
+print("adb root:", adb("root").strip())
+time.sleep(4)
+adb("wait-for-device")
+print("keyboard:", adb("shell", "settings", "get", "secure", "default_input_method").strip())
+if target == "harness":
+    conditions = [("flow", True, False), ("state", True, False), ("view", True, False), ("flow", True, True), ("flow", False, False)]
+else:
+    conditions = [("app", True, False), ("app", True, True), ("app", False, False)]
+tally = collections.defaultdict(collections.Counter)
+first = trial(0, conditions[0][0], False, False)
+print("first typing since boot:", repr(first), flush=True)
+end, number = time.time() + minutes * 60, 1
+while time.time() < end:
+    for condition in conditions:
+        result = trial(number, *condition)
+        tally[condition][result] += 1
+        number += 1
+        if result != "ramen":
+            print(number - 1, condition, repr(result), flush=True)
+for condition, results in tally.items():
+    mode, cold, wait = condition
+    total = sum(results.values())
+    print(f"RESULT {target} {mode} keyboard={'cold' if cold else 'warm'} {'waits' if wait else 'types at once'}: {results['ramen']}/{total} correct {dict(results)}", flush=True)
