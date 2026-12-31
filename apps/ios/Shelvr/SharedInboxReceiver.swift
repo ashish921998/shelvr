@@ -5,6 +5,17 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+struct WaitingShares {
+  var waiting: ShareInbox.Waiting?
+  var seePlans: () -> Void = {}
+  var dismiss: () -> Void = {}
+  var release: (PlanAccess.SavingRoom) -> Void = { _ in }
+}
+
+extension EnvironmentValues {
+  @Entry var waitingShares = WaitingShares()
+}
+
 struct SharedInboxReceiver: ViewModifier {
   @Binding var plansRequest: String?
   let reveal: (AppLink) -> Void
@@ -16,11 +27,13 @@ struct SharedInboxReceiver: ViewModifier {
   @State private var retryAfterBilling = false
   @State private var lookup: Task<Void, Never>?
   @State private var unrevealed: [Shared] = []
+  @State private var waiting: ShareInbox.Waiting?
 
   private typealias Shared = (operationID: String, itemID: String?)
 
   func body(content: Content) -> some View {
     content
+      .environment(\.waitingShares, WaitingShares(waiting: waiting, seePlans: showPlans, dismiss: dismissWaiting, release: release))
       .onChange(of: phase) { _, phase in
         if phase == .background { lookup?.cancel() }
         InboxSignal.shared.updatePhase(phase)
@@ -30,6 +43,7 @@ struct SharedInboxReceiver: ViewModifier {
         lookup?.cancel()
         failure = nil
         unrevealed = []
+        waiting = nil
         retryAfterBilling = false
         billing = nil
         syncOwner()
@@ -52,12 +66,13 @@ struct SharedInboxReceiver: ViewModifier {
           InboxSignal.shared.wake()
         }
       }) { destination in
-        BillingSheet(destination: destination, placement: "share", confirmed: { retryAfterBilling = true })
+        BillingSheet(destination: destination, placement: "share", confirmed: {
+          release(.init(pro: true, freeSaves: 0))
+          retryAfterBilling = true
+        })
       }
       .alert(copy("share.singleFailure"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-        if failure?.requiresPro == true {
-          Button(copy("freePlan.seePlans")) { showPlans() }
-        } else if let failure, failure.canRecoverNote, let share = failure.share {
+        if let failure, failure.canRecoverNote, let share = failure.share {
           Button(copy("share.copyNote")) { copyRecoveredNote(share) }
         } else if failure?.canRetry != false {
           Button(copy("common.tryAgain")) { failure = nil; InboxSignal.shared.wake() }
@@ -78,6 +93,26 @@ struct SharedInboxReceiver: ViewModifier {
     plansRequest = nil
     PaywallFunnel.shared.block("share")
     billing = .paywall
+  }
+
+  private func readWaiting() {
+    waiting = backend.userID.flatMap { ShareInbox.system()?.waiting(owner: $0) }
+  }
+
+  private func dismissWaiting() {
+    guard let owner = backend.userID else { return }
+    do { try ShareInbox.system()?.dismissWaiting(owner: owner) }
+    catch { Analytics.failure("share_inbox_dismiss_failed") }
+    readWaiting()
+  }
+
+  private func release(_ room: PlanAccess.SavingRoom) {
+    guard let owner = backend.userID else { return }
+    do {
+      if try ShareInbox.system()?.release(owner: owner, pro: room.pro, freeSaves: room.freeSaves) == true {
+        InboxSignal.shared.wake()
+      }
+    } catch { Analytics.failure("share_inbox_release_failed") }
   }
 
   private func copyRecoveredNote(_ share: PendingShare) {
@@ -161,17 +196,17 @@ struct SharedInboxReceiver: ViewModifier {
       guard backend.status != .signedOut else { try? processor.updateOwner(); continue }
       guard currentPhase == .active, failure == nil, billing == nil, let owner = backend.userID else { continue }
       var shared: [Shared] = []
-      var refused: Set<String> = []
       let request = plansRequest
+      readWaiting()
       do {
         let result = try await processor.drain(owner: owner, analyticsSessionID: Analytics.sessionID,
           deliverSiri: SiriInboxDelivery(backend: backend).send, observe: { event in
             capture(event)
-            if case .failed(let attempt, .proRequired) = event { refused.insert(attempt.operationID) }
             if case let .linkShared(operationID, itemID) = event { shared.append((operationID, itemID)) }
           })
         if !Task.isCancelled, backend.userID == owner {
-          switch PlansRequest(requested: plansRequest, atStart: request, refused: refused) {
+          readWaiting()
+          switch PlansRequest(requested: plansRequest, atStart: request, refused: waiting?.operationIDs ?? []) {
           case .showPlans: showPlans()
           case .retryFirst: break
           case .showFailure: failure = result; plansRequest = nil

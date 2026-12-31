@@ -210,6 +210,14 @@
   "share.savedNoPlaces": "The link is saved in Shelvr under %{library} → %{allSaves}.",
   "share.readFailedHelp": "If the link appears in Shelvr under %{library} → %{allSaves}, open it and tap %{retry} if available.",
   "share.linkWaiting": "This link is waiting on this device. You don’t need to share it again.",
+  "share.linksWaiting": {
+    "one": "%{formattedCount} link is waiting",
+    "other": "%{formattedCount} links are waiting"
+  },
+  "share.itemsWaiting": {
+    "one": "%{formattedCount} item is waiting",
+    "other": "%{formattedCount} items are waiting"
+  },
   "share.openForPlans": "Open Shelvr to see plans.",
   "share.queued": "Added. Open Shelvr to finish saving.",
   "share.queuedSignIn": "Added. Open Shelvr and sign in to finish saving.",

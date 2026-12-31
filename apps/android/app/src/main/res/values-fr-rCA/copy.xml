@@ -214,6 +214,16 @@
     <string name="share_savedNoPlaces" formatted="false">Le lien est enregistré dans Shelvr sous %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Si le lien apparaît dans Shelvr sous %{library} → %{allSaves}, ouvrez-le et touchez « %{retry} » si cette option est disponible.</string>
     <string name="share_linkWaiting" formatted="false">Ce lien est en attente sur cet appareil. Vous n’avez pas besoin de le partager à nouveau.</string>
+    <plurals name="share_linksWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} lien en attente</item>
+        <item quantity="many">%{formattedCount} liens en attente</item>
+        <item quantity="other">%{formattedCount} liens en attente</item>
+    </plurals>
+    <plurals name="share_itemsWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} élément en attente</item>
+        <item quantity="many">%{formattedCount} éléments en attente</item>
+        <item quantity="other">%{formattedCount} éléments en attente</item>
+    </plurals>
     <string name="share_openForPlans" formatted="false">Ouvrez Shelvr pour voir les offres.</string>
     <string name="share_queued" formatted="false">Ajouté. Ouvrez Shelvr pour terminer l’enregistrement.</string>
     <string name="share_queuedSignIn" formatted="false">Ajouté. Ouvrez Shelvr et connectez-vous pour terminer l’enregistrement.</string>

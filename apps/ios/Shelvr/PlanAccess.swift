@@ -4,6 +4,7 @@ import SwiftUI
 @Observable
 final class PlanAccess {
   nonisolated struct Allowance: Decodable { let open: Bool; let limit, left: Int }
+  nonisolated struct SavingRoom: Equatable { let pro: Bool; let freeSaves: Int }
   private(set) var plan: ServerPlan?
   private(set) var allowance: Allowance?
   private(set) var receivedAllowance = false
@@ -17,6 +18,11 @@ final class PlanAccess {
   var loading: Bool { failed || plan == nil || (!pro && !receivedAllowance && confirmed) }
   var locked: Bool { !loading && !pro && allowance == nil && confirmed }
   var restrictsPersonalAccess: Bool { loading || locked }
+  var savingRoom: SavingRoom? {
+    guard confirmed, pro || receivedAllowance else { return nil }
+    let left = allowance.map { $0.open ? $0.left : 0 } ?? 0
+    return SavingRoom(pro: pro, freeSaves: left)
+  }
 
   func readPlan(_ backend: Backend) async {
     plan = nil; pro = false; confirmed = false; receivedAllowance = false; failed = false

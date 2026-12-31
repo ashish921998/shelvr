@@ -1,4 +1,5 @@
 import MapKit
+import ShelvrInbox
 import ShelvrKit
 import SwiftUI
 
@@ -10,6 +11,7 @@ struct SignedInView: View {
   @Environment(InviteEntry.self) private var invites
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
+  @Environment(\.waitingShares) private var waitingShares
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var tab = HomeTab.map
   @State private var mapSearchFocused = false
@@ -39,7 +41,7 @@ struct SignedInView: View {
           .toolbar(.hidden, for: .tabBar)
       }
       Tab(value: HomeTab.explore) {
-        ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty)
+        ExploreView(savedLink: $savedLink, bannerHeld: !parkedShares.isEmpty || waitingToShow != nil)
           .safeAreaInset(edge: .top, spacing: 0) {
             HomeHeader(palette: palette, open: open) {
               Text(copy("navigation.library")).displayFont(.largeTitle)
@@ -87,6 +89,13 @@ struct SignedInView: View {
     return !access.loading && !access.locked && path.isEmpty && !(tab == .map && mapSearchFocused)
   }
 
+  private var waitingToShow: ShareInbox.Waiting? {
+    guard let waiting = waitingShares.waiting, !waiting.dismissed, !access.loading, !access.pro else { return nil }
+    return waiting
+  }
+
+  private var bannerBottom: CGFloat { (tab == .map ? 100 : 12) + homeBarHeight }
+
   private var atHome: Bool { tab == .explore && path.isEmpty && sheet != .addSpots }
 
   private var reviewPromptReady: Bool {
@@ -124,15 +133,22 @@ struct SignedInView: View {
       }
       .overlay(alignment: .bottom) {
         if let banner = savedLink ?? parkedShares.first, path.isEmpty, !access.loading, !access.locked {
-          LinkSavedBanner {
+          HomeBanner(title: copy("capture.linkSaved"), action: copy("capture.viewSave")) {
             clearBanner()
             setPath([banner])
           } dismiss: {
             clearBanner()
           }
           .padding(.horizontal, 20)
-          .padding(.bottom, (tab == .map ? 100 : 12) + homeBarHeight)
+          .padding(.bottom, bannerBottom)
           .id(banner)
+        } else if let waiting = waitingToShow, path.isEmpty {
+          HomeBanner(title: copy(waiting.onlyLinks ? "share.linksWaiting" : "share.itemsWaiting", count: waiting.count),
+            detail: copy("freePlan.leftBody"), action: copy("freePlan.seePlans"), expires: false,
+            perform: waitingShares.seePlans, dismiss: waitingShares.dismiss)
+            .padding(.horizontal, 20)
+            .padding(.bottom, bannerBottom)
+            .id(waiting.count)
         }
       }
       .navigationTitle(copy(tab.titleKey))
@@ -290,6 +306,9 @@ struct SignedInView: View {
     }
     .task(id: access.retry) { await access.readPlan(backend) }
     .task(id: "\(access.retry):\(access.plan == nil):\(access.pro)") { await access.readAllowance(backend) }
+    .onChange(of: scenePhase == .active ? access.savingRoom : nil, initial: true) { _, room in
+      if let room { waitingShares.release(room) }
+    }
     .task(id: goOutLookup.searchAttempt) { await goOutLookup.followSearch(backend.curatedCity(named: "")) }
     .task(id: "\(goOutLookup.search?.open == true):\(goOutLookup.savedAttempt)") {
       if goOutLookup.search?.open == true { await goOutLookup.followSaved(backend.fetchedLibraryCities()) }

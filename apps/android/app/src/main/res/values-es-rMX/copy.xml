@@ -214,6 +214,16 @@
     <string name="share_savedNoPlaces" formatted="false">El enlace está guardado en Shelvr en %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">Si el enlace aparece en Shelvr en %{library} → %{allSaves}, ábrelo y toca «%{retry}» si está disponible.</string>
     <string name="share_linkWaiting" formatted="false">Este enlace queda pendiente en este dispositivo. No hace falta que lo compartas otra vez.</string>
+    <plurals name="share_linksWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} enlace pendiente</item>
+        <item quantity="many">%{formattedCount} enlaces pendientes</item>
+        <item quantity="other">%{formattedCount} enlaces pendientes</item>
+    </plurals>
+    <plurals name="share_itemsWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} elemento pendiente</item>
+        <item quantity="many">%{formattedCount} elementos pendientes</item>
+        <item quantity="other">%{formattedCount} elementos pendientes</item>
+    </plurals>
     <string name="share_openForPlans" formatted="false">Abre Shelvr para ver los planes.</string>
     <string name="share_queued" formatted="false">Agregado. Abre Shelvr para terminar de guardarlo.</string>
     <string name="share_queuedSignIn" formatted="false">Agregado. Abre Shelvr e inicia sesión para terminar de guardarlo.</string>

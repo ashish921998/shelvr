@@ -213,6 +213,14 @@
     <string name="share_savedNoPlaces" formatted="false">The link is saved in Shelvr under %{library} → %{allSaves}.</string>
     <string name="share_readFailedHelp" formatted="false">If the link appears in Shelvr under %{library} → %{allSaves}, open it and tap %{retry} if available.</string>
     <string name="share_linkWaiting" formatted="false">This link is waiting on this device. You don’t need to share it again.</string>
+    <plurals name="share_linksWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} link is waiting</item>
+        <item quantity="other">%{formattedCount} links are waiting</item>
+    </plurals>
+    <plurals name="share_itemsWaiting" tools:ignore="ImpliedQuantity,UnusedQuantity">
+        <item quantity="one">%{formattedCount} item is waiting</item>
+        <item quantity="other">%{formattedCount} items are waiting</item>
+    </plurals>
     <string name="share_openForPlans" formatted="false">Open Shelvr to see plans.</string>
     <string name="share_queued" formatted="false">Added. Open Shelvr to finish saving.</string>
     <string name="share_queuedSignIn" formatted="false">Added. Open Shelvr and sign in to finish saving.</string>

@@ -211,6 +211,16 @@
   "share.savedNoPlaces": "Le lien est enregistré dans Shelvr sous %{library} → %{allSaves}.",
   "share.readFailedHelp": "Si le lien apparaît dans Shelvr sous %{library} → %{allSaves}, ouvrez-le et touchez « %{retry} » si cette option est disponible.",
   "share.linkWaiting": "Ce lien est en attente sur cet appareil. Vous n’avez pas besoin de le partager à nouveau.",
+  "share.linksWaiting": {
+    "one": "%{formattedCount} lien en attente",
+    "many": "%{formattedCount} liens en attente",
+    "other": "%{formattedCount} liens en attente"
+  },
+  "share.itemsWaiting": {
+    "one": "%{formattedCount} élément en attente",
+    "many": "%{formattedCount} éléments en attente",
+    "other": "%{formattedCount} éléments en attente"
+  },
   "share.openForPlans": "Ouvrez Shelvr pour voir les offres.",
   "share.queued": "Ajouté. Ouvrez Shelvr pour terminer l’enregistrement.",
   "share.queuedSignIn": "Ajouté. Ouvrez Shelvr et connectez-vous pour terminer l’enregistrement.",
