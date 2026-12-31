@@ -101,10 +101,7 @@ export const sortedIds = (ids: readonly ProviderId[]) =>
     .map(({ provider, ref }) => ({ provider, ref }))
     .sort((a, b) => (keyOf(a) < keyOf(b) ? -1 : 1));
 
-async function heldBy(
-  ctx: QueryCtx,
-  { place, refs }: Pick<VenueState, "place" | "refs">,
-): Promise<Held[]> {
+function heldBy({ place, refs }: Pick<VenueState, "place" | "refs">): Held[] {
   const held: Held[] = refs.map((row) => ({
     provider: row.provider,
     ref: row.ref,
@@ -132,7 +129,7 @@ async function idsToMove(ctx: QueryCtx, loser: VenueState): Promise<Held[]> {
       loser.redirects.map(async (place) => await venueState(ctx, place)),
     )),
   ])
-    for (const id of await heldBy(ctx, venue)) {
+    for (const id of heldBy(venue)) {
       const known = ids.get(keyOf(id));
       if (known === undefined || known.was === "mirror") ids.set(keyOf(id), id);
     }

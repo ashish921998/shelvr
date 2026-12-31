@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
 import { api, internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import type { PreviewReport } from "./saveVenuePreview";
 import {
@@ -40,15 +40,8 @@ async function seedCatalog(ctx: MutationCtx) {
   });
 }
 
-type Seeded = {
-  ana: Id<"users">;
-  ben: Id<"users">;
-  cara: Id<"users">;
-  orphan: Id<"items">;
-};
-
-async function seed(backend: TestBackend): Promise<Seeded> {
-  return await backend.run(async (ctx) => {
+async function seed(backend: TestBackend) {
+  await backend.run(async (ctx) => {
     await seedCatalog(ctx);
     const ana = await ctx.db.insert("users", {});
     const ben = await ctx.db.insert("users", {});
@@ -97,7 +90,6 @@ async function seed(backend: TestBackend): Promise<Seeded> {
       placeSave(ana, { cities: ["Lisbon"], places: ["Tasca do Chico"] }),
     );
     await ctx.db.delete(orphan);
-    return { ana, ben, cara, orphan };
   });
 }
 

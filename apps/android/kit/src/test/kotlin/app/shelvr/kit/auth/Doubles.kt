@@ -67,10 +67,6 @@ class FakeTransport(vararg replies: Reply) : AuthTransport {
     var failSignOut = false
     var signOutGate: CompletableDeferred<Unit>? = null
 
-    fun enqueue(reply: Reply) {
-        queue.addLast(reply)
-    }
-
     override suspend fun signIn(request: SignInRequest): SignInResponse {
         requests += request
         return when (val reply = queue.removeFirstOrNull() ?: Reply.Fail) {

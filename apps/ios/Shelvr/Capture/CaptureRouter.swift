@@ -18,8 +18,6 @@ nonisolated enum CaptureRouter {
   /// An image ready to upload, with the text read from it on the device.
   struct PreparedImage: Sendable {
     let data: Data
-    let contentType: String
-    let aspectRatio: Double?
     let recognizedText: String
   }
 
@@ -129,8 +127,8 @@ nonisolated enum CaptureRouter {
     return nil
   }
 
-  /// Converts anything but JPEG and PNG to JPEG (so the classifier can read it), reads the
-  /// display aspect ratio, and runs on-device text recognition.
+  /// Converts anything but JPEG and PNG to JPEG (so the classifier can read it), and runs
+  /// on-device text recognition.
   @available(iOS 18.0, *)
   static func prepare(_ attachment: Attachment) async -> PreparedImage? {
     guard let source = CGImageSourceCreateWithData(attachment.data as CFData, nil),
@@ -139,32 +137,17 @@ nonisolated enum CaptureRouter {
 
     let sourceType = (CGImageSourceGetType(source) as String?).flatMap(UTType.init) ?? attachment.type
     var data = attachment.data
-    var contentType = sourceType?.preferredMIMEType ?? "image/jpeg"
     if sourceType != .jpeg && sourceType != .png {
       guard let jpeg = jpegData(from: source) else { return nil }
       data = jpeg
-      contentType = "image/jpeg"
     }
 
     let recognized = (try? await RecognizeTextRequest().perform(on: attachment.data)) ?? []
     let text = recognized.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
     return PreparedImage(
       data: data,
-      contentType: contentType,
-      aspectRatio: aspectRatio(of: source),
       recognizedText: String(text.prefix(maxRecognizedTextLength))
     )
-  }
-
-  static func aspectRatio(of source: CGImageSource) -> Double? {
-    guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-      let width = properties[kCGImagePropertyPixelWidth] as? Double,
-      let height = properties[kCGImagePropertyPixelHeight] as? Double,
-      width > 0, height > 0
-    else { return nil }
-    // EXIF orientations 5-8 are rotated a quarter turn, so the displayed image is height x width.
-    let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
-    return orientation >= 5 ? height / width : width / height
   }
 
   static func jpegData(from source: CGImageSource) -> Data? {

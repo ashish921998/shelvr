@@ -14,7 +14,6 @@ struct PassportActions: View {
   @State private var failed = false
   @State private var subscriptionFailed = false
   @State private var subscriptions = 0
-  @State private var retryOperation: (@MainActor () async throws -> Void)?
 
   var body: some View {
     Menu {
@@ -46,16 +45,12 @@ struct PassportActions: View {
       .paletteSheet()
     }
     .confirmationDialog(copy("passportShare.stopTitle"), isPresented: $stopping, titleVisibility: .visible) {
-      Button(copy("passportShare.stop"), role: .destructive) {
-        run { try await backend.stopPassportSharing() }
-      }
+      Button(copy("passportShare.stop"), role: .destructive, action: stopSharing)
       Button(copy("common.cancel"), role: .cancel) {}
     } message: { Text(copy("passportShare.stopBody")) }
     .alert(copy("errors.unexpectedTitle"), isPresented: $failed) {
-      Button(copy("common.retry")) {
-        if let retryOperation { run(retryOperation) }
-      }
-      Button(copy("common.close"), role: .cancel) { retryOperation = nil }
+      Button(copy("common.retry"), action: stopSharing)
+      Button(copy("common.close"), role: .cancel) {}
     }
     .task(id: subscriptions) {
       subscriptionFailed = false
@@ -68,13 +63,13 @@ struct PassportActions: View {
     }
   }
 
-  private func run(_ action: @escaping @MainActor () async throws -> Void) {
+  private func stopSharing() {
     guard !busy else { return }
     busy = true
     Task {
       defer { busy = false }
-      do { try await action(); retryOperation = nil }
-      catch { retryOperation = action; failed = true }
+      do { try await backend.stopPassportSharing() }
+      catch { failed = true }
     }
   }
 }

@@ -33,12 +33,10 @@ const STATUS_ICONS = (
 export default function PhoneScreen({
   screen,
   sizes,
-  loading = "lazy",
   priority = false,
 }: {
   screen: AppScreenName;
   sizes: string;
-  loading?: "eager" | "lazy";
   priority?: boolean;
 }) {
   const { src, alt, statusBar } = APP_SCREENS[screen];
@@ -52,7 +50,7 @@ export default function PhoneScreen({
           height={APP_SCREEN_SIZE.height}
           sizes={sizes}
           draggable={false}
-          loading={loading}
+          loading="eager"
           fetchPriority={priority ? "high" : "auto"}
         />
         <div

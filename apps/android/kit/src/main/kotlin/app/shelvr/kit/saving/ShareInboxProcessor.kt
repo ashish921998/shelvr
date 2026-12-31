@@ -19,7 +19,6 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
     }
 
     sealed interface Event {
-        data class Started(val attempt: Attempt) : Event
         data class Failed(val attempt: Attempt, val stage: String, val imageReason: String = SaveFailure.OTHER.imageReason) : Event
         data class Saved(val count: Int) : Event
     }
@@ -44,7 +43,6 @@ class ShareInboxProcessor(private val inbox: ShareInbox, private val saver: Shar
         val refusal = inbox.drain(owner, send = { payload ->
             checkpoint()
             val attempt = Attempt(payload)
-            observe(Event.Started(attempt))
             try {
                 send(payload, checkpoint)
                 checkpoint()

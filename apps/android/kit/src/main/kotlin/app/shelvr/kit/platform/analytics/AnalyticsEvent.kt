@@ -10,7 +10,6 @@ object AnalyticsEvent {
     const val APPLICATION_BACKGROUNDED = "Application Backgrounded"
 
     val product = listOf(AUTH_COMPLETED, NOTIFICATION_OPENED)
-    val lifecycle = listOf(APPLICATION_INSTALLED, APPLICATION_UPDATED, APPLICATION_OPENED, APPLICATION_BACKGROUNDED)
 
     const val VERSION = 1
 }

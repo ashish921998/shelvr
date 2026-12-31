@@ -30,21 +30,4 @@ data class PlanLink(val path: List<String>, val query: List<Pair<String, String?
 
 object PlanRoutes {
     fun listId(link: PlanLink): String? = link.value("listId")?.takeIf { it.isNotEmpty() }
-
-    fun needsLoadedPlan(link: PlanLink): Boolean = !allowedWithoutPersonalAccess(link)
-
-    fun proPlacement(link: PlanLink): String? = when {
-        link.path == listOf("edit-save-places") -> "edit_places"
-        link.path == listOf("date-plan") && listId(link) == null -> "make_plan"
-        link.path == listOf("new-trip") && listId(link) == null -> "plan_trip"
-        else -> null
-    }
-
-    fun allowedWithoutPersonalAccess(link: PlanLink): Boolean = when (link.path.firstOrNull()) {
-        "add-trip-stop", "shared-trip-links", "profile", "settings", "paywall", "list-invite", "passport-invite",
-        "shared-lists", "shared-list", "collections", "trip-plan",
-        -> true
-        "date-plan", "go-out", "new-trip", "add-list-place" -> listId(link) != null
-        else -> false
-    }
 }

@@ -88,7 +88,7 @@ class OnboardingProgressTest {
             """[{"id":"new-york","url":"https://www.instagram.com/reel/abc/","creator":"@nyc","places":[{"name":"Katz's","lat":40.7,"lng":-73.9}]}]""",
         )
         assertEquals("new-york", reels.single().id)
-        assertEquals("https://www.instagram.com/reel/abc/embed/", reels.single().embedUrl)
+        assertEquals("https://www.instagram.com/reel/abc/", reels.single().url)
         assertEquals("Katz's", reels.single().places.single().name)
         assertTrue(SampleReel.parse("[").isEmpty())
     }
