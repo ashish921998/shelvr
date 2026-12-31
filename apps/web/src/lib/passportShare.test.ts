@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { setupPublicLinkRequests } from "@/test/publicLinkLoader";
+import { publicLinkLoaderChecks } from "@/test/publicLinkLoader";
 
 import {
   loadPassport,
@@ -13,7 +13,7 @@ import {
 const mocks = vi.hoisted(() => ({ serverLog: vi.fn() }));
 vi.mock("@/lib/serverLog", () => ({ serverLog: mocks.serverLog }));
 
-setupPublicLinkRequests(mocks.serverLog);
+const checks = publicLinkLoaderChecks(loadPassport, mocks.serverLog);
 
 const passport: SharedPassport = {
   ownerName: "Maya",
@@ -41,22 +41,9 @@ describe("loadPassport", () => {
     );
   });
 
-  it("tells a stopped link from an outage", async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }));
-    expect(await loadPassport("gone")).toEqual({ outcome: "missing" });
-    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }));
-    expect(await loadPassport("down")).toEqual({ outcome: "unavailable" });
-    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("offline"));
-    expect(await loadPassport("down")).toEqual({ outcome: "unavailable" });
-    expect(mocks.serverLog).toHaveBeenCalledTimes(2);
-  });
+  it("tells a stopped link from an outage", checks.missingVersusOutage);
 
-  it("is unavailable without a Convex deployment", async () => {
-    vi.stubEnv("CONVEX_SITE_URL", "");
-    vi.stubEnv("CONVEX_URL", "");
-    expect(await loadPassport("abc")).toEqual({ outcome: "unavailable" });
-    expect(fetch).not.toHaveBeenCalled();
-  });
+  it("is unavailable without a Convex deployment", checks.withoutDeployment);
 });
 
 describe("recordPassportOpen", () => {

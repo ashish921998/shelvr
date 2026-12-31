@@ -5,7 +5,7 @@ import AppStoreButton from "@/components/AppStoreButton";
 import ReportPageLink from "@/components/ReportPageLink";
 import SharePageView from "@/components/SharePageView";
 import Logo from "@/components/common/Logo";
-import { fetchSharePreview, loadSharePreview } from "@/lib/sharePreview";
+import { loadSharePreview, type SharePreview } from "@/lib/sharePreview";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -13,18 +13,14 @@ const FALLBACK_TITLE = "Someone saved this with Shelvr";
 const FALLBACK_DESCRIPTION =
   "Shelvr saves links, images, and notes, and puts the places in them on a map of their city.";
 
-function previewSummary(
-  preview: Awaited<ReturnType<typeof fetchSharePreview>>,
-): string | undefined {
+function previewSummary(preview: SharePreview | undefined): string | undefined {
   if (!preview) return undefined;
   return preview.type === "note"
     ? preview.noteText || preview.description
     : preview.description || preview.noteText;
 }
 
-function senderLine(
-  preview: Awaited<ReturnType<typeof fetchSharePreview>>,
-): string | undefined {
+function senderLine(preview: SharePreview | undefined): string | undefined {
   return preview?.senderName
     ? `${preview.senderName} wanted you to see this`
     : undefined;
@@ -34,7 +30,7 @@ export async function generateMetadata({
   params,
 }: PageProps): Promise<Metadata> {
   const { token } = await params;
-  const preview = await fetchSharePreview(token);
+  const { preview } = await loadSharePreview(token);
 
   const title = preview?.title || FALLBACK_TITLE;
   const summary = previewSummary(preview) || FALLBACK_DESCRIPTION;

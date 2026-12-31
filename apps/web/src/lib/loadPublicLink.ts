@@ -4,6 +4,7 @@ import { serverLog } from "@/lib/serverLog";
 const failureEvents = {
   "/list/invites": "list_invite_failed",
   "/plan/shares": "plan_share_failed",
+  "/passport/shares": "passport_share_failed",
   "/share/links": "share_preview_failed",
 };
 
@@ -16,6 +17,7 @@ export type PublicLinkOutcome = PublicLinkResult<unknown>["outcome"];
 export async function loadPublicLink<T>(
   path: keyof typeof failureEvents,
   token: string,
+  signal?: AbortSignal,
 ): Promise<PublicLinkResult<T>> {
   const siteUrl = convexSiteUrl();
   if (!siteUrl) return { outcome: "unavailable" };
@@ -23,7 +25,7 @@ export async function loadPublicLink<T>(
   try {
     const response = await fetch(
       `${siteUrl}${path}/${encodeURIComponent(token)}`,
-      { cache: "no-store" },
+      { cache: "no-store", signal },
     );
     if (response.status === 404) return { outcome: "missing" };
     if (!response.ok) {

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fetchSharePreview, loadSharePreview } from "./sharePreview";
+import { loadSharePreview } from "./sharePreview";
 
 const originalEnv = { ...process.env };
 
@@ -20,7 +20,7 @@ describe("fetchSharePreview", () => {
     delete process.env.CONVEX_SITE_URL;
     delete process.env.CONVEX_URL;
 
-    expect(await fetchSharePreview("abc")).toBeUndefined();
+    expect((await loadSharePreview("abc")).preview).toBeUndefined();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -32,7 +32,7 @@ describe("fetchSharePreview", () => {
       new Response(JSON.stringify(preview), { status: 200 }),
     );
 
-    const result = await fetchSharePreview("abc123");
+    const { preview: result } = await loadSharePreview("abc123");
 
     expect(fetch).toHaveBeenCalledWith(
       "https://deployment.convex.site/share/links/abc123",
@@ -45,13 +45,13 @@ describe("fetchSharePreview", () => {
     process.env.CONVEX_SITE_URL = "https://deployment.convex.site";
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 404 }));
-    expect(await fetchSharePreview("missing")).toBeUndefined();
+    expect((await loadSharePreview("missing")).preview).toBeUndefined();
     expect(error).not.toHaveBeenCalled();
 
     vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 500 }));
-    expect(await fetchSharePreview("abc")).toBeUndefined();
+    expect((await loadSharePreview("abc")).preview).toBeUndefined();
     vi.mocked(fetch).mockRejectedValueOnce(new Error("network down"));
-    expect(await fetchSharePreview("abc")).toBeUndefined();
+    expect((await loadSharePreview("abc")).preview).toBeUndefined();
     expect(error).toHaveBeenCalledTimes(2);
   });
 });
