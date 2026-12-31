@@ -1,4 +1,5 @@
 import MapKit
+import ShelvrInbox
 import ShelvrKit
 import SwiftUI
 
@@ -16,7 +17,7 @@ struct TripStayPicker: View {
   @State private var query = ""
   @State private var results = [TripSetup.Stay]()
   @State private var searching = false
-  @State private var searchFailed = false
+  @State private var searchMessage: String?
   @State private var savedCenter: CLLocationCoordinate2D?
   @State private var cityCenter: CLLocationCoordinate2D?
   @State private var pickingPin = false
@@ -94,8 +95,8 @@ struct TripStayPicker: View {
       }
       .buttonStyle(HomeChromePressStyle())
     }
-    if searchFailed {
-      Text(copy("tripPlanner.searchEmpty")).font(.footnote).foregroundStyle(palette.muted)
+    if let searchMessage {
+      Text(copy(searchMessage)).font(.footnote).foregroundStyle(palette.muted)
     }
     if query.isEmpty || searchAllowed != true {
       if let savedCenter {
@@ -159,7 +160,7 @@ struct TripStayPicker: View {
 
   private func find() async {
     results = []
-    searchFailed = false
+    searchMessage = nil
     let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let kind, text.count >= 2, searchAllowed == true else { return }
     searching = true
@@ -185,9 +186,9 @@ struct TripStayPicker: View {
         let address = item.placemark.title
         return .init(kind: kind, name: item.name ?? address ?? text, area: address, lat: coordinate.latitude, lng: coordinate.longitude)
       }
-      searchFailed = results.isEmpty
+      if results.isEmpty { searchMessage = "tripPlanner.searchEmpty" }
     } catch {
-      if !Task.isCancelled { searchFailed = true }
+      if !Task.isCancelled { searchMessage = PlaceSearch.outcome(error) == .none ? "tripPlanner.searchEmpty" : "placeSearch.failed" }
     }
   }
 
