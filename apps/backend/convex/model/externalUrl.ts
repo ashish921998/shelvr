@@ -80,45 +80,45 @@ export function normalizeExternalUrl(raw: string): string {
   return canonical;
 }
 
-export function isTikTokUrl(url: string | undefined): boolean {
-  if (!url) return false;
+function parseUrl(url: string | undefined, base?: string): URL | undefined {
+  if (!url) return undefined;
   try {
-    const host = new URL(url).hostname.toLowerCase();
-    return host === "tiktok.com" || host.endsWith(".tiktok.com");
+    return new URL(url, base);
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+export function isTikTokUrl(url: string | undefined): boolean {
+  const host = parseUrl(url)?.hostname.toLowerCase();
+  return host === "tiktok.com" || host?.endsWith(".tiktok.com") === true;
 }
 
 export function instagramMedia(
   url: string | undefined,
   base?: string,
 ): { kind: "reel" | "p" | "tv"; shortcode?: string } | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url, base);
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host !== "instagram.com" &&
-      host !== "www.instagram.com" &&
-      host !== "m.instagram.com" &&
-      host !== "instagr.am" &&
-      host !== "www.instagr.am"
-    ) {
-      return undefined;
-    }
-    const match = parsed.pathname.match(
-      /^\/(?:[A-Za-z0-9._]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]+)(?:\/.*)?$/,
-    );
-    if (!match || match[2] === "audio") return undefined;
-    const kind =
-      match[1] === "reels" ? "reel" : (match[1] as "reel" | "p" | "tv");
-    return match[0].startsWith("/share/")
-      ? { kind }
-      : { kind, shortcode: match[2] };
-  } catch {
+  const parsed = parseUrl(url, base);
+  if (!parsed) return undefined;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host !== "instagram.com" &&
+    host !== "www.instagram.com" &&
+    host !== "m.instagram.com" &&
+    host !== "instagr.am" &&
+    host !== "www.instagr.am"
+  ) {
     return undefined;
   }
+  const match = parsed.pathname.match(
+    /^\/(?:[A-Za-z0-9._]+\/)?(reels?|p|tv)\/([A-Za-z0-9_-]+)(?:\/.*)?$/,
+  );
+  if (!match || match[2] === "audio") return undefined;
+  const kind =
+    match[1] === "reels" ? "reel" : (match[1] as "reel" | "p" | "tv");
+  return match[0].startsWith("/share/")
+    ? { kind }
+    : { kind, shortcode: match[2] };
 }
 
 export function isInstagramUrl(url: string | undefined): boolean {
@@ -149,18 +149,11 @@ export function isXHost(hostname: string): boolean {
 }
 
 export function xStatusId(url: string | undefined): string | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url);
-    if (!isXHost(parsed.hostname)) {
-      return undefined;
-    }
-    return parsed.pathname.match(
-      /^\/(?:[^/]+|i\/web)\/status\/(\d+)(?:\/.*)?$/,
-    )?.[1];
-  } catch {
-    return undefined;
-  }
+  const parsed = parseUrl(url);
+  if (!parsed || !isXHost(parsed.hostname)) return undefined;
+  return parsed.pathname.match(
+    /^\/(?:[^/]+|i\/web)\/status\/(\d+)(?:\/.*)?$/,
+  )?.[1];
 }
 
 const PINTEREST_DOMAIN_SUFFIXES = new Set([
@@ -197,44 +190,28 @@ export function isPinterestHost(hostname: string): boolean {
 }
 
 export function pinterestPinId(url: string | undefined): string | undefined {
-  if (!url) return undefined;
-  try {
-    const parsed = new URL(url);
-    if (!isPinterestHost(parsed.hostname)) {
-      return undefined;
-    }
-    return parsed.pathname.match(/^\/pin\/(?:[^/]*--)?(\d+)(?:\/.*)?$/)?.[1];
-  } catch {
-    return undefined;
-  }
+  const parsed = parseUrl(url);
+  if (!parsed || !isPinterestHost(parsed.hostname)) return undefined;
+  return parsed.pathname.match(/^\/pin\/(?:[^/]*--)?(\d+)(?:\/.*)?$/)?.[1];
 }
 
 export function isPinterestShortUrl(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    return new URL(url).hostname.toLowerCase() === "pin.it";
-  } catch {
-    return false;
-  }
+  return parseUrl(url)?.hostname.toLowerCase() === "pin.it";
 }
 
 /** A Google Maps link: a maps.app.goo.gl share link, goo.gl/maps, or a google.<tld>/maps page
  * (google.com, google.de, google.co.uk or google.com.au; look-alikes such as google.evil.com are refused). */
 export function isGoogleMapsUrl(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    const parsed = new URL(url);
-    const host = parsed.hostname.toLowerCase();
-    if (host === "maps.app.goo.gl") return true;
-    if (host === "goo.gl") return parsed.pathname.startsWith("/maps/");
-    if (host === "maps.google.com") return true;
-    return (
-      /^(?:www\.)?google\.(?:com|cat|(?:com?\.)?[a-z]{2})$/.test(host) &&
-      (parsed.pathname === "/maps" || parsed.pathname.startsWith("/maps/"))
-    );
-  } catch {
-    return false;
-  }
+  const parsed = parseUrl(url);
+  if (!parsed) return false;
+  const host = parsed.hostname.toLowerCase();
+  if (host === "maps.app.goo.gl") return true;
+  if (host === "goo.gl") return parsed.pathname.startsWith("/maps/");
+  if (host === "maps.google.com") return true;
+  return (
+    /^(?:www\.)?google\.(?:com|cat|(?:com?\.)?[a-z]{2})$/.test(host) &&
+    (parsed.pathname === "/maps" || parsed.pathname.startsWith("/maps/"))
+  );
 }
 
 export type LinkSource = "tiktok" | "x" | "instagram" | "pinterest" | "youtube";
@@ -284,18 +261,10 @@ export function youtubeVideoId(raw: string | undefined): string | undefined {
 
 export function isYouTubeShort(url: string | undefined): boolean {
   if (!url || !youtubeVideoId(url)) return false;
-  try {
-    return new URL(url).pathname.startsWith("/shorts/");
-  } catch {
-    return false;
-  }
+  return new URL(url).pathname.startsWith("/shorts/");
 }
 
 export function isYouTubeUrl(url: string | undefined): boolean {
-  if (!url) return false;
-  try {
-    return YOUTUBE_HOSTS.has(new URL(url).hostname.toLowerCase());
-  } catch {
-    return false;
-  }
+  const host = parseUrl(url)?.hostname.toLowerCase();
+  return host !== undefined && YOUTUBE_HOSTS.has(host);
 }
