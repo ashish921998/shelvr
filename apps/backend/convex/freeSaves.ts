@@ -11,7 +11,7 @@ import { logEvent } from "./model/log";
 import { saveError } from "./model/saveErrors";
 import { hasProEntitlement, hasProEntitlementAt } from "./subscriptions";
 
-export const FREE_SAVE_LIMIT = 10;
+export const FREE_SAVE_LIMIT = 25;
 
 export function freeSavesEnabled(): boolean {
   return env.FREE_SAVES_ENABLED === "true";

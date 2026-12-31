@@ -146,10 +146,12 @@ describe("free plan status", () => {
 });
 
 describe("free saves with the switch on", () => {
-  it("allows ten saves and refuses the eleventh", async () => {
+  it("allows saves up to the limit and refuses the next", async () => {
     const user = await freeUser(true);
     for (let n = 1; n <= FREE_SAVE_LIMIT; n++) await saveLink(user, n);
-    expect(await errorCode(saveLink(user, 11))).toBe("pro_required");
+    expect(await errorCode(saveLink(user, FREE_SAVE_LIMIT + 1))).toBe(
+      "pro_required",
+    );
     expect(await user.t.query(api.freeSaves.getFreeSaves, {})).toEqual({
       limit: FREE_SAVE_LIMIT,
       used: FREE_SAVE_LIMIT,
@@ -200,8 +202,8 @@ describe("free saves with the switch on", () => {
   it("returns the same save for a repeated operation without spending a slot", async () => {
     const user = await freeUser(true);
     for (let n = 1; n < FREE_SAVE_LIMIT; n++) await saveLink(user, n);
-    const last = await saveLink(user, 10, "operation-10");
-    expect(await saveLink(user, 10, "operation-10")).toBe(last);
+    const last = await saveLink(user, FREE_SAVE_LIMIT, "last-operation");
+    expect(await saveLink(user, FREE_SAVE_LIMIT, "last-operation")).toBe(last);
     expect(await rows(user)).toHaveLength(FREE_SAVE_LIMIT);
   });
 
@@ -221,7 +223,7 @@ describe("free saves with the switch on", () => {
     });
   });
 
-  it("refuses to retry a failed free save once ten are held", async () => {
+  it("refuses to retry a failed free save once the limit is held", async () => {
     const user = await freeUser(true);
     const failed = await saveLink(user, 0);
     await fail(user, failed);
@@ -379,7 +381,7 @@ describe("free saves with the switch on", () => {
     });
   });
 
-  it("lets ten more saves through after one stopped without settling", async () => {
+  it("lets a full set of saves through after one stopped without settling", async () => {
     const user = await freeUser(true);
     const stopped = await saveLink(user, 0);
     await user.t.run((ctx) => ctx.db.patch(stopped, { status: "failed" }));
@@ -429,7 +431,7 @@ describe("free saves with the switch on", () => {
     });
   });
 
-  it("holds a retry of an unsettled save to the ten-save limit", async () => {
+  it("holds a retry of an unsettled save to the free limit", async () => {
     const user = await freeUser(true);
     const stopped = await saveLink(user, 0);
     await user.t.run((ctx) => ctx.db.patch(stopped, { status: "failed" }));
