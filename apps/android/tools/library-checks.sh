@@ -18,58 +18,16 @@ if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} !
   refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
 fi
 
-log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
+tools_dir=$(dirname "${BASH_SOURCE[0]}")
+source "$tools_dir/emulator-ui.sh"
+source "$tools_dir/emulator-actions.sh"
+source "$tools_dir/session-library-ui.sh"
 
 ui() {
   local dump=/sdcard/library-ui-$RANDOM$RANDOM.xml
   adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true
   adb shell rm -f "$dump" >/dev/null 2>&1 || true
 }
-
-find_node() {
-  ui | python3 -c '
-import sys, xml.etree.ElementTree as ET
-want, field = sys.argv[1], sys.argv[2]
-try:
-    root = ET.fromstring(sys.stdin.read())
-except ET.ParseError:
-    sys.exit(0)
-for n in root.iter("node"):
-    if n.get("resource-id") == want:
-        if field == "present":
-            print("present")
-        elif field == "center":
-            a, b = n.get("bounds").strip("[]").split("][")
-            x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-        else:
-            print(n.get("text", ""))
-        break
-' "$1" "$2"
-}
-
-text() { find_node "$1" text; }
-
-describe() {
-  echo "--- resumed activity"
-  adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
-  echo "--- nodes on screen"
-  python3 -c '
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception as error:
-    sys.exit(f"no UI dump: {error}")
-for n in root.iter("node"):
-    if n.get("resource-id") or n.get("text"):
-        print(n.get("package"), repr(n.get("resource-id")), repr(n.get("text")))
-' "$1" || true
-  echo "--- crashes and app log"
-  adb logcat -d -b crash || true
-  adb logcat -d | grep -E 'AndroidRuntime|shelvr|Shelvr|convex' | tail -60 || true
-}
-
-shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
 
 wait_for() {
   local id=$1 want=${2:-} seconds=${3:-60} value
@@ -87,40 +45,6 @@ wait_for() {
   adb logcat -d >"$OUT/logcat.txt" || true
   describe "$OUT/failure-$id.xml"
   exit 1
-}
-
-system_dialog() {
-  ui | python3 -c '
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.fromstring(sys.stdin.read())
-except ET.ParseError:
-    sys.exit(0)
-found = {}
-for n in root.iter("node"):
-    rid = n.get("resource-id", "")
-    if rid == "android:id/alertTitle":
-        found.setdefault("title", n.get("text", ""))
-    elif rid in ("android:id/aerr_close", "android:id/aerr_wait"):
-        a, b = n.get("bounds").strip("[]").split("][")
-        x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
-        found.setdefault(rid, "%d %d" % ((x1 + x2) // 2, (y1 + y2) // 2))
-if "android:id/aerr_wait" in found:
-    print(found.get("android:id/aerr_close", ""), found["android:id/aerr_wait"], found.get("title", ""), sep="|")
-'
-}
-
-dismiss_system_dialog() {
-  local close wait title
-  IFS='|' read -r close wait title < <(system_dialog) || return 0
-  [[ -n $wait ]] || return 0
-  if [[ -n $title && $title != *Shelvr* && -n $close ]]; then
-    log "closing a system dialog: $title"
-    adb shell input tap $close
-  else
-    log "waiting on a system dialog: ${title:-untitled}"
-    adb shell input tap $wait
-  fi
 }
 
 tap() {
@@ -152,14 +76,10 @@ kill_app() {
   exit 1
 }
 
-launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
-
 back() {
   adb shell input keyevent KEYCODE_BACK
   sleep 2
 }
-
-has() { [[ -n $(find_node "$1" present) ]]; }
 
 open_library() {
   has library_home && return 0
@@ -208,7 +128,7 @@ frames() {
   log "$1 frames: $(grep -E 'Total frames rendered|Janky frames:|50th percentile|90th percentile|99th percentile' "$OUT/gfxinfo-$1.txt" | grep -v legacy | tr -s ' ' | tr '\n' ';')"
 }
 
-source "$(dirname "${BASH_SOURCE[0]}")/emulator-dns.sh"
+source "$tools_dir/emulator-dns.sh"
 wait_for_dns
 
 adb install -r -t "$APK" >/dev/null

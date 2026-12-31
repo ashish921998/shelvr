@@ -21,36 +21,14 @@ if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} !
   refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
 fi
 
-log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
+tools_dir=$(dirname "${BASH_SOURCE[0]}")
+source "$tools_dir/emulator-ui.sh"
+source "$tools_dir/session-library-ui.sh"
 
 ui() {
   adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
 }
-
-find_node() {
-  ui | python3 -c '
-import sys, xml.etree.ElementTree as ET
-want, field = sys.argv[1], sys.argv[2]
-try:
-    root = ET.fromstring(sys.stdin.read())
-except ET.ParseError:
-    sys.exit(0)
-for n in root.iter("node"):
-    if n.get("resource-id") == want:
-        if field == "present":
-            print("present")
-        elif field == "center":
-            a, b = n.get("bounds").strip("[]").split("][")
-            x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-        else:
-            print(n.get("text", ""))
-        break
-' "$1" "$2"
-}
-
-text() { find_node "$1" text; }
 
 shown() {
   local state
@@ -71,25 +49,6 @@ if nodes:
   [[ $state == present ]]
 }
 
-describe() {
-  echo "--- resumed activity"
-  adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
-  echo "--- nodes on screen"
-  python3 -c '
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception as error:
-    sys.exit(f"no UI dump: {error}")
-for n in root.iter("node"):
-    if n.get("resource-id") or n.get("text"):
-        print(n.get("package"), repr(n.get("resource-id")), repr(n.get("text")))
-' "$1" || true
-  echo "--- crashes and app log"
-  adb logcat -d -b crash || true
-  adb logcat -d | grep -E 'AndroidRuntime|shelvr|Shelvr|convex' | tail -60 || true
-}
-
 shot() { adb exec-out screencap -p >"$OUT/$1.png" || true; log "screenshot $1.png"; }
 
 fail() {
@@ -106,27 +65,6 @@ fail() {
 trap 'fail "line $LINENO exited $?: $BASH_COMMAND" failure-error' ERR
 
 pid() { adb shell pidof "$PKG" | tr -d '\r' || true; }
-
-system_dialog() {
-  ui | python3 -c '
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.fromstring(sys.stdin.read())
-except ET.ParseError:
-    sys.exit(0)
-found = {}
-for n in root.iter("node"):
-    rid = n.get("resource-id", "")
-    if rid == "android:id/alertTitle":
-        found.setdefault("title", n.get("text", ""))
-    elif rid in ("android:id/aerr_close", "android:id/aerr_wait"):
-        a, b = n.get("bounds").strip("[]").split("][")
-        x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
-        found.setdefault(rid, "%d %d" % ((x1 + x2) // 2, (y1 + y2) // 2))
-if "android:id/aerr_wait" in found:
-    print(found.get("android:id/aerr_close", ""), found["android:id/aerr_wait"], found.get("title", ""), sep="|")
-'
-}
 
 dismiss_system_dialog() {
   local close wait title
@@ -193,8 +131,6 @@ kill_app() {
   done
   fail "process $before survived am kill for 30s" failure-kill
 }
-
-launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
 open_link() { adb shell "am start -W -a android.intent.action.VIEW -p $PKG -d '$1'" >/dev/null; log "opened $1"; }
 
@@ -272,7 +208,7 @@ sys.exit(1 if rest else 0)
 EOF
 }
 
-source "$(dirname "${BASH_SOURCE[0]}")/emulator-dns.sh"
+source "$tools_dir/emulator-dns.sh"
 wait_for_dns || fail "backend DNS unavailable" failure-dns
 
 adb install -r -t "$APK" >/dev/null
