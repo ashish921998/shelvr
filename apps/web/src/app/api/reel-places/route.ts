@@ -6,6 +6,7 @@ import { parseReelLink, parseReelPlaces } from "@/lib/reelPlaces";
 import {
   BodyTooLargeError,
   authorizeRequestBody,
+  message,
   readBoundedText,
 } from "@/lib/requestBody";
 import { serverLog } from "@/lib/serverLog";
@@ -13,10 +14,6 @@ import { serverLog } from "@/lib/serverLog";
 export const maxDuration = 60;
 
 const MAX_BODY_CHARS = 4 * 1024;
-
-function message(text: string, status: number) {
-  return NextResponse.json({ message: text }, { status });
-}
 
 export async function POST(request: Request) {
   const refused = await authorizeRequestBody(request, "reel-places");

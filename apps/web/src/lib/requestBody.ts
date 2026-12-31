@@ -8,6 +8,10 @@ import { serverLog } from "./serverLog";
 
 export class BodyTooLargeError extends Error {}
 
+export function message(text: string, status: number): Response {
+  return Response.json({ message: text }, { status });
+}
+
 export async function readBoundedText(
   request: Request,
   maxBytes: number,
@@ -51,7 +55,7 @@ export async function authorizeRequestBody(
   const secret = process.env.WAITLIST_SHARED_SECRET;
   if (!site || !secret)
     return route === "oracle-image"
-      ? Response.json({ message: "Please try again later." }, { status: 503 })
+      ? message("Please try again later.", 503)
       : undefined;
   try {
     const ip = clientIp(request);
@@ -69,15 +73,12 @@ export async function authorizeRequestBody(
       serverLog("error", "request_body_authorization_failed", {
         status: response.status,
       });
-    return Response.json(
-      { message: "Please try again later." },
-      { status: response.status === 429 ? 429 : 502 },
+    return message(
+      "Please try again later.",
+      response.status === 429 ? 429 : 502,
     );
   } catch {
     serverLog("error", "request_body_authorization_failed", { status: 0 });
-    return Response.json(
-      { message: "Please try again later." },
-      { status: 502 },
-    );
+    return message("Please try again later.", 502);
   }
 }
