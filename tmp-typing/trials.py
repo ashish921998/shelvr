@@ -44,25 +44,30 @@ def keyboard_shown():
     return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
 
 
-def trial(number, mode, cold, wait):
-    if target == "harness":
-        adb("shell", "am", "force-stop", "h.app")
-        adb("shell", "am", "start", "-W", "-n", "h.app/h.TypingActivity", "--es", "mode", mode)
-        time.sleep(1)
-    if cold:
-        adb("shell", "pkill", "-9", "-f", KEYBOARD)
+def restore(name):
+    adb("emu", "avd", "snapshot", "load", name)
+    adb("wait-for-device")
+    for _ in range(20):
+        if "1" in adb("shell", "getprop", "sys.boot_completed"):
+            return
+        time.sleep(0.5)
+
+
+def trial(number, name, wait):
+    restore(name)
+    time.sleep(1)
     adb("logcat", "-c")
     field = find(box)
     if field is None:
         return "no box"
     adb("shell", "input", "tap", *center(field))
     if wait:
-        end = time.time() + 20
+        end = time.time() + 30
         while not keyboard_shown() and time.time() < end:
             time.sleep(0.5)
     adb("shell", "input", "text", "ramen")
     adb("shell", "input", "keyevent", "KEYCODE_ENTER")
-    time.sleep(2)
+    time.sleep(3)
     log = adb("logcat", "-d", "-v", "time", "-s", "TYPING")
     if target == "harness":
         typed = re.findall(r"text '(.*)'", log)
@@ -70,37 +75,39 @@ def trial(number, mode, cold, wait):
     else:
         field = find(box)
         result = field.get("text") if field is not None else "no box"
-        clear = find(lambda n: n.get("resource-id") == "library_search_clear")
-        if clear is not None:
-            adb("shell", "input", "tap", *center(clear))
-            time.sleep(1)
     if result != "ramen" or number < 6:
-        with open(f"{out}/{number:03d}-{mode}-{'cold' if cold else 'warm'}-{'wait' if wait else 'now'}-{result or 'empty'}.txt".replace(" ", "_"), "w") as f:
+        with open(f"{out}/{number:03d}-{name}-{'wait' if wait else 'now'}-{result or 'empty'}.txt".replace(" ", "_"), "w") as f:
             f.write(log)
-            f.write(adb("logcat", "-d", "-v", "time", "-t", "400"))
+            f.write("=====\n")
+            f.write(adb("logcat", "-d", "-v", "time"))
     return result
 
 
-print("adb root:", adb("root").strip())
-time.sleep(4)
-adb("wait-for-device")
 print("keyboard:", adb("shell", "settings", "get", "secure", "default_input_method").strip())
 if target == "harness":
-    conditions = [("flow", True, False), ("state", True, False), ("view", True, False), ("flow", True, True), ("flow", False, False)]
+    names = ["flow", "state", "view"]
+    for name in names:
+        adb("shell", "am", "force-stop", "h.app")
+        adb("shell", "am", "start", "-W", "-n", "h.app/h.TypingActivity", "--es", "mode", name)
+        find(box)
+        time.sleep(2)
+        print("snapshot", name, adb("emu", "avd", "snapshot", "save", name).strip(), flush=True)
+    conditions = [("flow", False), ("state", False), ("view", False), ("flow", True)]
 else:
-    conditions = [("app", True, False), ("app", True, True), ("app", False, False)]
+    for _ in range(4):
+        adb("shell", "input", "swipe", "540", "900", "540", "1800", "200")
+    find(box)
+    print("snapshot app", adb("emu", "avd", "snapshot", "save", "app").strip(), flush=True)
+    conditions = [("app", False), ("app", True)]
+print(adb("emu", "avd", "snapshot", "list"), flush=True)
 tally = collections.defaultdict(collections.Counter)
-first = trial(0, conditions[0][0], False, False)
-print("first typing since boot:", repr(first), flush=True)
-end, number = time.time() + minutes * 60, 1
+end, number = time.time() + minutes * 60, 0
 while time.time() < end:
     for condition in conditions:
+        began = time.time()
         result = trial(number, *condition)
         tally[condition][result] += 1
+        print(number, condition, repr(result), f"{time.time() - began:.0f}s", flush=True)
         number += 1
-        if result != "ramen":
-            print(number - 1, condition, repr(result), flush=True)
-for condition, results in tally.items():
-    mode, cold, wait = condition
-    total = sum(results.values())
-    print(f"RESULT {target} {mode} keyboard={'cold' if cold else 'warm'} {'waits' if wait else 'types at once'}: {results['ramen']}/{total} correct {dict(results)}", flush=True)
+for (name, wait), results in tally.items():
+    print(f"RESULT {target} {name} {'waits for the keyboard' if wait else 'types at once'}: {results['ramen']}/{sum(results.values())} correct {dict(results)}", flush=True)

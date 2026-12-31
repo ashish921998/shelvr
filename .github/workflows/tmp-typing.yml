@@ -22,9 +22,10 @@ jobs:
         include:
           - { target: harness, copy: 1 }
           - { target: harness, copy: 2 }
-          - { target: harness, copy: 3 }
           - { target: app, copy: 1 }
           - { target: app, copy: 2 }
+          - { target: app, copy: 3 }
+          - { target: app, copy: 4 }
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
