@@ -2,9 +2,9 @@ import { APP_LINK_ORIGIN } from "@/lib/appLinkOrigin";
 import type { Metadata } from "next";
 
 import AppStoreButton from "@/components/AppStoreButton";
+import ReportPageLink from "@/components/ReportPageLink";
 import SharePageView from "@/components/SharePageView";
 import Logo from "@/components/common/Logo";
-import { SUPPORT_EMAIL } from "@/lib/support";
 import { fetchSharePreview, loadSharePreview } from "@/lib/sharePreview";
 
 type PageProps = { params: Promise<{ token: string }> };
@@ -116,15 +116,7 @@ export default async function SharedItemPage({ params }: PageProps) {
           {!preview && " This save may have moved or is no longer shared."}
         </p>
         <p className="mt-3 text-xs text-muted">
-          <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-              `Report Shelvr share page /i/${token}`,
-            )}`}
-            className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
-          >
-            Report this page
-          </a>{" "}
-          or email <span className="select-all">{SUPPORT_EMAIL}</span>
+          <ReportPageLink subject={`Report Shelvr share page /i/${token}`} />
         </p>
       </div>
     </main>

@@ -4,6 +4,7 @@ import Image from "next/image";
 import { after } from "next/server";
 
 import AppStoreButton from "@/components/AppStoreButton";
+import ReportPageLink from "@/components/ReportPageLink";
 import Logo from "@/components/common/Logo";
 import {
   loadPassport,
@@ -11,7 +12,6 @@ import {
   passportTitle,
   recordPassportOpen,
 } from "@/lib/passportShare";
-import { SUPPORT_EMAIL } from "@/lib/support";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -128,15 +128,9 @@ export default async function PassportPage({ params }: PageProps) {
         )}
 
         <p className="mt-6 text-xs text-muted">
-          <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-              `Report Shelvr passport page /passport/${token}`,
-            )}`}
-            className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
-          >
-            Report this page
-          </a>{" "}
-          or email <span className="select-all">{SUPPORT_EMAIL}</span>
+          <ReportPageLink
+            subject={`Report Shelvr passport page /passport/${token}`}
+          />
         </p>
       </div>
     </main>

@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 
 import AppStoreButton from "@/components/AppStoreButton";
 import InviteActions from "@/components/InviteActions";
+import ReportPageLink from "@/components/ReportPageLink";
 import Logo from "@/components/common/Logo";
 import { inviteHeading, inviteSummary, loadListInvite } from "@/lib/listInvite";
-import { SUPPORT_EMAIL } from "@/lib/support";
 
 type PageProps = { params: Promise<{ token: string }> };
 
@@ -88,15 +88,7 @@ export default async function ListInvitePage({ params }: PageProps) {
         )}
 
         <p className="mt-6 text-xs text-muted">
-          <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-              `Report Shelvr invite page /l/${token}`,
-            )}`}
-            className="underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
-          >
-            Report this page
-          </a>{" "}
-          or email <span className="select-all">{SUPPORT_EMAIL}</span>
+          <ReportPageLink subject={`Report Shelvr invite page /l/${token}`} />
         </p>
       </div>
     </main>
