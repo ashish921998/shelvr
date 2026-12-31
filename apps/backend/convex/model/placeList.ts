@@ -256,8 +256,10 @@ export function withListPins(
     const [nearest] = distinct
       .filter((point) => savedPlaceKey(point.name, cities) === key)
       .sort((a, b) => distanceKm(a, pin) - distanceKm(b, pin));
-    if (nearest && distanceKm(nearest, pin) <= SAME_SPOT_KM)
-      storedAt.set(nearest, pin);
+    if (!nearest) continue;
+    const held = storedAt.get(nearest);
+    const reach = held ? distanceKm(nearest, held) : SAME_SPOT_KM;
+    if (distanceKm(nearest, pin) <= reach) storedAt.set(nearest, pin);
   }
   const listed = distinct.map((pin): StoredPin => {
     const known = storedAt.get(pin);

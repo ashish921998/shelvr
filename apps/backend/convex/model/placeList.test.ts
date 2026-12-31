@@ -256,4 +256,14 @@ describe("list pins", () => {
       ids([{ ...west, name: "Savoy, Tokyo", lng: 139.737, appleId: "WEST" }]),
     ).toEqual(["WEST", undefined]);
   });
+
+  it("takes the Apple id of the closest stored pin, in any order", () => {
+    const savoy = { name: "Savoy", lat: 35.65, lng: 139.736 };
+    const stored = [
+      { ...savoy, appleId: "WEST" },
+      { ...savoy, name: "Savoy, Tokyo", lng: 139.738, appleId: "EAST" },
+    ];
+    for (const pins of [stored, stored.toReversed()])
+      expect(withListPins(pins, [savoy], ["Tokyo"])[0].appleId).toBe("WEST");
+  });
 });
