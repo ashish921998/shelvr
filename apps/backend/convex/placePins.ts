@@ -55,6 +55,17 @@ import {
 
 const MAX_PINS = MAX_ITEM_PLACES;
 const MAX_KM_FROM_LISTED_CITY = 500;
+const SIGHTS_OUTSIDE_TOWNS = new Set([
+  "Beach",
+  "Campground",
+  "Castle",
+  "Fortress",
+  "Hiking",
+  "Landmark",
+  "NationalMonument",
+  "NationalPark",
+  "Park",
+]);
 const BACKFILL_PAGE = 100;
 const BACKFILL_STAGGER_MS = 250;
 const MAX_LOOKUP_ATTEMPTS = 3;
@@ -520,10 +531,16 @@ export const storePins = internalMutation({
   },
 });
 
+function canBeOutsideTowns({ category }: Pin): boolean {
+  const isNaturalFeature = category === undefined;
+  return isNaturalFeature || SIGHTS_OUTSIDE_TOWNS.has(category);
+}
+
 async function nearListedCities(
   token: string,
   pins: Pin[],
   cities: string[],
+  countryOf: ReadonlyMap<string, string | undefined>,
 ): Promise<Pin[]> {
   if (cities.length < 2) return pins;
   const farFrom = (points: LatLng[]) => (pin: Pin) =>
@@ -532,11 +549,18 @@ async function nearListedCities(
   const inCities = pins.filter((pin) => listed.has(cityKey(pin.city ?? "")));
   if (!pins.some(farFrom(inCities))) return pins;
   const centres = await Promise.all(
-    cities.map((city) => appleMapsLookup(token, "geocode", city)),
+    cities.map((city) =>
+      appleMapsLookup(token, "geocode", city, undefined, undefined, true),
+    ),
   );
   const known = centres.filter((centre) => centre !== null);
   if (known.length < cities.length) return pins;
-  const isStray = farFrom([...inCities, ...known]);
+  const countries = new Set(known.map(({ countryCode }) => countryCode));
+  const sights = pins.filter((pin) => {
+    const country = countryOf.get(pin.name);
+    return country && countries.has(country) && canBeOutsideTowns(pin);
+  });
+  const isStray = farFrom([...inCities, ...known, ...sights]);
   return pins.filter((pin) => !isStray(pin));
 }
 
@@ -624,8 +648,13 @@ async function lookUp(
       ? [{ name, venue: at.onlyVenue }]
       : [],
   );
+  const countryOf = new Map(
+    looked
+      .filter(({ name }) => lookupOf(name).target !== "address")
+      .map(({ name, at }) => [name, at?.countryCode]),
+  );
   return {
-    pins: await nearListedCities(token, pins, cities),
+    pins: await nearListedCities(token, pins, cities, countryOf),
     confirmed,
     unavailable: unavailable.size > 0,
   };

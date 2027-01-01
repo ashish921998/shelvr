@@ -1401,6 +1401,35 @@ describe("placePins", () => {
       kept: ["Forum", "Trattoria"],
     },
     {
+      does: "keeps a remote sight in a listed city's country, and the hotel beside it",
+      cities: ["Sydney", "Rome"],
+      places: ["Forum", "Uluru", "Desert Hotel"],
+      kept: ["Forum", "Uluru", "Desert Hotel"],
+    },
+    {
+      does: "keeps a remote natural feature that Apple gives no category",
+      cities: ["Sydney", "Rome"],
+      places: ["Forum", "Mount Augustus"],
+      kept: ["Forum", "Mount Augustus"],
+    },
+    {
+      does: "leaves out a far restaurant in a listed city's country",
+      cities: ["Sydney", "Rome"],
+      places: ["Forum", "Perth Bar"],
+      kept: ["Forum"],
+    },
+    {
+      does: "leaves out a far street address in a listed city's country",
+      cities: ["Sydney", "Rome"],
+      places: ["Forum", "12 Hay Street"],
+      kept: ["Forum"],
+    },
+    {
+      does: "leaves out a far sight in a country with no listed city",
+      places: ["Cafe", "Loring Park"],
+      kept: ["Cafe"],
+    },
+    {
       does: "keeps every match when Apple cannot answer for a city",
       rome: null,
       places: ["Cafe", "Trattoria", "Alma"],
@@ -1423,15 +1452,25 @@ describe("placePins", () => {
       await stubAppleMapsEnv();
       const { t, itemId, pins } = await setup(places);
       await t.run((ctx) => ctx.db.patch(itemId, { cities }));
-      const answers: Record<string, [string, number[] | null]> = {
-        Cafe: ["Lisbon", [38.72, -9.14]],
-        Forum: ["Rome", [41.9, 12.5]],
-        Trattoria: ["Fiumicino", [41.77, 12.23]],
-        "Malaga Bar": ["Malaga", [36.72, -4.42]],
-        "Cuenca Bar": ["Cuenca", [40.07, -2.14]],
-        Alma: ["Minneapolis", [44.98, -93.25]],
-        Lisbon: ["Lisbon", [38.72, -9.14]],
-        Rome: ["Rome", rome],
+      const answers: Record<
+        string,
+        [string, number[] | null, string, string?]
+      > = {
+        Cafe: ["Lisbon", [38.72, -9.14], "PT", "Restaurant"],
+        Forum: ["Rome", [41.9, 12.5], "IT", "Landmark"],
+        Trattoria: ["Fiumicino", [41.77, 12.23], "IT", "Restaurant"],
+        "Malaga Bar": ["Malaga", [36.72, -4.42], "ES", "Restaurant"],
+        "Cuenca Bar": ["Cuenca", [40.07, -2.14], "ES", "Restaurant"],
+        Alma: ["Minneapolis", [44.98, -93.25], "US", "Restaurant"],
+        "Loring Park": ["Minneapolis", [44.97, -93.28], "US", "Park"],
+        Uluru: ["Petermann", [-25.34, 131.04], "AU", "NationalPark"],
+        "Desert Hotel": ["Yulara", [-25.24, 130.98], "AU", "Hotel"],
+        "Mount Augustus": ["Gascoyne", [-24.33, 116.84], "AU"],
+        "Perth Bar": ["Perth", [-31.95, 115.86], "AU", "Restaurant"],
+        "12 Hay Street": ["Perth", [-31.95, 115.86], "AU"],
+        Lisbon: ["Lisbon", [38.72, -9.14], "PT"],
+        Rome: ["Rome", rome, "IT"],
+        Sydney: ["Sydney", [-33.87, 151.21], "AU"],
       };
       vi.stubGlobal(
         "fetch",
@@ -1440,7 +1479,7 @@ describe("placePins", () => {
           if (url.pathname === "/v1/token")
             return Response.json({ accessToken: "maps" });
           const [name] = (url.searchParams.get("q") ?? "").split(",");
-          const [locality, at] = answers[name];
+          const [locality, at, countryCode, poiCategory] = answers[name];
           if (at === null) return new Response(null, { status: 500 });
           return Response.json({
             results: [
@@ -1448,7 +1487,8 @@ describe("placePins", () => {
                 id: `I${name}`,
                 name,
                 country: "Country",
-                poiCategory: "Restaurant",
+                countryCode,
+                poiCategory,
                 structuredAddress: { locality },
                 coordinate: { latitude: at[0], longitude: at[1] },
               },
