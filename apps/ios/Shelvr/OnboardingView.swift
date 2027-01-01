@@ -107,6 +107,7 @@ struct OnboardingForm: View {
   @State private var inviteOffer = InviteOfferState()
   @State private var cityQuery = ""
   @State private var practiceShare = false
+  @State private var practice = PracticeReel()
   @State private var openerPages = Set<Int>()
   @State private var completion = OnboardingCompletion()
   @State private var width: CGFloat = 0
@@ -206,6 +207,7 @@ struct OnboardingForm: View {
       .onChange(of: progress.step, initial: true) { _, step in
         cityQuery = ""
         entered = Date()
+        practice = PracticeReel()
         if progress.viewed?.contains(step) != true {
           progress.viewed = (progress.viewed ?? []).union([step]); persist()
           Analytics.capture("onboarding_step_viewed", progress.stepProperties(step))
@@ -226,7 +228,8 @@ struct OnboardingForm: View {
         _ = await photos
       }
       .sheet(isPresented: $practiceShare) {
-        PracticeShareGuide {
+        PracticeShareGuide(choosingDestination: { practice.reach(.destinationSelection) }) {
+          practice.reach(.completed)
           practiceShare = false
           proceed(skip: false)
         }.paletteSheet()
@@ -327,7 +330,12 @@ struct OnboardingForm: View {
       title("hybrid.practice")
       if let reel {
         OnboardingReelCard(poster: "library-city-" + reel.id, embed: reel.url.appending(path: "embed/"), creator: reel.creator,
-          result: copy("aha.reelTeaser", ["city": copy(reel.cityKey)])) {
+          result: copy("aha.reelTeaser", ["city": copy(reel.cityKey)]), onSignal: { signal in
+            if let started = practice.receive(signal, elapsed: elapsed) {
+              Analytics.capture("onboarding_reel_playback_started", started)
+            }
+          }) {
+          if !practiceShare { Analytics.capture("onboarding_practice_share_tapped", practice.tapShare(elapsed: elapsed)) }
           practiceShare = true
         }
       }
@@ -399,13 +407,16 @@ struct OnboardingForm: View {
     }
   }
 
+  private var elapsed: Int { max(0, Int(Date().timeIntervalSince(entered) * 1000)) }
+
   private func recordCompletion(skipped skip: Bool) {
     if progress.completed?.contains(progress.step) != true {
       progress.completed = (progress.completed ?? []).union([progress.step]); persist()
       var properties = progress.stepProperties(progress.step)
       properties["skipped"] = skip
       if progress.step == .goal, let goal = progress.goals.first { properties["goal"] = goal }
-      properties["duration_ms"] = max(0, Int(Date().timeIntervalSince(entered) * 1000))
+      properties["duration_ms"] = elapsed
+      if progress.step == .ahaShare { properties.merge(practice.completionProperties) { current, _ in current } }
       Analytics.capture("onboarding_step_completed", properties)
     }
   }

@@ -172,6 +172,7 @@ struct PageDots: View {
 }
 
 struct PracticeShareGuide: View {
+  let choosingDestination: () -> Void
   let complete: () -> Void
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -221,7 +222,7 @@ struct PracticeShareGuide: View {
                 .overlay { if i == 2 { RoundedRectangle(cornerRadius: 14).strokeBorder(Color("AccentColor"), lineWidth: 3) } }
               Text(copy(items[i].0)).font(.caption).foregroundStyle(palette.muted)
             }.frame(maxWidth: .infinity)
-            if i == 2 { Button { stage += 1 } label: { tile }.buttonStyle(.plain) }
+            if i == 2 { Button { stage += 1; choosingDestination() } label: { tile }.buttonStyle(.plain) }
             else { tile.opacity(0.6).accessibilityHidden(true) }
           }
         }
