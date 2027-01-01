@@ -102,6 +102,21 @@ export function journeyNames(dir = join(IOS, TEST_TARGET)) {
   return [...new Set([...required, ...discovered])].sort();
 }
 
+export function journeySelection(names, shard) {
+  if (!shard || shard === "all")
+    return { selectors: [], expected: testSelectors(names) };
+  if (shard !== "first" && shard !== "second")
+    throw new Error("Unknown journey shard");
+  const first = names.filter((_, index) => index % 2 === 0);
+  const second = names.filter((_, index) => index % 2 === 1);
+  if (shard === "first")
+    return { selectors: testSelectors(first), expected: testSelectors(first) };
+  return {
+    selectors: first.map((name) => `-skip-testing:${TEST_TARGET}/${name}`),
+    expected: testSelectors(second),
+  };
+}
+
 export function missingJourneys(selectors, ran) {
   return selectors
     .map((selector) => selector.split("/").slice(1).join("/"))
@@ -571,11 +586,14 @@ async function main(argv) {
   let code = 1;
   try {
     const selectors = testSelectors(argv);
+    const selection = selectors.length
+      ? { selectors, expected: selectors }
+      : journeySelection(journeyNames(), isCI && process.env.E2E_JOURNEY_SHARD);
     code = await runTests(
       udid,
       backend.url,
-      selectors,
-      selectors.length > 0 ? selectors : testSelectors(journeyNames()),
+      selection.selectors,
+      selection.expected,
     );
   } finally {
     await backend.stop();

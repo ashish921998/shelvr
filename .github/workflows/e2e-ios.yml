@@ -20,6 +20,11 @@ on:
     branches: [main]
     paths: *journey-paths
   workflow_dispatch:
+    inputs:
+      serial:
+        description: Run every journey on one Mac
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,12 +34,55 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  journeys:
-    name: iOS journeys on a local backend
-    if: >-
+  plan:
+    name: Plan simulator work
+    if: &eligible >-
       github.event_name != 'pull_request' ||
       (github.event.pull_request.draft == false &&
       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      inputs: ${{ steps.plan.outputs.inputs }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Split reusable builds when no other journey run is active
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CACHE_REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.base_ref) || github.ref }}
+          SERIAL: ${{ inputs.serial }}
+        run: |
+          git rev-parse HEAD:apps/ios HEAD:locales HEAD:.github/workflows/e2e-ios.yml > "$RUNNER_TEMP/build-inputs"
+          inputs=$(sha256sum "$RUNNER_TEMP/build-inputs" | cut -d' ' -f1)
+          echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
+          shards='["all"]'
+          api="repos/$GITHUB_REPOSITORY/actions"
+          if [[ "$SERIAL" != true ]] &&
+            hits=$(gh api -X GET "$api/caches" -f ref="$CACHE_REF" -f key="ios-journeys-$inputs-" --jq .total_count) &&
+            [[ "$hits" -gt 0 ]] &&
+            busy=$(gh api "$api/workflows/e2e-ios.yml/runs?per_page=30" --jq '[.workflow_runs[] | select(.status != "completed" and (.id | tostring) != env.GITHUB_RUN_ID)] | length') &&
+            [[ "$busy" == 0 ]]; then
+            shards='["first","second"]'
+          fi
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
+  journeys:
+    name: Run journeys (${{ matrix.shard }})
+    needs: plan
+    if: *eligible
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -42,6 +90,15 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+
+      - name: Start a fresh simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes available -j | node -p '
+            JSON.parse(require("fs").readFileSync(0)).runtimes
+              .filter((r) => r.platform === "iOS").at(-1).identifier')
+          udid=$(xcrun simctl create e2e "iPhone 17" "$runtime")
+          xcrun simctl boot "$udid"
+          echo "E2E_DEVICE=$udid" >> "$GITHUB_ENV"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -57,14 +114,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Create a simulator
-        run: |
-          runtime=$(xcrun simctl list runtimes available -j | node -p '
-            JSON.parse(require("fs").readFileSync(0)).runtimes
-              .filter((r) => r.platform === "iOS").at(-1).identifier')
-          udid=$(xcrun simctl create e2e "iPhone 17" "$runtime")
-          echo "E2E_DEVICE=$udid" >> "$GITHUB_ENV"
-
       - name: Identify the simulator build
         id: build
         run: |
@@ -72,21 +121,18 @@ jobs:
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-build-version)
           test -n "$toolchain" && test -n "$sdk" || exit 1
           echo "platform=$RUNNER_ARCH-$toolchain-$sdk" >> "$GITHUB_OUTPUT"
-          git rev-parse HEAD:apps/ios HEAD:locales HEAD:.github/workflows/e2e-ios.yml > "$RUNNER_TEMP/build-inputs"
-          echo "inputs=$(shasum -a 256 "$RUNNER_TEMP/build-inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the exact simulator test products
         id: products
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: ${{ runner.temp }}/journeys/Build/Products
-          key: ios-journeys-${{ steps.build.outputs.platform }}-${{ steps.build.outputs.inputs }}
+          key: ios-journeys-${{ needs.plan.outputs.inputs }}-${{ steps.build.outputs.platform }}
 
       - name: Build the app and UI tests without runtime credentials
         id: compile
         if: github.event_name != 'pull_request' && steps.products.outputs.cache-hit != 'true'
         run: |
-          xcrun simctl boot "$E2E_DEVICE"
           mkdir -p apps/ios/build/e2e
           xcodebuild build-for-testing -quiet \
             -resultBundlePath apps/ios/build/e2e/build.xcresult \
@@ -111,6 +157,7 @@ jobs:
 
       - name: Run the journeys
         env:
+          E2E_JOURNEY_SHARD: ${{ matrix.shard }}
           EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
           DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
         run: pnpm e2e:ios
@@ -119,8 +166,20 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: ios-journeys
+          name: ios-journeys-${{ matrix.shard }}
           path: |
             apps/ios/build/e2e/*.log
             apps/ios/build/e2e/*.xcresult
           retention-days: 7
+
+  gate:
+    name: iOS journeys on a local backend
+    needs: [plan, journeys]
+    if: always() && needs.plan.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every planned shard
+        env:
+          OUTCOME: ${{ needs.plan.result }}/${{ needs.journeys.result }}
+        run: test "$OUTCOME" = success/success

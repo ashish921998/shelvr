@@ -12,6 +12,12 @@ import { join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { parse } from "yaml";
+import {
+  journeyNames,
+  journeySelection,
+  missingJourneys,
+  testSelectors,
+} from "./e2e-ios.mjs";
 
 const workflow = readFileSync(".github/workflows/e2e-ios.yml", "utf8");
 const { jobs, on } = parse(workflow);
@@ -20,7 +26,9 @@ const steps = jobs.journeys.steps;
 test("only an exact match for the current simulator build can skip Xcode", () => {
   const lookup = steps.find((step) => step.id === "products");
   const build = steps.find((step) => step.run?.includes("build-for-testing"));
-  const inputs = steps.find((step) => step.id === "build").run;
+  const inputs =
+    jobs.plan.steps.find((step) => step.id === "plan").run +
+    steps.find((step) => step.id === "build").run;
   for (const input of [
     "HEAD:apps/ios",
     "HEAD:locales",
@@ -31,10 +39,13 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
   ]) {
     assert.ok(inputs.includes(input), input);
   }
-  assert.ok(lookup.with.key.includes("steps.build.outputs.inputs"));
+  assert.ok(lookup.with.key.includes("needs.plan.outputs.inputs"));
   assert.ok(lookup.with.key.includes("steps.build.outputs.platform"));
   assert.equal(lookup.with["restore-keys"], undefined);
-  assert.ok(build.run.includes('xcrun simctl boot "$E2E_DEVICE"'));
+  const boot = steps.findIndex((step) =>
+    step.run?.includes('xcrun simctl boot "$udid"'),
+  );
+  assert.ok(boot >= 0 && boot < steps.indexOf(build));
   assert.match(build.run, /-onlyUsePackageVersionsFromResolvedFile/);
   assert.ok(
     build.run.includes("-resultBundlePath apps/ios/build/e2e/build.xcresult"),
@@ -94,6 +105,129 @@ test("only test products are saved, before runtime configuration and never by PR
     save.with.key,
     "${{ steps.products.outputs.cache-primary-key }}",
   );
+});
+
+test("split only when the build is reusable and the journey queue is clear", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "journey-plan-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const step = jobs.plan.steps.find((item) => item.id === "plan");
+  assert.equal(jobs.plan["runs-on"], "ubuntu-latest");
+  assert.equal(jobs.plan.permissions.actions, "read");
+  assert.equal(
+    jobs.journeys.strategy.matrix.shard,
+    "${{ fromJSON(needs.plan.outputs.shards) }}",
+  );
+  writeFileSync(
+    join(cwd, "gh"),
+    `#!/bin/bash
+case "$*" in
+  *actions/caches*)
+    [[ "$*" == *"ref=refs/heads/main"* && "$*" == *"key=ios-journeys-"* ]] || exit 1
+    if [[ "$HITS" == error ]]; then exit 1; fi
+    echo "$HITS" ;;
+  *workflows/e2e-ios.yml*)
+    if [[ "$BUSY" == error ]]; then exit 1; fi
+    echo "$BUSY" ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o755 },
+  );
+  const output = join(cwd, "out");
+  for (const [hits, busy, serial, split] of [
+    ["1", "0", "false", true],
+    ["1", "0", "", true],
+    ["0", "0", "false", false],
+    ["1", "1", "false", false],
+    ["1", "0", "true", false],
+    ["error", "0", "false", false],
+    ["1", "error", "false", false],
+  ]) {
+    writeFileSync(output, "");
+    const r = spawnSync("bash", ["-e", "-c", step.run], {
+      env: {
+        PATH: cwd + ":" + process.env.PATH,
+        GITHUB_OUTPUT: output,
+        RUNNER_TEMP: cwd,
+        CACHE_REF: "refs/heads/main",
+        HITS: hits,
+        BUSY: busy,
+        SERIAL: serial,
+      },
+      encoding: "utf8",
+    });
+    assert.equal(r.status, 0, r.stderr);
+    const [inputs, shards] = readFileSync(output, "utf8").trim().split("\n");
+    assert.match(inputs, /^inputs=[a-f0-9]{64}$/);
+    assert.deepEqual(
+      JSON.parse(shards.slice("shards=".length)),
+      split ? ["first", "second"] : ["all"],
+    );
+  }
+});
+
+test("the two shards cover all required and new journeys exactly once", () => {
+  for (const names of [
+    journeyNames(),
+    [...journeyNames(), "ExtraJourney"].sort(),
+  ]) {
+    const a = journeySelection(names, "first");
+    const b = journeySelection(names, "second");
+    assert.deepEqual(a.selectors, a.expected);
+    assert.deepEqual(
+      b.selectors,
+      a.selectors.map((x) => x.replace("only-testing", "skip-testing")),
+    );
+    assert.deepEqual(
+      [...a.expected, ...b.expected].sort(),
+      testSelectors(names),
+    );
+    for (const shard of [a, b]) {
+      const ran = new Set(shard.expected.map((x) => x.split("/")[1]));
+      assert.deepEqual(missingJourneys(shard.expected, ran), []);
+      const missing = ran.values().next().value;
+      ran.delete(missing);
+      assert.deepEqual(missingJourneys(shard.expected, ran), [missing]);
+    }
+    assert.deepEqual(journeySelection(names, "all"), {
+      selectors: [],
+      expected: testSelectors(names),
+    });
+    assert.deepEqual(
+      journeySelection(names, undefined),
+      journeySelection(names, "all"),
+    );
+    assert.throws(() => journeySelection(names, "third"), /Unknown/);
+  }
+});
+
+test("every shard must pass and failure artifacts have separate names", () => {
+  assert.equal(jobs.journeys.if, jobs.plan.if);
+  assert.equal(jobs.journeys.strategy["fail-fast"], false);
+  assert.equal(
+    steps.find((step) => step.run === "pnpm e2e:ios").env.E2E_JOURNEY_SHARD,
+    "${{ matrix.shard }}",
+  );
+  assert.equal(
+    steps.find((step) => step.if === "failure()").with.name,
+    "ios-journeys-${{ matrix.shard }}",
+  );
+  const gate = jobs.gate;
+  assert.deepEqual(gate.needs, ["plan", "journeys"]);
+  for (const OUTCOME of [
+    "success/success",
+    "success/failure",
+    "success/skipped",
+    "success/cancelled",
+    "failure/skipped",
+  ]) {
+    assert.equal(
+      spawnSync("bash", ["-e", "-c", gate.steps[0].run], {
+        env: { ...process.env, OUTCOME },
+      }).status,
+      OUTCOME === "success/success" ? 0 : 1,
+    );
+  }
 });
 
 function fixture(t) {
