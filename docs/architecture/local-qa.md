@@ -149,5 +149,7 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   needs RevenueCat's server credentials, which the local backend does not have, and
   the paywall's steps and copy come from the RevenueCat dashboard, so it needs
   internet and matches buttons by label only.
-- A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.app` and
-  `app.expect` from `Support/`.
+- A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.app`,
+  `app.tap` and `app.expect` from `Support/`. The simulator sometimes cancels a
+  touch before the app sees a tap, so `app.tap` names what the tap should open and
+  taps once more when nothing changed.

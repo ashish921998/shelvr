@@ -10,12 +10,13 @@ final class ShareListJourney: XCTestCase {
     let app = Launch.app(seed: true)
     Launch.signInAnonymously(app)
 
-    app.expect(app.buttons["Library"], "the Library button on Home").tap()
-    app.expect(app.buttons["Collections"], "the Collections shortcut in the Library").tap()
-    app.expect(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Date night spots'")).firstMatch, "the Date night spots list").tap()
+    let list = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Date night spots'")).firstMatch
+    app.tap(app.buttons["Library"], "the Library button on Home", until: app.buttons["Collections"])
+    app.tap(app.buttons["Collections"], "the Collections shortcut in the Library", until: list)
+    app.tap(list, "the Date night spots list", until: app.buttons["Invite"])
 
     app.expect(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Priya'")).firstMatch, "Priya as a member of the list")
-    app.expect(app.buttons["Invite"], "the Invite button").tap()
+    app.tap(app.buttons["Invite"], "the Invite button", until: app.otherElements["ActivityListView"])
     app.expect(app.otherElements["ActivityListView"], "the share sheet with the invite link")
   }
 }

@@ -8,31 +8,35 @@ final class SignInJourney: XCTestCase {
 
   func testCleanInstallOnboardsThenSignsInAnonymouslyToHome() {
     let app = Launch.app(onboarding: true)
-    func tap(_ label: String, in query: XCUIElementQuery, as what: String) {
-      let match = query.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
-      app.expect(match, what).tap()
+    func choice(_ label: String) -> XCUIElement {
+      app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
     }
+    let next = app.buttons["Continue"]
+    let share = app.staticTexts["Try sharing a reel"]
+    let spots = app.staticTexts["Spots from a reel in Austin"]
+    let plan = app.staticTexts["Your date in Austin"]
+    let anonymous = app.buttons["Continue without an account"]
 
-    app.expect(app.buttons["Get started"], "the Get started button on a clean install").tap()
-    tap("Date nights", in: app.buttons, as: "the Date nights goal")
-    tap("Austin", in: app.buttons, as: "Austin among the cities")
-    tap("Coffee", in: app.buttons, as: "the Coffee choice")
-    app.buttons["Continue"].tap()
-    tap("Keep it simple", in: app.buttons, as: "the two-stop choice")
-    app.expect(app.staticTexts["Try sharing a reel"], "the practice-share step")
-    app.buttons["Skip"].tap()
-    app.expect(app.staticTexts["Spots from a reel in Austin"], "the spots read from the practice reel")
-    app.buttons["Plan a date"].tap()
-    app.expect(app.staticTexts["Your date in Austin"], "the first date plan")
-    app.buttons["Continue"].tap()
-    app.expect(app.buttons["Close"], "the plans offered before sign-in, loaded from RevenueCat", timeout: 90).tap()
+    app.tap(app.buttons["Get started"], "the Get started button on a clean install", until: choice("Date nights"))
+    app.tap(choice("Date nights"), "the Date nights goal", until: choice("Austin"))
+    app.tap(choice("Austin"), "Austin among the cities", until: choice("Coffee"))
+    app.tap(choice("Coffee"), "the Coffee choice", until: app.buttons.matching(NSPredicate(format: "label == 'Continue' AND enabled == true")).firstMatch)
+    app.tap(next, "the Continue button after the Coffee choice", until: choice("Keep it simple"))
+    app.tap(choice("Keep it simple"), "the two-stop choice", until: share)
+    app.expect(share, "the practice-share step")
+    app.tap(app.buttons["Skip"], "the Skip button on the practice share", until: spots)
+    app.expect(spots, "the spots read from the practice reel")
+    app.tap(app.buttons["Plan a date"], "the Plan a date button", until: plan)
+    app.expect(plan, "the first date plan")
+    app.tap(next, "the Continue button under the first date plan", until: app.buttons["Close"])
+    app.tap(app.buttons["Close"], "the plans offered before sign-in, loaded from RevenueCat", until: anonymous)
 
-    app.expect(app.buttons["Continue without an account"], "the debug anonymous sign-in button").tap()
-    app.expect(app.buttons["Open my map"], "the signed-in plan summary").tap()
+    app.tap(anonymous, "the debug anonymous sign-in button", until: app.buttons["Open my map"])
+    app.tap(app.buttons["Open my map"], "the signed-in plan summary", until: app.buttons["Add"])
 
     app.expect(app.buttons["Add"], "the Add button on Home")
     app.expect(app.buttons["Library"], "the Library button on Home")
-    app.buttons["Profile"].tap()
+    app.tap(app.buttons["Profile"], "the Profile button", until: app.staticTexts["Signed in"])
     app.expect(app.staticTexts["Signed in"], "the Profile row for the signed-in account")
   }
 }
