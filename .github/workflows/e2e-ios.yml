@@ -66,11 +66,17 @@ jobs:
           echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
           shards='["all"]'
           api="repos/$GITHUB_REPOSITORY/actions"
+          queue_clear() {
+            local state clear
+            for state in queued pending requested waiting in_progress; do
+              clear=$(gh api "$api/workflows/e2e-ios.yml/runs?status=$state&per_page=2" \
+                --jq '.total_count == (.workflow_runs | length) and all(.workflow_runs[]; (.id | tostring) == env.GITHUB_RUN_ID)') || return 1
+              [[ "$clear" == true ]] || return 1
+            done
+          }
           if [[ "$SERIAL" != true ]] &&
             hits=$(gh api -X GET "$api/caches" -f ref="$CACHE_REF" -f key="ios-journeys-$inputs-" --jq .total_count) &&
-            [[ "$hits" -gt 0 ]] &&
-            busy=$(gh api "$api/workflows/e2e-ios.yml/runs?per_page=30" --jq '[.workflow_runs[] | select(.status != "completed" and (.id | tostring) != env.GITHUB_RUN_ID)] | length') &&
-            [[ "$busy" == 0 ]]; then
+            [[ "$hits" -gt 0 ]] && queue_clear; then
             shards='["first","second"]'
           fi
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
@@ -91,15 +97,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Start a fresh simulator
-        run: |
-          runtime=$(xcrun simctl list runtimes available -j | node -p '
-            JSON.parse(require("fs").readFileSync(0)).runtimes
-              .filter((r) => r.platform === "iOS").at(-1).identifier')
-          udid=$(xcrun simctl create e2e "iPhone 17" "$runtime")
-          xcrun simctl boot "$udid"
-          echo "E2E_DEVICE=$udid" >> "$GITHUB_ENV"
-
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
@@ -113,6 +110,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Create a simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes available -j | node -p '
+            JSON.parse(require("fs").readFileSync(0)).runtimes
+              .filter((r) => r.platform === "iOS").at(-1).identifier')
+          udid=$(xcrun simctl create e2e "iPhone 17" "$runtime")
+          echo "E2E_DEVICE=$udid" >> "$GITHUB_ENV"
 
       - name: Identify the simulator build
         id: build
@@ -133,6 +138,7 @@ jobs:
         id: compile
         if: github.event_name != 'pull_request' && steps.products.outputs.cache-hit != 'true'
         run: |
+          xcrun simctl boot "$E2E_DEVICE"
           mkdir -p apps/ios/build/e2e
           xcodebuild build-for-testing -quiet \
             -resultBundlePath apps/ios/build/e2e/build.xcresult \

@@ -42,10 +42,7 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
   assert.ok(lookup.with.key.includes("needs.plan.outputs.inputs"));
   assert.ok(lookup.with.key.includes("steps.build.outputs.platform"));
   assert.equal(lookup.with["restore-keys"], undefined);
-  const boot = steps.findIndex((step) =>
-    step.run?.includes('xcrun simctl boot "$udid"'),
-  );
-  assert.ok(boot >= 0 && boot < steps.indexOf(build));
+  assert.ok(build.run.includes('xcrun simctl boot "$E2E_DEVICE"'));
   assert.match(build.run, /-onlyUsePackageVersionsFromResolvedFile/);
   assert.ok(
     build.run.includes("-resultBundlePath apps/ios/build/e2e/build.xcresult"),
@@ -127,7 +124,10 @@ case "$*" in
     echo "$HITS" ;;
   *workflows/e2e-ios.yml*)
     if [[ "$BUSY" == error ]]; then exit 1; fi
-    echo "$BUSY" ;;
+    case "$*" in
+      *"status=$BUSY&"*) echo false ;;
+      *) echo true ;;
+    esac ;;
   *) exit 1 ;;
 esac
 `,
@@ -138,7 +138,9 @@ esac
     ["1", "0", "false", true],
     ["1", "0", "", true],
     ["0", "0", "false", false],
-    ["1", "1", "false", false],
+    ...["queued", "pending", "requested", "waiting", "in_progress"].map(
+      (status) => ["1", status, "false", false],
+    ),
     ["1", "0", "true", false],
     ["error", "0", "false", false],
     ["1", "error", "false", false],
