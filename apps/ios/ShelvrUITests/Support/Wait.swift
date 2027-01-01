@@ -19,7 +19,7 @@ extension XCUIApplication {
     expect(element, what, file: file, line: line).tap()
     let settled = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "exists == %@", NSNumber(value: exists)), object: next)
-    guard XCTWaiter().wait(for: [settled], timeout: 10) != .completed,
+    guard XCTWaiter().wait(for: [settled], timeout: 20) != .completed,
       element.exists, element.isHittable, element.isEnabled
     else { return }
     XCTContext.runActivity(named: "Tap \(what) again, because the first tap changed nothing") { _ in

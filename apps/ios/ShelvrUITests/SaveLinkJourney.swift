@@ -43,8 +43,9 @@ final class SaveLinkJourney: XCTestCase {
     let lisbon = app.buttons["city-Lisbon"]
     let save = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Date night in Lisbon'")).firstMatch
     app.tap(app.buttons["Library"], "the Library button on Home", until: lisbon)
-    app.tap(lisbon, "a Lisbon card among the cities in the Library", until: save)
-    app.tap(save, "the saved page listed under Lisbon", until: app.staticTexts["Date night in Lisbon"])
+    app.tap(lisbon, "a Lisbon card among the cities in the Library", until: app.navigationBars.buttons["Library"])
+    app.tap(save, "the saved page listed under Lisbon", until: app.buttons["Save actions"])
+    app.expect(app.buttons["Save actions"], "the saved page")
     app.expect(app.staticTexts["Date night in Lisbon"], "the saved page's title")
     app.expect(app.staticTexts["Lisbon"], "Lisbon as the saved page's city", timeout: 5)
   }
