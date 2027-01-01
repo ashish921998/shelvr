@@ -3,6 +3,7 @@ import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { liveOwner } from "./auth";
+import { sha256Hex } from "./captureTokens";
 import { namesOneVenue } from "./dateRank";
 import { removalValidator } from "./placeRemovals";
 import { MAX_LIST_NAME_CHARS, MAX_LIST_PLACES } from "./sharedListLimits";
@@ -28,6 +29,7 @@ export const LIST_DRAIN_BATCH = 100;
 export const LIST_TRIPS_SHOWN = 20;
 const MEMBER_SCAN = 50;
 const TAGS_PER_PLACE = 8;
+const MAX_AMBIGUOUS_SHARE_KEYS = 256;
 const PREVIEW_PLACE_NAMES = 2;
 
 export const sharedListMemberValidator = v.object({
@@ -174,6 +176,46 @@ export function savePlaces(
     ...(pin.category !== undefined ? { category: pin.category } : {}),
     ...(tags.length > 0 ? { tags } : {}),
   }));
+}
+
+export function shareKey(itemId: Id<"items">, name: string, city?: string) {
+  return sha256Hex(JSON.stringify([itemId, name, city && cityKey(city)]));
+}
+
+export async function ambiguousShareKeys(
+  item: Doc<"items">,
+): Promise<Doc<"items">["ambiguousShareKeys"]> {
+  if (item.ambiguousShareKeys === "all") return "all";
+  const pins = item.placePins ?? [];
+  if (new Set(pins.map((pin) => pin.name)).size === pins.length)
+    return item.ambiguousShareKeys;
+  const keys = new Set(item.ambiguousShareKeys);
+  const cities = uniqueCities([
+    ...(item.cities ?? []),
+    ...pins.flatMap((pin) => (pin.city ? [pin.city] : [])),
+  ]);
+  for (const city of [undefined, ...cities]) {
+    const scoped = city ? pinsForCity(item, city) : pins;
+    const ambiguous = new Set<string>();
+    for (const pin of scoped) {
+      if (
+        scoped.some(
+          (other) =>
+            pin.name === other.name &&
+            (pin.lat !== other.lat ||
+              pin.lng !== other.lng ||
+              otherVenue(pin, other)),
+        )
+      ) {
+        ambiguous.add(pin.name);
+      }
+    }
+    for (const name of ambiguous) {
+      keys.add(await shareKey(item._id, name, city));
+      if (keys.size > MAX_AMBIGUOUS_SHARE_KEYS) return "all";
+    }
+  }
+  return keys.size ? [...keys] : undefined;
 }
 
 export function isNewPlace(

@@ -44,6 +44,7 @@ import {
   memberOf,
   previewNames,
   savePlaces,
+  shareKey,
   sharedListDetailValidator,
   sharedListSummaryValidator,
   sharedPlaceInputValidator,
@@ -515,11 +516,33 @@ export const addSavePlaces = authedMutation({
       args.name === undefined
         ? undefined
         : { name: args.name, location: args.location };
+    const visible = await visibleSave(ctx, item);
+    const places = savePlaces(visible, city, selected);
+    if (!places.length) return 0;
+    if (selected && !selected.location) {
+      const keys = item.ambiguousShareKeys;
+      if (
+        keys === "all" ||
+        keys?.includes(await shareKey(item._id, selected.name, city))
+      )
+        return 0;
+      if (visible.placePins?.length !== item.placePins?.length) {
+        const [original] = savePlaces(item, city, selected);
+        const [remaining] = places;
+        if (
+          !original ||
+          original.lat !== remaining.lat ||
+          original.lng !== remaining.lng ||
+          original.appleId !== remaining.appleId
+        )
+          return 0;
+      }
+    }
     const inserted = await insertListPlaces(
       ctx,
       list._id,
       userId,
-      savePlaces(await visibleSave(ctx, item), city, selected),
+      places,
       Date.now(),
     );
     return inserted.length;

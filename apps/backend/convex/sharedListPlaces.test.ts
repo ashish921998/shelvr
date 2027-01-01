@@ -421,16 +421,20 @@ describe("addSavePlaces", () => {
     ).toMatchObject([{ name: "Museum", ...near(10) }]);
   });
 
-  it.each([false, true])(
-    "never substitutes a surviving namesake after an edit (remove both first: %s)",
-    async (removeBoth) => {
+  it.each([
+    { distance: 50, removeBoth: false },
+    { distance: 50, removeBoth: true },
+    { distance: 11, removeBoth: false },
+  ])(
+    "never substitutes a surviving namesake after an edit ($distance, remove both first: $removeBoth)",
+    async ({ distance, removeBoth }) => {
       const { base, owner, listId, token } = await listWithOwner();
       const member = await joiner(base, token);
       const name = "Cafe Uno";
       const first = { name, city: "Lisbon", ...near(10) };
       const other = { name: "Bakery", city: "Lisbon", ...near(20) };
       const itemId = await seedSave(base, owner.userId, {
-        pins: [first, { name, ...near(50) }],
+        pins: [{ name, ...near(distance) }, first],
       });
       const delayed = { listId, itemId, name, city: "lisbon" };
       const changes = removeBoth
