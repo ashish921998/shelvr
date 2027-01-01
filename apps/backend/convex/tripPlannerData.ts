@@ -957,12 +957,15 @@ async function savedStop(
       : location;
   const pin =
     near === undefined
-      ? named.find(
-          (candidate) =>
-            point === undefined ||
-            (candidate.lat === point.lat &&
+      ? named.find((candidate) =>
+          point
+            ? candidate.lat === point.lat &&
               candidate.lng === point.lng &&
-              candidate.appleId === point.appleId),
+              candidate.appleId === point.appleId
+            : named.length === 1 ||
+              stops.some((stop) =>
+                sameChosenPin(stop, { ...candidate, itemId }),
+              ),
         )
       : named
           .filter((candidate) => distanceKm(candidate, near) <= SAME_PLACE_KM)

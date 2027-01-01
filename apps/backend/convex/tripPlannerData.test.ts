@@ -859,6 +859,51 @@ describe("addTripStop", () => {
     ).toMatchObject({ days: [[{ appleId: "B" }], []] });
   });
 
+  it("refuses a name-only add once other saves list every branch, until one is on the trip", async () => {
+    const { base, t, tripId, itemId, userId } = await setup([]);
+    await base.run(async (ctx) => {
+      await ctx.db.patch(itemId, { placePins: [first, second] });
+      for (const [index, pin] of [first, second].entries()) {
+        await insertSave(ctx, {
+          userId,
+          type: "link",
+          status: "ready",
+          title: `Newer save ${index}`,
+          cities: ["Lisbon"],
+          places: [pin.name],
+          placePins: [pin],
+          url: `https://www.tiktok.com/@someone/video/${index + 2}`,
+          tags: [],
+          searchText: "newer save",
+        });
+      }
+    });
+    const offered = await t.query(api.tripPlannerData.tripSavePlaces, {
+      tripId,
+    });
+    expect(offered.map((place) => place.itemId)).not.toContain(itemId);
+    const add = () =>
+      t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        place: { kind: "save", itemId, name: cafe.name },
+      });
+    await expect(add()).rejects.toThrow("Place not found");
+    expect(await counts(base, tripId)).toEqual({ stopCount: 0, savedCount: 0 });
+    const stopId = await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 1,
+      place: {
+        kind: "save",
+        itemId,
+        name: cafe.name,
+        location: { lat: first.lat, lng: first.lng, appleId: "A" },
+      },
+    });
+    expect(await add()).toBe(stopId);
+    expect(await counts(base, tripId)).toMatchObject({ stopCount: 1 });
+  });
+
   it.each([true, false])(
     "adds a place the save holds twice (with its location: %s)",
     async (exact) => {
