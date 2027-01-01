@@ -116,7 +116,6 @@
     <string name="paywallGoal_travelBenefitTitle" formatted="false">Plane eine Reise mit deinen gespeicherten Orten</string>
     <string name="paywallGoal_travelBenefitBody" formatted="false">Gespeicherte Orte werden zu einem Plan für jeden Tag.</string>
     <string name="paywallGoal_foodHeadline" formatted="false">Finde dein nächstes Restaurant.</string>
-    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">Finde dein nächstes Restaurant.</string>
     <string name="paywallGoal_foodSubline" formatted="false">Deine gespeicherten Restaurants auf einer Karte.</string>
     <string name="paywallGoal_foodPhotoTag" formatted="false">Deine Beispielorte</string>
     <string name="paywallGoal_foodAnswerOne" formatted="false">Essen gehen</string>
@@ -124,7 +123,6 @@
     <string name="paywallGoal_foodToday" formatted="false">Deine Lokale in %{city}, eingegrenzt auf dieses Wochenende.</string>
     <string name="paywallGoal_foodTodayNoCity" formatted="false">Deine Lokale, eingegrenzt auf dieses Wochenende.</string>
     <string name="paywallGoal_foodPlanTitle" formatted="false">Finde dein nächstes Restaurant</string>
-    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">Finde dein nächstes Restaurant</string>
     <string name="paywallGoal_foodBenefitTitle" formatted="false">Wähle ein Restaurant aus</string>
     <string name="paywallGoal_foodBenefitBody" formatted="false">Ein paar deiner gespeicherten Lokale, ausgesucht für dieses Wochenende.</string>
     <string name="paywallGoal_dateHeadline" formatted="false">Mach die Date-Planung einfach.</string>

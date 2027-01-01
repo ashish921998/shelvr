@@ -117,7 +117,6 @@
     <string name="paywallGoal_travelBenefitTitle" formatted="false">Monte uma viagem com seus lugares salvos</string>
     <string name="paywallGoal_travelBenefitBody" formatted="false">Lugares salvos viram um roteiro dia a dia.</string>
     <string name="paywallGoal_foodHeadline" formatted="false">Saiba onde comer da próxima vez.</string>
-    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">Saiba onde comer da próxima vez.</string>
     <string name="paywallGoal_foodSubline" formatted="false">Seus restaurantes salvos, juntos em um só mapa.</string>
     <string name="paywallGoal_foodPhotoTag" formatted="false">Seus lugares de exemplo</string>
     <string name="paywallGoal_foodAnswerOne" formatted="false">Onde comer</string>
@@ -125,7 +124,6 @@
     <string name="paywallGoal_foodToday" formatted="false">Seus lugares em %{city}, reduzidos a este fim de semana.</string>
     <string name="paywallGoal_foodTodayNoCity" formatted="false">Seus lugares, reduzidos a este fim de semana.</string>
     <string name="paywallGoal_foodPlanTitle" formatted="false">Saiba onde comer da próxima vez</string>
-    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">Saiba onde comer da próxima vez</string>
     <string name="paywallGoal_foodBenefitTitle" formatted="false">Escolha onde comer</string>
     <string name="paywallGoal_foodBenefitBody" formatted="false">Alguns dos seus lugares salvos, escolhidos para este fim de semana.</string>
     <string name="paywallGoal_dateHeadline" formatted="false">Planeje seu encontro sem complicação.</string>

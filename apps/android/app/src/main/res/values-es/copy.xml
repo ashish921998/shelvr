@@ -117,7 +117,6 @@
     <string name="paywallGoal_travelBenefitTitle" formatted="false">Planea un viaje con tus lugares guardados</string>
     <string name="paywallGoal_travelBenefitBody" formatted="false">Los lugares guardados se convierten en un plan día a día.</string>
     <string name="paywallGoal_foodHeadline" formatted="false">Decide dónde comer la próxima vez.</string>
-    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">Decide dónde comer la próxima vez.</string>
     <string name="paywallGoal_foodSubline" formatted="false">Tus restaurantes guardados, juntos en un mapa.</string>
     <string name="paywallGoal_foodPhotoTag" formatted="false">Tus lugares de ejemplo</string>
     <string name="paywallGoal_foodAnswerOne" formatted="false">Dónde comer</string>
@@ -125,7 +124,6 @@
     <string name="paywallGoal_foodToday" formatted="false">Tus sitios de %{city}, reducidos a este fin de semana.</string>
     <string name="paywallGoal_foodTodayNoCity" formatted="false">Tus sitios, reducidos a este fin de semana.</string>
     <string name="paywallGoal_foodPlanTitle" formatted="false">Decide dónde comer la próxima vez</string>
-    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">Decide dónde comer la próxima vez</string>
     <string name="paywallGoal_foodBenefitTitle" formatted="false">Elige dónde comer</string>
     <string name="paywallGoal_foodBenefitBody" formatted="false">Unos cuantos de tus sitios guardados, elegidos para este fin de semana.</string>
     <string name="paywallGoal_dateHeadline" formatted="false">Planea tu cita sin complicarte.</string>

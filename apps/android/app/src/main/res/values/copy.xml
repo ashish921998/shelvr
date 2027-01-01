@@ -116,7 +116,6 @@
     <string name="paywallGoal_travelBenefitTitle" formatted="false">Build a trip from your saves</string>
     <string name="paywallGoal_travelBenefitBody" formatted="false">Saved places become a day-by-day plan.</string>
     <string name="paywallGoal_foodHeadline" formatted="false">Know where to eat next.</string>
-    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">Know where to eat next.</string>
     <string name="paywallGoal_foodSubline" formatted="false">Your saved restaurants, together on one map.</string>
     <string name="paywallGoal_foodPhotoTag" formatted="false">Your sample places</string>
     <string name="paywallGoal_foodAnswerOne" formatted="false">Places to eat</string>
@@ -124,7 +123,6 @@
     <string name="paywallGoal_foodToday" formatted="false">Your %{city} spots, narrowed to this weekend.</string>
     <string name="paywallGoal_foodTodayNoCity" formatted="false">Your spots, narrowed to this weekend.</string>
     <string name="paywallGoal_foodPlanTitle" formatted="false">Know where to eat next</string>
-    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">Know where to eat next</string>
     <string name="paywallGoal_foodBenefitTitle" formatted="false">Choose somewhere to eat</string>
     <string name="paywallGoal_foodBenefitBody" formatted="false">A few of your saved spots, picked for this weekend.</string>
     <string name="paywallGoal_dateHeadline" formatted="false">Make date night easy.</string>
