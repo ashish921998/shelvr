@@ -2,6 +2,31 @@ import Foundation
 import Testing
 @testable import ShelvrKit
 
+private actor SharePlaceFFI: FakeFFI {
+  private(set) var location: String?
+
+  func mutation(name: String, args: [String: String]) async throws -> String {
+    #expect(name == "sharedLists:addSavePlaces")
+    location = args["location"]
+    return "1"
+  }
+}
+
+@Test @MainActor func sharingASavedBranchSendsTheSelectedPoint() async throws {
+  let ffi = SharePlaceFFI()
+  let backend = try offlineBackend(ffi: ffi)
+  for id in [nil, "B"] {
+    let selected = ListSavePlace(itemId: "save", name: "Cafe Uno", city: "Lisbon", appleId: id, lat: 38.75, lng: -9.14)
+    let added = try await backend.addSavedPlace(selected, to: "list")
+    #expect(added)
+    let encoded = try #require(await ffi.location)
+    let location = try #require(JSONSerialization.jsonObject(with: Data(encoded.utf8)) as? [String: Any])
+    #expect(location["lat"] as? Double == selected.lat)
+    #expect(location["lng"] as? Double == selected.lng)
+    #expect(location["appleId"] as? String == id)
+  }
+}
+
 @Test func aMembersWentFlagBelongsOnlyToThatMember() throws {
   let json = """
     {"_id":"list","name":"Lisbon","inviteToken":"abc","isOwner":false,"covered":true,
