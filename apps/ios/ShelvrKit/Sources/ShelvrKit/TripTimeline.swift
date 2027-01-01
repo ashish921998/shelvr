@@ -71,14 +71,15 @@ public enum TripTimeline {
   }
 
   public static func distance(_ km: Double, locale: Locale) -> String {
-    let (unit, step): (UnitLength, Double) = switch locale.measurementSystem {
-    case .us: (.feet, 50)
-    case .uk: (.yards, 10)
-    default: (.meters, 10)
+    func text(_ length: Measurement<UnitLength>, _ usage: MeasurementFormatUnitUsage<UnitLength>) -> String {
+      length.formatted(.measurement(width: .abbreviated, usage: usage, numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(locale))
     }
-    let exact = Measurement(value: km, unit: UnitLength.kilometers).converted(to: unit).value
-    return Measurement(value: (exact / step).rounded() * step, unit: unit)
-      .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(locale))
+    let exact = Measurement(value: km, unit: UnitLength.kilometers)
+    let shown = text(exact, .road)
+    let steps: [(unit: UnitLength, size: Double)] = [(.feet, 50), (.yards, 10), (.meters, 10)]
+    guard let step = steps.first(where: { text(exact.converted(to: $0.unit), .asProvided) == shown }) else { return shown }
+    let value = exact.converted(to: step.unit).value
+    return text(Measurement(value: (value / step.size).rounded() * step.size, unit: step.unit), .asProvided)
   }
 
   public static func minutes(for stop: CityTrip.Stop) -> Int {
