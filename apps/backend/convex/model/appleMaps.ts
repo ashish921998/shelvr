@@ -524,7 +524,7 @@ async function findPlace(
       return geographic ?? UNAVAILABLE;
     }
     replies.push(body);
-    body = inCountries(body, countries);
+    if (!isLimited) body = inCountries(body, countries);
     const mixed = filter === "Poi,Address";
     const matches = saved
       ? (place: z.infer<typeof placeSchema>) =>

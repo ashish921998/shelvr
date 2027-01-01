@@ -452,6 +452,31 @@ describe("appleMapsFind", () => {
     expect(await find(answers(gambia), [])).toMatchObject({ lat: 13 });
   });
 
+  it("keeps a territory Apple files under another country's code", async () => {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({
+        results: [
+          {
+            name: "Old San Juan",
+            countryCode: "US",
+            coordinate: { latitude: 18.46, longitude: -66.11 },
+          },
+        ],
+      }),
+    );
+    expect(
+      await appleMapsFind(
+        "t",
+        { target: "place", name: "Old San Juan" },
+        "Old San Juan",
+        undefined,
+        fetchImpl,
+        false,
+        ["PR"],
+      ),
+    ).toMatchObject({ lat: 18.46 });
+  });
+
   it("is no match for a strict lookup when Apple only offers another venue", async () => {
     const fetchImpl = vi.fn(async () =>
       Response.json({
