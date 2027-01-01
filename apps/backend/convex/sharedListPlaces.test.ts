@@ -205,6 +205,37 @@ describe("addSavePlaces", () => {
     ).not.toBeNull();
   });
 
+  it("does not redirect a delayed share when an edit moves one branch to another city", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const name = "Cafe Uno";
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [
+        { name, ...near(10) },
+        { name, ...near(50) },
+      ],
+    });
+    const edit = await owner.t.query(api.placeCorrections.getPlaces, {
+      itemId,
+    });
+    if (!edit) throw new Error("Missing save");
+    await owner.t.mutation(api.placeCorrections.savePlaces, {
+      itemId,
+      version: edit.version,
+      places: edit.places.map((p) =>
+        p.lat === near(50).lat ? { ...p, city: "Odivelas" } : p,
+      ),
+    });
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        itemId,
+        listId,
+        name,
+        city: "Lisbon",
+      }),
+    ).toBe(0);
+    expect(await placeCount(base, listId)).toBe(2);
+  });
+
   it("keeps an older client's selection valid in the unchanged city", async () => {
     const { base, owner, listId } = await listWithOwner();
     const name = "Cafe Uno";

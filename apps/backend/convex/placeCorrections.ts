@@ -247,33 +247,39 @@ function editedScope(
   };
 }
 
+function shareTargets(
+  pins: NonNullable<Doc<"items">["placePins"]>,
+  cities: string[],
+) {
+  const targets = new Map<string, string | null>();
+  for (const pin of pins) {
+    const city = pin.city ?? (cities.length === 1 ? cities[0] : undefined);
+    const key = legacyShareKey(pin.name, city);
+    const point = JSON.stringify([key, pin.lat, pin.lng, pin.appleId]);
+    for (const choice of new Set([key, legacyShareKey(pin.name)])) {
+      targets.set(choice, targets.has(choice) ? null : point);
+    }
+  }
+  return targets;
+}
+
 function retainedShareKeys(
   item: Doc<"items">,
   pins: NonNullable<Doc<"items">["placePins"]>,
   cities: string[],
 ) {
-  const removed =
-    item.placePins?.filter(
-      (old) =>
-        !pins.some(
-          (pin) =>
-            pin.name === old.name &&
-            pin.lat === old.lat &&
-            pin.lng === old.lng &&
-            pin.appleId === old.appleId,
-        ),
-    ) ?? [];
-  if (!removed.length && !item.legacyShareKeys) return undefined;
-  const keys = (pin: EditablePlace, scope: string[]) => {
-    const city = pin.city ?? (scope.length === 1 ? scope[0] : undefined);
-    return [legacyShareKey(pin.name), legacyShareKey(pin.name, city)];
-  };
-  const allowed = new Set(pins.flatMap((pin) => keys(pin, cities)));
-  for (const pin of removed) {
-    for (const key of keys(pin, item.cities ?? [])) allowed.delete(key);
-  }
-  return [...allowed].filter(
-    (key) => !item.legacyShareKeys || item.legacyShareKeys.includes(key),
+  const before = shareTargets(item.placePins ?? [], item.cities ?? []);
+  const after = shareTargets(pins, cities);
+  const previous = item.legacyShareKeys;
+  if (
+    !previous &&
+    [...before].every(([key, point]) => after.get(key) === point)
+  )
+    return undefined;
+  return [...after.keys()].filter(
+    (key) =>
+      (!previous || previous.includes(key)) &&
+      (!before.has(key) || before.get(key) === after.get(key)),
   );
 }
 
