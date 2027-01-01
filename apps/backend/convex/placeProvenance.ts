@@ -6,9 +6,7 @@ import {
   expireDueFields,
   leaseDueRefreshes,
   proposeGroups,
-  type GroupInput,
 } from "./model/fieldProvenanceWrite";
-import { DETAIL_FIELD_KEYS, PLACE_FIELD_KEYS } from "./model/fieldProvenance";
 import { cuisineValidator, placeKindValidator } from "./model/itemFields";
 import { logEvent } from "./model/log";
 import { placeDetailValidators } from "./model/placeDetailsFields";
@@ -83,18 +81,17 @@ const proposeArgs = {
 export const propose = internalMutation({
   args: proposeArgs,
   returns: v.array(v.string()),
-  handler: async (ctx, args) => {
-    const place = await ctx.db.get(args.placeId);
+  handler: async (ctx, { placeId, groups, ...observation }) => {
+    const place = await ctx.db.get(placeId);
     if (!place) throw new Error("Place not found");
     return await proposeGroups(ctx, place, {
-      source: args.source,
-      observedAt: args.observedAt,
-      ...(args.refreshAt !== undefined ? { refreshAt: args.refreshAt } : {}),
-      ...(args.expiresAt !== undefined ? { expiresAt: args.expiresAt } : {}),
-      ...(args.sourceUrl !== undefined ? { sourceUrl: args.sourceUrl } : {}),
-      ...(args.confidence !== undefined ? { confidence: args.confidence } : {}),
-      ...(args.ref !== undefined ? { ref: args.ref } : {}),
-      groups: args.groups.map(groupInput),
+      ...observation,
+      groups: groups.map(({ field, summary, draft, ...values }) => ({
+        field,
+        summary,
+        draft,
+        values,
+      })),
     });
   },
 });
@@ -150,23 +147,3 @@ export const backfillReleases = internalMutation({
     return null;
   },
 });
-
-function groupInput(
-  group: {
-    field: string;
-    summary?: string;
-    draft?: string[];
-  } & Record<string, unknown>,
-): GroupInput {
-  const values: GroupInput["values"] = {};
-  for (const key of [...PLACE_FIELD_KEYS, ...DETAIL_FIELD_KEYS]) {
-    const value = group[key];
-    if (value !== undefined) values[key] = value as never;
-  }
-  return {
-    field: group.field,
-    values,
-    ...(group.summary !== undefined ? { summary: group.summary } : {}),
-    ...(group.draft !== undefined ? { draft: group.draft } : {}),
-  };
-}

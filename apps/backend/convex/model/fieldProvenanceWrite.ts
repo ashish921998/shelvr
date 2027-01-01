@@ -18,6 +18,7 @@ import {
   PLACE_FIELD_KEYS,
 } from "./fieldProvenance";
 import { isOutdated } from "./catalogRelease";
+import { detailsOf } from "./editorialCandidates";
 import { foldedSearchName } from "./placeName";
 import { indexPlace } from "./placeIndex";
 import { logEvent } from "./log";
@@ -455,15 +456,6 @@ async function proposeOne(
   return { result, place: updated };
 }
 
-function storedExpiry(
-  field: string,
-  expiresAt: number | undefined,
-): { expiresAt: number } | Record<string, never> {
-  if (expiresAt === undefined || expirationPlan(field).kind === "skip_disabled")
-    return {};
-  return { expiresAt };
-}
-
 function observationFor(
   request: ProposeRequest,
   authority: Authority,
@@ -474,19 +466,16 @@ function observationFor(
     field: group.field,
     values: group.values ?? {},
     observedAt: request.observedAt,
-    ...(request.refreshAt !== undefined
-      ? { refreshAt: request.refreshAt }
-      : {}),
-    ...storedExpiry(group.field, request.expiresAt),
-    ...(request.sourceUrl !== undefined
-      ? { sourceUrl: request.sourceUrl }
-      : {}),
-    ...(request.confidence !== undefined
-      ? { confidence: request.confidence }
-      : {}),
-    ...(group.summary !== undefined ? { summary: group.summary } : {}),
-    ...(group.draft !== undefined ? { draft: group.draft } : {}),
-    ...(authority ? { authority } : {}),
+    refreshAt: request.refreshAt,
+    expiresAt:
+      expirationPlan(group.field).kind === "skip_disabled"
+        ? undefined
+        : request.expiresAt,
+    sourceUrl: request.sourceUrl,
+    confidence: request.confidence,
+    summary: group.summary,
+    draft: group.draft,
+    authority,
     expired: request.expiresAt !== undefined && request.expiresAt <= Date.now(),
   };
 }
@@ -508,31 +497,21 @@ async function writeProvenance(
   const confidence =
     result.kind === "draft" ? observation.confidence : result.confidence;
   const locked = result.kind === "apply" ? result.locked : undefined;
-  const draft = result.draft;
   const fields = {
     source: observation.source,
     observedAt: observation.observedAt,
     summary: result.summary,
-    ...(refreshAt !== undefined ? { refreshAt } : {}),
-    ...(expiresAt !== undefined ? { expiresAt } : {}),
-    ...(expiringKeys ? { expiringKeys } : {}),
-    ...(sourceUrl !== undefined ? { sourceUrl } : {}),
-    ...(confidence !== undefined ? { confidence } : {}),
-    ...(locked ? { locked } : {}),
-    ...(draft ? { draft } : {}),
+    refreshAt,
+    expiresAt,
+    expiringKeys,
+    sourceUrl,
+    confidence,
+    locked,
+    draft: result.draft,
   };
   if (existing) {
     if (!sameSource) await recordExpiration(ctx, existing);
-    await ctx.db.patch(existing._id, {
-      ...fields,
-      refreshAt,
-      expiresAt,
-      expiringKeys,
-      sourceUrl,
-      confidence,
-      locked,
-      draft,
-    });
+    await ctx.db.patch(existing._id, fields);
     return;
   }
   await ctx.db.insert("placeFieldSources", {
@@ -575,7 +554,7 @@ async function writeDetails(
   placeId: Id<"places">,
   changes: Partial<Details>,
 ): Promise<void> {
-  const row = await detailsRow(ctx, placeId);
+  const row = await detailsOf(ctx, placeId);
   const left = { ...row, ...changes } as Record<string, unknown>;
   const empty = DETAIL_FIELD_KEYS.every((key) => left[key] === undefined);
   if (row === null) {
@@ -587,16 +566,6 @@ async function writeDetails(
       });
   } else if (empty) await ctx.db.delete(row._id);
   else await ctx.db.patch(row._id, { ...changes, updatedAt: Date.now() });
-}
-
-async function detailsRow(
-  ctx: QueryCtx,
-  placeId: Id<"places">,
-): Promise<Details | null> {
-  return await ctx.db
-    .query("placeDetails")
-    .withIndex("by_place", (q) => q.eq("placeId", placeId))
-    .unique();
 }
 
 async function upsertConflict(
@@ -700,7 +669,7 @@ async function storedValues(
   field: string,
 ): Promise<Stored> {
   const details = holdsDetails(field)
-    ? await detailsRow(ctx, place._id)
+    ? await detailsOf(ctx, place._id)
     : undefined;
   return {
     ...pickValues(place, PLACE_FIELD_KEYS),
