@@ -18,7 +18,8 @@ enum Launch {
   }
 
   static func signInAnonymously(_ app: XCUIApplication) {
-    app.expect(app.buttons["Already have an account? Sign in"], "the sign-in link on the first screen").tap()
-    app.expect(app.buttons["Continue without an account"], "the debug anonymous sign-in button").tap()
+    let anonymous = app.buttons["Continue without an account"]
+    app.tap(app.buttons["Already have an account? Sign in"], "the sign-in link on the first screen", until: anonymous)
+    app.tap(anonymous, "the debug anonymous sign-in button", until: app.buttons["Profile"])
   }
 }

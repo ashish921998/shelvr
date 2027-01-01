@@ -5,7 +5,23 @@ import app.shelvr.kit.map.Text
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TripSavePlace(val itemId: String, val name: String)
+data class TripSavePlace(val itemId: String, val name: String, val location: Location? = null) {
+    @Serializable
+    data class Location(val lat: Double, val lng: Double, val appleId: String? = null)
+
+    internal val arguments: Map<String, Any?> get() = buildMap {
+        put("kind", "save")
+        put("itemId", itemId)
+        put("name", name)
+        location?.let { pin ->
+            put("location", buildMap<String, Any> {
+                put("lat", pin.lat)
+                put("lng", pin.lng)
+                pin.appleId?.let { put("appleId", it) }
+            })
+        }
+    }
+}
 
 @Serializable
 data class TripSearchPlace(

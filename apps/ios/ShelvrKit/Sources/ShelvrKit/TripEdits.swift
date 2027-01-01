@@ -2,8 +2,20 @@ import ConvexMobile
 import Foundation
 
 public struct TripSavePlace: Decodable, Sendable {
+  private struct Location: Codable, ConvexEncodable, Sendable {
+    let lat, lng: Double
+    let appleId: String?
+  }
+
   public let itemId: String
   public let name: String
+  private let location: Location?
+
+  var arguments: [String: ConvexEncodable?] {
+    var place: [String: ConvexEncodable?] = ["kind": "save", "itemId": itemId, "name": name]
+    if let location { place["location"] = location }
+    return place
+  }
 }
 
 public struct TripSearchPlace: Codable, ConvexEncodable, Sendable {
@@ -70,7 +82,7 @@ extension Backend {
   public func addTripStop(_ id: String, day: Int, choice: TripPlaceChoice) async throws {
     let place: [String: ConvexEncodable?]
     switch choice {
-    case let .saved(value): place = ["kind": "save", "itemId": value.itemId, "name": value.name]
+    case let .saved(value): place = value.arguments
     case let .search(value): place = ["kind": "search", "place": value]
     }
     let _: String = try await client.mutation("tripPlannerData:addTripStop", with: ["tripId": id, "day": Double(day), "place": place])

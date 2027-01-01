@@ -141,6 +141,21 @@ class CityPlansTest {
     }
 
     @Test
+    fun savedTripStopSendsTheLocationFromThePicker() {
+        fun saved(fields: String): Map<*, *> {
+            val place = decode<TripSavePlace>("""{"itemId":"save","name":"Cafe"$fields}""")
+            return CityCalls.addTripStop("trip", 2, TripPlaceChoice.Saved(place)).args["place"] as Map<*, *>
+        }
+        val location = mapOf("lat" to 38.75, "lng" to -9.14)
+        assertEquals(location, saved(""","location":{"lat":38.75,"lng":-9.14}""")["location"])
+        assertEquals(
+            location + ("appleId" to "B"),
+            saved(""","location":{"lat":38.75,"lng":-9.14,"appleId":"B"}""")["location"],
+        )
+        assertFalse("location" in saved(""))
+    }
+
+    @Test
     fun searchLabelsUseTheSameVenueRulesAsTheTrip() {
         val trip = decode<CityTrip>(
             """{"city":"Lisbon","days":[[{"_id":"stop","name":"Santa Joana","lat":0,"lng":0,"appleId":"one"}]],"unplanned":[]}""",

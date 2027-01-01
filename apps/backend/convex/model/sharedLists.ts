@@ -10,6 +10,7 @@ import {
   cityKey,
   countCities,
   MAX_CITY_CHARS,
+  otherVenue,
   pinsForCity,
   uniquePlacePins,
 } from "./trip";
@@ -18,6 +19,7 @@ import {
   tripPlaceValidator,
   tripPlanSummaryValidator,
   type TripPlace,
+  type TripSavePlace,
 } from "./tripPlan";
 
 export const MAX_LIST_MEMBERS = 8;
@@ -142,6 +144,7 @@ export function savePlaces(
     "_id" | "cities" | "tags" | "placePins" | "intents" | "places"
   >,
   city?: string,
+  selected?: Pick<TripSavePlace, "name" | "location">,
 ): NewListPlace[] {
   const only = item.cities?.length === 1 ? item.cities[0] : undefined;
   const tags = namesOneVenue(item) ? item.tags.slice(0, TAGS_PER_PLACE) : [];
@@ -151,7 +154,17 @@ export function savePlaces(
     const pinCity = pin.city || city || only;
     return pinCity ? [{ ...pin, city: pinCity }] : [];
   });
-  return uniquePlacePins(pins).map((pin) => ({
+  const point = selected?.location;
+  const isSelected = (pin: (typeof pins)[number]) =>
+    pin.name === selected?.name &&
+    (!point ||
+      (pin.lat === point.lat &&
+        pin.lng === point.lng &&
+        !otherVenue(pin, point)));
+  const shown = point ? pins : uniquePlacePins(pins);
+  const matches = uniquePlacePins(selected ? shown.filter(isSelected) : shown);
+  if (selected && matches.length !== 1) return [];
+  return matches.map((pin) => ({
     itemId: item._id,
     name: pin.name,
     lat: pin.lat,

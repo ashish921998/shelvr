@@ -44,7 +44,9 @@ extension Backend {
   }
 
   public func addSavedPlace(_ place: ListSavePlace, to list: String) async throws -> Bool {
-    var args: [String: ConvexEncodable?] = ["listId": list, "itemId": place.itemId, "name": place.name]
+    var location: [String: ConvexEncodable?] = ["lat": place.lat, "lng": place.lng]
+    if let id = place.appleId { location["appleId"] = id }
+    var args: [String: ConvexEncodable?] = ["listId": list, "itemId": place.itemId, "name": place.name, "location": location]
     if let city = place.city { args["city"] = city }
     let inserted: Double = try await client.mutation("sharedLists:addSavePlaces", with: args)
     return inserted > 0

@@ -181,6 +181,11 @@ object SocialCalls {
             put("itemId", place.itemId)
             put("name", place.name)
             place.city?.let { put("city", it) }
+            put("location", buildMap<String, Any> {
+                put("lat", place.lat)
+                put("lng", place.lng)
+                place.appleId?.let { put("appleId", it) }
+            })
         },
     )
 

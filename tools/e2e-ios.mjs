@@ -523,7 +523,8 @@ function runTests(udid, url, selectors, expected) {
     let pending = "";
     const ran = new Set();
     const skipped = new Set();
-    const show = /^(Test Case|\*\* TEST|.*error:|Testing failed)/;
+    const show =
+      /^(Test Case|\*\* TEST|.*error:|Testing failed|.*because the first tap changed nothing)/;
     const onData = (chunk) => {
       output.write(chunk);
       pending += chunk.toString();

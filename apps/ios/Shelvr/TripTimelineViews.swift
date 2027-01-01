@@ -14,11 +14,6 @@ enum TripTimeText {
     Duration.seconds(minutes * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow).locale(locale))
   }
 
-  static func distance(_ km: Double, locale: Locale) -> String {
-    Measurement(value: km, unit: UnitLength.kilometers)
-      .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(locale))
-  }
-
   static func date(_ minutes: Int) -> Date {
     Date(timeIntervalSince1970: TimeInterval(minutes * 60))
   }
@@ -78,7 +73,7 @@ struct TripDayHeader: View {
 
   private var summary: String {
     let places = copy("passport.placesCount", count: count)
-    return day.km < 0.1 ? places : [TripTimeText.distance(day.km, locale: locale), places].joined(separator: " · ")
+    return day.km < 0.1 ? places : [TripTimeline.distance(day.km, locale: locale), places].joined(separator: " · ")
   }
 }
 
