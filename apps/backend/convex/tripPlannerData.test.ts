@@ -725,6 +725,120 @@ describe("removeTripStop", () => {
 });
 
 describe("addTripStop", () => {
+  const cafe = { name: "Cafe Uno", city: "Lisbon", lng: -9.14 };
+  const first = { ...cafe, lat: 38.7, appleId: "A" };
+  const second = { ...cafe, lat: 38.75, appleId: "B" };
+
+  it.each([
+    [first, second],
+    [second, first],
+    [
+      { ...cafe, lat: 38.7 },
+      { ...cafe, lat: 38.75 },
+    ],
+    [first, { ...cafe, lat: 38.75 }],
+    [
+      { ...cafe, lat: 38.7 },
+      { ...cafe, lat: 38.702 },
+    ],
+    [first, { ...second, lat: first.lat }],
+  ])(
+    "adds the offered namesake on another day and moves only that branch (%#)",
+    async (a, b) => {
+      const { base, t, tripId, itemId } = await setup([]);
+      await base.run((ctx) => ctx.db.patch(itemId, { placePins: [a, b] }));
+      const offered = () =>
+        t.query(api.tripPlannerData.tripSavePlaces, { tripId });
+      const place = { kind: "save" as const, itemId, name: cafe.name };
+      const [one] = await offered();
+      expect(one.location).toMatchObject({ lat: a.lat, lng: a.lng });
+      const firstId = await t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        place: { ...place, location: one.location },
+      });
+      const [two] = await offered();
+      expect(two.location).toMatchObject({ lat: b.lat, lng: b.lng });
+      const addSecond = (day: number) =>
+        t.mutation(api.tripPlannerData.addTripStop, {
+          tripId,
+          day,
+          place: { ...place, location: two.location },
+        });
+      const secondId = await addSecond(2);
+      expect(secondId).not.toBe(firstId);
+      expect(await addSecond(2)).toBe(secondId);
+      expect(await offered()).toEqual([]);
+      expect(
+        await t.query(api.tripPlannerData.getTripPlan, { tripId }),
+      ).toMatchObject({
+        days: [
+          [{ _id: firstId, ...one.location }],
+          [{ _id: secondId, ...two.location }],
+        ],
+      });
+      expect(await counts(base, tripId)).toEqual({
+        stopCount: 2,
+        savedCount: 2,
+      });
+      expect(await addSecond(0)).toBe(secondId);
+      expect(
+        await t.query(api.tripPlannerData.getTripPlan, { tripId }),
+      ).toMatchObject({
+        days: [[{ _id: firstId }], []],
+        unplanned: [{ _id: secondId }],
+      });
+    },
+  );
+
+  it("rejects ambiguous name-only adds and retries without moving the first branch", async () => {
+    const { base, t, tripId, itemId } = await setup([]);
+    await base.run((ctx) =>
+      ctx.db.patch(itemId, { placePins: [first, second] }),
+    );
+    const place = { kind: "save" as const, itemId, name: cafe.name };
+    const oldAdd = () =>
+      t.mutation(api.tripPlannerData.addTripStop, { tripId, day: 2, place });
+    await expect(oldAdd()).rejects.toThrow("Place not found");
+    expect(await counts(base, tripId)).toEqual({ stopCount: 0, savedCount: 0 });
+    const [one] = await t.query(api.tripPlannerData.tripSavePlaces, { tripId });
+    const firstId = await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 1,
+      place: { ...place, location: one.location },
+    });
+    await expect(oldAdd()).rejects.toThrow("Place not found");
+    expect(
+      await t.query(api.tripPlannerData.getTripPlan, { tripId }),
+    ).toMatchObject({
+      days: [[{ _id: firstId, appleId: "A" }], []],
+    });
+  });
+
+  it("refuses a stale or mismatched saved location even with one visible namesake", async () => {
+    const { base, t, tripId, itemId, userId } = await setup([]);
+    await base.run((ctx) =>
+      ctx.db.patch(itemId, { placePins: [first, second] }),
+    );
+    await base.run((ctx) =>
+      ctx.db.insert("placeRemovals", { userId, ...second, city: "lisbon" }),
+    );
+    for (const location of [
+      { lat: second.lat, lng: second.lng, appleId: "B" },
+      { lat: first.lat, lng: first.lng, appleId: "B" },
+      { lat: first.lat, lng: first.lng + 0.0001, appleId: "A" },
+    ]) {
+      await expect(
+        t.mutation(api.tripPlannerData.addTripStop, {
+          tripId,
+          day: 1,
+          place: { kind: "save", itemId, name: cafe.name, location },
+        }),
+      ).rejects.toThrow("Place not found");
+    }
+    expect(await counts(base, tripId)).toEqual({ stopCount: 0, savedCount: 0 });
+  });
+
   it("keeps the saved source and recounts within one trip read when search moves a stop", async () => {
     const { base, t, tripId, ids } = await setup([
       ...TRIP,

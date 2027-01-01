@@ -2,7 +2,6 @@ import {
   userRemovals,
   removalValidator,
   visibleSave,
-  type Removal,
 } from "./model/placeRemovals";
 import {
   paginationOptsValidator,
@@ -897,10 +896,8 @@ function savedStopFromPin(
 async function savedStop(
   ctx: MutationCtx,
   plan: Doc<"tripPlans">,
-  itemId: Id<"items">,
-  name: string,
   stops: Doc<"tripStops">[],
-  removals?: readonly Removal[],
+  { itemId, name, location }: TripSavePlace,
   near?: LatLng,
 ): Promise<NewStop> {
   const item = await ctx.db.get(itemId);
@@ -909,11 +906,16 @@ async function savedStop(
   }
   // Only a pin the save already has in the trip's city, so a stop never lands somewhere made up.
   const centre = tripCentre(plan, stops);
-  const named = tripPins(
-    await visibleSave(ctx, item, removals),
-    plan,
-    centre,
-  ).filter((candidate) => candidate.name === name);
+  const named = tripPins(await visibleSave(ctx, item), plan, centre).filter(
+    (pin) =>
+      pin.name === name &&
+      (location === undefined ||
+        (pin.lat === location.lat &&
+          pin.lng === location.lng &&
+          pin.appleId === location.appleId)),
+  );
+  if (near === undefined && named.length !== 1)
+    throw new Error("Place not found");
   const pin =
     near === undefined
       ? named[0]
@@ -938,10 +940,8 @@ export const addTripStop = authedMutation({
     index: v.optional(v.number()),
     place: v.union(
       v.object({ kind: v.literal("search"), place: tripPlaceValidator }),
-      v.object({
+      tripSavePlaceValidator.pick("itemId", "name", "location").extend({
         kind: v.literal("save"),
-        itemId: v.id("items"),
-        name: v.string(),
       }),
     ),
   },
@@ -953,12 +953,13 @@ export const addTripStop = authedMutation({
     const next =
       args.place.kind === "search"
         ? addedStop(args.place.place)
-        : await savedStop(ctx, plan, args.place.itemId, args.place.name, stops);
+        : await savedStop(ctx, plan, stops, args.place);
     return await putStop(
       ctx,
       plan,
       stops,
       next,
+      stops.find((stop) => sameChosenPin(stop, next)),
       day,
       args.index ?? Number.POSITIVE_INFINITY,
     );
@@ -970,11 +971,10 @@ async function putStop(
   plan: Doc<"tripPlans">,
   stops: Doc<"tripStops">[],
   next: NewStop,
+  existing: Doc<"tripStops"> | undefined,
   day: number,
   index: number,
-  same: (stop: Doc<"tripStops">, next: NewStop) => boolean = sameTripPlace,
 ): Promise<Id<"tripStops">> {
-  const existing = stops.find((stop) => same(stop, next));
   let stopId: Id<"tripStops">;
   if (existing !== undefined) {
     stopId = existing._id;
@@ -1013,45 +1013,33 @@ async function includeSave(
       include.lat !== undefined && include.lng !== undefined
         ? { lat: include.lat, lng: include.lng }
         : undefined;
-    next = await savedStop(
-      ctx,
-      plan,
-      include.itemId,
-      include.name,
-      stops,
-      undefined,
-      near,
-    );
+    next = await savedStop(ctx, plan, stops, include, near);
   } catch {
     logEvent("warn", "trip_include_skipped", { stops: stops.length });
     return false;
   }
-  const existing = stops.find((stop) => sameChosenPin(stop, next));
+  const existing = stops.find((stop) => sameChosenPin(stop, next, "planner"));
   if (existing !== undefined && existing.day !== UNPLANNED_DAY) return true;
   if (existing === undefined && stops.length >= MAX_TRIP_STOPS) return false;
-  await putStop(
-    ctx,
-    plan,
-    stops,
-    next,
-    1,
-    Number.POSITIVE_INFINITY,
-    sameChosenPin,
-  );
+  await putStop(ctx, plan, stops, next, existing, 1, Number.POSITIVE_INFINITY);
   return true;
 }
 
-function sameChosenPin(stop: Doc<"tripStops">, next: NewStop): boolean {
+function sameChosenPin(
+  stop: TripPlaceRef,
+  next: TripPlaceRef,
+  source: "picker" | "planner" = "picker",
+): boolean {
   if (!sameTripPlace(stop, next)) return false;
   if (
-    !("itemId" in next) ||
+    next.itemId === undefined ||
     stop.itemId !== next.itemId ||
     (stop.appleId !== undefined && next.appleId !== undefined)
   )
     return true;
   const sameName = (a: string, b: string) =>
     placeKey(splitSavedPlace(a).name) === placeKey(splitSavedPlace(b).name);
-  return sameName(stop.name, next.name)
+  return source === "planner" && sameName(stop.name, next.name)
     ? distanceKm(stop, next) <= SAME_PLACE_KM
     : stop.lat === next.lat && stop.lng === next.lng;
 }
@@ -1214,8 +1202,8 @@ export const tripSavePlaces = authedQuery({
         const place = { ...pin, itemId: item._id };
         if (
           keys.has(key) ||
-          stops.some((stop) => sameTripPlace(stop, place)) ||
-          listed.some((other) => sameTripPlace(other, place))
+          stops.some((stop) => sameChosenPin(stop, place)) ||
+          listed.some((other) => sameChosenPin(other, place))
         )
           continue;
         listed.push(place);

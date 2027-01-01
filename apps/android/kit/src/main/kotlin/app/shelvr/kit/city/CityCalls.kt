@@ -142,7 +142,7 @@ object CityCalls {
 
     fun addTripStop(id: String, day: Int, choice: TripPlaceChoice): ConvexCall {
         val place: Map<String, Any?> = when (choice) {
-            is TripPlaceChoice.Saved -> mapOf("kind" to "save", "itemId" to choice.place.itemId, "name" to choice.place.name)
+            is TripPlaceChoice.Saved -> choice.place.arguments
             is TripPlaceChoice.Search -> mapOf("kind" to "search", "place" to searchPlace(choice.place))
         }
         return ConvexCall("tripPlannerData:addTripStop", mapOf("tripId" to id, "day" to day.toDouble(), "place" to place))
