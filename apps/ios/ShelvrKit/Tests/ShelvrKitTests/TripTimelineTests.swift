@@ -235,7 +235,7 @@ private func timeRange(_ stop: String, starts: String, _ locale: String) throws 
   ("en_GB@measure=ussystem", ["110 yd", "680 yd", "0.5 mi", "1.3 mi", "7.7 mi", "79.8 mi"]),
 ])
 func aShortDistanceIsARoundNumberAndALongOneKeepsADecimal(locale: String, shown: [String]) {
-  let distances = [0.104, 0.6239, 0.81, 2.172, 12.34, 128.46].map {
+  let distances = [0.104, 0.6239, 0.81, 2.172, 12.346, 128.46].map {
     TripTimeline.distance($0, locale: Locale(identifier: locale)).replacingOccurrences(of: "\u{A0}", with: " ")
   }
   #expect(distances == shown)
