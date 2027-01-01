@@ -448,12 +448,27 @@ async function tailBackend(flags) {
   return stop;
 }
 
-function runTests(udid, url, selectors, expected) {
+function testCommand(url) {
+  const products = isCI && process.env.E2E_TEST_PRODUCTS;
+  if (products) {
+    const plans = readdirSync(products).filter((file) =>
+      file.endsWith(".xctestrun"),
+    );
+    if (plans.length !== 1) throw new Error("Expected one simulator test plan");
+    const configured = run("python3", [
+      join(ROOT, "tools/configure-journeys.py"),
+      products,
+      url,
+    ]);
+    if (configured.status !== 0)
+      throw new Error("Cannot configure the simulator test products");
+    return ["test-without-building", "-xctestrun", join(products, plans[0])];
+  }
   const billing = run(join(IOS, "Config/prepare-billing.sh"), ["Debug"]);
   if (billing.status !== 0) {
     throw new Error(`prepare-billing.sh failed: ${billing.stderr}`);
   }
-  const args = [
+  return [
     "test",
     "-project",
     join(IOS, "Shelvr.xcodeproj"),
@@ -461,19 +476,25 @@ function runTests(udid, url, selectors, expected) {
     SCHEME,
     "-configuration",
     "Debug",
-    "-destination",
-    `platform=iOS Simulator,id=${udid}`,
-    ...(isCI ? [] : ["-jobs", "3"]),
     "-derivedDataPath",
     join(WORK, "derived"),
-    "-resultBundlePath",
-    join(WORK, `result-${Date.now()}.xcresult`),
     `SHELVR_CONVEX_URL=${url}`,
     "SHELVR_APP_ID=app.shelvr.save.e2e",
     "INFOPLIST_KEY_CFBundleDisplayName=Shelvr E2E",
     "SHELVR_URL_SCHEME=shelvr-e2e",
     "SHELVR_POSTHOG_TOKEN=",
     "SHELVR_SENTRY_DSN=",
+  ];
+}
+
+function runTests(udid, url, selectors, expected) {
+  const args = [
+    ...testCommand(url),
+    "-destination",
+    `platform=iOS Simulator,id=${udid}`,
+    ...(isCI ? [] : ["-jobs", "3"]),
+    "-resultBundlePath",
+    join(WORK, `result-${Date.now()}.xcresult`),
     ...selectors,
   ];
   const logPath = join(WORK, "xcodebuild.log");
