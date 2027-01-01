@@ -791,28 +791,69 @@ describe("addTripStop", () => {
     },
   );
 
-  it("rejects ambiguous name-only adds and retries without moving the first branch", async () => {
+  it("lets an app that sends only a name add the first branch, and never moves it", async () => {
     const { base, t, tripId, itemId } = await setup([]);
     await base.run((ctx) =>
       ctx.db.patch(itemId, { placePins: [first, second] }),
     );
-    const place = { kind: "save" as const, itemId, name: cafe.name };
-    const oldAdd = () =>
-      t.mutation(api.tripPlannerData.addTripStop, { tripId, day: 2, place });
-    await expect(oldAdd()).rejects.toThrow("Place not found");
-    expect(await counts(base, tripId)).toEqual({ stopCount: 0, savedCount: 0 });
-    const [one] = await t.query(api.tripPlannerData.tripSavePlaces, { tripId });
-    const firstId = await t.mutation(api.tripPlannerData.addTripStop, {
-      tripId,
-      day: 1,
-      place: { ...place, location: one.location },
-    });
-    await expect(oldAdd()).rejects.toThrow("Place not found");
+    const add = (day: number) =>
+      t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day,
+        place: { kind: "save", itemId, name: cafe.name },
+      });
+    const firstId = await add(1);
+    await expect(add(2)).rejects.toThrow("Place not found");
     expect(
       await t.query(api.tripPlannerData.getTripPlan, { tripId }),
     ).toMatchObject({
       days: [[{ _id: firstId, appleId: "A" }], []],
     });
+  });
+
+  it.each([true, false])(
+    "adds a place the save holds twice (with its location: %s)",
+    async (exact) => {
+      const { base, t, tripId, itemId } = await setup([]);
+      await base.run((ctx) =>
+        ctx.db.patch(itemId, { placePins: [first, first] }),
+      );
+      const offered = () =>
+        t.query(api.tripPlannerData.tripSavePlaces, { tripId });
+      const [{ location }, ...others] = await offered();
+      expect(others).toEqual([]);
+      await t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        place: {
+          kind: "save",
+          itemId,
+          name: cafe.name,
+          ...(exact && { location }),
+        },
+      });
+      expect(await layout(t, tripId)).toEqual({
+        days: [[cafe.name], []],
+        unplanned: [],
+      });
+      expect(await offered()).toEqual([]);
+    },
+  );
+
+  it("does not offer a place again when its pin gains an Apple id a few metres away", async () => {
+    const { base, t, tripId, itemId } = await setup([]);
+    await base.run((ctx) =>
+      ctx.db.patch(itemId, { placePins: [{ ...cafe, lat: 38.70005 }] }),
+    );
+    await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 1,
+      place: { kind: "save", itemId, name: cafe.name },
+    });
+    await base.run((ctx) => ctx.db.patch(itemId, { placePins: [first] }));
+    expect(
+      await t.query(api.tripPlannerData.tripSavePlaces, { tripId }),
+    ).toEqual([]);
   });
 
   it.each(["removal", "save edit"])(

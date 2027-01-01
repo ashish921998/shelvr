@@ -34,6 +34,7 @@ import {
   namedVisitMarkValidator,
 } from "./model/placeVisits";
 import { logEvent } from "./model/log";
+import { MATCH_KM } from "./model/matchDistance";
 import { listPlanClaimValidator } from "./model/sharedLists";
 import { rateLimiter } from "./model/rateLimiter";
 import {
@@ -914,8 +915,6 @@ async function savedStop(
           pin.lng === location.lng &&
           pin.appleId === location.appleId)),
   );
-  if (near === undefined && named.length !== 1)
-    throw new Error("Place not found");
   const pin =
     near === undefined
       ? named[0]
@@ -1049,8 +1048,9 @@ function sameChosenPin(
     return true;
   const sameName = (a: string, b: string) =>
     placeKey(splitSavedPlace(a).name) === placeKey(splitSavedPlace(b).name);
-  return source === "planner" && sameName(stop.name, next.name)
-    ? distanceKm(stop, next) <= SAME_PLACE_KM
+  return sameName(stop.name, next.name)
+    ? distanceKm(stop, next) <=
+        (source === "planner" ? SAME_PLACE_KM : MATCH_KM)
     : stop.lat === next.lat && stop.lng === next.lng;
 }
 
