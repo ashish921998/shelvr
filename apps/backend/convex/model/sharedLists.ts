@@ -161,7 +161,8 @@ export function savePlaces(
       (pin.lat === point.lat &&
         pin.lng === point.lng &&
         !otherVenue(pin, point)));
-  const matches = uniquePlacePins(selected ? pins.filter(isSelected) : pins);
+  const shown = point ? pins : uniquePlacePins(pins);
+  const matches = uniquePlacePins(selected ? shown.filter(isSelected) : shown);
   if (selected && matches.length !== 1) return [];
   return matches.map((pin) => ({
     itemId: item._id,

@@ -141,6 +141,95 @@ describe("addSavePlaces", () => {
     ).toMatchObject([{ lat: shown[0].lat, lng: shown[0].lng }]);
   });
 
+  it.each([
+    {
+      case: "two spellings of one name",
+      pins: [
+        { name: "Cafe Uno", ...near(10) },
+        { name: "Café Uno", ...near(12) },
+        { name: "Café Uno", ...near(14) },
+      ],
+      picked: { name: "Café Uno", ...near(14) },
+    },
+    {
+      case: "one venue under two names",
+      pins: [
+        { name: "Starbucks Reserve", ...near(10), appleId: "A" },
+        { name: "Starbucks", ...near(10), appleId: "A" },
+        { name: "Starbucks", ...near(50), appleId: "B" },
+      ],
+      picked: { name: "Starbucks", ...near(50), appleId: "B" },
+    },
+  ])(
+    "shares the only place the map shows under a name: $case",
+    async ({ pins, picked }) => {
+      const { base, owner, listId } = await listWithOwner();
+      const itemId = await seedSave(base, owner.userId, { pins });
+      const shown = (
+        await owner.t.query(api.mapPlaces.listMapPlaces, {})
+      ).filter((row) => row.itemId === itemId && row.name === picked.name);
+      expect(shown).toMatchObject([picked]);
+      expect(
+        await owner.t.mutation(api.sharedLists.addSavePlaces, {
+          listId,
+          itemId,
+          name: picked.name,
+        }),
+      ).toBe(1);
+      expect(
+        (await placeRows(base, listId)).filter((row) => row.itemId === itemId),
+      ).toMatchObject([picked]);
+    },
+  );
+
+  it("shares the exact point shown when another save covers its close namesake", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const name = "Cafe Uno";
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [
+        { name, ...near(10) },
+        { name, ...near(12), appleId: "B" },
+      ],
+    });
+    await seedSave(base, owner.userId, {
+      pins: [{ name, ...near(10), appleId: "A" }],
+    });
+    const shown = (await owner.t.query(api.mapPlaces.listMapPlaces, {})).filter(
+      (row) => row.itemId === itemId,
+    );
+    expect(shown).toMatchObject([{ ...near(12), appleId: "B" }]);
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        listId,
+        itemId,
+        name,
+        location: { ...near(12), appleId: "B" },
+      }),
+    ).toBe(1);
+    expect(
+      (await placeRows(base, listId)).filter((row) => row.itemId === itemId),
+    ).toMatchObject([{ ...near(12), appleId: "B" }]);
+  });
+
+  it("never gives one branch another branch's Apple ID", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [
+        { name: "Cafe Uno", ...near(10) },
+        { name: "Café Uno", ...near(10), appleId: "A" },
+        { name: "Cafe Uno", ...near(12), appleId: "B" },
+      ],
+    });
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        listId,
+        itemId,
+        name: "Cafe Uno",
+      }),
+    ).toBe(0);
+    expect(await placeCount(base, listId)).toBe(2);
+  });
+
   it("needs an ID to disambiguate two different venues at the same point", async () => {
     const { base, owner, listId } = await listWithOwner();
     const name = "Cafe Uno";
