@@ -45,10 +45,14 @@ type MapPlace = {
   imageUrl?: string;
 };
 
-type SavedPin = MapPlace & { cityFromSave?: string };
+type SavedPin = MapPlace & {
+  cityFromSave?: string;
+  identified?: Pick<MapPlace, "name" | "lat" | "lng" | "city">;
+};
 
 function mergeVenue(kept: SavedPin, repeat: SavedPin): SavedPin {
   const merged = mergeVenueKinds(kept, repeat);
+  if (kept.itemId === repeat.itemId) merged.identified ??= repeat.identified;
   const { cityFromSave: city } = kept;
   const other = repeat.cityFromSave;
   if (!city || !other || cityKey(city) === cityKey(other)) return merged;
@@ -84,14 +88,17 @@ export const listMapPlaces = authedQuery({
     for (const item of saves) {
       const only = soleCity(item.cities);
       for (const pin of item.placePins ?? []) {
-        pins.push({
-          itemId: item._id,
+        const point = {
           name: pin.name,
           lat: pin.lat,
           lng: pin.lng,
           ...(pin.city ? { city: pin.city } : {}),
+        };
+        pins.push({
+          itemId: item._id,
+          ...point,
           cityFromSave: pin.city || only,
-          ...(pin.appleId ? { appleId: pin.appleId } : {}),
+          ...(pin.appleId ? { appleId: pin.appleId, identified: point } : {}),
           ...(pin.category ? { category: pin.category } : {}),
           ...(pin.cuisine ? { cuisine: pin.cuisine } : {}),
           kinds: placeKinds(pin.category, item.tags, pin.cuisine),
@@ -106,11 +113,12 @@ export const listMapPlaces = authedQuery({
       saves,
       new Set(shown.map((pin) => pin.itemId)),
     );
-    return shown.map(({ cityFromSave, ...pin }) => {
-      const city = pin.city ?? cityFromSave;
+    return shown.map(({ cityFromSave, identified, ...pin }) => {
+      const city = identified?.city ?? pin.city ?? cityFromSave;
       const imageUrl = images.get(pin.itemId);
       return {
         ...pin,
+        ...identified,
         ...(city ? { city } : {}),
         ...(imageUrl === undefined ? {} : { imageUrl }),
       };
