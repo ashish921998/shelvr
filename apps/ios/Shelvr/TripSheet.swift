@@ -37,6 +37,7 @@ struct TripSheet<Header: View, Content: View>: View {
   @GestureState private var drag: CGFloat = 0
   @Environment(\.palette) private var palette
   @Environment(\.copy) private var copy
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     let height = min(heights.full, max(heights.peek * 0.6, heights[detent] - drag))
@@ -52,6 +53,7 @@ struct TripSheet<Header: View, Content: View>: View {
           let target = heights[detent] - value.predictedEndTranslation.height
           withAnimation(.snappy) { detent = heights.nearest(to: target) }
         })
+      .layoutPriority(typeSize.isAccessibilitySize ? 0 : 1)
       content.frame(maxHeight: .infinity, alignment: .top)
     }
     .frame(height: height, alignment: .top)
