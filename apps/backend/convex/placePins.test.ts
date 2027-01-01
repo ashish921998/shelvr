@@ -683,17 +683,18 @@ describe("placePins", () => {
     ]);
   });
   it("limits the lookup to the countries the post names, unless the owner edited the places", async () => {
-    const { limits } = await withMaps(false, "Another venue");
-    const { t, itemId } = await setup(["Uluru"]);
+    const { limits, queries } = await withMaps(false, "Another venue");
+    const { t, itemId } = await setup(["Uluru"], { read: ["Uluru"] });
     await t.run((ctx) => ctx.db.patch(itemId, { placeCountries: ["AU"] }));
     await t.action(internal.placePins.locateItem, { itemId });
     expect(new Set(limits())).toEqual(new Set(["AU"]));
-    const before = limits().length;
+    const before = { limits: limits().length, queries: queries().length };
     await t.run((ctx) =>
       ctx.db.patch(itemId, { placesEdited: true, placePins: undefined }),
     );
     await t.action(internal.placePins.locateItem, { itemId, refresh: true });
-    expect(limits()).toHaveLength(before);
+    expect(queries().length).toBeGreaterThan(before.queries);
+    expect(limits()).toHaveLength(before.limits);
     expect(await t.run((ctx) => ctx.db.get(itemId))).toHaveProperty(
       "placeCountries",
       ["AU"],

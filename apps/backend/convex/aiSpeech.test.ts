@@ -573,6 +573,7 @@ function placesModel(
     captionLocations?: { name: string; location: string }[];
     spokenLocations?: { name: string; location: string }[];
     captionCuisines?: { name: string; cuisine: string }[];
+    countries?: string[];
     spokenCuisines?: { name: string; cuisine: string }[];
   } = {},
 ) {
@@ -585,6 +586,7 @@ function placesModel(
           cities: video.spokenCities ?? [],
           placeLocations: video.spokenLocations,
           placeCuisines: video.spokenCuisines,
+          placeCountries: video.countries,
         },
       };
     }
@@ -598,6 +600,7 @@ function placesModel(
         places: video.caption ?? [],
         placeLocations: video.captionLocations,
         placeCuisines: video.captionCuisines,
+        placeCountries: video.countries,
         placesVideo: video.placesVideo ?? true,
       },
     };
@@ -635,6 +638,18 @@ describe("processItem places from a video's speech", () => {
     placesModel([], { caption: ["Carette"], cities: ["Paris"] });
     const second = await reprocess(t, item._id);
     expect(second?.placeLocations).toEqual(item.placeLocations);
+  });
+  it("takes countries from a rerun that names every place a save already had", async () => {
+    placesModel([], { caption: ["Louvre"], cities: ["Paris"] });
+    const t = newConvexTest();
+    const item = await process(t);
+    if (!item) throw new Error("Missing test save");
+    expect(item.placeCountries ?? []).toEqual([]);
+    const video = { cities: ["Paris"], countries: ["FR"] };
+    placesModel([], { ...video, caption: ["Orsay"] });
+    expect((await reprocess(t, item._id))?.placeCountries).toEqual([]);
+    placesModel([], { ...video, caption: ["Orsay", "Louvre"] });
+    expect((await reprocess(t, item._id))?.placeCountries).toEqual(["FR"]);
   });
   it("tries speech when TikTok has no caption to classify", async () => {
     serveEmptyOEmbed();

@@ -427,6 +427,10 @@ function onlyVenueNamed(
     : undefined;
 }
 
+const namesSchema = z.object({
+  results: z.array(z.object({ name: z.string() }).partial().catch({})),
+});
+
 function inCountries(body: unknown, countries: readonly string[]): unknown {
   const reply = replySchema.safeParse(body);
   if (countries.length === 0 || !reply.success) return body;
@@ -438,6 +442,25 @@ function inCountries(body: unknown, countries: readonly string[]): unknown {
       return code === undefined || countries.includes(code);
     }),
   };
+}
+
+function isOnlyAbroad(
+  name: string,
+  replies: readonly unknown[],
+  countries: readonly string[],
+): boolean {
+  const key = squash(name);
+  const isNamed = (body: unknown) => {
+    const places = namesSchema.safeParse(body);
+    return (
+      places.success &&
+      places.data.results.some((place) => squash(place.name ?? "") === key)
+    );
+  };
+  return (
+    replies.some(isNamed) &&
+    !replies.some((body) => isNamed(inCountries(body, countries)))
+  );
 }
 
 export async function appleMapsFind(
@@ -463,10 +486,13 @@ export async function appleMapsFind(
     );
   const replies: unknown[] = [];
   const anywhere = await find(false, replies);
-  const found =
-    anywhere === null && countries.length > 0 ? await find(true, []) : anywhere;
-  if (found === null || found === UNAVAILABLE || !found.appleId) return found;
   const name = typeof kind === "object" ? kind.name : query;
+  const isUnsure =
+    countries.length > 0 &&
+    anywhere !== UNAVAILABLE &&
+    (anywhere === null || isOnlyAbroad(name, replies, countries));
+  const found = isUnsure ? ((await find(true, [])) ?? anywhere) : anywhere;
+  if (found === null || found === UNAVAILABLE || !found.appleId) return found;
   const onlyVenue = onlyVenueNamed(name, found.appleId, replies);
   return onlyVenue ? { ...found, onlyVenue } : found;
 }

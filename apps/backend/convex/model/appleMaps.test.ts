@@ -420,7 +420,9 @@ describe("appleMapsFind", () => {
     const at = (lat: number, countryCode?: string) => ({
       name: "Cape Point",
       id: `I${lat}`,
+      poiCategory: "Landmark",
       countryCode,
+      structuredAddress: { locality: "Cape Town" },
       coordinate: { latitude: lat, longitude: 0 },
     });
     type Place = ReturnType<typeof at>;
@@ -457,6 +459,40 @@ describe("appleMapsFind", () => {
     expect((await find(["ZA"], [gambia])).found).toBeNull();
     expect((await find([], [gambia])).found).toMatchObject({ lat: 13 });
   });
+
+  it.each([
+    ["Old San Juan", ["PR", "DO"], "US", "DO"],
+    ["Cape Point", ["ZA"], "GM", "ZA"],
+  ])(
+    "looks for %s in %j before it settles for a venue of another name",
+    async (name, countries, filedUnder, other) => {
+      const at = (name: string, countryCode: string) => ({
+        name,
+        id: `${name} ${countryCode}`,
+        poiCategory: "Hotel",
+        countryCode,
+        coordinate: { latitude: 1, longitude: 1 },
+      });
+      const hotel = at("Hotel Elsewhere", other);
+      const limited = at(name, name === "Cape Point" ? "ZA" : "US");
+      const found = await appleMapsFind(
+        "t",
+        { target: "place", name },
+        name,
+        undefined,
+        vi.fn(async (input: string) =>
+          Response.json({
+            results: input.includes("limitToCountries")
+              ? [hotel, limited]
+              : [at(name, filedUnder), hotel],
+          }),
+        ) as unknown as typeof fetch,
+        false,
+        countries,
+      );
+      expect(found).toMatchObject({ appleId: limited.id });
+    },
+  );
 
   it.each([
     ["only one has the name", ["US"], "US"],

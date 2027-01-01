@@ -27,6 +27,7 @@ import {
   countriesOfAll,
   normalizeCountries,
   normalizePlaceLocations,
+  savedPlaceKey,
 } from "./model/itemFields";
 import { CUISINES } from "./model/placeKinds";
 import { logEvent } from "./model/log";
@@ -916,6 +917,11 @@ async function fromSpeech(
   if (!item.places?.length) {
     return { spoken: { ...spoken, cities }, failed };
   }
+  const reread = new Set(
+    (spoken.places ?? result.places ?? []).map((name) =>
+      savedPlaceKey(name, cities),
+    ),
+  );
   return {
     failed,
     spoken: {
@@ -926,7 +932,15 @@ async function fromSpeech(
         ...item.places,
       ]),
       placesHeard: spoken.placesHeard ?? item.placesHeard,
-      placeCountries: countriesOfAll([{ ...result, ...spoken }, item]),
+      placeCountries: countriesOfAll([
+        { ...result, ...spoken },
+        {
+          places: item.places.filter(
+            (name) => !reread.has(savedPlaceKey(name, cities)),
+          ),
+          placeCountries: item.placeCountries,
+        },
+      ]),
       placeLocations: normalizePlaceLocations(
         [
           ...(spoken.placeLocations ?? result.placeLocations ?? []),
