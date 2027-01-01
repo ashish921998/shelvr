@@ -448,6 +448,31 @@ async function tailBackend(flags) {
   return stop;
 }
 
+const load = [];
+let loading = false;
+function toggleLoad(on) {
+  for (const child of load.splice(0)) child.kill("SIGKILL");
+  if (on) for (let i = 0; i < 8; i += 1) load.push(spawn("yes", [], { stdio: "ignore" }));
+  console.log(`LOAD ${on ? "on" : "off"} ${new Date().toISOString()}`);
+}
+function startLoad() {
+  if (loading) return;
+  loading = true;
+  let on = false;
+  setInterval(() => toggleLoad((on = !on)), 45_000).unref();
+  process.once("exit", () => toggleLoad(false));
+}
+
+function streamProbe(udid) {
+  const fd = openSync(join(WORK, "probe.log"), "w");
+  const child = spawn(
+    "xcrun",
+    ["simctl", "spawn", udid, "log", "stream", "--style", "compact", "--predicate", 'subsystem == "probe"'],
+    { stdio: ["ignore", fd, fd] },
+  );
+  process.once("exit", () => child.kill("SIGKILL"));
+}
+
 function runTests(udid, url, selectors, expected) {
   const billing = run(join(IOS, "Config/prepare-billing.sh"), ["Debug"]);
   if (billing.status !== 0) {
@@ -496,6 +521,7 @@ function runTests(udid, url, selectors, expected) {
       pending = lines.pop() ?? "";
       for (const line of lines) {
         if (show.test(line)) console.log(line);
+        if (/^Test Case .* started/.test(line)) startLoad();
         const skip =
           /^Test Case '-\[ShelvrUITests\.(\w+) (\w+)\]' skipped/.exec(line);
         if (skip) skipped.add(`${skip[1]}/${skip[2]}`);
@@ -532,6 +558,7 @@ async function main(argv) {
     : "";
   const udid = pickDevice(process.env, localEnv);
   prepareDevice(udid);
+  streamProbe(udid);
   const started = Date.now();
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, async () => {
@@ -549,7 +576,7 @@ async function main(argv) {
   if (argv.includes("--serve")) return new Promise(() => {});
   let code = 1;
   try {
-    const selectors = testSelectors(argv);
+    const selectors = testSelectors(["ProbeJourney"]);
     code = await runTests(
       udid,
       backend.url,

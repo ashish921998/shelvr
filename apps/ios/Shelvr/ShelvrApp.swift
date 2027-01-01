@@ -19,6 +19,7 @@ struct ShelvrApp: App {
   }
 
   init() {
+    Probe.install()
     URLCache.shared = URLCache(memoryCapacity: 32 * 1024 * 1024, diskCapacity: 256 * 1024 * 1024)
     if !Self.showingCatalog { Analytics.start() }
     CrashReporting.start()
