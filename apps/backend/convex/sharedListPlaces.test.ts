@@ -461,8 +461,29 @@ describe("addSavePlaces", () => {
   const cafe = { name: "Cafe Uno", city: "Lisbon", ...near(10) };
   const adjacent = { ...cafe, ...near(11) };
   const distant = { ...cafe, ...near(50) };
+  const venue = { ...cafe, appleId: "A" };
+  const repeat = { ...adjacent, appleId: "A" };
 
   it.each([
+    {
+      scenario: "the owner removes a displaced copy of the same Apple venue",
+      before: [venue, repeat],
+      edits: [[venue]],
+      count: 1,
+    },
+    {
+      scenario:
+        "the owner removes the displayed point of a repeated Apple venue",
+      before: [venue, repeat],
+      edits: [[repeat]],
+      count: 0,
+    },
+    {
+      scenario: "the removed point has a different Apple ID",
+      before: [venue, { ...adjacent, appleId: "B" }],
+      edits: [[venue]],
+      count: 0,
+    },
     {
       scenario: "the other branch moves into the removed branch's city",
       before: [cafe, { ...distant, city: "Oeiras" }],

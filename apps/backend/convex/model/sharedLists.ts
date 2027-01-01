@@ -190,10 +190,17 @@ export function requiresShareLocation(
   name: string,
   city?: string,
 ) {
-  const matching = (source: ShareSource) =>
-    (city ? pinsForCity(source, city) : (source.placePins ?? [])).filter(
-      (pin) => pin.name === name,
-    );
+  const matching = (source: ShareSource) => {
+    const pins = city ? pinsForCity(source, city) : (source.placePins ?? []);
+    const seen = new Set<string>();
+    return pins.filter((pin) => {
+      if (pin.name !== name) return false;
+      if (!pin.appleId) return true;
+      if (seen.has(pin.appleId)) return false;
+      seen.add(pin.appleId);
+      return true;
+    });
+  };
   const original = matching(before);
   const remaining = matching(after);
   if (!original.length) return false;
