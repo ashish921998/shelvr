@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
 import { parse } from "yaml";
 
 const workflow = readFileSync(".github/workflows/e2e-ios.yml", "utf8");
@@ -33,7 +34,7 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
   assert.ok(lookup.with.key.includes("steps.build.outputs.inputs"));
   assert.ok(lookup.with.key.includes("steps.build.outputs.platform"));
   assert.equal(lookup.with["restore-keys"], undefined);
-  assert.equal(build.if, "steps.products.outputs.cache-hit != 'true'");
+  assert.ok(build.run.includes('xcrun simctl boot "$E2E_DEVICE"'));
   assert.match(build.run, /-onlyUsePackageVersionsFromResolvedFile/);
   assert.ok(
     build.run.includes("-resultBundlePath apps/ios/build/e2e/build.xcresult"),
@@ -46,6 +47,32 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
     ),
   );
   assert.ok(on.pull_request.paths.includes("tools/configure-journeys.py"));
+});
+
+test("a PR miss keeps the ordinary test command and only trusted misses compile for reuse", () => {
+  const build = steps.find((step) => step.id === "compile");
+  const use = steps.find((step) => step.run?.includes("E2E_TEST_PRODUCTS="));
+  const save = steps.find((step) =>
+    step.uses?.startsWith("actions/cache/save@"),
+  );
+  const tests = steps.find((step) => step.run === "pnpm e2e:ios");
+  assert.ok(steps.indexOf(use) < steps.indexOf(tests));
+  assert.equal(tests.env.E2E_TEST_PRODUCTS, undefined);
+  for (const event of ["pull_request", "push", "workflow_dispatch"]) {
+    for (const hit of ["true", "false", ""]) {
+      const context = {
+        github: { event_name: event },
+        steps: { products: { outputs: { hit } } },
+      };
+      const enabled = (step) =>
+        runInNewContext(step.if.replaceAll("cache-hit", "hit"), context);
+      const compile = event !== "pull_request" && hit !== "true";
+      assert.equal(enabled(build), compile);
+      assert.equal(enabled(save), compile);
+      context.steps.compile = { outcome: compile ? "success" : "skipped" };
+      assert.equal(enabled(use), compile || hit === "true");
+    }
+  }
 });
 
 test("only test products are saved, before runtime configuration and never by PRs", () => {
