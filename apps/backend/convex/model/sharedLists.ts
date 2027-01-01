@@ -137,6 +137,10 @@ export function foundPlace(input: TripPlace & { city: string }): NewListPlace {
   return { ...place, city };
 }
 
+export function legacyShareKey(name: string, city?: string) {
+  return JSON.stringify([name, city && cityKey(city)]);
+}
+
 export function savePlaces(
   item: Pick<
     Doc<"items">,

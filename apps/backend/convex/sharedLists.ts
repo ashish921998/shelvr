@@ -33,6 +33,7 @@ import {
   inviteToken,
   invitePreviewValidator,
   isNewPlace,
+  legacyShareKey,
   listCities,
   listCovered,
   listMembers,
@@ -517,7 +518,11 @@ export const addSavePlaces = authedMutation({
         : { name: args.name, location: args.location };
     const visible = await visibleSave(ctx, item);
     if (selected && !selected.location) {
-      if (item.shareByLocation?.includes(selected.name)) return 0;
+      if (
+        item.legacyShareKeys &&
+        !item.legacyShareKeys.includes(legacyShareKey(selected.name, city))
+      )
+        return 0;
       if (
         visible.placePins?.length !== item.placePins?.length &&
         savePlaces(item, city, selected).length !== 1

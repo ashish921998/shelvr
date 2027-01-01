@@ -22,6 +22,7 @@ import {
 import { isStillPinned } from "./model/placeEvidence";
 import { splitSavedPlace } from "./model/plan";
 import { buildSearchText } from "./model/searchText";
+import { legacyShareKey } from "./model/sharedLists";
 import { syncSavePlace } from "./model/savePlaces";
 import { placesFromAnySource } from "./placePins";
 import { requireProEntitlement } from "./subscriptions";
@@ -246,28 +247,34 @@ function editedScope(
   };
 }
 
-function shareByLocation(
+function retainedShareKeys(
   item: Doc<"items">,
   pins: NonNullable<Doc<"items">["placePins"]>,
+  cities: string[],
 ) {
-  const names = new Set(item.shareByLocation);
-  for (const old of item.placePins ?? []) {
-    if (
-      !pins.some(
-        (pin) =>
-          pin.name === old.name &&
-          pin.lat === old.lat &&
-          pin.lng === old.lng &&
-          pin.appleId === old.appleId,
-      )
-    ) {
-      names.add(old.name);
-    }
+  const removed =
+    item.placePins?.filter(
+      (old) =>
+        !pins.some(
+          (pin) =>
+            pin.name === old.name &&
+            pin.lat === old.lat &&
+            pin.lng === old.lng &&
+            pin.appleId === old.appleId,
+        ),
+    ) ?? [];
+  if (!removed.length && !item.legacyShareKeys) return undefined;
+  const keys = (pin: EditablePlace, scope: string[]) => {
+    const city = pin.city ?? (scope.length === 1 ? scope[0] : undefined);
+    return [legacyShareKey(pin.name), legacyShareKey(pin.name, city)];
+  };
+  const allowed = new Set(pins.flatMap((pin) => keys(pin, cities)));
+  for (const pin of removed) {
+    for (const key of keys(pin, item.cities ?? [])) allowed.delete(key);
   }
-  const kept = [...names].filter((name) =>
-    pins.some((pin) => pin.name === name),
+  return [...allowed].filter(
+    (key) => !item.legacyShareKeys || item.legacyShareKeys.includes(key),
   );
-  return kept.length ? kept : undefined;
 }
 
 export const savePlaces = authedMutation({
@@ -324,7 +331,7 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
-      shareByLocation: shareByLocation(item, placePins),
+      legacyShareKeys: retainedShareKeys(item, placePins, cities),
       confirmedPlaces: item.confirmedPlaces?.filter((evidence) =>
         isStillPinned(evidence, placePins),
       ),

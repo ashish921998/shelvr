@@ -205,6 +205,62 @@ describe("addSavePlaces", () => {
     ).not.toBeNull();
   });
 
+  it("keeps an older client's selection valid in the unchanged city", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const name = "Cafe Uno";
+    const itemId = await seedSave(base, owner.userId, {
+      cities: ["Lisbon", "Porto"],
+      pins: [
+        { name, city: "Lisbon", ...near(10) },
+        { name, city: "Porto", lat: 41.15, lng: -8.61 },
+      ],
+    });
+    const edit = await owner.t.query(api.placeCorrections.getPlaces, {
+      itemId,
+    });
+    if (!edit) throw new Error("Missing save");
+    await owner.t.mutation(api.placeCorrections.savePlaces, {
+      itemId,
+      version: edit.version,
+      places: edit.places.filter((p) => p.city === "Lisbon"),
+    });
+    const args = { listId, itemId, name };
+    expect(await owner.t.mutation(api.sharedLists.addSavePlaces, args)).toBe(0);
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        ...args,
+        city: "lisbon",
+      }),
+    ).toBe(1);
+  });
+
+  it("refuses an old share when the name returns at a new point in a later edit", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const name = "Cafe Uno";
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [{ name, ...near(10) }],
+    });
+    for (const places of [[], [{ name, city: "Lisbon", ...near(50) }]]) {
+      const edit = await owner.t.query(api.placeCorrections.getPlaces, {
+        itemId,
+      });
+      if (!edit) throw new Error("Missing save");
+      await owner.t.mutation(api.placeCorrections.savePlaces, {
+        itemId,
+        version: edit.version,
+        places,
+      });
+    }
+    const args = { listId, itemId, name, city: "Lisbon" };
+    expect(await owner.t.mutation(api.sharedLists.addSavePlaces, args)).toBe(0);
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        ...args,
+        location: near(50),
+      }),
+    ).toBe(1);
+  });
+
   it("adds only the named place when given one", async () => {
     const { base, owner, listId } = await listWithOwner();
     const itemId = await seedSave(base, owner.userId, {
