@@ -82,14 +82,6 @@ jobs:
           path: ${{ runner.temp }}/journeys/Build/Products
           key: ios-journeys-${{ steps.build.outputs.platform }}-${{ steps.build.outputs.inputs }}
 
-      - name: Restore Swift package repositories
-        id: packages
-        if: steps.products.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: ${{ runner.temp }}/journeys/SourcePackages/repositories
-          key: ios-swiftpm-${{ steps.build.outputs.platform }}-${{ hashFiles('apps/ios/**/Package.resolved') }}
-
       - name: Build the app and UI tests without runtime credentials
         if: steps.products.outputs.cache-hit != 'true'
         run: |
@@ -110,13 +102,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/journeys/Build/Products
           key: ${{ steps.products.outputs.cache-primary-key }}
-
-      - name: Save Swift package repositories
-        if: github.event_name != 'pull_request' && steps.products.outputs.cache-hit != 'true' && steps.packages.outputs.cache-hit != 'true'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: ${{ runner.temp }}/journeys/SourcePackages/repositories
-          key: ${{ steps.packages.outputs.cache-primary-key }}
 
       - name: Run the journeys
         env:

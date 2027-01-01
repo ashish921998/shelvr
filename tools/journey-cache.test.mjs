@@ -48,30 +48,25 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
   assert.ok(on.pull_request.paths.includes("tools/configure-journeys.py"));
 });
 
-test("both caches are saved before runtime configuration and never written by PRs", () => {
+test("only test products are saved, before runtime configuration and never by PRs", () => {
   const configure = steps.findIndex(
     (step) => step.env?.EXPO_PUBLIC_REVENUECAT_TEST_KEY,
   );
   const saves = steps.filter((step) =>
     step.uses?.startsWith("actions/cache/save@"),
   );
-  assert.equal(saves.length, 2);
+  assert.equal(saves.length, 1);
   assert.doesNotMatch(JSON.stringify(steps.slice(0, configure)), /secrets\./);
-  for (const save of saves) {
-    assert.ok(steps.indexOf(save) < configure);
-    assert.match(save.if, /github.event_name != 'pull_request'/);
-    assert.match(
-      save.with.path,
-      /^\$\{\{ runner\.temp \}\}\/journeys\/(Build\/Products|SourcePackages\/repositories)$/,
-    );
-    assert.ok(
-      steps.some(
-        (step) =>
-          step.uses?.startsWith("actions/cache/restore@") &&
-          step.with.path === save.with.path,
-      ),
-    );
-  }
+  const [save] = saves;
+  assert.ok(steps.indexOf(save) < configure);
+  assert.match(save.if, /github.event_name != 'pull_request'/);
+  assert.equal(save.with.path, "${{ runner.temp }}/journeys/Build/Products");
+  const lookup = steps.find((step) => step.id === "products");
+  assert.equal(save.with.path, lookup.with.path);
+  assert.equal(
+    save.with.key,
+    "${{ steps.products.outputs.cache-primary-key }}",
+  );
 });
 
 function fixture(t) {
