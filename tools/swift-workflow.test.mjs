@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
 import { createRepo } from "./temp-repo.mjs";
@@ -135,13 +135,23 @@ test("a pull request starts the Swift jobs exactly when it changes a listed path
     "apps/ios/Shelvr/Main.swift": "let main = 1\n",
   });
 
-  for (const path of paths) assert.match(path, /^[\w./*-]+$/);
-  const samples = paths.map((path) =>
-    path.replaceAll("**", "deep/er/file.txt").replaceAll("*", "sample"),
-  );
+  for (const path of paths) assert.match(path, /^!?[\w./*-]+$/);
+  const samples = paths
+    .filter((path) => !path.startsWith("!"))
+    .map((path) =>
+      path.replaceAll("**", "deep/er/file.txt").replaceAll("*", "sample"),
+    );
   for (const [path, expected] of [
     ...samples.map((path) => [path, true]),
     ["apps/ios/Shelvr/New.swift", true],
+    ["apps/ios/ShelvrKit/Tests/Tests.swift", true],
+    ["apps/ios/Config/prepare-billing.sh", true],
+    ["apps/ios/Shelvr.xcodeproj/project.pbxproj", true],
+    ["apps/ios/DESIGN.md", true],
+    ["apps/ios/ShelvrUITests/SaveLinkJourney.swift", false],
+    ["apps/ios/ShelvrUITests/Support/Wait.swift", false],
+    ["apps/ios/Config/release.sh", false],
+    ["apps/ios/ci_scripts/ci_post_clone.sh", false],
     [file, true],
     ["locales/en.json", true],
     ["apps/backend/convex/testdata/push/example.json", true],
@@ -153,6 +163,13 @@ test("a pull request starts the Swift jobs exactly when it changes a listed path
     ["locales/nested/en.json", false],
     [".github/workflows/ci.yml", false],
   ]) {
+    const onPush = paths.reduce((included, pattern) => {
+      const exclude = pattern.startsWith("!");
+      return matchesGlob(path, exclude ? pattern.slice(1) : pattern)
+        ? !exclude
+        : included;
+    }, false);
+    assert.equal(onPush, expected, path);
     mergePullRequest(repo, () =>
       repo.commit(path, {
         [path]: path === file ? `${source}\n` : "changed\n",
@@ -161,9 +178,27 @@ test("a pull request starts the Swift jobs exactly when it changes a listed path
     assert.equal(runScope(repo), `swift=${expected}`, path);
   }
 
+  mergePullRequest(repo, () =>
+    repo.commit("mixed", {
+      "apps/ios/ShelvrUITests/Support/Wait.swift": "test",
+      "apps/ios/Shelvr/App.swift": "app",
+    }),
+  );
+  assert.equal(runScope(repo), "swift=true");
   mergePullRequest(repo, () => {
     repo.git("mv", "apps/ios/ShareExtension/Old.swift", "Old.swift");
     repo.commit("move a Swift file out");
+  });
+  assert.equal(runScope(repo), "swift=true");
+
+  mergePullRequest(repo, () => {
+    repo.commit("UI test", { "apps/ios/ShelvrUITests/Journey.swift": "test" });
+    repo.git(
+      "mv",
+      "apps/ios/ShareExtension/Old.swift",
+      "apps/ios/ShelvrUITests/Old.swift",
+    );
+    repo.commit("move a source file into the UI test target");
   });
   assert.equal(runScope(repo), "swift=true");
 });
@@ -177,6 +212,13 @@ test("a stacked pull request counts the Swift changes it would carry into main",
   });
   for (const [branch, path, change, expected] of [
     ["swift-parent", "apps/ios/Shelvr/Parent.swift", "README.md", true],
+    [
+      "mixed-parent",
+      "apps/ios/Shelvr/Parent.swift",
+      "apps/ios/ShelvrUITests/Journey.swift",
+      true,
+    ],
+    ["ui-parent", "apps/ios/ShelvrUITests/Journey.swift", "README.md", false],
     ["docs-parent", "docs/parent.md", "README.md", false],
     [
       "undone-parent",
