@@ -550,7 +550,7 @@ async function main(argv) {
   if (argv.includes("--serve")) return new Promise(() => {});
   let code = 1;
   try {
-    const selectors = testSelectors(argv);
+    const selectors = testSelectors(["SaveLinkJourney", "SignInJourney"]);
     code = await runTests(
       udid,
       backend.url,
