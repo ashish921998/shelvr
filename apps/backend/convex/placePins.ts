@@ -54,6 +54,7 @@ import {
 } from "./model/trip";
 
 const MAX_PINS = MAX_ITEM_PLACES;
+const MAX_KM_FROM_LISTED_CITY = 300;
 const BACKFILL_PAGE = 100;
 const BACKFILL_STAGGER_MS = 250;
 const MAX_LOOKUP_ATTEMPTS = 3;
@@ -519,6 +520,25 @@ export const storePins = internalMutation({
   },
 });
 
+async function nearListedCities(
+  token: string,
+  pins: Pin[],
+  cities: string[],
+): Promise<Pin[]> {
+  if (cities.length < 2) return pins;
+  const farFrom = (points: LatLng[]) => (pin: Pin) =>
+    points.every((at) => distanceKm(pin, at) > MAX_KM_FROM_LISTED_CITY);
+  const inCities = pins.filter((pin) => inSourceCity(pin, cities).city);
+  if (!pins.some(farFrom(inCities))) return pins;
+  const centres = await Promise.all(
+    cities.map((city) => appleMapsLookup(token, "geocode", city)),
+  );
+  const known = centres.filter((centre) => centre !== null);
+  if (known.length < cities.length) return pins;
+  const isStray = farFrom([...inCities, ...known]);
+  return pins.filter((pin) => !isStray(pin));
+}
+
 async function lookUp(
   names: string[],
   city: string | undefined,
@@ -603,7 +623,11 @@ async function lookUp(
       ? [{ name, venue: at.onlyVenue }]
       : [],
   );
-  return { pins, confirmed, unavailable: unavailable.size > 0 };
+  return {
+    pins: await nearListedCities(token, pins, cities),
+    confirmed,
+    unavailable: unavailable.size > 0,
+  };
 }
 
 function savedLookup(

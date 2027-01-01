@@ -1378,6 +1378,65 @@ describe("placePins", () => {
     ]);
   });
 
+  it.each([
+    [
+      "leaves out a match far from every listed city",
+      ["Lisbon", "Rome"],
+      200,
+      ["Cafe", "Trattoria"],
+    ],
+    [
+      "keeps every match when Apple cannot answer for a city",
+      ["Lisbon", "Rome"],
+      500,
+      ["Cafe", "Trattoria", "Alma"],
+    ],
+    [
+      "keeps every match when the save lists no city",
+      [],
+      200,
+      ["Cafe", "Trattoria", "Alma"],
+    ],
+  ])("%s", async (_, cities, romeStatus, kept) => {
+    await stubAppleMapsEnv();
+    const { t, itemId, pins } = await setup(["Cafe", "Trattoria", "Alma"]);
+    await t.run((ctx) => ctx.db.patch(itemId, { cities }));
+    const places: Record<string, [string, number, number]> = {
+      Cafe: ["Lisbon", 38.72, -9.14],
+      Trattoria: ["Fiumicino", 41.77, 12.23],
+      Alma: ["Minneapolis", 44.98, -93.25],
+      Lisbon: ["Lisbon", 38.72, -9.14],
+      Rome: ["Rome", 41.9, 12.5],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) => {
+        const url = new URL(input);
+        if (url.pathname === "/v1/token")
+          return Response.json({ accessToken: "maps" });
+        const q = url.searchParams.get("q") ?? "";
+        if (q === "Rome" && romeStatus !== 200)
+          return new Response(null, { status: romeStatus });
+        const [locality, latitude, longitude] = places[q];
+        return Response.json({
+          results: [
+            {
+              id: `I${q}`,
+              name: q,
+              country: "Country",
+              poiCategory: "Restaurant",
+              structuredAddress: { locality },
+              coordinate: { latitude, longitude },
+            },
+          ],
+        });
+      }),
+    );
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect((await pins())?.map((pin) => pin.name)).toEqual(kept);
+    expect(await lookupJobs(t)).toEqual([]);
+  });
+
   it("keeps far-apart pins on a save that names several cities", async () => {
     const { t, itemId, pins } = await setup([
       "Time Out",
