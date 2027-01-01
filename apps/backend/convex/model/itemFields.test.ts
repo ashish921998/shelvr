@@ -92,6 +92,16 @@ describe("countriesOfAll", () => {
       countriesOfAll([{ places: ["Big Ben"], placeCountries: ["UK", "FR"] }]),
     ).toEqual([]);
   });
+
+  it("gives none for more than 20 countries, where one is easily left out", () => {
+    const codes =
+      "AU BR CA CH CL CN CZ DE EG ES FR GB GR IN IS IT JO JP KE KH".split(" ");
+    const first = { places: ["Big Ben"], placeCountries: codes.slice(0, 11) };
+    const second = { places: ["Petra"], placeCountries: codes.slice(11) };
+    const falls = { places: ["Victoria Falls"], placeCountries: ["ZW", "zw"] };
+    expect(countriesOfAll([first, second])).toEqual(codes);
+    expect(countriesOfAll([first, second, falls])).toEqual([]);
+  });
 });
 
 describe("normalizeCities", () => {

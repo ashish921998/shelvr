@@ -227,12 +227,15 @@ export function normalizeCities(raw: readonly string[] | undefined): string[] {
   return cities;
 }
 
+const MAX_PLACE_COUNTRIES = 20;
+
 export function normalizeCountries(
   raw: readonly string[] | undefined,
 ): string[] {
-  const codes = (raw ?? []).map((code) => code.trim().toUpperCase());
-  return codes.every((code) => countryName(code) !== undefined)
-    ? [...new Set(codes)]
+  const codes = new Set((raw ?? []).map((code) => code.trim().toUpperCase()));
+  return codes.size <= MAX_PLACE_COUNTRIES &&
+    [...codes].every((code) => countryName(code) !== undefined)
+    ? [...codes]
     : [];
 }
 
