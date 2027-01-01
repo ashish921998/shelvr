@@ -585,6 +585,7 @@ async function analyzeLinkItem(
       intents: intentsForPart(result.intents, part),
       places: part.places,
       cities: part.cities,
+      placeCountries: [],
       placeLocations: LIST_PINS_TAKE_NO_CLUES,
       ...(parts.length > 1 ? { title: part.title } : {}),
     },

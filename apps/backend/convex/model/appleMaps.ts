@@ -449,8 +449,7 @@ export async function appleMapsFind(
   includeCity = false,
   countries: readonly string[] = [],
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
-  const replies: unknown[] = [];
-  const find = (isLimited: boolean) =>
+  const find = (isLimited: boolean, replies: unknown[]) =>
     findPlace(
       accessToken,
       kind,
@@ -462,9 +461,10 @@ export async function appleMapsFind(
       isLimited,
       replies,
     );
-  const limited = await find(true);
+  const replies: unknown[] = [];
+  const anywhere = await find(false, replies);
   const found =
-    limited === null && countries.length > 0 ? await find(false) : limited;
+    anywhere === null && countries.length > 0 ? await find(true, []) : anywhere;
   if (found === null || found === UNAVAILABLE || !found.appleId) return found;
   const name = typeof kind === "object" ? kind.name : query;
   const onlyVenue = onlyVenueNamed(name, found.appleId, replies);
@@ -486,7 +486,7 @@ async function findPlace(
   if (near !== undefined) {
     params.set("searchLocation", `${near.lat},${near.lng}`);
   }
-  if (isLimited && countries.length > 0) {
+  if (isLimited) {
     params.set("limitToCountries", countries.join(","));
   }
   const path = kind === "geocode" ? "geocode" : "search";

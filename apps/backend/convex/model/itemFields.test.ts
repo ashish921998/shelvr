@@ -81,13 +81,16 @@ describe("normalizePlaceLocations", () => {
 
 describe("countriesOfAll", () => {
   it("joins known countries, and gives none when one list of places has none", () => {
-    const caption = { places: ["Uluru"], placeCountries: ["au", "ZZ"] };
+    const caption = { places: ["Uluru"], placeCountries: ["au"] };
     const speech = { places: ["Petra"], placeCountries: ["JO", "AU"] };
     expect(countriesOfAll([caption, speech, { places: [] }])).toEqual([
       "AU",
       "JO",
     ]);
     expect(countriesOfAll([caption, { places: ["Petra"] }])).toEqual([]);
+    expect(
+      countriesOfAll([{ places: ["Big Ben"], placeCountries: ["UK", "FR"] }]),
+    ).toEqual([]);
   });
 });
 

@@ -683,7 +683,7 @@ describe("placePins", () => {
     ]);
   });
   it("limits the lookup to the countries the post names, unless the owner edited the places", async () => {
-    const { limits } = await withMaps();
+    const { limits } = await withMaps(false, "Another venue");
     const { t, itemId } = await setup(["Uluru"]);
     await t.run((ctx) => ctx.db.patch(itemId, { placeCountries: ["AU"] }));
     await t.action(internal.placePins.locateItem, { itemId });

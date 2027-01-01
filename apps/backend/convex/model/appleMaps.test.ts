@@ -416,41 +416,82 @@ describe("appleMapsFind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it("asks again without the limit, and keeps only the listed countries or none", async () => {
-    const at = (name: string, lat: number, countryCode?: string) => ({
-      name,
-      id: `${name}-${lat}`,
+  it("keeps only the listed countries or none, then asks within the listed ones", async () => {
+    const at = (lat: number, countryCode?: string) => ({
+      name: "Cape Point",
+      id: `I${lat}`,
       countryCode,
       coordinate: { latitude: lat, longitude: 0 },
     });
-    const answers = (...results: ReturnType<typeof at>[]) =>
-      vi.fn(async (url: RequestInfo | URL) =>
-        Response.json({
-          results: String(url).includes("limitToCountries") ? [] : results,
-        }),
-      );
-    const find = (fetchImpl: typeof fetch, countries: string[]) =>
-      appleMapsFind(
+    type Place = ReturnType<typeof at>;
+    const find = async (
+      countries: string[],
+      anywhere: Place[],
+      limited: Place[] = [],
+    ) => {
+      const limits: (string | null)[] = [];
+      const found = await appleMapsFind(
         "t",
         { target: "place", name: "Cape Point" },
         "Cape Point",
         undefined,
-        fetchImpl,
+        vi.fn(async (input: string) => {
+          const limit = new URL(input).searchParams.get("limitToCountries");
+          limits.push(limit);
+          return Response.json({ results: limit ? limited : anywhere });
+        }) as unknown as typeof fetch,
         false,
         countries,
       );
-    const gambia = at("Cape Point", 13, "GM");
-    const africa = answers(gambia, at("Cape Point", -34, "ZA"));
-    expect(await find(africa, ["ZA", "NA"])).toMatchObject({ lat: -34 });
-    expect(String(africa.mock.calls[0]?.[0])).toContain(
-      "limitToCountries=ZA%2CNA",
-    );
-    expect(await find(answers(at("Cape Point", 5)), ["ZA"])).toMatchObject({
-      lat: 5,
-    });
-    expect(await find(answers(gambia), ["ZA"])).toBeNull();
-    expect(await find(answers(gambia), [])).toMatchObject({ lat: 13 });
+      return { found, limits: new Set(limits) };
+    };
+    const gambia = at(13, "GM");
+    const both = await find(["ZA"], [gambia, at(-34, "ZA")]);
+    expect(both.found).toMatchObject({ lat: -34 });
+    expect(both.limits).toEqual(new Set([null]));
+    expect((await find(["ZA"], [at(5)])).found).toMatchObject({ lat: 5 });
+    const second = await find(["ZA", "NA"], [gambia], [at(-34, "ZA")]);
+    expect(second.found).toMatchObject({ lat: -34 });
+    expect(second.found).not.toHaveProperty("onlyVenue");
+    expect(second.limits).toEqual(new Set([null, "ZA,NA"]));
+    expect((await find(["ZA"], [gambia])).found).toBeNull();
+    expect((await find([], [gambia])).found).toMatchObject({ lat: 13 });
   });
+
+  it.each([
+    ["only one has the name", ["US"], "US"],
+    ["another country has one too", ["US", "GB"], undefined],
+  ])(
+    "confirms a venue found in the listed countries when everywhere %s",
+    async (_name, codes, appleId) => {
+      const venue = (code: string) => ({
+        id: code,
+        name: "The Eagle",
+        poiCategory: "Restaurant",
+        countryCode: code,
+        structuredAddress: { locality: "Cambridge" },
+        coordinate: { latitude: 42, longitude: -71 },
+      });
+      const found = await appleMapsFind(
+        "token",
+        { target: "place", name: "The Eagle" },
+        "The Eagle, Cambridge",
+        undefined,
+        vi.fn(async (input: string) =>
+          Response.json({
+            results: (input.includes("limitToCountries") ? ["US"] : codes).map(
+              venue,
+            ),
+          }),
+        ) as unknown as typeof fetch,
+        false,
+        ["US"],
+      );
+      expect(found).toMatchObject({ appleId: "US" });
+      const confirmed = typeof found === "object" ? found?.onlyVenue : null;
+      expect(confirmed?.appleId).toBe(appleId);
+    },
+  );
 
   it("keeps a territory Apple files under another country's code", async () => {
     const fetchImpl = vi.fn(async () =>

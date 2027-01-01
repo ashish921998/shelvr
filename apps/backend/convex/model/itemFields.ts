@@ -231,7 +231,9 @@ export function normalizeCountries(
   raw: readonly string[] | undefined,
 ): string[] {
   const codes = (raw ?? []).map((code) => code.trim().toUpperCase());
-  return [...new Set(codes)].filter((code) => countryName(code) !== undefined);
+  return codes.every((code) => countryName(code) !== undefined)
+    ? [...new Set(codes)]
+    : [];
 }
 
 type PlacesIn = { places?: readonly string[]; placeCountries?: string[] };
