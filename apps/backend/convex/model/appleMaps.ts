@@ -427,6 +427,42 @@ function onlyVenueNamed(
     : undefined;
 }
 
+const namesSchema = z.object({
+  results: z.array(z.object({ name: z.string() }).partial().catch({})),
+});
+
+function inCountries(body: unknown, countries: readonly string[]): unknown {
+  const reply = replySchema.safeParse(body);
+  if (countries.length === 0 || !reply.success) return body;
+  const places = countrySchema.safeParse(body);
+  if (!places.success) return body;
+  return {
+    results: reply.data.results.filter((_, at) => {
+      const code = places.data.results[at]?.countryCode?.toUpperCase();
+      return code === undefined || countries.includes(code);
+    }),
+  };
+}
+
+function isOnlyAbroad(
+  name: string,
+  replies: readonly unknown[],
+  countries: readonly string[],
+): boolean {
+  const key = squash(name);
+  const isNamed = (body: unknown) => {
+    const places = namesSchema.safeParse(body);
+    return (
+      places.success &&
+      places.data.results.some((place) => squash(place.name ?? "") === key)
+    );
+  };
+  return (
+    replies.some(isNamed) &&
+    !replies.some((body) => isNamed(inCountries(body, countries)))
+  );
+}
+
 export async function appleMapsFind(
   accessToken: string,
   kind: "search" | "geocode" | SavedLookup,
@@ -434,19 +470,29 @@ export async function appleMapsFind(
   near?: LatLng,
   fetchImpl: typeof fetch = fetch,
   includeCity = false,
+  countries: readonly string[] = [],
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
+  const find = (isLimited: boolean, replies: unknown[]) =>
+    findPlace(
+      accessToken,
+      kind,
+      query,
+      near,
+      fetchImpl,
+      includeCity,
+      countries,
+      isLimited,
+      replies,
+    );
   const replies: unknown[] = [];
-  const found = await findPlace(
-    accessToken,
-    kind,
-    query,
-    near,
-    fetchImpl,
-    includeCity,
-    replies,
-  );
-  if (found === null || found === UNAVAILABLE || !found.appleId) return found;
+  const anywhere = await find(false, replies);
   const name = typeof kind === "object" ? kind.name : query;
+  const isUnsure =
+    countries.length > 0 &&
+    anywhere !== UNAVAILABLE &&
+    (anywhere === null || isOnlyAbroad(name, replies, countries));
+  const found = isUnsure ? ((await find(true, [])) ?? anywhere) : anywhere;
+  if (found === null || found === UNAVAILABLE || !found.appleId) return found;
   const onlyVenue = onlyVenueNamed(name, found.appleId, replies);
   return onlyVenue ? { ...found, onlyVenue } : found;
 }
@@ -458,11 +504,16 @@ async function findPlace(
   near: LatLng | undefined,
   fetchImpl: typeof fetch,
   includeCity: boolean,
+  countries: readonly string[],
+  isLimited: boolean,
   replies: unknown[],
 ): Promise<FoundPlace | null | typeof UNAVAILABLE> {
   const params = new URLSearchParams({ q: query.slice(0, 200) });
   if (near !== undefined) {
     params.set("searchLocation", `${near.lat},${near.lng}`);
+  }
+  if (isLimited) {
+    params.set("limitToCountries", countries.join(","));
   }
   const path = kind === "geocode" ? "geocode" : "search";
   const saved = typeof kind === "object" ? kind : null;
@@ -499,6 +550,7 @@ async function findPlace(
       return geographic ?? UNAVAILABLE;
     }
     replies.push(body);
+    if (!isLimited) body = inCountries(body, countries);
     const mixed = filter === "Poi,Address";
     const matches = saved
       ? (place: z.infer<typeof placeSchema>) =>

@@ -37,6 +37,7 @@ const classificationValidator = v.object({
   intents: v.optional(v.array(intentValidator)),
   cities: v.optional(v.array(v.string())),
   places: v.optional(v.array(v.string())),
+  placeCountries: v.optional(v.array(v.string())),
   placeLocations: v.optional(placeLocationsValidator),
   placeCuisines: v.optional(placeCuisinesValidator),
   placesHeard: v.optional(v.boolean()),
@@ -61,6 +62,7 @@ type Words = {
   intents: Doc<"items">["intents"];
   cities: string[] | undefined;
   places: string[] | undefined;
+  placeCountries: Doc<"items">["placeCountries"];
   placeLocations: Doc<"items">["placeLocations"];
   placeCuisines: Doc<"items">["placeCuisines"];
   placesHeard: boolean | undefined;
@@ -74,6 +76,7 @@ function readingWords(item: Doc<"items">, reading: Reading): Words {
     intents: item.intents ?? [],
     cities: item.cities,
     places: item.places,
+    placeCountries: item.placeCountries,
     placeLocations: item.placeLocations,
     placeCuisines: item.placeCuisines,
     placesHeard: item.placesHeard,
@@ -92,6 +95,7 @@ function classifiedWords(classification: Classification): Words {
         ? undefined
         : normalizePlaces(classification.places, classification.cities),
     placesHeard: classification.placesHeard,
+    placeCountries: classification.placeCountries,
     placeLocations:
       classification.placeLocations === undefined
         ? undefined
@@ -131,6 +135,7 @@ function settledTitle(item: Doc<"items">, words: Words): string | undefined {
 function keepEditedPlaces(item: Doc<"items">, words: Words): void {
   words.cities = item.cities ?? [];
   words.places = item.places ?? [];
+  words.placeCountries = item.placeCountries;
   words.placeLocations = item.placeLocations;
   words.placeCuisines = item.placeCuisines;
   const maps = (item.intents ?? []).filter(
@@ -171,7 +176,11 @@ export function completionPatch(
     intents: words.intents,
     ...(words.cities !== undefined ? { cities: words.cities } : {}),
     ...(words.places !== undefined
-      ? { places: words.places, placeCuisines: words.placeCuisines }
+      ? {
+          places: words.places,
+          placeCountries: words.placeCountries,
+          placeCuisines: words.placeCuisines,
+        }
       : {}),
     ...replaceCluesAndDropTheirPins(item, words),
     ...(words.placesHeard !== undefined

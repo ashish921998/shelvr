@@ -53,7 +53,7 @@ function isLoopback(url: string | undefined): boolean {
 }
 
 const ANALYSIS_KEYS =
-  "cities,description,intents,placeCuisines,placeLocations,places,tags,title";
+  "cities,description,intents,placeCountries,placeCuisines,placeLocations,places,tags,title";
 const NOTE_TASK = "Analyze this saved note";
 const NOTE_MARKER = "\n\nNote:\n";
 const LINK_TASK = "Analyze this saved web page";

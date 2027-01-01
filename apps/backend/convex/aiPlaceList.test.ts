@@ -233,6 +233,16 @@ describe("processItem on a shared Google Maps list", () => {
     await expectSavePlacesMatch(t, userId);
   });
 
+  it("does not limit a city's own save to the countries read off the whole list", async () => {
+    model(NAMED, { placeCountries: ["US"] });
+    const t = newConvexTest();
+    const { userId, itemId } = await saveList(t);
+    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+    expect(
+      (await savesOf(t, userId)).flatMap((save) => save.placeCountries ?? []),
+    ).toEqual([]);
+  });
+
   it("puts each listed place's cuisine on the save of its own city", async () => {
     model(NAMED, {
       placeCuisines: [

@@ -135,6 +135,7 @@ const noteSchema = z.object({
   intents: z.array(z.object({ kind: z.string() })),
   cities: z.array(z.string()),
   places: z.array(z.string()),
+  placeCountries: z.array(z.string()).optional(),
   placeLocations: z
     .array(z.object({ name: z.string(), location: z.string() }))
     .optional(),

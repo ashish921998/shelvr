@@ -494,6 +494,7 @@ export default defineSchema({
     intents: v.optional(v.array(intentValidator)),
     cities: v.optional(v.array(v.string())),
     places: v.optional(v.array(v.string())),
+    placeCountries: v.optional(v.array(v.string())),
     placeLocations: v.optional(placeLocationsValidator),
     placeCuisines: v.optional(placeCuisinesValidator),
     /** True once a run has read the video's speech for places; a rerun then reads it no more. */
