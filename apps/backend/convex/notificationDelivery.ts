@@ -234,15 +234,20 @@ const directRejectionsValidator = v.array(
 
 type DirectRejections = Infer<typeof directRejectionsValidator>;
 
+type FinishArgs = {
+  attempt: number;
+  recipients: Recipient[];
+  directRejections?: DirectRejections;
+};
+
 async function releaseUnregistered(
   ctx: MutationCtx,
   userId: string,
-  stored: Recipient[] | undefined,
-  recipients: Recipient[],
-  directRejections: DirectRejections | undefined,
+  row: Attempted,
+  { recipients, directRejections }: FinishArgs,
 ) {
   const released = new Set(
-    (stored ?? []).flatMap((recipient) =>
+    (row.deliveryRecipients ?? []).flatMap((recipient) =>
       recipient.error === "DeviceNotRegistered" ? [recipient.token] : [],
     ),
   );
@@ -271,14 +276,14 @@ async function releaseUnregistered(
 }
 
 function settle(
-  recipients: Recipient[],
-  attempt: number,
-  age: number,
+  row: Attempted & { createdAt: number },
+  { recipients, attempt }: FinishArgs,
   maxAge: number,
-  now: number,
 ) {
+  const now = Date.now();
+  const sentAt = firstSendAt(row.deliverySentAt, recipients, now);
   const pending = recipients.some(awaitingOutcome);
-  const exhausted = attempt >= MAX_ATTEMPTS || age >= maxAge;
+  const exhausted = attempt >= MAX_ATTEMPTS || now - row.createdAt >= maxAge;
   const retry = pending && !exhausted;
   const status: "pending" | "complete" | "failed" = retry
     ? "pending"
@@ -287,6 +292,8 @@ function settle(
       : "failed";
   return {
     status,
+    now,
+    sentAt: sentAt ?? now,
     fields: {
       deliveryRecipients: recipients,
       deliveryStatus: status,
@@ -294,6 +301,7 @@ function settle(
         ? now + Math.min(RECEIPT_DELAY_MS * 2 ** (attempt - 1), 60 * 60 * 1000)
         : undefined,
       deliveredAt: status === "complete" ? now : undefined,
+      ...(sentAt !== undefined && { deliverySentAt: sentAt }),
       deliveryError:
         pending && exhausted
           ? "retry_limit_reached"
@@ -482,26 +490,9 @@ export const finish = internalMutation({
       digest.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(
-      ctx,
-      digest.userId,
-      digest.deliveryRecipients,
-      args.recipients,
-      args.directRejections,
-    );
-    const now = Date.now();
-    const { status, fields } = settle(
-      args.recipients,
-      args.attempt,
-      now - digest.createdAt,
-      MAX_AGE_MS,
-      now,
-    );
-    const sentAt = firstSendAt(digest.deliverySentAt, args.recipients, now);
-    await ctx.db.patch(digest._id, {
-      ...fields,
-      ...(sentAt !== undefined && { deliverySentAt: sentAt }),
-    });
+    await releaseUnregistered(ctx, digest.userId, digest, args);
+    const { status, sentAt, fields } = settle(digest, args, MAX_AGE_MS);
+    await ctx.db.patch(digest._id, fields);
     if (status !== "pending" && (await liveOwner(ctx, digest.userId)) !== null)
       await ctx.scheduler.runAfter(0, internal.analytics.captureNotification, {
         userId: digest.userId,
@@ -509,7 +500,7 @@ export const finish = internalMutation({
         kind: NOTIFICATION_KIND,
         itemCount: digest.itemIds.length,
         delivered: status === "complete",
-        sentAt: sentAt ?? now,
+        sentAt,
       });
     return null;
   },
@@ -885,26 +876,13 @@ export const finishReminder = internalMutation({
       reminder.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(
-      ctx,
-      reminder.userId,
-      reminder.deliveryRecipients,
-      args.recipients,
-      args.directRejections,
-    );
-    const now = Date.now();
-    const { status, fields } = settle(
-      args.recipients,
-      args.attempt,
-      now - reminder.createdAt,
+    await releaseUnregistered(ctx, reminder.userId, reminder, args);
+    const { status, sentAt, fields } = settle(
+      reminder,
+      args,
       REMINDER_MAX_AGE_MS,
-      now,
     );
-    const sentAt = firstSendAt(reminder.deliverySentAt, args.recipients, now);
-    await ctx.db.patch(reminder._id, {
-      ...fields,
-      ...(sentAt !== undefined && { deliverySentAt: sentAt }),
-    });
+    await ctx.db.patch(reminder._id, fields);
     if (
       status !== "pending" &&
       (await liveOwner(ctx, reminder.userId)) !== null
@@ -915,7 +893,7 @@ export const finishReminder = internalMutation({
         kind: reminderNotificationKind(reminder.kind),
         itemCount: 1,
         delivered: status === "complete",
-        sentAt: sentAt ?? now,
+        sentAt,
       });
     return null;
   },
@@ -1090,22 +1068,12 @@ export const finishTripEve = internalMutation({
       reminder.deliveryAttempts !== args.attempt
     )
       return null;
-    await releaseUnregistered(
-      ctx,
-      reminder.userId,
-      reminder.deliveryRecipients,
-      args.recipients,
-      args.directRejections,
-    );
-    const now = Date.now();
-    const { status, fields } = settle(
-      args.recipients,
-      args.attempt,
-      now - reminder.createdAt,
+    await releaseUnregistered(ctx, reminder.userId, reminder, args);
+    const { status, now, sentAt, fields } = settle(
+      reminder,
+      args,
       TRIP_EVE_MAX_AGE_MS,
-      now,
     );
-    const sentAt = firstSendAt(reminder.deliverySentAt, args.recipients, now);
     const trip = await ctx.db.get(reminder.tripId);
     const held =
       status === "pending" &&
@@ -1114,7 +1082,6 @@ export const finishTripEve = internalMutation({
       !args.recipients.some(({ state }) => state === "receipt");
     await ctx.db.patch(reminder._id, {
       ...fields,
-      ...(sentAt !== undefined && { deliverySentAt: sentAt }),
       ...(held && {
         deliveryNextAttemptAt: now + LEASE_MS,
         deliveryError: HELD_OFF_DATE,
@@ -1133,7 +1100,7 @@ export const finishTripEve = internalMutation({
         kind: TRIP_EVE_KIND,
         itemCount: args.count,
         delivered: status === "complete",
-        sentAt: sentAt ?? now,
+        sentAt,
       });
     return null;
   },
@@ -1327,27 +1294,14 @@ export const finishPlanVote = internalMutation({
       return null;
     const share = await ctx.db.get(notice.shareId);
     if (share !== null) {
-      await releaseUnregistered(
-        ctx,
-        share.userId,
-        notice.deliveryRecipients,
-        args.recipients,
-        args.directRejections,
-      );
+      await releaseUnregistered(ctx, share.userId, notice, args);
     }
-    const now = Date.now();
-    const { status, fields } = settle(
-      args.recipients,
-      args.attempt,
-      now - notice.createdAt,
+    const { status, sentAt, fields } = settle(
+      notice,
+      args,
       PLAN_VOTE_MAX_AGE_MS,
-      now,
     );
-    const sentAt = firstSendAt(notice.deliverySentAt, args.recipients, now);
-    await ctx.db.patch(notice._id, {
-      ...fields,
-      ...(sentAt !== undefined && { deliverySentAt: sentAt }),
-    });
+    await ctx.db.patch(notice._id, fields);
     if (
       status !== "pending" &&
       share !== null &&
@@ -1359,7 +1313,7 @@ export const finishPlanVote = internalMutation({
         kind: PLAN_VOTE_KIND,
         itemCount: args.voters,
         delivered: status === "complete",
-        sentAt: sentAt ?? now,
+        sentAt,
       });
     return null;
   },
