@@ -8,7 +8,7 @@ import {
   query,
 } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Id, TableNames } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
 import {
   authedMutation,
@@ -270,11 +270,26 @@ async function deleteAccountBatch(
   await deleteAuthIdentity(ctx, userId);
 }
 
+async function drained(
+  ctx: MutationCtx,
+  queries: { take(n: number): Promise<{ _id: Id<TableNames> }[]> }[],
+): Promise<boolean> {
+  for (const query of queries) {
+    const rows = await query.take(DELETE_BATCH);
+    for (const row of rows) await ctx.db.delete(row._id);
+    if (rows.length === DELETE_BATCH) return false;
+  }
+  return true;
+}
+
 async function deleteUserOwnedDataBatch(
   ctx: MutationCtx,
   userId: Id<"users">,
 ): Promise<boolean> {
-  if (!(await deleteCaptureTokensBatch(ctx, userId))) return false;
+  const captureTokens = ctx.db
+    .query("captureTokens")
+    .withIndex("by_user", (q) => q.eq("userId", userId));
+  if (!(await drained(ctx, [captureTokens]))) return false;
 
   if (await deletedSavePlaceLinks(ctx, userId)) return false;
 
@@ -282,14 +297,10 @@ async function deleteUserOwnedDataBatch(
 
   if (await deletedMemberships(ctx, userId)) return false;
 
-  const spaces = await ctx.db
+  const spaces = ctx.db
     .query("spaces")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const space of spaces) {
-    await ctx.db.delete(space._id);
-  }
-  if (spaces.length === DELETE_BATCH) return false;
+    .withIndex("by_user", (q) => q.eq("userId", userId));
+  if (!(await drained(ctx, [spaces]))) return false;
 
   // Link saves can be ~100k chars each; stop on bytes to stay under Convex's 16 MiB transaction limit.
   const { rows: items, bytes: itemBytes } = await takeWithinBytes(
@@ -321,49 +332,70 @@ async function deleteUserOwnedDataBatch(
   }
   if (operations.length === DELETE_BATCH) return false;
 
-  const demos = await ctx.db
+  const demos = ctx.db
     .query("onboardingDemos")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const demo of demos) {
-    await ctx.db.delete(demo._id);
-  }
-  if (demos.length === DELETE_BATCH) return false;
+    .withIndex("by_user", (q) => q.eq("userId", userId));
+  if (!(await drained(ctx, [demos]))) return false;
 
   if (!(await deleteFreeSavesBatch(ctx, userId))) return false;
 
-  const reads = await ctx.db
-    .query("itemReads")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const read of reads) {
-    await ctx.db.delete(read._id);
-  }
-  if (reads.length === DELETE_BATCH) return false;
+  const activity = [
+    ctx.db
+      .query("itemReads")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("shareLinks")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("placeVisits")
+      .withIndex("by_user_and_visited", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("cityPhotoRequests")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("cityStamps")
+      .withIndex("by_user_and_city", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("placeRemovals")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db.query("trips").withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("tripOperations")
+      .withIndex("by_user_and_operation_id", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("tripPlanLeases")
+      .withIndex("by_user_and_operation_id", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("savedDatePlans")
+      .withIndex("by_user_and_date", (q) => q.eq("userId", userId)),
+  ];
+  if (!(await drained(ctx, activity))) return false;
 
-  if (!(await deleteSharingAndPlansBatch(ctx, userId))) return false;
+  if (!(await deletePlanSharesForUser(ctx, userId))) return false;
+  if (!(await deletePassportSharesForUser(ctx, userId))) return false;
+  if (!(await deleteSharedListsBatch(ctx, userId))) return false;
 
-  const devices = await ctx.db
-    .query("notificationDevices")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const device of devices) {
-    await ctx.db.delete(device._id);
-  }
-  if (devices.length === DELETE_BATCH) return false;
-
-  const preferences = await ctx.db
-    .query("notificationPreferences")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const preference of preferences) {
-    await ctx.db.delete(preference._id);
-  }
-  if (preferences.length === DELETE_BATCH) return false;
-
-  if (!(await deleteSentNotificationsBatch(ctx, userId))) return false;
-
-  if (!(await deleteFeedbackBatch(ctx, userId))) return false;
+  const messages = [
+    ctx.db
+      .query("notificationDevices")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("weeklyDigests")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("saveReminders")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("tripEveReminders")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+    ctx.db
+      .query("feedbackSubmissions")
+      .withIndex("by_user", (q) => q.eq("userId", userId)),
+  ];
+  if (!(await drained(ctx, messages))) return false;
 
   if (!(await deleteInvitesBatch(ctx, userId))) return false;
 
@@ -500,98 +532,6 @@ async function deleteAiConsent(
   }
 }
 
-async function deleteSentNotificationsBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const digests = await ctx.db
-    .query("weeklyDigests")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const digest of digests) {
-    await ctx.db.delete(digest._id);
-  }
-  if (digests.length === DELETE_BATCH) return false;
-  const reminders = await ctx.db
-    .query("saveReminders")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const reminder of reminders) {
-    await ctx.db.delete(reminder._id);
-  }
-  if (reminders.length === DELETE_BATCH) return false;
-  const tripEves = await ctx.db
-    .query("tripEveReminders")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const tripEve of tripEves) {
-    await ctx.db.delete(tripEve._id);
-  }
-  return tripEves.length !== DELETE_BATCH;
-}
-
-async function deleteFeedbackBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const feedback = await ctx.db
-    .query("feedbackSubmissions")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const submission of feedback) {
-    await ctx.db.delete(submission._id);
-  }
-  return feedback.length !== DELETE_BATCH;
-}
-
-async function deleteCaptureTokensBatch(
-  ctx: MutationCtx,
-  userId: Id<"users">,
-): Promise<boolean> {
-  const tokens = await ctx.db
-    .query("captureTokens")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const token of tokens) {
-    await ctx.db.delete(token._id);
-  }
-  return tokens.length !== DELETE_BATCH;
-}
-
-async function deleteSharingAndPlansBatch(
-  ctx: MutationCtx,
-  userId: Id<"users">,
-): Promise<boolean> {
-  return (
-    (await deleteShareLinksBatch(ctx, userId)) &&
-    (await deletePlaceVisitsBatch(ctx, userId)) &&
-    (await deleteCityPhotoRequestsBatch(ctx, userId)) &&
-    (await deleteCityStampsBatch(ctx, userId)) &&
-    (await deletePlaceRemovalsBatch(ctx, userId)) &&
-    (await deleteTripsBatch(ctx, userId)) &&
-    (await deleteTripOperationsBatch(ctx, userId)) &&
-    (await deleteTripPlanLeasesBatch(ctx, userId)) &&
-    (await deleteSavedDatePlansBatch(ctx, userId)) &&
-    (await deletePlanSharesForUser(ctx, userId)) &&
-    (await deletePassportSharesForUser(ctx, userId)) &&
-    (await deleteSharedListsBatch(ctx, userId))
-  );
-}
-
-async function deleteShareLinksBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const links = await ctx.db
-    .query("shareLinks")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const link of links) {
-    await ctx.db.delete(link._id);
-  }
-  return links.length !== DELETE_BATCH;
-}
-
 async function deleteFreeSavesBatch(
   ctx: MutationCtx,
   userId: string,
@@ -607,112 +547,6 @@ async function deleteFreeSavesBatch(
     if (rows.length === DELETE_BATCH) return false;
   }
   return true;
-}
-
-async function deletePlaceRemovalsBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const rows = await ctx.db
-    .query("placeRemovals")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const row of rows) await ctx.db.delete(row._id);
-  return rows.length !== DELETE_BATCH;
-}
-
-async function deletePlaceVisitsBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const visits = await ctx.db
-    .query("placeVisits")
-    .withIndex("by_user_and_visited", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const visit of visits) {
-    await ctx.db.delete(visit._id);
-  }
-  return visits.length !== DELETE_BATCH;
-}
-
-async function deleteCityPhotoRequestsBatch(
-  ctx: MutationCtx,
-  userId: Id<"users">,
-): Promise<boolean> {
-  const rows = await ctx.db
-    .query("cityPhotoRequests")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const row of rows) await ctx.db.delete(row._id);
-  return rows.length !== DELETE_BATCH;
-}
-
-async function deleteCityStampsBatch(
-  ctx: MutationCtx,
-  userId: Id<"users">,
-): Promise<boolean> {
-  const rows = await ctx.db
-    .query("cityStamps")
-    .withIndex("by_user_and_city", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const row of rows) await ctx.db.delete(row._id);
-  return rows.length !== DELETE_BATCH;
-}
-
-async function deleteTripsBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const trips = await ctx.db
-    .query("trips")
-    .withIndex("by_user", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const trip of trips) {
-    await ctx.db.delete(trip._id);
-  }
-  return trips.length !== DELETE_BATCH;
-}
-
-async function deleteTripOperationsBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const operations = await ctx.db
-    .query("tripOperations")
-    .withIndex("by_user_and_operation_id", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const operation of operations) {
-    await ctx.db.delete(operation._id);
-  }
-  return operations.length !== DELETE_BATCH;
-}
-
-async function deleteTripPlanLeasesBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const leases = await ctx.db
-    .query("tripPlanLeases")
-    .withIndex("by_user_and_operation_id", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const lease of leases) {
-    await ctx.db.delete(lease._id);
-  }
-  return leases.length !== DELETE_BATCH;
-}
-
-async function deleteSavedDatePlansBatch(
-  ctx: MutationCtx,
-  userId: string,
-): Promise<boolean> {
-  const plans = await ctx.db
-    .query("savedDatePlans")
-    .withIndex("by_user_and_date", (q) => q.eq("userId", userId))
-    .take(DELETE_BATCH);
-  for (const plan of plans) {
-    await ctx.db.delete(plan._id);
-  }
-  return plans.length !== DELETE_BATCH;
 }
 
 async function deleteAuthIdentity(
