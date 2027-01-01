@@ -32,7 +32,6 @@ extension XCUIApplication {
     _ element: XCUIElement, _ what: String, timeout: TimeInterval = 30,
     file: StaticString = #filePath, line: UInt = #line
   ) {
-    guard element.exists else { return }
     let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
     if XCTWaiter().wait(for: [gone], timeout: timeout) != .completed {
       XCTFail("Expected \(what) to go away within \(Int(timeout))s. On screen: \(onScreen)", file: file, line: line)
