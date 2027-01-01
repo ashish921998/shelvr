@@ -138,10 +138,6 @@ export function foundPlace(input: TripPlace & { city: string }): NewListPlace {
   return { ...place, city };
 }
 
-export function legacyShareKey(name: string, city?: string) {
-  return JSON.stringify([name, city && cityKey(city)]);
-}
-
 export function savePlaces(
   item: Pick<
     Doc<"items">,
@@ -159,30 +155,15 @@ export function savePlaces(
     return pinCity ? [{ ...pin, city: pinCity }] : [];
   });
   const point = selected?.location;
-  const matches = selected
-    ? pins.filter(
-        (pin) =>
-          pin.name === selected.name &&
-          (!point ||
-            (pin.lat === point.lat &&
-              pin.lng === point.lng &&
-              !otherVenue(pin, point))),
-      )
-    : pins;
-  const [first] = matches;
-  if (
-    selected &&
-    matches.some(
-      (pin) =>
-        pin.lat !== first.lat ||
-        pin.lng !== first.lng ||
-        cityKey(pin.city) !== cityKey(first.city),
-    )
-  )
-    return [];
-  const distinct = uniquePlacePins(matches);
-  if (selected && distinct.length !== 1) return [];
-  return distinct.map((pin) => ({
+  const isSelected = (pin: (typeof pins)[number]) =>
+    pin.name === selected?.name &&
+    (!point ||
+      (pin.lat === point.lat &&
+        pin.lng === point.lng &&
+        !otherVenue(pin, point)));
+  const matches = uniquePlacePins(selected ? pins.filter(isSelected) : pins);
+  if (selected && matches.length !== 1) return [];
+  return matches.map((pin) => ({
     itemId: item._id,
     name: pin.name,
     lat: pin.lat,

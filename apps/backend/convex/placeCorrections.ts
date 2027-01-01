@@ -22,7 +22,6 @@ import {
 import { isStillPinned } from "./model/placeEvidence";
 import { splitSavedPlace } from "./model/plan";
 import { buildSearchText } from "./model/searchText";
-import { legacyShareKey } from "./model/sharedLists";
 import { syncSavePlace } from "./model/savePlaces";
 import { placesFromAnySource } from "./placePins";
 import { requireProEntitlement } from "./subscriptions";
@@ -247,43 +246,6 @@ function editedScope(
   };
 }
 
-function shareTargets(
-  pins: NonNullable<Doc<"items">["placePins"]>,
-  cities: string[],
-) {
-  const targets = new Map<string, string | null>();
-  for (const pin of pins) {
-    const city = pin.city ?? (cities.length === 1 ? cities[0] : undefined);
-    const key = legacyShareKey(pin.name, city);
-    const point = JSON.stringify([key, pin.lat, pin.lng, pin.appleId]);
-    for (const choice of new Set([key, legacyShareKey(pin.name)])) {
-      if (!targets.has(choice)) targets.set(choice, point);
-      else if (targets.get(choice) !== point) targets.set(choice, null);
-    }
-  }
-  return targets;
-}
-
-function retainedShareKeys(
-  item: Doc<"items">,
-  pins: NonNullable<Doc<"items">["placePins"]>,
-  cities: string[],
-) {
-  const before = shareTargets(item.placePins ?? [], item.cities ?? []);
-  const after = shareTargets(pins, cities);
-  const previous = item.legacyShareKeys;
-  if (
-    !previous &&
-    [...before].every(([key, point]) => after.get(key) === point)
-  )
-    return undefined;
-  return [...after.keys()].filter(
-    (key) =>
-      (!previous || previous.includes(key)) &&
-      (!before.has(key) || before.get(key) === after.get(key)),
-  );
-}
-
 export const savePlaces = authedMutation({
   args: {
     itemId: v.id("items"),
@@ -338,7 +300,6 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
-      legacyShareKeys: retainedShareKeys(item, placePins, cities),
       confirmedPlaces: item.confirmedPlaces?.filter((evidence) =>
         isStillPinned(evidence, placePins),
       ),
