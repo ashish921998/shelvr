@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
-import { join, matchesGlob } from "node:path";
+import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
 import { createRepo } from "./temp-repo.mjs";
@@ -163,13 +163,6 @@ test("a pull request starts the Swift jobs exactly when it changes a listed path
     ["locales/nested/en.json", false],
     [".github/workflows/ci.yml", false],
   ]) {
-    const onPush = paths.reduce((included, pattern) => {
-      const exclude = pattern.startsWith("!");
-      return matchesGlob(path, exclude ? pattern.slice(1) : pattern)
-        ? !exclude
-        : included;
-    }, false);
-    assert.equal(onPush, expected, path);
     mergePullRequest(repo, () =>
       repo.commit(path, {
         [path]: path === file ? `${source}\n` : "changed\n",

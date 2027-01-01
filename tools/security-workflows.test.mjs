@@ -396,6 +396,35 @@ test("iOS journeys wait for review readiness and keep forks off the Mac", () => 
   assert.equal(runs("workflow_dispatch"), true);
 });
 
+const includesPath = (paths, path) =>
+  paths.reduce((match, pattern) => {
+    const excluded = pattern.startsWith("!");
+    if (!matchesGlob(path, excluded ? pattern.slice(1) : pattern)) return match;
+    return !excluded;
+  }, false);
+
+test("UI test and release script pushes keep the journeys Mac without the Swift Macs", () => {
+  const swift = parse(readFileSync(".github/workflows/swift-ios.yml", "utf8"));
+  const journeys = parse(readFileSync(".github/workflows/e2e-ios.yml", "utf8"));
+  for (const path of [
+    "apps/ios/ShelvrUITests/Journey.swift",
+    "apps/ios/ShelvrUITests/Support/Wait.swift",
+    "apps/ios/ci_scripts/ci_post_clone.sh",
+    "apps/ios/Config/release.sh",
+  ]) {
+    assert.equal(includesPath(swift.on.push.paths, path), false, path);
+    assert.ok(includesPath(journeys.on.push.paths, path), path);
+    assert.ok(includesPath(journeys.on.pull_request.paths, path), path);
+  }
+  for (const path of [
+    "apps/ios/Shelvr/App.swift",
+    "apps/ios/Config/prepare-billing.sh",
+    "apps/ios/ShelvrKit/Tests/Test.swift",
+  ]) {
+    assert.ok(includesPath(swift.on.push.paths, path), path);
+  }
+});
+
 test("iOS journeys skip backend test files the runner leaves out", () => {
   const { on } = parse(readFileSync(".github/workflows/e2e-ios.yml", "utf8"));
   const tests = [
@@ -403,13 +432,7 @@ test("iOS journeys skip backend test files the runner leaves out", () => {
     "apps/backend/convex/model/catalog.property.test.ts",
   ];
   for (const { paths } of [on.pull_request, on.push]) {
-    const included = (path) =>
-      paths.reduce((match, pattern) => {
-        const excluded = pattern.startsWith("!");
-        if (!matchesGlob(path, excluded ? pattern.slice(1) : pattern))
-          return match;
-        return !excluded;
-      }, false);
+    const included = (path) => includesPath(paths, path);
     assert.equal(tests.some(included), false);
     for (const input of [
       "apps/backend/convex/places.ts",
