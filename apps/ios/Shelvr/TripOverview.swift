@@ -237,7 +237,7 @@ struct TripDayCard: View {
     let spots = copy("homePlaces.spotCount", count: stops.count)
     let km = day > 0 ? trip.timeline(for: day).km : 0
     guard km >= 0.1 else { return spots }
-    return TripTimeText.distance(km, locale: locale) + " · " + spots
+    return TripTimeline.distance(km, locale: locale) + " · " + spots
   }
 
   private var title: String {

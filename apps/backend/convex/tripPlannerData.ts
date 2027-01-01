@@ -34,6 +34,7 @@ import {
   namedVisitMarkValidator,
 } from "./model/placeVisits";
 import { logEvent } from "./model/log";
+import { MATCH_KM } from "./model/matchDistance";
 import { listPlanClaimValidator } from "./model/sharedLists";
 import { rateLimiter } from "./model/rateLimiter";
 import {
@@ -590,6 +591,45 @@ function hasBaseCity(plan: Doc<"tripPlans">): boolean {
   );
 }
 
+async function offeredSavePlaces(
+  ctx: QueryCtx,
+  plan: Doc<"tripPlans">,
+  stops: Doc<"tripStops">[],
+): Promise<TripSavePlace[]> {
+  const listed: TripPlaceRef[] = [];
+  const keys = new Set<string>();
+  const centre = tripCentre(plan, stops);
+  const saves = await tripSaves(ctx, plan, plan.userId, centre);
+  const places: TripSavePlace[] = [];
+  for (const item of saves) {
+    for (const pin of tripPins(item, plan, centre)) {
+      if (places.length >= MAX_SAVE_PLACES) return places;
+      const key = `${item._id}|${placeKey(pin.name)}`;
+      const place = { ...pin, itemId: item._id };
+      if (
+        keys.has(key) ||
+        stops.some((stop) => sameChosenPin(stop, place)) ||
+        listed.some((other) => sameChosenPin(other, place))
+      )
+        continue;
+      listed.push(place);
+      keys.add(key);
+      places.push({
+        itemId: item._id,
+        name: pin.name,
+        location: {
+          lat: pin.lat,
+          lng: pin.lng,
+          ...(pin.appleId !== undefined ? { appleId: pin.appleId } : {}),
+        },
+        ...(item.title !== undefined ? { title: item.title } : {}),
+        ...(pin.category !== undefined ? { category: pin.category } : {}),
+      });
+    }
+  }
+  return places;
+}
+
 function tripPins<T extends LatLng & { name: string; city?: string }>(
   item: { cities?: string[]; placePins?: T[] },
   plan: Doc<"tripPlans">,
@@ -907,18 +947,26 @@ async function savedStop(
   // Only a pin the save already has in the trip's city, so a stop never lands somewhere made up.
   const centre = tripCentre(plan, stops);
   const named = tripPins(await visibleSave(ctx, item), plan, centre).filter(
-    (pin) =>
-      pin.name === name &&
-      (location === undefined ||
-        (pin.lat === location.lat &&
-          pin.lng === location.lng &&
-          pin.appleId === location.appleId)),
+    (pin) => pin.name === name,
   );
-  if (near === undefined && named.length !== 1)
-    throw new Error("Place not found");
+  const point =
+    location === undefined && near === undefined && named.length > 1
+      ? (await offeredSavePlaces(ctx, plan, stops)).find(
+          (place) => place.itemId === itemId && place.name === name,
+        )?.location
+      : location;
   const pin =
     near === undefined
-      ? named[0]
+      ? named.find((candidate) =>
+          point
+            ? candidate.lat === point.lat &&
+              candidate.lng === point.lng &&
+              candidate.appleId === point.appleId
+            : named.length === 1 ||
+              stops.some((stop) =>
+                sameChosenPin(stop, { ...candidate, itemId }),
+              ),
+        )
       : named
           .filter((candidate) => distanceKm(candidate, near) <= SAME_PLACE_KM)
           .reduce<
@@ -1049,8 +1097,9 @@ function sameChosenPin(
     return true;
   const sameName = (a: string, b: string) =>
     placeKey(splitSavedPlace(a).name) === placeKey(splitSavedPlace(b).name);
-  return source === "planner" && sameName(stop.name, next.name)
-    ? distanceKm(stop, next) <= SAME_PLACE_KM
+  return sameName(stop.name, next.name)
+    ? distanceKm(stop, next) <=
+        (source === "planner" ? SAME_PLACE_KM : MATCH_KM)
     : stop.lat === next.lat && stop.lng === next.lng;
 }
 
@@ -1200,38 +1249,7 @@ export const tripSavePlaces = authedQuery({
     const plan = await ownedPlan(ctx, args.tripId, ctx.userId);
     if (plan === null) return [];
     const stops = await stopsOf(ctx, plan._id);
-    const listed: TripPlaceRef[] = [];
-    const keys = new Set<string>();
-    const centre = tripCentre(plan, stops);
-    const saves = await tripSaves(ctx, plan, ctx.userId, centre);
-    const places: TripSavePlace[] = [];
-    for (const item of saves) {
-      for (const pin of tripPins(item, plan, centre)) {
-        if (places.length >= MAX_SAVE_PLACES) return places;
-        const key = `${item._id}|${placeKey(pin.name)}`;
-        const place = { ...pin, itemId: item._id };
-        if (
-          keys.has(key) ||
-          stops.some((stop) => sameChosenPin(stop, place)) ||
-          listed.some((other) => sameChosenPin(other, place))
-        )
-          continue;
-        listed.push(place);
-        keys.add(key);
-        places.push({
-          itemId: item._id,
-          name: pin.name,
-          location: {
-            lat: pin.lat,
-            lng: pin.lng,
-            ...(pin.appleId !== undefined ? { appleId: pin.appleId } : {}),
-          },
-          ...(item.title !== undefined ? { title: item.title } : {}),
-          ...(pin.category !== undefined ? { category: pin.category } : {}),
-        });
-      }
-    }
-    return places;
+    return await offeredSavePlaces(ctx, plan, stops);
   },
 });
 

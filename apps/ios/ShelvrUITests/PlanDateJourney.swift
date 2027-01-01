@@ -10,12 +10,13 @@ final class PlanDateJourney: XCTestCase {
     let app = Launch.app(seed: true)
     Launch.signInAnonymously(app)
 
-    app.expect(app.buttons["Library"], "the Library button on Home").tap()
-    app.scrollTo(app.buttons["city-Houston"], "the Houston city card in the Library").tap()
+    app.tap(app.buttons["Library"], "the Library button on Home", until: app.buttons["Collections"])
+    let houston = app.scrollTo(app.buttons["city-Houston"], "the Houston city card in the Library")
+    app.tap(houston, "the Houston city card", until: app.buttons["Plan a date"])
 
     app.expect(app.staticTexts["Houston"], "the Houston city page title")
     app.expect(app.staticTexts["Map"], "the map section on the city page")
-    app.expect(app.buttons["Plan a date"], "the Plan a date button").tap()
+    app.tap(app.buttons["Plan a date"], "the Plan a date button", until: app.staticTexts["Dinner & drinks"])
 
     app.expect(app.staticTexts["Dinner & drinks"], "an evening titled Dinner & drinks")
     app.expect(app.staticTexts["Two stops"], "the two-stop evening")

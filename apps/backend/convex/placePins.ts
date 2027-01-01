@@ -50,6 +50,7 @@ import {
   dropStrays,
   keepNearby,
   middleOf,
+  otherVenue,
   type LatLng,
 } from "./model/trip";
 
@@ -300,11 +301,6 @@ function keepAppleId(stored: Pin | undefined, found: Pin): Pin {
 
 function enrichStoredPin(stored: Pin, found: Pin): Pin {
   if (
-    distanceKm(stored, found) > SAME_SPOT_KM ||
-    (stored.appleId && found.appleId && stored.appleId !== found.appleId)
-  )
-    return stored;
-  if (
     (stored.city || !found.city) &&
     (stored.appleId || !found.appleId) &&
     (stored.category || !found.category)
@@ -314,6 +310,30 @@ function enrichStoredPin(stored: Pin, found: Pin): Pin {
     ...found,
     ...stored,
   };
+}
+
+function enrichStoredPins(pins: Pin[], found: Pin[], cities: string[]): Pin[] {
+  const stored = [...pins];
+  for (const match of found) {
+    const key = savedPlaceKey(match.name, cities);
+    const [nearest] = stored
+      .filter(
+        (pin) =>
+          !otherVenue(pin, match) && savedPlaceKey(pin.name, cities) === key,
+      )
+      .sort((a, b) => distanceKm(a, match) - distanceKm(b, match));
+    if (!nearest || distanceKm(nearest, match) > SAME_SPOT_KM) continue;
+    if (
+      match.appleId &&
+      stored.some((pin) => pin !== nearest && pin.appleId === match.appleId)
+    )
+      continue;
+    stored[stored.indexOf(nearest)] = enrichStoredPin(
+      nearest,
+      inSourceCity(match, cities),
+    );
+  }
+  return stored;
 }
 
 function cluesByPlace(
@@ -371,18 +391,9 @@ async function addPinsBesideOwnerPins(
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
-  const stored = [...ownerPins];
-  for (const match of enrich ? found : []) {
-    const key = savedPlaceKey(match.name, cities);
-    const [nearest] = stored
-      .filter((pin) => savedPlaceKey(pin.name, cities) === key)
-      .sort((a, b) => distanceKm(a, match) - distanceKm(b, match));
-    if (nearest)
-      stored[stored.indexOf(nearest)] = enrichStoredPin(
-        nearest,
-        inSourceCity(match, cities),
-      );
-  }
+  const stored = enrich
+    ? enrichStoredPins(ownerPins, found, cities)
+    : ownerPins;
   const pinned = new Set(stored.map((pin) => savedPlaceKey(pin.name, cities)));
   const fresh = found
     .filter((pin) => {
@@ -459,7 +470,7 @@ export const storePins = internalMutation({
         item,
         wanted,
         found,
-        args.preserveCoordinates ?? false,
+        !isCorrected && (args.preserveCoordinates ?? false),
         answer,
       );
       return null;
@@ -694,6 +705,40 @@ export const locateItem = internalAction({
   },
 });
 
+type Identification = {
+  origin: Pin;
+  result: Pin;
+  distance: number;
+  confirmed?: Confirmation;
+};
+
+function identifiedPins(pins: Pin[], matches: Identification[]): Pin[] {
+  let points = matches.map(({ origin, result }) => {
+    const key = savedPlaceKey(origin.name);
+    return pins.reduce(
+      (nearest, pin) =>
+        savedPlaceKey(pin.name) === key &&
+        distanceKm(pin, result) < distanceKm(nearest, result)
+          ? pin
+          : nearest,
+      origin,
+    );
+  });
+  for (let pass = 0; pass < matches.length; pass++) {
+    if (new Set(points).size === points.length) break;
+    points = points.map((point, i) =>
+      points.indexOf(point) === points.lastIndexOf(point)
+        ? point
+        : matches[i].origin,
+    );
+  }
+  return matches.map(({ result }, i) => ({
+    ...result,
+    lat: points[i].lat,
+    lng: points[i].lng,
+  }));
+}
+
 export const toIdentify = internalQuery({
   args: { itemId: v.id("items") },
   returns: v.union(
@@ -701,6 +746,7 @@ export const toIdentify = internalQuery({
     v.object({
       version: v.string(),
       pinsVersion: v.string(),
+      knownAppleIds: v.array(v.string()),
       pins: v.array(
         v.object({ name: v.string(), lat: v.number(), lng: v.number() }),
       ),
@@ -714,6 +760,7 @@ export const toIdentify = internalQuery({
     return {
       version: lookupVersion(item),
       pinsVersion: pinsVersion(item),
+      knownAppleIds: (item.placePins ?? []).flatMap((pin) => pin.appleId ?? []),
       pins: (item.placePins ?? [])
         .filter((pin) => pin.appleId === undefined)
         .map(({ name, lat, lng }) => ({ name, lat, lng })),
@@ -742,34 +789,44 @@ export const identifyPins = internalAction({
       logEvent("warn", "place_pins_token_failed", {});
       return null;
     }
-    const found = await Promise.all(
-      pins.map(async (pin) => {
-        const at = await appleMapsLookup(token, "search", pin.name, pin);
-        return at?.appleId !== undefined && distanceKm(at, pin) <= SAME_SPOT_KM
-          ? [
-              {
-                pin: {
-                  ...pin,
-                  appleId: at.appleId,
-                  ...(at.category ? { category: at.category } : {}),
-                },
-                confirmed: at.onlyVenue
-                  ? [{ name: pin.name, venue: at.onlyVenue }]
-                  : [],
-              },
-            ]
-          : [];
-      }),
+    const replies = await Promise.all(
+      pins.map(async (pin) => ({
+        pin,
+        at: await appleMapsLookup(token, "search", pin.name, pin),
+      })),
     );
+    const closest = new Map<string, Identification>();
+    for (const { pin, at } of replies) {
+      if (!at?.appleId || todo.knownAppleIds.includes(at.appleId)) continue;
+      const distance = distanceKm(at, pin);
+      const prior = closest.get(at.appleId);
+      if (distance > SAME_SPOT_KM || (prior && prior.distance <= distance))
+        continue;
+      closest.set(at.appleId, {
+        origin: pin,
+        distance,
+        result: {
+          name: pin.name,
+          lat: at.lat,
+          lng: at.lng,
+          appleId: at.appleId,
+          ...(at.category ? { category: at.category } : {}),
+        },
+        confirmed: at.onlyVenue
+          ? { name: pin.name, venue: at.onlyVenue }
+          : undefined,
+      });
+    }
+    const found = [...closest.values()];
     logEvent("info", "place_pins_identified", {
       item_id: args.itemId,
       pins: pins.length,
-      identified: found.flat().length,
+      identified: found.length,
     });
     await ctx.runMutation(internal.placePins.storePins, {
       itemId: args.itemId,
-      found: found.flat().map(({ pin }) => pin),
-      confirmed: found.flat().flatMap(({ confirmed }) => confirmed),
+      found: identifiedPins(pins, found),
+      confirmed: found.flatMap(({ confirmed }) => confirmed ?? []),
       version,
       pinsVersion,
       preserveCoordinates: true,
