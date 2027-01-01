@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { parse } from "yaml";
@@ -9,12 +16,7 @@ import { createRepo } from "./temp-repo.mjs";
 const file = ".github/workflows/swift-ios.yml";
 const source = readFileSync(file, "utf8");
 const { on, jobs } = parse(source);
-const {
-  scope,
-  "swift-tests": tests,
-  "swift-ios": build,
-  "swift-gate": gate,
-} = jobs;
+const { scope, "swift-ios": build, "swift-gate": gate } = jobs;
 const paths = on.push.paths;
 const RESULTS = ["success", "failure", "cancelled", "skipped"];
 
@@ -25,7 +27,7 @@ test("the Swift gate reports on every pull request and is never skipped", () => 
   assert.ok(Object.hasOwn(on, "pull_request"));
   assert.equal(on.pull_request, null);
   assert.equal(gate.if, "always()");
-  assert.deepEqual(gate.needs, ["scope", "swift-tests", "swift-ios"]);
+  assert.deepEqual(gate.needs, ["scope", "swift-ios"]);
   assert.equal(gate.strategy, undefined);
   assert.equal(gate.steps.length, 1);
   assert.equal(gate.steps[0].if, undefined);
@@ -39,57 +41,93 @@ test("no other job reports under the Swift gate's name", () => {
   assert.equal(names.filter((name) => name === gate.name).length, 1);
 });
 
-test("the Swift gate passes only when both jobs passed or both were out of scope", () => {
+test("the Swift gate passes only when the Mac passed or was out of scope", () => {
   assert.deepEqual(gate.steps[0].env, {
     OUTCOME:
-      "${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-tests.result }}/${{ needs.swift-ios.result }}",
+      "${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-ios.result }}",
   });
   const passed = [];
   for (const scopeResult of RESULTS) {
     for (const changed of ["true", "false", ""]) {
-      for (const testResult of RESULTS) {
-        for (const buildResult of RESULTS) {
-          const OUTCOME = `${scopeResult}/${changed}/${testResult}/${buildResult}`;
-          const { status } = runStep(gate.steps[0], {
-            env: { ...process.env, OUTCOME },
-          });
-          if (status === 0) passed.push(OUTCOME);
-        }
+      for (const result of RESULTS) {
+        const OUTCOME = `${scopeResult}/${changed}/${result}`;
+        const { status } = runStep(gate.steps[0], {
+          env: { ...process.env, OUTCOME },
+        });
+        if (status === 0) passed.push(OUTCOME);
       }
     }
   }
-  assert.deepEqual(passed, [
-    "success/true/success/success",
-    "success/false/skipped/skipped",
-  ]);
+  assert.deepEqual(passed, ["success/true/success", "success/false/skipped"]);
 });
 
-test("a failing step fails its job, and the tests and the build always run", () => {
+test("Swift tests and the simulator build overlap and either failure blocks the gate", (t) => {
   for (const [id, job] of Object.entries(jobs)) {
     for (const part of [job, ...job.steps])
       assert.equal(part["continue-on-error"], undefined, id);
   }
-  for (const [job, command] of [
-    [tests, "swift test"],
-    [build, "xcodebuild"],
+  const step = build.steps.find(({ run }) => run?.startsWith("swift test"));
+  assert.equal(step.if, undefined);
+  for (const [tests, app] of [
+    [0, 0],
+    [7, 0],
+    [0, 8],
+    [7, 8],
   ]) {
-    const step = job.steps.find(({ run }) => run?.startsWith(command));
-    assert.ok(step, command);
-    assert.equal(step.if, undefined, command);
-    assert.doesNotMatch(step.run, /[|;&]/, command);
+    const cwd = mkdtempSync(join(tmpdir(), "swift-checks-"));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    for (const [name, other, code] of [
+      ["swift", "xcodebuild", tests],
+      ["xcodebuild", "swift", app],
+    ]) {
+      writeFileSync(
+        join(cwd, name),
+        `#!/bin/bash
+echo "$*" > ${name}.args
+for i in {1..100}; do
+  if [[ -f ${other}.args ]]; then exit ${code}; fi
+  sleep 0.02
+done
+exit 99
+`,
+        { mode: 0o755 },
+      );
+    }
+    const result = runStep(step, {
+      cwd,
+      timeout: 5000,
+      env: {
+        ...process.env,
+        PATH: cwd + ":" + process.env.PATH,
+        RUNNER_TEMP: cwd,
+      },
+    });
+    assert.equal(result.status, tests || app ? 1 : 0, result.stderr);
+    assert.match(
+      result.stdout,
+      new RegExp(`ShelvrKit exit ${tests}, simulator build exit ${app}`),
+    );
+    assert.match(
+      readFileSync(join(cwd, "swift.args"), "utf8"),
+      /^test --package-path ShelvrKit .* --skip Live/,
+    );
+    assert.match(
+      readFileSync(join(cwd, "xcodebuild.args"), "utf8"),
+      /-scheme Shelvr .*platform=iOS Simulator .*ARCHS=arm64 .*build/,
+    );
   }
 });
 
-test("only the scope decides whether the macOS runners start", () => {
+test("only the scope decides whether the single Mac starts", () => {
   assert.equal(scope.if, undefined);
   assert.equal(scope.outputs.swift, "${{ steps.scope.outputs.swift }}");
-  for (const swift of [tests, build]) {
-    assert.equal(swift.needs, "scope");
-    assert.equal(swift.if, "needs.scope.outputs.swift == 'true'");
-  }
+  assert.equal(build.needs, "scope");
+  assert.equal(build.if, "needs.scope.outputs.swift == 'true'");
+  assert.equal(build["runs-on"], "macos-26");
+  assert.equal(build.strategy, undefined);
   assert.deepEqual(
     Object.keys(jobs).filter((id) => jobs[id]["runs-on"] !== "ubuntu-latest"),
-    ["swift-tests", "swift-ios"],
+    ["swift-ios"],
   );
 });
 
