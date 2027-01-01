@@ -1,7 +1,8 @@
 @AGENTS.md
 
 Read the current file before editing it, including after resuming a session. Preserve concurrent changes.
-Keep code lookups small. Batch related symbols with `rg -n` and avoid dumping whole files.
+Batch related code lookups with `rg -nH --heading`. Verify the definitions behind each answer
+including imported constants. Read the relevant sections of large files.
 Use known paths or file filters and quote patterns and globs. Brace shell variables before
 punctuation. Check diagnostics even when the last pipeline command succeeded.
 
