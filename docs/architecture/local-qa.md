@@ -151,5 +151,7 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   internet and matches buttons by label only.
 - A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.app`,
   `app.tap` and `app.expect` from `Support/`. The simulator sometimes cancels a
-  touch before the app sees a tap, so `app.tap` names what the tap should open and
-  taps once more when nothing changed.
+  touch before the app sees a tap. So `app.tap` takes an `until` element that the
+  tap should bring up, or take away with `exists: false`, and taps once more if that
+  has not happened in time and the control is still usable. Pick an `until` element
+  that is not on screen before the tap, or a lost tap goes unnoticed.
