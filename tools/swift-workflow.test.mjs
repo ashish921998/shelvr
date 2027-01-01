@@ -83,7 +83,7 @@ test("Swift tests and the simulator build overlap and either failure blocks the 
       writeFileSync(
         join(cwd, name),
         `#!/bin/bash
-echo "$*" > ${name}.args
+printf '%s\\n' "$@" > ${name}.args
 for i in {1..100}; do
   if [[ -f ${other}.args ]]; then exit ${code}; fi
   sleep 0.02
@@ -107,12 +107,26 @@ exit 99
       result.stdout,
       new RegExp(`ShelvrKit exit ${tests}, simulator build exit ${app}`),
     );
+    const args = (name) =>
+      readFileSync(join(cwd, `${name}.args`), "utf8")
+        .trimEnd()
+        .split("\n");
+    const swift = args("swift");
+    const xcode = args("xcodebuild");
+    const cachePaths = (args, flag) =>
+      args.flatMap((arg, i) => (arg === flag ? [args[i + 1]] : []));
+    assert.deepEqual(cachePaths(swift, "--cache-path"), [
+      join(cwd, "swift-packages"),
+    ]);
+    assert.deepEqual(cachePaths(xcode, "-packageCachePath"), [
+      join(cwd, "xcode-packages"),
+    ]);
     assert.match(
-      readFileSync(join(cwd, "swift.args"), "utf8"),
+      swift.join(" "),
       /^test --package-path ShelvrKit .* --skip Live/,
     );
     assert.match(
-      readFileSync(join(cwd, "xcodebuild.args"), "utf8"),
+      xcode.join(" "),
       /-scheme Shelvr .*platform=iOS Simulator .*ARCHS=arm64 .*build/,
     );
   }
