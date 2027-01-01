@@ -10,7 +10,7 @@ enum Launch {
     if free { app.launchArguments.append("-ShelvrE2EFree") }
     app.launch()
     let intro = app.buttons["Skip intro"]
-    if intro.waitForExistence(timeout: 5) {
+    if !app.buttons["Get started"].exists && (intro.exists || intro.waitForExistence(timeout: 5)) {
       app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
     app.expectGone(intro, "the welcome intro after skipping it")
