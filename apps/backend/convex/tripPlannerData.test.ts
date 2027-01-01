@@ -821,6 +821,10 @@ describe("addTripStop", () => {
       expect(
         await t.query(api.tripPlannerData.tripSavePlaces, { tripId }),
       ).toEqual([]);
+      expect(await add(1)).toBe(firstId);
+      expect(await add(day)).toBe(
+        expected.find((stop) => stop.day === day)?._id,
+      );
       await expect(add(0)).rejects.toThrow("Place not found");
       expect(await stops()).toMatchObject(expected);
     },
