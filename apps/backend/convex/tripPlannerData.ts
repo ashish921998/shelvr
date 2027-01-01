@@ -126,6 +126,44 @@ export const savedPinValidator = v.object({
   category: v.optional(v.string()),
 });
 
+export async function savedCityClaim(
+  ctx: QueryCtx,
+  userId: Id<"users">,
+  city: string,
+) {
+  const removed = await userRemovals(ctx, userId);
+  const items = await readyCitySaves(
+    ctx,
+    userId,
+    city,
+    MAX_PLAN_ITEMS,
+    removed,
+  );
+  const sources = items.map((item) => toPlanSource(item, city));
+  const visits = await userVisits(ctx, userId, items);
+  return {
+    items,
+    claim: {
+      from: "saves" as const,
+      sources,
+      removed,
+      been: unscopedVisitNames(visits),
+      visitMarks: visits,
+      pins: items.flatMap((item) =>
+        pinsForCity(item, city).map((pin) => ({
+          itemId: item._id,
+          name: pin.name,
+          lat: pin.lat,
+          lng: pin.lng,
+          ...(pin.appleId !== undefined ? { appleId: pin.appleId } : {}),
+          ...(pin.category !== undefined ? { category: pin.category } : {}),
+        })),
+      ),
+      aiAllowed: await aiAllowed(ctx, userId),
+    },
+  };
+}
+
 const saveTasteValidator = v.object({
   tags: v.array(v.string()),
   categories: v.array(v.string()),
@@ -255,37 +293,12 @@ export const claimTripPlanInternal = internalMutation({
       key: userId,
       throws: true,
     });
-    const removed = await userRemovals(ctx, userId);
-    const saves = await readyCitySaves(
-      ctx,
-      userId,
-      city,
-      MAX_PLAN_ITEMS,
-      removed,
-    );
-    const sources = saves.map((item) => toPlanSource(item, city));
-    const visits = await userVisits(ctx, userId, saves);
-    const allowed = await aiAllowed(ctx, userId);
+    const { items, claim } = await savedCityClaim(ctx, userId, city);
     return {
-      from: "saves" as const,
       ...asked,
-      sources,
-      removed,
-      been: unscopedVisitNames(visits),
-      visitMarks: visits,
-      pins: saves.flatMap((item) =>
-        pinsForCity(item, city).map((pin) => ({
-          itemId: item._id,
-          name: pin.name,
-          lat: pin.lat,
-          lng: pin.lng,
-          ...(pin.appleId !== undefined ? { appleId: pin.appleId } : {}),
-          ...(pin.category !== undefined ? { category: pin.category } : {}),
-        })),
-      ),
+      ...claim,
       // Tags come from the model's reading of a save, so they reach Apple only while AI is allowed.
-      tastes: allowed ? saves.map((item) => tasteOf(item, city)) : [],
-      aiAllowed: allowed,
+      tastes: claim.aiAllowed ? items.map((item) => tasteOf(item, city)) : [],
     };
   },
 });

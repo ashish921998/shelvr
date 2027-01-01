@@ -1,4 +1,4 @@
-import { userRemovals, removalValidator } from "./model/placeRemovals";
+import { removalValidator } from "./model/placeRemovals";
 import { v } from "convex/values";
 import { catalogDateStops } from "./model/dateCatalog";
 import {
@@ -21,68 +21,36 @@ import {
 import type { DateCandidate } from "./model/dateRank";
 import { saveWhy } from "./model/tripSuggest";
 import { unvisitedSavedPlaces } from "./tripPlanner";
-import { aiAllowed } from "./aiConsent";
-import { readyCitySaves } from "./items";
 import { authedQuery, requireUserId } from "./model/auth";
-import {
-  unscopedVisitNames,
-  userVisits,
-  namedVisitMarkValidator,
-} from "./model/placeVisits";
+import { namedVisitMarkValidator } from "./model/placeVisits";
 import { listPlanClaimValidator } from "./model/sharedLists";
 import { dateSlotOf, namesOneVenue, rankEvenings } from "./model/dateRank";
-import { MAX_PLAN_ITEMS, planSourceValidator } from "./model/plan";
+import { planSourceValidator } from "./model/plan";
 import { rateLimiter } from "./model/rateLimiter";
 import {
   dropStrays,
   MAX_CITY_CHARS,
-  pinsForCity,
   tidyCity,
   uniquePlacePins,
 } from "./model/trip";
 import { claimListPlan } from "./sharedLists";
 import { requireProEntitlement } from "./subscriptions";
-import { toPlanSource } from "./tripData";
-import { savedPinValidator } from "./tripPlannerData";
+import { savedCityClaim, savedPinValidator } from "./tripPlannerData";
 import { clipText } from "./model/clipText";
 
 const TAGS_PER_SAVE = 8;
 
 async function readSavedDate(ctx: QueryCtx, userId: Id<"users">, city: string) {
-  const removed = await userRemovals(ctx, userId);
-  const items = await readyCitySaves(
-    ctx,
-    userId,
-    city,
-    MAX_PLAN_ITEMS,
-    removed,
-  );
-  const sources = items.map((item) => toPlanSource(item, city));
-  const visits = await userVisits(ctx, userId, items);
+  const { items, claim } = await savedCityClaim(ctx, userId, city);
   return {
-    from: "saves" as const,
+    ...claim,
     city,
-    sources,
-    removed,
-    been: unscopedVisitNames(visits),
-    visitMarks: visits,
-    pins: items.flatMap((item) =>
-      pinsForCity(item, city).map((pin) => ({
-        itemId: item._id,
-        name: pin.name,
-        lat: pin.lat,
-        lng: pin.lng,
-        ...(pin.appleId !== undefined ? { appleId: pin.appleId } : {}),
-        ...(pin.category !== undefined ? { category: pin.category } : {}),
-      })),
-    ),
     saves: items.map((item) => ({
       itemId: item._id,
       tags: item.tags.slice(0, TAGS_PER_SAVE),
       ownTags: namesOneVenue(item),
       savedAt: item._creationTime,
     })),
-    aiAllowed: await aiAllowed(ctx, userId),
   };
 }
 
