@@ -171,7 +171,7 @@ struct OnboardingForm: View {
             .disabled(busy || progress.needsAnswer)
             if progress.step == .opener, let onSignIn {
               WelcomeInviteOffer(palette: palette)
-              Button { Probe.log("action signin"); onSignIn(.existing) } label: {
+              Button { onSignIn(.existing) } label: {
                 (Text(copy("onboarding.haveAccount") + " ").foregroundStyle(palette.muted)
                   + Text(copy("onboarding.signIn")).fontWeight(.bold).foregroundStyle(palette.foreground))
                   .font(.subheadline)

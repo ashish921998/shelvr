@@ -2,13 +2,12 @@ import XCTest
 
 @MainActor
 enum Launch {
-  static func app(seed: Bool = false, free: Bool = false, onboarding: Bool = false, probe: [String] = []) -> XCUIApplication {
+  static func app(seed: Bool = false, free: Bool = false, onboarding: Bool = false) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-ShelvrE2EReset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     if !onboarding { app.launchArguments.append("-ShelvrE2ESkipOnboarding") }
     if seed { app.launchArguments.append("-ShelvrE2ESeed") }
     if free { app.launchArguments.append("-ShelvrE2EFree") }
-    app.launchArguments += ["-ShelvrE2EProbe"] + probe
     app.launch()
     let intro = app.buttons["Skip intro"]
     if intro.waitForExistence(timeout: 5) {

@@ -43,8 +43,7 @@ struct SaveSpotRevealView: View {
   @Environment(\.palette) private var palette
 
   var body: some View {
-    TimelineView(.periodic(from: started, by: Probe.still && latched != nil ? 3600 : 0.5)) { context in
-      let _ = Probe.log("tick")
+    TimelineView(.periodic(from: started, by: 0.5)) { context in
       switch reveal(at: context.date) {
       case .finding: ProgressView(copy("spots.finding"))
       case .map: Color.clear.task {
@@ -103,8 +102,8 @@ struct SaveSpotRevealView: View {
           .onChange(of: pins.count + unplaced.count) { _, count in pinCount = max(pinCount, count) }
       }
     }
-    .onAppear { Probe.log("appear"); editing = false; shown = true }
-    .onDisappear { Probe.log("disappear"); shown = false; if !editing { leave("back") } }
+    .onAppear { editing = false; shown = true }
+    .onDisappear { shown = false; if !editing { leave("back") } }
     .onChange(of: scenePhase) { _, phase in
       guard phase == .background, !staged.isEmpty else { return }
       let assertion = BackgroundAssertion()
@@ -275,7 +274,6 @@ struct SaveSpotRevealView: View {
   }
 
   private func openFix(_ name: String? = nil, unmapped: Int) {
-    Probe.log("action fix")
     Analytics.capture("share_spots_fix_opened", ["pin_count": pinCount, "staged_removals": staged.count, "unmapped_count": unmapped])
     Task { await leaveAfterWrite(.fix(name)) }
   }
@@ -298,7 +296,6 @@ struct SaveSpotRevealView: View {
   }
 
   private func leaveAfterWrite(_ action: Exit) async {
-    Probe.log("leave busy=\(busy) shown=\(shown)")
     guard !busy else { return }
     busy = true
     defer { busy = false }
@@ -307,7 +304,6 @@ struct SaveSpotRevealView: View {
       failedExit = action
       return
     }
-    Probe.log("persisted shown=\(shown)")
     guard shown else { return }
     switch action {
     case let .done(overview):
