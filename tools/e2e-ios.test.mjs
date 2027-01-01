@@ -412,6 +412,10 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
   const passed = await run({ CASES: cases.join("\n"), CI: "0" }).result;
   assert.equal(passed.code, 0, passed.output);
   assert.match(readFileSync(join(work, "args"), "utf8"), / -jobs 3 /);
+  assert.deepEqual(
+    readFileSync(join(work, "device-commands"), "utf8").trim().split("\n"),
+    ["simctl bootstatus fake-device -b", "simctl bootstatus fake-device -b"],
+  );
   const buildLog = readFileSync(join(work, "xcodebuild.log"), "utf8");
   assert.ok(buildLog.includes("building"));
   assert.ok(buildLog.includes(cases[0]));
@@ -428,9 +432,17 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
   );
 });
 
-test("the backend log is available while serving and survives SIGTERM", async (t) => {
+test("serving waits for a full boot and keeps logs through SIGTERM", async (t) => {
   const { work, run } = fixture(t);
-  const { child, result } = run({}, "--serve");
+  const { child, result } = run(
+    {
+      CI: "true",
+      DEVICES: JSON.stringify({
+        devices: { ios: [{ udid: "fake-device", state: "Shutdown" }] },
+      }),
+    },
+    "--serve",
+  );
   const path = join(work, "convex.log");
   for (let i = 0; i < 100; i++) {
     if (existsSync(path) && readFileSync(path, "utf8").includes("listening"))
@@ -442,6 +454,10 @@ test("the backend log is available while serving and survives SIGTERM", async (t
   child.kill("SIGTERM");
   assert.equal((await result).code, 0);
   assert.ok(live);
+  assert.equal(
+    readFileSync(join(work, "device-commands"), "utf8"),
+    "simctl bootstatus fake-device -b\n",
+  );
   assert.match(readFileSync(path, "utf8"), /Convex functions ready/);
   assert.match(readFileSync(path, "utf8"), /listening/);
 });
@@ -479,9 +495,16 @@ test("CI starts the backend during boot and sets all five values in one call", a
   const result = await run({
     CI: "true",
     BOOT: "overlap",
+    DEVICES: JSON.stringify({
+      devices: { ios: [{ udid: "fake-device", state: "Shutdown" }] },
+    }),
     CASES: cases.join("\n"),
   }).result;
   assert.equal(result.code, 0, result.output);
+  assert.equal(
+    readFileSync(join(work, "device-commands"), "utf8"),
+    "simctl boot fake-device\n",
+  );
   assert.equal(readFileSync(join(work, "env-calls"), "utf8"), "called\n");
   assert.deepEqual(
     readFileSync(join(work, "names"), "utf8").trim().split("\n"),

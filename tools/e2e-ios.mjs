@@ -322,10 +322,12 @@ function checkDevice(udid) {
       `Simulator ${udid} is in use by another build:\n${busy.join("\n")}`,
     );
   }
+  return known.state;
 }
 
-async function bootDevice(udid) {
-  const boot = spawn("xcrun", ["simctl", "bootstatus", udid, "-b"], {
+async function bootDevice(udid, launchOnly) {
+  const args = launchOnly ? ["boot", udid] : ["bootstatus", udid, "-b"];
+  const boot = spawn("xcrun", ["simctl", ...args], {
     detached: true,
     stdio: "ignore",
   });
@@ -338,8 +340,9 @@ async function bootDevice(udid) {
   }
 }
 
-async function startServices(udid) {
-  const boot = bootDevice(udid);
+async function startServices(udid, serve) {
+  const state = checkDevice(udid);
+  const boot = bootDevice(udid, isCI && !serve && state === "Shutdown");
   if (!isCI) await boot;
   const [, backend] = await Promise.all([boot, startBackend()]);
   if (backend.exited())
@@ -564,7 +567,6 @@ async function main(argv) {
     ? readFileSync(join(IOS, ".env.local"), "utf8")
     : "";
   const udid = pickDevice(process.env, localEnv);
-  checkDevice(udid);
   const started = Date.now();
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, async () => {
@@ -574,9 +576,9 @@ async function main(argv) {
       process.exit(failed > 0 ? 1 : argv.includes("--serve") ? 0 : 130);
     });
   }
-  const backend = await startServices(udid);
+  const backend = await startServices(udid, argv.includes("--serve"));
   console.log(
-    `simulator and backend ready in ${Math.round((Date.now() - started) / 1000)}s`,
+    `simulator launch and backend setup took ${Math.round((Date.now() - started) / 1000)}s`,
   );
   console.log(`local backend ready at ${backend.url}`);
   if (argv.includes("--serve")) return new Promise(() => {});
