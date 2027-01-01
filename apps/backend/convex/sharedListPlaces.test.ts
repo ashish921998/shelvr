@@ -46,6 +46,98 @@ afterEach(() => {
 });
 
 describe("addSavePlaces", () => {
+  it.each([true, false])(
+    "shares only the chosen branch with another member (Apple IDs: %s)",
+    async (identified) => {
+      const { base, owner, token, listId } = await listWithOwner();
+      const member = await joiner(base, token);
+      const name = "Cafe Uno";
+      const first = { ...near(10), ...(identified && { appleId: "A" }) };
+      const second = { ...near(50), ...(identified && { appleId: "B" }) };
+      const itemId = await seedSave(base, owner.userId, {
+        pins: [
+          { name, ...first },
+          { name, ...second },
+        ],
+      });
+      const args = { listId, itemId, city: "Lisbon", name };
+      const shared = async () => {
+        const list = await member.t.query(api.sharedLists.getSharedList, {
+          listId,
+        });
+        return list?.places.filter((place) => place.name === name);
+      };
+      expect(await owner.t.mutation(api.sharedLists.addSavePlaces, args)).toBe(
+        0,
+      );
+      expect(await shared()).toEqual([]);
+      const choice = { ...args, location: second };
+      expect(
+        await owner.t.mutation(api.sharedLists.addSavePlaces, choice),
+      ).toBe(1);
+      expect(
+        await owner.t.mutation(api.sharedLists.addSavePlaces, choice),
+      ).toBe(0);
+      expect(await shared()).toEqual([expect.objectContaining(second)]);
+    },
+  );
+
+  it("never falls back to another location when the selection is stale", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const name = "Cafe Uno";
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [{ name, ...near(10), appleId: "A" }],
+    });
+    for (const location of [
+      { ...near(50), appleId: "A" },
+      { ...near(10), appleId: "B" },
+    ]) {
+      expect(
+        await owner.t.mutation(api.sharedLists.addSavePlaces, {
+          listId,
+          itemId,
+          name,
+          location,
+        }),
+      ).toBe(0);
+    }
+    expect(await placeCount(base, listId)).toBe(2);
+  });
+
+  it("does not replace a removed selection with its remaining namesake", async () => {
+    const { base, owner, listId } = await listWithOwner();
+    const name = "Cafe Uno";
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [
+        { name, ...near(10) },
+        { name, ...near(50) },
+      ],
+    });
+    await base.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        userId: owner.userId,
+        city: "lisbon",
+        name,
+        ...near(50),
+      }),
+    );
+    const args = { listId, itemId, city: "Lisbon", name };
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        ...args,
+        location: near(50),
+      }),
+    ).toBe(0);
+    expect(await owner.t.mutation(api.sharedLists.addSavePlaces, args)).toBe(0);
+    expect(await placeCount(base, listId)).toBe(2);
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        ...args,
+        location: near(10),
+      }),
+    ).toBe(1);
+  });
+
   it("adds only the named place when given one", async () => {
     const { base, owner, listId } = await listWithOwner();
     const itemId = await seedSave(base, owner.userId, {

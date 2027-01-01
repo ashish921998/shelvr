@@ -56,6 +56,7 @@ import { MAX_LIST_CITIES, MAX_LIST_PLACES } from "./model/sharedListLimits";
 import { sameTripPlace } from "./model/placeIdentity";
 import { saveError } from "./model/saveErrors";
 import { cityKey, MAX_CITY_CHARS } from "./model/trip";
+import { tripSavePlaceValidator } from "./model/tripPlan";
 import { tidyText, tripSummary } from "./model/tripPlace";
 import {
   hasProEntitlement,
@@ -498,6 +499,7 @@ export const addSavePlaces = authedMutation({
     itemId: v.id("items"),
     city: v.optional(v.string()),
     name: v.optional(v.string()),
+    location: tripSavePlaceValidator.fields.location,
   },
   returns: v.number(),
   handler: async (ctx, args) => {
@@ -508,13 +510,24 @@ export const addSavePlaces = authedMutation({
       throw new Error("Save not found");
     }
     const city = tidyText(args.city, MAX_CITY_CHARS);
+    if (args.location && args.name === undefined) return 0;
+    const selected =
+      args.name === undefined
+        ? undefined
+        : { name: args.name, location: args.location };
+    const visible = await visibleSave(ctx, item);
+    if (
+      selected &&
+      !selected.location &&
+      visible.placePins?.length !== item.placePins?.length &&
+      savePlaces(item, city, selected).length !== 1
+    )
+      return 0;
     const inserted = await insertListPlaces(
       ctx,
       list._id,
       userId,
-      savePlaces(await visibleSave(ctx, item), city).filter(
-        (place) => args.name === undefined || place.name === args.name,
-      ),
+      savePlaces(visible, city, selected),
       Date.now(),
     );
     return inserted.length;

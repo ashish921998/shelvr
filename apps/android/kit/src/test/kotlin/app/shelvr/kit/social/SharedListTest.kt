@@ -12,6 +12,17 @@ import org.junit.Test
 
 class SharedListTest {
     @Test
+    fun sharingASavedBranchSendsTheSelectedPoint() {
+        val place = ListSavePlace("save", "Cafe Uno", "Lisbon", lat = 38.75, lng = -9.14)
+        val point = mapOf("lat" to place.lat, "lng" to place.lng)
+        assertEquals(point, SocialCalls.addSaved(place, "list").args["location"])
+        assertEquals(
+            point + ("appleId" to "B"),
+            SocialCalls.addSaved(place.copy(appleId = "B"), "list").args["location"],
+        )
+    }
+
+    @Test
     fun aMembersWentFlagBelongsOnlyToThatMember() {
         val row = decode<SharedListDetail>(
             """
