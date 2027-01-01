@@ -471,15 +471,22 @@ describe("the points a shared list gives", () => {
     },
   );
 
-  it.each([false, true])(
-    "keeps both IDs when two replies are closest to one branch (reversed: %s)",
-    async (reverse) => {
+  it.each([
+    { reverse: false, a: 35.6021, b: 35.603 },
+    { reverse: true, a: 35.6021, b: 35.603 },
+    { reverse: false, a: 35.6024, b: 35.6038 },
+    { reverse: true, a: 35.6024, b: 35.6038 },
+    { reverse: false, a: 35.6024, b: 35.60365 },
+    { reverse: true, a: 35.6024, b: 35.60365 },
+  ])(
+    "keeps both IDs when replies at $a and $b are closest to one branch (reversed: $reverse)",
+    async ({ reverse, a, b }) => {
       const near = { ...first, lat: 35.601 };
       const listed = reverse ? [second, near] : [near, second];
       const answer = (lat: number) =>
         lat === second.lat
-          ? { id: "B", latitude: second.lat }
-          : { id: "A", latitude: 35.6021 };
+          ? { id: "B", latitude: b }
+          : { id: "A", latitude: a };
       const { run, map, item, checkSync } = await branches(
         listed.map((pin) => pin.lat),
         { answer },
@@ -503,6 +510,49 @@ describe("the points a shared list gives", () => {
       await checkSync();
     },
   );
+
+  it("uses the nearest eligible points when the two replies cross", async () => {
+    const near = { ...first, lat: 35.601 };
+    const { run, item } = await branches([near.lat, second.lat], {
+      answer: (lat) =>
+        lat === near.lat
+          ? { id: "B", latitude: second.lat }
+          : { id: "A", latitude: near.lat },
+    });
+    await run("identifyPins");
+    expect((await item())?.placePins).toEqual([
+      { ...near, appleId: "A", category: "Cafe" },
+      identified,
+    ]);
+  });
+
+  it("keeps all three matches when resolving one conflict creates another", async () => {
+    const listed = [35.601, 35.603, 35.605];
+    const { run, item } = await branches(listed, {
+      answer: (lat) => ({ id: String(lat), latitude: lat + 0.0014 }),
+    });
+    await run("identifyPins");
+    expect((await item())?.placePins).toEqual(
+      listed.map((lat) => ({
+        ...first,
+        lat,
+        appleId: String(lat),
+        category: "Cafe",
+      })),
+    );
+  });
+
+  it("uses the nearest eligible point when only the other branch's lookup found it", async () => {
+    const near = { ...first, lat: 35.601 };
+    const { run, item } = await branches([near.lat, second.lat], {
+      answer: (lat) =>
+        lat === near.lat
+          ? { id: "B", latitude: second.lat }
+          : { id: "Far", latitude: 35.68 },
+    });
+    await run("identifyPins");
+    expect((await item())?.placePins).toEqual([near, identified]);
+  });
 
   it("keeps the inherited ID at its own point on the map through a retry", async () => {
     const closer = { ...first, lat: 35.601 };

@@ -311,36 +311,27 @@ function enrichStoredPin(stored: Pin, found: Pin): Pin {
 }
 
 function enrichStoredPins(pins: Pin[], found: Pin[], cities: string[]): Pin[] {
-  const candidates = found.flatMap((match) => {
+  const stored = [...pins];
+  for (const match of found) {
     const key = savedPlaceKey(match.name, cities);
-    return pins.flatMap((pin) => {
-      if (otherVenue(pin, match) || savedPlaceKey(pin.name, cities) !== key)
-        return [];
-      const distance = distanceKm(pin, match);
-      return distance <= SAME_SPOT_KM ? [{ pin, match, distance }] : [];
-    });
-  });
-  candidates.sort(
-    (a, b) =>
-      a.distance - b.distance ||
-      a.pin.lat - b.pin.lat ||
-      a.pin.lng - b.pin.lng ||
-      (a.match.appleId ?? "").localeCompare(b.match.appleId ?? ""),
-  );
-  const matched = new Map<Pin, Pin>();
-  const taken = new Set<string | Pin>();
-  for (const { pin, match } of candidates) {
-    const identity = match.appleId ?? match;
-    if (taken.has(identity) || matched.has(pin)) continue;
-    taken.add(identity);
+    const [nearest] = stored
+      .filter(
+        (pin) =>
+          !otherVenue(pin, match) && savedPlaceKey(pin.name, cities) === key,
+      )
+      .sort((a, b) => distanceKm(a, match) - distanceKm(b, match));
+    if (!nearest || distanceKm(nearest, match) > SAME_SPOT_KM) continue;
     if (
       match.appleId &&
-      pins.some((other) => other !== pin && other.appleId === match.appleId)
+      stored.some((pin) => pin !== nearest && pin.appleId === match.appleId)
     )
       continue;
-    matched.set(pin, enrichStoredPin(pin, inSourceCity(match, cities)));
+    stored[stored.indexOf(nearest)] = enrichStoredPin(
+      nearest,
+      inSourceCity(match, cities),
+    );
   }
-  return pins.map((pin) => matched.get(pin) ?? pin);
+  return stored;
 }
 
 function cluesByPlace(
@@ -709,6 +700,40 @@ export const locateItem = internalAction({
   },
 });
 
+type Identification = {
+  origin: Pin;
+  result: Pin;
+  distance: number;
+  confirmed?: Confirmation;
+};
+
+function identifiedPins(pins: Pin[], matches: Identification[]): Pin[] {
+  let points = matches.map(({ origin, result }) => {
+    const key = savedPlaceKey(origin.name);
+    return pins.reduce(
+      (nearest, pin) =>
+        savedPlaceKey(pin.name) === key &&
+        distanceKm(pin, result) < distanceKm(nearest, result)
+          ? pin
+          : nearest,
+      origin,
+    );
+  });
+  for (let pass = 0; pass < matches.length; pass++) {
+    if (new Set(points).size === points.length) break;
+    points = points.map((point, i) =>
+      points.indexOf(point) === points.lastIndexOf(point)
+        ? point
+        : matches[i].origin,
+    );
+  }
+  return matches.map(({ result }, i) => ({
+    ...result,
+    lat: points[i].lat,
+    lng: points[i].lng,
+  }));
+}
+
 export const toIdentify = internalQuery({
   args: { itemId: v.id("items") },
   returns: v.union(
@@ -765,10 +790,7 @@ export const identifyPins = internalAction({
         at: await appleMapsLookup(token, "search", pin.name, pin),
       })),
     );
-    const closest = new Map<
-      string,
-      { distance: number; pin: Pin; confirmed?: Confirmation }
-    >();
+    const closest = new Map<string, Identification>();
     for (const { pin, at } of replies) {
       if (!at?.appleId || todo.knownAppleIds.includes(at.appleId)) continue;
       const distance = distanceKm(at, pin);
@@ -776,8 +798,9 @@ export const identifyPins = internalAction({
       if (distance > SAME_SPOT_KM || (prior && prior.distance <= distance))
         continue;
       closest.set(at.appleId, {
+        origin: pin,
         distance,
-        pin: {
+        result: {
           name: pin.name,
           lat: at.lat,
           lng: at.lng,
@@ -797,7 +820,7 @@ export const identifyPins = internalAction({
     });
     await ctx.runMutation(internal.placePins.storePins, {
       itemId: args.itemId,
-      found: found.map(({ pin }) => pin),
+      found: identifiedPins(pins, found),
       confirmed: found.flatMap(({ confirmed }) => confirmed ?? []),
       version,
       pinsVersion,
