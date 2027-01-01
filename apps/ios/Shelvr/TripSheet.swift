@@ -52,6 +52,7 @@ struct TripSheet<Header: View, Content: View>: View {
           let target = heights[detent] - value.predictedEndTranslation.height
           withAnimation(.snappy) { detent = heights.nearest(to: target) }
         })
+      .layoutPriority(1)
       content.frame(maxHeight: .infinity, alignment: .top)
     }
     .frame(height: height, alignment: .top)

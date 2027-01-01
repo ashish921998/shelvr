@@ -70,6 +70,17 @@ public enum TripTimeline {
     return (durationChoices + [minutes]).sorted()
   }
 
+  public static func distance(_ km: Double, locale: Locale) -> String {
+    let (unit, step): (UnitLength, Double) = switch locale.measurementSystem {
+    case .us: (.feet, 50)
+    case .uk: (.yards, 10)
+    default: (.meters, 10)
+    }
+    let exact = Measurement(value: km, unit: UnitLength.kilometers).converted(to: unit).value
+    return Measurement(value: (exact / step).rounded() * step, unit: unit)
+      .formatted(.measurement(width: .abbreviated, usage: .road, numberFormatStyle: .number.precision(.fractionLength(0...1))).locale(locale))
+  }
+
   public static func minutes(for stop: CityTrip.Stop) -> Int {
     if let set = stop.minutes, set > 0 { return set }
     return suggestedMinutes(for: stop)
