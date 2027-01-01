@@ -192,6 +192,39 @@ describe("listMapPlaces", () => {
     ]);
   });
 
+  it("groups nearby branches at the identified pin without changing other saves or map order", async () => {
+    const { t, save, photoUrl, userId, otherId } = await setup();
+    const pin = { name: "Cafe Uno", lat: 38.7, lng: -9.14 };
+    const branch = {
+      ...pin,
+      name: "Café Uno",
+      lat: 38.702,
+      appleId: "B",
+      category: "Cafe",
+    };
+    const park = { name: "Park", lat: 38.71, lng: -9.12 };
+    await save(userId, [{ ...park, appleId: "P", category: "Park" }]);
+    const newer = await save(userId, [pin, park, branch], {
+      photo: true,
+      cities: ["Lisbon"],
+    });
+    await save(otherId, [{ ...branch, city: "Private" }]);
+    const imageUrl = await photoUrl(newer);
+    expect(imageUrl).toMatch(/^https?:\/\//);
+    expect(await t.query(api.mapPlaces.listMapPlaces, {})).toEqual([
+      { ...branch, itemId: newer, imageUrl, city: "Lisbon", kinds: ["coffee"] },
+      {
+        ...park,
+        appleId: "P",
+        category: "Park",
+        itemId: newer,
+        imageUrl,
+        city: "Lisbon",
+        kinds: ["activities"],
+      },
+    ]);
+  });
+
   it("keeps a category an older save found when the newest one has none", async () => {
     const { t, save, userId } = await setup();
     const pin = { name: "Le Bar", lat: 48.86, lng: 2.35 };

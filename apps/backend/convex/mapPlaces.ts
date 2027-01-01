@@ -11,8 +11,14 @@ import {
   type PlaceKind,
 } from "./model/placeKinds";
 import { soleCity } from "./model/passport";
+import { placeKey } from "./model/plan";
 import type { PlaceSave } from "./model/savePlaces";
-import { cityKey, uniquePlacePins } from "./model/trip";
+import {
+  cityKey,
+  distanceKm,
+  SAME_PLACE_KM,
+  uniquePlacePins,
+} from "./model/trip";
 
 /** Arrays a function returns hold at most 8192 values; a pin is 30 per save at most. */
 const MAX_MAP_PLACES = 3000;
@@ -46,6 +52,26 @@ type MapPlace = {
 };
 
 type SavedPin = MapPlace & { cityFromSave?: string };
+
+function identifiedBranchesFirst(pins: NonNullable<PlaceSave["placePins"]>) {
+  if (pins.length < 2) return pins;
+  const identified = pins.filter((pin) => pin.appleId);
+  if (!identified.length || identified.length === pins.length) return pins;
+  const ordered = new Set<(typeof pins)[number]>();
+  for (const pin of pins) {
+    if (!pin.appleId) {
+      const key = placeKey(pin.name);
+      const branch = identified.find(
+        (other) =>
+          placeKey(other.name) === key &&
+          distanceKm(pin, other) <= SAME_PLACE_KM,
+      );
+      if (branch) ordered.add(branch);
+    }
+    ordered.add(pin);
+  }
+  return ordered;
+}
 
 function mergeVenue(kept: SavedPin, repeat: SavedPin): SavedPin {
   const merged = mergeVenueKinds(kept, repeat);
@@ -83,7 +109,7 @@ export const listMapPlaces = authedQuery({
     const pins: SavedPin[] = [];
     for (const item of saves) {
       const only = soleCity(item.cities);
-      for (const pin of item.placePins ?? []) {
+      for (const pin of identifiedBranchesFirst(item.placePins ?? [])) {
         pins.push({
           itemId: item._id,
           name: pin.name,

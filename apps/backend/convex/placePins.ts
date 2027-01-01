@@ -375,6 +375,11 @@ async function addPinsBesideOwnerPins(
     const [nearest] = stored
       .filter((pin) => savedPlaceKey(pin.name, cities) === key)
       .sort((a, b) => distanceKm(a, match) - distanceKm(b, match));
+    if (
+      match.appleId &&
+      stored.some((pin) => pin !== nearest && pin.appleId === match.appleId)
+    )
+      continue;
     if (nearest)
       stored[stored.indexOf(nearest)] = enrichStoredPin(
         nearest,
@@ -457,7 +462,7 @@ export const storePins = internalMutation({
         item,
         wanted,
         found,
-        args.preserveCoordinates ?? false,
+        !isCorrected && (args.preserveCoordinates ?? false),
         answer,
       );
       return null;
@@ -696,6 +701,7 @@ export const toIdentify = internalQuery({
     v.object({
       version: v.string(),
       pinsVersion: v.string(),
+      knownAppleIds: v.array(v.string()),
       pins: v.array(
         v.object({ name: v.string(), lat: v.number(), lng: v.number() }),
       ),
@@ -709,6 +715,7 @@ export const toIdentify = internalQuery({
     return {
       version: lookupVersion(item),
       pinsVersion: pinsVersion(item),
+      knownAppleIds: (item.placePins ?? []).flatMap((pin) => pin.appleId ?? []),
       pins: (item.placePins ?? [])
         .filter((pin) => pin.appleId === undefined)
         .map(({ name, lat, lng }) => ({ name, lat, lng })),
@@ -737,34 +744,46 @@ export const identifyPins = internalAction({
       logEvent("warn", "place_pins_token_failed", {});
       return null;
     }
-    const found = await Promise.all(
-      pins.map(async (pin) => {
-        const at = await appleMapsLookup(token, "search", pin.name, pin);
-        return at?.appleId !== undefined && distanceKm(at, pin) <= SAME_SPOT_KM
-          ? [
-              {
-                pin: {
-                  ...pin,
-                  appleId: at.appleId,
-                  ...(at.category ? { category: at.category } : {}),
-                },
-                confirmed: at.onlyVenue
-                  ? [{ name: pin.name, venue: at.onlyVenue }]
-                  : [],
-              },
-            ]
-          : [];
-      }),
+    const replies = await Promise.all(
+      pins.map(async (pin) => ({
+        pin,
+        at: await appleMapsLookup(token, "search", pin.name, pin),
+      })),
     );
+    const closest = new Map<
+      string,
+      { distance: number; pin: Pin; confirmed?: Confirmation }
+    >();
+    for (const { pin, at } of replies) {
+      if (!at?.appleId || todo.knownAppleIds.includes(at.appleId)) continue;
+      const distance = distanceKm(at, pin);
+      const prior = closest.get(at.appleId);
+      if (distance > SAME_SPOT_KM || (prior && prior.distance <= distance))
+        continue;
+      closest.set(at.appleId, {
+        distance,
+        pin: {
+          name: pin.name,
+          lat: at.lat,
+          lng: at.lng,
+          appleId: at.appleId,
+          ...(at.category ? { category: at.category } : {}),
+        },
+        confirmed: at.onlyVenue
+          ? { name: pin.name, venue: at.onlyVenue }
+          : undefined,
+      });
+    }
+    const found = [...closest.values()];
     logEvent("info", "place_pins_identified", {
       item_id: args.itemId,
       pins: pins.length,
-      identified: found.flat().length,
+      identified: found.length,
     });
     await ctx.runMutation(internal.placePins.storePins, {
       itemId: args.itemId,
-      found: found.flat().map(({ pin }) => pin),
-      confirmed: found.flat().flatMap(({ confirmed }) => confirmed),
+      found: found.map(({ pin }) => pin),
+      confirmed: found.flatMap(({ confirmed }) => confirmed ?? []),
       version,
       pinsVersion,
       preserveCoordinates: true,

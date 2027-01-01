@@ -301,12 +301,21 @@ export function provenPlaces(
 ): ConfirmedPlace[] {
   const pins = item.placePins ?? [];
   const nameKey = (name: string) => fullPlaceKey(name, item.cities);
-  const isAnswered = ({ pin: { name }, venue }: ConfirmedPlace) =>
+  const answeredAnotherBranch = (answer: Pin, pin: ConfirmedPlace["pin"]) =>
+    answer.appleId !== undefined &&
+    pins.some(
+      (other) =>
+        other.appleId === answer.appleId &&
+        sharesName(other.name, answer.name, item.cities) &&
+        distanceKm(other, answer) < distanceKm(pin, answer),
+    );
+  const isAnswered = ({ pin, venue }: ConfirmedPlace) =>
     found.some(
       (answer) =>
-        sharesName(answer.name, name, item.cities) &&
+        sharesName(answer.name, pin.name, item.cities) &&
         (answer.appleId === venue.appleId ||
-          distanceKm(answer, venue) <= SAME_SPOT_KM),
+          (distanceKm(answer, venue) <= SAME_SPOT_KM &&
+            !answeredAnotherBranch(answer, pin))),
     );
   const fresh = pins.flatMap(({ name, lat, lng, city, appleId }) =>
     confirmed

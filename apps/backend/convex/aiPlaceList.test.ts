@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { internal } from "@convex/_generated/api";
+import { api, internal } from "@convex/_generated/api";
 import type { FunctionArgs } from "convex/server";
 import type { Id } from "@convex/_generated/dataModel";
 import {
@@ -10,6 +10,7 @@ import {
   insertConsentingUser,
 } from "./test.setup";
 import { PLACE_LIST_CITIES_SYSTEM } from "./model/placeList";
+import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
 
 const safeFetch = vi.hoisted(() => vi.fn());
 const generateObject = vi.hoisted(() => vi.fn());
@@ -168,6 +169,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("processItem on a shared Google Maps list", () => {
@@ -388,6 +391,87 @@ describe("the points a shared list gives", () => {
     const t = newConvexTest();
     return await readList(t, await saveList(t));
   }
+
+  const first = { name: "Cafe Uno", lat: 35.6, lng: 139.7, city: "Tokyo" };
+  const second = { ...first, lat: 35.603 };
+  const identified = { ...second, appleId: "B", category: "Cafe" };
+
+  async function branches(lat: number, retry = false) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const t = newConvexTest();
+    const { userId, itemId } = await saveList(t);
+    const owner = t.withIdentity({ subject: `${userId}|session` });
+    if (retry)
+      await t.run((ctx) => ctx.db.patch(itemId, { placePins: [identified] }));
+    await stubAppleMapsEnv();
+    vi.stubGlobal("fetch", async (input: string) =>
+      Response.json(
+        new URL(input).pathname === "/v1/token"
+          ? { accessToken: "maps", expiresInSeconds: 1800 }
+          : {
+              results: [
+                {
+                  id: identified.appleId,
+                  name: second.name,
+                  poiCategory: identified.category,
+                  structuredAddress: { locality: second.city },
+                  coordinate: { latitude: 35.6026, longitude: second.lng },
+                },
+              ],
+            },
+      ),
+    );
+    serve([
+      [first.name, lat],
+      [second.name, second.lat],
+    ]);
+    await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
+    const jobs = await t.run((ctx) =>
+      ctx.db.system.query("_scheduled_functions").collect(),
+    );
+    const run = (job: "identifyPins" | "locateItem") =>
+      t.action(
+        internal.placePins[job],
+        jobs.find(({ name }) => name.includes(job))!.args[0] as {
+          itemId: Id<"items">;
+        },
+      );
+    return {
+      run,
+      map: () => owner.query(api.mapPlaces.listMapPlaces, {}),
+      item: () => t.run((ctx) => ctx.db.get(itemId)),
+      checkSync: () => expectSavePlacesMatch(t, userId),
+    };
+  }
+
+  it.each(["before", "after"])(
+    "identifies the nearest branch once when identification runs %s location",
+    async (order) => {
+      const { run, map, item, checkSync } = await branches(first.lat);
+      if (order === "before") await run("identifyPins");
+      await run("locateItem");
+      if (order === "after") await run("identifyPins");
+      expect((await item())?.placePins).toEqual([first, identified]);
+      expect((await item())?.confirmedPlaces).toMatchObject([
+        { pin: second, venue: { appleId: "B", lat: 35.6026 } },
+      ]);
+      expect(await map()).toMatchObject([first, identified]);
+      await checkSync();
+    },
+  );
+
+  it("keeps the inherited ID at its own point on the map through a retry", async () => {
+    const closer = { ...first, lat: 35.601 };
+    const { run, map, item, checkSync } = await branches(closer.lat, true);
+    await run("locateItem");
+    expect((await item())?.placePins).toEqual([closer, identified]);
+    expect(await map()).toMatchObject([identified]);
+    await run("identifyPins");
+    expect((await item())?.placePins).toEqual([closer, identified]);
+    expect((await item())?.confirmedPlaces ?? []).toEqual([]);
+    expect(await map()).toMatchObject([identified]);
+    await checkSync();
+  });
 
   it.each<[string, Listed[]]>([
     [
