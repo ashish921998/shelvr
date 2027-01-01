@@ -16,6 +16,7 @@ final class SignInJourney: XCTestCase {
     let spots = app.staticTexts["Spots from a reel in Austin"]
     let plan = app.staticTexts["Your date in Austin"]
     let anonymous = app.buttons["Continue without an account"]
+    let summary = app.buttons["Open my map"]
 
     app.tap(app.buttons["Get started"], "the Get started button on a clean install", until: choice("Date nights"))
     app.tap(choice("Date nights"), "the Date nights goal", until: choice("Austin"))
@@ -31,8 +32,8 @@ final class SignInJourney: XCTestCase {
     app.tap(next, "the Continue button under the first date plan", until: app.buttons["Close"])
     app.tap(app.buttons["Close"], "the plans offered before sign-in, loaded from RevenueCat", until: anonymous)
 
-    app.tap(anonymous, "the debug anonymous sign-in button", until: app.buttons["Open my map"])
-    app.tap(app.buttons["Open my map"], "the signed-in plan summary", until: app.buttons["Add"])
+    app.tap(anonymous, "the debug anonymous sign-in button", until: summary)
+    app.tap(summary, "the signed-in plan summary", until: summary, exists: false)
 
     app.expect(app.buttons["Add"], "the Add button on Home")
     app.expect(app.buttons["Library"], "the Library button on Home")
