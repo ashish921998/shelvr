@@ -938,7 +938,7 @@ async function savedStop(
   plan: Doc<"tripPlans">,
   stops: Doc<"tripStops">[],
   { itemId, name, location }: TripSavePlace,
-  near?: LatLng,
+  { day, near }: { day?: number; near?: LatLng },
 ): Promise<NewStop> {
   const item = await ctx.db.get(itemId);
   if (item === null || item.userId !== plan.userId || item.status !== "ready") {
@@ -963,8 +963,10 @@ async function savedStop(
               candidate.lng === point.lng &&
               candidate.appleId === point.appleId
             : named.length === 1 ||
-              stops.some((stop) =>
-                sameChosenPin(stop, { ...candidate, itemId }),
+              stops.some(
+                (stop) =>
+                  (day === undefined || stop.day === day) &&
+                  sameChosenPin(stop, { ...candidate, itemId }),
               ),
         )
       : named
@@ -1001,7 +1003,7 @@ export const addTripStop = authedMutation({
     const next =
       args.place.kind === "search"
         ? addedStop(args.place.place)
-        : await savedStop(ctx, plan, stops, args.place);
+        : await savedStop(ctx, plan, stops, args.place, { day });
     const existing = stops.find((stop) => sameChosenPin(stop, next));
     if (
       existing !== undefined &&
@@ -1071,7 +1073,7 @@ async function includeSave(
       include.lat !== undefined && include.lng !== undefined
         ? { lat: include.lat, lng: include.lng }
         : undefined;
-    next = await savedStop(ctx, plan, stops, include, near);
+    next = await savedStop(ctx, plan, stops, include, { near });
   } catch {
     logEvent("warn", "trip_include_skipped", { stops: stops.length });
     return false;
