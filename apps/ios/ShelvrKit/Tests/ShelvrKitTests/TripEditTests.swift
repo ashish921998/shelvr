@@ -1,3 +1,4 @@
+import ConvexMobile
 import Foundation
 import Testing
 @testable import ShelvrKit
@@ -8,6 +9,21 @@ import Testing
   #expect(TripEdit.day(18, count: 3) == 1)
   for value in ["", "00:00", "23:59"] { #expect(TripEdit.validTime(value)) }
   for value in ["24:00", "1:00", "12:60"] { #expect(!TripEdit.validTime(value)) }
+}
+
+@Test(arguments: [
+  #"{"itemId":"save","name":"Cafe","location":{"lat":38.75,"lng":-9.14,"appleId":"B"}}"#,
+  #"{"itemId":"save","name":"Cafe","location":{"lat":38.75,"lng":-9.14}}"#,
+  #"{"itemId":"save","name":"Cafe"}"#
+])
+func savedTripStopSendsTheLocationFromThePicker(row: String) throws {
+  let data = Data(row.utf8)
+  let place = try JSONDecoder().decode(TripSavePlace.self, from: data)
+  let encoded = try place.arguments.convexEncode()
+  let sent = try #require(JSONSerialization.jsonObject(with: Data(encoded.utf8)) as? NSDictionary)
+  var expected = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+  expected["kind"] = "save"
+  #expect(sent.isEqual(to: expected))
 }
 
 @Test func searchLabelsUseTheSameVenueRulesAsTheTrip() throws {
