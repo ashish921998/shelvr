@@ -798,10 +798,11 @@ describe("addTripStop", () => {
       await base.run((ctx) =>
         ctx.db.patch(itemId, { placePins: [first, second] }),
       );
-      const add = (to: number) =>
+      const add = (to: number, index?: number) =>
         t.mutation(api.tripPlannerData.addTripStop, {
           tripId,
           day: to,
+          index,
           place: { kind: "save", itemId, name: cafe.name },
         });
       const firstId = await add(1);
@@ -826,6 +827,7 @@ describe("addTripStop", () => {
         expected.find((stop) => stop.day === day)?._id,
       );
       await expect(add(0)).rejects.toThrow("Place not found");
+      await expect(add(0, 0)).rejects.toThrow("Place not found");
       expect(await stops()).toMatchObject(expected);
     },
   );
