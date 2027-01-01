@@ -88,3 +88,18 @@ func skippingAFailedReelReportsTheFailure(reason: String) throws {
   #expect(ReelFailure.navigation(URLError(.notConnectedToInternet)) == .navigationFailed)
   #expect(ReelFailure.navigation(URLError(.timedOut)) == .navigationFailed)
 }
+
+@Test func onlyOnboardingListensToTheReelAndSendsPracticeEvents() throws {
+  let app = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../Shelvr").standardized
+  let files = try #require(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+    .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+  let sources = try files.map { (name: $0.lastPathComponent, text: try String(contentsOf: $0, encoding: .utf8)) }
+  func users(of text: String) -> [String] { sources.filter { $0.text.contains(text) }.map(\.name).sorted() }
+
+  #expect(users(of: "ReelPlayer(url:") == ["OnboardingSamples.swift", "StarterReels.swift"])
+  #expect(users(of: "onSignal:") == ["OnboardingSamples.swift", "OnboardingView.swift"])
+  #expect(users(of: "OnboardingReelCard(poster:") == ["OnboardingView.swift"])
+  for event in ["onboarding_reel_playback_started", "onboarding_practice_share_tapped"] {
+    #expect(users(of: event) == ["OnboardingView.swift"])
+  }
+}
