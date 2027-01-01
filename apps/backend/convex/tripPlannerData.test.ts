@@ -815,6 +815,74 @@ describe("addTripStop", () => {
     });
   });
 
+  it.each(["removal", "save edit"])(
+    "does not move a stop when a %s hides the namesake an older picker offered",
+    async (change) => {
+      const { base, t, tripId, itemId, userId } = await setup([]);
+      await base.run((ctx) =>
+        ctx.db.patch(itemId, { placePins: [first, second] }),
+      );
+      const place = { kind: "save" as const, itemId, name: cafe.name };
+      const offered = () =>
+        t.query(api.tripPlannerData.tripSavePlaces, { tripId });
+      const [one] = await offered();
+      const selected = { ...place, location: one.location };
+      const id = await t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        place: selected,
+      });
+      expect(await offered()).toMatchObject([{ location: { appleId: "B" } }]);
+      if (change === "removal") {
+        await base.run((ctx) =>
+          ctx.db.insert("placeRemovals", { userId, ...second, city: "lisbon" }),
+        );
+      } else {
+        await base.run((ctx) => ctx.db.patch(itemId, { placePins: [first] }));
+      }
+      expect(await offered()).toEqual([]);
+      await expect(
+        t.mutation(api.tripPlannerData.addTripStop, { tripId, day: 2, place }),
+      ).rejects.toThrow("Place not found");
+      expect(
+        await t.query(api.tripPlannerData.getTripPlan, { tripId }),
+      ).toMatchObject({
+        days: [[{ _id: id, appleId: "A" }], []],
+      });
+      expect(
+        await t.mutation(api.tripPlannerData.addTripStop, {
+          tripId,
+          day: 2,
+          place: selected,
+        }),
+      ).toBe(id);
+      expect(await layout(t, tripId)).toEqual({
+        days: [[], [cafe.name]],
+        unplanned: [],
+      });
+    },
+  );
+
+  it("keeps a saved stop in position on a same-day name-only retry", async () => {
+    const { t, tripId, itemId } = await setup(TRIP);
+    const place = { kind: "save" as const, itemId, name: "Manteigaria" };
+    const id = await t.mutation(api.tripPlannerData.addTripStop, {
+      tripId,
+      day: 1,
+      index: 0,
+      place,
+    });
+    const before = await layout(t, tripId);
+    expect(
+      await t.mutation(api.tripPlannerData.addTripStop, {
+        tripId,
+        day: 1,
+        place,
+      }),
+    ).toBe(id);
+    expect(await layout(t, tripId)).toEqual(before);
+  });
+
   it("refuses a stale or mismatched saved location even with one visible namesake", async () => {
     const { base, t, tripId, itemId, userId } = await setup([]);
     await base.run((ctx) =>

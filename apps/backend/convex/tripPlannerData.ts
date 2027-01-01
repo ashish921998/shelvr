@@ -930,8 +930,8 @@ async function savedStop(
 
 /**
  * Adds a place to `day` at `index` (the end when left out): a search result from
- * `searchTripPlaces`, or one of the city's saved places. A place already on the trip moves
- * there instead of appearing twice.
+ * `searchTripPlaces`, or one of the city's saved places. Older pickers send only a name
+ * and save id, so a stale choice cannot be distinguished from a move.
  */
 export const addTripStop = authedMutation({
   args: {
@@ -954,12 +954,22 @@ export const addTripStop = authedMutation({
       args.place.kind === "search"
         ? addedStop(args.place.place)
         : await savedStop(ctx, plan, stops, args.place);
+    const existing = stops.find((stop) => sameChosenPin(stop, next));
+    if (
+      existing !== undefined &&
+      args.place.kind === "save" &&
+      args.place.location === undefined &&
+      args.index === undefined
+    ) {
+      if (existing.day !== day) throw new Error("Place not found");
+      return existing._id;
+    }
     return await putStop(
       ctx,
       plan,
       stops,
       next,
-      stops.find((stop) => sameChosenPin(stop, next)),
+      existing,
       day,
       args.index ?? Number.POSITIVE_INFINITY,
     );
