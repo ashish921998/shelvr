@@ -516,13 +516,14 @@ export const addSavePlaces = authedMutation({
         ? undefined
         : { name: args.name, location: args.location };
     const visible = await visibleSave(ctx, item);
-    if (
-      selected &&
-      !selected.location &&
-      visible.placePins?.length !== item.placePins?.length &&
-      savePlaces(item, city, selected).length !== 1
-    )
-      return 0;
+    if (selected && !selected.location) {
+      if (item.shareByLocation?.includes(selected.name)) return 0;
+      if (
+        visible.placePins?.length !== item.placePins?.length &&
+        savePlaces(item, city, selected).length !== 1
+      )
+        return 0;
+    }
     const inserted = await insertListPlaces(
       ctx,
       list._id,

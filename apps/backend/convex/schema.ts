@@ -481,6 +481,7 @@ export default defineSchema({
     longitude: v.optional(v.number()),
     placePins: v.optional(placePinsValidator),
     placesEdited: v.optional(v.boolean()),
+    shareByLocation: v.optional(v.array(v.string())),
     confirmedPlaces: v.optional(confirmedPlacesValidator),
     isSticker: v.optional(v.boolean()),
     tags: v.array(v.string()),

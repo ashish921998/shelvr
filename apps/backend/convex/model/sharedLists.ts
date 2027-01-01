@@ -161,7 +161,7 @@ export function savePlaces(
           (!point ||
             (pin.lat === point.lat &&
               pin.lng === point.lng &&
-              pin.appleId === point.appleId)),
+              (pin.appleId === undefined || pin.appleId === point.appleId))),
       )
     : uniquePlacePins(pins);
   if (selected && matches.length !== 1) return [];

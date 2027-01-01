@@ -246,6 +246,30 @@ function editedScope(
   };
 }
 
+function shareByLocation(
+  item: Doc<"items">,
+  pins: NonNullable<Doc<"items">["placePins"]>,
+) {
+  const names = new Set(item.shareByLocation);
+  for (const old of item.placePins ?? []) {
+    if (
+      !pins.some(
+        (pin) =>
+          pin.name === old.name &&
+          pin.lat === old.lat &&
+          pin.lng === old.lng &&
+          pin.appleId === old.appleId,
+      )
+    ) {
+      names.add(old.name);
+    }
+  }
+  const kept = [...names].filter((name) =>
+    pins.some((pin) => pin.name === name),
+  );
+  return kept.length ? kept : undefined;
+}
+
 export const savePlaces = authedMutation({
   args: {
     itemId: v.id("items"),
@@ -300,6 +324,7 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
+      shareByLocation: shareByLocation(item, placePins),
       confirmedPlaces: item.confirmedPlaces?.filter((evidence) =>
         isStillPinned(evidence, placePins),
       ),

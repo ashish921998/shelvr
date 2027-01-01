@@ -228,11 +228,13 @@ function withoutServerFields(
   | "placeLocations"
   | "placeCuisines"
   | "placesEdited"
+  | "shareByLocation"
   | "confirmedPlaces"
 > {
   const {
     confirmedPlaces: _confirmedPlaces,
     placesEdited: _placesEdited,
+    shareByLocation: _shareByLocation,
     places: _places,
     placesHeard: _placesHeard,
     placeLocations: _placeLocations,
