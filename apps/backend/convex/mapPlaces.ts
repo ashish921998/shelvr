@@ -11,14 +11,8 @@ import {
   type PlaceKind,
 } from "./model/placeKinds";
 import { soleCity } from "./model/passport";
-import { placeKey } from "./model/plan";
 import type { PlaceSave } from "./model/savePlaces";
-import {
-  cityKey,
-  distanceKm,
-  SAME_PLACE_KM,
-  uniquePlacePins,
-} from "./model/trip";
+import { cityKey, uniquePlacePins } from "./model/trip";
 
 /** Arrays a function returns hold at most 8192 values; a pin is 30 per save at most. */
 const MAX_MAP_PLACES = 3000;
@@ -51,30 +45,14 @@ type MapPlace = {
   imageUrl?: string;
 };
 
-type SavedPin = MapPlace & { cityFromSave?: string };
-
-function identifiedBranchesFirst(pins: NonNullable<PlaceSave["placePins"]>) {
-  if (pins.length < 2) return pins;
-  const identified = pins.filter((pin) => pin.appleId);
-  if (!identified.length || identified.length === pins.length) return pins;
-  const ordered = new Set<(typeof pins)[number]>();
-  for (const pin of pins) {
-    if (!pin.appleId) {
-      const key = placeKey(pin.name);
-      const branch = identified.find(
-        (other) =>
-          placeKey(other.name) === key &&
-          distanceKm(pin, other) <= SAME_PLACE_KM,
-      );
-      if (branch) ordered.add(branch);
-    }
-    ordered.add(pin);
-  }
-  return ordered;
-}
+type SavedPin = MapPlace & {
+  cityFromSave?: string;
+  identified?: Pick<MapPlace, "name" | "lat" | "lng" | "city">;
+};
 
 function mergeVenue(kept: SavedPin, repeat: SavedPin): SavedPin {
   const merged = mergeVenueKinds(kept, repeat);
+  if (kept.itemId === repeat.itemId) merged.identified ??= repeat.identified;
   const { cityFromSave: city } = kept;
   const other = repeat.cityFromSave;
   if (!city || !other || cityKey(city) === cityKey(other)) return merged;
@@ -109,15 +87,18 @@ export const listMapPlaces = authedQuery({
     const pins: SavedPin[] = [];
     for (const item of saves) {
       const only = soleCity(item.cities);
-      for (const pin of identifiedBranchesFirst(item.placePins ?? [])) {
-        pins.push({
-          itemId: item._id,
+      for (const pin of item.placePins ?? []) {
+        const point = {
           name: pin.name,
           lat: pin.lat,
           lng: pin.lng,
           ...(pin.city ? { city: pin.city } : {}),
+        };
+        pins.push({
+          itemId: item._id,
+          ...point,
           cityFromSave: pin.city || only,
-          ...(pin.appleId ? { appleId: pin.appleId } : {}),
+          ...(pin.appleId ? { appleId: pin.appleId, identified: point } : {}),
           ...(pin.category ? { category: pin.category } : {}),
           ...(pin.cuisine ? { cuisine: pin.cuisine } : {}),
           kinds: placeKinds(pin.category, item.tags, pin.cuisine),
@@ -132,11 +113,12 @@ export const listMapPlaces = authedQuery({
       saves,
       new Set(shown.map((pin) => pin.itemId)),
     );
-    return shown.map(({ cityFromSave, ...pin }) => {
-      const city = pin.city ?? cityFromSave;
+    return shown.map(({ cityFromSave, identified, ...pin }) => {
+      const city = identified?.city ?? pin.city ?? cityFromSave;
       const imageUrl = images.get(pin.itemId);
       return {
         ...pin,
+        ...identified,
         ...(city ? { city } : {}),
         ...(imageUrl === undefined ? {} : { imageUrl }),
       };

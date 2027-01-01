@@ -2185,27 +2185,30 @@ describe("confirmed places", () => {
     expect(await confirmedOf(t, itemId)).toEqual([proof(there)]);
   });
 
-  it("keeps a nearby branch's evidence when another pin gets its own ID", async () => {
-    const { t, itemId, pins } = await setup(["Ramiro"]);
-    const here = { name: "Ramiro", city: "Lisbon", lat: 38.7, lng: -9.1 };
-    const there = { ...here, lat: 38.702, appleId: "I2", category: "Cafe" };
-    await t.run((ctx) =>
-      ctx.db.patch(itemId, {
-        placePins: [here, there],
-        confirmedPlaces: [proof(there)],
-      }),
-    );
-    await storeCurrentPins(t, {
-      itemId,
-      found: [{ ...cafe, lat: 38.7001 }],
-      preserveCoordinates: true,
-    });
-    expect(await pins()).toEqual([
-      { ...here, appleId: "I1", category: "Cafe" },
-      there,
-    ]);
-    expect(await confirmedOf(t, itemId)).toEqual([proof(there)]);
-  });
+  it.each([38.7001, 38.7011])(
+    "keeps a nearby branch's evidence when another pin gets its own ID at %f",
+    async (lat) => {
+      const { t, itemId, pins } = await setup(["Ramiro"]);
+      const here = { name: "Ramiro", city: "Lisbon", lat: 38.7, lng: -9.1 };
+      const there = { ...here, lat: 38.702, appleId: "I2", category: "Cafe" };
+      await t.run((ctx) =>
+        ctx.db.patch(itemId, {
+          placePins: [here, there],
+          confirmedPlaces: [proof(there)],
+        }),
+      );
+      await storeCurrentPins(t, {
+        itemId,
+        found: [{ ...cafe, lat }],
+        preserveCoordinates: true,
+      });
+      expect(await pins()).toEqual([
+        { ...here, appleId: "I1", category: "Cafe" },
+        there,
+      ]);
+      expect(await confirmedOf(t, itemId)).toEqual([proof(there)]);
+    },
+  );
 
   it("forgets a category that a later reply no longer gives", async () => {
     const { t, itemId, pins } = await setup(["Ramiro"]);

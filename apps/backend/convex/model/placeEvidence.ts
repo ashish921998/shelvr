@@ -307,7 +307,8 @@ export function provenPlaces(
       (other) =>
         other.appleId === answer.appleId &&
         sharesName(other.name, answer.name, item.cities) &&
-        distanceKm(other, answer) < distanceKm(pin, answer),
+        (other.lat !== pin.lat || other.lng !== pin.lng) &&
+        distanceKm(other, answer) <= SAME_SPOT_KM,
     );
   const isAnswered = ({ pin, venue }: ConfirmedPlace) =>
     found.some(

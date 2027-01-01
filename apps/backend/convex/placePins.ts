@@ -50,6 +50,7 @@ import {
   dropStrays,
   keepNearby,
   middleOf,
+  otherVenue,
   type LatLng,
 } from "./model/trip";
 
@@ -298,11 +299,6 @@ function keepAppleId(stored: Pin | undefined, found: Pin): Pin {
 
 function enrichStoredPin(stored: Pin, found: Pin): Pin {
   if (
-    distanceKm(stored, found) > SAME_SPOT_KM ||
-    (stored.appleId && found.appleId && stored.appleId !== found.appleId)
-  )
-    return stored;
-  if (
     (stored.city || !found.city) &&
     (stored.appleId || !found.appleId) &&
     (stored.category || !found.category)
@@ -312,6 +308,39 @@ function enrichStoredPin(stored: Pin, found: Pin): Pin {
     ...found,
     ...stored,
   };
+}
+
+function enrichStoredPins(pins: Pin[], found: Pin[], cities: string[]): Pin[] {
+  const candidates = found.flatMap((match) => {
+    const key = savedPlaceKey(match.name, cities);
+    return pins.flatMap((pin) => {
+      if (otherVenue(pin, match) || savedPlaceKey(pin.name, cities) !== key)
+        return [];
+      const distance = distanceKm(pin, match);
+      return distance <= SAME_SPOT_KM ? [{ pin, match, distance }] : [];
+    });
+  });
+  candidates.sort(
+    (a, b) =>
+      a.distance - b.distance ||
+      a.pin.lat - b.pin.lat ||
+      a.pin.lng - b.pin.lng ||
+      (a.match.appleId ?? "").localeCompare(b.match.appleId ?? ""),
+  );
+  const matched = new Map<Pin, Pin>();
+  const taken = new Set<string | Pin>();
+  for (const { pin, match } of candidates) {
+    const identity = match.appleId ?? match;
+    if (taken.has(identity) || matched.has(pin)) continue;
+    taken.add(identity);
+    if (
+      match.appleId &&
+      pins.some((other) => other !== pin && other.appleId === match.appleId)
+    )
+      continue;
+    matched.set(pin, enrichStoredPin(pin, inSourceCity(match, cities)));
+  }
+  return pins.map((pin) => matched.get(pin) ?? pin);
 }
 
 function cluesByPlace(
@@ -369,23 +398,9 @@ async function addPinsBesideOwnerPins(
 ): Promise<void> {
   const ownerPins = item.placePins ?? [];
   const cities = item.cities ?? [];
-  const stored = [...ownerPins];
-  for (const match of enrich ? found : []) {
-    const key = savedPlaceKey(match.name, cities);
-    const [nearest] = stored
-      .filter((pin) => savedPlaceKey(pin.name, cities) === key)
-      .sort((a, b) => distanceKm(a, match) - distanceKm(b, match));
-    if (
-      match.appleId &&
-      stored.some((pin) => pin !== nearest && pin.appleId === match.appleId)
-    )
-      continue;
-    if (nearest)
-      stored[stored.indexOf(nearest)] = enrichStoredPin(
-        nearest,
-        inSourceCity(match, cities),
-      );
-  }
+  const stored = enrich
+    ? enrichStoredPins(ownerPins, found, cities)
+    : ownerPins;
   const pinned = new Set(stored.map((pin) => savedPlaceKey(pin.name, cities)));
   const fresh = found
     .filter((pin) => {

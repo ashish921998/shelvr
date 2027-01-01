@@ -396,7 +396,16 @@ describe("the points a shared list gives", () => {
   const second = { ...first, lat: 35.603 };
   const identified = { ...second, appleId: "B", category: "Cafe" };
 
-  async function branches(lat: number, retry = false) {
+  async function branches(
+    latitudes: number[],
+    {
+      retry,
+      answer = () => ({ id: "B", latitude: 35.6026 }),
+    }: {
+      retry?: boolean;
+      answer?: (latitude: number) => { id: string; latitude: number };
+    } = {},
+  ) {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const t = newConvexTest();
     const { userId, itemId } = await saveList(t);
@@ -404,27 +413,26 @@ describe("the points a shared list gives", () => {
     if (retry)
       await t.run((ctx) => ctx.db.patch(itemId, { placePins: [identified] }));
     await stubAppleMapsEnv();
-    vi.stubGlobal("fetch", async (input: string) =>
-      Response.json(
-        new URL(input).pathname === "/v1/token"
-          ? { accessToken: "maps", expiresInSeconds: 1800 }
-          : {
-              results: [
-                {
-                  id: identified.appleId,
-                  name: second.name,
-                  poiCategory: identified.category,
-                  structuredAddress: { locality: second.city },
-                  coordinate: { latitude: 35.6026, longitude: second.lng },
-                },
-              ],
-            },
-      ),
-    );
-    serve([
-      [first.name, lat],
-      [second.name, second.lat],
-    ]);
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname === "/v1/token")
+        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+      const { id, latitude } = answer(
+        Number(url.searchParams.get("searchLocation")?.split(",")[0]),
+      );
+      return Response.json({
+        results: [
+          {
+            id,
+            name: second.name,
+            poiCategory: identified.category,
+            structuredAddress: { locality: second.city },
+            coordinate: { latitude, longitude: second.lng },
+          },
+        ],
+      });
+    });
+    serve(latitudes.map((lat) => [first.name, lat]));
     await t.action(internal.ai.processItem, { itemId, runId: "run-1" });
     const jobs = await t.run((ctx) =>
       ctx.db.system.query("_scheduled_functions").collect(),
@@ -447,7 +455,10 @@ describe("the points a shared list gives", () => {
   it.each(["before", "after"])(
     "identifies the nearest branch once when identification runs %s location",
     async (order) => {
-      const { run, map, item, checkSync } = await branches(first.lat);
+      const { run, map, item, checkSync } = await branches([
+        first.lat,
+        second.lat,
+      ]);
       if (order === "before") await run("identifyPins");
       await run("locateItem");
       if (order === "after") await run("identifyPins");
@@ -460,9 +471,45 @@ describe("the points a shared list gives", () => {
     },
   );
 
+  it.each([false, true])(
+    "keeps both IDs when two replies are closest to one branch (reversed: %s)",
+    async (reverse) => {
+      const near = { ...first, lat: 35.601 };
+      const listed = reverse ? [second, near] : [near, second];
+      const answer = (lat: number) =>
+        lat === second.lat
+          ? { id: "B", latitude: second.lat }
+          : { id: "A", latitude: 35.6021 };
+      const { run, map, item, checkSync } = await branches(
+        listed.map((pin) => pin.lat),
+        { answer },
+      );
+      await run("identifyPins");
+      await run("locateItem");
+      const stored = await item();
+      const expected = listed.map((pin) => ({
+        ...pin,
+        appleId: answer(pin.lat).id,
+        category: "Cafe",
+      }));
+      expect(stored?.placePins).toEqual(expected);
+      expect(stored?.confirmedPlaces).toMatchObject(
+        listed.map((pin) => ({
+          pin,
+          venue: { appleId: answer(pin.lat).id, lat: answer(pin.lat).latitude },
+        })),
+      );
+      expect(await map()).toMatchObject(expected);
+      await checkSync();
+    },
+  );
+
   it("keeps the inherited ID at its own point on the map through a retry", async () => {
     const closer = { ...first, lat: 35.601 };
-    const { run, map, item, checkSync } = await branches(closer.lat, true);
+    const { run, map, item, checkSync } = await branches(
+      [closer.lat, second.lat],
+      { retry: true },
+    );
     await run("locateItem");
     expect((await item())?.placePins).toEqual([closer, identified]);
     expect(await map()).toMatchObject([identified]);

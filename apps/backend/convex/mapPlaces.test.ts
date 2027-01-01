@@ -235,6 +235,28 @@ describe("listMapPlaces", () => {
     ]);
   });
 
+  it.each([false, true])(
+    "keeps the city count when only the middle branch has an ID (reversed: %s)",
+    async (reverse) => {
+      const { t, save, userId } = await setup();
+      const first = { name: "Cafe Uno", lat: 38.7, lng: -9.14 };
+      const middle = { ...first, lat: 38.702, appleId: "B", category: "Cafe" };
+      const last = { ...first, lat: 38.704 };
+      const pins = reverse ? [last, middle, first] : [first, middle, last];
+      const itemId = await save(userId, pins, {
+        cities: ["Lisbon"],
+        tags: ["dessert"],
+      });
+      expect(await t.query(api.items.listCities, {})).toMatchObject([
+        { city: "Lisbon", placeCount: 2 },
+      ]);
+      expect(await t.query(api.mapPlaces.listMapPlaces, {})).toEqual([
+        { ...middle, itemId, city: "Lisbon", kinds: ["coffee", "dessert"] },
+        { ...pins[2], itemId, city: "Lisbon", kinds: ["dessert"] },
+      ]);
+    },
+  );
+
   it("merges one venue saved under two names, and keeps two branches of one name apart", async () => {
     const { t, save, userId } = await setup();
     await save(userId, [
