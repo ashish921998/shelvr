@@ -108,7 +108,7 @@ grant too is not verified.
 `app.shelvr.cancel-survey` keychain item (`CancelSurveyResponse.swift:22`).
 
 **C12. Search after a dead rerun.** Retrying a partial list save sets it processing
-(`items.ts:2017`); `pinListPlaces` writes `placePins` without `searchText` (`items.ts:2263`). If
+(`items.ts:1969`); `pinListPlaces` writes `placePins` without `searchText` (`items.ts:2216`). If
 the run then dies before `finalizeItem`, `failurePatch` writes only the status
 (`model/settlement.ts:254`), and the pin lookup rewrites `searchText` only when it adds a pin
 (`placePins.ts:338-346`). No ordinary input was found that kills the run in that gap.
