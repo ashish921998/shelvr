@@ -352,11 +352,8 @@ async function startServices(udid, serve) {
 
 async function startBackend() {
   rmSync(PROJECT, { recursive: true, force: true });
-  mkdirSync(PROJECT, { recursive: true });
-  cpSync(join(ROOT, "apps/backend/convex"), join(PROJECT, "convex"), {
-    recursive: true,
-    filter: (source) => !source.endsWith(".test.ts"),
-  });
+  const functions = join(PROJECT, "convex");
+  mkdirSync(functions, { recursive: true });
   writeFileSync(
     join(PROJECT, "package.json"),
     JSON.stringify({
@@ -383,6 +380,10 @@ async function startBackend() {
   ].join("\n");
   const set = await convexCli(["env", "set", "--force"], settings);
   if (set !== 0) throw new Error("Could not configure the local backend");
+  cpSync(join(ROOT, "apps/backend/convex"), functions, {
+    recursive: true,
+    filter: (source) => !source.endsWith(".test.ts"),
+  });
   for (let attempt = 1; ; attempt += 1) {
     try {
       return { url, ...(await tailBackend(flags)) };

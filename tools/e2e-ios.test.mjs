@@ -259,6 +259,8 @@ function fixture(t) {
     join(root, "apps/ios/Config"),
   ])
     mkdirSync(dir, { recursive: true });
+  writeFileSync(join(root, "apps/backend/convex/feature.ts"), "");
+  writeFileSync(join(root, "apps/backend/convex/feature.test.ts"), "");
   mkdirSync(join(root, "tools"));
   for (const file of ["main-module.mjs", "e2e-ios.mjs"])
     copyFileSync(new URL(file, import.meta.url), join(root, "tools", file));
@@ -303,13 +305,16 @@ function fixture(t) {
       exec sleep 60
     fi
     if [ "$1" = env ]; then
+      [ ! -e convex/feature.ts ] || exit 1
       [ "$*" = "env set --force" ] || exit 1
       echo called >> ../env-calls
       cut -d= -f1 >> ../names
       if [ "$FAIL_ENV" = true ]; then exit 1; fi
     elif [ "$2" = "--once" ]; then
+      [ -d convex ] && [ ! -e convex/feature.ts ] || exit 1
       echo CONVEX_URL=http://127.0.0.1:3210 > .env.local
     elif [ "$1" = dev ]; then
+      [ -f convex/feature.ts ] && [ ! -e convex/feature.test.ts ] || exit 1
       echo $$ > ../backend.pid
       printf "Convex functions "
       sleep 0.05
@@ -495,7 +500,7 @@ test("a competing process cannot replace the owner during stale recovery", () =>
   assert.equal(readFileSync(path, "utf8"), String(process.pid));
 });
 
-test("CI starts the backend during boot and sets all five values in one call", async (t) => {
+test("CI configures the empty backend once during boot, then loads the real functions", async (t) => {
   const { work, run } = fixture(t);
   const cases = requiredJourneys.map(
     (name) =>
