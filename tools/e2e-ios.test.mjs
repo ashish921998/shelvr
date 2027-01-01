@@ -284,6 +284,13 @@ function fixture(t) {
         done
         [ -f backend.pid ] && [ "$BOOT" = overlap ] || exit 1
       fi
+      if [ "$BOOT" = slow ]; then
+        for i in $(seq 1 200); do
+          if [ -f exited ]; then break; fi
+          sleep 0.05
+        done
+        sleep 0.1
+      fi
       touch booted
     fi`,
   );
@@ -297,6 +304,7 @@ function fixture(t) {
     fi
     if [ "$1" = env ]; then
       [ "$*" = "env set --force" ] || exit 1
+      echo called >> ../env-calls
       cut -d= -f1 >> ../names
       if [ "$FAIL_ENV" = true ]; then exit 1; fi
     elif [ "$2" = "--once" ]; then
@@ -307,6 +315,11 @@ function fixture(t) {
       sleep 0.05
       echo ready
       echo "listening" >&2
+      if [ "$BOOT" = slow ]; then
+        sleep 1.3
+        touch ../exited
+        exit 1
+      fi
       exec sleep 60
     fi`,
   );
@@ -469,6 +482,7 @@ test("CI starts the backend during boot and sets all five values in one call", a
     CASES: cases.join("\n"),
   }).result;
   assert.equal(result.code, 0, result.output);
+  assert.equal(readFileSync(join(work, "env-calls"), "utf8"), "called\n");
   assert.deepEqual(
     readFileSync(join(work, "names"), "utf8").trim().split("\n"),
     [
@@ -513,5 +527,14 @@ test("an interrupted CI launch stops both process groups", async (t) => {
   assert.equal((await result).code, 130);
   for (const pid of groups)
     assert.throws(() => process.kill(-pid, 0), { code: "ESRCH" });
+  assert.ok(!existsSync(join(work, "run.lock")));
+});
+
+test("the backend must still be running when the simulator finishes booting", async (t) => {
+  const { work, run } = fixture(t);
+  const result = await run({ CI: "true", BOOT: "slow" }).result;
+  assert.equal(result.code, 1);
+  assert.match(result.output, /backend exited during startup/);
+  assert.ok(!existsSync(join(work, "args")));
   assert.ok(!existsSync(join(work, "run.lock")));
 });

@@ -339,11 +339,11 @@ async function bootDevice(udid) {
 }
 
 async function startServices(udid) {
-  if (!isCI) {
-    await bootDevice(udid);
-    return startBackend();
-  }
-  const [, backend] = await Promise.all([bootDevice(udid), startBackend()]);
+  const boot = bootDevice(udid);
+  if (!isCI) await boot;
+  const [, backend] = await Promise.all([boot, startBackend()]);
+  if (backend.exited())
+    throw new Error("The local backend exited during startup");
   return backend;
 }
 
@@ -380,17 +380,15 @@ async function startBackend() {
   ].join("\n");
   const set = await convexCli(["env", "set", "--force"], settings);
   if (set !== 0) throw new Error("Could not configure the local backend");
-  let stop;
-  for (let attempt = 1; !stop; attempt += 1) {
+  for (let attempt = 1; ; attempt += 1) {
     try {
-      stop = await tailBackend(flags);
+      return { url, ...(await tailBackend(flags)) };
     } catch (error) {
       if (attempt === 3 || shuttingDown || error.code === "E2E_STUCK") {
         throw error;
       }
     }
   }
-  return { url, stop };
 }
 
 function openLog(path) {
@@ -462,16 +460,17 @@ async function tailBackend(flags) {
     await stop();
     throw error;
   }
+  const exited = () => log.exitCode !== null || log.signalCode !== null;
   const deadline = Date.now() + 240_000;
   while (!ready) {
     assertNotShuttingDown();
-    if (Date.now() > deadline || log.exitCode !== null) {
+    if (Date.now() > deadline || exited()) {
       await stop();
       throw new Error(`The local backend did not start; see ${logPath}`);
     }
     await new Promise((done) => setTimeout(done, 1000));
   }
-  return stop;
+  return { stop, exited };
 }
 
 function runTests(udid, url, selectors, expected) {
