@@ -329,7 +329,12 @@ function fixture(t) {
   );
   stub(
     "xcodebuild",
-    `test -f apps/ios/build/e2e/booted || exit 1
+    `if [ "$BOOT" = xcode ]; then
+      test ! -f apps/ios/build/e2e/device-commands || exit 1
+      grep -q listening apps/ios/build/e2e/convex.log || exit 1
+    else
+      test -f apps/ios/build/e2e/booted || exit 1
+    fi
     echo "$*" > apps/ios/build/e2e/args
     echo "building" >&2
     printf "%s\\n" "$CASES"`,
@@ -408,6 +413,7 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
   );
   const skipped = await run({
     CI: "true",
+    BOOT: "overlap",
     CASES: cases.join("\n").replace("passed", "skipped"),
   }).result;
   assert.equal(skipped.code, 1);
@@ -500,7 +506,7 @@ test("a competing process cannot replace the owner during stale recovery", () =>
   assert.equal(readFileSync(path, "utf8"), String(process.pid));
 });
 
-test("CI configures the empty backend once during boot, then loads the real functions", async (t) => {
+test("CI configures the empty project once and lets Xcode launch the selected fresh simulator", async (t) => {
   const { work, run } = fixture(t);
   const cases = requiredJourneys.map(
     (name) =>
@@ -508,16 +514,17 @@ test("CI configures the empty backend once during boot, then loads the real func
   );
   const result = await run({
     CI: "true",
-    BOOT: "overlap",
+    BOOT: "xcode",
     DEVICES: JSON.stringify({
       devices: { ios: [{ udid: "fake-device", state: "Shutdown" }] },
     }),
     CASES: cases.join("\n"),
   }).result;
   assert.equal(result.code, 0, result.output);
-  assert.equal(
-    readFileSync(join(work, "device-commands"), "utf8"),
-    "simctl boot fake-device\n",
+  assert.ok(!existsSync(join(work, "device-commands")));
+  assert.match(
+    readFileSync(join(work, "args"), "utf8"),
+    /-destination platform=iOS Simulator,id=fake-device/,
   );
   assert.equal(readFileSync(join(work, "env-calls"), "utf8"), "called\n");
   assert.deepEqual(

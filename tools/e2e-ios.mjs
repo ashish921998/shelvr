@@ -325,9 +325,8 @@ function checkDevice(udid) {
   return known.state;
 }
 
-async function bootDevice(udid, launchOnly) {
-  const args = launchOnly ? ["boot", udid] : ["bootstatus", udid, "-b"];
-  const boot = spawn("xcrun", ["simctl", ...args], {
+async function bootDevice(udid) {
+  const boot = spawn("xcrun", ["simctl", "bootstatus", udid, "-b"], {
     detached: true,
     stdio: "ignore",
   });
@@ -342,7 +341,8 @@ async function bootDevice(udid, launchOnly) {
 
 async function startServices(udid, serve) {
   const state = checkDevice(udid);
-  const boot = bootDevice(udid, isCI && !serve && state === "Shutdown");
+  const xcodeBootsDevice = isCI && !serve && state === "Shutdown";
+  const boot = xcodeBootsDevice ? undefined : bootDevice(udid);
   if (!isCI) await boot;
   const [, backend] = await Promise.all([boot, startBackend()]);
   if (backend.exited())
@@ -585,7 +585,7 @@ async function main(argv) {
   }
   const backend = await startServices(udid, argv.includes("--serve"));
   console.log(
-    `simulator launch and backend setup took ${Math.round((Date.now() - started) / 1000)}s`,
+    `journey preparation took ${Math.round((Date.now() - started) / 1000)}s`,
   );
   console.log(`local backend ready at ${backend.url}`);
   if (argv.includes("--serve")) return new Promise(() => {});
