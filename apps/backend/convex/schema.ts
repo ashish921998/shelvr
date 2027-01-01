@@ -481,6 +481,9 @@ export default defineSchema({
     longitude: v.optional(v.number()),
     placePins: v.optional(placePinsValidator),
     placesEdited: v.optional(v.boolean()),
+    ambiguousShareKeys: v.optional(
+      v.union(v.array(v.string()), v.literal("all")),
+    ),
     confirmedPlaces: v.optional(confirmedPlacesValidator),
     isSticker: v.optional(v.boolean()),
     tags: v.array(v.string()),
@@ -494,6 +497,7 @@ export default defineSchema({
     intents: v.optional(v.array(intentValidator)),
     cities: v.optional(v.array(v.string())),
     places: v.optional(v.array(v.string())),
+    placeCountries: v.optional(v.array(v.string())),
     placeLocations: v.optional(placeLocationsValidator),
     placeCuisines: v.optional(placeCuisinesValidator),
     /** True once a run has read the video's speech for places; a rerun then reads it no more. */

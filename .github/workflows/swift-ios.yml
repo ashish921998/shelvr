@@ -62,30 +62,12 @@ jobs:
             echo "swift=false" >> "$GITHUB_OUTPUT"
           fi
 
-  swift-tests:
-    name: ShelvrKit tests
-    needs: scope
-    if: needs.scope.outputs.swift == 'true'
-    runs-on: macos-26
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: apps/ios
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-
-      - name: Test ShelvrKit
-        run: swift test --package-path ShelvrKit --cache-path "$RUNNER_TEMP/swift-packages" --skip Live
-
   swift-ios:
-    name: iOS simulator build
+    name: ShelvrKit tests and iOS simulator build
     needs: scope
     if: needs.scope.outputs.swift == 'true'
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: apps/ios
@@ -101,28 +83,37 @@ jobs:
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         run: Config/prepare-billing.sh Debug
 
-      - name: Build the arm64 iOS simulator app
-        run: >-
-          xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug
-          -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData
-          -scmProvider system -packageCachePath "$RUNNER_TEMP/swift-packages"
-          CODE_SIGNING_ALLOWED=NO ARCHS=arm64 -quiet build
+      - name: Test ShelvrKit and build the arm64 simulator app
+        shell: bash
+        run: |
+          swift test --package-path ShelvrKit --cache-path "$RUNNER_TEMP/swift-packages" --skip Live &
+          tests=$!
+          build_status=0
+          test_status=0
+          xcodebuild -project Shelvr.xcodeproj -scheme Shelvr -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath DerivedData \
+            -scmProvider system -packageCachePath "$RUNNER_TEMP/xcode-packages" \
+            -onlyUsePackageVersionsFromResolvedFile COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO ARCHS=arm64 -quiet build || build_status=$?
+          wait "$tests" || test_status=$?
+          echo "ShelvrKit exit $test_status, simulator build exit $build_status"
+          (( test_status == 0 && build_status == 0 ))
 
   swift-gate:
     name: swift gate
-    needs: [scope, swift-tests, swift-ios]
+    needs: [scope, swift-ios]
     # GitHub counts a skipped required check as passed, so this job never skips.
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Follow both Swift jobs
+      - name: Require both Swift checks
         env:
-          OUTCOME: ${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-tests.result }}/${{ needs.swift-ios.result }}
+          OUTCOME: ${{ needs.scope.result }}/${{ needs.scope.outputs.swift }}/${{ needs.swift-ios.result }}
         run: |
           case "$OUTCOME" in
-            success/true/success/success) echo "Both Swift jobs passed." ;;
-            success/false/skipped/skipped) echo "No Swift path changed." ;;
+            success/true/success) echo "Both Swift checks passed." ;;
+            success/false/skipped) echo "No Swift path changed." ;;
             *)
               echo "::error::Swift checks did not pass ($OUTCOME)."
               exit 1

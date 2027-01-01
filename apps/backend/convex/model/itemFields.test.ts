@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countriesOfAll,
   MAX_ITEM_CITIES,
   MAX_ITEM_PLACES,
   normalizeCities,
@@ -75,6 +76,31 @@ describe("normalizePlaceLocations", () => {
         ["Paris"],
       ),
     ).toEqual([{ name: "Café Joe’s", location: "Rue Neuve" }]);
+  });
+});
+
+describe("countriesOfAll", () => {
+  it("joins known countries, and gives none when one list of places has none", () => {
+    const caption = { places: ["Uluru"], placeCountries: ["au"] };
+    const speech = { places: ["Petra"], placeCountries: ["JO", "AU"] };
+    expect(countriesOfAll([caption, speech, { places: [] }])).toEqual([
+      "AU",
+      "JO",
+    ]);
+    expect(countriesOfAll([caption, { places: ["Petra"] }])).toEqual([]);
+    expect(
+      countriesOfAll([{ places: ["Big Ben"], placeCountries: ["UK", "FR"] }]),
+    ).toEqual([]);
+  });
+
+  it("gives none for more than 20 countries, where one is easily left out", () => {
+    const codes =
+      "AU BR CA CH CL CN CZ DE EG ES FR GB GR IN IS IT JO JP KE KH".split(" ");
+    const first = { places: ["Big Ben"], placeCountries: codes.slice(0, 11) };
+    const second = { places: ["Petra"], placeCountries: codes.slice(11) };
+    const falls = { places: ["Victoria Falls"], placeCountries: ["ZW", "zw"] };
+    expect(countriesOfAll([first, second])).toEqual(codes);
+    expect(countriesOfAll([first, second, falls])).toEqual([]);
   });
 });
 
