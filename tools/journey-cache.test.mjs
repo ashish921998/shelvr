@@ -35,6 +35,16 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
   assert.equal(lookup.with["restore-keys"], undefined);
   assert.equal(build.if, "steps.products.outputs.cache-hit != 'true'");
   assert.match(build.run, /-onlyUsePackageVersionsFromResolvedFile/);
+  assert.ok(
+    build.run.includes("-resultBundlePath apps/ios/build/e2e/build.xcresult"),
+  );
+  assert.ok(
+    steps.some(
+      (step) =>
+        step.if === "failure()" &&
+        step.with.path.includes("apps/ios/build/e2e/*.xcresult"),
+    ),
+  );
   assert.ok(on.pull_request.paths.includes("tools/configure-journeys.py"));
 });
 

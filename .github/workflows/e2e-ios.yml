@@ -93,7 +93,9 @@ jobs:
       - name: Build the app and UI tests without runtime credentials
         if: steps.products.outputs.cache-hit != 'true'
         run: |
+          mkdir -p apps/ios/build/e2e
           xcodebuild build-for-testing -quiet \
+            -resultBundlePath apps/ios/build/e2e/build.xcresult \
             -project apps/ios/Shelvr.xcodeproj -scheme ShelvrE2E -configuration Debug \
             -destination "platform=iOS Simulator,id=$E2E_DEVICE" \
             -derivedDataPath "$RUNNER_TEMP/journeys" -onlyUsePackageVersionsFromResolvedFile \
