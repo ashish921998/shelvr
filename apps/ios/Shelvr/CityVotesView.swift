@@ -259,6 +259,7 @@ private struct HelpMePickSheet: View {
       Button(copy("plan.pickForMe"), systemImage: "dice.fill") { solo = shortlist.pick() }
         .buttonStyle(ShelvrSecondaryStyle(fills: true))
         .disabled(chosen.isEmpty)
+        .padding(.top, ShelvrStyle.Space.related)
     }
     .font(.footnote)
     .multilineTextAlignment(.center)
