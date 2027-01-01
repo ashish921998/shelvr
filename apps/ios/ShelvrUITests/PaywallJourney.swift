@@ -12,21 +12,23 @@ final class PaywallJourney: XCTestCase {
 
     app.expect(app.staticTexts["Pick a plan to open Shelvr"], "the plan gate for an account without Pro")
     app.expectGone(app.buttons["Library"], "the Library tab behind the gate", timeout: 5)
-    app.expect(app.buttons["See plans"], "the See plans button").tap()
+    let trial = app.buttons["See how the trial works"]
+    app.tap(app.buttons["See plans"], "the See plans button", until: trial)
 
-    app.expect(app.buttons["See how the trial works"], "the first paywall step, loaded from RevenueCat", timeout: 90).tap()
+    app.tap(trial, "the first paywall step, loaded from RevenueCat", until: app.staticTexts["How your trial works"])
     app.expect(app.staticTexts["How your trial works"], "the trial timeline")
     let timelineButton = app.buttons.matching(identifier: "See plans").element(boundBy: 0)
-    app.expect(timelineButton, "the trial timeline's See plans button").tap()
+    app.tap(timelineButton, "the trial timeline's See plans button", until: app.staticTexts["Choose your plan"])
 
     app.expect(app.staticTexts["Choose your plan"], "the plans step of the paywall")
     app.expect(plan(app, "Yearly"), "the yearly plan on the paywall")
     app.expect(plan(app, "Weekly"), "the weekly plan on the paywall")
-    app.expect(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Try '")).firstMatch, "the trial button").tap()
+    let purchase = app.staticTexts["Test Store Purchase"]
+    app.tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Try '")).firstMatch, "the trial button", until: purchase)
 
-    app.expect(app.staticTexts["Test Store Purchase"], "the Test Store purchase sheet")
-    app.buttons["Cancel"].tap()
-    app.expectGone(app.staticTexts["Test Store Purchase"], "the purchase sheet after Cancel")
+    app.expect(purchase, "the Test Store purchase sheet")
+    app.tap(app.buttons["Cancel"], "the purchase sheet's Cancel button", until: purchase, exists: false)
+    app.expectGone(purchase, "the purchase sheet after Cancel")
     app.expect(plan(app, "Yearly"), "the paywall again after cancelling")
   }
 

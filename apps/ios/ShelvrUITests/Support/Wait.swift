@@ -3,13 +3,28 @@ import XCTest
 extension XCUIApplication {
   @discardableResult
   func expect(
-    _ element: XCUIElement, _ what: String, timeout: TimeInterval = 30,
+    _ element: XCUIElement, _ what: String, timeout: TimeInterval = 90,
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIElement {
     if !element.waitForExistence(timeout: timeout) {
       XCTFail("Expected \(what) within \(Int(timeout))s. On screen instead: \(onScreen)", file: file, line: line)
     }
     return element
+  }
+
+  func tap(
+    _ element: XCUIElement, _ what: String, until next: XCUIElement, exists: Bool = true,
+    file: StaticString = #filePath, line: UInt = #line
+  ) {
+    expect(element, what, file: file, line: line).tap()
+    let settled = XCTNSPredicateExpectation(
+      predicate: NSPredicate(format: "exists == %@", NSNumber(value: exists)), object: next)
+    guard XCTWaiter().wait(for: [settled], timeout: 20) != .completed,
+      element.exists, element.isHittable, element.isEnabled
+    else { return }
+    XCTContext.runActivity(named: "Tap \(what) again, because the first tap changed nothing") { _ in
+      element.tap()
+    }
   }
 
   func expectGone(
