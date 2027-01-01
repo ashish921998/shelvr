@@ -6,14 +6,11 @@ import UniformTypeIdentifiers
 import Vision
 
 public enum StickerCutterError: Error {
-  case unreadableImage
   case renderFailed
 }
 
 /// Lifts subjects out of one photo with Vision and bakes them into a die-cut sticker PNG.
-/// The camera screen (`SubjectLiftModule`) lifts every subject at once; Siri captures
-/// (`app-intents/`) lift the one object the user named. No UIKit, so it also runs in a macOS
-/// test harness (Vision can't run on the simulator).
+/// Vision can't run on the simulator.
 @available(iOS 17.0, macOS 14.0, *)
 public nonisolated final class StickerCutter {
   public struct Label {
@@ -32,31 +29,16 @@ public nonisolated final class StickerCutter {
     public let labels: [Label]
   }
 
-  public struct Sticker {
-    public let png: Data
-    public let width: Int
-    public let height: Int
-  }
-
   private let image: CGImage
   private let handler: VNImageRequestHandler
   private let observation: VNInstanceMaskObservation?
   private let ciContext: CIContext
 
-  /// Decodes the photo (orientation baked in, optionally downscaled so its longest side is at
-  /// most `maxPixelSize`) and runs Vision's foreground instance mask once.
-  public convenience init(data: Data, maxPixelSize: Int? = nil, context: CIContext? = nil) throws {
-    guard let image = Self.loadImage(data: data, maxPixelSize: maxPixelSize) else {
-      throw StickerCutterError.unreadableImage
-    }
-    try self.init(image: image, context: context)
-  }
-
   /// Runs Vision's foreground instance mask once on an upright image (for example a crop of a
   /// photo from `loadImage`).
-  public init(image: CGImage, context: CIContext? = nil) throws {
+  public init(image: CGImage, context: CIContext) throws {
     self.image = image
-    self.ciContext = context ?? CIContext(options: [.workingColorSpace: CGColorSpaceCreateDeviceRGB()])
+    self.ciContext = context
     self.handler = VNImageRequestHandler(cgImage: image, options: [:])
     let request = VNGenerateForegroundInstanceMaskRequest()
     try handler.perform([request])
@@ -82,12 +64,11 @@ public nonisolated final class StickerCutter {
     }
   }
 
-  /// The die-cut sticker for `instances`, or for every subject when nil. Nil when Vision found
-  /// no subject.
-  public func sticker(of instances: IndexSet? = nil) throws -> Sticker? {
+  /// The die-cut sticker PNG for `instances`. Nil when Vision found no subject.
+  public func sticker(of instances: IndexSet) throws -> Data? {
     guard let observation, !observation.allInstances.isEmpty else { return nil }
     let maskBuffer = try observation.generateScaledMaskForImage(
-      forInstances: instances ?? observation.allInstances,
+      forInstances: instances,
       from: handler
     )
 
@@ -168,7 +149,7 @@ public nonisolated final class StickerCutter {
     let margin = Int(min(max(maxDimension * 0.05, 24), 160).rounded())
     let cropped = Self.cropToOpaque(fullCG, margin: margin, colorSpace: colorSpace)
     guard let png = Self.pngData(cropped) else { throw StickerCutterError.renderFailed }
-    return Sticker(png: png, width: cropped.width, height: cropped.height)
+    return png
   }
 
   // MARK: - Edge smoothing
@@ -183,7 +164,7 @@ public nonisolated final class StickerCutter {
     _ mask: CIImage,
     softness: CGFloat,
     extent: CGRect,
-    clamp: Bool = true
+    clamp: Bool
   ) -> CIImage {
     let blur = CIFilter.gaussianBlur()
     // Clamp for a subject matte (keep edges solid to the frame); don't clamp for
@@ -219,7 +200,7 @@ public nonisolated final class StickerCutter {
 
   /// Decodes the image with its EXIF orientation baked in, so all downstream work is in a
   /// simple top-left pixel space.
-  public static func loadImage(data: Data, maxPixelSize: Int? = nil) -> CGImage? {
+  public static func loadImage(data: Data, maxPixelSize: Int) -> CGImage? {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       let width = properties[kCGImagePropertyPixelWidth] as? Int,
@@ -232,7 +213,7 @@ public nonisolated final class StickerCutter {
       kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: true,
       kCGImageSourceShouldCacheImmediately: true,
-      kCGImageSourceThumbnailMaxPixelSize: min(longest, maxPixelSize ?? longest),
+      kCGImageSourceThumbnailMaxPixelSize: min(longest, maxPixelSize),
     ]
     return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
   }

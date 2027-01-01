@@ -136,7 +136,7 @@ struct SaveNoteIntent {
   }
 
   @concurrent private static func sticker(_ target: StickerTarget, from data: Data) async throws -> Data? {
-    try target.cut(from: data)?.sticker.png
+    try target.cut(from: data)
   }
 
   @concurrent private static func prepare(_ image: CaptureRouter.Attachment) async -> CaptureRouter.PreparedImage? {
