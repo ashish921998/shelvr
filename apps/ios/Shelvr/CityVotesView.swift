@@ -256,15 +256,9 @@ private struct HelpMePickSheet: View {
       .accessibilityLabel(copy("plan.ask"))
       .accessibilityHint(copy("plan.askHint"))
       .disabled(chosen.isEmpty || shortlist.hasVoteConflict || access.checkingPro || !canShare)
-      Button { solo = shortlist.pick() } label: {
-        Label(copy("plan.pickForMe"), systemImage: "dice.fill")
-          .font(.headline).foregroundStyle(palette.primaryText)
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(HomeChromePressStyle())
-      .disabled(chosen.isEmpty)
-      .opacity(chosen.isEmpty ? 0.4 : 1)
+      Button(copy("plan.pickForMe"), systemImage: "dice.fill") { solo = shortlist.pick() }
+        .buttonStyle(ShelvrSecondaryStyle(fills: true))
+        .disabled(chosen.isEmpty)
     }
     .font(.footnote)
     .multilineTextAlignment(.center)

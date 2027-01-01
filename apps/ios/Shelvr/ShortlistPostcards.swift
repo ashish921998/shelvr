@@ -124,11 +124,8 @@ struct SoloPickView: View {
           }
         } label: {
           Label(copy("plan.pickAgain"), systemImage: "dice.fill")
-            .font(.headline).foregroundStyle(palette.primaryText)
-            .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(HomeChromePressStyle())
+        .buttonStyle(ShelvrSecondaryStyle(fills: true))
       }
     }
   }

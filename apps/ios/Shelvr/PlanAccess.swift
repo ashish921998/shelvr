@@ -92,7 +92,6 @@ struct ProActionGateView: View {
 
 struct PlanGateView: View {
   @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
   @Environment(PlanAccess.self) private var access
   @State private var sheet: BillingDestination?
   var body: some View {

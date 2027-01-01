@@ -60,7 +60,6 @@ private struct CityMapExport<Art: View>: View {
   let pins: [CityPlace]
   let went: Set<CityPlace>
   @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
   @State private var image: UIImage?
 
   var body: some View {

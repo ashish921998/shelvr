@@ -70,7 +70,6 @@ struct TripInviteButton: View {
   @Binding var confirming: Bool
   let confirm: () -> Void
   @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
 
   var body: some View {
     Button(action: action) {

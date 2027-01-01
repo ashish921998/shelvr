@@ -135,11 +135,8 @@ struct HowToShareView: View {
       .buttonStyle(ShelvrPrimaryStyle(compact: true))
       Button { open("/add") } label: {
         Label(copy("addSheet.pasteLink"), systemImage: "link")
-          .font(.subheadline.bold())
-          .foregroundStyle(palette.primaryText)
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
       }
-      .buttonStyle(HomeChromePressStyle())
+      .buttonStyle(ShelvrSecondaryStyle(fills: true))
     }
   }
 }
