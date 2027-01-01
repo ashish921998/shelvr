@@ -1,9 +1,9 @@
 @AGENTS.md
 
 Read the current file before editing it, including after resuming a session. Preserve concurrent changes.
-Start searches from a known directory. Use tracked paths or file filters and quote query strings
-and globs. Brace shell variables before punctuation. Check the output for diagnostics even when
-the last pipeline command succeeded.
+Keep code lookups small. Batch related symbols with `rg -n` and avoid dumping whole files.
+Use known paths or file filters and quote patterns and globs. Brace shell variables before
+punctuation. Check diagnostics even when the last pipeline command succeeded.
 
 - Start a local comment check with `pnpm verify:comments`. It finds its base and leaves
   your files and staging area unchanged.

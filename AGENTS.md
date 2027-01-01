@@ -58,6 +58,10 @@ for marketing: no accounts, only public share pages and free tools.
 ## How to work
 
 - Make the smallest complete change that matches nearby code. Keep other people's edits.
+- For code questions, search related names together in the relevant source and tests, for example
+  `rg -n 'nameA|nameB' path`. For broad terms, start with matching files (`rg -l`). Read the
+  missing context in small ranges together and reuse current results. Resolve search errors and
+  clipped output before claiming full coverage.
 - Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
   to CI.
 - Before a focused Vitest run, use the workspace-tests skill to check dependencies in this checkout.
