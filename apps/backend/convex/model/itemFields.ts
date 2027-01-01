@@ -2,6 +2,7 @@ import { type Infer, v } from "convex/values";
 
 import { CURATED_KINDS, CUISINES, PLACE_FEATURES } from "./placeKinds";
 import { placeKey, squash } from "./plan";
+import { countryName } from "./tripCountries";
 
 export const INTENT_KINDS = [
   "open_url",
@@ -224,6 +225,24 @@ export function normalizeCities(raw: readonly string[] | undefined): string[] {
     if (cities.length === MAX_ITEM_CITIES) break;
   }
   return cities;
+}
+
+export function normalizeCountries(
+  raw: readonly string[] | undefined,
+): string[] {
+  const codes = (raw ?? []).map((code) => code.trim().toUpperCase());
+  return [...new Set(codes)].filter((code) => countryName(code) !== undefined);
+}
+
+type PlacesIn = { places?: readonly string[]; placeCountries?: string[] };
+
+export function countriesOfAll(sources: readonly PlacesIn[]): string[] {
+  const countries = sources
+    .filter(({ places }) => places?.length)
+    .map(({ placeCountries }) => normalizeCountries(placeCountries));
+  return countries.some((codes) => codes.length === 0)
+    ? []
+    : normalizeCountries(countries.flat());
 }
 
 export const MAX_ITEM_PLACES = 30;

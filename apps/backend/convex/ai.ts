@@ -24,6 +24,8 @@ import {
   normalizeCities,
   normalizePlaces,
   normalizePlaceCuisines,
+  countriesOfAll,
+  normalizeCountries,
   normalizePlaceLocations,
 } from "./model/itemFields";
 import { CUISINES } from "./model/placeKinds";
@@ -236,6 +238,12 @@ const itemAnalysisSchema = z.object({
       PLACES_DESCRIPTION +
         " Read the whole text: a list of places often runs past the first lines.",
     ),
+  placeCountries: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "The two-letter ISO 3166-1 code of every country the named places are in, e.g. 'PT'. A city or a well-known sight shows its country. For a sight on a border, give each country it is in, e.g. 'US' and 'CA' for Niagara Falls. Empty if the country of any named place is not clear; never guess.",
+    ),
   placeLocations: z
     .array(
       z.object({
@@ -274,6 +282,7 @@ const videoAnalysisSchema = itemAnalysisSchema.extend({
 
 const speechPlacesSchema = z.object({
   places: z.array(z.string()).describe(PLACES_DESCRIPTION),
+  placeCountries: itemAnalysisSchema.shape.placeCountries,
   placeLocations: itemAnalysisSchema.shape.placeLocations,
   placeCuisines: itemAnalysisSchema.shape.placeCuisines,
   cities: itemAnalysisSchema.shape.cities,
@@ -390,6 +399,7 @@ function classificationOf(model: ModelResult): Classification {
     intents: sanitizeIntents(model.intents),
     cities: normalizeCities(model.cities),
     places: normalizePlaces(model.places),
+    placeCountries: normalizeCountries(model.placeCountries),
     ...(model.placeLocations !== undefined
       ? {
           placeLocations: normalizePlaceLocations(
@@ -866,7 +876,12 @@ function speechPlacesPrompt(page: PageData, transcript: string): string {
 type Spoken = Partial<
   Pick<
     LinkAnalysis,
-    "places" | "cities" | "placesHeard" | "placeLocations" | "placeCuisines"
+    | "places"
+    | "cities"
+    | "placesHeard"
+    | "placeCountries"
+    | "placeLocations"
+    | "placeCuisines"
   >
 >;
 
@@ -910,6 +925,7 @@ async function fromSpeech(
         ...item.places,
       ]),
       placesHeard: spoken.placesHeard ?? item.placesHeard,
+      placeCountries: countriesOfAll([{ ...result, ...spoken }, item]),
       placeLocations: normalizePlaceLocations(
         [
           ...(spoken.placeLocations ?? result.placeLocations ?? []),
@@ -1066,7 +1082,12 @@ async function speechPlaces(
 ): Promise<
   | Pick<
       LinkAnalysis,
-      "places" | "cities" | "placesHeard" | "placeLocations" | "placeCuisines"
+      | "places"
+      | "cities"
+      | "placesHeard"
+      | "placeCountries"
+      | "placeLocations"
+      | "placeCuisines"
     >
   | undefined
 > {
@@ -1093,6 +1114,7 @@ async function speechPlaces(
     );
     return {
       places,
+      placeCountries: countriesOfAll([result, object]),
       placeLocations: normalizePlaceLocations(
         [...(result.placeLocations ?? []), ...(object.placeLocations ?? [])],
         places,

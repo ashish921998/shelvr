@@ -247,6 +247,7 @@ export const toLocate = internalQuery({
       names: v.array(v.string()),
       locations: placeLocationsValidator,
       cities: v.array(v.string()),
+      countries: v.array(v.string()),
       city: v.optional(v.string()),
       singleCity: v.boolean(),
       centre: v.union(v.null(), v.object({ lat: v.number(), lng: v.number() })),
@@ -265,6 +266,7 @@ export const toLocate = internalQuery({
       pinsVersion: pinsVersion(item),
       names,
       cities: item.cities ?? [],
+      countries: item.placesEdited ? [] : (item.placeCountries ?? []),
       locations: normalizePlaceLocations(
         item.placeLocations,
         names,
@@ -523,6 +525,7 @@ async function lookUp(
   names: string[],
   city: string | undefined,
   cities: string[],
+  countries: string[],
   centre: LatLng | null,
   locations: { name: string; location: string }[],
 ): Promise<{
@@ -558,6 +561,7 @@ async function lookUp(
       near,
       undefined,
       true,
+      countries,
     );
     if (at !== UNAVAILABLE) return at;
     unavailable.add(name);
@@ -652,6 +656,7 @@ export const locateItem = internalAction({
           todo.names,
           todo.city,
           todo.cities,
+          todo.countries,
           todo.centre,
           todo.locations,
         );

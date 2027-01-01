@@ -416,6 +416,42 @@ describe("appleMapsFind", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it("asks again without the limit, and keeps only the listed countries or none", async () => {
+    const at = (name: string, lat: number, countryCode?: string) => ({
+      name,
+      id: `${name}-${lat}`,
+      countryCode,
+      coordinate: { latitude: lat, longitude: 0 },
+    });
+    const answers = (...results: ReturnType<typeof at>[]) =>
+      vi.fn(async (url: RequestInfo | URL) =>
+        Response.json({
+          results: String(url).includes("limitToCountries") ? [] : results,
+        }),
+      );
+    const find = (fetchImpl: typeof fetch, countries: string[]) =>
+      appleMapsFind(
+        "t",
+        { target: "place", name: "Cape Point" },
+        "Cape Point",
+        undefined,
+        fetchImpl,
+        false,
+        countries,
+      );
+    const gambia = at("Cape Point", 13, "GM");
+    const africa = answers(gambia, at("Cape Point", -34, "ZA"));
+    expect(await find(africa, ["ZA", "NA"])).toMatchObject({ lat: -34 });
+    expect(String(africa.mock.calls[0]?.[0])).toContain(
+      "limitToCountries=ZA%2CNA",
+    );
+    expect(await find(answers(at("Cape Point", 5)), ["ZA"])).toMatchObject({
+      lat: 5,
+    });
+    expect(await find(answers(gambia), ["ZA"])).toBeNull();
+    expect(await find(answers(gambia), [])).toMatchObject({ lat: 13 });
+  });
+
   it("is no match for a strict lookup when Apple only offers another venue", async () => {
     const fetchImpl = vi.fn(async () =>
       Response.json({

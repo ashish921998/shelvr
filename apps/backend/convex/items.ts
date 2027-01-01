@@ -225,6 +225,7 @@ function withoutServerFields(
   | "productsSearchStartedAt"
   | "places"
   | "placesHeard"
+  | "placeCountries"
   | "placeLocations"
   | "placeCuisines"
   | "placesEdited"
@@ -235,6 +236,7 @@ function withoutServerFields(
     placesEdited: _placesEdited,
     places: _places,
     placesHeard: _placesHeard,
+    placeCountries: _placeCountries,
     placeLocations: _placeLocations,
     placeCuisines: _placeCuisines,
     productsSearchStartedAt: _searchStartedAt,
@@ -2070,6 +2072,7 @@ export const getItemInternal = internalQuery({
       ...itemFields,
       places: v.optional(v.array(v.string())),
       placesHeard: v.optional(v.boolean()),
+      placeCountries: v.optional(v.array(v.string())),
       placeLocations: v.optional(placeLocationsValidator),
       placeCuisines: v.optional(placeCuisinesValidator),
     }),
@@ -2079,10 +2082,12 @@ export const getItemInternal = internalQuery({
     const item = await ctx.db.get(args.itemId);
     if (item === null) return null;
     const { places, placesHeard, placeLocations, placeCuisines } = item;
+    const { placeCountries } = item;
     return {
       ...withoutServerFields(item),
       ...(places ? { places } : {}),
       ...(placesHeard !== undefined ? { placesHeard } : {}),
+      ...(placeCountries !== undefined ? { placeCountries } : {}),
       ...(placeLocations !== undefined ? { placeLocations } : {}),
       ...(placeCuisines !== undefined ? { placeCuisines } : {}),
     };

@@ -38,7 +38,11 @@ async function withMaps(ids = false, resultName?: string) {
       .map(([input]) => new URL(input))
       .filter((url) => url.pathname === "/v1/search")
       .map((url) => url.searchParams.get("q"));
-  return { queries };
+  const limits = () =>
+    fetchMock.mock.calls
+      .map(([input]) => new URL(input).searchParams.get("limitToCountries"))
+      .filter((limit) => limit !== null);
+  return { queries, limits };
 }
 
 const maps = (value: string) => ({
@@ -677,6 +681,23 @@ describe("placePins", () => {
       chosen,
       { name: "Bakery", city: "Lisbon", lat: q, lng: -q },
     ]);
+  });
+  it("limits the lookup to the countries the post names, unless the owner edited the places", async () => {
+    const { limits } = await withMaps();
+    const { t, itemId } = await setup(["Uluru"]);
+    await t.run((ctx) => ctx.db.patch(itemId, { placeCountries: ["AU"] }));
+    await t.action(internal.placePins.locateItem, { itemId });
+    expect(new Set(limits())).toEqual(new Set(["AU"]));
+    const before = limits().length;
+    await t.run((ctx) =>
+      ctx.db.patch(itemId, { placesEdited: true, placePins: undefined }),
+    );
+    await t.action(internal.placePins.locateItem, { itemId, refresh: true });
+    expect(limits()).toHaveLength(before);
+    expect(await t.run((ctx) => ctx.db.get(itemId))).toHaveProperty(
+      "placeCountries",
+      ["AU"],
+    );
   });
   it("looks up the source's branch while keeping its display name and public contract", async () => {
     await withMaps();

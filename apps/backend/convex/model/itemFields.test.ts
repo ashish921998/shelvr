@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  countriesOfAll,
   MAX_ITEM_CITIES,
   MAX_ITEM_PLACES,
   normalizeCities,
@@ -75,6 +76,18 @@ describe("normalizePlaceLocations", () => {
         ["Paris"],
       ),
     ).toEqual([{ name: "Café Joe’s", location: "Rue Neuve" }]);
+  });
+});
+
+describe("countriesOfAll", () => {
+  it("joins known countries, and gives none when one list of places has none", () => {
+    const caption = { places: ["Uluru"], placeCountries: ["au", "ZZ"] };
+    const speech = { places: ["Petra"], placeCountries: ["JO", "AU"] };
+    expect(countriesOfAll([caption, speech, { places: [] }])).toEqual([
+      "AU",
+      "JO",
+    ]);
+    expect(countriesOfAll([caption, { places: ["Petra"] }])).toEqual([]);
   });
 });
 
