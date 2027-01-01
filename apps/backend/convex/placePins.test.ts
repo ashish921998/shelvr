@@ -1379,63 +1379,88 @@ describe("placePins", () => {
   });
 
   it.each([
-    [
-      "leaves out a match far from every listed city",
-      ["Lisbon", "Rome"],
-      200,
-      ["Cafe", "Trattoria"],
-    ],
-    [
-      "keeps every match when Apple cannot answer for a city",
-      ["Lisbon", "Rome"],
-      500,
-      ["Cafe", "Trattoria", "Alma"],
-    ],
-    [
-      "keeps every match when the save lists no city",
-      [],
-      200,
-      ["Cafe", "Trattoria", "Alma"],
-    ],
-  ])("%s", async (_, cities, romeStatus, kept) => {
-    await stubAppleMapsEnv();
-    const { t, itemId, pins } = await setup(["Cafe", "Trattoria", "Alma"]);
-    await t.run((ctx) => ctx.db.patch(itemId, { cities }));
-    const places: Record<string, [string, number, number]> = {
-      Cafe: ["Lisbon", 38.72, -9.14],
-      Trattoria: ["Fiumicino", 41.77, 12.23],
-      Alma: ["Minneapolis", 44.98, -93.25],
-      Lisbon: ["Lisbon", 38.72, -9.14],
-      Rome: ["Rome", 41.9, 12.5],
-    };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string) => {
-        const url = new URL(input);
-        if (url.pathname === "/v1/token")
-          return Response.json({ accessToken: "maps" });
-        const q = url.searchParams.get("q") ?? "";
-        if (q === "Rome" && romeStatus !== 200)
-          return new Response(null, { status: romeStatus });
-        const [locality, latitude, longitude] = places[q];
-        return Response.json({
-          results: [
-            {
-              id: `I${q}`,
-              name: q,
-              country: "Country",
-              poiCategory: "Restaurant",
-              structuredAddress: { locality },
-              coordinate: { latitude, longitude },
-            },
-          ],
-        });
-      }),
-    );
-    await t.action(internal.placePins.locateItem, { itemId });
-    expect((await pins())?.map((pin) => pin.name)).toEqual(kept);
-    expect(await lookupJobs(t)).toEqual([]);
-  });
+    {
+      does: "leaves out a match far from every listed city",
+      places: ["Cafe", "Trattoria", "Alma"],
+      kept: ["Cafe", "Trattoria"],
+    },
+    {
+      does: "leaves out a far match whose saved name ends in a listed city",
+      places: ["Cafe", "Alma, Lisbon"],
+      kept: ["Cafe"],
+    },
+    {
+      does: "keeps a match 471 km from the nearest listed city but not one 620 km away",
+      places: ["Cafe", "Malaga Bar", "Cuenca Bar"],
+      kept: ["Cafe", "Malaga Bar"],
+    },
+    {
+      does: "keeps a match near one Apple places in a listed city it cannot locate itself",
+      rome: [34.26, -85.16],
+      places: ["Forum", "Trattoria", "Cuenca Bar"],
+      kept: ["Forum", "Trattoria"],
+    },
+    {
+      does: "keeps every match when Apple cannot answer for a city",
+      rome: null,
+      places: ["Cafe", "Trattoria", "Alma"],
+      kept: ["Cafe", "Trattoria", "Alma"],
+    },
+    {
+      does: "keeps every match when the save lists no city",
+      cities: [],
+      places: ["Cafe", "Trattoria", "Alma"],
+      kept: ["Cafe", "Trattoria", "Alma"],
+    },
+  ])(
+    "$does",
+    async ({
+      cities = ["Lisbon", "Rome"],
+      rome = [41.9, 12.5],
+      places,
+      kept,
+    }) => {
+      await stubAppleMapsEnv();
+      const { t, itemId, pins } = await setup(places);
+      await t.run((ctx) => ctx.db.patch(itemId, { cities }));
+      const answers: Record<string, [string, number[] | null]> = {
+        Cafe: ["Lisbon", [38.72, -9.14]],
+        Forum: ["Rome", [41.9, 12.5]],
+        Trattoria: ["Fiumicino", [41.77, 12.23]],
+        "Malaga Bar": ["Malaga", [36.72, -4.42]],
+        "Cuenca Bar": ["Cuenca", [40.07, -2.14]],
+        Alma: ["Minneapolis", [44.98, -93.25]],
+        Lisbon: ["Lisbon", [38.72, -9.14]],
+        Rome: ["Rome", rome],
+      };
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async (input: string) => {
+          const url = new URL(input);
+          if (url.pathname === "/v1/token")
+            return Response.json({ accessToken: "maps" });
+          const [name] = (url.searchParams.get("q") ?? "").split(",");
+          const [locality, at] = answers[name];
+          if (at === null) return new Response(null, { status: 500 });
+          return Response.json({
+            results: [
+              {
+                id: `I${name}`,
+                name,
+                country: "Country",
+                poiCategory: "Restaurant",
+                structuredAddress: { locality },
+                coordinate: { latitude: at[0], longitude: at[1] },
+              },
+            ],
+          });
+        }),
+      );
+      await t.action(internal.placePins.locateItem, { itemId });
+      expect((await pins())?.map((pin) => pin.name)).toEqual(kept);
+      expect(await lookupJobs(t)).toEqual([]);
+    },
+  );
 
   it("keeps far-apart pins on a save that names several cities", async () => {
     const { t, itemId, pins } = await setup([

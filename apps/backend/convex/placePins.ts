@@ -54,7 +54,7 @@ import {
 } from "./model/trip";
 
 const MAX_PINS = MAX_ITEM_PLACES;
-const MAX_KM_FROM_LISTED_CITY = 300;
+const MAX_KM_FROM_LISTED_CITY = 500;
 const BACKFILL_PAGE = 100;
 const BACKFILL_STAGGER_MS = 250;
 const MAX_LOOKUP_ATTEMPTS = 3;
@@ -528,7 +528,8 @@ async function nearListedCities(
   if (cities.length < 2) return pins;
   const farFrom = (points: LatLng[]) => (pin: Pin) =>
     points.every((at) => distanceKm(pin, at) > MAX_KM_FROM_LISTED_CITY);
-  const inCities = pins.filter((pin) => inSourceCity(pin, cities).city);
+  const listed = new Set(cities.map(cityKey));
+  const inCities = pins.filter((pin) => listed.has(cityKey(pin.city ?? "")));
   if (!pins.some(farFrom(inCities))) return pins;
   const centres = await Promise.all(
     cities.map((city) => appleMapsLookup(token, "geocode", city)),
