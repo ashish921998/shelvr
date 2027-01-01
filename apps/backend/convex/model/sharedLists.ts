@@ -3,6 +3,7 @@ import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { liveOwner } from "./auth";
+import { sha256Hex } from "./captureTokens";
 import { namesOneVenue } from "./dateRank";
 import { removalValidator } from "./placeRemovals";
 import { MAX_LIST_NAME_CHARS, MAX_LIST_PLACES } from "./sharedListLimits";
@@ -28,6 +29,7 @@ export const LIST_DRAIN_BATCH = 100;
 export const LIST_TRIPS_SHOWN = 20;
 const MEMBER_SCAN = 50;
 const TAGS_PER_PLACE = 8;
+const MAX_AMBIGUOUS_SHARE_KEYS = 256;
 const PREVIEW_PLACE_NAMES = 2;
 
 export const sharedListMemberValidator = v.object({
@@ -174,6 +176,71 @@ export function savePlaces(
     ...(pin.category !== undefined ? { category: pin.category } : {}),
     ...(tags.length > 0 ? { tags } : {}),
   }));
+}
+
+export function shareKey(itemId: Id<"items">, name: string, city?: string) {
+  return sha256Hex(JSON.stringify([itemId, name, city && cityKey(city)]));
+}
+
+type ShareSource = Pick<Doc<"items">, "cities" | "placePins">;
+
+export function requiresShareLocation(
+  before: ShareSource,
+  after: ShareSource,
+  name: string,
+  city?: string,
+) {
+  const matching = (source: ShareSource) => {
+    const pins = city ? pinsForCity(source, city) : (source.placePins ?? []);
+    const seen = new Set<string>();
+    return pins.filter((pin) => {
+      if (pin.name !== name) return false;
+      if (!pin.appleId) return true;
+      if (seen.has(pin.appleId)) return false;
+      seen.add(pin.appleId);
+      return true;
+    });
+  };
+  const original = matching(before);
+  const remaining = matching(after);
+  if (!original.length) return false;
+  if (!remaining.length) return true;
+  if (
+    remaining.length === 1 &&
+    before.placePins?.filter((pin) => pin.name === name).length === 1
+  )
+    return false;
+  type Pin = (typeof original)[number];
+  const different = (a: Pin, b: Pin) =>
+    a.lat !== b.lat || a.lng !== b.lng || otherVenue(a, b);
+  if (original.length === remaining.length)
+    return original.some((pin, index) => different(pin, remaining[index]));
+
+  const all = [...original, ...remaining];
+  const anchor = all.find((pin) => pin.appleId !== undefined) ?? original[0];
+  return all.some((pin) => different(pin, anchor));
+}
+
+export async function ambiguousShareKeys(
+  item: Doc<"items">,
+  after: ShareSource,
+): Promise<Doc<"items">["ambiguousShareKeys"]> {
+  if (item.ambiguousShareKeys === "all") return "all";
+  const pins = item.placePins ?? [];
+  const keys = new Set(item.ambiguousShareKeys);
+  const cities = uniqueCities([
+    ...(item.cities ?? []),
+    ...pins.flatMap((pin) => (pin.city ? [pin.city] : [])),
+  ]);
+  for (const city of [undefined, ...cities]) {
+    const scoped = city ? pinsForCity(item, city) : pins;
+    for (const name of new Set(scoped.map((pin) => pin.name))) {
+      if (!requiresShareLocation(item, after, name, city)) continue;
+      keys.add(await shareKey(item._id, name, city));
+      if (keys.size > MAX_AMBIGUOUS_SHARE_KEYS) return "all";
+    }
+  }
+  return keys.size ? [...keys] : undefined;
 }
 
 export function isNewPlace(

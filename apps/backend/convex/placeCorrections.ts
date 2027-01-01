@@ -22,6 +22,7 @@ import {
 import { isStillPinned } from "./model/placeEvidence";
 import { splitSavedPlace } from "./model/plan";
 import { buildSearchText } from "./model/searchText";
+import { ambiguousShareKeys } from "./model/sharedLists";
 import { syncSavePlace } from "./model/savePlaces";
 import { placesFromAnySource } from "./placePins";
 import { requireProEntitlement } from "./subscriptions";
@@ -300,6 +301,7 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
+      ambiguousShareKeys: await ambiguousShareKeys(item, { cities, placePins }),
       confirmedPlaces: item.confirmedPlaces?.filter((evidence) =>
         isStillPinned(evidence, placePins),
       ),
