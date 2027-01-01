@@ -58,10 +58,8 @@ for marketing: no accounts, only public share pages and free tools.
 ## How to work
 
 - Make the smallest complete change that matches nearby code. Keep other people's edits.
-- Search related names together in the relevant code and tests. For broad terms, list matching
-  files first (`rg -l`). For specific names, `rg -nH --heading 'nameA|nameB' path` prints each
-  path once. Reuse current results and read missing ranges together. Trace values through imports
-  to their definitions. Check for errors and clipped output before claiming complete coverage.
+- For tracked code, search related names together with `git grep -nE --heading 'nameA|nameB'`.
+  Include untracked files when relevant. Verify values at their definitions, including imports.
 - Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
   to CI.
 - Before a focused Vitest run, use the workspace-tests skill to check dependencies in this checkout.

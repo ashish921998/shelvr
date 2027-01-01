@@ -1,10 +1,10 @@
 @AGENTS.md
 
-Read the current file before editing it, including after resuming a session. Preserve concurrent changes.
-Batch related lookups with `rg -nH --heading`. Check imported definitions and read relevant sections.
-Start searches from a known directory. When unsure of a filename, use a filter like `-g '*.ts'`
-on that directory. Quote patterns and globs. Brace shell variables before punctuation.
-Check diagnostics even when the last pipeline command succeeded.
+Read the current file before editing, even after a resume. Preserve concurrent changes.
+For tracked code, try one focused `git grep -nE --heading` from the root. Check imported values
+at their definitions even when tests agree. Use known paths or file filters. Quote queries and
+globs. Brace shell variables before punctuation. Check for clipped output and errors even when a
+pipeline succeeds.
 
 - Start a local comment check with `pnpm verify:comments`. It finds its base and leaves
   your files and staging area unchanged.
