@@ -343,14 +343,8 @@ async function startServices(udid) {
     await bootDevice(udid);
     return startBackend();
   }
-  try {
-    const [, backend] = await Promise.all([bootDevice(udid), startBackend()]);
-    return backend;
-  } catch (error) {
-    shuttingDown = true;
-    await stopRunning();
-    throw error;
-  }
+  const [, backend] = await Promise.all([bootDevice(udid), startBackend()]);
+  return backend;
 }
 
 async function startBackend() {
@@ -608,9 +602,11 @@ if (isMainModule(import.meta.url)) {
     (code) => {
       if (!shuttingDown) process.exit(code);
     },
-    (error) => {
+    async (error) => {
       if (shuttingDown) return;
+      shuttingDown = true;
       console.error(error.message);
+      await stopRunning();
       process.exit(1);
     },
   );

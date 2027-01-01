@@ -273,7 +273,18 @@ function fixture(t) {
     if [ "$2" = list ]; then
       echo "$DEVICES"
     else
-      echo "$*" >> apps/ios/build/e2e/device-commands
+      cd apps/ios/build/e2e
+      echo "$*" >> device-commands
+      echo $$ > boot.pid
+      if [ "$BOOT" = block ]; then exec sleep 60; fi
+      if [ "$BOOT" = overlap ] || [ "$BOOT" = fail ]; then
+        for i in $(seq 1 200); do
+          if grep -q listening convex.log 2>/dev/null; then break; fi
+          sleep 0.05
+        done
+        [ -f backend.pid ] && [ "$BOOT" = overlap ] || exit 1
+      fi
+      touch booted
     fi`,
   );
   stub("../../apps/ios/Config/prepare-billing.sh", "exit 0");
@@ -284,7 +295,11 @@ function fixture(t) {
       echo $$ > ../waiting
       exec sleep 60
     fi
-    if [ "$2" = "--once" ]; then
+    if [ "$1" = env ]; then
+      [ "$*" = "env set --force" ] || exit 1
+      cut -d= -f1 >> ../names
+      if [ "$FAIL_ENV" = true ]; then exit 1; fi
+    elif [ "$2" = "--once" ]; then
       echo CONVEX_URL=http://127.0.0.1:3210 > .env.local
     elif [ "$1" = dev ]; then
       echo $$ > ../backend.pid
@@ -297,7 +312,8 @@ function fixture(t) {
   );
   stub(
     "xcodebuild",
-    `echo "$*" > apps/ios/build/e2e/args
+    `test -f apps/ios/build/e2e/booted || exit 1
+    echo "$*" > apps/ios/build/e2e/args
     echo "building" >&2
     printf "%s\\n" "$CASES"`,
   );
@@ -439,4 +455,63 @@ test("a competing process cannot replace the owner during stale recovery", () =>
     return false;
   });
   assert.equal(readFileSync(path, "utf8"), String(process.pid));
+});
+
+test("CI starts the backend during boot and sets all five values in one call", async (t) => {
+  const { work, run } = fixture(t);
+  const cases = requiredJourneys.map(
+    (name) =>
+      `Test Case '-[ShelvrUITests.${name} testFlow]' passed (1 second).`,
+  );
+  const result = await run({
+    CI: "true",
+    BOOT: "overlap",
+    CASES: cases.join("\n"),
+  }).result;
+  assert.equal(result.code, 0, result.output);
+  assert.deepEqual(
+    readFileSync(join(work, "names"), "utf8").trim().split("\n"),
+    [
+      "GOOGLE_GENERATIVE_AI_API_KEY",
+      "AUTH_ENABLE_ANONYMOUS",
+      "E2E_FAKE_AI",
+      "JWT_PRIVATE_KEY",
+      "JWKS",
+    ],
+  );
+});
+
+for (const [phase, options, pidFile, message] of [
+  ["boot", { BOOT: "fail" }, "backend.pid", /Could not boot/],
+  [
+    "configuration",
+    { BOOT: "block", FAIL_ENV: "true" },
+    "boot.pid",
+    /Could not configure/,
+  ],
+]) {
+  test(`a CI ${phase} failure stops the other process before tests start`, async (t) => {
+    const { work, run } = fixture(t);
+    const result = await run({ CI: "true", ...options }).result;
+    assert.equal(result.code, 1);
+    assert.match(result.output, message);
+    const pid = Number(readFileSync(join(work, pidFile), "utf8"));
+    assert.throws(() => process.kill(-pid, 0), { code: "ESRCH" });
+    assert.ok(!existsSync(join(work, "args")));
+    assert.ok(!existsSync(join(work, "run.lock")));
+  });
+}
+
+test("an interrupted CI launch stops both process groups", async (t) => {
+  const { work, run } = fixture(t);
+  const { child, result } = run({ CI: "true", BOOT: "block", BLOCK: "dev" });
+  const files = ["waiting", "boot.pid"].map((file) => join(work, file));
+  for (let i = 0; i < 200 && !files.every((file) => existsSync(file)); i++)
+    await delay(50);
+  const groups = files.map((file) => Number(readFileSync(file, "utf8")));
+  child.kill("SIGTERM");
+  assert.equal((await result).code, 130);
+  for (const pid of groups)
+    assert.throws(() => process.kill(-pid, 0), { code: "ESRCH" });
+  assert.ok(!existsSync(join(work, "run.lock")));
 });
