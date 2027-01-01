@@ -421,6 +421,105 @@ describe("addSavePlaces", () => {
     ).toMatchObject([{ name: "Museum", ...near(10) }]);
   });
 
+  it("blocks a hidden branch even when a newer save changed which pin the map displayed", async () => {
+    const { base, owner, listId, token } = await listWithOwner();
+    const member = await joiner(base, token);
+    const name = "Cafe Uno";
+    const itemId = await seedSave(base, owner.userId, {
+      pins: [
+        { name, ...near(10) },
+        { name, ...near(12) },
+      ],
+    });
+    await seedSave(base, owner.userId, { pins: [{ name, ...near(8) }] });
+    const map = await owner.t.query(api.mapPlaces.listMapPlaces, {});
+    expect(map.filter((row) => row.itemId === itemId)).toMatchObject([
+      near(12),
+    ]);
+    await base.run((ctx) =>
+      ctx.db.insert("placeRemovals", {
+        userId: owner.userId,
+        city: "lisbon",
+        name,
+        ...near(14),
+      }),
+    );
+    expect(
+      await owner.t.mutation(api.sharedLists.addSavePlaces, {
+        listId,
+        itemId,
+        name,
+        city: "Lisbon",
+      }),
+    ).toBe(0);
+    const list = await member.t.query(api.sharedLists.getSharedList, {
+      listId,
+    });
+    expect(list?.places.map((p) => p.name)).not.toContain(name);
+  });
+
+  const cafe = { name: "Cafe Uno", city: "Lisbon", ...near(10) };
+  const adjacent = { ...cafe, ...near(11) };
+  const distant = { ...cafe, ...near(50) };
+
+  it.each([
+    {
+      scenario: "the other branch moves into the removed branch's city",
+      before: [cafe, { ...distant, city: "Oeiras" }],
+      edits: [[distant]],
+      count: 0,
+    },
+    {
+      scenario: "a name is reused after a separate deletion",
+      before: [cafe],
+      edits: [[], [distant]],
+      count: 0,
+    },
+    {
+      scenario: "reordering two branches changes the map marker",
+      before: [cafe, adjacent],
+      edits: [[adjacent, cafe]],
+      count: 0,
+    },
+    {
+      scenario: "the owner removes only a different place",
+      before: [cafe, adjacent, { ...distant, name: "Bakery" }],
+      edits: [[cafe, adjacent]],
+      count: 1,
+    },
+  ])(
+    "checks the earlier selection when $scenario",
+    async ({ before, edits, count }) => {
+      const { base, owner, listId, token } = await listWithOwner();
+      const member = await joiner(base, token);
+      const itemId = await seedSave(base, owner.userId, {
+        cities: [...new Set(before.map((p) => p.city))],
+        pins: before,
+      });
+      const delayed = { listId, itemId, name: "Cafe Uno", city: "Lisbon" };
+      for (const places of edits) {
+        const edit = await owner.t.query(api.placeCorrections.getPlaces, {
+          itemId,
+        });
+        if (!edit) throw new Error("Missing save");
+        await owner.t.mutation(api.placeCorrections.savePlaces, {
+          itemId,
+          version: edit.version,
+          places,
+        });
+      }
+      expect(
+        await owner.t.mutation(api.sharedLists.addSavePlaces, delayed),
+      ).toBe(count);
+      const list = await member.t.query(api.sharedLists.getSharedList, {
+        listId,
+      });
+      expect(
+        list?.places.filter((p) => p.name === delayed.name).map((p) => p.lat),
+      ).toEqual(count ? [near(10).lat] : []);
+    },
+  );
+
   it.each([
     { distance: 50, removeBoth: false },
     { distance: 50, removeBoth: true },

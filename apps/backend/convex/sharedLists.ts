@@ -43,6 +43,7 @@ import {
   MAX_LISTS_PER_USER,
   memberOf,
   previewNames,
+  requiresShareLocation,
   savePlaces,
   shareKey,
   sharedListDetailValidator,
@@ -526,17 +527,11 @@ export const addSavePlaces = authedMutation({
         keys?.includes(await shareKey(item._id, selected.name, city))
       )
         return 0;
-      if (visible.placePins?.length !== item.placePins?.length) {
-        const [original] = savePlaces(item, city, selected);
-        const [remaining] = places;
-        if (
-          !original ||
-          original.lat !== remaining.lat ||
-          original.lng !== remaining.lng ||
-          original.appleId !== remaining.appleId
-        )
-          return 0;
-      }
+      if (
+        visible.placePins?.length !== item.placePins?.length &&
+        requiresShareLocation(item, visible, selected.name, city)
+      )
+        return 0;
     }
     const inserted = await insertListPlaces(
       ctx,

@@ -301,7 +301,7 @@ export const savePlaces = authedMutation({
       places,
       placePins,
       placesEdited: true,
-      ambiguousShareKeys: await ambiguousShareKeys(item),
+      ambiguousShareKeys: await ambiguousShareKeys(item, { cities, placePins }),
       confirmedPlaces: item.confirmedPlaces?.filter((evidence) =>
         isStillPinned(evidence, placePins),
       ),

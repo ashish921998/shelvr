@@ -182,13 +182,44 @@ export function shareKey(itemId: Id<"items">, name: string, city?: string) {
   return sha256Hex(JSON.stringify([itemId, name, city && cityKey(city)]));
 }
 
+type ShareSource = Pick<Doc<"items">, "cities" | "placePins">;
+
+export function requiresShareLocation(
+  before: ShareSource,
+  after: ShareSource,
+  name: string,
+  city?: string,
+) {
+  const matching = (source: ShareSource) =>
+    (city ? pinsForCity(source, city) : (source.placePins ?? [])).filter(
+      (pin) => pin.name === name,
+    );
+  const original = matching(before);
+  const remaining = matching(after);
+  if (!original.length) return false;
+  if (!remaining.length) return true;
+  if (
+    remaining.length === 1 &&
+    before.placePins?.filter((pin) => pin.name === name).length === 1
+  )
+    return false;
+  type Pin = (typeof original)[number];
+  const different = (a: Pin, b: Pin) =>
+    a.lat !== b.lat || a.lng !== b.lng || otherVenue(a, b);
+  if (original.length === remaining.length)
+    return original.some((pin, index) => different(pin, remaining[index]));
+
+  const all = [...original, ...remaining];
+  const anchor = all.find((pin) => pin.appleId !== undefined) ?? original[0];
+  return all.some((pin) => different(pin, anchor));
+}
+
 export async function ambiguousShareKeys(
   item: Doc<"items">,
+  after: ShareSource,
 ): Promise<Doc<"items">["ambiguousShareKeys"]> {
   if (item.ambiguousShareKeys === "all") return "all";
   const pins = item.placePins ?? [];
-  if (new Set(pins.map((pin) => pin.name)).size === pins.length)
-    return item.ambiguousShareKeys;
   const keys = new Set(item.ambiguousShareKeys);
   const cities = uniqueCities([
     ...(item.cities ?? []),
@@ -196,21 +227,8 @@ export async function ambiguousShareKeys(
   ]);
   for (const city of [undefined, ...cities]) {
     const scoped = city ? pinsForCity(item, city) : pins;
-    const ambiguous = new Set<string>();
-    for (const pin of scoped) {
-      if (
-        scoped.some(
-          (other) =>
-            pin.name === other.name &&
-            (pin.lat !== other.lat ||
-              pin.lng !== other.lng ||
-              otherVenue(pin, other)),
-        )
-      ) {
-        ambiguous.add(pin.name);
-      }
-    }
-    for (const name of ambiguous) {
+    for (const name of new Set(scoped.map((pin) => pin.name))) {
+      if (!requiresShareLocation(item, after, name, city)) continue;
       keys.add(await shareKey(item._id, name, city));
       if (keys.size > MAX_AMBIGUOUS_SHARE_KEYS) return "all";
     }
