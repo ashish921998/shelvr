@@ -286,10 +286,10 @@ function fixture(t) {
       fi
       if [ "$BOOT" = slow ]; then
         for i in $(seq 1 200); do
-          if [ -f exited ]; then break; fi
+          if [ -f backend.pid ] && ! kill -0 "$(cat backend.pid)" 2>/dev/null; then break; fi
           sleep 0.05
         done
-        sleep 0.1
+        [ -f backend.pid ] && ! kill -0 "$(cat backend.pid)" 2>/dev/null || exit 1
       fi
       touch booted
     fi`,
@@ -317,7 +317,6 @@ function fixture(t) {
       echo "listening" >&2
       if [ "$BOOT" = slow ]; then
         sleep 1.3
-        touch ../exited
         exit 1
       fi
       exec sleep 60
@@ -440,35 +439,37 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
   );
 });
 
-test("serving waits for a full boot and keeps logs through SIGTERM", async (t) => {
-  const { work, run } = fixture(t);
-  const { child, result } = run(
-    {
-      CI: "true",
-      DEVICES: JSON.stringify({
-        devices: { ios: [{ udid: "fake-device", state: "Shutdown" }] },
-      }),
-    },
-    "--serve",
-  );
-  const path = join(work, "convex.log");
-  for (let i = 0; i < 100; i++) {
-    if (existsSync(path) && readFileSync(path, "utf8").includes("listening"))
-      break;
-    await delay(50);
-  }
-  const live =
-    existsSync(path) && readFileSync(path, "utf8").includes("listening");
-  child.kill("SIGTERM");
-  assert.equal((await result).code, 0);
-  assert.ok(live);
-  assert.equal(
-    readFileSync(join(work, "device-commands"), "utf8"),
-    "simctl bootstatus fake-device -b\n",
-  );
-  assert.match(readFileSync(path, "utf8"), /Convex functions ready/);
-  assert.match(readFileSync(path, "utf8"), /listening/);
-});
+for (const ci of [true, false]) {
+  test(`serving in ${ci ? "CI" : "local mode"} waits for a full boot and keeps logs through SIGTERM`, async (t) => {
+    const { work, run } = fixture(t);
+    const { child, result } = run(
+      {
+        CI: String(ci),
+        DEVICES: JSON.stringify({
+          devices: { ios: [{ udid: "fake-device", state: "Shutdown" }] },
+        }),
+      },
+      "--serve",
+    );
+    const path = join(work, "convex.log");
+    for (let i = 0; i < 100; i++) {
+      if (existsSync(path) && readFileSync(path, "utf8").includes("listening"))
+        break;
+      await delay(50);
+    }
+    const live =
+      existsSync(path) && readFileSync(path, "utf8").includes("listening");
+    child.kill("SIGTERM");
+    assert.equal((await result).code, 0);
+    assert.ok(live);
+    assert.equal(
+      readFileSync(join(work, "device-commands"), "utf8"),
+      "simctl bootstatus fake-device -b\n",
+    );
+    assert.match(readFileSync(path, "utf8"), /Convex functions ready/);
+    assert.match(readFileSync(path, "utf8"), /listening/);
+  });
+}
 
 test("a competing process cannot replace the owner during stale recovery", () => {
   const dir = mkdtempSync(join(tmpdir(), "e2e-lock-"));
