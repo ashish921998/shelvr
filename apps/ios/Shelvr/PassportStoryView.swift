@@ -36,6 +36,7 @@ struct PassportStoryView: View {
             .buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
             .disabled(story.places == 0 || !cityReady || !togetherReady || loadedPhotos != story.photos.compactMap(\.cover))
           Button(copy("passportStory.shareLink")) { export(story, together: totalTogether, asLink: true) }
+            .buttonStyle(ShelvrSecondaryStyle())
           Text(copy("passportStory.linkNotePassportMenu")).font(.footnote).foregroundStyle(.secondary)
         }.disabled(busy).padding()
           .task(id: story.photos.compactMap(\.cover)) {

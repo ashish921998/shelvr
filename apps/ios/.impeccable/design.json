@@ -321,7 +321,7 @@
       "refersTo": "secondary",
       "description": "Secondary action in an outlined capsule.",
       "html": "<button class=\"ds-secondary\">View calendar</button>",
-      "css": ".ds-secondary{box-sizing:border-box;font:600 15px system-ui;color:#935D09;background:#FFFDF8;min-height:44px;border:1px solid #ECE3D1;border-radius:100px;padding:8px 16px}.ds-secondary:hover{opacity:.92}.ds-secondary:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-secondary:active{opacity:.78}"
+      "css": ".ds-secondary{box-sizing:border-box;font:600 15px system-ui;color:#935D09;background:#FFFDF8;min-height:44px;width:100%;border:1px solid #ECE3D1;border-radius:100px;padding:8px 16px}.ds-secondary:hover{opacity:.92}.ds-secondary:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-secondary:active{opacity:.78}"
     },
     {
       "name": "Selected choice",

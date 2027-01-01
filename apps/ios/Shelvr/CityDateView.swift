@@ -150,7 +150,7 @@ struct CityDateView: View {
       } description: { Text(copy("datePlan.needsSaves", ["city": city])) } actions: {
         if hasStarts { Button(copy("datePlan.pickFirst")) { picking = true }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false)) }
         if let link = AppLink("/add-spots") {
-          if hasStarts { Button(copy("addSheet.title")) { open(link) } }
+          if hasStarts { Button(copy("addSheet.title")) { open(link) }.buttonStyle(ShelvrSecondaryStyle()) }
           else { Button(copy("addSheet.title")) { open(link) }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false)) }
         }
       }
@@ -264,7 +264,7 @@ struct CityDateView: View {
         symbol: "mappin.slash") {
         if anchor != nil {
           Button(copy("datePlan.pickFirst")) { picking = true }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
-          Button(copy("datePlan.unlockFirst")) { unlock() }
+          Button(copy("datePlan.unlockFirst")) { unlock() }.buttonStyle(ShelvrSecondaryStyle())
         }
       }
     } else if let ask, kinds != .loading, !kinds.offers(ask.rawValue), anchor == nil {

@@ -207,9 +207,9 @@ struct StarterReelSheet: View {
           .buttonStyle(ShelvrPrimaryStyle(compact: true))
           .disabled(saving || inLibrary)
           Button { openURL(reel.url) } label: {
-            Label(copy("starterReels.openReel"), systemImage: "arrow.up.right").frame(maxWidth: .infinity, minHeight: 44)
+            Label(copy("starterReels.openReel"), systemImage: "arrow.up.right")
           }
-          .foregroundStyle(palette.foreground)
+          .buttonStyle(ShelvrSecondaryStyle(fills: true))
         }
         .padding(20)
       }
