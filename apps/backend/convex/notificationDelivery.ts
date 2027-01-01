@@ -732,6 +732,18 @@ export const send = internalAction({
   },
 });
 
+function reminderRefusal(
+  preferences: Doc<"notificationPreferences"> | null,
+  attempts: number,
+  expired: boolean,
+): string | null {
+  if (!saveRemindersLive()) return "reminders_paused";
+  if (preferences !== null && !remindersOn(preferences))
+    return "notifications_disabled";
+  if (attempts >= MAX_ATTEMPTS) return "retry_limit_reached";
+  return expired ? "expired" : null;
+}
+
 export const claimReminder = internalMutation({
   args: { reminderId: v.id("saveReminders") },
   returns: v.union(
@@ -763,8 +775,8 @@ export const claimReminder = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", reminder.userId))
       .unique();
     const attempts = reminder.deliveryAttempts ?? 0;
-    const disabled = preferences !== null && !remindersOn(preferences);
-    const paused = !saveRemindersLive();
+    const expired = now - reminder.createdAt >= REMINDER_MAX_AGE_MS;
+    const refusal = reminderRefusal(preferences, attempts, expired);
     const fail = (deliveryError: string) =>
       closeBetweenAttempts(
         ctx,
@@ -778,21 +790,8 @@ export const claimReminder = internalMutation({
           itemCount: 1,
         },
       );
-    if (
-      paused ||
-      disabled ||
-      attempts >= MAX_ATTEMPTS ||
-      now - reminder.createdAt >= REMINDER_MAX_AGE_MS
-    ) {
-      await fail(
-        paused
-          ? "reminders_paused"
-          : disabled
-            ? "notifications_disabled"
-            : attempts >= MAX_ATTEMPTS
-              ? "retry_limit_reached"
-              : "expired",
-      );
+    if (refusal !== null) {
+      await fail(refusal);
       return null;
     }
     const { kind } = reminder;
@@ -966,8 +965,8 @@ export const claimTripEve = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", reminder.userId))
       .unique();
     const attempts = reminder.deliveryAttempts ?? 0;
-    const disabled = preferences !== null && !remindersOn(preferences);
-    const paused = !saveRemindersLive();
+    const expired = now - reminder.createdAt >= TRIP_EVE_MAX_AGE_MS;
+    const refusal = reminderRefusal(preferences, attempts, expired);
     const trip = await ctx.db.get(reminder.tripId);
     const count =
       trip !== null && trip.userId === reminder.userId
@@ -986,21 +985,8 @@ export const claimTripEve = internalMutation({
           itemCount: count,
         },
       );
-    if (
-      paused ||
-      disabled ||
-      attempts >= MAX_ATTEMPTS ||
-      now - reminder.createdAt >= TRIP_EVE_MAX_AGE_MS
-    ) {
-      await fail(
-        paused
-          ? "reminders_paused"
-          : disabled
-            ? "notifications_disabled"
-            : attempts >= MAX_ATTEMPTS
-              ? "retry_limit_reached"
-              : "expired",
-      );
+    if (refusal !== null) {
+      await fail(refusal);
       return null;
     }
     const receiptsOnly =
