@@ -10,6 +10,7 @@ import {
   cityKey,
   countCities,
   MAX_CITY_CHARS,
+  otherVenue,
   pinsForCity,
   uniquePlacePins,
 } from "./trip";
@@ -165,11 +166,23 @@ export function savePlaces(
           (!point ||
             (pin.lat === point.lat &&
               pin.lng === point.lng &&
-              (pin.appleId === undefined || pin.appleId === point.appleId))),
+              !otherVenue(pin, point))),
       )
-    : uniquePlacePins(pins);
-  if (selected && matches.length !== 1) return [];
-  return matches.map((pin) => ({
+    : pins;
+  const [first] = matches;
+  if (
+    selected &&
+    matches.some(
+      (pin) =>
+        pin.lat !== first.lat ||
+        pin.lng !== first.lng ||
+        cityKey(pin.city) !== cityKey(first.city),
+    )
+  )
+    return [];
+  const distinct = uniquePlacePins(matches);
+  if (selected && distinct.length !== 1) return [];
+  return distinct.map((pin) => ({
     itemId: item._id,
     name: pin.name,
     lat: pin.lat,

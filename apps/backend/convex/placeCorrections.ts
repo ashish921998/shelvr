@@ -257,7 +257,8 @@ function shareTargets(
     const key = legacyShareKey(pin.name, city);
     const point = JSON.stringify([key, pin.lat, pin.lng, pin.appleId]);
     for (const choice of new Set([key, legacyShareKey(pin.name)])) {
-      targets.set(choice, targets.has(choice) ? null : point);
+      if (!targets.has(choice)) targets.set(choice, point);
+      else if (targets.get(choice) !== point) targets.set(choice, null);
     }
   }
   return targets;
