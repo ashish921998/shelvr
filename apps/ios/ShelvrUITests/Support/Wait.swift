@@ -16,7 +16,7 @@ extension XCUIApplication {
     _ element: XCUIElement, _ what: String, until next: XCUIElement, exists: Bool = true,
     file: StaticString = #filePath, line: UInt = #line
   ) {
-    expect(element, what, file: file, line: line).tap()
+    expect(element, what, file: file, line: line)
     let settled = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "exists == %@", NSNumber(value: exists)), object: next)
     guard XCTWaiter().wait(for: [settled], timeout: 10) != .completed,
