@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn, spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
+import { once } from "node:events";
 import {
   closeSync,
   cpSync,
@@ -258,17 +259,21 @@ function run(command, args, options = {}) {
   return spawnSync(command, args, { encoding: "utf8", ...options });
 }
 
-async function convexCli(args) {
+async function convexCli(args, input) {
   assertNotShuttingDown();
   const child = spawn(join(ROOT, "node_modules/.bin/convex"), args, {
     cwd: PROJECT,
     env: localConvexEnv(process.env),
     detached: true,
-    stdio: "ignore",
+    stdio: [input ? "pipe" : "ignore", "ignore", "ignore"],
   });
   const closed = new Promise((resolve, reject) => {
     child.once("error", reject);
     child.once("close", resolve);
+    if (child.stdin) {
+      child.stdin.once("error", reject);
+      child.stdin.end(input);
+    }
   });
   if (!child.pid) return await closed;
   running.add(child.pid);
@@ -293,7 +298,7 @@ function deviceInUse(udid) {
   );
 }
 
-function prepareDevice(udid) {
+function checkDevice(udid) {
   const listing = JSON.parse(
     run("xcrun", ["simctl", "list", "devices", "-j"]).stdout,
   );
@@ -317,8 +322,35 @@ function prepareDevice(udid) {
       `Simulator ${udid} is in use by another build:\n${busy.join("\n")}`,
     );
   }
-  const booted = run("xcrun", ["simctl", "bootstatus", udid, "-b"]);
-  if (booted.status !== 0) throw new Error(`Could not boot ${udid}`);
+}
+
+async function bootDevice(udid) {
+  const boot = spawn("xcrun", ["simctl", "bootstatus", udid, "-b"], {
+    detached: true,
+    stdio: "ignore",
+  });
+  if (boot.pid) running.add(boot.pid);
+  try {
+    const [code] = await once(boot, "close");
+    if (code !== 0) throw new Error(`Could not boot ${udid}`);
+  } finally {
+    running.delete(boot.pid);
+  }
+}
+
+async function startServices(udid) {
+  if (!isCI) {
+    await bootDevice(udid);
+    return startBackend();
+  }
+  try {
+    const [, backend] = await Promise.all([bootDevice(udid), startBackend()]);
+    return backend;
+  } catch (error) {
+    shuttingDown = true;
+    await stopRunning();
+    throw error;
+  }
 }
 
 async function startBackend() {
@@ -345,16 +377,15 @@ async function startBackend() {
   const local = readFileSync(join(PROJECT, ".env.local"), "utf8");
   const url = assertLoopback(envValue(local, "CONVEX_URL"));
   const keys = jwtKeys();
-  for (const [name, value] of [
-    ["GOOGLE_GENERATIVE_AI_API_KEY", "ci-no-model"],
-    ["AUTH_ENABLE_ANONYMOUS", "true"],
-    ["E2E_FAKE_AI", "local-v1"],
-    ["JWT_PRIVATE_KEY", keys.privateKey],
-    ["JWKS", keys.jwks],
-  ]) {
-    const set = await convexCli(["env", "set", name, "--", value]);
-    if (set !== 0) throw new Error(`convex env set ${name} failed`);
-  }
+  const settings = [
+    "GOOGLE_GENERATIVE_AI_API_KEY=ci-no-model",
+    "AUTH_ENABLE_ANONYMOUS=true",
+    "E2E_FAKE_AI=local-v1",
+    `JWT_PRIVATE_KEY='${keys.privateKey}'`,
+    `JWKS='${keys.jwks}'`,
+  ].join("\n");
+  const set = await convexCli(["env", "set", "--force"], settings);
+  if (set !== 0) throw new Error("Could not configure the local backend");
   let stop;
   for (let attempt = 1; !stop; attempt += 1) {
     try {
@@ -439,6 +470,7 @@ async function tailBackend(flags) {
   }
   const deadline = Date.now() + 240_000;
   while (!ready) {
+    assertNotShuttingDown();
     if (Date.now() > deadline || log.exitCode !== null) {
       await stop();
       throw new Error(`The local backend did not start; see ${logPath}`);
@@ -524,6 +556,14 @@ function runTests(udid, url, selectors, expected) {
   });
 }
 
+async function stopRunning() {
+  const failed = (await stopAll(running)).filter(
+    (result) => result.status === "rejected",
+  );
+  for (const failure of failed) console.error(failure.reason.message);
+  return failed.length;
+}
+
 async function main(argv) {
   mkdirSync(WORK, { recursive: true });
   takeLock(LOCK);
@@ -531,20 +571,20 @@ async function main(argv) {
     ? readFileSync(join(IOS, ".env.local"), "utf8")
     : "";
   const udid = pickDevice(process.env, localEnv);
-  prepareDevice(udid);
+  checkDevice(udid);
   const started = Date.now();
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, async () => {
       if (shuttingDown) return;
       shuttingDown = true;
-      const failed = (await stopAll(running)).filter(
-        (result) => result.status === "rejected",
-      );
-      for (const { reason } of failed) console.error(reason.message);
-      process.exit(failed.length > 0 ? 1 : argv.includes("--serve") ? 0 : 130);
+      const failed = await stopRunning();
+      process.exit(failed > 0 ? 1 : argv.includes("--serve") ? 0 : 130);
     });
   }
-  const backend = await startBackend();
+  const backend = await startServices(udid);
+  console.log(
+    `simulator and backend ready in ${Math.round((Date.now() - started) / 1000)}s`,
+  );
   console.log(`local backend ready at ${backend.url}`);
   if (argv.includes("--serve")) return new Promise(() => {});
   let code = 1;
