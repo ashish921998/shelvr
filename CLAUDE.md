@@ -1,10 +1,10 @@
 @AGENTS.md
 
 Read the current file before editing it, including after resuming a session. Preserve concurrent changes.
-Batch related code lookups with `rg -nH --heading`. Verify the definitions behind each answer
-including imported constants. Read the relevant sections of large files.
-Use known paths or file filters and quote patterns and globs. Brace shell variables before
-punctuation. Check diagnostics even when the last pipeline command succeeded.
+Batch related lookups with `rg -nH --heading`. Check imported definitions and read relevant sections.
+Start searches from a known directory. When unsure of a filename, use a filter like `-g '*.ts'`
+on that directory. Quote patterns and globs. Brace shell variables before punctuation.
+Check diagnostics even when the last pipeline command succeeded.
 
 - Start a local comment check with `pnpm verify:comments`. It finds its base and leaves
   your files and staging area unchanged.
