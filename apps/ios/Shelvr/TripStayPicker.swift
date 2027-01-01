@@ -123,7 +123,7 @@ struct TripStayPicker: View {
       HStack(alignment: .top, spacing: 12) {
         Image(systemName: stay.kind.map(Self.symbol) ?? "bed.double").font(.title3).foregroundStyle(palette.primaryText)
           .frame(width: 40, height: 40)
-          .background(ShelvrStyle.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
+          .background(palette.highlight, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.tile))
           .accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           if let kind = stay.kind {
@@ -143,16 +143,13 @@ struct TripStayPicker: View {
           kind = stay.kind
           self.stay = nil
         }
-        .buttonStyle(.bordered)
         Button(copy("tripSetup.removeStay"), role: .destructive) {
           kind = nil
           self.stay = nil
           removed?()
         }
-        .buttonStyle(.bordered)
       }
-      .font(.subheadline.weight(.semibold))
-      .tint(palette.foreground)
+      .buttonStyle(ShelvrSecondaryStyle())
       Text(copy("tripSetup.stayPrivate")).font(.footnote).foregroundStyle(palette.muted)
     }
     .padding(14)

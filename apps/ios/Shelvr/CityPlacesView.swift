@@ -209,7 +209,8 @@ struct CityPlacesView: View {
         Spacer()
         if pins.count > shown.count {
           Button { withAnimation(.snappy) { showsAll = true } } label: {
-            Text(copy("cityMap.seeMore", count: pins.count - shown.count)).font(.subheadline.bold()).underline()
+            Text(copy("cityMap.seeMore", count: pins.count - shown.count)).font(.subheadline.weight(.semibold))
+              .foregroundStyle(palette.primaryText)
           }
           .frame(minHeight: ShelvrStyle.hitTarget)
         }
@@ -345,8 +346,9 @@ struct CityPlacesView: View {
         .padding(.horizontal, ShelvrStyle.Space.screen)
         .padding(.vertical, ShelvrStyle.Space.related)
         .frame(maxWidth: .infinity, minHeight: ShelvrStyle.compactPrimaryHeight)
-        .pill(palette, radius: ShelvrStyle.Radius.option)
-        .contentShape(.rect(cornerRadius: ShelvrStyle.Radius.option))
+        .background(palette.frame, in: Capsule())
+        .overlay { Capsule().strokeBorder(palette.stroke) }
+        .contentShape(Capsule())
     }
     .accessibilityHint(copy("goOut.dateDetail"))
     Button {

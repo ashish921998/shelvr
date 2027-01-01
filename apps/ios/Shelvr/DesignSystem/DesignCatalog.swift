@@ -164,7 +164,7 @@ private struct CatalogStyle: View {
   private var swatches: [(String, Color)] {
     [("Paper", palette.background), ("Surface", palette.surface), ("Text", palette.foreground),
       ("Secondary text", palette.muted), ("Action", palette.action), ("On action", palette.onAction),
-      ("Honey", ShelvrStyle.accent), ("Accent text", palette.primaryText), ("Border", palette.border)]
+      ("Honey", ShelvrStyle.accent), ("Card", palette.frame), ("Accent text", palette.primaryText), ("Border", palette.border)]
   }
 
   private func hex(_ color: Color) -> String {
@@ -194,6 +194,12 @@ private struct CatalogControls: View {
       Button("Preview plan") { sheet = true }.buttonStyle(ShelvrPrimaryStyle())
       Button("Continue") {}.buttonStyle(ShelvrPrimaryStyle()).disabled(true)
       Button("Plan a trip", systemImage: "suitcase.fill") {}.buttonStyle(ShelvrHoneyStyle())
+      Button("View calendar", systemImage: "calendar") {}.buttonStyle(ShelvrSecondaryStyle(fills: true))
+      HStack(spacing: ShelvrStyle.Space.related) {
+        Button("Invite", systemImage: "person.badge.plus") {}
+        Button("Delete", systemImage: "trash", role: .destructive) {}
+      }
+      .buttonStyle(ShelvrSecondaryStyle())
     }
     VStack(alignment: .leading, spacing: 12) {
       Text("Loading").displayFont(.title3)

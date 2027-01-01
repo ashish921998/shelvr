@@ -71,7 +71,7 @@ struct StampPlacesView: View {
                 let count = try await backend.stampBefore(chosen)
                 finished(copy("passport.momentBulk", count: count))
               }
-            }.disabled(chosen.isEmpty || operation.busy).inkButton(palette).padding()
+            }.disabled(chosen.isEmpty || operation.busy).buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false)).padding()
           }
         }
       }

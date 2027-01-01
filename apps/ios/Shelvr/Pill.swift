@@ -5,29 +5,6 @@ extension View {
     background(palette.frame, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
       .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(palette.stroke) }
   }
-
-  func inkButton(_ palette: HomeChromePalette) -> some View {
-    buttonStyle(InkButtonStyle(palette: palette)).buttonBorderShape(.capsule).controlSize(.large)
-  }
-}
-
-private struct InkButtonStyle: PrimitiveButtonStyle {
-  let palette: HomeChromePalette
-
-  func makeBody(configuration: Configuration) -> some View {
-    InkButtonBody(configuration: configuration, palette: palette)
-  }
-}
-
-private struct InkButtonBody: View {
-  let configuration: PrimitiveButtonStyleConfiguration
-  let palette: HomeChromePalette
-  @Environment(\.isEnabled) private var isEnabled
-
-  var body: some View {
-    BorderedProminentButtonStyle().makeBody(configuration: configuration)
-      .tint(palette.action).foregroundStyle(isEnabled ? palette.onAction : Color.secondary)
-  }
 }
 
 struct MetaLine: View {

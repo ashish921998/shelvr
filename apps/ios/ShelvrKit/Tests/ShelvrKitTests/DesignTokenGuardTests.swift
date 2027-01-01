@@ -9,6 +9,7 @@ struct DesignTokenGuardTests {
       "secondary": /\.foregroundStyle\(\.secondary(?![A-Za-z])/,
       "fixedRadius": /cornerRadius: *[0-9]/,
       "fixedFontSize": /\.system\(size:/,
+      "systemButton": /\.buttonStyle\(\.(?:bordered|glass)/,
     ]
   }
 
@@ -18,6 +19,7 @@ struct DesignTokenGuardTests {
     "secondary": "palette.muted",
     "fixedRadius": "a named radius from the design system",
     "fixedFontSize": "a Dynamic Type text style or displayFont",
+    "systemButton": "ShelvrPrimaryStyle or ShelvrSecondaryStyle",
   ]
 
   @Test(arguments: [
@@ -29,6 +31,8 @@ struct DesignTokenGuardTests {
     ("fixedRadius", "RoundedRectangle(cornerRadius: 18)"),
     ("fixedRadius", ".rect(cornerRadius:14)"),
     ("fixedFontSize", ".font(.system(size: 22, weight: .bold))"),
+    ("systemButton", ".buttonStyle(.bordered)"),
+    ("systemButton", ".buttonStyle(.borderedProminent)"),
   ])
   func ruleMatchesRawValue(_ rule: String, _ line: String) throws {
     let regex = try #require(Self.rules[rule])

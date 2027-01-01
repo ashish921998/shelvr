@@ -155,7 +155,7 @@ struct ExploreView: View {
         } description: {
           Text(copy("homePlaces.emptyBody"))
         } actions: {
-          NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+          NavigationLink(copy("addSheet.howToShare"), value: link).buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
         }
       } else {
         NavigationLink(value: link) {

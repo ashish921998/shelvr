@@ -56,7 +56,7 @@ struct LibraryView: View {
           Text(copy("homePlaces.emptyBody"))
         } actions: {
           if let link = AppLink("/how-to-share") {
-            NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
+            NavigationLink(copy("addSheet.howToShare"), value: link).buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
           }
         }
       }

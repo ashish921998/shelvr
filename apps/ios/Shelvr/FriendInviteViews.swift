@@ -97,7 +97,7 @@ struct FriendInviteSheet: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(ShelvrStyle.Space.screen)
-    .background(palette.honey.opacity(0.12), in: shape)
+    .background(palette.highlight, in: shape)
     .overlay { shape.strokeBorder(palette.honey.opacity(0.28), lineWidth: 1) }
   }
 
@@ -117,13 +117,9 @@ struct FriendInviteSheet: View {
             copied = true
           } label: {
             Label(copy(copied ? "friendInvite.copied" : "friendInvite.copyCode"), systemImage: copied ? "checkmark" : "doc.on.doc")
-              .font(.subheadline.weight(.semibold))
               .contentTransition(.symbolEffect(.replace))
-              .padding(.horizontal, ShelvrStyle.Space.inset)
-              .frame(minHeight: ShelvrStyle.hitTarget)
-              .background(palette.border.opacity(0.6), in: .capsule)
           }
-          .buttonStyle(.plain)
+          .buttonStyle(ShelvrSecondaryStyle())
           .sensoryFeedback(.success, trigger: copied) { _, now in now }
           .task(id: copied) {
             guard copied else { return }

@@ -122,11 +122,7 @@ struct TripDestinationCard: View {
         Spacer()
         if let change {
           Button(copy("tripSetup.changePlace"), action: change)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(palette.foreground)
-            .padding(.horizontal, 14).padding(.vertical, 8)
-            .background(palette.surface, in: Capsule())
-            .buttonStyle(HomeChromePressStyle())
+            .buttonStyle(ShelvrSecondaryStyle())
             .accessibilityLabel(copy("tripSetup.changePlaceLabel", ["city": city]))
         }
       }
@@ -333,8 +329,8 @@ struct TripCountryPicker: View {
       }
       .safeAreaInset(edge: .bottom) {
         if limit > 1 {
-          Button { done(chosen) } label: { Text(copy("common.done")).bold().frame(maxWidth: .infinity) }
-            .inkButton(palette).disabled(chosen.isEmpty).padding()
+          Button(copy("common.done")) { done(chosen) }
+            .buttonStyle(ShelvrPrimaryStyle(compact: true)).disabled(chosen.isEmpty).padding()
         }
       }
     }
@@ -389,8 +385,8 @@ struct TripStayPin: View {
       .safeAreaInset(edge: .bottom) {
         Button {
           if let point { choose(.init(name: copy("tripSetup.mapPin"), lat: point.latitude, lng: point.longitude)) }
-        } label: { Text(copy("tripSetup.usePin")).bold().frame(maxWidth: .infinity) }
-        .disabled(point == nil).inkButton(palette)
+        } label: { Text(copy("tripSetup.usePin")) }
+        .disabled(point == nil).buttonStyle(ShelvrPrimaryStyle(compact: true))
         .padding(12)
         .background(palette.background, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.card))
         .padding()

@@ -31,6 +31,7 @@ struct HomeChromePalette {
   let shadow = Color(rgb: 0x2b2418)
   let ticket = Color(rgb: 0xfff2d1)
   let honey = ShelvrStyle.accent
+  let highlight = ShelvrStyle.accent.opacity(0.13)
   let onHoney = Color(rgb: 0x1e1b16)
   let onTicket = Color.black
   let onPhoto = Color.white

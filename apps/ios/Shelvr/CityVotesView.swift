@@ -1,27 +1,6 @@
 import ShelvrKit
 import SwiftUI
 
-private struct CityActionLabel: View {
-  let title: String
-  let symbol: String
-  let palette: HomeChromePalette
-  @Environment(\.isEnabled) private var enabled
-
-  var body: some View {
-    HStack(spacing: ShelvrStyle.Space.tight) {
-      Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
-      Text(title).multilineTextAlignment(.center)
-    }
-    .font(.subheadline.bold())
-    .padding(.horizontal, ShelvrStyle.Space.row)
-    .padding(.vertical, ShelvrStyle.Space.related)
-    .pill(palette, radius: ShelvrStyle.Radius.card)
-    .frame(minHeight: ShelvrStyle.hitTarget)
-    .contentShape(Rectangle())
-    .opacity(enabled ? 1 : 0.5)
-  }
-}
-
 struct CityVotesView<Leading: View>: View {
   let city: String
   let index: CityVoteIndex
@@ -83,11 +62,10 @@ struct CityVotesView<Leading: View>: View {
   }
 
   private var voteButton: some View {
-    Button {
+    Button(copy("plan.helpPick"), systemImage: "shuffle") {
       asking = VoteAsk(shortlist: CityShortlist(index: index, votes: votes))
-    } label: {
-      CityActionLabel(title: copy("plan.helpPick"), symbol: "shuffle", palette: palette)
     }
+    .buttonStyle(ShelvrSecondaryStyle())
   }
 }
 
