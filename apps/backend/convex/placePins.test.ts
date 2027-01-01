@@ -1395,6 +1395,11 @@ describe("placePins", () => {
       kept: ["Cafe", "Malaga Bar"],
     },
     {
+      does: "keeps a far match in the same country as a listed city",
+      places: ["Cafe", "Pantelleria", "Alma"],
+      kept: ["Cafe", "Pantelleria"],
+    },
+    {
       does: "keeps a match near one Apple places in a listed city it cannot locate itself",
       rome: [34.26, -85.16],
       places: ["Forum", "Trattoria", "Cuenca Bar"],
@@ -1423,15 +1428,16 @@ describe("placePins", () => {
       await stubAppleMapsEnv();
       const { t, itemId, pins } = await setup(places);
       await t.run((ctx) => ctx.db.patch(itemId, { cities }));
-      const answers: Record<string, [string, number[] | null]> = {
-        Cafe: ["Lisbon", [38.72, -9.14]],
-        Forum: ["Rome", [41.9, 12.5]],
-        Trattoria: ["Fiumicino", [41.77, 12.23]],
-        "Malaga Bar": ["Malaga", [36.72, -4.42]],
-        "Cuenca Bar": ["Cuenca", [40.07, -2.14]],
-        Alma: ["Minneapolis", [44.98, -93.25]],
-        Lisbon: ["Lisbon", [38.72, -9.14]],
-        Rome: ["Rome", rome],
+      const answers: Record<string, [string, number[] | null, string]> = {
+        Cafe: ["Lisbon", [38.72, -9.14], "PT"],
+        Forum: ["Rome", [41.9, 12.5], "IT"],
+        Trattoria: ["Fiumicino", [41.77, 12.23], "IT"],
+        Pantelleria: ["Pantelleria", [36.79, 11.99], "IT"],
+        "Malaga Bar": ["Malaga", [36.72, -4.42], "ES"],
+        "Cuenca Bar": ["Cuenca", [40.07, -2.14], "ES"],
+        Alma: ["Minneapolis", [44.98, -93.25], "US"],
+        Lisbon: ["Lisbon", [38.72, -9.14], "PT"],
+        Rome: ["Rome", rome, rome?.[1] === 12.5 ? "IT" : "US"],
       };
       vi.stubGlobal(
         "fetch",
@@ -1440,14 +1446,14 @@ describe("placePins", () => {
           if (url.pathname === "/v1/token")
             return Response.json({ accessToken: "maps" });
           const [name] = (url.searchParams.get("q") ?? "").split(",");
-          const [locality, at] = answers[name];
+          const [locality, at, countryCode] = answers[name];
           if (at === null) return new Response(null, { status: 500 });
           return Response.json({
             results: [
               {
                 id: `I${name}`,
                 name,
-                country: "Country",
+                countryCode,
                 poiCategory: "Restaurant",
                 structuredAddress: { locality },
                 coordinate: { latitude: at[0], longitude: at[1] },

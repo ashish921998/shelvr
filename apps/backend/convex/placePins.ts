@@ -15,6 +15,7 @@ import {
   appleMapsConfig,
   appleMapsFind,
   appleMapsLookup,
+  type FoundPlace,
   UNAVAILABLE,
 } from "./model/appleMaps";
 import {
@@ -522,22 +523,31 @@ export const storePins = internalMutation({
 
 async function nearListedCities(
   token: string,
-  pins: Pin[],
+  looked: { name: string; at: FoundPlace | null }[],
   cities: string[],
-): Promise<Pin[]> {
-  if (cities.length < 2) return pins;
-  const farFrom = (points: LatLng[]) => (pin: Pin) =>
-    points.every((at) => distanceKm(pin, at) > MAX_KM_FROM_LISTED_CITY);
+) {
+  if (cities.length < 2) return looked;
+  const isFar = (at: LatLng, points: LatLng[]) =>
+    points.every((point) => distanceKm(at, point) > MAX_KM_FROM_LISTED_CITY);
   const listed = new Set(cities.map(cityKey));
-  const inCities = pins.filter((pin) => listed.has(cityKey(pin.city ?? "")));
-  if (!pins.some(farFrom(inCities))) return pins;
+  const found = looked.flatMap(({ at }) => at ?? []);
+  const inCities = found.filter((at) => listed.has(cityKey(at.city ?? "")));
+  if (!found.some((at) => isFar(at, inCities))) return looked;
   const centres = await Promise.all(
-    cities.map((city) => appleMapsLookup(token, "geocode", city)),
+    cities.map((city) =>
+      appleMapsFind(token, "geocode", city, undefined, undefined, true),
+    ),
   );
-  const known = centres.filter((centre) => centre !== null);
-  if (known.length < cities.length) return pins;
-  const isStray = farFrom([...inCities, ...known]);
-  return pins.filter((pin) => !isStray(pin));
+  const known = centres.flatMap((centre) =>
+    centre === null || centre === UNAVAILABLE ? [] : centre,
+  );
+  if (known.length < cities.length) return looked;
+  const points = [...inCities, ...known];
+  const countries = new Set(known.flatMap(({ country }) => country ?? []));
+  return looked.filter(
+    ({ at }) =>
+      at === null || countries.has(at.country ?? "") || !isFar(at, points),
+  );
 }
 
 async function lookUp(
@@ -605,7 +615,8 @@ async function lookUp(
       }),
     );
   }
-  const pins = looked.flatMap(({ name, at }) =>
+  const near = await nearListedCities(token, looked, cities);
+  const pins = near.flatMap(({ name, at }) =>
     at === null
       ? []
       : [
@@ -624,11 +635,7 @@ async function lookUp(
       ? [{ name, venue: at.onlyVenue }]
       : [],
   );
-  return {
-    pins: await nearListedCities(token, pins, cities),
-    confirmed,
-    unavailable: unavailable.size > 0,
-  };
+  return { pins, confirmed, unavailable: unavailable.size > 0 };
 }
 
 function savedLookup(

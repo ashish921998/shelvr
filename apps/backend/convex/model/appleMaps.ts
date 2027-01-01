@@ -121,6 +121,7 @@ const replySchema = z.object({
 });
 const placeSchema = z.object({
   name: z.string().optional(),
+  countryCode: z.string().optional(),
   structuredAddress: z
     .object({
       locality: z.string().optional(),
@@ -152,7 +153,8 @@ const venueSchema = placeSchema.extend({
 });
 
 /** Apple's `poiCategory` (Restaurant, Cafe, Bakery...) rides along when the result is a point of interest. */
-type FoundPlace = LatLng & {
+export type FoundPlace = LatLng & {
+  country?: string;
   city?: string;
   appleId?: string;
   category?: string;
@@ -287,6 +289,9 @@ export function firstPlace(
         ...point,
         ...(includeCity && address?.locality?.trim()
           ? { city: address.locality.trim() }
+          : {}),
+        ...(includeCity && place.data.countryCode
+          ? { country: place.data.countryCode }
           : {}),
         ...(place.data.id ? { appleId: place.data.id } : {}),
         ...(place.data.poiCategory ? { category: place.data.poiCategory } : {}),
