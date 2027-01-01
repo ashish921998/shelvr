@@ -504,6 +504,12 @@ function runTests(udid, url, selectors, expected) {
     "SHELVR_SENTRY_DSN=",
     ...selectors,
   ];
+  if (isCI && args[0] === "test") {
+    args.push(
+      "-onlyUsePackageVersionsFromResolvedFile",
+      "COMPILER_INDEX_STORE_ENABLE=NO",
+    );
+  }
   const logPath = join(WORK, "xcodebuild.log");
   return new Promise((done) => {
     assertNotShuttingDown();

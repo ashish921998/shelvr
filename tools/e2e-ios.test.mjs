@@ -408,10 +408,18 @@ test("a successful xcodebuild exit cannot hide a skipped journey or a failed log
   }).result;
   assert.equal(skipped.code, 1);
   assert.match(skipped.output, /DeleteAccountJourney/);
-  assert.doesNotMatch(readFileSync(join(work, "args"), "utf8"), / -jobs /);
+  const ciArgs = readFileSync(join(work, "args"), "utf8");
+  assert.doesNotMatch(ciArgs, / -jobs /);
+  assert.match(ciArgs, /-onlyUsePackageVersionsFromResolvedFile/);
+  assert.match(ciArgs, /COMPILER_INDEX_STORE_ENABLE=NO/);
   const passed = await run({ CASES: cases.join("\n"), CI: "0" }).result;
   assert.equal(passed.code, 0, passed.output);
-  assert.match(readFileSync(join(work, "args"), "utf8"), / -jobs 3 /);
+  const localArgs = readFileSync(join(work, "args"), "utf8");
+  assert.match(localArgs, / -jobs 3 /);
+  assert.doesNotMatch(
+    localArgs,
+    /-onlyUsePackageVersions|COMPILER_INDEX_STORE/,
+  );
   assert.deepEqual(
     readFileSync(join(work, "device-commands"), "utf8").trim().split("\n"),
     ["simctl bootstatus fake-device -b", "simctl bootstatus fake-device -b"],
