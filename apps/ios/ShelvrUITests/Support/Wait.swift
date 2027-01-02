@@ -6,7 +6,7 @@ extension XCUIApplication {
     _ element: XCUIElement, _ what: String, timeout: TimeInterval = 90,
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIElement {
-    if !element.waitForExistence(timeout: timeout) {
+    if !element.exists && !element.waitForExistence(timeout: timeout) {
       XCTFail("Expected \(what) within \(Int(timeout))s. On screen instead: \(onScreen)", file: file, line: line)
     }
     return element
@@ -17,6 +17,7 @@ extension XCUIApplication {
     file: StaticString = #filePath, line: UInt = #line
   ) {
     expect(element, what, file: file, line: line).tap()
+    if next.exists == exists { return }
     let settled = XCTNSPredicateExpectation(
       predicate: NSPredicate(format: "exists == %@", NSNumber(value: exists)), object: next)
     guard XCTWaiter().wait(for: [settled], timeout: 20) != .completed,
@@ -42,7 +43,8 @@ extension XCUIApplication {
     _ element: XCUIElement, _ what: String, swipes: Int = 8,
     file: StaticString = #filePath, line: UInt = #line
   ) -> XCUIElement {
-    for _ in 0..<swipes where !(element.waitForExistence(timeout: 2) && element.isHittable) {
+    for _ in 0..<swipes {
+      if (element.exists || element.waitForExistence(timeout: 2)) && element.isHittable { return element }
       swipeUp()
     }
     return expect(element, what, timeout: 5, file: file, line: line)
