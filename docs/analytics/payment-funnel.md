@@ -45,6 +45,9 @@ Dashboard: https://us.posthog.com/project/546847/dashboard/2075680
 - `paywall_presentation_started`: before calling the native presentation API. This is an attempt, not a confirmed impression. It includes sessions interrupted before the promise settles.
 - `paywall_shown`: emitted after a cancel, purchase, or restore confirms the sheet was presented. The imperative API has no on-show callback. **Never use this event as the abandonment denominator.**
 - `paywall_cancelled`, `paywall_purchase_completed`, `paywall_restored`, `paywall_failed`: client outcomes. A completed checkout can start a free trial and is not evidence of payment. Attempts/outcomes share `paywall_attempt_id` and `placement`. Failures use bounded reasons and no raw error text. `paywall_failed` with reason `already_entitled` is not a failure: RevenueCat already showed Pro, so no paywall opened and the app treated the attempt as a success.
+- On iOS, `paywall_failed` with `reason=load_timeout` means the pre-sign-in offer
+  was still loading after 10 seconds. Shelvr continued to sign-in without showing
+  an offer. Count this as a load failure and exclude it from user dismissals.
 - The presentation, shown, cancelled, completed, restored, and failed events
   carry `offering_id` and `trial_eligible` when RevenueCat can read the current
   offering before the sheet opens. `trial_eligible` is one of `eligible`,

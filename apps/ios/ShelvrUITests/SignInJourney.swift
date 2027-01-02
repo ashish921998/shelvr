@@ -7,7 +7,24 @@ final class SignInJourney: XCTestCase {
   }
 
   func testCleanInstallOnboardsThenSignsInAnonymouslyToHome() {
-    let app = Launch.app(onboarding: true)
+    let app = Launch.app(welcomeOffer: Launch.liveWelcomeOffer ? .live : .local)
+    let closeOffer = app.buttons[Launch.liveWelcomeOffer ? "Close" : "e2e.welcomeOffer.close"]
+    reachOffer(app, until: closeOffer)
+    app.tap(closeOffer, "the welcome offer before sign-in", until: app.buttons["Continue without an account"])
+    signInAndCheckHome(app)
+  }
+
+  func testStalledWelcomeOfferContinuesToSignIn() {
+    let app = Launch.app(welcomeOffer: .stalled)
+    let loading = app.activityIndicators["welcomeOffer.loading"]
+    reachOffer(app, until: loading)
+    app.expect(loading, "the pending welcome offer", timeout: 3)
+    app.expect(app.buttons["Continue without an account"], "sign-in after the welcome offer times out", timeout: 20)
+    app.expectGone(loading, "the stalled offer", timeout: 3)
+    signInAndCheckHome(app)
+  }
+
+  private func reachOffer(_ app: XCUIApplication, until target: XCUIElement) {
     func choice(_ label: String) -> XCUIElement {
       app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch
     }
@@ -15,9 +32,6 @@ final class SignInJourney: XCTestCase {
     let share = app.staticTexts["Try sharing a reel"]
     let spots = app.staticTexts["Spots from a reel in Austin"]
     let plan = app.staticTexts["Your date in Austin"]
-    let closeOffer = app.buttons[Launch.liveWelcomeOffer ? "Close" : "e2e.welcomeOffer.close"]
-    let anonymous = app.buttons["Continue without an account"]
-    let summary = app.buttons["Open my map"]
 
     app.tap(app.buttons["Get started"], "the Get started button on a clean install", until: choice("Date nights"))
     app.tap(choice("Date nights"), "the Date nights goal", until: choice("Austin"))
@@ -30,9 +44,12 @@ final class SignInJourney: XCTestCase {
     app.expect(spots, "the spots read from the practice reel")
     app.tap(app.buttons["Plan a date"], "the Plan a date button", until: plan)
     app.expect(plan, "the first date plan")
-    app.tap(next, "the Continue button under the first date plan", until: closeOffer)
-    app.tap(closeOffer, "the welcome offer before sign-in", until: anonymous)
+    app.tap(next, "the Continue button under the first date plan", until: target)
+  }
 
+  private func signInAndCheckHome(_ app: XCUIApplication) {
+    let anonymous = app.buttons["Continue without an account"]
+    let summary = app.buttons["Open my map"]
     app.tap(anonymous, "the debug anonymous sign-in button", until: summary)
     app.tap(summary, "the signed-in plan summary", until: summary, exists: false)
 
