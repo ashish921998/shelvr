@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./temp-repo.mjs";
 
 const HOOK = fileURLToPath(
   new URL("../.claude/hooks/one-simulator.mjs", import.meta.url),
@@ -13,8 +13,7 @@ const BOOTED = "0D5E1F6A-3B7C-4C21-9E84-6A1B2C3D4E5F";
 const OTHER = "4DFE62F2-7FD7-4E93-8E72-98F98C1F8F0F";
 
 test("agents use only an already booted iOS simulator and leave it running", (t) => {
-  const bin = mkdtempSync(join(tmpdir(), "one-simulator-"));
-  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  const bin = tempDir(t, "one-simulator-");
   const refused = (
     toolInput,
     booted = `    Dev Phone (${BOOTED}) (Booted)`,
@@ -181,7 +180,7 @@ echo "${booted}"
   ])
     assert.equal(refused(input, undefined, simulator), expected, input.action);
 
-  for (const [command, expected] of [
+  for (const [command, expected, label = command] of [
     [`xcrun simctl boot ${OTHER} && xcrun simctl bootstatus ${OTHER} -b`, true],
     ['xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b', true],
     ['xcrun simctl boot "$UDID"; xcrun simctl boot "$udid"', true],
@@ -225,8 +224,16 @@ echo "${booted}"
     [`xcrun simctl clone ${OTHER} Temp`, true],
     ["xcrun simctl boot", true],
     [`argent run boot-device --udid ${OTHER} --force`, true],
+    ["argent run boot-device --udid emulator-5554", false],
+    ["xcrun simctl create Temp type runtime", true],
+    ["emulator -avd Pixel_10", false],
+    [
+      `xcrun simctl boot ${OTHER} && xcrun simctl boot ${BOOTED}`,
+      true,
+      "two at once",
+    ],
   ])
-    assert.equal(refused({ command }, ""), expected, command);
+    assert.equal(refused({ command }, ""), expected, label);
   assert.equal(
     refused(
       { udid: BOOTED, force: true },
@@ -236,74 +243,32 @@ echo "${booted}"
     true,
   );
   assert.equal(
-    refused({ command: "argent run boot-device --udid emulator-5554" }, ""),
-    false,
-  );
-  assert.equal(
     refused({ udid: BOOTED }, undefined, "mcp__argent__shutdown-device"),
     true,
   );
-  assert.equal(
-    refused({ command: "xcrun simctl create Temp type runtime" }, ""),
-    true,
-  );
-  assert.equal(refused({ command: "emulator -avd Pixel_10" }, ""), false);
-  assert.equal(
-    refused(
-      { command: "emulator -avd Pixel_10" },
-      `    Dev Phone (${BOOTED}) (Booting)`,
-    ),
-    true,
-  );
-  assert.equal(
-    refused(
-      { command: "emulator -avd Pixel_10" },
-      `    Dev Phone (${BOOTED}) (Shutdown)`,
-    ),
-    false,
-  );
+  for (const [state, expected] of [
+    ["Booting", true],
+    ["Shutdown", false],
+  ])
+    assert.equal(
+      refused(
+        { command: "emulator -avd Pixel_10" },
+        `    Dev Phone (${BOOTED}) (${state})`,
+      ),
+      expected,
+      state,
+    );
   const missingTools =
     'xcrun: error: unable to find utility "simctl", not a developer tool or in PATH';
-  assert.equal(
-    refused(
-      { command: "emulator -avd Pixel_10" },
-      "",
-      "Bash",
-      72,
-      missingTools,
-    ),
-    false,
-  );
-  assert.equal(
-    refused(
-      { command: "emulator -avd Pixel_10" },
-      "",
-      "Bash",
-      1,
-      "list failed",
-    ),
-    true,
-  );
-  assert.equal(
-    refused(
-      { command: `xcrun simctl boot ${OTHER}` },
-      "",
-      "Bash",
-      72,
-      missingTools,
-    ),
-    true,
-  );
-  assert.equal(
-    refused({ command: `xcrun simctl boot ${OTHER}` }, "", "Bash", 1),
-    true,
-  );
-  assert.equal(
-    refused(
-      { command: `xcrun simctl boot ${OTHER} && xcrun simctl boot ${BOOTED}` },
-      "",
-    ),
-    true,
-    "two at once",
-  );
+  for (const [command, listStatus, listError, expected] of [
+    ["emulator -avd Pixel_10", 72, missingTools, false],
+    ["emulator -avd Pixel_10", 1, "list failed", true],
+    [`xcrun simctl boot ${OTHER}`, 72, missingTools, true],
+    [`xcrun simctl boot ${OTHER}`, 1, "", true],
+  ])
+    assert.equal(
+      refused({ command }, "", "Bash", listStatus, listError),
+      expected,
+      `${command}: list exits ${listStatus}`,
+    );
 });

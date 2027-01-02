@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { tempDir } from "./temp-repo.mjs";
 
 const IOS = fileURLToPath(new URL("../apps/ios/", import.meta.url));
 const KEY = "appl_DummyKey123";
@@ -28,8 +26,8 @@ const VALID = {
   SENTRY_AUTH_TOKEN: SENTRY,
 };
 
-function copyIos() {
-  const root = mkdtempSync(join(tmpdir(), "shelvr-ios-"));
+function copyIos(t) {
+  const root = tempDir(t, "shelvr-ios-");
   for (const dir of ["Config", "ci_scripts"]) {
     cpSync(join(IOS, dir), join(root, "ios", dir), {
       recursive: true,
@@ -59,8 +57,7 @@ function command(ios, name, body) {
 }
 
 function macRelease(t) {
-  const ios = copyIos();
-  t.after(() => rmSync(join(ios, ".."), { recursive: true }));
+  const ios = copyIos(t);
   const release = join(ios, "build", "release-74");
   const archive = join(release, "Shelvr.xcarchive");
   mkdirSync(archive, { recursive: true });
@@ -221,12 +218,8 @@ test("a Mac release succeeds and warns with the backup path if cleanup fails", (
 });
 
 test("Xcode Cloud writes what the Mac release scripts write, plus the build number", (t) => {
-  const cloud = copyIos();
-  const mac = copyIos();
-  t.after(() => {
-    rmSync(join(cloud, ".."), { recursive: true });
-    rmSync(join(mac, ".."), { recursive: true });
-  });
+  const cloud = copyIos(t);
+  const mac = copyIos(t);
 
   const result = run(cloud, "ci_scripts/ci_post_clone.sh", [], VALID);
   assert.equal(result.status, 0, result.stderr);
@@ -251,8 +244,7 @@ test("Xcode Cloud writes what the Mac release scripts write, plus the build numb
 });
 
 test("Xcode Cloud defaults the analytics host", (t) => {
-  const ios = copyIos();
-  t.after(() => rmSync(join(ios, ".."), { recursive: true }));
+  const ios = copyIos(t);
   const { POSTHOG_HOST: _host, ...env } = VALID;
 
   assert.equal(run(ios, "ci_scripts/ci_post_clone.sh", [], env).status, 0);
@@ -263,8 +255,7 @@ test("Xcode Cloud defaults the analytics host", (t) => {
 });
 
 test("Xcode Cloud keeps a host port", (t) => {
-  const ios = copyIos();
-  t.after(() => rmSync(join(ios, ".."), { recursive: true }));
+  const ios = copyIos(t);
   const env = { ...VALID, POSTHOG_HOST: "https://ph.example.com:8443/" };
 
   assert.equal(run(ios, "ci_scripts/ci_post_clone.sh", [], env).status, 0);
@@ -275,8 +266,7 @@ test("Xcode Cloud keeps a host port", (t) => {
 });
 
 test("Xcode Cloud refuses bad settings without printing them", (t) => {
-  const ios = copyIos();
-  t.after(() => rmSync(join(ios, ".."), { recursive: true }));
+  const ios = copyIos(t);
   const cases = [
     { CI_BUILD_NUMBER: "73" },
     { CI_BUILD_NUMBER: "" },
@@ -320,45 +310,28 @@ test("Xcode Cloud refuses bad settings without printing them", (t) => {
   }
 });
 
-function fakeCurl(root, mode) {
-  const bin = join(root, "bin");
-  mkdirSync(bin);
-  writeFileSync(
-    join(bin, "curl"),
-    `#!/bin/sh
-echo called >"${join(root, "curl-called")}"
-[ "${mode}" = fail ] && exit 22
-while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tampered >"$2"; shift; done
-`,
-  );
-  chmodSync(join(bin, "curl"), 0o755);
-  return `${bin}:${process.env.PATH}`;
-}
-
 function postBuild(t, env, { mode = "ok", dsyms = true } = {}) {
-  const ios = copyIos();
+  const ios = copyIos(t);
   const root = join(ios, "..");
-  t.after(() => rmSync(root, { recursive: true }));
   const archive = join(root, "A.xcarchive");
   if (dsyms) mkdirSync(join(archive, "dSYMs"), { recursive: true });
-  const result = spawnSync(join(ios, "ci_scripts/ci_post_xcodebuild.sh"), [], {
-    cwd: "/",
-    encoding: "utf8",
-    env: {
-      PATH: fakeCurl(root, mode),
-      HOME: process.env.HOME,
-      CI_ARCHIVE_PATH: archive,
-      SENTRY_AUTH_TOKEN: SENTRY,
-      ...env,
-    },
+  const called = join(root, "curl-called");
+  command(ios, "mktemp", 'exec /usr/bin/mktemp "$@" "$TMPDIR/tmp.XXXXXXXXXX"');
+  command(
+    ios,
+    "curl",
+    `echo called >"${called}"
+[ "${mode}" = fail ] && exit 22
+while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tampered >"$2"; shift; done`,
+  );
+  const result = run(ios, "ci_scripts/ci_post_xcodebuild.sh", [], {
+    PATH: `${ios}:${process.env.PATH}`,
+    TMPDIR: root,
+    CI_ARCHIVE_PATH: archive,
+    SENTRY_AUTH_TOKEN: SENTRY,
+    ...env,
   });
-  let curled = true;
-  try {
-    statSync(join(root, "curl-called"));
-  } catch {
-    curled = false;
-  }
-  return { ...result, curled };
+  return { ...result, curled: existsSync(called) };
 }
 
 const ARCHIVED = {
