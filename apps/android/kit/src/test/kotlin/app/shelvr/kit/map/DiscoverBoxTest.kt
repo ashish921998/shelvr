@@ -23,24 +23,7 @@ class DiscoverBoxTest {
     @Serializable
     private data class Vectors(val nearbyKm: Double, val cameras: List<Camera>, val nearby: List<Camera>)
 
-    private val vectors: Vectors by lazy {
-        val text = requireNotNull(javaClass.classLoader.getResource("zoom-boxes.json")).readText()
-        Json.decodeFromString(text)
-    }
-
-    private fun assertSameBox(expected: DiscoverBox?, actual: DiscoverBox?, row: Camera) {
-        val message = "${row.latitude},${row.longitude} zoom ${row.zoom}"
-        if (expected == null || actual == null) {
-            assertEquals(message, expected, actual)
-            return
-        }
-        assertTrue("$message: $expected != $actual", listOf(
-            expected.west == actual.west,
-            expected.south == actual.south,
-            expected.east == actual.east,
-            expected.north == actual.north,
-        ).all { it })
-    }
+    private val vectors = Json.decodeFromString<Vectors>(fixture("zoom-boxes.json"))
 
     @Test
     fun googleCameraBoxesMatchTheTypeScriptHelpers() {
@@ -56,7 +39,7 @@ class DiscoverBoxTest {
                 latitudeDelta = row.latitudeDelta,
                 longitudeDelta = row.longitudeDelta,
             )
-            assertSameBox(row.box, box, row)
+            assertEquals(row.toString(), row.box, box)
         }
     }
 
@@ -65,7 +48,7 @@ class DiscoverBoxTest {
         assertEquals(DiscoverBox.NEARBY_KM, vectors.nearbyKm, 0.0)
         for (row in vectors.nearby) {
             val visible = requireNotNull(DiscoverBox.visible(row.latitude, row.longitude, row.zoom, row.width, row.height))
-            assertSameBox(row.box, visible.includingNearby(row.latitude, row.longitude), row)
+            assertEquals(row.toString(), row.box, visible.includingNearby(row.latitude, row.longitude))
         }
     }
 
