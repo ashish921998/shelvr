@@ -4,10 +4,16 @@ import XCTest
 enum Launch {
   private static let signIn = "Already have an account? Sign in"
 
+  static let liveWelcomeOffer = ProcessInfo.processInfo.environment["SHELVR_LIVE_WELCOME_OFFER"] == "1"
+
   static func app(seed: Bool = false, free: Bool = false, onboarding: Bool = false) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-ShelvrE2EReset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-    if !onboarding { app.launchArguments.append("-ShelvrE2ESkipOnboarding") }
+    if !onboarding {
+      app.launchArguments.append("-ShelvrE2ESkipOnboarding")
+    } else if !liveWelcomeOffer {
+      app.launchArguments.append("-ShelvrE2ELocalWelcomeOffer")
+    }
     if seed { app.launchArguments.append("-ShelvrE2ESeed") }
     if free { app.launchArguments.append("-ShelvrE2EFree") }
     app.launch()

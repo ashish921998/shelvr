@@ -11,6 +11,8 @@ enum DebugLaunch {
     ProcessInfo.processInfo.arguments.contains(argument)
   }
 
+  static var localWelcomeOffer: Bool { has("-ShelvrE2ELocalWelcomeOffer") }
+
   static func prepare() {
     let requested = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-ShelvrE2E") }
     guard requested else { return }
