@@ -9,6 +9,7 @@
     "verify:codegen": "node tools/verify-convex-codegen.mjs",
     "verify:convex-api": "node tools/verify-convex-api.mjs",
     "verify:comments": "node tools/verify-comments.mjs",
+    "code:search": "node tools/search.mjs",
     "test:tools": "node --test tools/*.test.mjs",
     "test": "pnpm --filter backend test && pnpm --filter web-app test",
     "coverage": "pnpm --filter backend test:coverage && pnpm --filter web-app test:coverage",
