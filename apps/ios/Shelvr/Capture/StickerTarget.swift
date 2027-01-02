@@ -57,12 +57,12 @@ nonisolated struct StickerTarget {
   /// and nothing matches does it fall back to the full photo's largest object. Nil means save
   /// the plain photo.
   @available(iOS 17.0, macOS 14.0, *)
-  func cut(from data: Data) throws -> (sticker: StickerCutter.Sticker, name: String?)? {
+  func cut(from data: Data) throws -> Data? {
     guard let photo = StickerCutter.loadImage(data: data, maxPixelSize: Self.maxPixelSize) else { return nil }
     let full = CGRect(x: 0, y: 0, width: photo.width, height: photo.height)
     let context = CIContext(options: [.workingColorSpace: CGColorSpaceCreateDeviceRGB()])
 
-    var best: (cutter: StickerCutter, instance: Int, name: String, confidence: Float)?
+    var best: (cutter: StickerCutter, instance: Int, confidence: Float)?
     var fallback: (cutter: StickerCutter, object: StickerCutter.DetectedObject)?
     // A match the window cut through gets one more try in a window grown around it.
     var regrow: [CGRect] = []
@@ -75,13 +75,13 @@ nonisolated struct StickerTarget {
           fallback = (cutter, largest)
         }
         for object in objects {
-          guard let match = match(object) else { continue }
+          guard let confidence = match(object) else { continue }
           if Self.isCutOff(object, window: window, photo: full) {
             regrow.append(Self.grown(object.bounds, in: window, photo: full))
             continue
           }
-          if match.confidence > (best?.confidence ?? 0) {
-            best = (cutter, object.instance, match.name, match.confidence)
+          if confidence > (best?.confidence ?? 0) {
+            best = (cutter, object.instance, confidence)
           }
         }
       }
@@ -93,24 +93,18 @@ nonisolated struct StickerTarget {
       try search(Array(retries))
     }
 
-    if let best, let sticker = try best.cutter.sticker(of: [best.instance]) {
-      return (sticker, best.name)
-    }
-    if explicit, let fallback, let sticker = try fallback.cutter.sticker(of: [fallback.object.instance]) {
-      return (sticker, nouns.first)
-    }
-    return nil
+    if let best, let sticker = try best.cutter.sticker(of: [best.instance]) { return sticker }
+    guard explicit, let fallback else { return nil }
+    return try fallback.cutter.sticker(of: [fallback.object.instance])
   }
 
-  /// The noun an object's labels name, with Vision's confidence in that label.
+  /// Vision's highest confidence in a label that names one of the nouns.
   @available(iOS 17.0, macOS 14.0, *)
-  func match(_ object: StickerCutter.DetectedObject) -> (name: String, confidence: Float)? {
-    var best: (name: String, confidence: Float)?
+  func match(_ object: StickerCutter.DetectedObject) -> Float? {
+    var best: Float?
     for label in object.labels where label.confidence >= Self.minConfidence {
       let parts = Set(label.identifier.split(separator: "_").map { Self.singular(String($0)) })
-      if let noun = nouns.first(where: parts.contains), label.confidence > (best?.confidence ?? 0) {
-        best = (noun, label.confidence)
-      }
+      if nouns.contains(where: parts.contains), label.confidence > (best ?? 0) { best = label.confidence }
     }
     return best
   }
