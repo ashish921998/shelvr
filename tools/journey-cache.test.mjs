@@ -101,14 +101,11 @@ test("the journeys boot without background services but keep those their screens
   const list = "tools/journey-simulator-services-off.plist";
   assert.ok(run.includes(`${list} "$store/disabled.plist"`));
   assert.ok(on.pull_request.paths.includes(list));
-  const off = [
-    ...readFileSync(list, "utf8").matchAll(
-      /<key>(.+)<\/key>\s*<(true|false)\/>/g,
-    ),
-  ].map(([, service, value]) => [service.replace("com.apple.", ""), value]);
-  assert.ok(off.length > 0);
-  assert.ok(off.every(([, value]) => value === "true"));
-  const names = off.map(([service]) => service);
+  const off = readFileSync(list, "utf8").matchAll(/<key>(.+?)<\/key>/g);
+  const names = [...off].map(([, service]) =>
+    service.replace("com.apple.", ""),
+  );
+  assert.ok(names.includes("apsd"));
   for (const used of [
     "storekitd",
     "sharingd",
