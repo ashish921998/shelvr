@@ -78,10 +78,13 @@ supports marketing, public share pages and free tools, without accounts.
 
 - Make the smallest complete change that matches nearby code. Read the current file before
   editing, even after resuming. Preserve concurrent edits.
-- From the repo root, group related tracked searches with `git grep -nE --heading 'nameA|nameB'`.
-  Include untracked files when relevant. Verify imported values at their definitions.
-  Quote queries and globs, brace variables before punctuation and check for truncated output or
-  errors even when a pipeline succeeds.
+- For code questions, aim for one focused search and one batched follow-up. Stay at the repo root.
+  `node tools/search.mjs -E 'nameA|nameB'` groups tracked matches by file with line numbers.
+  Use `-g '*.swift'` to scope, `-C 2` for context or `--files` for broad terms. Combine missing ranges in one
+  `node tools/search.mjs --lines path:10-20 path:40-60`. Read more if needed to verify the answer.
+  Verify imported definitions. Check untracked files when relevant, errors, omissions and any
+  remaining pages. Check diagnostics even when a pipeline succeeds.
+  Quote queries and globs. Brace shell variables before punctuation.
 - Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
   to CI.
 - For a focused Vitest run, follow `.agents/skills/workspace-tests/SKILL.md`. Let the helper
