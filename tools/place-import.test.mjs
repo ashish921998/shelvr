@@ -47,6 +47,9 @@ const feature = (id, properties = {}) => ({
   },
 });
 
+const many = (count) =>
+  Array.from({ length: count }, (_, i) => feature(`id-${i}`));
+
 function workspace(t, rows) {
   const directory = mkdtempSync(join(tmpdir(), "shelvr-place-import-"));
   t.after(() => rmSync(directory, { recursive: true }));
@@ -200,10 +203,7 @@ test("preview is complete when every batch answers, and still not ready", async 
 });
 
 test("preview stops at a failed batch and reports itself incomplete", async (t) => {
-  const options = workspace(
-    t,
-    Array.from({ length: 250 }, (_, i) => feature(`id-${i}`)),
-  );
+  const options = workspace(t, many(250));
   await prepare(options);
   let calls = 0;
   const report = await preview(options.output, (batch) => {
@@ -224,10 +224,7 @@ for (const [name, line, calls] of [
   ["an extra batch of real records", null, 2],
 ])
   test(`preview is incomplete after ${name}`, async (t) => {
-    const options = workspace(
-      t,
-      Array.from({ length: 150 }, (_, i) => feature(`id-${i}`)),
-    );
+    const options = workspace(t, many(150));
     await prepare(options);
     const file = join(options.output, "batches.jsonl");
     const [first] = readFileSync(file, "utf8").split("\n");
@@ -246,10 +243,7 @@ for (const [name, line, calls] of [
   });
 
 test("preview is incomplete when a batch is missing, corrupted or half answered", async (t) => {
-  const options = workspace(
-    t,
-    Array.from({ length: 150 }, (_, i) => feature(`id-${i}`)),
-  );
+  const options = workspace(t, many(150));
   await prepare(options);
   const file = join(options.output, "batches.jsonl");
   const [first, second] = readFileSync(file, "utf8").split("\n");
@@ -274,11 +268,7 @@ test("preview is incomplete when a batch is missing, corrupted or half answered"
 test("the preview command exits 1 when a batch fails after the expected ones", async (t) => {
   const options = workspace(t, []);
   await prepare(options);
-  const tool = fileURLToPath(new URL("./place-import.mjs", import.meta.url));
-  const command = () =>
-    spawnSync(process.execPath, [tool, "preview", options.output], {
-      encoding: "utf8",
-    });
+  const command = () => runTool(["preview", options.output]);
   assert.equal(command().status, 0);
   appendFileSync(join(options.output, "batches.jsonl"), "{\n");
   const failed = command();
@@ -297,8 +287,6 @@ test("preview needs the manifest that prepare writes last", async (t) => {
 });
 
 const COVERAGE = { west: -10, south: 38, east: -9, north: 39 };
-const many = (count) =>
-  Array.from({ length: count }, (_, i) => feature(`id-${i}`));
 const TOOL = fileURLToPath(new URL("./place-import.mjs", import.meta.url));
 const runTool = (args, env = {}) =>
   spawnSync(process.execPath, [TOOL, ...args], {

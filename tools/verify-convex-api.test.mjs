@@ -53,6 +53,24 @@ export const reindex = internalQuery({
 
 const base = tree({ items, "model/items": shared });
 
+const itemsDiff = (source) =>
+  diffSignatures(
+    signatures(base),
+    signatures(tree({ items: source, "model/items": shared })),
+  );
+
+const pinItem = `const pinItem = mutation({
+  args: { itemId: v.id("items") },
+  returns: v.null(),
+  handler: async () => null,
+});
+`;
+
+const withoutDelete = items.replace(
+  /export const deleteItem[\s\S]*?\n\}\);\n/,
+  "",
+);
+
 test("a module path reads as the Convex API path", () => {
   assert.equal(moduleName(path("items")), "items");
   assert.equal(moduleName(path("model/items")), "model/items");
@@ -64,14 +82,12 @@ test("public functions are collected and internal ones are not", () => {
 });
 
 test("narrowing an argument validator is a change", () => {
-  const head = tree({
-    "model/items": shared,
-    items: items.replace(
+  const diff = itemsDiff(
+    items.replace(
       'args: { itemId: v.id("items") }',
       'args: { itemId: v.id("items"), reason: v.string() }',
     ),
-  });
-  const diff = diffSignatures(signatures(base), signatures(head));
+  );
   assert.deepEqual(diff.changed, ["items:deleteItem"]);
   assert.equal(isBreaking(diff), true);
 });
@@ -90,28 +106,14 @@ test("a validator that moved in another file changes every caller's contract", (
 });
 
 test("a new function is additive and does not fail", () => {
-  const head = tree({
-    "model/items": shared,
-    items: `${items}
-export const pinItem = mutation({
-  args: { itemId: v.id("items") },
-  returns: v.null(),
-  handler: async () => null,
-});
-`,
-  });
-  const diff = diffSignatures(signatures(base), signatures(head));
+  const diff = itemsDiff(`${items}\nexport ${pinItem}`);
   assert.deepEqual(diff.added, ["items:pinItem"]);
   assert.deepEqual(diff.changed, []);
   assert.equal(isBreaking(diff), false);
 });
 
 test("a function an installed app could still call is a removal", () => {
-  const head = tree({
-    "model/items": shared,
-    items: items.replace(/export const deleteItem[\s\S]*?\n\}\);\n/, ""),
-  });
-  const diff = diffSignatures(signatures(base), signatures(head));
+  const diff = itemsDiff(withoutDelete);
   assert.deepEqual(diff.removed, ["items:deleteItem"]);
   assert.equal(isBreaking(diff), true);
 });
@@ -124,10 +126,7 @@ test("reformatting and handler edits are not contract changes", () => {
       "handler: async (ctx) => {\n    return [];\n  }",
     ),
   ]) {
-    const diff = diffSignatures(
-      signatures(base),
-      signatures(tree({ items: source, "model/items": shared })),
-    );
+    const diff = itemsDiff(source);
     assert.deepEqual(diff.changed, [], "no contract moved");
     assert.equal(isBreaking(diff), false);
   }
@@ -206,44 +205,29 @@ test("a validator reached through a re-export is part of the contract", () => {
 });
 
 test("withdrawing an export is a removal", () => {
-  const head = tree({
-    "model/items": shared,
-    items: items.replace(
+  const diff = itemsDiff(
+    items.replace(
       "export const deleteItem = mutation({",
       "const deleteItem = mutation({",
     ),
-  });
-  const diff = diffSignatures(signatures(base), signatures(head));
+  );
   assert.deepEqual(diff.removed, ["items:deleteItem"]);
   assert.equal(isBreaking(diff), true);
 });
 
 test("a function exported by a later statement is still public", () => {
-  const head = tree({
-    "model/items": shared,
-    items: `${items}
-const pinItem = mutation({
-  args: { itemId: v.id("items") },
-  returns: v.null(),
-  handler: async () => null,
-});
-export { pinItem };
-`,
-  });
-  const diff = diffSignatures(signatures(base), signatures(head));
+  const diff = itemsDiff(`${items}\n${pinItem}export { pinItem };\n`);
   assert.deepEqual(diff.added, ["items:pinItem"]);
   assert.deepEqual(diff.removed, []);
 });
 
 test("changing a query to a mutation is a change", () => {
-  const head = tree({
-    "model/items": shared,
-    items: items.replace(
+  const diff = itemsDiff(
+    items.replace(
       "export const listItems = query({",
       "export const listItems = mutation({",
     ),
-  });
-  const diff = diffSignatures(signatures(base), signatures(head));
+  );
   assert.deepEqual(diff.changed, ["items:listItems"]);
   assert.equal(isBreaking(diff), true);
 });
@@ -254,18 +238,9 @@ test("a validator re-exported under a different name is still followed", () => {
 });
 
 test("a function exported under a different name is that name's contract", () => {
-  const head = tree({
-    "model/items": shared,
-    items: `${items}
-const pinItem = mutation({
-  args: { itemId: v.id("items") },
-  returns: v.null(),
-  handler: async () => null,
-});
-export { pinItem as favouriteItem };
-`,
-  });
-  const diff = diffSignatures(signatures(base), signatures(head));
+  const diff = itemsDiff(
+    `${items}\n${pinItem}export { pinItem as favouriteItem };\n`,
+  );
   assert.deepEqual(diff.added, ["items:favouriteItem"]);
 });
 
@@ -423,10 +398,6 @@ const check = (base, head) =>
 
 commit("root", { [path("items")]: items, [path("model/items")]: shared });
 
-const withoutDelete = items.replace(
-  /export const deleteItem[\s\S]*?\n\}\);\n/,
-  "",
-);
 const branchFromMain = (name, message, files) => {
   git("checkout", "--quiet", "-b", name, "main");
   commit(message, files);
