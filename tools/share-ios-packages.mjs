@@ -1,0 +1,169 @@
+#!/usr/bin/env node
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import {
+  chmod,
+  lstat,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
+import { homedir } from "node:os";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+import { isMainModule } from "./main-module.mjs";
+
+const exec = promisify(execFile);
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DERIVED = "apps/ios/build/e2e/derived";
+const ARTIFACTS = "SourcePackages/artifacts";
+const OUTPUT = { maxBuffer: 256 * 1024 * 1024 };
+
+async function cloneTree(from, to) {
+  await exec("/bin/cp", ["-cRp", from, to]);
+}
+
+async function regularFiles(root, folder = "", files = new Map()) {
+  const entries = await readdir(join(root, folder), { withFileTypes: true });
+  for (const entry of entries) {
+    const name = join(folder, entry.name);
+    if (entry.isDirectory()) await regularFiles(root, name, files);
+    else if (entry.isFile()) files.set(name, await lstat(join(root, name)));
+  }
+  return files;
+}
+
+async function unchangedSince(marker, files) {
+  if (!existsSync(marker)) return false;
+  const { mtimeMs } = await lstat(marker);
+  return [...files.values()].every((file) => file.ctimeMs <= mtimeMs);
+}
+
+async function replaceIfSame(clone, path, stat) {
+  const [ours, theirs] = await Promise.all([readFile(path), readFile(clone)]);
+  if (!ours.equals(theirs)) return false;
+  await chmod(clone, stat.mode & 0o7777);
+  await utimes(clone, stat.atime, stat.mtime);
+  await rename(clone, path);
+  return true;
+}
+
+export async function sharePackages(target, donors, clone = cloneTree) {
+  const artifacts = join(target, ARTIFACTS);
+  if (!existsSync(artifacts)) return 0;
+  const marker = join(target, "packages-shared");
+  const scratch = join(target, "packages-shared.noindex");
+  const pending = await regularFiles(artifacts);
+  if (pending.size === 0 || (await unchangedSince(marker, pending))) return 0;
+  let bytes = 0;
+  try {
+    for (const donor of donors) {
+      if (pending.size === 0) break;
+      const source = join(donor, ARTIFACTS);
+      if (!existsSync(source)) continue;
+      await rm(scratch, { recursive: true, force: true });
+      await clone(source, scratch);
+      for (const [name, stat] of await regularFiles(scratch)) {
+        const ours = pending.get(name);
+        if (ours?.size !== stat.size) continue;
+        const path = join(artifacts, name);
+        if (!(await replaceIfSame(join(scratch, name), path, ours))) continue;
+        pending.delete(name);
+        bytes += ours.size;
+      }
+    }
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+  if (pending.size === 0) await writeFile(marker, "");
+  return bytes;
+}
+
+export function inUse(folder, openPaths, commands) {
+  return (
+    openPaths.some(
+      (path) => path === folder || path.startsWith(`${folder}/`),
+    ) ||
+    commands.some(
+      (command) => command.includes("xcodebuild") && command.includes(folder),
+    )
+  );
+}
+
+async function activity() {
+  const [open, processes] = await Promise.all([
+    exec("/usr/sbin/lsof", ["-wnP", "-c", "^mdworker", "-Fn"], OUTPUT).catch(
+      (error) => error,
+    ),
+    exec("/bin/ps", ["-axo", "args="], OUTPUT),
+  ]);
+  if (!open.stdout) throw new Error("Could not list open files");
+  const paths = open.stdout
+    .split("\n")
+    .filter((line) => line.startsWith("n/"))
+    .map((line) => line.slice(1));
+  return [paths, processes.stdout.split("\n")];
+}
+
+async function buildFolders() {
+  const { stdout } = await exec("git", [
+    ...["-C", ROOT, "worktree", "list", "--porcelain", "-z"],
+  ]);
+  const checkouts = stdout
+    .split("\0")
+    .filter((line) => line.startsWith("worktree "))
+    .map((line) => join(line.slice("worktree ".length), DERIVED));
+  const xcode = join(homedir(), "Library/Developer/Xcode/DerivedData");
+  const builds = existsSync(xcode) ? await readdir(xcode) : [];
+  const folders = [
+    ...checkouts,
+    ...builds
+      .filter((name) => name.startsWith("Shelvr-"))
+      .map((name) => join(xcode, name)),
+  ].filter((folder) => existsSync(join(folder, ARTIFACTS)));
+  return Promise.all(folders.map((folder) => realpath(folder)));
+}
+
+function report(folder, bytes) {
+  const size = `${(bytes / 1e9).toFixed(1)} GB`;
+  console.log(`Shared ${size} of package files in ${folder}`);
+}
+
+export async function shareOwnPackages(derived) {
+  if (!existsSync(join(derived, ARTIFACTS))) return;
+  const own = await realpath(derived);
+  if (inUse(own, ...(await activity()))) {
+    console.log(`Skipped sharing package files: ${own} is in use`);
+    return;
+  }
+  const donors = (await buildFolders()).filter((folder) => folder !== own);
+  const bytes = await sharePackages(own, donors);
+  if (bytes > 0) report(own, bytes);
+}
+
+async function main() {
+  const folders = await buildFolders();
+  let failed = false;
+  for (const [index, folder] of folders.entries()) {
+    const run = basename(folder) === "derived" ? dirname(folder) : folder;
+    try {
+      if (inUse(run, ...(await activity()))) {
+        console.log(`Skipped, in use: ${folder}`);
+        continue;
+      }
+      report(folder, await sharePackages(folder, folders.slice(0, index)));
+    } catch (error) {
+      failed = true;
+      console.error(`Could not share ${folder}: ${error.message}`);
+    }
+  }
+  return failed ? 1 : 0;
+}
+
+if (isMainModule(import.meta.url)) process.exitCode = await main();

@@ -137,6 +137,11 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   log or result bundle there belongs to an earlier test run.
 - Builds reuse `apps/ios/build/e2e/derived`. With CI disabled, Xcode runs up to
   three build operations at once. CI keeps the runner default.
+- After a local test run, `tools/share-ios-packages.mjs` replaces this build's unpacked
+  package files with APFS clones of identical files from another Shelvr build. Each
+  checkout keeps its own folder, and a failure here never changes the test result. To
+  share every idle build, including those made from Xcode, run
+  `node tools/share-ios-packages.mjs`. It skips folders in use.
 - CI creates its own simulator and turns off the services listed in
   `tools/journey-simulator-services-off.plist`, such as push, Siri, widgets, health and
   messaging. A journey that comes to need one must remove it from that file.

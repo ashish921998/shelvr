@@ -19,6 +19,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 
 import { isMainModule } from "./main-module.mjs";
+import { shareOwnPackages } from "./share-ios-packages.mjs";
 
 const isCI = !/^(?:0|false|no|off)?$/i.test(process.env.CI?.trim() ?? "");
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -589,6 +590,11 @@ async function main(argv) {
     );
   } finally {
     await backend.stop();
+  }
+  if (!isCI && !shuttingDown) {
+    await shareOwnPackages(join(WORK, "derived")).catch((error) =>
+      console.error(`Could not share package files: ${error.message}`),
+    );
   }
   console.log(`e2e finished in ${Math.round((Date.now() - started) / 1000)}s`);
   return code;
