@@ -23,8 +23,7 @@ private func spotlightRow(_ id: String, _ title: String = "Fixture", status: Str
 }
 
 @MainActor private func observed(_ predicate: () -> Bool) async -> Bool {
-  let until = ContinuousClock.now.advanced(by: .seconds(5))
-  while !predicate() && ContinuousClock.now < until {
+  for _ in 0..<1000 where !predicate() {
     try? await Task.sleep(for: .milliseconds(5))
   }
   return predicate()
