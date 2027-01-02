@@ -76,8 +76,9 @@ for marketing: no accounts, only public share pages and free tools.
   in `.agents/skills` or model in `tools/formal`, and use it.
 - Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the
   development simulator for everything else, both named in the local iOS env file. Keep the final QA
-  simulator stock. Start the chosen one if it is off and no other is running. Never shut one down.
-  If it is missing, or off while another runs, report that and stop. Never substitute another one.
+  simulator stock. Use only the selected, already booted simulator. Never create, clone, boot,
+  restart, shut down or substitute a simulator. If unavailable, skip the device check, report
+  the gap and continue independent work.
 - Work that may outlive a compaction keeps a `NOTES.md` at the root of its checkout: the goal,
   decisions, dead ends and next step. It is never committed.
 - When you are corrected on a rule, fix the mistake and make it hard to repeat: a type, a lint or CI

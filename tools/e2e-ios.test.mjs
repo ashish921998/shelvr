@@ -271,7 +271,11 @@ function fixture(t) {
     "xcrun",
     `
     if [ "$2" = list ]; then
-      echo "$DEVICES"
+      if [ -n "$AFTER_SETUP" ] && [ -f apps/ios/build/e2e/backend.pid ]; then
+        echo "$AFTER_SETUP"
+      else
+        echo "$DEVICES"
+      fi
     else
       echo "$*" >> apps/ios/build/e2e/device-commands
     fi`,
@@ -330,6 +334,70 @@ function fixture(t) {
   };
   return { run, work };
 }
+
+test("local journeys cannot start an idle simulator even with CI set", async (t) => {
+  const { work, run } = fixture(t);
+  for (const state of ["Shutdown", "Booting"]) {
+    for (const CI of ["false", "true"]) {
+      const result = await run({
+        CI,
+        GITHUB_ACTIONS: "",
+        DEVICES: JSON.stringify({
+          devices: { ios: [{ udid: "fake-device", state }] },
+        }),
+      }).result;
+      assert.ok(
+        !existsSync(join(work, "device-commands")),
+        `${state}, CI=${CI} issued a simulator command`,
+      );
+      assert.equal(result.code, 1);
+      assert.match(result.output, /fake-device must already be booted/);
+      assert.ok(!existsSync(join(work, "backend.pid")));
+      assert.ok(!existsSync(join(work, "args")));
+    }
+  }
+});
+
+test("local journeys recheck the selected device before Xcode starts", async (t) => {
+  const { work, run } = fixture(t);
+  const result = await run({
+    CI: "false",
+    AFTER_SETUP: JSON.stringify({
+      devices: { ios: [{ udid: "fake-device", state: "Shutdown" }] },
+    }),
+  }).result;
+  assert.ok(existsSync(join(work, "backend.pid")));
+  assert.ok(!existsSync(join(work, "args")), "Xcode started after shutdown");
+  assert.equal(result.code, 1);
+  assert.match(result.output, /must already be booted/);
+});
+
+test("only GitHub Actions can boot a fresh journey device", async (t) => {
+  const { work, run } = fixture(t);
+  const cases = requiredJourneys
+    .map(
+      (name) =>
+        `Test Case '-[ShelvrUITests.${name} testFlow]' passed (1 second).`,
+    )
+    .join("\n");
+  const local = await run({ CI: "false", GITHUB_ACTIONS: "", CASES: cases })
+    .result;
+  assert.equal(local.code, 0, local.output);
+  assert.ok(!existsSync(join(work, "device-commands")));
+  const ci = await run({
+    CI: "true",
+    GITHUB_ACTIONS: "true",
+    CASES: cases,
+    DEVICES: JSON.stringify({
+      devices: { ios: [{ udid: "fake-device", state: "Shutdown" }] },
+    }),
+  }).result;
+  assert.equal(ci.code, 0, ci.output);
+  assert.equal(
+    readFileSync(join(work, "device-commands"), "utf8").trim(),
+    "simctl bootstatus fake-device -b",
+  );
+});
 
 test("local journeys leave another session's simulator alone", async (t) => {
   const { work, run } = fixture(t);
