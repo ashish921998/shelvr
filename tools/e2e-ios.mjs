@@ -293,23 +293,26 @@ function deviceInUse(udid) {
   );
 }
 
-function prepareDevice(udid) {
+const canBoot = isCI && process.env.GITHUB_ACTIONS === "true";
+
+function checkDevice(udid) {
   const listing = JSON.parse(
     run("xcrun", ["simctl", "list", "devices", "-j"]).stdout,
   );
   const devices = Object.values(listing.devices).flat();
   const known = devices.find((device) => device.udid === udid);
   if (!known) throw new Error(`Simulator ${udid} does not exist`);
-  if (!isCI && known.state !== "Booted") {
+  if (!canBoot && known.state !== "Booted") {
     const other = devices.find(
       (device) =>
         device.udid !== udid && ["Booted", "Booting"].includes(device.state),
     );
-    if (other) {
-      throw new Error(
-        `Simulator ${other.udid} is active. Wait before starting ${udid}.`,
-      );
-    }
+    const reason = `Simulator ${udid} must already be booted for local journeys.`;
+    throw new Error(
+      other
+        ? `${reason} Simulator ${other.udid} is active. Leave it running.`
+        : reason,
+    );
   }
   const busy = deviceInUse(udid);
   if (busy.length > 0) {
@@ -317,6 +320,11 @@ function prepareDevice(udid) {
       `Simulator ${udid} is in use by another build:\n${busy.join("\n")}`,
     );
   }
+}
+
+function prepareDevice(udid) {
+  checkDevice(udid);
+  if (!canBoot) return;
   const booted = run("xcrun", ["simctl", "bootstatus", udid, "-b"]);
   if (booted.status !== 0) throw new Error(`Could not boot ${udid}`);
 }
@@ -500,6 +508,7 @@ function runTests(udid, url, selectors, expected) {
   const logPath = join(WORK, "xcodebuild.log");
   return new Promise((done) => {
     assertNotShuttingDown();
+    if (!canBoot) checkDevice(udid);
     const child = spawn("xcodebuild", args, {
       detached: true,
       stdio: ["ignore", "pipe", "pipe"],

@@ -19,6 +19,9 @@ for routine development, builds and testing, and pass the final-QA device
 explicitly for final QA. Nothing expands `E2E_QA_DEVICE` automatically or
 changes a device's service profile.
 
+Agents use only the selected, already booted simulator. If it is unavailable,
+report the skipped check. Never start, stop or substitute a device.
+
 Keep the QA device stock. Use SimSlim only on the separate development device,
 with its local `.argent/simslim-development.json` profile. Verify that profile
 before relying on its slim state, and reapply it after recreating the device.
@@ -74,8 +77,9 @@ To build, install and drive the SwiftUI app, follow
   launched with `SHELVR_WEB_URL` in its environment.
 - **First-vote push:** needs `PLAN_VOTE_PUSH_ENABLED=true` on the backend. The
   fixture link already has a sent notice, so only a link made during QA
-  pushes. A simulator cannot receive the real push; simulate the banner with
-  `xcrun simctl push booted app.shelvr.save.preview <payload.json>`, putting the
+  pushes. To simulate the banner, replace `<udid>` with the selected, already
+  booted simulator's ID and run
+  `xcrun simctl push "<udid>" app.shelvr.save.preview payload.json`. Put the
   data (`url`, `kind`, `notificationId`) under `body`, where
   `PushNotificationOpen` (`apps/ios/ShelvrKit`) reads it.
 - **Fixture shared list:** the reset also makes "Date night spots" with a
@@ -119,14 +123,11 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   `SaveLinkJourney`, `SignInJourney`, `PlanDateJourney`, `PaywallJourney`,
   `ShareListJourney` and `DeleteAccountJourney`.
 - Keep the backend up for driving the simulator by hand: `node tools/e2e-ios.mjs --serve`.
-- If the selected simulator is already booted, the runner skips the check for
-  other devices. Otherwise, with CI disabled, it checks once and refuses to boot
-  the selected simulator if a different device is booting or booted. In that case,
-  ask the owner to shut down their device when done, or agree to take turns on
-  the same development device. Setting `CI=true` skips the other-device check
-  even in a local shell. The runner still checks for builds using the selected
-  simulator. Coordinate starts across checkouts because two simultaneous runs
-  can both see idle devices.
+- Local runs, including `--serve`, require an already booted development simulator.
+  The runner checks the selected device and competing builds before backend setup
+  and again before launching tests. Keep the device running throughout the run.
+  Only GitHub Actions CI can request a boot from the runner. Setting `CI=true`
+  alone does not enable it.
 - One run at a time per checkout: a second run exits while `apps/ios/build/e2e/run.lock`
   names a live run or a backend a killed run left behind, so it cannot delete files under
   a running backend.

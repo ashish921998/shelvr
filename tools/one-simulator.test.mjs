@@ -12,7 +12,7 @@ const HOOK = fileURLToPath(
 const BOOTED = "0D5E1F6A-3B7C-4C21-9E84-6A1B2C3D4E5F";
 const OTHER = "4DFE62F2-7FD7-4E93-8E72-98F98C1F8F0F";
 
-test("agents start a simulator only when none is running, and never shut one down", (t) => {
+test("agents use only an already booted iOS simulator and leave it running", (t) => {
   const bin = mkdtempSync(join(tmpdir(), "one-simulator-"));
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   const refused = (
@@ -47,7 +47,35 @@ echo "${booted}"
     return status === 2;
   };
 
+  for (const state of ["", "Shutdown", "Booting"]) {
+    const listing = state && `    Dev Phone (${OTHER}) (${state})`;
+    for (const [tool, input] of [
+      ["Bash", { command: `xcrun simctl boot ${OTHER}` }],
+      ["Bash", { command: `xcrun simctl bootstatus ${OTHER} -b` }],
+      ["Bash", { command: `argent run boot-device --udid ${OTHER}` }],
+      ["mcp__argent__boot-device", { udid: OTHER }],
+      [
+        "mcp__Claude_Code_iOS_Simulator__control",
+        { action: "launch", device: OTHER },
+      ],
+    ])
+      assert.equal(
+        refused(input, listing, tool),
+        true,
+        `${tool} on ${state || "idle Mac"}`,
+      );
+  }
+
   for (const command of [
+    `xcrun simctl boot ${BOOTED}`,
+    'xcrun simctl boot "Dev Phone"',
+    `xcrun simctl boot ${BOOTED.toLowerCase()} 2>/dev/null || true`,
+    `xcrun simctl bootstatus ${BOOTED} -b`,
+    `xcrun simctl --set "/tmp/Other Set" bootstatus ${OTHER} -b`,
+    "xcrun simctl bootstatus booted -b",
+    `argent run boot-device --udid ${BOOTED} --force=false`,
+    `argent run boot-device --udid ${BOOTED} --force false`,
+    `argent run boot-device --udid ${BOOTED} --force=0`,
     'U=$(xcrun simctl create "Temp" type runtime)',
     `xcrun simctl clone ${BOOTED} Temp`,
     `xcrun simctl boot ${OTHER}`,
@@ -106,14 +134,8 @@ echo "${booted}"
   assert.equal(refused({ udid: OTHER }), true, "Argent, another device");
 
   for (const command of [
-    `xcrun simctl boot ${BOOTED}`,
-    'xcrun simctl boot "Dev Phone"',
     `xcrun simctl bootstatus ${OTHER}`,
-    `xcrun simctl boot ${BOOTED.toLowerCase()} 2>/dev/null || true`,
     'rg "simctl create" docs',
-    `xcrun simctl bootstatus ${BOOTED} -b`,
-    `xcrun simctl --set "/tmp/Other Set" bootstatus ${OTHER} -b`,
-    "xcrun simctl bootstatus booted -b",
     `bash scripts/check.sh 'xcrun simctl boot ${OTHER}'`,
     `rg '"$(xcrun simctl boot ${OTHER})"' docs`,
     `cat <<EOF\n$(date)\nxcrun simctl boot ${OTHER}\nEOF`,
@@ -126,16 +148,17 @@ echo "${booted}"
     'git commit -m "Hook: refuse simctl clone"',
     "git status",
     "argent run boot-device --help",
-    `argent run boot-device --udid ${BOOTED} --force=false`,
-    `argent run boot-device --udid ${BOOTED} --force false`,
-    `argent run boot-device --udid ${BOOTED} --force=0`,
     'argent run boot-device --macosAppPath "/Applications/Notes.app"',
     "argent run boot-device --electronAppPath=/Applications/App.app",
     `bash -n <<'EOF'\nxcrun simctl boot ${OTHER}\nEOF`,
     `bash -nc 'xcrun simctl boot ${OTHER}'`,
   ])
     assert.equal(refused({ command }), false, command);
-  assert.equal(refused({ udid: BOOTED }), false, "Argent, the same device");
+  assert.equal(
+    refused({ udid: BOOTED }, undefined, "mcp__argent__boot-device"),
+    true,
+    "no explicit boot even for a running device",
+  );
   assert.equal(
     refused({ macosAppPath: "/Applications/Notes.app" }),
     false,
@@ -151,30 +174,20 @@ echo "${booted}"
   for (const [input, expected] of [
     [{ action: "attach", device: OTHER }, true],
     [{ action: "attach", device: "Dev Phone" }, false],
-    [{ action: "attach" }, false],
+    [{ action: "attach" }, true],
+    [{ action: "launch", udid: BOOTED.toLowerCase() }, false],
+    [{ action: "launch" }, true],
     [{ action: "screenshot", device: OTHER }, false],
   ])
     assert.equal(refused(input, undefined, simulator), expected, input.action);
 
-  assert.equal(
-    refused({ command: `xcrun simctl boot ${OTHER}` }, ""),
-    false,
-    "nothing booted",
-  );
-  assert.equal(
-    refused({ udid: BOOTED }, "", "mcp__argent__boot-device"),
-    false,
-  );
   for (const [command, expected] of [
-    [
-      `xcrun simctl boot ${OTHER} && xcrun simctl bootstatus ${OTHER} -b`,
-      false,
-    ],
-    ['xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b', false],
+    [`xcrun simctl boot ${OTHER} && xcrun simctl bootstatus ${OTHER} -b`, true],
+    ['xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b', true],
     ['xcrun simctl boot "$UDID"; xcrun simctl boot "$udid"', true],
     [
       `xcrun simctl boot ${OTHER}; xcrun simctl bootstatus ${OTHER.toLowerCase()} -b`,
-      false,
+      true,
     ],
     [`for id in ${BOOTED} ${OTHER}; do xcrun simctl boot "$id"; done`, true],
     ['for avd in Pixel_10 Pixel_11; do emulator -avd "$avd" & done', true],
@@ -189,7 +202,7 @@ echo "${booted}"
     ["emulator -avd Pixel_10 & emulator -avd Pixel_11", true],
     [
       `xcrun simctl --set "/tmp/A" boot ${OTHER} && xcrun simctl --set "/tmp/A" bootstatus ${OTHER} -b`,
-      false,
+      true,
     ],
     [
       `xcrun simctl --set "/tmp/A" boot ${OTHER}; xcrun simctl --set "/tmp/B" boot ${OTHER}`,
@@ -214,18 +227,6 @@ echo "${booted}"
     [`argent run boot-device --udid ${OTHER} --force`, true],
   ])
     assert.equal(refused({ command }, ""), expected, command);
-  for (const [state, expected] of [
-    ["Booting", true],
-    ["Shutdown", false],
-  ])
-    assert.equal(
-      refused(
-        { command: `xcrun simctl boot ${OTHER}` },
-        `    Dev Phone (${BOOTED}) (${state})`,
-      ),
-      expected,
-      `another device is ${state}`,
-    );
   assert.equal(
     refused(
       { udid: BOOTED, force: true },
@@ -233,10 +234,6 @@ echo "${booted}"
       "mcp__argent__boot-device",
     ),
     true,
-  );
-  assert.equal(
-    refused({ command: `argent run boot-device --udid ${OTHER}` }, ""),
-    false,
   );
   assert.equal(
     refused({ command: "argent run boot-device --udid emulator-5554" }, ""),
@@ -251,6 +248,20 @@ echo "${booted}"
     true,
   );
   assert.equal(refused({ command: "emulator -avd Pixel_10" }, ""), false);
+  assert.equal(
+    refused(
+      { command: "emulator -avd Pixel_10" },
+      `    Dev Phone (${BOOTED}) (Booting)`,
+    ),
+    true,
+  );
+  assert.equal(
+    refused(
+      { command: "emulator -avd Pixel_10" },
+      `    Dev Phone (${BOOTED}) (Shutdown)`,
+    ),
+    false,
+  );
   const missingTools =
     'xcrun: error: unable to find utility "simctl", not a developer tool or in PATH';
   assert.equal(

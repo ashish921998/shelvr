@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { isAbsolute } from "node:path";
 
 const UDID = /^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$/i;
 const TOKEN =
@@ -97,14 +96,11 @@ const unquoted = (word = "") =>
   );
 const program = (word) => plain(word).split("/").at(-1);
 
-function argentStep(action, device, force) {
-  if (
-    typeof device !== "string" ||
-    (!UDID.test(device) && !device.includes("$"))
-  )
-    return {};
-  if (action === "shutdown-device" || force) return { act: "shutdown" };
-  return { act: "boot", device };
+function argentStep(device) {
+  return typeof device === "string" &&
+    (UDID.test(device) || device.includes("$"))
+    ? { act: "lifecycle" }
+    : {};
 }
 
 function argentCommand(args) {
@@ -122,13 +118,7 @@ function argentCommand(args) {
   if (index >= 0) {
     const target =
       args[index] === "--udid" ? args[index + 1] : args[index].slice(7);
-    const force = flags.some((flag, i) => {
-      if (flag !== "--force" && flag !== "--force-json") return false;
-      const value =
-        args[i] === flag ? args[i + 1] : args[i].slice(flag.length + 1);
-      return !/^(false|0)$/i.test(value?.trim() ?? "");
-    });
-    return argentStep(action, target, force);
+    return target ? argentStep(target) : { act: "unresolved" };
   }
   if (action === "boot-device") {
     const avd = flags.findIndex(
@@ -173,18 +163,11 @@ function simulatorSteps(text) {
         : words;
     if (program(args[0]) !== "simctl") return {};
     const options = args.slice(1).map(plain);
-    let deviceSet;
-    if (options[0] === "--set") {
-      options.shift();
-      deviceSet = options.shift() ?? "";
-    } else if (options[0]?.startsWith("--set=")) {
-      deviceSet = options.shift().slice(6);
-    }
+    if (options[0] === "--set") options.splice(0, 2);
+    else if (options[0]?.startsWith("--set=")) options.shift();
     const [verb, ...given] = options;
     return {
       act: verb === "bootstatus" && given.includes("-b") ? "boot" : verb,
-      device: given.find((word) => !word.startsWith("-")),
-      deviceSet,
     };
   });
 }
@@ -192,106 +175,74 @@ function simulatorSteps(text) {
 const { tool_name: tool = "", tool_input: given = {} } = JSON.parse(
   readFileSync(0, "utf8"),
 );
-const steps = () => {
+function steps() {
   if (given.command) return simulatorSteps(executed(given.command));
   if (given.avdName) return [{ act: "emulator" }];
   if (tool.includes("iOS_Simulator")) {
-    const device = given.device ?? given.udid;
-    return device && /^(attach|launch)$/.test(given.action)
-      ? [{ act: "boot", device }]
+    return /^(attach|launch)$/.test(given.action)
+      ? [{ act: "use", device: given.device ?? given.udid }]
       : [];
   }
-  return [argentStep(tool.split("__").at(-1), given.udid, given.force)];
-};
-const wanted = steps().filter(({ act }) =>
-  /^(boot|create|clone|shutdown|emulator|unresolved)$/.test(act),
-);
-if (wanted.length === 0) process.exit(0);
+  return [argentStep(given.udid)];
+}
 
+function refuse(message) {
+  console.error(message);
+  process.exit(2);
+}
+
+const wanted = steps();
 if (
-  wanted.some(
-    ({ deviceSet }) => deviceSet !== undefined && !isAbsolute(deviceSet),
+  wanted.some(({ act }) =>
+    /^(boot|create|clone|shutdown|lifecycle|unresolved)$/.test(act),
   )
-) {
-  console.error(
-    "Use an absolute path to the simulator device set so the check and the command select the same one.",
+)
+  refuse(
+    "Use an already booted simulator. Never create, clone, boot, restart or shut one down.",
   );
-  process.exit(2);
-}
 
-const variableTarget = wanted.some(
-  ({ device, deviceSet }) => device?.includes("$") || deviceSet?.includes("$"),
+const emulators = wanted.filter(({ act }) => act === "emulator");
+const use = wanted.find(({ act }) => act === "use");
+if (!use && !emulators.length) process.exit(0);
+if (
+  emulators.length > 1 ||
+  emulators.some(({ device }) => device?.includes("$"))
+)
+  refuse("Start at most one emulator and use its literal name.");
+
+const { stdout, stderr, status, error } = spawnSync(
+  "xcrun",
+  ["simctl", "list", "devices"],
+  { encoding: "utf8" },
 );
-if (variableTarget) {
-  const simple =
-    /^(?:xcrun\s+)?simctl\s+(?:boot|bootstatus)\s+"?\$\w+"?(?:\s+-b)?$/;
-  const direct = given.command
-    ?.trim()
-    .split(/;|&&|\n/)
-    .every((step) => simple.test(step.trim()));
-  if (!direct) {
-    console.error(
-      "Use the selected simulator's literal ID. A variable can refer to different devices across shell commands.",
-    );
-    process.exit(2);
-  }
-}
-
-const sets = new Map();
-function runningIn(deviceSet) {
-  if (!sets.has(deviceSet)) {
-    const prefix = deviceSet === undefined ? [] : ["--set", deviceSet];
-    const { stdout, stderr, status, error } = spawnSync(
-      "xcrun",
-      ["simctl", ...prefix, "list", "devices"],
-      { encoding: "utf8" },
-    );
-    const androidOnly = wanted.every(({ act }) => act === "emulator");
-    const missingTools =
-      error?.code === "ENOENT" ||
-      /unable to find utility ["']?simctl\b|no developer tools were found/i.test(
+if (status !== 0) {
+  if (
+    !use &&
+    (error?.code === "ENOENT" ||
+      /unable to find utility ["']?simctl|no developer tools were found/i.test(
         stderr ?? "",
-      );
-    if (status !== 0 && !(androidOnly && missingTools)) {
-      console.error(
-        "Could not list simulators. Check which devices are running before starting one.",
-      );
-      process.exit(2);
-    }
-    const running = [
-      ...(stdout ?? "").matchAll(
-        /^\s*(.+) \(([0-9A-F-]{36})\) \(Boot(?:ed|ing)\)/gm,
-      ),
-    ].map(([, name, id]) => ({ name, id }));
-    sets.set(deviceSet, running);
-  }
-  return sets.get(deviceSet);
+      ))
+  )
+    process.exit(0);
+  refuse("Could not check which simulators are running.");
 }
 
-runningIn();
-for (const { deviceSet } of wanted) runningIn(deviceSet);
-let emulator = false;
-for (const { act, device, deviceSet } of wanted) {
-  const same = ({ name, id }) =>
-    device === "booted" ||
-    name === device ||
-    (UDID.test(device) && id.toLowerCase() === device.toLowerCase());
-  if (act === "boot" && runningIn(deviceSet).some(same)) continue;
-  const idle = [...sets.values()].every((running) => running.length === 0);
-  if (act === "emulator" && idle && !emulator) {
-    emulator = true;
-    continue;
-  }
-  if (act === "boot" && device && idle && !emulator) {
-    runningIn(deviceSet).push({ name: device, id: device });
-    continue;
-  }
-  console.error(
-    act === "emulator"
-      ? "An iOS simulator is already running. Leave it alone and wait before starting an emulator."
-      : act === "boot"
-        ? "Another simulator may be running. Start the selected one only when no other is running. If the selected one is already running, write its id out in full. Otherwise report that and stop."
-        : "Start only the selected simulator, by its id, and leave every simulator running. Never create, clone, restart or shut one down.",
+const running = [
+  ...stdout.matchAll(/^\s*(.+) \(([0-9A-F-]{36})\) \((Booted|Booting)\)/gm),
+];
+if (emulators.length && running.length)
+  refuse(
+    "An iOS simulator is active. Leave it running and wait before starting an emulator.",
   );
-  process.exit(2);
-}
+if (
+  use &&
+  !running.some(
+    ([, name, id, state]) =>
+      state === "Booted" &&
+      (use.device === name ||
+        id.toLowerCase() === String(use.device).toLowerCase()),
+  )
+)
+  refuse(
+    "Select an already booted simulator explicitly. If it is unavailable, report the skipped check.",
+  );
