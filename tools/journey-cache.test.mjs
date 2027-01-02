@@ -52,7 +52,7 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
 test("every miss builds before the secrets step, and only trusted runs save the build", () => {
   const build = steps.find((step) => step.id === "compile");
   const save = steps.find((step) =>
-    step.uses?.startsWith("actions/cache/save@"),
+    step.with?.key?.includes("steps.products.outputs.cache-primary-key"),
   );
   const tests = steps.find((step) => step.run === "pnpm e2e:ios");
   const lookup = steps.find((step) => step.id === "products");
@@ -75,25 +75,66 @@ test("every miss builds before the secrets step, and only trusted runs save the 
   }
 });
 
-test("only test products are saved, before runtime configuration and never by PRs", () => {
+test("a compiler hit still builds and only a successful push can seed the compiler cache", () => {
+  const products = steps.find((step) => step.id === "products");
+  const restore = steps.find((step) => step.id === "compiler");
+  const compile = steps.find((step) => step.id === "compile");
+  const save = steps.find((step) =>
+    step.with?.key?.includes("steps.compiler.outputs.cache-primary-key"),
+  );
+  assert.ok(steps.indexOf(products) < steps.indexOf(restore));
+  assert.ok(steps.indexOf(restore) < steps.indexOf(compile));
+  assert.ok(steps.indexOf(compile) < steps.indexOf(save));
+  assert.match(restore.with.key, /steps\.build\.outputs\.platform/);
+  assert.match(restore.with.key, /hashFiles\(.*Package\.resolved/);
+  assert.doesNotMatch(restore.with.key, /steps\.build\.outputs\.inputs/);
+  assert.equal(restore.with["restore-keys"], undefined);
+  assert.equal(restore.if, compile.if);
+  assert.match(compile.run, /COMPILATION_CACHE_ENABLE_CACHING=YES/);
+  assert.ok(
+    compile.run.includes('COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/compiler"'),
+  );
+  for (const event of ["pull_request", "push", "workflow_dispatch"]) {
+    for (const hit of ["true", "false", ""]) {
+      for (const outcome of ["success", "skipped", "failure"]) {
+        const enabled = runInNewContext(
+          save.if.replaceAll("cache-hit", "hit"),
+          {
+            github: { event_name: event },
+            steps: { compiler: { outputs: { hit } }, compile: { outcome } },
+          },
+        );
+        assert.equal(
+          enabled,
+          event === "push" && outcome === "success" && hit !== "true",
+        );
+      }
+    }
+  }
+});
+
+test("only test products and compiler outputs are saved before runtime configuration", () => {
   const configure = steps.findIndex(
     (step) => step.env?.EXPO_PUBLIC_REVENUECAT_TEST_KEY,
   );
   const saves = steps.filter((step) =>
     step.uses?.startsWith("actions/cache/save@"),
   );
-  assert.equal(saves.length, 1);
+  assert.equal(saves.length, 2);
   assert.doesNotMatch(JSON.stringify(steps.slice(0, configure)), /secrets\./);
-  const [save] = saves;
-  assert.ok(steps.indexOf(save) < configure);
-  assert.match(save.if, /github.event_name != 'pull_request'/);
-  assert.equal(save.with.path, "${{ runner.temp }}/journeys/Build/Products");
-  const lookup = steps.find((step) => step.id === "products");
-  assert.equal(save.with.path, lookup.with.path);
-  assert.equal(
-    save.with.key,
-    "${{ steps.products.outputs.cache-primary-key }}",
-  );
+  for (const [id, path] of [
+    ["products", "journeys/Build/Products"],
+    ["compiler", "compiler"],
+  ]) {
+    const lookup = steps.find((step) => step.id === id);
+    const save = saves.find((step) => step.with.path === lookup.with.path);
+    assert.ok(save && steps.indexOf(save) < configure);
+    assert.equal(save.with.path, "${{ runner.temp }}/" + path);
+    assert.equal(
+      save.with.key,
+      "${{ steps." + id + ".outputs.cache-primary-key }}",
+    );
+  }
 });
 
 test("only a run started by hand takes screenshots and keeps them where the tests wrote them", () => {
