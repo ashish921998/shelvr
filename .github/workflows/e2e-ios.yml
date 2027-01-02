@@ -2,11 +2,6 @@ name: iOS journeys
 
 on:
   workflow_dispatch:
-    inputs:
-      variant:
-        type: choice
-        required: true
-        options: [seed, control, compiler, incremental]
 
 permissions:
   contents: read
@@ -29,7 +24,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-          ref: ${{ inputs.variant == 'seed' && '83e613e17a53b76ed34bdc98fa7056fae19794db' || '4ec8e1411f87442eb2838a588044aff9f3df5f8d' }}
+          ref: 4ec8e1411f87442eb2838a588044aff9f3df5f8d
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -68,71 +63,46 @@ jobs:
           echo "inputs=$(shasum -a 256 "$RUNNER_TEMP/build-inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Restore compiler outputs
-        if: inputs.variant == 'compiler'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
           path: ${{ runner.temp }}/compiler
           key: trial-ios-compiler-v1-${{ steps.build.outputs.platform }}
           fail-on-cache-miss: true
 
-      - name: Restore incremental state
-        if: inputs.variant == 'incremental'
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: |
-            ${{ runner.temp }}/journeys/Build
-            ${{ runner.temp }}/journeys/ModuleCache.noindex
-            ${{ runner.temp }}/journeys/SDKStatCaches.noindex
-          key: trial-ios-build-v1-${{ steps.build.outputs.platform }}
-          fail-on-cache-miss: true
-
-      - name: Build for testing and time compilation
-        id: compile
-        env:
-          VARIANT: ${{ inputs.variant }}
+      - name: Resolve the same locked dependencies for both builds
         run: |
-          settings=()
-          if [[ "$VARIANT" != control ]]; then
-            settings=(COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/compiler")
-          fi
           xcrun simctl boot "$E2E_DEVICE"
           mkdir -p apps/ios/build/e2e
-          time xcodebuild build-for-testing -showBuildTimingSummary "${settings[@]}" \
-            -resultBundlePath apps/ios/build/e2e/build.xcresult \
-            -project apps/ios/Shelvr.xcodeproj -scheme ShelvrE2E -configuration Debug \
-            -destination "platform=iOS Simulator,id=$E2E_DEVICE" \
-            -derivedDataPath "$RUNNER_TEMP/journeys" -onlyUsePackageVersionsFromResolvedFile \
-            COMPILER_INDEX_STORE_ENABLE=NO SHELVR_APP_ID=app.shelvr.save.e2e \
-            "INFOPLIST_KEY_CFBundleDisplayName=Shelvr E2E" SHELVR_URL_SCHEME=shelvr-e2e \
-            SHELVR_CONVEX_URL=http://127.0.0.1:1 SHELVR_REVENUECAT_KEY= \
-            SHELVR_POSTHOG_TOKEN= SHELVR_SENTRY_DSN= > "$RUNNER_TEMP/timing.log" || { tail -30 "$RUNNER_TEMP/timing.log"; exit 1; }
-          tail -135 "$RUNNER_TEMP/timing.log" | grep -E '^[a-zA-Z]+[[:space:]]+\(|BUILD|TEST|Timing|cache hit' || :
-          grep -E 'cache hit|cache miss|caching is disabled|[Cc]ompilation [Cc]ache' "$RUNNER_TEMP/timing.log" | cut -c 1-150 | head -8 || :
-          du -sh "$RUNNER_TEMP"/journeys/* "$RUNNER_TEMP"/compiler "$HOME"/Library/Developer/Xcode/DerivedData/* || :
-          du -sh "$RUNNER_TEMP"/journeys/Build/* "$RUNNER_TEMP"/journeys/SourcePackages/* || :
-          df -h .
-          if [[ "$VARIANT" == seed && ! -d "$RUNNER_TEMP/compiler" ]]; then
-            for cas in "$RUNNER_TEMP/journeys/CompilationCache.noindex" "$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex"; do
-              if [[ -d "$cas" ]]; then cp -cR "$cas" "$RUNNER_TEMP/compiler"; break; fi
-            done
-          fi
+          xcodebuild -resolvePackageDependencies -project apps/ios/Shelvr.xcodeproj \
+            -scheme ShelvrE2E -configuration Debug -destination "platform=iOS Simulator,id=$E2E_DEVICE" \
+            -derivedDataPath "$RUNNER_TEMP/journeys" -onlyUsePackageVersionsFromResolvedFile -quiet
+          cp -cR "$RUNNER_TEMP/journeys/SourcePackages" "$RUNNER_TEMP/deps"
+          mv "$RUNNER_TEMP/journeys" "$RUNNER_TEMP/resolved"
 
-      - name: Save compiler state
-        if: inputs.variant == 'seed'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: ${{ runner.temp }}/compiler
-          key: trial-ios-compiler-v1-${{ steps.build.outputs.platform }}
-
-      - name: Save incremental state
-        if: inputs.variant == 'seed'
-        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: |
-            ${{ runner.temp }}/journeys/Build
-            ${{ runner.temp }}/journeys/ModuleCache.noindex
-            ${{ runner.temp }}/journeys/SDKStatCaches.noindex
-          key: trial-ios-build-v1-${{ steps.build.outputs.platform }}
+      - name: Compare the native cache and a clean build with packages already fetched
+        run: |
+          for mode in compiler clean; do
+            mkdir -p "$RUNNER_TEMP/journeys"
+            cp -cR "$RUNNER_TEMP/deps" "$RUNNER_TEMP/journeys/SourcePackages"
+            settings=()
+            if [[ "$mode" == compiler ]]; then
+              settings=(COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/compiler" COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS=YES)
+            fi
+            echo "Starting $mode"
+            time xcodebuild build-for-testing -showBuildTimingSummary "${settings[@]}" \
+              -resultBundlePath apps/ios/build/e2e/$mode.xcresult \
+              -project apps/ios/Shelvr.xcodeproj -scheme ShelvrE2E -configuration Debug \
+              -destination "platform=iOS Simulator,id=$E2E_DEVICE" \
+              -derivedDataPath "$RUNNER_TEMP/journeys" -onlyUsePackageVersionsFromResolvedFile \
+              COMPILER_INDEX_STORE_ENABLE=NO SHELVR_APP_ID=app.shelvr.save.e2e \
+              "INFOPLIST_KEY_CFBundleDisplayName=Shelvr E2E" SHELVR_URL_SCHEME=shelvr-e2e \
+              SHELVR_CONVEX_URL=http://127.0.0.1:1 SHELVR_REVENUECAT_KEY= \
+              SHELVR_POSTHOG_TOKEN= SHELVR_SENTRY_DSN= > "$RUNNER_TEMP/timing.log" || { tail -30 "$RUNNER_TEMP/timing.log"; exit 1; }
+            tail -135 "$RUNNER_TEMP/timing.log" | grep -E '^[a-zA-Z]+[[:space:]]+\(|BUILD|TEST|Timing|cache hit' || :
+            grep -E 'cache hit|cache miss|caching is disabled|[Cc]ompilation [Cc]ache' "$RUNNER_TEMP/timing.log" | cut -c 1-150 | head -8 || :
+            mv "$RUNNER_TEMP/journeys" "$RUNNER_TEMP/$mode-build"
+          done
+          mv "$RUNNER_TEMP/compiler-build" "$RUNNER_TEMP/journeys"
 
       - name: Use test products
         run: echo "E2E_TEST_PRODUCTS=$RUNNER_TEMP/journeys/Build/Products" >> "$GITHUB_ENV"
