@@ -24,7 +24,8 @@ struct DateStopCard: View {
     layout {
       Button(action: openMaps) {
         HStack(spacing: ShelvrStyle.Space.row) {
-          DateStopPhoto(point: point, kind: kind, emoji: emoji)
+          PlacePhoto(source: .spot(point)) { PlaceArtwork(kind: kind, icon: emoji) }
+            .accessibilityHidden(true)
             .frame(width: ShelvrStyle.tileSide + ShelvrStyle.Space.inset, height: ShelvrStyle.tileSide + ShelvrStyle.Space.inset)
             .clipShape(.rect(cornerRadius: ShelvrStyle.Radius.tile, style: .continuous))
             .overlay(alignment: .topLeading) {
@@ -60,27 +61,6 @@ struct DateStopCard: View {
     .padding(ShelvrStyle.Space.row)
     .background { shape.fill(palette.surface) }
     .overlay { shape.strokeBorder(palette.border) }
-  }
-}
-
-struct DateStopPhoto: View {
-  let point: CLLocationCoordinate2D
-  let kind: PlaceKind
-  let emoji: String
-  @State private var image: UIImage?
-
-  var body: some View {
-    let source = PlacePhotos.Source.spot(point)
-    Group {
-      if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
-      else { PlaceArtwork(kind: kind, icon: emoji) }
-    }
-    .task(id: source.id) {
-      image = nil
-      let loaded = await PlacePhotos.shared.photo(for: source)
-      if !Task.isCancelled { image = loaded }
-    }
-    .accessibilityHidden(true)
   }
 }
 

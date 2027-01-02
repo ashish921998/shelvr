@@ -1,6 +1,18 @@
 import ShelvrKit
 import SwiftUI
 
+extension Backend {
+  func watch<Row: Decodable>(_ name: String, as type: Row.Type, failures: Binding<Set<String>>, set: (Fetched<Row>) -> Void) async {
+    failures.wrappedValue.remove(name)
+    do {
+      for try await row in fetchedQuery(name, as: type) {
+        try Task.checkCancellation()
+        set(row)
+      }
+    } catch { if !Task.isCancelled { failures.wrappedValue.insert(name) } }
+  }
+}
+
 struct PassportView: View {
   var cardCity: String?
   var open: ((String) -> Void)?
@@ -87,31 +99,21 @@ struct PassportView: View {
       }
     }
     .task(id: retry) {
-      await watch("placeVisits:listPassportStamps", [PassportStamp].self) {
+      await backend.watch("placeVisits:listPassportStamps", as: [PassportStamp].self, failures: $errors) {
         if cardCity == nil, !opened, !$0.cached { opened = true; Analytics.capture("passport_opened", ["places": $0.value.count]) }
         stamps = $0.value
       }
     }
     .task(id: retry) {
-      await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0.value }
+      await backend.watch("cityStamps:listCityStamps", as: [PassportCityStamp].self, failures: $errors) { cities = $0.value }
     }
     .task(id: retry) {
-      await watch("placeVisits:cityCompletion", [PassportCompletion].self) { completion = $0.value }
+      await backend.watch("placeVisits:cityCompletion", as: [PassportCompletion].self, failures: $errors) { completion = $0.value }
     }
   }
 
   private var settled: Bool {
     cities != nil || errors.contains("cityStamps:listCityStamps")
-  }
-
-  private func watch<Row: Decodable>(_ name: String, _ type: Row.Type, set: (Fetched<Row>) -> Void) async {
-    errors.remove(name)
-    do {
-      for try await row in backend.fetchedQuery(name, as: type) {
-        try Task.checkCancellation()
-        set(row)
-      }
-    } catch { if !Task.isCancelled { errors.insert(name) } }
   }
 
   private func cover(places: Int, _ counts: (cities: Int, countries: Int), palette: HomeChromePalette) -> some View {

@@ -55,19 +55,15 @@ struct PassportStoryView: View {
     .navigationTitle(copy("passportStory.screenTitle"))
     .sheet(item: $share) { output in ActivitySheet(items: output.items) }
     .alert(copy("errors.tryAgain"), isPresented: $shareFailed) { Button(copy("common.close")) {} }
-    .task(id: retry) { await watch("placeVisits:listPassportStamps", [PassportStamp].self) { stamps = $0 } }
-    .task(id: retry) { await watch("cityStamps:listCityStamps", [PassportCityStamp].self) { cities = $0 } }
-    .task(id: retry) { await watch("placeVisits:passportTogether", Int.self) { together = $0 } }
-  }
-
-  private func watch<T: Decodable>(_ name: String, _ type: T.Type, set: (T) -> Void) async {
-    failed.remove(name)
-    do {
-      for try await value in backend.query(name, as: type) {
-        try Task.checkCancellation()
-        set(value)
-      }
-    } catch { if !Task.isCancelled { failed.insert(name) } }
+    .task(id: retry) {
+      await backend.watch("placeVisits:listPassportStamps", as: [PassportStamp].self, failures: $failed) { stamps = $0.value }
+    }
+    .task(id: retry) {
+      await backend.watch("cityStamps:listCityStamps", as: [PassportCityStamp].self, failures: $failed) { cities = $0.value }
+    }
+    .task(id: retry) {
+      await backend.watch("placeVisits:passportTogether", as: Int.self, failures: $failed) { together = $0.value }
+    }
   }
 
   private func export(_ story: PassportStory, together: Int, asLink: Bool) {

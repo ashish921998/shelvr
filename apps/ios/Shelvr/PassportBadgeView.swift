@@ -49,10 +49,13 @@ struct PassportBadgeView: View {
         if let count, let id = backend.userID { savedRows = "\(id)=\(count)" }
       }
       .task(id: attempt) {
-        await watch("subscriptions:getEntitlement", ServerPlan.self) { entitlement = $0; now = Date() }
+        await backend.watch("subscriptions:getEntitlement", as: ServerPlan.self, failures: $failures) {
+          entitlement = $0.value
+          now = Date()
+        }
       }
       .task(id: attempt) {
-        await watch("placeVisits:listBadgeStamps", [BadgeStamp].self) { stamps = $0 }
+        await backend.watch("placeVisits:listBadgeStamps", as: [BadgeStamp].self, failures: $failures) { stamps = $0.value }
       }
       .task(id: entitlement?.expiresAt) {
         guard let ms = entitlement?.expiresAt else { return }
@@ -82,16 +85,6 @@ struct PassportBadgeView: View {
   private var shown: [PassportBadge.Progress]? {
     guard entitlement != nil, let stamps, let completion else { return nil }
     return PassportBadge.visible(stamps: stamps, cities: cities, completion: completion, locked: !unlocked)
-  }
-
-  private func watch<T: Decodable>(_ name: String, _ type: T.Type, set: (T) -> Void) async {
-    failures.remove(name)
-    do {
-      for try await value in backend.query(name, as: type) {
-        try Task.checkCancellation()
-        set(value)
-      }
-    } catch { if !Task.isCancelled { failures.insert(name) } }
   }
 
   private var placeholderRow: some View {
