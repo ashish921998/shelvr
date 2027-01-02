@@ -7,8 +7,7 @@ final class PlanDateJourney: XCTestCase {
   }
 
   func testCityPageShowsItsMapAndPlansAnEvening() {
-    let app = Launch.app(seed: true)
-    Launch.signInAnonymously(app)
+    let app = Launch.signedIn(seed: true)
 
     app.tap(app.buttons["Library"], "the Library button on Home", until: app.buttons["Collections"])
     let houston = app.scrollTo(app.buttons["city-Houston"], "the Houston city card in the Library")

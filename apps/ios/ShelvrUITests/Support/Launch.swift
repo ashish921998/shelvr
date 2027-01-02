@@ -6,7 +6,7 @@ enum Launch {
 
   static let liveWelcomeOffer = ProcessInfo.processInfo.environment["SHELVR_LIVE_WELCOME_OFFER"] == "1"
 
-  static func app(seed: Bool = false, free: Bool = false, onboarding: Bool = false) -> XCUIApplication {
+  private static func clean(seed: Bool = false, free: Bool = false, onboarding: Bool = false) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-ShelvrE2EReset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
     if !onboarding {
@@ -16,6 +16,19 @@ enum Launch {
     }
     if seed { app.launchArguments.append("-ShelvrE2ESeed") }
     if free { app.launchArguments.append("-ShelvrE2EFree") }
+    return app
+  }
+
+  static func signedIn(seed: Bool = false, free: Bool = false) -> XCUIApplication {
+    let app = clean(seed: seed, free: free)
+    app.launchArguments.append("-ShelvrE2ESignIn")
+    app.launch()
+    app.expect(app.buttons["Profile"], "the signed-in app")
+    return app
+  }
+
+  static func app(seed: Bool = false, onboarding: Bool = false) -> XCUIApplication {
+    let app = clean(seed: seed, onboarding: onboarding)
     app.launch()
     let intro = app.buttons["Skip intro"]
     let first = app.buttons[onboarding ? "Get started" : signIn]

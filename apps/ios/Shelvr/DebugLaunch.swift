@@ -26,6 +26,13 @@ enum DebugLaunch {
     UserDefaults.standard.removePersistentDomain(forName: bundle)
   }
 
+  static var startsSignedIn: Bool { has("-ShelvrE2ESignIn") }
+
+  @MainActor static func signIn(_ backend: Backend) async {
+    guard startsSignedIn else { return }
+    do { try await backend.signIn(.anonymous) } catch { fatalError("E2E sign-in failed: \(error)") }
+  }
+
   static func skipOnboarding(for account: String) {
     if has("-ShelvrE2ESkipOnboarding") { UserDefaults.standard.set(true, forKey: "swift.onboarded." + account) }
   }
@@ -37,7 +44,9 @@ enum DebugLaunch {
     if free { let _: Seeded? = try? await backend.client.mutation("devFixtures:lapseProForE2e") }
   }
   #else
+  static let startsSignedIn = false
   static func prepare() {}
+  @MainActor static func signIn(_ backend: Backend) async {}
   static func skipOnboarding(for account: String) {}
   @MainActor static func seed(_ backend: Backend) async {}
   #endif

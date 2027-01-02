@@ -7,8 +7,7 @@ final class ShareListJourney: XCTestCase {
   }
 
   func testSharedListOpensWithItsMemberAndOffersAnInviteLink() {
-    let app = Launch.app(seed: true)
-    Launch.signInAnonymously(app)
+    let app = Launch.signedIn(seed: true)
 
     let list = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Date night spots'")).firstMatch
     app.tap(app.buttons["Library"], "the Library button on Home", until: app.buttons["Collections"])

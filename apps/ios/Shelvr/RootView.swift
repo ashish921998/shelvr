@@ -12,7 +12,7 @@ struct RootView: View {
   @State private var invites = InviteEntry()
   @State private var pendingLink: AppLink?
   @State private var plansRequest: String?
-  @State private var launch = LaunchTimeline.Phase.covering
+  @State private var launch = DebugLaunch.startsSignedIn ? LaunchTimeline.Phase.finished : .covering
 
   var body: some View {
     VStack(spacing: 0) {
