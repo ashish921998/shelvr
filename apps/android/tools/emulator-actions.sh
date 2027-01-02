@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 
-shot() { adb exec-out screencap -p >"$OUT/$1.png"; log "screenshot $1.png"; }
+shot() {
+  if ! adb exec-out screencap -p >"$OUT/$1.png"; then
+    rm -f "$OUT/$1.png"
+    return 1
+  fi
+  log "screenshot $1.png"
+}
 
 has() { [[ -n $(find_node "$1" present) ]]; }
 

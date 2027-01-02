@@ -1,27 +1,5 @@
 #!/usr/bin/env bash
 
-find_node() {
-  ui | python3 -c '
-import sys, xml.etree.ElementTree as ET
-want, field = sys.argv[1], sys.argv[2]
-try:
-    root = ET.fromstring(sys.stdin.read())
-except ET.ParseError:
-    sys.exit(0)
-for n in root.iter("node"):
-    if n.get("resource-id") == want:
-        if field == "present":
-            print("present")
-        elif field == "center":
-            a, b = n.get("bounds").strip("[]").split("][")
-            x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-        else:
-            print(n.get("text") or next((d.get("text") for d in n.iter("node") if d.get("text")), ""))
-        break
-' "$1" "$2"
-}
-
 first_of() {
   ui | python3 -c '
 import sys, xml.etree.ElementTree as ET
@@ -32,6 +10,17 @@ except ET.ParseError:
 ids = {n.get("resource-id") for n in root.iter("node")}
 print(next((want for want in sys.argv[1:] if want in ids), ""))
 ' "$@"
+}
+
+fail() {
+  {
+    log "FAIL: $2"
+    shot "failure-$1" || true
+    ui >"$OUT/failure-$1.xml"
+    adb logcat -d >"$OUT/logcat.txt" || true
+    describe "$OUT/failure-$1.xml"
+  } >&2
+  exit 1
 }
 
 wait_for() {

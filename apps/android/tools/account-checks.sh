@@ -6,48 +6,9 @@ PKG=app.shelvr.save.preview
 ACTIVITY=app.shelvr.save.MainActivity
 mkdir -p "$OUT"
 
-refuse() { echo "account-checks: $*" >&2; exit 2; }
-[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
-  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The script clears the data of $PKG."
-export ANDROID_SERIAL
-qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
-[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
-packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
-grep -qx "package:$PKG" <<<"${packages//$'\r'/}" || refuse "$PKG is not installed on $ANDROID_SERIAL. Install the debug build first."
-
-log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*" | tee -a "$OUT/checks.log"; }
-
-ui() {
-  local dump=/sdcard/account-ui-$RANDOM$RANDOM.xml
-  adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true
-  adb shell rm -f "$dump" >/dev/null 2>&1 || true
-}
-
-find_node() {
-  ui | python3 -c '
-import sys, xml.etree.ElementTree as ET
-want, field = sys.argv[1], sys.argv[2]
-try:
-    root = ET.fromstring(sys.stdin.read())
-except ET.ParseError:
-    sys.exit(0)
-for n in root.iter("node"):
-    if n.get("resource-id") == want:
-        if field == "center":
-            a, b = n.get("bounds").strip("[]").split("][")
-            x1, y1 = map(int, a.split(",")); x2, y2 = map(int, b.split(","))
-            print((x1 + x2) // 2, (y1 + y2) // 2)
-        elif field == "text":
-            texts = [c.get("text") for c in n.iter("node") if c.get("text")]
-            print(texts[0] if texts else "")
-        elif field == "selected":
-            if any(c.get("checked") == "true" or c.get("selected") == "true" for c in n.iter("node")):
-                print("selected")
-        else:
-            print("present")
-        break
-' "$1" "$2"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/emulator-ui.sh"
+require_emulator "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The script clears the data of $PKG."
+app_installed || refuse "$PKG is not installed on $ANDROID_SERIAL. Install the debug build first."
 
 has() { [[ -n $(find_node "$1" present) ]]; }
 
@@ -94,8 +55,6 @@ step() {
   wait_for "onboarding_$1" 30
   shot "$2"
 }
-
-launch() { adb shell am start -W -n "$PKG/$ACTIVITY" >/dev/null; }
 
 enter_app() {
   local deadline=$((SECONDS + 120))

@@ -10,25 +10,10 @@ ACTIVITY=app.shelvr.save.MainActivity
 SIGNED_IN="Signed in as this account"
 mkdir -p "$OUT"
 
-refuse() { echo "emulator-checks: $*" >&2; exit 2; }
-[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
-  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The checks install over $PKG and clear its data, and the Expo preview build uses the same package."
-export ANDROID_SERIAL
-qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
-[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
-packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
-if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
-  refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
-fi
-
 tools_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$tools_dir/emulator-ui.sh"
+require_disposable_emulator
 source "$tools_dir/session-library-ui.sh"
-
-ui() {
-  adb shell rm -f /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb exec-out cat /sdcard/ui.xml 2>/dev/null || true
-}
 
 shown() {
   local state
