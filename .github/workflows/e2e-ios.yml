@@ -10,6 +10,7 @@ on:
       - "locales/**"
       - "tools/e2e-ios.mjs"
       - "tools/configure-journeys.py"
+      - "tools/journey-simulator-services-off.plist"
       - "tools/main-module.mjs"
       - "apps/backend/package.json"
       - "package.json"
@@ -57,12 +58,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Create a simulator
+      - name: Create a simulator without the services no journey uses
         run: |
           runtime=$(xcrun simctl list runtimes available -j | node -p '
             JSON.parse(require("fs").readFileSync(0)).runtimes
               .filter((r) => r.platform === "iOS").at(-1).identifier')
           udid=$(xcrun simctl create e2e "iPhone 17" "$runtime")
+          # A simulator's launchd reads its disabled services from here when it boots.
+          store=/private/var/tmp/com.apple.CoreSimulator.SimDevice.$udid
+          install -d -m 700 "$store"
+          install -m 644 tools/journey-simulator-services-off.plist "$store/disabled.plist"
           echo "E2E_DEVICE=$udid" >> "$GITHUB_ENV"
 
       - name: Identify the simulator build
