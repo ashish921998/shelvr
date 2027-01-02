@@ -1,15 +1,10 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { exitCode, readCommand } from "./place-enrichment.mjs";
+import { runTool } from "./run-tool.mjs";
 
 const TOOL = fileURLToPath(new URL("./place-enrichment.mjs", import.meta.url));
-const runTool = (args, env = {}) =>
-  spawnSync(process.execPath, [TOOL, ...args], {
-    encoding: "utf8",
-    env: { PATH: "", ...env },
-  });
 
 test("a command names one venue, and only apply takes a confirmation", () => {
   assert.deepEqual(readCommand(["preview", "p"]).args, { placeId: "p" });
@@ -32,13 +27,13 @@ test("a command names one venue, and only apply takes a confirmation", () => {
 });
 
 test("wrong usage and an unconfirmed production stop before any call", () => {
-  assert.equal(runTool(["preview"]).status, 2);
+  assert.equal(runTool(TOOL, ["preview"]).status, 2);
   for (const args of [
     ["preview", "p"],
     ["apply", "p", "--confirm=1-a"],
   ]) {
     const env = { CONVEX_DEPLOYMENT: "dev:somewhere" };
-    const run = runTool([...args, "--prod"], env);
+    const run = runTool(TOOL, [...args, "--prod"], env);
     assert.equal(run.status, 1);
     assert.match(run.stderr, /needs --confirm-production/);
   }

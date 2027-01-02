@@ -90,7 +90,7 @@ jobs:
 
       - name: Build the app and UI tests without runtime credentials
         id: compile
-        if: github.event_name != 'pull_request' && steps.products.outputs.cache-hit != 'true'
+        if: steps.products.outputs.cache-hit != 'true'
         run: |
           xcrun simctl boot "$E2E_DEVICE"
           mkdir -p apps/ios/build/e2e
@@ -111,10 +111,6 @@ jobs:
           path: ${{ runner.temp }}/journeys/Build/Products
           key: ${{ steps.products.outputs.cache-primary-key }}
 
-      - name: Use prebuilt tests after an exact hit or a successful build
-        if: steps.products.outputs.cache-hit == 'true' || steps.compile.outcome == 'success'
-        run: echo "E2E_TEST_PRODUCTS=$RUNNER_TEMP/journeys/Build/Products" >> "$GITHUB_ENV"
-
       - name: Ask for screenshots in a run started by hand
         if: github.event_name == 'workflow_dispatch'
         run: |
@@ -125,6 +121,7 @@ jobs:
         env:
           EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
           DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
+          E2E_TEST_PRODUCTS: ${{ runner.temp }}/journeys/Build/Products
         run: pnpm e2e:ios
 
       - name: Keep the screenshots of a run started by hand

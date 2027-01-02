@@ -12,9 +12,6 @@ import InviteActions from "./InviteActions";
 const writeText = vi.fn(async (_text: string) => {});
 
 beforeEach(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   writeText.mockClear();
   Object.defineProperty(navigator, "clipboard", {
     value: { writeText },
@@ -41,11 +38,7 @@ function link(host: HTMLElement, text: string) {
 
 it("copies the invite when someone taps Download, so the app can offer to join after the install", () => {
   const host = renderActions("tok 1");
-  act(() =>
-    link(host, "Download").dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true }),
-    ),
-  );
+  act(() => link(host, "Download").click());
   expect(writeText).toHaveBeenCalledWith(
     "https://shelvr-web.vercel.app/l/tok%201",
   );
@@ -69,11 +62,7 @@ it("copies the invite as a link, so the iPhone app can see a link waiting withou
     configurable: true,
   });
   const host = renderActions("tok1");
-  act(() =>
-    link(host, "Download").dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true }),
-    ),
-  );
+  act(() => link(host, "Download").click());
   vi.unstubAllGlobals();
   const [[items]] = write.mock.calls as unknown as [[FakeClipboardItem[]]];
   expect(Object.keys(items[0]!.types).sort()).toEqual([
@@ -98,11 +87,7 @@ it("still copies the plain link when the browser refuses to build a rich clipboa
     configurable: true,
   });
   const host = renderActions("tok1");
-  act(() =>
-    link(host, "Download").dispatchEvent(
-      new MouseEvent("click", { bubbles: true, cancelable: true }),
-    ),
-  );
+  act(() => link(host, "Download").click());
   vi.unstubAllGlobals();
   expect(write).not.toHaveBeenCalled();
   expect(writeText).toHaveBeenCalledWith(

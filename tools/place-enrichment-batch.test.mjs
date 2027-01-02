@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -18,6 +17,7 @@ import {
   saveRun,
 } from "./place-enrichment-batch.mjs";
 import { explain, readableValues } from "./place-enrichment-report.mjs";
+import { tempDir } from "./temp-repo.mjs";
 
 const TOOL = fileURLToPath(
   new URL("./place-enrichment-batch.mjs", import.meta.url),
@@ -667,8 +667,7 @@ test("an answered write settles it, and a refused first apply never raises it", 
 });
 
 test("a call that returns null prints nothing, and is read as null", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "enrichment-"));
-  t.after(() => rmSync(directory, { recursive: true }));
+  const directory = tempDir(t, "enrichment-");
   writeFileSync(join(directory, "pnpm"), "#!/bin/sh\nexit 0\n", {
     mode: 0o755,
   });
@@ -705,8 +704,7 @@ test("a category is listed for staff and never sent", async () => {
 });
 
 test("a run file is private, whole, and tied to its deployment", (t) => {
-  const directory = mkdtempSync(join(tmpdir(), "enrichment-"));
-  t.after(() => rmSync(directory, { recursive: true }));
+  const directory = tempDir(t, "enrichment-");
   const file = join(directory, "new", "run.json");
   const { run } = setUp([]);
   saveRun(file, run);

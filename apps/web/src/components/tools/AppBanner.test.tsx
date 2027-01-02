@@ -9,9 +9,6 @@ import { PLACE_BANNER_DISMISSED_KEY } from "@/lib/placeBanner";
 import AppBanner from "./AppBanner";
 
 beforeEach(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   window.localStorage.clear();
   document.documentElement.removeAttribute("data-place-banner");
   document.body.innerHTML = "";

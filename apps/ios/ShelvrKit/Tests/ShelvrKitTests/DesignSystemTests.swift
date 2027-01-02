@@ -49,6 +49,18 @@ struct DesignSystemTests {
       let hex = try token(role)
       if hex != "FFFFFF" { #expect(chrome.contains("0x" + hex.lowercased())) }
     }
+    let branches = try #require(chrome.firstMatch(of: /if\s+scheme\s*==\s*\.light\s*\{([^{}]+)\}\s*else\s*\{([^{}]+)\}/))
+    let palette = dark ? branches.2 : branches.1
+    let assignment = try #require(palette.firstMatch(of: /(?m)^\s*secondaryBorder\s*=\s*Color\(rgb:\s*0x([0-9a-fA-F]{6})\)/))
+    let actual = assignment.1.uppercased()
+    let documented = try token("secondary-border")
+    #expect(actual == documented, "\(prefix)secondary-border should match DESIGN.md")
+    let outline = try luminance(actual)
+    for role in ["paper", "surface", "card"] {
+      let background = try luminance(token(role))
+      let ratio = (max(outline, background) + 0.05) / (min(outline, background) + 0.05)
+      #expect(ratio >= 3, "\(prefix)secondary-border on \(role)")
+    }
     for pair in [("text", "paper"), ("muted", "paper"), ("accent-text", "paper"),
       ("text", "surface"), ("muted", "surface"), ("accent-text", "surface"), ("action", "on-action")] {
       let a = try luminance(token(pair.0))

@@ -10,7 +10,6 @@ const onSubmit = vi.fn();
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   onSubmit.mockClear();
   document.body.append(container);
   root = createRoot(container);
@@ -20,7 +19,6 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
-  vi.unstubAllGlobals();
 });
 
 function paste(value: string) {

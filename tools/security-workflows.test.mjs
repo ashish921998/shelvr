@@ -120,6 +120,13 @@ for (const name of ["claude", "droid"]) {
     assert.doesNotMatch(authorization, /secrets\.|checkout@|write/);
     const script = authorization.match(/script: \|\n([\s\S]+)$/)?.[1];
     assert.ok(script);
+    const repo = { owner: "ashish921998", repo: "shelvr" };
+    const authorize = (event, outputs, get) =>
+      runInNewContext(`(async () => { ${script} })()`, {
+        context: get ? { ...event, repo } : event,
+        github: get ? { rest: { pulls: { get } } } : {},
+        core: { setOutput: (...output) => outputs.push(output) },
+      });
 
     const events = [
       { eventName: "pull_request", payload: { pull_request: { number: 42 } } },
@@ -140,26 +147,11 @@ for (const name of ["claude", "droid"]) {
       for (const origin of ["ashish921998/shelvr", "outsider/shelvr", null]) {
         const outputs = [];
         const requests = [];
-        await runInNewContext(`(async () => { ${script} })()`, {
-          context: {
-            ...event,
-            repo: { owner: "ashish921998", repo: "shelvr" },
-          },
-          github: {
-            rest: {
-              pulls: {
-                get: async (request) => {
-                  requests.push(request);
-                  return {
-                    data: {
-                      head: { repo: origin ? { full_name: origin } : null },
-                    },
-                  };
-                },
-              },
-            },
-          },
-          core: { setOutput: (...output) => outputs.push(output) },
+        await authorize(event, outputs, async (request) => {
+          requests.push(request);
+          return {
+            data: { head: { repo: origin ? { full_name: origin } : null } },
+          };
         });
         assert.deepEqual(outputs, [
           ["allowed", String(origin === "ashish921998/shelvr")],
@@ -177,11 +169,7 @@ for (const name of ["claude", "droid"]) {
       { eventName: "pull_request_review_comment", payload: {} },
     ]) {
       const outputs = [];
-      await runInNewContext(`(async () => { ${script} })()`, {
-        context: event,
-        github: {},
-        core: { setOutput: (...output) => outputs.push(output) },
-      });
+      await authorize(event, outputs);
       assert.deepEqual(outputs, [
         ["allowed", String(event.eventName !== "pull_request_review_comment")],
       ]);
@@ -189,21 +177,8 @@ for (const name of ["claude", "droid"]) {
 
     const outputs = [];
     await assert.rejects(
-      runInNewContext(`(async () => { ${script} })()`, {
-        context: {
-          ...events[0],
-          repo: { owner: "ashish921998", repo: "shelvr" },
-        },
-        github: {
-          rest: {
-            pulls: {
-              get: async () => {
-                throw new Error("Unavailable");
-              },
-            },
-          },
-        },
-        core: { setOutput: (...output) => outputs.push(output) },
+      authorize(events[0], outputs, async () => {
+        throw new Error("Unavailable");
       }),
       /Unavailable/,
     );

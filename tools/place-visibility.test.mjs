@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
@@ -9,16 +8,12 @@ import {
   readTarget,
   resume,
 } from "./place-visibility.mjs";
+import { assertLocalOnly, runTool } from "./run-tool.mjs";
 
 const TOOL = fileURLToPath(new URL("./place-visibility.mjs", import.meta.url));
 const VERIFY = fileURLToPath(
   new URL("./verify-place-visibility.mjs", import.meta.url),
 );
-const runTool = (script, args, env = {}) =>
-  spawnSync(process.execPath, [script, ...args], {
-    encoding: "utf8",
-    env: { PATH: "", ...env },
-  });
 const wait = async () => {};
 const CONFIRMED = ["--confirm=abc", "--reason=Wrong import"];
 
@@ -89,25 +84,7 @@ test("every command that writes needs both production flags", () => {
 });
 
 test("the local verification refuses every other deployment", () => {
-  for (const env of [
-    { CONVEX_DEPLOYMENT: "dev:example" },
-    { CONVEX_DEPLOYMENT: "prod:example" },
-    { CONVEX_DEPLOYMENT: "" },
-    {
-      CONVEX_DEPLOYMENT: "anonymous:check",
-      CONVEX_DEPLOY_KEY: "prod:example|secret",
-    },
-    {
-      CONVEX_DEPLOYMENT: "anonymous:check",
-      CONVEX_SELF_HOSTED_URL: "https://one.example",
-    },
-  ]) {
-    const { status, stdout, stderr } = runTool(VERIFY, [], env);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /only runs on a local Convex deployment/);
-    assert.doesNotMatch(stderr, /secret/);
-  }
+  assertLocalOnly(VERIFY);
 });
 
 test("preview goes on from each checkpoint and lists a bounded number", async () => {

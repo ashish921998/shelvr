@@ -60,3 +60,9 @@ export function createRepo(prefix) {
     remove,
   };
 }
+
+export function tempDir(t, prefix) {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}

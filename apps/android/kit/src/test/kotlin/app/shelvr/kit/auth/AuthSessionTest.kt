@@ -1,12 +1,12 @@
 package app.shelvr.kit.auth
 
+import app.shelvr.kit.saving.assertThrows
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -17,7 +17,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -30,8 +29,7 @@ class AuthSessionTest {
     private fun TestScope.session(
         transport: FakeTransport,
         marker: SignOutMarker? = null,
-        scope: CoroutineScope = backgroundScope,
-    ) = AuthSession(transport, vault, marker, { clock.now }, scope, confined)
+    ) = AuthSession(transport, vault, marker, { clock.now }, backgroundScope, confined)
 
     @get:Rule val temporary = TemporaryFolder()
 
@@ -109,21 +107,15 @@ class AuthSessionTest {
     @Test
     fun startOAuthWithoutAVerifierFails() = runTest {
         val transport = FakeTransport(FakeTransport.Reply.Respond(SignInResponse(redirect = "https://accounts.example")))
-        try {
+        assertThrows<AuthSessionException.MissingRedirect> {
             session(transport).startOAuth("google", "shelvr://auth/callback")
-            fail()
-        } catch (_: AuthSessionException.MissingRedirect) {
         }
     }
 
     @Test
     fun refusedSignInStoresNothing() = runTest {
         val auth = session(FakeTransport(respond(null)))
-        try {
-            auth.signIn(SignInCredential.Anonymous)
-            fail()
-        } catch (_: AuthSessionException.SignInRefused) {
-        }
+        assertThrows<AuthSessionException.SignInRefused> { auth.signIn(SignInCredential.Anonymous) }
         assertNull(vault.tokens)
         assertFalse(auth.isSignedIn)
     }
@@ -467,11 +459,7 @@ class AuthSessionTest {
         marker.record()
         store.canWrite = false
         val auth = AuthSession(FakeTransport(respond(tokens("new"))), vault, marker, { clock.now }, backgroundScope, confined)
-        try {
-            auth.signIn(SignInCredential.Anonymous)
-            fail()
-        } catch (_: AuthSessionException.SessionStorageUnavailable) {
-        }
+        assertThrows<AuthSessionException.SessionStorageUnavailable> { auth.signIn(SignInCredential.Anonymous) }
         assertEquals(SignOutMarker.State.PENDING, marker.state)
 
         val relaunched = AuthSession(FakeTransport(), vault, marker, { clock.now }, backgroundScope, confined)
@@ -601,23 +589,9 @@ class AuthSessionTest {
 
     @Test
     fun signInFailsWhenTheVaultCannotStoreTheSession() = runTest {
-        val auth = AuthSession(
-            FakeTransport(respond(tokens("a"))),
-            object : TokenVault {
-                override fun read(): AuthTokens? = null
-
-                override fun write(tokens: AuthTokens?): Boolean = false
-            },
-            null,
-            { clock.now },
-            backgroundScope,
-            confined,
-        )
-        try {
-            auth.signIn(SignInCredential.Anonymous)
-            fail()
-        } catch (_: AuthSessionException.SessionStorageUnavailable) {
-        }
+        val vault = SecretTokenVault(MemoryStore(canWrite = false))
+        val auth = AuthSession(FakeTransport(respond(tokens("a"))), vault, null, { clock.now }, backgroundScope, confined)
+        assertThrows<AuthSessionException.SessionStorageUnavailable> { auth.signIn(SignInCredential.Anonymous) }
         assertFalse(auth.isSignedIn)
     }
 

@@ -12,6 +12,7 @@ export default defineConfig({
   },
   test: {
     maxWorkers: isCI ? undefined : Math.min(3, availableParallelism()),
+    setupFiles: ["./vitest.setup.ts"],
     include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
     // Node 26's own localStorage global shadows jsdom's.
     execArgv: ["--no-experimental-webstorage"],

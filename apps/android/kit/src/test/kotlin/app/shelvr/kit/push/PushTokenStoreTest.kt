@@ -2,6 +2,7 @@ package app.shelvr.kit.push
 
 import app.shelvr.kit.auth.MemoryStore
 import app.shelvr.kit.auth.jwt
+import app.shelvr.kit.saving.assertThrows
 import java.io.IOException
 import java.net.URI
 import java.util.UUID
@@ -38,11 +39,7 @@ class PushTokenStoreTest {
     @Test
     fun aFailedExchangeRegistersNothing() = runTest {
         val http = PushHttp { _, _, _ -> PushHttpReply(503, null) }
-        try {
-            ExpoPushRequest.of("app", "fcm", "id").exchange(http)
-            fail("A 503 must not produce a token")
-        } catch (_: PushBadResponse) {
-        }
+        assertThrows<PushBadResponse> { ExpoPushRequest.of("app", "fcm", "id").exchange(http) }
     }
 
     @Test
@@ -70,11 +67,7 @@ class PushTokenStoreTest {
         val one = PushRegistrationRecord("one", generation())
         val two = PushRegistrationRecord("two", generation())
         store.write(listOf(one, two))
-        try {
-            store.retireStale(null, {}) { if (it == two) throw IOException("offline") }
-            fail("Offline cleanup must fail")
-        } catch (_: IOException) {
-        }
+        assertThrows<IOException> { store.retireStale(null, {}) { if (it == two) throw IOException("offline") } }
         assertEquals(listOf(two), store.read())
         val retried = mutableListOf<PushRegistrationRecord>()
         store.retireStale(generation(), {}) { retried += it }
@@ -98,14 +91,12 @@ class PushTokenStoreTest {
         val http = FakeHttp().apply { registerReply = { ownedElsewhere } }
         val transport = PushTransport(URI("https://example.convex.cloud"), http)
         val installation = PushInstallation("id", "secret")
-        try {
+        assertThrows<PushOwnedByAnotherAccount> {
             PushRetry.run(current = { true }, sleep = { fail("Permanent ownership refusals must not retry") }) {
                 store.registerFresh("original", "fcm", generation()) {
                     transport.registerDevice(it, "fcm", installation, "en", "UTC", "new-account")
                 }
             }
-            fail("The refusal must surface")
-        } catch (_: PushOwnedByAnotherAccount) {
         }
         assertTrue(store.read().all { it.nativeDigest == null })
         val register = http.convexCalls.single()
@@ -121,14 +112,12 @@ class PushTokenStoreTest {
         val native = "fcm-42"
         val confirmed = PushRegistrationRecord("current", session, PushDeliveryState.digest(native))
         store.write(listOf(confirmed))
-        try {
+        assertThrows<IOException> {
             store.registerFresh("current", native, session) {
                 assertEquals(listOf(confirmed), PushTokenStore(backing).read())
                 assertEquals(setOf(confirmed.nativeDigest), PushTokenStore(backing).confirmedDigests(session))
                 throw IOException("timed out")
             }
-            fail("The timeout must surface")
-        } catch (_: IOException) {
         }
         val restored = PushTokenStore(backing).read()
         assertEquals(listOf(confirmed), restored)
@@ -136,10 +125,8 @@ class PushTokenStoreTest {
         val paused = delivery.prepare(session, restored.mapNotNull { it.nativeDigest }.toSet())
         val silenced = delivery.receive(native)
         assertTrue(paused && !silenced && delivery.permitsPresentation)
-        try {
+        assertThrows<PushOwnedByAnotherAccount> {
             store.registerFresh("current", native, session) { throw PushOwnedByAnotherAccount() }
-            fail("The refusal must surface")
-        } catch (_: PushOwnedByAnotherAccount) {
         }
         assertNull(store.read().first().nativeDigest)
     }
@@ -152,12 +139,11 @@ class PushTokenStoreTest {
         val native = "fcm-42"
         val digest = PushDeliveryState.digest(native)
         store.write(listOf(PushRegistrationRecord("old", registration, digest)))
-        try {
+        assertThrows<PushOwnedByAnotherAccount> {
             store.registerFresh("new", native, registration) {
                 assertEquals(setOf(digest), PushTokenStore(backing).confirmedDigests(registration))
                 throw PushOwnedByAnotherAccount()
             }
-        } catch (_: PushOwnedByAnotherAccount) {
         }
         assertTrue(store.read().all { it.nativeDigest == null })
         assertTrue(PushTokenStore(backing).confirmedDigests(registration).isEmpty())
@@ -190,10 +176,8 @@ class PushTokenStoreTest {
     fun unreadableRegistrationsSuspendDeliveryBeforeFailing() = runTest {
         val store = PushTokenStore(MemoryStore("not json"))
         var suspended = false
-        try {
+        assertThrows<PushStorageUnavailable> {
             store.retireStale(null, { suspended = true }) { fail("Nothing can be revoked") }
-            fail("Unreadable records must fail")
-        } catch (_: PushStorageUnavailable) {
         }
         assertTrue(suspended)
         assertFalse(PushTokenStore(MemoryStore(canWrite = false)).runCatching { write(emptyList()) }.isSuccess)
@@ -207,15 +191,11 @@ class PushTokenStoreTest {
         store.write(listOf(stale))
         backing.canDecrypt = false
         var suspended = false
-        try {
+        assertThrows<PushStorageUnavailable> {
             store.retireStale(generation(), { suspended = true }) { fail("Nothing can be revoked") }
-            fail("Undecryptable records must fail")
-        } catch (_: PushStorageUnavailable) {
         }
-        try {
+        assertThrows<PushStorageUnavailable> {
             store.registerFresh("new", "fcm", generation()) { fail("Nothing may register over unread records") }
-            fail("Undecryptable records must fail")
-        } catch (_: PushStorageUnavailable) {
         }
         assertTrue(suspended)
         backing.canDecrypt = true
@@ -233,13 +213,11 @@ class PushTokenStoreTest {
         assertEquals(listOf(2, 4, 8, 16, 32, 60, 60), waits)
         var sameSession = true
         var calls = 0
-        try {
+        assertThrows<CancellationException> {
             PushRetry.run(current = { sameSession }, sleep = { sameSession = false }) {
                 calls++
                 throw IOException("offline")
             }
-            fail("A changed session must stop the retry")
-        } catch (_: CancellationException) {
         }
         assertEquals(1, calls)
     }

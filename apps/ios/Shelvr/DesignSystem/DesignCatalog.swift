@@ -164,7 +164,8 @@ private struct CatalogStyle: View {
   private var swatches: [(String, Color)] {
     [("Paper", palette.background), ("Surface", palette.surface), ("Text", palette.foreground),
       ("Secondary text", palette.muted), ("Action", palette.action), ("On action", palette.onAction),
-      ("Honey", ShelvrStyle.accent), ("Card", palette.frame), ("Accent text", palette.primaryText), ("Border", palette.border)]
+      ("Honey", ShelvrStyle.accent), ("Card", palette.frame), ("Accent text", palette.primaryText), ("Border", palette.border),
+      ("Secondary outline", palette.secondaryBorder)]
   }
 
   private func hex(_ color: Color) -> String {

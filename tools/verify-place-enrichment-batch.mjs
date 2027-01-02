@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { isMainModule } from "./main-module.mjs";
 import {
   apply,
   newRun,
@@ -8,12 +7,7 @@ import {
   review,
 } from "./place-enrichment-batch.mjs";
 import { setLocalMode } from "./verify-place-enrichment.mjs";
-import {
-  city,
-  convexRows,
-  localCall,
-  requireLocal,
-} from "./verify-place-import.mjs";
+import { assertEmpty, city, runLocally } from "./verify-place-import.mjs";
 
 const PAGE = "https://verification.example/venue";
 const TABLES = [
@@ -40,12 +34,7 @@ const VENUES = ["Approved", "Listed", "Unconfirmed", "Locked", "Unreachable"];
 const siteOf = (name) => `https://${name.toLowerCase()}-exemplo.invalid/`;
 
 export async function verifyPlaceEnrichmentBatch(deployment) {
-  for (const table of [...TABLES, "cities"])
-    assert.deepEqual(
-      await deployment.rows(table),
-      [],
-      `${table} is not empty. Use a new local deployment`,
-    );
+  await assertEmpty(deployment.rows, [...TABLES, "cities"]);
   const failures = [];
   for (const step of [
     () => runSteps(deployment),
@@ -351,18 +340,6 @@ async function runSteps({ call, rows, setMode, log }) {
   );
 }
 
-if (isMainModule(import.meta.url)) {
-  try {
-    requireLocal();
-    await verifyPlaceEnrichmentBatch({
-      call: localCall,
-      rows: convexRows,
-      setMode: setLocalMode,
-      log: (line) => process.stdout.write(`${line}\n`),
-    });
-    process.stdout.write("The place enrichment batch workflow passed\n");
-  } catch (error) {
-    process.stderr.write(`FAILED: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+await runLocally(import.meta.url, "place enrichment batch", (local) =>
+  verifyPlaceEnrichmentBatch({ ...local, setMode: setLocalMode }),
+);

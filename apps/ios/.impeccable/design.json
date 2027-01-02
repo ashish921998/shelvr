@@ -258,6 +258,36 @@
           "oklch(84% 0.0107 82.31)",
           "oklch(95% 0.0037 82.31)"
         ]
+      },
+      "secondary-border": {
+        "role": "neutral",
+        "displayName": "Secondary Border",
+        "canonical": "#A17F55",
+        "tonalRamp": [
+          "oklch(15% 0.0143 71.77)",
+          "oklch(26% 0.0307 71.77)",
+          "oklch(38% 0.0436 71.77)",
+          "oklch(50% 0.0571 71.77)",
+          "oklch(61% 0.0714 71.77)",
+          "oklch(73% 0.0686 71.77)",
+          "oklch(84% 0.0457 71.77)",
+          "oklch(95% 0.0157 71.77)"
+        ]
+      },
+      "night-secondary-border": {
+        "role": "neutral",
+        "displayName": "Night Secondary Border",
+        "canonical": "#927650",
+        "tonalRamp": [
+          "oklch(15% 0.0128 74.49)",
+          "oklch(26% 0.0274 74.49)",
+          "oklch(38% 0.0389 74.49)",
+          "oklch(50% 0.0510 74.49)",
+          "oklch(61% 0.0638 74.49)",
+          "oklch(73% 0.0612 74.49)",
+          "oklch(84% 0.0408 74.49)",
+          "oklch(95% 0.0140 74.49)"
+        ]
       }
     },
     "typographyMeta": {
@@ -321,7 +351,7 @@
       "refersTo": "secondary",
       "description": "Secondary action in an outlined capsule.",
       "html": "<button class=\"ds-secondary\">View calendar</button>",
-      "css": ".ds-secondary{box-sizing:border-box;font:600 15px system-ui;color:#935D09;background:#FFFDF8;min-height:44px;width:100%;border:1px solid #ECE3D1;border-radius:100px;padding:8px 16px}.ds-secondary:hover{opacity:.92}.ds-secondary:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-secondary:active{opacity:.78}"
+      "css": ".ds-secondary{box-sizing:border-box;font:600 15px system-ui;color:#935D09;background:#FFFDF8;min-height:44px;width:100%;border:1px solid #A17F55;border-radius:100px;padding:8px 16px}.ds-secondary:hover{opacity:.92}.ds-secondary:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-secondary:active{opacity:.78}"
     },
     {
       "name": "Selected choice",

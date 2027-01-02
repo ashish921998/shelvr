@@ -1,5 +1,6 @@
 package app.shelvr.kit.account
 
+import app.shelvr.kit.saving.assertThrows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,10 +41,8 @@ class AccountDeletionTest {
     fun aFailedRequestSkipsTheCleanupUntilAnAcceptedRetry() = runTest {
         val deletion = AccountDeletion()
         var cleared = 0
-        try {
+        assertThrows<IllegalStateException> {
             deletion.perform(allowed = true, request = { throw IllegalStateException("refused") }, afterAcceptance = { cleared += 1 })
-            fail("Deletion unexpectedly succeeded")
-        } catch (_: IllegalStateException) {
         }
         assertEquals(0, cleared)
         assertFalse(deletion.isRunning)
