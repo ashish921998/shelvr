@@ -13,9 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
-import { isMainModule } from "./main-module.mjs";
 import { BACKEND } from "./place-import-run.mjs";
-import { requireLocal } from "./verify-place-import.mjs";
+import { assertEmpty, runLocally } from "./verify-place-import.mjs";
 import {
   cafe,
   local,
@@ -137,12 +136,7 @@ export async function verifySavePlaceReverify({
   dense = 30,
   ordinary = 576,
 }) {
-  for (const table of TABLES)
-    assert.deepEqual(
-      await rows(table),
-      [],
-      `${table} is not empty. Use a new local deployment`,
-    );
+  await assertEmpty(rows, TABLES);
   const run = (name, args = {}) => call(`savePlaceReverify:${name}`, args);
   const approved = { approved: true };
   const saveOf = async (title) =>
@@ -365,13 +359,6 @@ export async function rehearse(deployment, tools = local) {
   }
 }
 
-if (isMainModule(import.meta.url)) {
-  try {
-    requireLocal();
-    await rehearse(localDeployment());
-    process.stdout.write("The save place re-verification workflow passed\n");
-  } catch (error) {
-    process.stderr.write(`FAILED: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+await runLocally(import.meta.url, "save place re-verification", () =>
+  rehearse(localDeployment()),
+);

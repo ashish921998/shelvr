@@ -244,12 +244,7 @@ export async function verifyPlaceImport({ call, rows, log, wait }) {
     }
   };
   try {
-    for (const table of [...CATALOG_TABLES, "placeImportRuns", "cities"])
-      assert.deepEqual(
-        await rows(table),
-        [],
-        `${table} is not empty. Use a new local deployment`,
-      );
+    await assertEmpty(rows, [...CATALOG_TABLES, "placeImportRuns", "cities"]);
     log("1. The local deployment is empty");
 
     await call("cityIdentity:seedCity", city("Plain City", 0, "Q990000001"));
@@ -442,6 +437,15 @@ export const assertCancelRefused = (call, runId) =>
     /Cannot cancel an import that is finalizing/,
   );
 
+export async function assertEmpty(rows, tables) {
+  for (const table of tables)
+    assert.deepEqual(
+      await rows(table),
+      [],
+      `${table} is not empty. Use a new local deployment`,
+    );
+}
+
 export function localCall(name, args) {
   try {
     return convexCall(name, args, false, "pipe");
@@ -451,7 +455,7 @@ export function localCall(name, args) {
   }
 }
 
-export function requireLocal() {
+function requireLocal() {
   const env = configuredEnv();
   const local = /^(local|anonymous):/.test(env.CONVEX_DEPLOYMENT ?? "");
   if (!local || deployKeyOf(env) || env.CONVEX_SELF_HOSTED_URL)
@@ -480,17 +484,20 @@ export function convexRows(table) {
     .map((line) => JSON.parse(line));
 }
 
-if (isMainModule(import.meta.url)) {
+export async function runLocally(moduleUrl, workflow, verify) {
+  if (!isMainModule(moduleUrl)) return;
   try {
     requireLocal();
-    await verifyPlaceImport({
+    await verify({
       call: localCall,
       rows: convexRows,
       log: (line) => process.stdout.write(`${line}\n`),
     });
-    process.stdout.write("The place import workflow passed\n");
+    process.stdout.write(`The ${workflow} workflow passed\n`);
   } catch (error) {
     process.stderr.write(`FAILED: ${error.message}\n`);
     process.exitCode = 1;
   }
 }
+
+await runLocally(import.meta.url, "place import", verifyPlaceImport);

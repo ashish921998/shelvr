@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
 import { createEditor, listen } from "./place-editor.mjs";
-import { isMainModule } from "./main-module.mjs";
 import { WHOLE_CATALOG } from "./place-import-run.mjs";
-import {
-  city,
-  convexRows,
-  localCall,
-  requireLocal,
-} from "./verify-place-import.mjs";
+import { assertEmpty, city, runLocally } from "./verify-place-import.mjs";
 
 const TOKEN = "local-verification-token-0123456789abcdef";
 const PAGE = "https://verification.example/venue";
@@ -20,12 +14,7 @@ const WORDS = {
 };
 
 export async function verifyPlaceEditor({ call, rows, log }) {
-  for (const table of TABLES)
-    assert.deepEqual(
-      await rows(table),
-      [],
-      `${table} is not empty. Use a new local deployment`,
-    );
+  await assertEmpty(rows, TABLES);
   log("1. The local deployment is empty");
 
   const lisbon = {
@@ -205,17 +194,4 @@ export async function verifyPlaceEditor({ call, rows, log }) {
   }
 }
 
-if (isMainModule(import.meta.url)) {
-  try {
-    requireLocal();
-    await verifyPlaceEditor({
-      call: localCall,
-      rows: convexRows,
-      log: (line) => process.stdout.write(`${line}\n`),
-    });
-    process.stdout.write("The place editor workflow passed\n");
-  } catch (error) {
-    process.stderr.write(`FAILED: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+await runLocally(import.meta.url, "place editor", verifyPlaceEditor);

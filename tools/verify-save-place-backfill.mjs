@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
-import { isMainModule } from "./main-module.mjs";
-import { requireLocal } from "./verify-place-import.mjs";
+import { assertEmpty, runLocally } from "./verify-place-import.mjs";
 import {
   addWithJobs,
   assertShared,
@@ -62,12 +61,7 @@ export async function verifySavePlaceBackfill({
   later,
   log,
 }) {
-  for (const table of TABLES)
-    assert.deepEqual(
-      await rows(table),
-      [],
-      `${table} is not empty. Use a new local deployment`,
-    );
+  await assertEmpty(rows, TABLES);
   const run = (name, args = {}) => call(`savePlaceBackfill:${name}`, args);
   const verify = () => run("verify");
   const measure = (ms) =>
@@ -384,13 +378,6 @@ export const localRun = {
   },
 };
 
-if (isMainModule(import.meta.url)) {
-  try {
-    requireLocal();
-    await verifySavePlaceBackfill(localRun);
-    process.stdout.write("The save place backfill workflow passed\n");
-  } catch (error) {
-    process.stderr.write(`FAILED: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+await runLocally(import.meta.url, "save place backfill", () =>
+  verifySavePlaceBackfill(localRun),
+);
