@@ -307,7 +307,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10000000000000000000012 /* XCLocalSwiftPackageReference "ShelvrKit" */,
-                B70000000000000000000003 /* purchases-ios */,
+                B70000000000000000000003 /* purchases-ios-spm */,
                 B71000000000000000000003 /* posthog-ios */,
 				B73000000000000000000003 /* sentry-cocoa */,
 				B72000000000000000000003 /* GoogleSignIn-iOS */,
@@ -585,7 +585,7 @@
 /* Begin XCRemoteSwiftPackageReference section */
         B70000000000000000000003 = {
             isa = XCRemoteSwiftPackageReference;
-            repositoryURL = "https://github.com/RevenueCat/purchases-ios.git";
+            repositoryURL = "https://github.com/RevenueCat/purchases-ios-spm.git";
             requirement = {kind = exactVersion; version = 5.95.0; };
         };
         B71000000000000000000003 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "https://github.com/PostHog/posthog-ios.git"; requirement = {kind = exactVersion; version = 4.6.0; }; };
