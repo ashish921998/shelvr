@@ -4,21 +4,24 @@ import XCTest
 enum Launch {
   private static let signIn = "Already have an account? Sign in"
 
+  enum WelcomeOffer { case local, live, stalled }
+
   static let liveWelcomeOffer = ProcessInfo.processInfo.environment["SHELVR_LIVE_WELCOME_OFFER"] == "1"
 
-  static func app(seed: Bool = false, free: Bool = false, onboarding: Bool = false) -> XCUIApplication {
+  static func app(seed: Bool = false, free: Bool = false, welcomeOffer: WelcomeOffer? = nil) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-ShelvrE2EReset", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-    if !onboarding {
-      app.launchArguments.append("-ShelvrE2ESkipOnboarding")
-    } else if !liveWelcomeOffer {
-      app.launchArguments.append("-ShelvrE2ELocalWelcomeOffer")
+    switch welcomeOffer {
+    case nil: app.launchArguments.append("-ShelvrE2ESkipOnboarding")
+    case .local: app.launchArguments.append("-ShelvrE2ELocalWelcomeOffer")
+    case .stalled: app.launchArguments.append("-ShelvrE2EStalledWelcomeOffer")
+    case .live: break
     }
     if seed { app.launchArguments.append("-ShelvrE2ESeed") }
     if free { app.launchArguments.append("-ShelvrE2EFree") }
     app.launch()
     let intro = app.buttons["Skip intro"]
-    let first = app.buttons[onboarding ? "Get started" : signIn]
+    let first = app.buttons[welcomeOffer != nil ? "Get started" : signIn]
     if !first.exists && (intro.exists || intro.waitForExistence(timeout: 5)) {
       app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }

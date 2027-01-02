@@ -11,6 +11,8 @@ enum DebugLaunch {
     ProcessInfo.processInfo.arguments.contains(argument)
   }
 
+  static var resetsAppData: Bool { has("-ShelvrE2EReset") }
+  static var stalledWelcomeOffer: Bool { has("-ShelvrE2EStalledWelcomeOffer") }
   static var localWelcomeOffer: Bool { has("-ShelvrE2ELocalWelcomeOffer") }
 
   static func prepare() {
@@ -21,7 +23,7 @@ enum DebugLaunch {
     guard bundle == e2eBundle, host == "127.0.0.1" else {
       fatalError("E2E launches run only as \(e2eBundle) against a local backend. Use pnpm e2e:ios.")
     }
-    guard has("-ShelvrE2EReset"), let bundle else { return }
+    guard resetsAppData, let bundle else { return }
     KeychainTokenVault().write(nil)
     UserDefaults.standard.removePersistentDomain(forName: bundle)
   }
