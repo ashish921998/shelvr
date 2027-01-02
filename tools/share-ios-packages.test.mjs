@@ -183,9 +183,9 @@ test(
     );
 
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Skipped, in use: .*busy/);
+    assert.match(result.stdout, /Skipped sharing package files: .*busy/);
     const changed = files.map((file, i) => statSync(file).ino !== before[i]);
-    assert.deepEqual(changed, [false, true, false]);
+    assert.deepEqual(changed, [true, true, false]);
   },
 );
 
@@ -197,4 +197,21 @@ test("a folder is in use when a process opens it or names it", () => {
   );
   assert.equal(inUse("/b/one", ["/b/one-two/build.db"], ["node"]), false);
   assert.equal(inUse("/b/one", [], ["zsh -c du /b/one"]), false);
+});
+
+test("a build that does not name its folder counts where it may write", () => {
+  const derived = "/r/apps/ios/build/e2e/derived";
+  const xcode = "/u/Library/Developer/Xcode/DerivedData/Shelvr-a";
+  const bare = ["/X.app/usr/bin/xcodebuild -scheme Shelvr build"];
+  assert.equal(inUse(xcode, [], bare), true);
+  assert.equal(inUse(derived, [], bare), false);
+  const relative = ["xcodebuild -derivedDataPath build/e2e/derived test"];
+  assert.equal(inUse(derived, [], relative), true);
+  const nearby = ["xcodebuild -derivedDataPath ../build/e2e/derived test"];
+  assert.equal(inUse(derived, [], nearby), true);
+  const shell = ['zsh -c "xcodebuild -derivedDataPath build/e2e/derived"'];
+  assert.equal(inUse(derived, [], shell), false);
+  const elsewhere = ["xcodebuild -derivedDataPath /other/derived test"];
+  assert.equal(inUse(derived, [], elsewhere), false);
+  assert.equal(inUse(xcode, [], elsewhere), false);
 });

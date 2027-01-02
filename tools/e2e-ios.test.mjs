@@ -327,9 +327,10 @@ function fixture(t) {
       },
     );
     let output = "";
-    child.stderr.on("data", (chunk) => {
-      output += chunk;
-    });
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (chunk) => {
+        output += chunk;
+      });
     const result = once(child, "close").then(([code]) => ({ code, output }));
     t.after(() => {
       if (child.exitCode === null && !child.signalCode) child.kill();

@@ -88,14 +88,21 @@ export async function sharePackages(target, donors, clone = cloneTree) {
   return bytes;
 }
 
+function mayBuildIn(folder, command) {
+  if (!/^(\/((?! -).)*\/)?xcodebuild( |$)/.test(command)) return false;
+  if (command.includes(folder)) return true;
+  const path = /-derivedDataPath (\S+)/.exec(command)?.[1];
+  if (!path) return folder.includes("/DerivedData/");
+  return (
+    !path.startsWith("/") && folder.endsWith(path.replace(/^(\.\.?\/)+/, "/"))
+  );
+}
+
 export function inUse(folder, openPaths, commands) {
   return (
     openPaths.some(
       (path) => path === folder || path.startsWith(`${folder}/`),
-    ) ||
-    commands.some(
-      (command) => command.includes("xcodebuild") && command.includes(folder),
-    )
+    ) || commands.some((command) => mayBuildIn(folder, command))
   );
 }
 
@@ -138,29 +145,30 @@ function report(folder, bytes) {
   console.log(`Shared ${size} of package files in ${folder}`);
 }
 
-export async function shareOwnPackages(derived) {
-  if (!existsSync(join(derived, ARTIFACTS))) return;
-  const own = await realpath(derived);
-  if (inUse(own, ...(await activity()))) {
-    console.log(`Skipped sharing package files: ${own} is in use`);
+async function shareFolder(folder, run = folder) {
+  const active = await activity();
+  if (inUse(run, ...active)) {
+    console.log(`Skipped sharing package files: ${folder} is in use`);
     return;
   }
-  const donors = (await buildFolders()).filter((folder) => folder !== own);
-  const bytes = await sharePackages(own, donors);
-  if (bytes > 0) report(own, bytes);
+  const donors = (await buildFolders()).filter(
+    (donor) => donor !== folder && !inUse(donor, ...active),
+  );
+  const bytes = await sharePackages(folder, donors);
+  if (bytes > 0) report(folder, bytes);
+}
+
+export async function shareOwnPackages(derived) {
+  if (!existsSync(join(derived, ARTIFACTS))) return;
+  await shareFolder(await realpath(derived));
 }
 
 async function main() {
-  const folders = await buildFolders();
   let failed = false;
-  for (const [index, folder] of folders.entries()) {
+  for (const folder of await buildFolders()) {
     const run = basename(folder) === "derived" ? dirname(folder) : folder;
     try {
-      if (inUse(run, ...(await activity()))) {
-        console.log(`Skipped, in use: ${folder}`);
-        continue;
-      }
-      report(folder, await sharePackages(folder, folders.slice(0, index)));
+      await shareFolder(folder, run);
     } catch (error) {
       failed = true;
       console.error(`Could not share ${folder}: ${error.message}`);
