@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps, stubAppleMapsEnv } from "./appleMaps.test.helpers";
 import { placeKey } from "./model/plan";
 import { TRIP_PLAN_LEASE_MS, tripPlaceCap } from "./model/trip";
 import type { Id } from "./_generated/dataModel";
@@ -134,11 +134,7 @@ function reply(pois: Poi[]) {
 /** Apple stand-in: each category searched answers a few venues near the centre, plus a chain and a far namesake. */
 function fakeApple() {
   let n = 0;
-  return vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token") {
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-    }
+  return stubAppleMaps((url) => {
     if (url.pathname === "/v1/geocode") {
       return Response.json({ results: [{ coordinate: LISBON }] });
     }
@@ -185,7 +181,7 @@ function fakeApple() {
   });
 }
 
-function searches(fetchMock: ReturnType<typeof fakeApple>) {
+function searches(fetchMock: Awaited<ReturnType<typeof fakeApple>>) {
   return fetchMock.mock.calls
     .map(([input]) => new URL(input))
     .filter((url) => url.searchParams.has("includePoiCategories"))
@@ -202,11 +198,7 @@ afterEach(() => {
 
 describe("searchTripCities", () => {
   it("completes a city the user has not saved and keeps the region in its name", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps" });
+    const fetchMock = await stubAppleMaps((url) => {
       expect(url.pathname).toBe("/v1/searchAutocomplete");
       expect(url.searchParams.get("includeAddressCategories")).toBe("Locality");
       expect(url.searchParams.get("resultTypeFilter")).toBe("address");
@@ -223,7 +215,6 @@ describe("searchTripCities", () => {
         ],
       });
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t } = await setup([]);
     expect(
       await t.action(api.tripPlanner.searchTripCities, { query: " New " }),
@@ -772,8 +763,7 @@ describe("createTripPlan with Apple Maps", () => {
   }
 
   it("keeps a removed place out when Apple finds it again from a surviving label", async () => {
-    await stubAppleMapsEnv();
-    vi.stubGlobal("fetch", fakeApple());
+    await fakeApple();
     const { plan } = await setupRemovedTigre({
       title: "Same place, another label",
       places: ["Tigre, Alfama"],
@@ -785,8 +775,7 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("keeps a place the user saved again after removing it, when only Apple can pin it", async () => {
-    await stubAppleMapsEnv();
-    vi.stubGlobal("fetch", fakeApple());
+    await fakeApple();
     const { base, userId, plan } = await setupRemovedTigre();
     await base.run(async (ctx) => {
       await insertSave(ctx, {
@@ -808,9 +797,7 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("adds suggestions from the saves' taste, balanced across interests, without chains or far results", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t } = await setup();
 
     const result = await t.action(api.tripPlanner.createTripPlan, {
@@ -869,9 +856,7 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("keeps a stay's own point instead of looking its name up", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t } = await setup();
 
     const { tripId } = await t.action(api.tripPlanner.createTripPlan, {
@@ -923,8 +908,7 @@ describe("createTripPlan with Apple Maps", () => {
   }
 
   async function sintraTrip(pace: "easy" | "balanced") {
-    await stubAppleMapsEnv();
-    const lisbon = fakeApple();
+    const lisbon = await fakeApple();
     const fetchMock = vi.fn(async (input: string) => {
       const url = new URL(input);
       const near = url.searchParams.get("searchLocation");
@@ -1044,7 +1028,6 @@ describe("createTripPlan with Apple Maps", () => {
   }
 
   it("lets a later day trip have a venue an earlier one's search also found but did not pick", async () => {
-    await stubAppleMapsEnv();
     const shared = {
       name: "Shared Tavern",
       id: "shared",
@@ -1054,10 +1037,7 @@ describe("createTripPlan with Apple Maps", () => {
     };
     const away = ["38.978,-9.146", "39.007,-9.097"];
     let first: string | null = null;
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    await stubAppleMaps((url) => {
       const at = url.searchParams.get("searchLocation") ?? "";
       if (!url.searchParams.has("includePoiCategories") || !away.includes(at))
         return Response.json({ results: [] });
@@ -1075,7 +1055,6 @@ describe("createTripPlan with Apple Maps", () => {
         shared,
       ]);
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t, result } = await planTwoExcursions();
     expect(first).not.toBeNull();
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
@@ -1090,13 +1069,9 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("never gives two day trips the same venue, and the later one takes its next option", async () => {
-    await stubAppleMapsEnv();
     const away = ["38.978,-9.146", "39.007,-9.097"];
     let first: string | null = null;
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    await stubAppleMaps((url) => {
       const at = url.searchParams.get("searchLocation") ?? "";
       if (!url.searchParams.has("includePoiCategories") || !away.includes(at))
         return Response.json({ results: [] });
@@ -1119,7 +1094,6 @@ describe("createTripPlan with Apple Maps", () => {
         },
       ]);
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t, result } = await planTwoExcursions();
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
       tripId: result.tripId!,
@@ -1134,12 +1108,8 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("searches the city around its own saves once a day trip is split off", async () => {
-    await stubAppleMapsEnv();
     let n = 0;
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    const fetchMock = await stubAppleMaps((url) => {
       if (!url.searchParams.has("includePoiCategories"))
         return Response.json({
           results: [{ coordinate: { latitude: 38.715, longitude: -9.13 } }],
@@ -1169,7 +1139,6 @@ describe("createTripPlan with Apple Maps", () => {
         },
       ]);
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t } = await setup([
       pinnedSave("Ramen Shop", 38.712, -9.14, "Restaurant"),
       pinnedSave("Pena Palace", 38.7876, -9.3906, "Castle"),
@@ -1227,12 +1196,8 @@ describe("createTripPlan with Apple Maps", () => {
   }
 
   it("starts a museum-and-food day at a bakery, then a museum, lunch, a museum and dinner", async () => {
-    await stubAppleMapsEnv();
     let n = 0;
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    const fetchMock = await stubAppleMaps((url) => {
       if (!url.searchParams.has("includePoiCategories"))
         return Response.json({ results: [] });
       const q = url.searchParams.get("q");
@@ -1251,7 +1216,6 @@ describe("createTripPlan with Apple Maps", () => {
         })),
       );
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t, result } = await planMuseumDay();
     expect(searches(fetchMock).map((search) => search.q)).toContain("bakery");
     const trip = await t.query(api.tripPlannerData.getTripPlan, {
@@ -1278,12 +1242,8 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("still finds breakfast for a day when another day holds both saved bakeries", async () => {
-    await stubAppleMapsEnv();
     let n = 0;
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    const fetchMock = await stubAppleMaps((url) => {
       if (!url.searchParams.has("includePoiCategories"))
         return Response.json({ results: [] });
       const q = url.searchParams.get("q");
@@ -1302,7 +1262,6 @@ describe("createTripPlan with Apple Maps", () => {
         })),
       );
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t } = await setup([
       pinnedSave("Manteigaria", 38.712, -9.152, "Bakery"),
       pinnedSave("Pastéis de Belém", 38.712, -9.1515, "Bakery"),
@@ -1327,7 +1286,6 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("keeps looking for breakfast when the only bakery found is a chain", async () => {
-    await stubAppleMapsEnv();
     const at = (k: number) => ({
       latitude: 38.712 + k * 0.001,
       longitude: -9.14 + k * 0.001,
@@ -1347,10 +1305,7 @@ describe("createTripPlan with Apple Maps", () => {
       })),
       "local food": [{ name: "Pastelaria Real", category: "Bakery" }],
     };
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    const fetchMock = await stubAppleMaps((url) => {
       if (!url.searchParams.has("includePoiCategories"))
         return Response.json({ results: [] });
       const q = url.searchParams.get("q") ?? "";
@@ -1363,7 +1318,6 @@ describe("createTripPlan with Apple Maps", () => {
         })),
       );
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t, result } = await planMuseumDay();
     expect(searches(fetchMock).map((search) => search.q)).toContain(
       "local food",
@@ -1375,9 +1329,7 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("stores the interests sent and suggests nothing when none are", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t } = await setup();
 
     const result = await t.action(api.tripPlanner.createTripPlan, {
@@ -1396,12 +1348,7 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("suggests no lodging and not a saved place's namesake next door", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token") {
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-      }
+    await stubAppleMaps(() => {
       return reply([
         {
           name: "Locke de Santa Joana",
@@ -1426,7 +1373,6 @@ describe("createTripPlan with Apple Maps", () => {
         },
       ]);
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t } = await setup([
       {
         title: "Santa Joana",
@@ -1457,9 +1403,7 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("makes no Apple call for an account that declined AI and plans from stored pins", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { base, t, userId } = await setup();
     await base.run((ctx) => setTestConsent(ctx, userId, "declined"));
 
@@ -1505,17 +1449,12 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("charges both attempts of a saved-place lookup to the call budget", async () => {
-    await stubAppleMapsEnv();
     // Every search finds nothing, so each lookup also makes its second attempt.
-    const fetchMock = vi.fn(async (input: string | URL) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+    const fetchMock = await stubAppleMaps((url) => {
       if (url.pathname === "/v1/geocode")
         return Response.json({ results: [{ coordinate: LISBON }] });
       return reply([]);
     });
-    vi.stubGlobal("fetch", fetchMock);
     const { t } = await setup(unpinnedSaves(12));
     await t.action(api.tripPlanner.createTripPlan, {
       city: "Lisbon",
@@ -1528,9 +1467,7 @@ describe("createTripPlan with Apple Maps", () => {
   });
 
   it("geocodes the city when no save has a pin, and keeps within the call budget", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t } = await setup([]);
 
     const result = await t.action(api.tripPlanner.createTripPlan, {
@@ -1734,8 +1671,8 @@ describe("createTripPlan with an operation id", () => {
     (await t.query(api.tripPlannerData.listTripPlans, FIRST_PAGE)).page.map(
       (trip) => trip._id,
     );
-  const holdFirstRun = () => {
-    const apple = fakeApple();
+  const holdFirstRun = async () => {
+    const apple = await fakeApple();
     let reached!: () => void;
     let release!: () => void;
     const started = new Promise<void>((resolve) => (reached = resolve));
@@ -1872,9 +1809,8 @@ describe("createTripPlan with an operation id", () => {
   }
 
   it("returns the stored trip's counts to a run that lost the race", async () => {
-    await stubAppleMapsEnv();
     const { base, t, userId } = await setup();
-    const apple = fakeApple();
+    const apple = await fakeApple();
     let raced: Id<"tripPlans"> | undefined;
     vi.stubGlobal("fetch", async (input: string) => {
       raced ??= await insertCompetingTrip(base, userId, {
@@ -1935,9 +1871,8 @@ describe("createTripPlan with an operation id", () => {
   });
 
   it("answers a resend with the first run's trip when the resend alone would find nothing", async () => {
-    await stubAppleMapsEnv();
     const { base, t, itemIds } = await setup();
-    const first = holdFirstRun();
+    const first = await holdFirstRun();
     const firstRun = t.action(
       api.tripPlanner.createTripPlan,
       plan("operation-1"),
@@ -1959,9 +1894,8 @@ describe("createTripPlan with an operation id", () => {
   });
 
   it("does not charge a resend while the first run is still planning", async () => {
-    await stubAppleMapsEnv();
     const { t } = await setup();
-    const first = holdFirstRun();
+    const first = await holdFirstRun();
     const firstRun = t.action(
       api.tripPlanner.createTripPlan,
       plan("operation-1"),

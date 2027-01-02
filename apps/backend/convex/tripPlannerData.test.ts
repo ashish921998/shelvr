@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import {
   newConvexTest,
   setTestConsent,
@@ -1692,11 +1692,7 @@ describe("setTripCover", () => {
 });
 
 function fakeApple() {
-  return vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token") {
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-    }
+  return stubAppleMaps((url) => {
     if (url.pathname === "/v1/geocode") {
       return Response.json({
         results: [{ coordinate: { latitude: 38.72, longitude: -9.14 } }],
@@ -1725,9 +1721,7 @@ function fakeApple() {
 
 describe("searchTripPlaces", () => {
   it("searches Apple near the trip and drops far results", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t, tripId } = await setup(TRIP);
     const result = await t.action(api.tripPlanner.searchTripPlaces, {
       tripId,
@@ -1755,9 +1749,7 @@ describe("searchTripPlaces", () => {
   });
 
   it("sends Apple nothing for a short query or a declined account", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { base, t, tripId, userId } = await setup(TRIP);
     expect(
       await t.action(api.tripPlanner.searchTripPlaces, {
@@ -1916,7 +1908,7 @@ describe("a trip with no base city", () => {
 });
 
 describe("searching a new blank trip", () => {
-  function searched(fetchMock: ReturnType<typeof fakeApple>) {
+  function searched(fetchMock: Awaited<ReturnType<typeof fakeApple>>) {
     const urls = fetchMock.mock.calls.map(([input]) => new URL(input));
     const search = urls.find((url) => url.pathname === "/v1/search");
     return {
@@ -1927,9 +1919,7 @@ describe("searching a new blank trip", () => {
   }
 
   it("searches near the stay before the first stop", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t, tripId } = await countryTrip(PARIS_STAY);
     await t.action(api.tripPlanner.searchTripPlaces, {
       tripId,
@@ -1943,9 +1933,7 @@ describe("searching a new blank trip", () => {
   });
 
   it("searches near the base city when there is no stay yet", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t } = await setup([]);
     const tripId = await t.mutation(api.tripPlannerData.createBlankTrip, {
       name: "Portugal",
@@ -1965,9 +1953,7 @@ describe("searching a new blank trip", () => {
   });
 
   it("searches the whole country when no city or stay was chosen", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { t, tripId } = await countryTrip();
     await t.action(api.tripPlanner.searchTripPlaces, {
       tripId,

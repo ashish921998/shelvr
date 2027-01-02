@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import { restrictedVenues } from "./restrictedVenues.test.helpers";
 import {
   asHistory,
@@ -74,20 +75,8 @@ describe("a name that is longer than the app's matching key", () => {
     coordinate: { latitude: SPOT.lat, longitude: SPOT.lng },
   };
 
-  function appleAnswers(...results: object[]) {
-    for (const name of ["PRIVATE_KEY", "KEY_ID", "TEAM_ID"])
-      vi.stubEnv(`APPLE_MAPS_${name}`, "test");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string) =>
-        Response.json(
-          new URL(input).pathname === "/v1/token"
-            ? { accessToken: "maps" }
-            : { results },
-        ),
-      ),
-    );
-  }
+  const appleAnswers = (...results: object[]) =>
+    stubAppleMaps(() => Response.json({ results }));
 
   async function lookedUp(
     path: Path,
@@ -113,7 +102,7 @@ describe("a name that is longer than the app's matching key", () => {
     it.each(PATHS)(
       "is no proof of another long name, and shares nothing in the %s path",
       async (path) => {
-        appleAnswers(hotel);
+        await appleAnswers(hotel);
         const { t, userId, itemId } = await lookedUp(
           path,
           `${LONG}Residence`,
@@ -138,7 +127,7 @@ describe("a name that is longer than the app's matching key", () => {
     );
 
     it("is proof of the same long name", async () => {
-      appleAnswers(hotel);
+      await appleAnswers(hotel);
       const { t, itemId } = await lookedUp("audit", hotel.name, lookup);
       expect((await itemOf(t, itemId)).confirmedPlaces).toHaveLength(1);
       await linkBy("audit", t);

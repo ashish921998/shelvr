@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import { MAX_LIST_PLACES } from "./model/sharedListLimits";
 import { MAX_CITY_CHARS } from "./model/trip";
 import {
@@ -1201,11 +1201,7 @@ const LISBON_CENTRE = { latitude: 38.7, longitude: -9.1 };
 const FARAWAY = { lat: 37.1234, lng: -7.6543 };
 
 function fakeApple() {
-  return vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token") {
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-    }
+  return stubAppleMaps((url) => {
     const q = url.searchParams.get("q") ?? "";
     if (url.pathname === "/v1/geocode") {
       const coordinate = /porto/i.test(q) ? PORTO : LISBON_CENTRE;
@@ -1232,17 +1228,17 @@ function fakeApple() {
   });
 }
 
-function appleUrls(fetchMock: ReturnType<typeof fakeApple>): URL[] {
+function appleUrls(fetchMock: Awaited<ReturnType<typeof fakeApple>>): URL[] {
   return fetchMock.mock.calls.map(([input]) => new URL(String(input)));
 }
 
-function searchLocation(fetchMock: ReturnType<typeof fakeApple>) {
+function searchLocation(fetchMock: Awaited<ReturnType<typeof fakeApple>>) {
   return appleUrls(fetchMock)
     .find((url) => url.pathname === "/v1/search")
     ?.searchParams.get("searchLocation");
 }
 
-function geocodes(fetchMock: ReturnType<typeof fakeApple>) {
+function geocodes(fetchMock: Awaited<ReturnType<typeof fakeApple>>) {
   return appleUrls(fetchMock)
     .filter((url) => url.pathname === "/v1/geocode")
     .map((url) => url.searchParams.get("q"));
@@ -1250,9 +1246,7 @@ function geocodes(fetchMock: ReturnType<typeof fakeApple>) {
 
 describe("searchListPlaces", () => {
   it("searches near the chosen city for a covered free member", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { base, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     const result = await bo.t.action(api.tripPlanner.searchListPlaces, {
@@ -1271,9 +1265,7 @@ describe("searchListPlaces", () => {
   });
 
   it("works on a list with no places yet", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    await fakeApple();
     const base = newConvexTest();
     const owner = await signedInUser(base, { pro: true });
     const { listId } = await owner.t.mutation(
@@ -1289,9 +1281,7 @@ describe("searchListPlaces", () => {
   });
 
   it("searches the city asked for, not the middle of a two-city list", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { owner, listId } = await listWithOwner();
     await owner.t.mutation(api.sharedLists.addSharedListPlace, {
       listId,
@@ -1371,9 +1361,7 @@ describe("searchListPlaces", () => {
   });
 
   it("never sends Apple a declined contributor's point", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { base, owner, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     await base.run((ctx) => setTestConsent(ctx, bo.userId, "declined"));
@@ -1395,9 +1383,7 @@ describe("searchListPlaces", () => {
   });
 
   it("makes no Apple call when the caller has declined AI", async () => {
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     const { base, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     await base.run((ctx) => setTestConsent(ctx, bo.userId, "declined"));
@@ -1422,9 +1408,7 @@ describe("searchTripPlaces on a trip made from a list", () => {
       interests: [],
       listId,
     });
-    await stubAppleMapsEnv();
-    const fetchMock = fakeApple();
-    vi.stubGlobal("fetch", fetchMock);
+    const fetchMock = await fakeApple();
     expect(tripId).not.toBeNull();
     await owner.t.action(api.tripPlanner.searchTripPlaces, {
       tripId: tripId!,

@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import {
   insertConsentingUser,
   newConvexTest,
@@ -32,7 +32,6 @@ const SPELLINGS = [
 
 describe("saved venue lookup", () => {
   it("names the source city once per Apple query, strips it from the pin name, and keeps every pin in a source city", async () => {
-    await stubAppleMapsEnv();
     let withCityInName = 0;
     let cluedQuery = 0;
     await fc.assert(
@@ -46,29 +45,19 @@ describe("saved venue lookup", () => {
         fc.boolean(),
         async (city, venues, spellings, clued) => {
           const queries: string[] = [];
-          vi.stubGlobal(
-            "fetch",
-            vi.fn(async (input: string) => {
-              const url = new URL(input);
-              if (url.pathname === "/v1/token") {
-                return Response.json({
-                  accessToken: "maps",
-                  expiresInSeconds: 1800,
-                });
-              }
-              const q = url.searchParams.get("q") ?? "";
-              queries.push(q);
-              return Response.json({
-                results: [
-                  {
-                    name: q.split(",")[0],
-                    structuredAddress: { locality: "Elsewhere" },
-                    coordinate: { latitude: 40, longitude: -9 },
-                  },
-                ],
-              });
-            }),
-          );
+          await stubAppleMaps((url) => {
+            const q = url.searchParams.get("q") ?? "";
+            queries.push(q);
+            return Response.json({
+              results: [
+                {
+                  name: q.split(",")[0],
+                  structuredAddress: { locality: "Elsewhere" },
+                  coordinate: { latitude: 40, longitude: -9 },
+                },
+              ],
+            });
+          });
           const places = venues.map((venue, i) =>
             SPELLINGS[spellings[i]](venue, city),
           );
