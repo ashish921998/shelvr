@@ -101,11 +101,9 @@ async function settle() {
 
 describe("PhoneDeck", () => {
   beforeEach(() => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     vi.useFakeTimers();
     document.body.innerHTML = "";
+    stubBrowser();
   });
 
   afterEach(() => {
@@ -116,7 +114,6 @@ describe("PhoneDeck", () => {
   });
 
   it("starts on the first screen, with the rest hidden from screen readers", () => {
-    stubBrowser();
     const deck = mount();
 
     expect(deck.caption()).toBe(DECK_SCREENS[0].caption);
@@ -124,7 +121,6 @@ describe("PhoneDeck", () => {
   });
 
   it("moves through the screens on its own without announcing each one", async () => {
-    stubBrowser();
     const deck = mount();
 
     act(() => vi.advanceTimersByTime(DECK_CYCLE_MS));
@@ -136,7 +132,6 @@ describe("PhoneDeck", () => {
   });
 
   it("steps forward and back on the arrow keys, then stays where it was put", async () => {
-    stubBrowser();
     const deck = mount();
 
     deck.next();
@@ -162,7 +157,6 @@ describe("PhoneDeck", () => {
   });
 
   it("leaves arrow keys with a modifier to the browser", async () => {
-    stubBrowser();
     const deck = mount();
 
     for (const modifier of ["altKey", "ctrlKey", "metaKey"]) {
@@ -183,7 +177,6 @@ describe("PhoneDeck", () => {
   });
 
   it("holds still while keyboard focus is on it", async () => {
-    stubBrowser();
     const deck = mount();
 
     act(() => deck.deck.focus());
@@ -208,7 +201,6 @@ describe("PhoneDeck", () => {
   });
 
   it("shows no buttons, caption or dots until a key reaches them", () => {
-    stubBrowser();
     mount();
 
     const buttons = [...document.querySelectorAll("button")];
@@ -223,7 +215,6 @@ describe("PhoneDeck", () => {
   });
 
   it("steps on its hidden buttons, for switch and screen reader users", async () => {
-    stubBrowser();
     const deck = mount();
     const [previous, next] = [...document.querySelectorAll("button")];
 
@@ -238,7 +229,6 @@ describe("PhoneDeck", () => {
   });
 
   it("waits while it is off screen and carries on when it is back", async () => {
-    stubBrowser();
     const deck = mount();
 
     onScreen(false);
@@ -304,7 +294,6 @@ describe("PhoneDeck", () => {
   });
 
   it("keeps moving after a slanted scroll that starts on it", async () => {
-    stubBrowser();
     const deck = mount();
     const front = deck.top();
 
@@ -320,7 +309,6 @@ describe("PhoneDeck", () => {
   });
 
   it("lets go of the phone when the button comes up outside it", async () => {
-    stubBrowser();
     const deck = mount();
     const front = deck.top();
     const capture = vi.fn();
@@ -337,7 +325,6 @@ describe("PhoneDeck", () => {
   });
 
   it("throws the front phone on a sideways drag, then stays put", async () => {
-    stubBrowser();
     const deck = mount();
 
     pointer(deck.deck, "pointerdown", { x: 200, y: 300, buttons: 1 });
@@ -354,7 +341,6 @@ describe("PhoneDeck", () => {
   });
 
   it("steps forward on a tap but not on a vertical drag", async () => {
-    stubBrowser();
     const deck = mount();
 
     pointer(deck.deck, "pointerdown", { x: 150, y: 300, buttons: 1 });
@@ -370,7 +356,6 @@ describe("PhoneDeck", () => {
   });
 
   it("lets go when a second finger lands, so a pinch never throws", async () => {
-    stubBrowser();
     const deck = mount();
 
     pointer(deck.deck, "pointerdown", { kind: "touch", id: 1, x: 150 });
@@ -384,7 +369,6 @@ describe("PhoneDeck", () => {
   });
 
   it("holds still while the mouse is over it", async () => {
-    stubBrowser();
     const deck = mount();
 
     pointer(deck.wrap, "pointerenter");

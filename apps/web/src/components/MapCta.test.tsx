@@ -19,9 +19,6 @@ function mount(source: Source) {
 
 describe("MapCta", () => {
   beforeEach(() => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     document.body.innerHTML = "";
     window.localStorage.clear();
     window.sessionStorage.clear();

@@ -18,12 +18,9 @@ let root: Root;
 const fetchMock = vi.fn();
 
 beforeEach(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   vi.stubGlobal("fetch", fetchMock);
-  fetchMock.mockReset();
+  fetchMock.mockReset().mockResolvedValue(new Response("{}", { status: 200 }));
   capture.mockReset();
   window.localStorage.clear();
   container = document.createElement("div");
@@ -38,6 +35,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+const body = (call: number): { revision: number } =>
+  JSON.parse(fetchMock.mock.calls[call][1].body);
 
 function render() {
   act(() =>
@@ -61,7 +61,6 @@ async function settle() {
 
 describe("PlanVote", () => {
   it("counts the guest’s answers, including switching and undoing, before saving", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     render();
     const summary = () =>
       container.querySelector('[role="status"]')?.textContent;
@@ -76,14 +75,13 @@ describe("PlanVote", () => {
     expect(summary()).toContain("1 yes·0 passes");
     await settle();
     expect(summary()).toContain("Saved.");
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+    expect(body(0)).toMatchObject({
       picks: ["p0"],
       passes: [],
     });
   });
 
   it("sends a burst of taps as one vote and remembers it once saved", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     render();
     tap("Yes to Bastian");
     tap("Not Bastian");
@@ -92,7 +90,7 @@ describe("PlanVote", () => {
     await settle();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+    expect(body(0)).toMatchObject({
       token: "tok",
       picks: ["p0"],
       passes: ["p1"],
@@ -106,36 +104,28 @@ describe("PlanVote", () => {
   });
 
   it("keeps a second tap made while the first vote is saving", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock
-      .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (answer = resolve)),
-      )
-      .mockResolvedValue(new Response("{}", { status: 200 }));
+    const first = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(first.promise);
     render();
     tap("Yes to Bastian");
     await settle();
     tap("Yes to Masque");
     await act(async () => {
-      answer(new Response("{}", { status: 200 }));
+      first.resolve(new Response("{}", { status: 200 }));
     });
     expect(container.textContent).not.toContain("Saved.");
     await settle();
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+    expect(body(1)).toMatchObject({
       picks: ["p0", "p1"],
     });
     expect(container.textContent).toContain("Saved. Ashish will see");
   });
 
   it("sends a vote waiting behind a slow one when the page closes, once", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock
-      .mockImplementationOnce(
-        () => new Promise<Response>((resolve) => (answer = resolve)),
-      )
-      .mockResolvedValue(new Response("{}", { status: 200 }));
+    const first = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(first.promise);
     render();
     tap("Yes to Bastian");
     await settle();
@@ -148,11 +138,11 @@ describe("PlanVote", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1]).toMatchObject({ keepalive: true });
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+    expect(body(1)).toMatchObject({
       picks: ["p0", "p1"],
     });
     await act(async () => {
-      answer(new Response("{}", { status: 200 }));
+      first.resolve(new Response("{}", { status: 200 }));
     });
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -166,7 +156,6 @@ describe("PlanVote", () => {
   });
 
   it("sends a vote still settling when the page closes, and keeps it until seen saved", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     render();
     tap("Yes to Bastian");
     act(() => {
@@ -175,7 +164,7 @@ describe("PlanVote", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ keepalive: true });
-    const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const sent = body(0);
     expect(sent).toMatchObject({ picks: ["p0"] });
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -215,7 +204,6 @@ describe("PlanVote", () => {
   );
 
   it("shows and resends a ballot that left with the last visit", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     window.localStorage.setItem(
       "shelvr.planVote.tok",
       JSON.stringify({ p1: "pass" }),
@@ -231,7 +219,7 @@ describe("PlanVote", () => {
     ).toHaveProperty("ariaPressed", "true");
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+    expect(body(0)).toMatchObject({
       picks: ["p0"],
       passes: ["p1"],
       revision: 7,
@@ -245,30 +233,24 @@ describe("PlanVote", () => {
 
     tap("Yes to Masque");
     await settle();
-    expect(
-      JSON.parse(fetchMock.mock.calls[1][1].body).revision,
-    ).toBeGreaterThan(7);
+    expect(body(1).revision).toBeGreaterThan(7);
   });
 
   it("keeps a sent ballot pending until its answer arrives", async () => {
-    let answer: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise<Response>((resolve) => {
-        answer = resolve;
-      }),
-    );
+    const first = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValue(first.promise);
     render();
     tap("Yes to Bastian");
     await settle();
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const sent = JSON.parse(fetchMock.mock.calls[0][1].body);
+    const sent = body(0);
     expect(
       JSON.parse(window.localStorage.getItem("shelvr.planVotePending.tok")!),
     ).toEqual({ choices: { p0: "pick" }, revision: sent.revision });
 
     await act(async () => {
-      answer(new Response("{}", { status: 200 }));
+      first.resolve(new Response("{}", { status: 200 }));
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(
@@ -277,7 +259,6 @@ describe("PlanVote", () => {
   });
 
   it("numbers the next ballot above the last saved one, even with the clock behind it", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     const ahead = Date.now() + 60 * 60 * 1000;
     window.localStorage.setItem(
       "shelvr.planVote.tok",
@@ -288,17 +269,14 @@ describe("PlanVote", () => {
     tap("Yes to Bastian");
     await settle();
 
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).revision).toBe(
-      ahead + 1,
-    );
+    expect(body(0).revision).toBe(ahead + 1);
   });
 
   it("never lets an older answer replace a newer pending or saved ballot", async () => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
     render();
     tap("Yes to Bastian");
     await settle();
-    const mine = JSON.parse(fetchMock.mock.calls[0][1].body).revision as number;
+    const mine = body(0).revision;
     const newer = { choices: { p1: "pick" }, revision: mine + 1_000_000 };
     window.localStorage.setItem("shelvr.planVote.tok", JSON.stringify(newer));
     window.localStorage.setItem(
@@ -360,13 +338,6 @@ describe("PlanVote name", () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
   }
-
-  const body = (call: number) =>
-    JSON.parse(fetchMock.mock.calls[call][1].body) as Record<string, unknown>;
-
-  beforeEach(() => {
-    fetchMock.mockResolvedValue(new Response("{}", { status: 200 }));
-  });
 
   it("asks for an optional first name and says who sees it", () => {
     render();
@@ -436,18 +407,14 @@ describe("PlanVote name", () => {
     await wait(200);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(body(1)).toMatchObject({ name: "Maya", picks: ["p0"], passes: [] });
-    expect(body(1).revision as number).toBeGreaterThan(
-      body(0).revision as number,
-    );
+    expect(body(1).revision).toBeGreaterThan(body(0).revision);
     expect(container.textContent).toContain("Saved. Ashish will see");
 
     type("Maya Lopez ");
     await blur();
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(body(2)).toMatchObject({ name: "Maya Lopez", picks: ["p0"] });
-    expect(body(2).revision as number).toBeGreaterThan(
-      body(1).revision as number,
-    );
+    expect(body(2).revision).toBeGreaterThan(body(1).revision);
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
@@ -456,7 +423,7 @@ describe("PlanVote name", () => {
     render();
     tap("Yes to Bastian");
     await settle();
-    const mine = body(0).revision as number;
+    const mine = body(0).revision;
     window.localStorage.setItem(
       "shelvr.planVote.tok",
       JSON.stringify({ choices: { p1: "pick" }, revision: mine + 1 }),
@@ -470,14 +437,14 @@ describe("PlanVote name", () => {
       picks: ["p1"],
       passes: [],
     });
-    expect(body(last).revision as number).toBeGreaterThan(mine + 1);
+    expect(body(last).revision).toBeGreaterThan(mine + 1);
   });
 
   it("numbers a name-only ballot above a stored one from a clock ahead of this tab", async () => {
     render();
     tap("Yes to Bastian");
     await settle();
-    const ahead = (body(0).revision as number) + 1_000_000;
+    const ahead = body(0).revision + 1_000_000;
     window.localStorage.setItem(
       "shelvr.planVote.tok",
       JSON.stringify({ choices: { p1: "pick" }, revision: ahead }),
@@ -487,7 +454,7 @@ describe("PlanVote name", () => {
     await blur();
     const last = fetchMock.mock.calls.length - 1;
     expect(body(last)).toMatchObject({ name: "Maya", picks: ["p1"] });
-    expect(body(last).revision as number).toBeGreaterThan(ahead);
+    expect(body(last).revision).toBeGreaterThan(ahead);
   });
 
   it("sends a cleared name as empty, and keeps it cleared", async () => {
