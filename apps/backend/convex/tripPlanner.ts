@@ -483,19 +483,6 @@ function catalogNear(
   );
 }
 
-function openLayout(
-  layout: ReturnType<typeof layoutTripPlan>,
-  reviewed: CatalogTripPlace[],
-  startDate: string | undefined,
-  stay: LatLng | undefined,
-): ReturnType<typeof layoutTripPlan> {
-  if (reviewed.length === 0) return layout;
-  return keepOpenStops(layout, reviewed, {
-    ...(startDate !== undefined ? { startDate } : {}),
-    ...(stay ? { stay } : {}),
-  });
-}
-
 async function locateStay(
   claim: Claim,
   maps: Maps | null,
@@ -515,25 +502,6 @@ async function locateStay(
 function suggestionRoom(pace: TripPace, days: number, saves: number): number {
   const missing = STOPS_PER_DAY[pace] * days - saves;
   return missing > 0 ? missing + EXTRA_SUGGESTIONS : 0;
-}
-
-function nothingToPlan(
-  stops: number,
-  args: {
-    include?: Infer<typeof tripIncludeValidator>;
-    listId?: Id<"sharedLists">;
-  },
-): boolean {
-  return stops === 0 && chosenSave(args).include === undefined;
-}
-
-function chosenSave(args: {
-  include?: Infer<typeof tripIncludeValidator>;
-  listId?: Id<"sharedLists">;
-}): { include?: Infer<typeof tripIncludeValidator> } {
-  return args.include !== undefined && args.listId === undefined
-    ? { include: args.include }
-    : {};
 }
 
 async function madeFor(
@@ -594,11 +562,8 @@ async function planTrip(
     stay?.lat !== undefined && stay.lng !== undefined
       ? { lat: stay.lat, lng: stay.lng }
       : undefined;
-  const { dayTrips, city } = planDayTrips(saves, {
-    days: claim.days,
-    pace: args.pace,
-    ...(stayPoint ? { stay: stayPoint } : {}),
-  });
+  const options = { days: claim.days, pace: args.pace, stay: stayPoint };
+  const { dayTrips, city } = planDayTrips(saves, options);
   const nearDayTrips =
     maps !== null && interests.length > 0
       ? await suggestDayTripStops(
@@ -656,7 +621,8 @@ async function planTrip(
     apple_calls: maps === null ? 0 : MAX_APPLE_CALLS - maps.left,
     ai_allowed: claim.aiAllowed,
   };
-  if (nothingToPlan(saves.length + suggested.stops.length, args)) {
+  const include = args.listId === undefined ? args.include : undefined;
+  if (saves.length + suggested.stops.length === 0 && include === undefined) {
     logEvent("info", "trip_plan_empty", fields);
     return (
       (await madeFor(ctx, args.operationId)) ?? {
@@ -666,17 +632,17 @@ async function planTrip(
       }
     );
   }
-  const layout = openLayout(
-    layoutTripPlan([...saves, ...suggested.stops], {
-      days: claim.days,
-      pace: args.pace,
-      interests,
-      ...(stayPoint ? { stay: stayPoint } : {}),
-    }),
-    reviewed,
-    claim.startDate,
-    stayPoint,
-  );
+  const planned = layoutTripPlan([...saves, ...suggested.stops], {
+    ...options,
+    interests,
+  });
+  const layout =
+    reviewed.length === 0
+      ? planned
+      : keepOpenStops(planned, reviewed, {
+          startDate: claim.startDate,
+          stay: stayPoint,
+        });
   const stored = (stops: PlannedStop[]): PlannedStop[] =>
     claim.from === "list"
       ? stops.map((stop) =>
@@ -688,18 +654,19 @@ async function planTrip(
     internal.tripPlannerData.saveTripPlanInternal,
     {
       city: claim.city,
-      ...(args.listId !== undefined ? { listId: args.listId } : {}),
+      listId: args.listId,
       dayCount: claim.days,
       pace: args.pace,
       interests,
-      ...(claim.startDate !== undefined ? { startDate: claim.startDate } : {}),
-      ...(stay !== undefined ? { stay } : {}),
+      startDate: claim.startDate,
+      stay,
       days: layout.days.map(stored),
       unplanned: stored(layout.unplanned),
-      ...chosenSave(args),
-      ...(args.operationId !== undefined
-        ? { operation: { operationId: args.operationId, ...counts } }
-        : {}),
+      include,
+      operation:
+        args.operationId === undefined
+          ? undefined
+          : { operationId: args.operationId, ...counts },
     },
   );
   if (tripId === null) {

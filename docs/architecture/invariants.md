@@ -83,7 +83,7 @@ Nothing sorts saves into spaces now, so a person only sees both names in Siri.
 lost while action was in flight" (iOS `Backend.swift:482-487`). Its five callers
 (`tripPlanner:searchTripCities`, `searchTripPlaces`, `searchTripStays`, `searchListPlaces`,
 `placeCorrectionSearch:search`) each first run a claim mutation that spends a rate-limit token
-(`tripPlannerData.ts:1242`). If the first attempt committed, the retry spends a second token and may
+(`tripPlannerData.ts:1285`). If the first attempt committed, the retry spends a second token and may
 make a second Apple Maps call. `state-machines.md` says an action that changes something is never
 replayed this way.
 
