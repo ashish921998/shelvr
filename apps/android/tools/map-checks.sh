@@ -8,26 +8,12 @@ MARKERS=("Jo's Coffee" "Houndstooth Coffee" "Lucy's" "Marlowe's")
 SEARCHED="Houndstooth Coffee"
 mkdir -p "$OUT"
 
-refuse() { echo "map-checks: $*" >&2; exit 2; }
-[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
-  refuse "set ANDROID_SERIAL to the emulator library-checks.sh ran on (adb devices lists it as emulator-NNNN)."
-export ANDROID_SERIAL
-qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
-[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
-packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
-grep -qx "package:$PKG" <<<"${packages//$'\r'/}" ||
-  refuse "$PKG is not installed on $ANDROID_SERIAL. Run library-checks.sh first: this script reuses its signed-in account and dev fixtures."
-
 tools_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$tools_dir/emulator-ui.sh"
+require_emulator "set ANDROID_SERIAL to the emulator library-checks.sh ran on (adb devices lists it as emulator-NNNN)."
+app_installed || refuse "$PKG is not installed on $ANDROID_SERIAL. Run library-checks.sh first: this script reuses its signed-in account and dev fixtures."
 source "$tools_dir/emulator-actions.sh"
 source "$tools_dir/map-social-ui.sh"
-
-ui() {
-  local dump=/sdcard/map-ui-$RANDOM$RANDOM.xml
-  adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true
-  adb shell rm -f "$dump" >/dev/null 2>&1 || true
-}
 
 marker_center() {
   ui | python3 -c '
@@ -62,36 +48,6 @@ for n in root.iter("node"):
         print((x1 + x2) // 2, (y1 + y2) // 2)
         break
 ' "$1" "$2"
-}
-
-describe() {
-  echo "--- resumed activity"
-  adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
-  echo "--- nodes on screen"
-  python3 -c '
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception as error:
-    sys.exit(f"no UI dump: {error}")
-for n in root.iter("node"):
-    if n.get("resource-id") or n.get("text") or n.get("content-desc"):
-        print(n.get("package"), repr(n.get("resource-id")), repr(n.get("text")), repr(n.get("content-desc")))
-' "$1" || true
-  echo "--- crashes and app log"
-  adb logcat -d -b crash || true
-  adb logcat -d | grep -E 'AndroidRuntime|shelvr|Shelvr|convex|maps' | tail -60 || true
-}
-
-fail() {
-  {
-    log "FAIL: $2"
-    shot "failure-$1"
-    ui >"$OUT/failure-$1.xml"
-    adb logcat -d >"$OUT/logcat.txt" || true
-    describe "$OUT/failure-$1.xml"
-  } >&2
-  exit 1
 }
 
 type_into() {

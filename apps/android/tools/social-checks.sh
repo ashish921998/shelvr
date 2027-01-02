@@ -6,50 +6,17 @@ PKG=app.shelvr.save.preview
 ACTIVITY=app.shelvr.save.MainActivity
 mkdir -p "$OUT"
 
-refuse() { echo "social-checks: $*" >&2; exit 2; }
-[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
-  refuse "set ANDROID_SERIAL to the emulator library-checks.sh ran on (adb devices lists it as emulator-NNNN)."
-export ANDROID_SERIAL
-qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
-[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
-packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
-grep -qx "package:$PKG" <<<"${packages//$'\r'/}" ||
-  refuse "$PKG is not installed on $ANDROID_SERIAL. Run library-checks.sh first: this script starts from its signed-in account, which has Pro from the dev fixtures, and signs it out."
-
 tools_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$tools_dir/emulator-ui.sh"
+require_emulator "set ANDROID_SERIAL to the emulator library-checks.sh ran on (adb devices lists it as emulator-NNNN)."
+app_installed || refuse "$PKG is not installed on $ANDROID_SERIAL. Run library-checks.sh first: this script starts from its signed-in account, which has Pro from the dev fixtures, and signs it out."
 source "$tools_dir/emulator-actions.sh"
 source "$tools_dir/map-social-ui.sh"
-
-ui() {
-  local dump=/sdcard/social-ui-$RANDOM$RANDOM.xml
-  adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true
-  adb shell rm -f "$dump" >/dev/null 2>&1 || true
-}
 
 count() { { ui | grep -o "resource-id=\"$1\"" || true; } | wc -l | tr -d " "; }
 
 LIST_ON_SCREEN=0
 redact() { sed -E 's#(list-invite/|/l/)[^"&<> ]+#\1REDACTED#g'; }
-
-describe() {
-  echo "--- resumed activity"
-  adb shell dumpsys activity activities | grep -m 3 -E 'ResumedActivity|mFocusedApp' || true
-  echo "--- nodes on screen"
-  python3 -c '
-import sys, xml.etree.ElementTree as ET
-try:
-    root = ET.parse(sys.argv[1]).getroot()
-except Exception as error:
-    sys.exit(f"no UI dump: {error}")
-for n in root.iter("node"):
-    if n.get("resource-id") or n.get("text") or n.get("content-desc"):
-        print(n.get("package"), repr(n.get("resource-id")), repr(n.get("text")), repr(n.get("content-desc")))
-' "$1" || true
-  echo "--- crashes and app log"
-  adb logcat -d -b crash || true
-  adb logcat -d | grep -E 'AndroidRuntime|shelvr|Shelvr|convex' | tail -60 || true
-}
 
 fail() {
   {

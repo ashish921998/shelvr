@@ -7,74 +7,12 @@ PKG=app.shelvr.save.preview
 ACTIVITY=app.shelvr.save.MainActivity
 mkdir -p "$OUT"
 
-refuse() { echo "library-checks: $*" >&2; exit 2; }
-[[ ${ANDROID_SERIAL:-} == emulator-* ]] ||
-  refuse "set ANDROID_SERIAL to a disposable emulator (adb devices lists it as emulator-NNNN). The script installs over $PKG and clears its data, and the Expo preview build uses the same package."
-export ANDROID_SERIAL
-qemu=$(adb shell 'getprop ro.kernel.qemu; getprop ro.boot.qemu' 2>/dev/null | tr -d '\r' || true)
-[[ $qemu == *1* ]] || refuse "$ANDROID_SERIAL is not a running emulator"
-packages=$(adb shell pm list packages "$PKG" 2>&1) || refuse "could not list the packages on $ANDROID_SERIAL: $packages"
-if grep -qx "package:$PKG" <<<"${packages//$'\r'/}" && [[ ${REPLACE_INSTALL:-} != 1 ]]; then
-  refuse "$PKG is already installed on $ANDROID_SERIAL. Set REPLACE_INSTALL=1 to replace it and erase its data."
-fi
-
 tools_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$tools_dir/emulator-ui.sh"
-source "$tools_dir/emulator-actions.sh"
+require_disposable_emulator
 source "$tools_dir/session-library-ui.sh"
-
-ui() {
-  local dump=/sdcard/library-ui-$RANDOM$RANDOM.xml
-  adb shell uiautomator dump "$dump" >/dev/null 2>&1 && adb exec-out cat "$dump" 2>/dev/null || true
-  adb shell rm -f "$dump" >/dev/null 2>&1 || true
-}
-
-wait_for() {
-  local id=$1 want=${2:-} seconds=${3:-60} value
-  for ((i = 0; i < seconds; i += 2)); do
-    dismiss_system_dialog
-    if [[ -z $want ]]; then value=$(find_node "$id" present); else value=$(text "$id"); fi
-    if [[ -n $value && ( -z $want || $value == "$want" ) ]]; then
-      return 0
-    fi
-    sleep 2
-  done
-  log "FAIL: $id is '${value:-absent}', expected '${want:-present}' after ${seconds}s"
-  shot "failure-$id"
-  ui >"$OUT/failure-$id.xml"
-  adb logcat -d >"$OUT/logcat.txt" || true
-  describe "$OUT/failure-$id.xml"
-  exit 1
-}
-
-tap() {
-  local center
-  center=$(find_node "$1" center)
-  [[ -n $center ]] || { log "FAIL: nothing to tap at $1"; exit 1; }
-  adb shell input tap $center
-}
-
-kill_app() {
-  local pid i
-  pid=$(adb shell pidof "$PKG" | tr -d '\r')
-  for ((i = 0; i < 30; i += 3)); do
-    dismiss_system_dialog
-    adb shell input keyevent KEYCODE_HOME
-    sleep 2
-    adb shell am kill "$PKG"
-    sleep 1
-    if [[ -z $(adb shell pidof "$PKG" | tr -d '\r' || true) ]]; then
-      log "process $pid killed"
-      return 0
-    fi
-  done
-  log "FAIL: process $pid survived am kill for 30s"
-  shot failure-kill
-  ui >"$OUT/failure-kill.xml"
-  adb logcat -d >"$OUT/logcat.txt" || true
-  describe "$OUT/failure-kill.xml"
-  exit 1
-}
+source "$tools_dir/emulator-actions.sh"
+source "$tools_dir/map-social-ui.sh"
 
 back() {
   adb shell input keyevent KEYCODE_BACK
