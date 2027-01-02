@@ -31,6 +31,7 @@ enum DebugLaunch {
   @MainActor static func signIn(_ backend: Backend) async {
     guard startsSignedIn else { return }
     do { try await backend.signIn(.anonymous) } catch { fatalError("E2E sign-in failed: \(error)") }
+    guard backend.status == .signedIn else { fatalError("E2E sign-in ended \(backend.status)") }
   }
 
   static func skipOnboarding(for account: String) {
