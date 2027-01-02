@@ -81,7 +81,7 @@ struct StarterReelsSection: View {
         }
         .contentMargins(.horizontal, 20, for: .scrollContent)
       }
-      .sheet(item: $opened) { reel in StarterReelSheet(reel: reel, from: "explore") }
+      .sheet(item: $opened) { reel in StarterReelSheet(reel: reel, from: "explore").paletteSheet() }
     }
   }
 
@@ -150,7 +150,7 @@ struct StarterMapCard: View {
       .contentShape(.rect(cornerRadius: ShelvrStyle.Radius.story))
     }
     .padding(.horizontal, ShelvrStyle.Space.screen)
-    .sheet(isPresented: $opened) { StarterReelSheet(reel: reel, from: "map") }
+    .sheet(isPresented: $opened) { StarterReelSheet(reel: reel, from: "map").paletteSheet() }
   }
 }
 
@@ -161,6 +161,7 @@ struct StarterReelSheet: View {
   @Environment(\.copy) private var copy
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
+  @Environment(\.palette) private var palette
   @State private var playing = false
   @State private var saving = false
   @State private var billing: BillingDestination?
@@ -171,50 +172,49 @@ struct StarterReelSheet: View {
 
   var body: some View {
     let city = copy(reel.cityKey)
-    PaletteSheetBody { palette in
-      ScrollView {
-        VStack(alignment: .leading, spacing: 16) {
-          VStack(alignment: .leading, spacing: 4) {
-            Text(copy("aha.cityPlaces", ["city": city])).font(.title.bold()).accessibilityAddTraits(.isHeader)
-            Text(copy("aha.fromReel", ["handle": reel.creator])).font(.subheadline).foregroundStyle(palette.muted)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(copy("aha.cityPlaces", ["city": city])).font(.title.bold()).accessibilityAddTraits(.isHeader)
+          Text(copy("aha.fromReel", ["handle": reel.creator])).font(.subheadline).foregroundStyle(palette.muted)
+        }
+        HStack(alignment: .top, spacing: 14) {
+          ZStack {
+            StarterPoster(reel: reel)
+            ReelPlayer(url: reel.url.appending(path: "embed/"), playing: $playing)
+              .opacity(playing ? 1 : 0).allowsHitTesting(false)
           }
-          HStack(alignment: .top, spacing: 14) {
-            ZStack {
-              StarterPoster(reel: reel)
-              ReelPlayer(url: reel.url.appending(path: "embed/"), playing: $playing)
-                .opacity(playing ? 1 : 0).allowsHitTesting(false)
-            }
-            .frame(width: 128, height: 228)
-            .clipShape(.rect(cornerRadius: 18, style: .continuous))
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 10) {
-              ForEach(Array(reel.places.enumerated()), id: \.offset) { index, spot in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                  Text((index + 1).formatted()).font(.caption.bold()).foregroundStyle(palette.onInk)
-                    .frame(width: 22, height: 22).background(palette.ink, in: Circle())
-                  Text(spot.name).font(.body.weight(.semibold)).lineLimit(2)
-                }
+          .frame(width: 128, height: 228)
+          .clipShape(.rect(cornerRadius: 18, style: .continuous))
+          .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(reel.places.enumerated()), id: \.offset) { index, spot in
+              HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text((index + 1).formatted()).font(.caption.bold()).foregroundStyle(palette.onInk)
+                  .frame(width: 22, height: 22).background(palette.ink, in: Circle())
+                Text(spot.name).font(.body.weight(.semibold)).lineLimit(2)
               }
             }
-            .padding(.top, 4)
           }
-          OnboardingSampleMap(key: "starter-" + reel.id, names: reel.places.map(\.name), places: reel.coordinates, height: 220)
-          if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(palette.danger) }
-          Button(action: save) {
-            Label(copy(inLibrary ? "sharedLists.youSaved" : "starterReels.save"),
-              systemImage: inLibrary ? "checkmark" : "bookmark.fill")
-          }
-          .buttonStyle(ShelvrPrimaryStyle(compact: true))
-          .disabled(saving || inLibrary)
-          Button { openURL(reel.url) } label: {
-            Label(copy("starterReels.openReel"), systemImage: "arrow.up.right")
-          }
-          .buttonStyle(ShelvrSecondaryStyle(fills: true))
+          .padding(.top, 4)
         }
-        .padding(20)
+        OnboardingSampleMap(key: "starter-" + reel.id, names: reel.places.map(\.name), places: reel.coordinates, height: 220)
+        if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(palette.danger) }
+        Button(action: save) {
+          Label(copy(inLibrary ? "sharedLists.youSaved" : "starterReels.save"),
+            systemImage: inLibrary ? "checkmark" : "bookmark.fill")
+        }
+        .buttonStyle(ShelvrPrimaryStyle(compact: true))
+        .disabled(saving || inLibrary)
+        Button { openURL(reel.url) } label: {
+          Label(copy("starterReels.openReel"), systemImage: "arrow.up.right")
+        }
+        .buttonStyle(ShelvrSecondaryStyle(fills: true))
       }
-      .scrollBounceBehavior(.basedOnSize)
+      .padding(20)
     }
+    .scrollBounceBehavior(.basedOnSize)
+    .foregroundStyle(palette.foreground)
     .presentationDetents([.large])
     .presentationDragIndicator(.visible)
     .task {
@@ -281,18 +281,5 @@ private struct StarterPoster: View {
 
   var body: some View {
     Color.black.overlay { FirstRunPicture(name: reel.poster, ext: "jpg").scaledToFill() }.clipped()
-  }
-}
-
-private struct PaletteSheetBody<Content: View>: View {
-  @ViewBuilder let content: (HomeChromePalette) -> Content
-  @Environment(\.colorScheme) private var scheme
-
-  var body: some View {
-    let palette = HomeChromePalette(scheme).raised
-    content(palette)
-      .foregroundStyle(palette.foreground)
-      .environment(\.palette, palette)
-      .presentationBackground(palette.background)
   }
 }
