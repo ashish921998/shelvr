@@ -22,7 +22,7 @@ import {
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import { visitMatcher } from "./model/placeVisits";
 import { rateLimiter } from "./model/rateLimiter";
 
@@ -554,12 +554,7 @@ describe("listVisits", () => {
 
 async function withMaps(failures = 0) {
   let failed = 0;
-  await stubAppleMapsEnv();
-  const fetchMock = vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token") {
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-    }
+  const fetchMock = await stubAppleMaps(() => {
     if (failed < failures) {
       failed += 1;
       return new Response("busy", { status: 429 });
@@ -568,7 +563,6 @@ async function withMaps(failures = 0) {
       results: [{ country: "Portugal", countryCode: "pt" }],
     });
   });
-  vi.stubGlobal("fetch", fetchMock);
   return () =>
     fetchMock.mock.calls.filter(
       ([input]) => new URL(input).pathname === "/v1/reverseGeocode",
@@ -1453,16 +1447,10 @@ describe("the passport", () => {
   });
 
   it("finds the country past a malformed result", async () => {
-    await stubAppleMapsEnv();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: string) =>
-        new URL(input).pathname === "/v1/token"
-          ? Response.json({ accessToken: "maps", expiresInSeconds: 1800 })
-          : Response.json({
-              results: [{ countryCode: "PRT" }, { countryCode: "pt" }],
-            }),
-      ),
+    await stubAppleMaps(() =>
+      Response.json({
+        results: [{ countryCode: "PRT" }, { countryCode: "pt" }],
+      }),
     );
     const { backend, t, itemId, stamps } = await passportSetup();
     await settle(backend, () =>

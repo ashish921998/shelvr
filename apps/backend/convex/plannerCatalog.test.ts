@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import type { DatePlanResult } from "./model/datePlan";
 import type { EditorialCandidate } from "./model/editorialCandidates";
 import type { PlannerCatalogSource } from "./model/plannerCatalog";
@@ -155,11 +155,7 @@ const setConsent = (
 ) => base.run((ctx) => setTestConsent(ctx, userId, status));
 
 async function stubMaps(found: { name: string; category: string }[] = []) {
-  await stubAppleMapsEnv();
-  const fetchMock = vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token")
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
+  const fetchMock = await stubAppleMaps((url) => {
     if (url.pathname === "/v1/geocode")
       return Response.json({
         results: [
@@ -179,7 +175,6 @@ async function stubMaps(found: { name: string; category: string }[] = []) {
         })),
     });
   });
-  vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 

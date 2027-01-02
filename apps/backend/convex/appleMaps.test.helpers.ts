@@ -17,3 +17,17 @@ export async function stubAppleMapsEnv(): Promise<void> {
   vi.stubEnv("APPLE_MAPS_KEY_ID", "KEY1");
   vi.stubEnv("APPLE_MAPS_TEAM_ID", "TEAM1");
 }
+
+export async function stubAppleMaps(
+  answer: (url: URL) => Response | Promise<Response>,
+) {
+  await stubAppleMapsEnv();
+  const fetchMock = vi.fn(async (input: string) => {
+    const url = new URL(input);
+    return url.pathname === "/v1/token"
+      ? Response.json({ accessToken: "maps" })
+      : await answer(url);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}

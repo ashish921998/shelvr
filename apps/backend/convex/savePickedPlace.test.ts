@@ -2,7 +2,7 @@
 /// <reference types="vite/client" />
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import { newConvexTest, setTestConsent, signedInUser } from "./test.setup";
 import { saveErrorCode } from "./model/saveErrors";
 
@@ -13,12 +13,7 @@ afterEach(() => {
 });
 
 async function appleFinds(category: string | undefined, at = uba) {
-  await stubAppleMapsEnv();
-  const fetchMock = vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token") {
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-    }
+  const fetchMock = await stubAppleMaps(() => {
     return Response.json({
       results: [
         {
@@ -30,7 +25,6 @@ async function appleFinds(category: string | undefined, at = uba) {
       ],
     });
   });
-  vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 

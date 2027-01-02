@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api, components, internal } from "./_generated/api";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import { indexPlace } from "./model/placeIndex";
 import { foldedSearchName } from "./model/placeName";
 import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
@@ -30,41 +30,34 @@ async function withApple(
     { lat: number; lng: number; label?: string; status?: number }
   >,
 ) {
-  await stubAppleMapsEnv();
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: string) => {
-      const url = new URL(input);
-      if (url.pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-      const q = url.searchParams.get("q") ?? "";
-      const name = q.split(",")[0];
-      if (url.pathname === "/v1/geocode")
-        return Response.json({
-          results: [
-            {
-              name: q,
-              coordinate: { latitude: LISBON.lat, longitude: LISBON.lng },
-            },
-          ],
-        });
-      const at = found[name];
-      if (at?.status) return new Response(null, { status: at.status });
-      const label = at?.label ?? name;
+  await stubAppleMaps((url) => {
+    const q = url.searchParams.get("q") ?? "";
+    const name = q.split(",")[0];
+    if (url.pathname === "/v1/geocode")
       return Response.json({
-        results: at
-          ? [
-              {
-                name: label,
-                id: `ID-${label}`,
-                poiCategory: "Cafe",
-                coordinate: { latitude: at.lat, longitude: at.lng },
-              },
-            ]
-          : [],
+        results: [
+          {
+            name: q,
+            coordinate: { latitude: LISBON.lat, longitude: LISBON.lng },
+          },
+        ],
       });
-    }),
-  );
+    const at = found[name];
+    if (at?.status) return new Response(null, { status: at.status });
+    const label = at?.label ?? name;
+    return Response.json({
+      results: at
+        ? [
+            {
+              name: label,
+              id: `ID-${label}`,
+              poiCategory: "Cafe",
+              coordinate: { latitude: at.lat, longitude: at.lng },
+            },
+          ]
+        : [],
+    });
+  });
 }
 
 const cafe = (appleId: string, name = appleId) => ({

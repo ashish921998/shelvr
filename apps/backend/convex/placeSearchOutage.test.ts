@@ -1,9 +1,9 @@
 // @vitest-environment edge-runtime
 /// <reference types="vite/client" />
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import { insertSave, newConvexTest, signedInUser } from "./test.setup";
 
 const LISBON = { lat: 38.7223, lng: -9.1393 };
@@ -19,17 +19,10 @@ const lisbon: Reply = () =>
     results: [{ coordinate: { latitude: LISBON.lat, longitude: LISBON.lng } }],
   });
 
-function stubApple({ search = noResults, geocode = lisbon }) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (input: string) => {
-      const { pathname } = new URL(input);
-      if (pathname === "/v1/token")
-        return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-      return pathname === "/v1/geocode" ? geocode() : search();
-    }),
+const stubApple = ({ search = noResults, geocode = lisbon }) =>
+  stubAppleMaps(({ pathname }) =>
+    pathname === "/v1/geocode" ? geocode() : search(),
   );
-}
 
 async function setup() {
   const base = newConvexTest();
@@ -91,8 +84,6 @@ async function setup() {
   };
 }
 
-beforeEach(stubAppleMapsEnv);
-
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -108,7 +99,7 @@ const SEARCHES = [
 
 describe.each(SEARCHES)("the %s place search", (name) => {
   it("says search is unavailable when Apple refuses the search", async () => {
-    stubApple({ search: tooMany });
+    await stubApple({ search: tooMany });
     expect(await (await setup())[name]()).toEqual({
       available: false,
       places: [],
@@ -116,7 +107,7 @@ describe.each(SEARCHES)("the %s place search", (name) => {
   });
 
   it("says nothing was found when Apple answers with no results", async () => {
-    stubApple({});
+    await stubApple({});
     expect(await (await setup())[name]()).toEqual({
       available: true,
       places: [],
@@ -132,7 +123,7 @@ describe.each(["trip", "list"] as const)(
       ["refuses it", forbidden],
       ["sends a broken reply", broken],
     ])("says search is unavailable when Apple %s", async (_label, geocode) => {
-      stubApple({ geocode });
+      await stubApple({ geocode });
       expect(await (await setup())[name]()).toEqual({
         available: false,
         places: [],
@@ -140,7 +131,7 @@ describe.each(["trip", "list"] as const)(
     });
 
     it("finds nothing when Apple does not know the city", async () => {
-      stubApple({ geocode: noResults });
+      await stubApple({ geocode: noResults });
       expect(await (await setup())[name]()).toEqual({
         available: true,
         places: [],

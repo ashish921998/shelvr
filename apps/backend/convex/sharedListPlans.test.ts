@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { stubAppleMapsEnv } from "./appleMaps.test.helpers";
+import { stubAppleMaps } from "./appleMaps.test.helpers";
 import type { DatePlanResult } from "./model/datePlan";
 import {
   joiner,
@@ -23,18 +23,7 @@ const RED_FROG = {
   city: "Lisbon",
 };
 
-async function stubMaps() {
-  await stubAppleMapsEnv();
-  const fetchMock = vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token") {
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-    }
-    return Response.json({ results: [] });
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
+const stubMaps = () => stubAppleMaps(() => Response.json({ results: [] }));
 
 function stopNames(result: DatePlanResult): string[] {
   return result.stops.map((stop) => stop.name);
@@ -179,11 +168,7 @@ describe("makeDatePlan from a shared list", () => {
 });
 
 function appleOffering(names: string[]) {
-  return vi.fn(async (input: string) => {
-    const url = new URL(input);
-    if (url.pathname === "/v1/token") {
-      return Response.json({ accessToken: "maps", expiresInSeconds: 1800 });
-    }
+  return stubAppleMaps((url) => {
     const category = url.searchParams
       .get("includePoiCategories")
       ?.split(",")[0];
@@ -240,8 +225,7 @@ describe("a save's tags on a shared list", () => {
 
 describe("a place you went", () => {
   it("is not suggested back on a date", async () => {
-    await stubMaps();
-    vi.stubGlobal("fetch", appleOffering(["Red Frog", "Blue Frog"]));
+    await appleOffering(["Red Frog", "Blue Frog"]);
     const { base, owner, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     const frog = await bo.t.mutation(api.sharedLists.addSharedListPlace, {
@@ -262,8 +246,7 @@ describe("a place you went", () => {
   });
 
   it("is not suggested back on a trip", async () => {
-    await stubMaps();
-    vi.stubGlobal("fetch", appleOffering(["Red Frog", "Blue Frog"]));
+    await appleOffering(["Red Frog", "Blue Frog"]);
     const { base, owner, token, listId } = await listWithOwner();
     const bo = await joiner(base, token);
     const frog = await bo.t.mutation(api.sharedLists.addSharedListPlace, {
