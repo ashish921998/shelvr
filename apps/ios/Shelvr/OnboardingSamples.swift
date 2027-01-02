@@ -1,5 +1,6 @@
 import MapKit
 import ShelvrInbox
+import ShelvrKit
 import SwiftUI
 import WebKit
 
@@ -207,6 +208,7 @@ struct OnboardingReelCard: View {
   let embed: URL
   let creator: String
   let result: String
+  let onSignal: (ReelSignal) -> Void
   let onShare: () -> Void
   @Environment(\.copy) private var copy
   @Environment(\.palette) private var palette
@@ -218,7 +220,7 @@ struct OnboardingReelCard: View {
     ZStack(alignment: .topLeading) {
       Color.black
       Color.clear.overlay { FirstRunPicture(name: poster, ext: "jpg").scaledToFill() }.clipped()
-      ReelPlayer(url: embed, playing: $playing).opacity(playing ? 1 : 0).allowsHitTesting(false)
+      ReelPlayer(url: embed, playing: $playing, onSignal: onSignal).opacity(playing ? 1 : 0).allowsHitTesting(false)
       LinearGradient(stops: [.init(color: .black.opacity(0.6), location: 0), .init(color: .black.opacity(0.15), location: 0.45),
         .init(color: .clear, location: 0.6)], startPoint: .top, endPoint: .bottom).allowsHitTesting(false)
       VStack(alignment: .leading, spacing: 8) {
@@ -269,8 +271,9 @@ struct OnboardingReelCard: View {
 struct ReelPlayer: UIViewRepresentable {
   let url: URL
   @Binding var playing: Bool
+  var onSignal: ((ReelSignal) -> Void)?
 
-  func makeCoordinator() -> Coordinator { Coordinator(playing: $playing) }
+  func makeCoordinator() -> Coordinator { Coordinator(playing: $playing, onSignal: onSignal) }
 
   func makeUIView(context: Context) -> WKWebView {
     let config = WKWebViewConfiguration()
@@ -285,6 +288,7 @@ struct ReelPlayer: UIViewRepresentable {
     web.backgroundColor = .black
     web.scrollView.isScrollEnabled = false
     web.isUserInteractionEnabled = false
+    web.navigationDelegate = context.coordinator
     web.load(URLRequest(url: url))
     return web
   }
@@ -292,17 +296,42 @@ struct ReelPlayer: UIViewRepresentable {
   func updateUIView(_ view: WKWebView, context: Context) {}
 
   static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+    view.navigationDelegate = nil
     view.configuration.userContentController.removeScriptMessageHandler(forName: "reel")
   }
 
-  final class Coordinator: NSObject, WKScriptMessageHandler {
+  final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let playing: Binding<Bool>
-    init(playing: Binding<Bool>) { self.playing = playing }
+    let onSignal: ((ReelSignal) -> Void)?
+    private var signalled = false
+    init(playing: Binding<Bool>, onSignal: ((ReelSignal) -> Void)?) {
+      self.playing = playing
+      self.onSignal = onSignal
+    }
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
       let body = message.body as? String
       playing.wrappedValue = body == "playing"
-      if body == "missing" || body == "failed" { Analytics.failure("onboarding_reel_unavailable") }
+      if let signal = ReelSignal(message: body) { report(signal) }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+      navigationFailed(error)
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+      navigationFailed(error)
+    }
+
+    private func navigationFailed(_ error: any Error) {
+      guard !signalled, let failure = ReelFailure.navigation(error) else { return }
+      report(.failed(failure))
+    }
+
+    private func report(_ signal: ReelSignal) {
+      signalled = true
+      if let failure = signal.failure { Analytics.failure("onboarding_reel_unavailable", reason: failure.rawValue) }
+      onSignal?(signal)
     }
   }
 
@@ -310,14 +339,14 @@ struct ReelPlayer: UIViewRepresentable {
   (function () {
     var post = function (message) { window.webkit.messageHandlers.reel.postMessage(message); };
     var found = /video_url\\*"\s*:\s*\\*"(.*?)\\*"/.exec(document.documentElement.innerHTML);
-    if (!found) { post("missing"); return; }
+    if (!found) { post("video_url_missing"); return; }
     var src = found[1].replace(/\\/g, "").replace(/u0026/g, "&");
     var failed = false;
     var video = document.createElement("video");
-    var fail = function (error) {
+    var fail = function (reason) {
       if (failed) return;
       failed = true;
-      post("failed");
+      post(reason);
     };
     video.src = src;
     video.muted = true;
@@ -327,10 +356,14 @@ struct ReelPlayer: UIViewRepresentable {
     video.setAttribute("playsinline", "");
     video.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:2147483647";
     video.addEventListener("playing", function () { post("playing"); }, { once: true });
-    video.addEventListener("error", fail);
+    video.addEventListener("error", function () { fail("media_error"); });
     document.body.appendChild(video);
     var playing = video.play();
-    if (playing && playing.catch) playing.catch(fail);
+    if (playing && playing.catch) playing.catch(function (error) {
+      var name = error && error.name;
+      if (name === "AbortError") return;
+      fail(name === "NotAllowedError" ? "autoplay_rejected" : name === "NotSupportedError" ? "media_error" : "unknown");
+    });
   })();
   """#
 }

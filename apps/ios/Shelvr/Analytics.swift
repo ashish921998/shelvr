@@ -128,12 +128,12 @@ enum Analytics {
     capture("item_deleted", properties)
   }
 
-  static func failure(_ event: String) {
-    CrashReporting.failure(event)
+  static func failure(_ event: String, reason: String? = nil) {
+    CrashReporting.failure(event, reason: reason)
     guard enabled else { return }
-    PostHogSDK.shared.captureException(NSError(domain: "Shelvr", code: 1), properties: [
-      "error_event": event, "$exception_fingerprint": event, "$issue_name": event
-    ])
+    var properties = ["error_event": event, "$exception_fingerprint": event, "$issue_name": event]
+    properties["failure_reason"] = reason
+    PostHogSDK.shared.captureException(NSError(domain: "Shelvr", code: 1), properties: properties)
   }
 
   private static func registerContext() {
