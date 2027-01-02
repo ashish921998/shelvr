@@ -106,7 +106,7 @@ jobs:
             "INFOPLIST_KEY_CFBundleDisplayName=Shelvr E2E" SHELVR_URL_SCHEME=shelvr-e2e \
             SHELVR_CONVEX_URL=http://127.0.0.1:1 SHELVR_REVENUECAT_KEY= \
             SHELVR_POSTHOG_TOKEN= SHELVR_SENTRY_DSN= > "$RUNNER_TEMP/timing.log" || { tail -30 "$RUNNER_TEMP/timing.log"; exit 1; }
-          tail -45 "$RUNNER_TEMP/timing.log" | grep -E '^[a-zA-Z]+[[:space:]]+\(|BUILD|TEST|Timing|cache hit' || :
+          tail -135 "$RUNNER_TEMP/timing.log" | grep -E '^[a-zA-Z]+[[:space:]]+\(|BUILD|TEST|Timing|cache hit' || :
           grep -E 'cache hit|cache miss|caching is disabled|[Cc]ompilation [Cc]ache' "$RUNNER_TEMP/timing.log" | cut -c 1-150 | head -8 || :
           du -sh "$RUNNER_TEMP"/journeys/* "$RUNNER_TEMP"/compiler "$HOME"/Library/Developer/Xcode/DerivedData/* || :
           du -sh "$RUNNER_TEMP"/journeys/Build/* "$RUNNER_TEMP"/journeys/SourcePackages/* || :
