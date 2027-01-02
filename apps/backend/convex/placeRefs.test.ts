@@ -18,7 +18,7 @@ import {
   LISBON,
   snapshot,
   store,
-  OVERTURE_RELEASE,
+  importCatalog,
 } from "./placeRefs.test.helpers";
 import {
   expectProviderRefsConsistent,
@@ -381,10 +381,7 @@ describe("canonical resolution", () => {
       city: "Lisbon",
       places: [{ name: "Juniper", ...LISBON, appleId: "apple_new" }],
     });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...catalog("o_new", undefined, "Juniper"), ...LISBON }],
-    });
+    await importCatalog(t, [catalog("o_new", undefined, "Juniper")]);
     const results = await user.query(api.places.searchCatalog, {
       text: "Juniper",
     });
@@ -494,13 +491,10 @@ describe("catalog writers", () => {
 
   it("writes nothing when the same Overture batch is imported again", async () => {
     const t = newConvexTest();
-    const batch = {
-      release: OVERTURE_RELEASE,
-      places: [catalog("o_1", "apple_1"), catalog("o_2")],
-    };
-    await t.mutation(internal.places.storeCatalog, batch);
+    const batch = [catalog("o_1", "apple_1"), catalog("o_2")];
+    await importCatalog(t, batch);
     const first = await snapshot(t);
-    expect(await t.mutation(internal.places.storeCatalog, batch)).toEqual({
+    expect(await importCatalog(t, batch)).toEqual({
       added: 0,
       existing: 2,
       conflicts: 0,
@@ -512,26 +506,23 @@ describe("catalog writers", () => {
   it("leaves no venue or reference behind when a later record in the batch is malformed", async () => {
     const t = newConvexTest();
     await expect(
-      t.mutation(internal.places.storeCatalog, {
-        release: OVERTURE_RELEASE,
-        places: [catalog("o_1", "apple_1"), { ...catalog("o_2"), lat: 91 }],
-      }),
+      importCatalog(t, [
+        catalog("o_1", "apple_1"),
+        { ...catalog("o_2"), lat: 91 },
+      ]),
     ).rejects.toThrow("Invalid catalog place");
     expect(await snapshot(t)).toEqual({ places: [], refs: [], reviews: [] });
   });
 
   it("refuses an Overture record whose Apple id another venue holds, keeping both", async () => {
     const t = newConvexTest();
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [catalog("o_1", "apple_1"), catalog("o_2", "apple_2")],
-    });
+    await importCatalog(t, [
+      catalog("o_1", "apple_1"),
+      catalog("o_2", "apple_2"),
+    ]);
     const before = await snapshot(t);
     expect(
-      await t.mutation(internal.places.storeCatalog, {
-        release: OVERTURE_RELEASE,
-        places: [catalog("o_2", "apple_1"), catalog("o_3")],
-      }),
+      await importCatalog(t, [catalog("o_2", "apple_1"), catalog("o_3")]),
     ).toEqual({ added: 1, existing: 0, conflicts: 1 });
     const after = await snapshot(t);
     expect(after.places.slice(0, 2)).toEqual(before.places);
@@ -554,17 +545,11 @@ describe("catalog import regressions", () => {
         appleId: "a1",
       });
     });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [juniper],
-    });
-    const args = {
-      release: OVERTURE_RELEASE,
-      places: [{ ...juniper, appleId: "a1" }],
-    };
-    await t.mutation(internal.places.storeCatalog, args);
+    await importCatalog(t, [juniper]);
+    const pair = [{ ...juniper, appleId: "a1" }];
+    await importCatalog(t, pair);
     const a = await t.action(internal.placeRefs.audit, {});
-    await t.mutation(internal.places.storeCatalog, args);
+    await importCatalog(t, pair);
     const b = await t.action(internal.placeRefs.audit, {});
     expect([a.places.uniqueIdsWithoutRef, a.refs.refs, b.refs.refs]).toEqual([
       0, 2, 2,
@@ -590,17 +575,11 @@ describe("catalog import regressions", () => {
           matchedAt: 1,
         });
     });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [juniper],
-    });
-    const result = await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [
-        { ...juniper, overtureId: "other" },
-        { ...juniper, appleId: "a1" },
-      ],
-    });
+    await importCatalog(t, [juniper]);
+    const result = await importCatalog(t, [
+      { ...juniper, overtureId: "other" },
+      { ...juniper, appleId: "a1" },
+    ]);
     expect(result).toMatchObject({ added: 1, conflicts: 1 });
   });
 
@@ -632,14 +611,8 @@ describe("catalog import regressions", () => {
         });
       return placeId;
     });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [juniper],
-    });
-    const result = await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...juniper, appleId: "a1" }],
-    });
+    await importCatalog(t, [juniper]);
+    const result = await importCatalog(t, [{ ...juniper, appleId: "a1" }]);
     expect(result).toEqual({ added: 0, existing: 1, conflicts: 0 });
     const { places, reviews } = await snapshot(t);
     expect(places.find((place) => place.overtureId === "o1")?._id).toBe(
@@ -676,10 +649,7 @@ describe("catalog import regressions", () => {
       });
     });
     const before = await snapshot(t);
-    const result = await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...juniper, appleId: "a1" }],
-    });
+    const result = await importCatalog(t, [{ ...juniper, appleId: "a1" }]);
     expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
     const after = await snapshot(t);
     expect(after.places).toEqual(before.places);
@@ -714,10 +684,7 @@ describe("catalog import regressions", () => {
       return { curated, row };
     });
     const before = await snapshot(t);
-    const result = await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...juniper, appleId: "a1" }],
-    });
+    const result = await importCatalog(t, [{ ...juniper, appleId: "a1" }]);
     expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
     const after = await snapshot(t);
     expect(after.places).toEqual(before.places);
@@ -767,10 +734,7 @@ describe("catalog import regressions", () => {
       });
       return { curated, row, other };
     });
-    const result = await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...juniper, appleId: "a1" }],
-    });
+    const result = await importCatalog(t, [{ ...juniper, appleId: "a1" }]);
     expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
     const { reviews } = await snapshot(t);
     expect(reviews).toHaveLength(1);
@@ -819,10 +783,7 @@ describe("catalog import regressions", () => {
       });
       return { curated, row };
     });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...juniper, appleId: "a1" }],
-    });
+    await importCatalog(t, [{ ...juniper, appleId: "a1" }]);
     const { reviews } = await snapshot(t);
     expect(reviews).toHaveLength(1);
     expect(reviews[0]?.placeIds).toHaveLength(5);
@@ -856,29 +817,13 @@ describe("catalog import regressions", () => {
 
   it("retired overture replay cannot overwrite active catalog data", async () => {
     const t = newConvexTest();
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [juniper],
-    });
-    await t.run(async (ctx) => {
-      const place = await ctx.db.query("places").first();
-      if (place === null) throw new Error("no place");
-      await setProviderRef(ctx, {
-        placeId: place._id,
-        provider: "overture",
-        ref: "o2",
-        mode: "replace",
-        matchedBy: "editor",
-      });
-    });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...juniper, overtureId: "o2", name: "New Name" }],
-    });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [juniper],
-    });
+    await importCatalog(t, [juniper]);
+    const { places } = await snapshot(t);
+    await setRef(t, places[0]._id, "overture", "o2", "replace");
+    await importCatalog(t, [
+      { ...juniper, overtureId: "o2", name: "New Name" },
+    ]);
+    await importCatalog(t, [juniper]);
     expect((await t.run((ctx) => ctx.db.query("places").first()))?.name).toBe(
       "New Name",
     );
@@ -886,36 +831,14 @@ describe("catalog import regressions", () => {
 });
 
 describe("retired ids in a catalog import", () => {
-  const c = {
-    name: "Juniper",
-    city: "Lisbon",
-    lat: 38.72,
-    lng: -9.14,
-    overtureId: "o1",
-    kind: "coffee" as const,
-  };
+  const c = catalog("o1", undefined, "Juniper");
 
   it("a retired id with no replacement cannot refresh the catalog", async () => {
     const t = newConvexTest();
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [c],
-    });
-    await t.run(async (ctx) => {
-      const place = await ctx.db.query("places").first();
-      if (!place) throw Error();
-      await setProviderRef(ctx, {
-        placeId: place._id,
-        provider: "overture",
-        ref: "o1",
-        mode: "retire",
-        matchedBy: "editor",
-      });
-    });
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...c, name: "Stale", lat: 41 }],
-    });
+    await importCatalog(t, [c]);
+    const { places } = await snapshot(t);
+    await setRef(t, places[0]._id, "overture", "o1", "retire");
+    await importCatalog(t, [{ ...c, name: "Stale", lat: 41 }]);
     expect(await t.run((ctx) => ctx.db.query("places").first())).toMatchObject({
       name: c.name,
       lat: c.lat,
@@ -924,35 +847,20 @@ describe("retired ids in a catalog import", () => {
 
   it("a current Apple id cannot carry catalog fields for a retired Overture id", async () => {
     const t = newConvexTest();
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...c, appleId: "a1" }],
-    });
-    await t.run(async (ctx) => {
-      const place = await ctx.db.query("places").first();
-      if (!place) throw Error();
-      await setProviderRef(ctx, {
-        placeId: place._id,
-        provider: "overture",
-        ref: "o2",
-        mode: "replace",
-        matchedBy: "editor",
-      });
-    });
-    const report = await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [
-        {
-          ...c,
-          appleId: "a1",
-          name: "Stale",
-          lat: 41,
-          lng: -8,
-          city: "Porto",
-          kind: "drinks",
-        },
-      ],
-    });
+    await importCatalog(t, [{ ...c, appleId: "a1" }]);
+    const { places } = await snapshot(t);
+    await setRef(t, places[0]._id, "overture", "o2", "replace");
+    const report = await importCatalog(t, [
+      {
+        ...c,
+        appleId: "a1",
+        name: "Stale",
+        lat: 41,
+        lng: -8,
+        city: "Porto",
+        kind: "drinks",
+      },
+    ]);
     expect(report).toEqual({ added: 0, existing: 1, conflicts: 0 });
     expect(await t.run((ctx) => ctx.db.query("places").first())).toMatchObject({
       name: "Juniper",
@@ -967,30 +875,15 @@ describe("retired ids in a catalog import", () => {
 
   it("keeps both venues and records the retired Overture id for review", async () => {
     const t = newConvexTest();
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [c],
-    });
-    await t.run(async (ctx) => {
-      const place = await ctx.db.query("places").first();
-      if (!place) throw Error();
-      await setProviderRef(ctx, {
-        placeId: place._id,
-        provider: "overture",
-        ref: "o2",
-        mode: "replace",
-        matchedBy: "editor",
-      });
-    });
+    await importCatalog(t, [c]);
+    const { places } = await snapshot(t);
+    await setRef(t, places[0]._id, "overture", "o2", "replace");
     await t.mutation(internal.places.store, {
       city: "Porto",
       places: [{ name: "Other", lat: 41, lng: -8, appleId: "a1" }],
     });
     const before = await snapshot(t);
-    const result = await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [{ ...c, appleId: "a1" }],
-    });
+    const result = await importCatalog(t, [{ ...c, appleId: "a1" }]);
     expect(result).toEqual({ added: 0, existing: 0, conflicts: 1 });
     const after = await snapshot(t);
     expect(after.places).toEqual(before.places);

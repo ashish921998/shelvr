@@ -1,4 +1,4 @@
-import type { WithoutSystemFields } from "convex/server";
+import type { FunctionArgs, WithoutSystemFields } from "convex/server";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import { foldedSearchName } from "./model/placeName";
@@ -53,6 +53,15 @@ export const store = (
     city: "Lisbon",
     places: [{ name, ...LISBON, appleId }],
     ...(source ? { source } : {}),
+  });
+
+export const importCatalog = (
+  t: TestBackend,
+  places: FunctionArgs<typeof internal.places.storeCatalog>["places"],
+) =>
+  t.mutation(internal.places.storeCatalog, {
+    release: OVERTURE_RELEASE,
+    places,
   });
 
 export const catalog = (

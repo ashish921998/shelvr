@@ -10,7 +10,7 @@ import {
   LISBON,
   snapshot,
   store,
-  OVERTURE_RELEASE,
+  importCatalog,
 } from "./placeRefs.test.helpers";
 import {
   expectProviderRefsConsistent,
@@ -204,10 +204,7 @@ describe("placeRefs backfill", () => {
     expect((await snapshot(t)).refs.length).toBeLessThan(4);
     await store(t, "a1", "Apple Only", "https://example.com/new");
     await store(t, "a9", "Brand New");
-    await t.mutation(internal.places.storeCatalog, {
-      release: OVERTURE_RELEASE,
-      places: [catalog("o1")],
-    });
+    await importCatalog(t, [catalog("o1")]);
     await backfill(t, { pageSize: 2 });
     const report = await t.action(internal.placeRefs.audit, {});
     expect(report.readiness).toMatchObject({ ready: true, blocking: [] });
