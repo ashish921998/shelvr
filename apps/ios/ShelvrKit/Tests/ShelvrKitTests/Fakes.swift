@@ -141,3 +141,22 @@ func jwt(lifetime: TimeInterval, issuedAt: TimeInterval = 1_800_000_000, subject
 func tokens(_ name: String, lifetime: TimeInterval = 3600, subject: String = "user") -> AuthTokens {
   AuthTokens(token: jwt(lifetime: lifetime, subject: subject) + name, refreshToken: "refresh-\(name)")
 }
+
+class StubProtocol: URLProtocol, @unchecked Sendable {
+  class var session: URLSession {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [self]
+    return URLSession(configuration: config)
+  }
+
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func stopLoading() {}
+
+  func reply(_ status: Int, _ body: String? = nil) {
+    let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+    if let body { client?.urlProtocol(self, didLoad: Data(body.utf8)) }
+    client?.urlProtocolDidFinishLoading(self)
+  }
+}

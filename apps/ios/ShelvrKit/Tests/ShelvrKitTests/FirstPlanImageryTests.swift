@@ -3,8 +3,7 @@ import Testing
 @testable import ShelvrKit
 
 @Test func coverFollowsBothTheCityAndTheChosenActivity() throws {
-  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    .appendingPathComponent("../../../Shelvr/PlanPictures")
+  let folder = appSources.appendingPathComponent("PlanPictures")
   var progress = OnboardingProgress()
   progress.choose(goal: "date")
   progress.city = "miami"
@@ -30,11 +29,8 @@ import Testing
 }
 
 @Test func stopArtworkBelongsToTheItineraryAndShipsOffline() throws {
-  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    .appendingPathComponent("../../../Shelvr")
-  let data = try Data(contentsOf: folder.appendingPathComponent("FirstPlans.json"))
-  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: data)
-  let pictures = folder.appendingPathComponent("StopPictures")
+  let cities: [String: FirstPlan.City] = try appJSON("FirstPlans.json")
+  let pictures = appSources.appendingPathComponent("StopPictures")
   var used = Set<String>()
   for (city, plan) in cities {
     let stops = Set(plan.days.flatMap { $0 } + [plan.dinner, plan.drinks, plan.dessert, plan.walk,

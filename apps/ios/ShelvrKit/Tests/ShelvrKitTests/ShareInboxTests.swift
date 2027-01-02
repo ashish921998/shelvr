@@ -50,14 +50,12 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
 
 @MainActor @Test func sharesQueuedBeforeSignInArePrivateToTheFirstAccountAndOutliveSignOut() async throws {
   try await withShareInbox { inbox in
-    let old = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/previous")], in: old)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/previous")], in: inbox.stage(owner: "first"))
     try inbox.activate(nil)
     #expect(try inbox.batches().count == 1)
 
-    let stage = try inbox.stage(owner: nil)
     let incoming = InboxPayload(kind: .link, value: "https://example.com/pending")
-    try inbox.publish([incoming], in: stage)
+    try inbox.publish([incoming], in: inbox.stage(owner: nil))
     try inbox.activate(nil)
     #expect(try inbox.batches().count == 2)
 
@@ -76,8 +74,7 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
 
 @MainActor @Test func discardingAllRemovesEveryQueuedShareAndTheOwner() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: stage)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: inbox.stage(owner: "first"))
     let unfinished = try inbox.stage(owner: "first")
     try inbox.discardAll()
     #expect(try inbox.batches().isEmpty)
@@ -89,8 +86,7 @@ func withShareInbox(_ run: (ShareInbox) async throws -> Void) async throws {
 @MainActor @Test func discardingAllKeepsGoingPastAShareItCannotRemove() async throws {
   try await withShareInbox { inbox in
     for value in ["https://example.com/stuck", "https://example.com/other"] {
-      let stage = try inbox.stage(owner: "first")
-      try inbox.publish([InboxPayload(kind: .link, value: value)], in: stage)
+      try inbox.publish([InboxPayload(kind: .link, value: value)], in: inbox.stage(owner: "first"))
     }
     let stuck = try #require(inbox.batches().first)
     try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: stuck.path)
@@ -112,14 +108,12 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
 
 @MainActor @Test func accountSharesExpireThirtyDaysAfterSignOutNotAfterTheyWereMade() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: stage)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: inbox.stage(owner: "first"))
     try backdate(try #require(inbox.batches().first), days: 60)
     try inbox.activate(nil)
     #expect(try queuedLinks(inbox) == ["https://example.com/account"])
 
-    let unsigned = try inbox.stage(owner: nil)
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/unsigned")], in: unsigned)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/unsigned")], in: inbox.stage(owner: nil))
     try backdate(inbox.directory.appending(path: "signed-out"), days: 31)
     try inbox.activate(nil)
     #expect(try queuedLinks(inbox) == ["https://example.com/unsigned"])
@@ -128,8 +122,7 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
 
 @MainActor @Test func signingBackInRestartsTheSignedOutClock() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: stage)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/account")], in: inbox.stage(owner: "first"))
     try inbox.activate(nil)
     try backdate(inbox.directory.appending(path: "signed-out"), days: 31)
     try inbox.activate("first")
@@ -183,9 +176,8 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
 
 @MainActor @Test func preservesTheOrderOfDoubleDigitAttachmentIndexes() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
     let shares = (0..<12).map { InboxPayload(kind: .link, value: "https://example.com/\($0)") }
-    try inbox.publish(shares, in: stage)
+    try inbox.publish(shares, in: inbox.stage(owner: "first"))
     var received: [String] = []
     let refusal = try await inbox.drain(owner: "first") { received.append($0.operationID) }
     #expect(refusal == nil)
@@ -270,8 +262,7 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
 
 @MainActor @Test func aCorruptManifestCanStillBeDiscardedByItsOwner() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com")], in: stage)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com")], in: inbox.stage(owner: "first"))
     let batch = try #require(inbox.batches().first)
     let manifest = try #require(inbox.manifests(in: batch).first)
     try Data([0]).write(to: manifest)
@@ -326,12 +317,11 @@ private func queuedLinks(_ inbox: ShareInbox) throws -> Set<String> {
 
 @MainActor @Test func queuedLinksListOnlyTheActiveOwnersLinksWithoutASpace() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
     let link = InboxPayload(kind: .link, value: "https://www.instagram.com/reel/Da1LtsNRybN/?igsh=abc")
     let note = InboxPayload(kind: .note, value: "fixture")
     let spoken = InboxPayload(kind: .link, value: "https://example.com/spoken", siri: true)
     let filed = InboxPayload(kind: .link, value: "https://example.com/filed", siri: true, spaceID: "space-fixture")
-    try inbox.publish([link, note, spoken, filed], in: stage)
+    try inbox.publish([link, note, spoken, filed], in: inbox.stage(owner: "first"))
 
     let queued = inbox.queuedLinks(owner: "first")
     #expect(Set(queued.map { $0.link }) == [link.value, spoken.value])

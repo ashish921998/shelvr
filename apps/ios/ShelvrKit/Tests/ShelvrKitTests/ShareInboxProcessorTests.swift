@@ -67,8 +67,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
   try await withShareInbox { inbox in
     try inbox.activate(nil)
     let note = try #require(ShareAttachment.payloads([.caption(" Café près du parc \n")]).first)
-    let stage = try inbox.stage(owner: nil)
-    try inbox.publish([note], in: stage)
+    try inbox.publish([note], in: inbox.stage(owner: nil))
 
     let saver = RecordingShareSaver()
     saver.userID = "next"
@@ -89,8 +88,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
       category: "Bakery")
     let shared = try place.payload(operationID: "place:a")
     let spoken = try place.payload(operationID: "place:b", siri: true)
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([shared, spoken], in: stage)
+    try inbox.publish([shared, spoken], in: inbox.stage(owner: "first"))
     let saver = RecordingShareSaver()
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
     var siriCalls = 0
@@ -103,9 +101,8 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
 
 @MainActor @Test func aShareQueuedBeforeSignOutIsSavedWhenTheSameAccountSignsBackIn() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
     let link = InboxPayload(kind: .link, value: "https://example.com/reel")
-    try inbox.publish([link], in: stage)
+    try inbox.publish([link], in: inbox.stage(owner: "first"))
 
     let saver = RecordingShareSaver()
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
@@ -119,8 +116,7 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
 
 @MainActor @Test func aShareQueuedBeforeSignOutNeverReachesTheNextAccount() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: stage)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/reel")], in: inbox.stage(owner: "first"))
 
     let saver = RecordingShareSaver()
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
@@ -136,9 +132,8 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
 @MainActor @Test func aDrainFinishesAnInterruptedClaimBeforePruningTheInbox() async throws {
   try await withShareInbox { inbox in
     try inbox.activate(nil)
-    let stage = try inbox.stage(owner: nil)
     let link = InboxPayload(kind: .link, value: "https://example.com/deferred")
-    try inbox.publish([link], in: stage)
+    try inbox.publish([link], in: inbox.stage(owner: nil))
     try Data("first".utf8).write(to: inbox.directory.appending(path: "owner"))
 
     let saver = RecordingShareSaver()
@@ -180,12 +175,10 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
 @MainActor @Test func processorOnlySendsCurrentOwnerSharesAndHoldsARefusedLink() async throws {
   try await withShareInbox { inbox in
     try inbox.activate("second")
-    let otherStage = try inbox.stage(owner: "second")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/other")], in: otherStage)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/other")], in: inbox.stage(owner: "second"))
     try inbox.activate("first")
-    let stage = try inbox.stage(owner: "first")
     let link = InboxPayload(kind: .link, value: "https://example.com/first")
-    try inbox.publish([link], in: stage)
+    try inbox.publish([link], in: inbox.stage(owner: "first"))
 
     let saver = RecordingShareSaver()
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
@@ -245,9 +238,8 @@ private final class RecordingPhotoMutations: PhotoMutationClient {
     saver.userID = "second"
     try processor.updateOwner()
     #expect(inbox.activeOwner == "second")
-    let secondStage = try inbox.stage(owner: "second")
     let link = InboxPayload(kind: .link, value: "https://example.com/second")
-    try inbox.publish([link], in: secondStage)
+    try inbox.publish([link], in: inbox.stage(owner: "second"))
 
     release.open()
     await #expect(throws: ShareInboxError.ownerChanged) { _ = try await firstDrain.value }
@@ -268,9 +260,8 @@ private func queuePhoto(in inbox: ShareInbox) throws {
 
 @MainActor @Test func aDrainRetriesActivationAfterTheOwnerMarkerWriteRecovers() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
     let link = InboxPayload(kind: .link, value: "https://example.com/retry-owner")
-    try inbox.publish([link], in: stage)
+    try inbox.publish([link], in: inbox.stage(owner: "first"))
 
     let saver = RecordingShareSaver()
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
@@ -289,8 +280,7 @@ private func queuePhoto(in inbox: ShareInbox) throws {
 
 @MainActor @Test func typedInboxKeepsTheOperationIDOfAQueuedSiriNote() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .note, value: "coffee", operationID: "siri:fixture", siri: true)], in: stage)
+    try inbox.publish([InboxPayload(kind: .note, value: "coffee", operationID: "siri:fixture", siri: true)], in: inbox.stage(owner: "first"))
     let saver = RecordingShareSaver()
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
 
@@ -303,9 +293,8 @@ private func queuePhoto(in inbox: ShareInbox) throws {
 
 @MainActor @Test func aQueuedSiriNoteThatNeedsProWaitsAsAnItem() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
     let note = InboxPayload(kind: .note, value: String(repeating: "a", count: 20_001), siri: true)
-    try inbox.publish([note], in: stage)
+    try inbox.publish([note], in: inbox.stage(owner: "first"))
     let processor = ShareInboxProcessor(inbox: inbox, saver: RecordingShareSaver())
     #expect(try await processor.drain(owner: "first", deliverSiri: { _, _, _ in throw SaveFailure.proRequired }) == nil)
     let waiting = try #require(inbox.waiting(owner: "first"))
@@ -317,11 +306,9 @@ private func queuePhoto(in inbox: ShareInbox) throws {
 @MainActor @Test func eachSavedShareBatchReportsItsOwnCount() async throws {
   try await withShareInbox { inbox in
     try inbox.activate("first")
-    let one = try inbox.stage(owner: "first")
     try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/a"),
-      InboxPayload(kind: .note, value: "note")], in: one)
-    let two = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/b")], in: two)
+      InboxPayload(kind: .note, value: "note")], in: inbox.stage(owner: "first"))
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/b")], in: inbox.stage(owner: "first"))
     let processor = ShareInboxProcessor(inbox: inbox, saver: RecordingShareSaver())
     var counts: [Int] = []
     _ = try await processor.drain(owner: "first", observe: { if case .saved(let count) = $0 { counts.append(count) } })
@@ -332,9 +319,8 @@ private func queuePhoto(in inbox: ShareInbox) throws {
 @MainActor @Test func onlyLinkSharesReportTheirSave() async throws {
   try await withShareInbox { inbox in
     try inbox.activate("first")
-    let stage = try inbox.stage(owner: "first")
     let link = InboxPayload(kind: .link, value: "https://example.com/a")
-    try inbox.publish([link, InboxPayload(kind: .note, value: "note")], in: stage)
+    try inbox.publish([link, InboxPayload(kind: .note, value: "note")], in: inbox.stage(owner: "first"))
     var shared: [ShareInboxProcessor.Event] = []
     _ = try await ShareInboxProcessor(inbox: inbox, saver: RecordingShareSaver()).drain(owner: "first", observe: {
       if case .linkShared = $0 { shared.append($0) }
@@ -435,8 +421,7 @@ private func queuePhoto(in inbox: ShareInbox) throws {
 @MainActor @Test func onlyARefusalThatCanSucceedLaterOffersTryAgain() async throws {
   try await withShareInbox { inbox in
     try inbox.activate("first")
-    let stage = try inbox.stage(owner: "first")
-    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/first")], in: stage)
+    try inbox.publish([InboxPayload(kind: .link, value: "https://example.com/first")], in: inbox.stage(owner: "first"))
     let saver = RecordingShareSaver()
     let processor = ShareInboxProcessor(inbox: inbox, saver: saver)
     saver.refuseLink = true
