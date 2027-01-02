@@ -236,3 +236,28 @@ test("an unstaged move leaves real hits visible without following the old import
   assert.doesNotMatch(out, /MAX_SIZE = 6/);
   assert.equal(run("--lines", "policy.ts:1").status, 2);
 });
+
+test("batched ranges accept unique file suffixes and reject ambiguous names with locations", (t) => {
+  const { run, ok } = fixture(t, {
+    "ios/map/Pin.swift": "one\ntwo\nthree",
+    "ios/map/PinTests.swift": "four\nfive",
+    "ios/other/Pin.swift": "other",
+  });
+  const out = ok(
+    "--lines",
+    "map/Pin.swift:1-2",
+    "PinTests.swift",
+    "map/Pin.swift:2-3",
+  );
+  assert.equal(
+    out,
+    "ios/map/Pin.swift\n1:one\n2:two\n3:three\nios/map/PinTests.swift\n1:four\n2:five\n",
+  );
+  const ambiguous = run("--lines", "PinTests.swift", "Pin.swift:2");
+  assert.equal(ambiguous.status, 2);
+  assert.equal(ambiguous.stdout, "");
+  assert.match(ambiguous.stderr, /ios\/map\/Pin.swift/);
+  assert.match(ambiguous.stderr, /ios\/other\/Pin.swift/);
+  assert.equal(run("--lines", "../PinTests.swift").status, 2);
+  assert.equal(run("--lines", "inTests.swift").status, 2);
+});

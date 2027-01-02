@@ -8,7 +8,7 @@ const help = `node tools/search.mjs [-E] [-C 2] [-g '*.swift'] [--files] [--page
 node tools/search.mjs --lines path:10-30 [path:50 ...]
 Search current tracked text from the repository root. Terms are case-insensitive literals (OR).
 Use -E for extended regular expressions, --no-ignore-case for exact case. Add -C for context. Repeat -g for globs.
--l or --files lists matching paths. --lines reads exact ranges. Use --page for more.
+-l or --files lists matching paths. --lines reads files or exact ranges by repo path or unique suffix. Use --page for more.
 Direct relative JS/TS imports can add exported uppercase constants as hints, even outside -g.
 Exit 1 means no matches. Exit 2 means an error.`;
 
@@ -70,16 +70,24 @@ function add(groups, file, start, end) {
   for (let n = start; n <= end; n++) numbers.add(n);
 }
 
+function sourcePath(tracked, name) {
+  if (tracked.has(name)) return name;
+  const paths = [...tracked].filter((file) => file.endsWith("/" + name));
+  if (!paths.length) throw new Error("No tracked file: " + name);
+  if (paths.length > 1)
+    throw new Error("Use a longer path: " + paths.slice(0, 5).join(", "));
+  return paths[0];
+}
+
 function ranges(repo, args) {
   const groups = new Map();
   for (const arg of args) {
     const match = /^(.+):(\d+)(?:-(\d+))?$/.exec(arg);
-    if (!match) throw new Error("Expected path:first-last");
-    const [, file, first, last = first] = match;
-    const start = integer(first),
-      end = integer(last);
-    if (end < start || end > repo.read(file).length)
-      throw new Error("Invalid range: " + arg);
+    const file = sourcePath(repo.tracked, match?.[1] ?? arg);
+    const size = repo.read(file).length;
+    const start = match ? integer(match[2]) : 1;
+    const end = match ? integer(match[3] ?? match[2]) : size;
+    if (end < start || end > size) throw new Error("Invalid range: " + arg);
     add(groups, file, start, end);
   }
   return groups;
