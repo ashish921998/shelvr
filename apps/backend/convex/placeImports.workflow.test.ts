@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TableNames } from "./_generated/dataModel";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { seedLisbon } from "./placeImportPreview.test.helpers";
 import {
   AREA,
@@ -11,7 +11,7 @@ import {
   RELEASES,
   reviews,
 } from "./placeImports.test.helpers";
-import { newConvexTest, type TestBackend } from "./test.setup";
+import { freezeDate, newConvexTest, type TestBackend } from "./test.setup";
 
 type Verify = (options: {
   call: Call;
@@ -50,12 +50,7 @@ type Tool = {
 
 const toolAt = (name: string) =>
   new URL(`../../../tools/${name}`, import.meta.url).href;
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 it("passes the local verification workflow", async () => {
   const { verifyPlaceImport } = (await import(

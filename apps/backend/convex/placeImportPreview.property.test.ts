@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { auditProvenance } from "./model/fieldProvenance";
@@ -16,6 +16,7 @@ import {
 import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
 import {
   expectProviderRefsConsistent,
+  freezeDate,
   newConvexTest,
   type TestBackend,
 } from "./test.setup";
@@ -23,12 +24,7 @@ import {
 const NOW = Date.UTC(2026, 11, 22);
 const RELEASES = ["2026-10-21.0", "2026-11-18.0", OVERTURE_RELEASE] as const;
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(NOW);
 
 const write = (
   t: TestBackend,

@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { attach } from "./placeImportPreview.test.helpers";
-import { newConvexTest } from "./test.setup";
+import { freezeDate, newConvexTest } from "./test.setup";
 
 type Backend = ReturnType<typeof newConvexTest>;
 type Source = "editor" | "official" | "overture" | "foursquare";
@@ -13,12 +13,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const NOVEMBER = "2026-11-18.0";
 const DECEMBER = "2026-12-16.0";
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(NOW);
 
 async function venue(t: Backend, name = "Cafe") {
   const placeId = await t.run((ctx) =>

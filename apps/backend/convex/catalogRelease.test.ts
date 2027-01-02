@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { setProviderRef } from "./model/providerRefs";
@@ -9,7 +9,7 @@ import {
   preview,
 } from "./placeImportPreview.test.helpers";
 import { insertPlace } from "./placeRefs.test.helpers";
-import { newConvexTest, type TestBackend } from "./test.setup";
+import { freezeDate, newConvexTest, type TestBackend } from "./test.setup";
 
 const OCTOBER = "2026-10-01.0";
 const NOVEMBER = "2026-11-18.0";
@@ -25,12 +25,7 @@ const venue = {
   kind: "coffee" as const,
 };
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 const send = (
   t: TestBackend,

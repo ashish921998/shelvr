@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import type { Doc, TableNames } from "./_generated/dataModel";
 import { MAX_CITY_NAME_ROWS } from "./model/cityResolution";
@@ -45,14 +45,9 @@ import {
   wholeDatabase,
 } from "./placeVisibility.test.helpers";
 import schema from "./schema";
-import { newConvexTest, type TestBackend } from "./test.setup";
+import { freezeDate, newConvexTest, type TestBackend } from "./test.setup";
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 const { placeIdentityReviews } = internal;
 const ALL_TABLES = Object.keys(schema.tables) as TableNames[];

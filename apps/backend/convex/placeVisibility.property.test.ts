@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import type { Id } from "./_generated/dataModel";
 import { seedLisbon } from "./placeImportPreview.test.helpers";
 import { importAll, named, venues } from "./placeImports.test.helpers";
@@ -15,14 +15,9 @@ import {
   startOf,
   type Target,
 } from "./placeVisibility.test.helpers";
-import { newConvexTest, type TestBackend } from "./test.setup";
+import { freezeDate, newConvexTest, type TestBackend } from "./test.setup";
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 const index = fc.nat({ max: 20 });
 const step = fc.oneof(

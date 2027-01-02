@@ -1,18 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { OVERTURE_RELEASE } from "./placeRefs.test.helpers";
-import { newConvexTest } from "./test.setup";
+import { freezeDate, newConvexTest } from "./test.setup";
 
 type Backend = ReturnType<typeof newConvexTest>;
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: 0 });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(0);
 
 const PROVIDERS = ["overture", "foursquare"] as const;
 

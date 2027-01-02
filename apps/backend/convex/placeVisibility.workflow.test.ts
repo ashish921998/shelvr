@@ -1,5 +1,5 @@
 import type { WithoutSystemFields } from "convex/server";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import { seedLisbon } from "./placeImportPreview.test.helpers";
@@ -11,7 +11,7 @@ import {
   venues,
 } from "./placeImports.test.helpers";
 import { hideRun, run } from "./placeVisibility.test.helpers";
-import { newConvexTest } from "./test.setup";
+import { freezeDate, newConvexTest } from "./test.setup";
 
 type Verify = (options: {
   call: Call;
@@ -22,12 +22,7 @@ type Verify = (options: {
   wait: () => Promise<void>;
 }) => Promise<void>;
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 it("passes the local verification workflow", async () => {
   const { verifyPlaceVisibility } = (await import(

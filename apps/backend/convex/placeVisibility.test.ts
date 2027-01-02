@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
 import { setProviderRef } from "./model/providerRefs";
@@ -40,18 +40,14 @@ import {
 } from "./placeVisibility.test.helpers";
 import schema from "./schema";
 import {
+  freezeDate,
   insertSave,
   newConvexTest,
   signedInUser,
   type TestBackend,
 } from "./test.setup";
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 const { placeVisibility, placeImports } = internal;
 const ALL_TABLES = Object.keys(schema.tables) as TableNames[];
