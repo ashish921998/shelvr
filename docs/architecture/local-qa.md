@@ -137,6 +137,9 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   log or result bundle there belongs to an earlier test run.
 - Builds reuse `apps/ios/build/e2e/derived`. With CI disabled, Xcode runs up to
   three build operations at once. CI keeps the runner default.
+- CI creates its own simulator and turns off the services listed in
+  `tools/journey-simulator-services-off.plist`, such as push, Siri, widgets, health and
+  messaging. A journey that comes to need one must remove it from that file.
 - Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
   `-ShelvrE2EReset` clears the Keychain tokens and defaults, `-ShelvrE2ESkipOnboarding`
   marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs

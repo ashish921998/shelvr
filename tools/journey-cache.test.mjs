@@ -96,6 +96,31 @@ test("only test products are saved, before runtime configuration and never by PR
   );
 });
 
+test("the journeys boot without background services but keep those their screens use", () => {
+  const { run } = steps.find((step) => step.run?.includes("simctl create"));
+  const list = "tools/journey-simulator-services-off.plist";
+  assert.ok(run.includes(`${list} "$store/disabled.plist"`));
+  assert.ok(on.pull_request.paths.includes(list));
+  const off = readFileSync(list, "utf8").matchAll(/<key>(.+?)<\/key>/g);
+  const names = [...off].map(([, service]) =>
+    service.replace("com.apple.", ""),
+  );
+  assert.ok(names.includes("apsd"));
+  for (const used of [
+    "storekitd",
+    "sharingd",
+    "assetsd",
+    "MapKit.SnapshotService",
+    "akd",
+    "swcd",
+    "contactsd",
+    "calaccessd",
+    "assistantd",
+  ]) {
+    assert.ok(!names.includes(used), used);
+  }
+});
+
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "e2e-products-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
