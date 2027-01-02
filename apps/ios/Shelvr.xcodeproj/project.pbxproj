@@ -19,7 +19,6 @@
 		700174B2654790807D78CA9D /* fr-CA.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000044 /* fr-CA.json */; };
 		77C4513B4C564D7A33CF2A02 /* ShelvrInbox in Frameworks */ = {isa = PBXBuildFile; productRef = C2944BC6B409C8A19EAD8916 /* ShelvrInbox */; };
 		7FD82543A4DD186B77BD3F7C /* es.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000043 /* es.json */; };
-		91DFB9C33EA2C3164F716C9B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 85CFCF465E33D985FBF666F9 /* Foundation.framework */; };
 		A10000000000000000000014 /* ShelvrKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000013 /* ShelvrKit */; };
 		A10000000000000000000060 /* de.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* de.json */; };
 		A10000000000000000000061 /* en.json in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000041 /* en.json */; };
@@ -77,7 +76,6 @@
 		B1B200000000000000000002 /* icon.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = Shelvr/Assets.xcassets/AppIcon.appiconset/icon.png; sourceTree = SOURCE_ROOT; };
 		B1B200000000000000000006 /* BricolageGrotesque-DisplayBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = Shelvr/Fonts/BricolageGrotesque-DisplayBold.ttf; sourceTree = SOURCE_ROOT; };
 		704ED90EEF30D691A2613844 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		85CFCF465E33D985FBF666F9 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		985944D0E54B7A93E76B5970 /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		A10000000000000000000004 /* Shelvr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Shelvr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000015 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
@@ -136,7 +134,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				91DFB9C33EA2C3164F716C9B /* Foundation.framework in Frameworks */,
 				77C4513B4C564D7A33CF2A02 /* ShelvrInbox in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -144,22 +141,6 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		115443435333965FC09C9DBA /* Frameworks */ = {
-			isa = PBXGroup;
-			children = (
-				1CE72CC61C32F9DC2F527468 /* iOS */,
-			);
-			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		1CE72CC61C32F9DC2F527468 /* iOS */ = {
-			isa = PBXGroup;
-			children = (
-				85CFCF465E33D985FBF666F9 /* Foundation.framework */,
-			);
-			name = iOS;
-			sourceTree = "<group>";
-		};
 		A10000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
@@ -168,7 +149,6 @@
 				A10000000000000000000006 /* Config */,
 				A10000000000000000000007 /* Locales */,
 				A10000000000000000000003 /* Products */,
-				115443435333965FC09C9DBA /* Frameworks */,
 				ED02C96235AAAD4EC1E603D2 /* ShareExtension */,
 			);
 			sourceTree = "<group>";
@@ -483,18 +463,12 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
-				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Config/Extension.entitlements;
-				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/ShareExtension.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Shelvr;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SHELVR_APP_ID).expo-sharing-extension";
 				PRODUCT_NAME = ShareExtension;
-				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -504,19 +478,12 @@
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
-				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Config/Extension.entitlements;
-				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/ShareExtension.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Shelvr;
-				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(SHELVR_APP_ID).expo-sharing-extension";
 				PRODUCT_NAME = ShareExtension;
-				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
-				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
