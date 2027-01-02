@@ -15,7 +15,7 @@ print(next((want for want in sys.argv[1:] if want in ids), ""))
 fail() {
   {
     log "FAIL: $2"
-    shot "failure-$1"
+    shot "failure-$1" || true
     ui >"$OUT/failure-$1.xml"
     adb logcat -d >"$OUT/logcat.txt" || true
     describe "$OUT/failure-$1.xml"

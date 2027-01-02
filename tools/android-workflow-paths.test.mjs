@@ -156,6 +156,42 @@ test("Android starts each emulator with its prerequisites and keeps separate evi
   ]);
 });
 
+test("a failed screenshot preserves the remaining emulator diagnostics", (t) => {
+  const repo = createRepo("android-failure-");
+  t.after(repo.remove);
+  const run = spawnSync("bash", ["-s"], {
+    encoding: "utf8",
+    env: { ...process.env, OUT: repo.dir },
+    input: `
+      set -euo pipefail
+      source apps/android/tools/emulator-ui.sh
+      source apps/android/tools/emulator-actions.sh
+      source apps/android/tools/map-social-ui.sh
+      adb() {
+        case "$*" in
+          "exec-out screencap -p") echo "capture failed" >&2; return 42 ;;
+          "exec-out cat "*) echo '<node resource-id="map_pin"/>' ;;
+          "logcat -d") echo "diagnostic log" ;;
+        esac
+      }
+      fail map "pin missing"
+    `,
+  });
+  assert.match(run.stderr, /capture failed/);
+  assert.equal(run.status, 1, run.stderr);
+  assert.ok(!readdirSync(repo.dir).includes("failure-map.png"));
+  assert.match(
+    readFileSync(join(repo.dir, "failure-map.xml"), "utf8"),
+    /map_pin/,
+  );
+  assert.match(
+    readFileSync(join(repo.dir, "logcat.txt"), "utf8"),
+    /diagnostic log/,
+  );
+  assert.match(run.stderr, /map_pin/);
+  assert.doesNotMatch(run.stderr, /screenshot failure-map.png/);
+});
+
 test("each fresh emulator waits for backend DNS before clearing app data", (t) => {
   const repo = createRepo("android-dns-");
   t.after(repo.remove);
