@@ -144,8 +144,8 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   branch: `gh workflow run e2e-ios.yml --ref <branch>`. The run uploads an
   `ios-screenshots` artifact, kept for a week. The repository is public, so anyone signed
   in to GitHub can download it: call `capture` only on screens with test data. Other runs
-  take no screenshots. For a local run, set `TEST_RUNNER_JOURNEY_SCREENSHOTS` to an
-  existing folder.
+  take no screenshots. For a local run, set `TEST_RUNNER_JOURNEY_SCREENSHOTS` to the
+  absolute path of an existing folder.
 - Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
   `-ShelvrE2EReset` clears the Keychain tokens and defaults, `-ShelvrE2ESkipOnboarding`
   marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs
