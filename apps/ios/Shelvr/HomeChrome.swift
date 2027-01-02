@@ -21,7 +21,7 @@ struct HomeBarPressStyle: ButtonStyle {
 
 struct HomeChromePalette {
   var background, frame, surface: Color
-  let foreground, muted, primaryText, border, ink, onInk: Color
+  let foreground, muted, primaryText, border, secondaryBorder, ink, onInk: Color
   let action, onAction, stroke, well: Color
   let mapStyle: MapStyle
   let stampInks: [Color]
@@ -46,6 +46,7 @@ struct HomeChromePalette {
       surface = Color(rgb: 0xfffdf8)
       primaryText = Color(rgb: 0x935d09)
       border = Color(rgb: 0xece3d1)
+      secondaryBorder = Color(rgb: 0xa17f55)
       ink = Color(rgb: 0x1e1b16)
       onInk = .white
       action = ink
@@ -63,6 +64,7 @@ struct HomeChromePalette {
       surface = frame
       primaryText = Color(rgb: 0xf0b860)
       border = Color(rgb: 0x3d382f)
+      secondaryBorder = Color(rgb: 0x927650)
       ink = Color(rgb: 0xf3eee6)
       onInk = Color(rgb: 0x171512)
       action = ink
