@@ -10,28 +10,45 @@ enum BillingDestination: String, Identifiable {
 
 @MainActor
 enum BillingIdentity {
-  static var currentLogin: Task<Void, Error>?
+  private static var currentLogin: Task<Void, Error>?
 
-  static func select(_ id: String?, environment: AppEnvironment, linking: Bool = false) async throws {
+  static func welcomeUser(environment: AppEnvironment) throws -> String {
+    guard currentLogin == nil, WelcomeHandoff.canSelectBillingAccount(nil) else { throw BillingFailure.unavailable }
+    try configure(environment: environment, userID: nil)
+    guard Purchases.shared.isAnonymous else { throw BillingFailure.unavailable }
+    return Purchases.shared.appUserID
+  }
+
+  static func select(_ id: String, environment: AppEnvironment, linking: Bool = false) async throws {
     let previous = currentLogin
     let login = Task {
       _ = await previous?.result
       try Task.checkCancellation()
       guard WelcomeHandoff.canSelectBillingAccount(id) else { throw BillingFailure.unavailable }
-      guard let key = Bundle.main.object(forInfoDictionaryKey: "ShelvrRevenueCatKey") as? String,
-        key.hasPrefix(environment.variant == .development ? "test_" : "appl_")
-      else { throw BillingFailure.unavailable }
-      if !Purchases.isConfigured {
-        Purchases.configure(withAPIKey: key, appUserID: linking ? nil : id)
-      }
-      if let id {
-        if Purchases.shared.appUserID != id { _ = try await Purchases.shared.logIn(id) }
-      } else if !Purchases.shared.isAnonymous {
-        _ = try await Purchases.shared.logOut()
-      }
+      try configure(environment: environment, userID: linking ? nil : id)
+      if Purchases.shared.appUserID != id { _ = try await Purchases.shared.logIn(id) }
     }
     currentLogin = login
+    defer { if currentLogin == login { currentLogin = nil } }
     try await login.value
+  }
+
+  private static func configure(environment: AppEnvironment, userID: String?) throws {
+    guard let key = Bundle.main.object(forInfoDictionaryKey: "ShelvrRevenueCatKey") as? String,
+      key.hasPrefix(environment.variant == .development ? "test_" : "appl_")
+    else { throw BillingFailure.unavailable }
+    guard !Purchases.isConfigured else { return }
+    #if DEBUG
+    if DebugLaunch.resetsAppData {
+      let configuration = RevenueCat.Configuration.builder(withAPIKey: key)
+        .with(appUserID: userID)
+        .with(userDefaults: .standard)
+        .build()
+      Purchases.configure(with: configuration)
+      return
+    }
+    #endif
+    Purchases.configure(withAPIKey: key, appUserID: userID)
   }
 }
 
@@ -161,10 +178,8 @@ struct BillingSheet: View {
           #if DEBUG
           if DebugLaunch.stalledWelcomeOffer { try await Task.sleep(for: .seconds(60)) }
           #endif
-          try await BillingIdentity.select(nil, environment: backend.environment)
-          guard !Task.isCancelled, welcomeLoad == load else { return }
-          guard Purchases.shared.isAnonymous else { throw BillingFailure.unavailable }
-          id = Purchases.shared.appUserID
+          guard !Task.isCancelled, welcomeLoad == load, backend.sessionGeneration == generation else { return }
+          id = try BillingIdentity.welcomeUser(environment: backend.environment)
         } else {
           guard let account = backend.userID else { throw BillingFailure.unavailable }
           try await BillingIdentity.select(account, environment: backend.environment)
