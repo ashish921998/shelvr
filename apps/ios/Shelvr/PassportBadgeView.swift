@@ -43,7 +43,7 @@ struct PassportBadgeView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(copy("common.loading"))
         }
-        if !failures.isEmpty { Button(copy("common.retry")) { attempt += 1 }.buttonStyle(.bordered) }
+        if !failures.isEmpty { Button(copy("common.retry")) { attempt += 1 }.buttonStyle(ShelvrSecondaryStyle()) }
       }
       .onChange(of: shown?.count) { _, count in
         if let count, let id = backend.userID { savedRows = "\(id)=\(count)" }

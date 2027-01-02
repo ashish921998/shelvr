@@ -202,14 +202,14 @@ struct StarterReelSheet: View {
           if let errorMessage { Text(errorMessage).font(.footnote).foregroundStyle(palette.danger) }
           Button(action: save) {
             Label(copy(inLibrary ? "sharedLists.youSaved" : "starterReels.save"),
-              systemImage: inLibrary ? "checkmark" : "bookmark.fill").bold().frame(maxWidth: .infinity)
+              systemImage: inLibrary ? "checkmark" : "bookmark.fill")
           }
-          .inkButton(palette)
+          .buttonStyle(ShelvrPrimaryStyle(compact: true))
           .disabled(saving || inLibrary)
           Button { openURL(reel.url) } label: {
-            Label(copy("starterReels.openReel"), systemImage: "arrow.up.right").frame(maxWidth: .infinity, minHeight: 44)
+            Label(copy("starterReels.openReel"), systemImage: "arrow.up.right")
           }
-          .foregroundStyle(palette.foreground)
+          .buttonStyle(ShelvrSecondaryStyle(fills: true))
         }
         .padding(20)
       }

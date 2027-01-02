@@ -148,10 +148,10 @@ struct CityDateView: View {
       ContentUnavailableView {
         Label { Text(copy("datePlan.noAnchorTitle")) } icon: { ClayArtwork(icon: .date, side: ShelvrStyle.tileSide) }
       } description: { Text(copy("datePlan.needsSaves", ["city": city])) } actions: {
-        if hasStarts { Button(copy("datePlan.pickFirst")) { picking = true }.inkButton(palette) }
+        if hasStarts { Button(copy("datePlan.pickFirst")) { picking = true }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false)) }
         if let link = AppLink("/add-spots") {
-          if hasStarts { Button(copy("addSheet.title")) { open(link) } }
-          else { Button(copy("addSheet.title")) { open(link) }.inkButton(palette) }
+          if hasStarts { Button(copy("addSheet.title")) { open(link) }.buttonStyle(ShelvrSecondaryStyle()) }
+          else { Button(copy("addSheet.title")) { open(link) }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false)) }
         }
       }
       .task(id: city) {
@@ -249,7 +249,7 @@ struct CityDateView: View {
     if let failure {
       message(failure == .rateLimited ? copy("datePlan.rateLimited") : copy(failure == .needsPro ? "plan.failedTitle" : "datePlan.failed"),
         symbol: "exclamationmark.triangle") {
-        Button(copy("common.retry")) { self.failure = nil; Task { await refresh() } }.inkButton(palette)
+        Button(copy("common.retry")) { self.failure = nil; Task { await refresh() } }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
       }
     } else if let result, let evening, let stops = result.stops(evening, reversed: reversed) {
       stopsHeader(result, evening)
@@ -263,8 +263,8 @@ struct CityDateView: View {
           : result.kind == "classic" ? "datePlan.noAnchorClassic" : "datePlan.noAnchorLowkey", ["city": city]),
         symbol: "mappin.slash") {
         if anchor != nil {
-          Button(copy("datePlan.pickFirst")) { picking = true }.inkButton(palette)
-          Button(copy("datePlan.unlockFirst")) { unlock() }
+          Button(copy("datePlan.pickFirst")) { picking = true }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
+          Button(copy("datePlan.unlockFirst")) { unlock() }.buttonStyle(ShelvrSecondaryStyle())
         }
       }
     } else if let ask, kinds != .loading, !kinds.offers(ask.rawValue), anchor == nil {
@@ -322,10 +322,9 @@ struct CityDateView: View {
 
   private var pickFirstButton: some View {
     Button { picking = true } label: {
-      Label(copy("datePlan.pickFirst"), systemImage: "mappin.and.ellipse").font(.subheadline.bold())
-        .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+      Label(copy("datePlan.pickFirst"), systemImage: "mappin.and.ellipse")
     }
-    .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+    .buttonStyle(ShelvrSecondaryStyle(fills: true))
   }
 
   private func message(_ title: String, detail: String? = nil, symbol: String, @ViewBuilder actions: () -> some View) -> some View {
@@ -360,12 +359,12 @@ struct CityDateView: View {
       DateEveningMap(stops: saved.stops.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }, names: saved.stops.map(\.name))
     } else if savedMissing {
       message(copy("datePlan.savedGone"), symbol: "calendar.badge.exclamationmark") {
-        Button(copy("goOut.viewCalendar")) { open(.calendar(savedDay, city: city)) }.inkButton(palette)
+        Button(copy("goOut.viewCalendar")) { open(.calendar(savedDay, city: city)) }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
       }
       .padding(.top, ShelvrStyle.Space.focus)
     } else if savedFailed {
       message(copy("errors.tryAgain"), symbol: "wifi.exclamationmark") {
-        Button(copy("common.retry")) { savedAttempt += 1 }.inkButton(palette)
+        Button(copy("common.retry")) { savedAttempt += 1 }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
       }
       .padding(.top, ShelvrStyle.Space.focus)
     } else {
@@ -411,7 +410,7 @@ struct CityDateView: View {
     } else if alreadySaved {
       let saved = Label(copy("datePlan.savedToDay", ["day": shortDay]), systemImage: "checkmark.circle.fill")
         .font(.headline).foregroundStyle(palette.primaryText)
-      let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city)) }.font(.subheadline.bold()).tint(palette.primaryText)
+      let calendar = Button(copy("goOut.viewCalendar")) { open(.calendar(day, city: city)) }.buttonStyle(ShelvrSecondaryStyle())
       ViewThatFits(in: .horizontal) {
         HStack(spacing: ShelvrStyle.Space.row) { saved.fixedSize(); Spacer(minLength: 0); calendar.fixedSize() }
         VStack(alignment: .leading, spacing: ShelvrStyle.Space.related) { saved; calendar }
@@ -432,10 +431,9 @@ struct CityDateView: View {
       inviteButton
     } else {
       Button { previewing = true } label: {
-        Label(copy("datePlan.inviteDate"), systemImage: "square.and.arrow.up").font(.subheadline.bold())
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+        Label(copy("datePlan.inviteDate"), systemImage: "square.and.arrow.up")
       }
-      .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+      .buttonStyle(ShelvrSecondaryStyle(fills: true))
     }
     if let saveFailure {
       Text(copy(saveFailure == .rateLimited ? "datePlan.rateLimited" : "datePlan.saveFailed"))
@@ -462,21 +460,17 @@ struct CityDateView: View {
     }
     HStack(spacing: ShelvrStyle.Space.related) {
       Button { edit(saved) } label: {
-        Label(copy("datePlan.edit"), systemImage: "pencil").font(.subheadline.bold())
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+        Label(copy("datePlan.edit"), systemImage: "pencil")
       }
-      .tint(palette.primaryText)
       Button(role: .destructive) { confirmingDelete = true } label: {
-        Label(copy("common.delete"), systemImage: "trash").font(.subheadline.bold())
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+        Label(copy("common.delete"), systemImage: "trash")
       }
-      .tint(palette.danger)
       .confirmationDialog(copy("common.delete"), isPresented: $confirmingDelete, titleVisibility: .visible) {
         Button(copy("common.delete"), role: .destructive) { Task { await deleteSaved() } }
         Button(copy("common.cancel"), role: .cancel) {}
       } message: { Text(copy("tripPlanner.deleteBody")) }
     }
-    .buttonStyle(.bordered).buttonBorderShape(.capsule)
+    .buttonStyle(ShelvrSecondaryStyle(fills: true))
     .disabled(saving)
     if let saveFailure {
       Text(copy(saveFailure == .rateLimited ? "datePlan.rateLimited" : "datePlan.saveFailed"))

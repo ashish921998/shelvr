@@ -189,24 +189,22 @@ struct TripPlannerFlow: View {
 
   @ViewBuilder private var footer: some View {
     if setup.step != .place, !(setup.step == .stay && setup.stay == nil) {
-      VStack(spacing: 4) {
+      VStack(spacing: ShelvrStyle.Space.related) {
         if setup.step == .review {
           if setup.canPlan {
             Button { planForMe() } label: {
-              Label(copy("tripSetup.planForMe"), systemImage: "sparkles").bold().frame(maxWidth: .infinity)
+              Label(copy("tripSetup.planForMe"), systemImage: "sparkles")
             }
-            .inkButton(palette)
+            .buttonStyle(ShelvrPrimaryStyle(compact: true))
           }
           if setup.canSetUpMyself {
-            Button { setUpMyself() } label: {
-              Text(copy("tripSetup.setUpMyself")).font(.headline).frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .foregroundStyle(setup.canPlan ? palette.foreground : palette.onInk)
-            .modifier(TripSecondaryButton(primary: !setup.canPlan, palette: palette))
+            let button = Button(copy("tripSetup.setUpMyself")) { setUpMyself() }
+            if setup.canPlan { button.buttonStyle(ShelvrSecondaryStyle(fills: true)) }
+            else { button.buttonStyle(ShelvrPrimaryStyle(compact: true)) }
           }
         } else {
-          Button { setup.advance() } label: { Text(continueLabel).bold().frame(maxWidth: .infinity) }
-            .inkButton(palette)
+          Button(continueLabel) { setup.advance() }
+            .buttonStyle(ShelvrPrimaryStyle(compact: true))
             .disabled(!setup.canContinue)
         }
       }
@@ -413,25 +411,15 @@ private struct TripOutcomeCard: View {
     VStack(alignment: .leading, spacing: 10) {
       Text(message).font(.subheadline).foregroundStyle(palette.foreground).fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 8) {
-        if let retry { Button(copy("common.retry"), action: retry).buttonStyle(.bordered) }
-        if let manual { Button(copy("tripSetup.setUpMyself"), action: manual).buttonStyle(.bordered) }
+        if let retry { Button(copy("common.retry"), action: retry) }
+        if let manual { Button(copy("tripSetup.setUpMyself"), action: manual) }
       }
-      .font(.subheadline.weight(.semibold))
-      .tint(palette.foreground)
+      .buttonStyle(ShelvrSecondaryStyle())
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(ShelvrStyle.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option, style: .continuous))
+    .background(palette.highlight, in: RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option, style: .continuous))
     .accessibilityElement(children: .contain)
-  }
-}
-
-private struct TripSecondaryButton: ViewModifier {
-  let primary: Bool
-  let palette: HomeChromePalette
-
-  func body(content: Content) -> some View {
-    if primary { content.inkButton(palette) } else { content.buttonStyle(HomeChromePressStyle()) }
   }
 }
 

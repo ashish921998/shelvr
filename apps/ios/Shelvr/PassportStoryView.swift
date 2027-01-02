@@ -33,9 +33,10 @@ struct PassportStoryView: View {
             .scaleEffect(width / 360, anchor: .topLeading)
             .frame(width: width, height: width * 16 / 9, alignment: .topLeading)
           Button(copy("common.share")) { export(story, together: totalTogether, asLink: false) }
-            .inkButton(palette)
+            .buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
             .disabled(story.places == 0 || !cityReady || !togetherReady || loadedPhotos != story.photos.compactMap(\.cover))
           Button(copy("passportStory.shareLink")) { export(story, together: totalTogether, asLink: true) }
+            .buttonStyle(ShelvrSecondaryStyle())
           Text(copy("passportStory.linkNotePassportMenu")).font(.footnote).foregroundStyle(.secondary)
         }.disabled(busy).padding()
           .task(id: story.photos.compactMap(\.cover)) {

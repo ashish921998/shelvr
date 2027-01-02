@@ -92,14 +92,13 @@ struct ProActionGateView: View {
 
 struct PlanGateView: View {
   @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
   @Environment(PlanAccess.self) private var access
   @State private var sheet: BillingDestination?
   var body: some View {
     VStack(spacing: 16) {
       Text(copy("planGate.title")).font(.largeTitle.bold())
       Text(copy("planGate.body")).foregroundStyle(.secondary)
-      Button(copy("planGate.seePlans")) { sheet = .paywall }.inkButton(palette)
+      Button(copy("planGate.seePlans")) { sheet = .paywall }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
       Button(copy("pro.restore")) { sheet = .restore }
       if let route = AppLink("/shared-lists") { NavigationLink(copy("sharedLists.title"), value: route) }
       if let route = AppLink("/shared-trip-links") { NavigationLink(copy("tripShare.manage"), value: route) }

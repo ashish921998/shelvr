@@ -1,27 +1,6 @@
 import ShelvrKit
 import SwiftUI
 
-private struct CityActionLabel: View {
-  let title: String
-  let symbol: String
-  let palette: HomeChromePalette
-  @Environment(\.isEnabled) private var enabled
-
-  var body: some View {
-    HStack(spacing: ShelvrStyle.Space.tight) {
-      Image(systemName: symbol).foregroundStyle(palette.primaryText).accessibilityHidden(true)
-      Text(title).multilineTextAlignment(.center)
-    }
-    .font(.subheadline.bold())
-    .padding(.horizontal, ShelvrStyle.Space.row)
-    .padding(.vertical, ShelvrStyle.Space.related)
-    .pill(palette, radius: ShelvrStyle.Radius.card)
-    .frame(minHeight: ShelvrStyle.hitTarget)
-    .contentShape(Rectangle())
-    .opacity(enabled ? 1 : 0.5)
-  }
-}
-
 struct CityVotesView<Leading: View>: View {
   let city: String
   let index: CityVoteIndex
@@ -83,11 +62,10 @@ struct CityVotesView<Leading: View>: View {
   }
 
   private var voteButton: some View {
-    Button {
+    Button(copy("plan.helpPick"), systemImage: "shuffle") {
       asking = VoteAsk(shortlist: CityShortlist(index: index, votes: votes))
-    } label: {
-      CityActionLabel(title: copy("plan.helpPick"), symbol: "shuffle", palette: palette)
     }
+    .buttonStyle(ShelvrSecondaryStyle())
   }
 }
 
@@ -278,15 +256,10 @@ private struct HelpMePickSheet: View {
       .accessibilityLabel(copy("plan.ask"))
       .accessibilityHint(copy("plan.askHint"))
       .disabled(chosen.isEmpty || shortlist.hasVoteConflict || access.checkingPro || !canShare)
-      Button { solo = shortlist.pick() } label: {
-        Label(copy("plan.pickForMe"), systemImage: "dice.fill")
-          .font(.headline).foregroundStyle(palette.primaryText)
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(HomeChromePressStyle())
-      .disabled(chosen.isEmpty)
-      .opacity(chosen.isEmpty ? 0.4 : 1)
+      Button(copy("plan.pickForMe"), systemImage: "dice.fill") { solo = shortlist.pick() }
+        .buttonStyle(ShelvrSecondaryStyle(fills: true))
+        .disabled(chosen.isEmpty)
+        .padding(.top, ShelvrStyle.Space.related)
     }
     .font(.footnote)
     .multilineTextAlignment(.center)

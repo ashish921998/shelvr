@@ -60,7 +60,6 @@ private struct CityMapExport<Art: View>: View {
   let pins: [CityPlace]
   let went: Set<CityPlace>
   @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
   @State private var image: UIImage?
 
   var body: some View {
@@ -69,7 +68,7 @@ private struct CityMapExport<Art: View>: View {
         let bitmap = Image(uiImage: image)
         ShareLink(item: bitmap, preview: SharePreview(name, image: bitmap)) {
           Label(copy("common.share"), systemImage: "square.and.arrow.up")
-        }.inkButton(palette)
+        }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
           .simultaneousGesture(TapGesture().onEnded { Analytics.capture("city_card_share_sheet_opened", ["place_count": pins.count, "visited_count": went.count]) })
       } else { ProgressView() }
     }.task(id: Key(pins: pins, went: went)) {

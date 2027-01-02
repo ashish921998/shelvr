@@ -4,6 +4,7 @@ import SwiftUI
 struct LibraryView: View {
   enum Screen { case saves, review }
   let screen: Screen
+  let open: (String) -> Void
 
   @Environment(Backend.self) private var backend
   @Environment(\.copy) private var copy
@@ -55,9 +56,8 @@ struct LibraryView: View {
         } description: {
           Text(copy("homePlaces.emptyBody"))
         } actions: {
-          if let link = AppLink("/how-to-share") {
-            NavigationLink(copy("addSheet.howToShare"), value: link).inkButton(palette)
-          }
+          Button(copy("addSheet.howToShare")) { open("/how-to-share") }
+            .buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
         }
       }
       ForEach(LibrarySave.days(visible), id: \.0) { day, saves in

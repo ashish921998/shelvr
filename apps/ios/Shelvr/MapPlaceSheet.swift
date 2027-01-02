@@ -67,10 +67,8 @@ struct MapPlaceSheet: View {
                 open(route)
               } label: {
                 Label(copy("calendar.planDateOrTrip"), systemImage: "signpost.right.and.left.fill")
-                  .font(.subheadline.bold())
-                  .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
               }
-              .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+              .buttonStyle(ShelvrSecondaryStyle(fills: true))
             }
             tabs(palette)
             switch tab {

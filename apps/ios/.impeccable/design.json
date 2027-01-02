@@ -316,6 +316,14 @@
       "css": ".ds-primary-compact{box-sizing:border-box;font:600 17px system-ui;color:#2B2418;background:#1e1b16;color:white;width:100%;min-height:52px;border:0;border-radius:100px;padding:8px 16px}.ds-primary-compact:hover{opacity:.92}.ds-primary-compact:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-primary-compact:active{opacity:.7}"
     },
     {
+      "name": "View calendar",
+      "kind": "button",
+      "refersTo": "secondary",
+      "description": "Secondary action in an outlined capsule.",
+      "html": "<button class=\"ds-secondary\">View calendar</button>",
+      "css": ".ds-secondary{box-sizing:border-box;font:600 15px system-ui;color:#935D09;background:#FFFDF8;min-height:44px;width:100%;border:1px solid #ECE3D1;border-radius:100px;padding:8px 16px}.ds-secondary:hover{opacity:.92}.ds-secondary:focus-visible{outline:3px solid #935D09;outline-offset:3px}.ds-secondary:active{opacity:.78}"
+    },
+    {
       "name": "Selected choice",
       "kind": "button",
       "refersTo": "choice",

@@ -131,17 +131,12 @@ struct HowToShareView: View {
     VStack(spacing: ShelvrStyle.Space.related) {
       Button { open("/photo") } label: {
         Label(copy("howToShare.addScreenshot"), systemImage: "photo.on.rectangle")
-          .font(.headline)
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.compactPrimaryHeight - 14)
       }
-      .inkButton(palette)
+      .buttonStyle(ShelvrPrimaryStyle(compact: true))
       Button { open("/add") } label: {
         Label(copy("addSheet.pasteLink"), systemImage: "link")
-          .font(.subheadline.bold())
-          .foregroundStyle(palette.primaryText)
-          .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
       }
-      .buttonStyle(HomeChromePressStyle())
+      .buttonStyle(ShelvrSecondaryStyle(fills: true))
     }
   }
 }

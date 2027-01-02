@@ -224,8 +224,8 @@ struct SignedInView: View {
           LibrarySearchView(seed: access.pro ? $librarySearchSeed : .constant(nil), history: $recentSearches)
             .id(searchRequestID)
             .navigationTitle(copy("navigation.search"))
-        case "saves": LibraryView(screen: .saves)
-        case "review-saves": LibraryView(screen: .review)
+        case "saves": LibraryView(screen: .saves, open: open)
+        case "review-saves": LibraryView(screen: .review, open: open)
         case "spots" where link.path.count == 2:
           SaveSpotRevealView(id: link.path[1], done: PlanRoutes.revealReturnsToPlan(path) ? {
             guard path.last == link else { return }

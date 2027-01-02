@@ -205,14 +205,13 @@ struct LibraryItemView: View {
       HStack(spacing: 12) {
         if let plan {
           NavigationLink(value: plan) {
-            Label(copy("calendar.planDateOrTrip"), systemImage: "signpost.right.and.left.fill").frame(maxWidth: .infinity)
-          }.inkButton(palette)
+            Label(copy("calendar.planDateOrTrip"), systemImage: "signpost.right.and.left.fill")
+          }.buttonStyle(ShelvrPrimaryStyle(compact: true))
         } else if let url {
           Link(destination: url) {
             Label(copy("item.openSite", ["site": save.siteName ?? url.host ?? ""]), systemImage: "arrow.up.right.square")
-              .frame(maxWidth: .infinity)
           }
-          .inkButton(palette)
+          .buttonStyle(ShelvrPrimaryStyle(compact: true))
           .environment(\.openURL, OpenURLAction { _ in
             Analytics.itemAction(save, "open_source")
             return .systemAction

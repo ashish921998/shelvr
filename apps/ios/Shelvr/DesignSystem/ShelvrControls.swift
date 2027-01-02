@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ShelvrPrimaryStyle: ButtonStyle {
   var compact = false
+  var fills = true
   @Environment(\.palette) private var palette
   @Environment(\.isEnabled) private var enabled
 
@@ -10,11 +11,31 @@ struct ShelvrPrimaryStyle: ButtonStyle {
       .font(.headline.bold())
       .multilineTextAlignment(.center)
       .fixedSize(horizontal: false, vertical: true)
-      .padding(.horizontal, ShelvrStyle.Space.inset)
+      .padding(.horizontal, fills ? ShelvrStyle.Space.inset : ShelvrStyle.Space.focus)
       .padding(.vertical, ShelvrStyle.Space.related)
-      .frame(maxWidth: .infinity, minHeight: compact ? ShelvrStyle.compactPrimaryHeight : ShelvrStyle.primaryHeight)
+      .frame(maxWidth: fills ? .infinity : nil, minHeight: compact ? ShelvrStyle.compactPrimaryHeight : ShelvrStyle.primaryHeight)
       .foregroundStyle(palette.onInk)
       .background(palette.ink, in: Capsule())
+      .contentShape(Capsule())
+      .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
+  }
+}
+
+struct ShelvrSecondaryStyle: ButtonStyle {
+  var fills = false
+  @Environment(\.palette) private var palette
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.subheadline.weight(.semibold))
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, ShelvrStyle.Space.inset)
+      .padding(.vertical, ShelvrStyle.Space.related)
+      .frame(maxWidth: fills ? .infinity : nil, minHeight: ShelvrStyle.hitTarget)
+      .foregroundStyle(configuration.role == .destructive ? palette.danger : palette.primaryText)
+      .background(palette.surface, in: Capsule())
+      .overlay { Capsule().strokeBorder(palette.border) }
       .contentShape(Capsule())
       .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
   }
@@ -25,7 +46,6 @@ struct ShelvrHoneyStyle: ButtonStyle {
   @Environment(\.isEnabled) private var enabled
 
   func makeBody(configuration: Configuration) -> some View {
-    let shape = RoundedRectangle(cornerRadius: ShelvrStyle.Radius.option, style: .continuous)
     configuration.label
       .font(.headline.bold())
       .lineLimit(2)
@@ -34,8 +54,8 @@ struct ShelvrHoneyStyle: ButtonStyle {
       .padding(.vertical, ShelvrStyle.Space.related)
       .frame(minHeight: ShelvrStyle.compactPrimaryHeight)
       .foregroundStyle(palette.onHoney)
-      .background(palette.honey, in: shape)
-      .contentShape(shape)
+      .background(palette.honey, in: Capsule())
+      .contentShape(Capsule())
       .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
   }
 }
@@ -77,7 +97,7 @@ struct ShelvrChoice: View {
       .padding(prominent ? 18 : 13)
       .frame(maxWidth: .infinity, minHeight: prominent ? 104 : 54, alignment: .leading)
       .foregroundStyle(palette.foreground)
-      .background(selected ? ShelvrStyle.accent.opacity(0.13) : palette.surface, in: shape)
+      .background(selected ? palette.highlight : palette.surface, in: shape)
       .overlay { shape.strokeBorder(selected ? palette.primaryText : palette.border, lineWidth: 1.5) }
       .contentShape(shape)
     }

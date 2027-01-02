@@ -59,10 +59,9 @@ struct GoOutView: View {
         if listID == nil {
           choice(.pin, copy("goOut.quickPick"), copy("goOut.quickPickBody"), busy: picking) { pick = Task { await pickSpot() } }
           Button { open(.calendar(date, city: city)) } label: {
-            Label(copy("goOut.viewCalendar"), systemImage: "calendar").font(.subheadline.bold())
-              .frame(maxWidth: .infinity).frame(minHeight: ShelvrStyle.hitTarget)
+            Label(copy("goOut.viewCalendar"), systemImage: "calendar")
           }
-          .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+          .buttonStyle(ShelvrSecondaryStyle(fills: true))
           .padding(.top, ShelvrStyle.Space.related)
         }
       }

@@ -70,19 +70,13 @@ struct TripInviteButton: View {
   @Binding var confirming: Bool
   let confirm: () -> Void
   @Environment(\.copy) private var copy
-  @Environment(\.palette) private var palette
 
   var body: some View {
     Button(action: action) {
       Label(copy("tripShare.invite"), systemImage: "person.badge.plus")
-        .font(.subheadline.weight(.semibold)).lineLimit(1)
-        .padding(.horizontal, 14).frame(minHeight: 44)
-        .foregroundStyle(palette.primaryText)
-        .background(palette.frame, in: Capsule())
-        .overlay { Capsule().strokeBorder(palette.border) }
-        .contentShape(Capsule())
+        .lineLimit(1)
     }
-    .buttonStyle(HomeChromePressStyle())
+    .buttonStyle(ShelvrSecondaryStyle())
     .disabled(inviting)
     .accessibilityHint(copy("tripShare.inviteHint"))
     .confirmationDialog(copy("tripShare.confirmTitle"), isPresented: $confirming, titleVisibility: .visible) {
@@ -271,7 +265,7 @@ struct TripSourceTag: View {
       Text(copy(key)).font(.caption2.weight(.bold))
         .foregroundStyle(source == "suggested" ? palette.muted : palette.primaryText)
         .padding(.horizontal, 6).padding(.vertical, 2)
-        .background(source == "suggested" ? palette.frame : ShelvrStyle.accent.opacity(0.18), in: Capsule())
+        .background(source == "suggested" ? palette.frame : palette.highlight, in: Capsule())
     }
   }
 

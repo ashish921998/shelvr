@@ -48,9 +48,12 @@ struct DateStopCard: View {
         Button(action: swap) {
           Label(copy("datePlan.change"), systemImage: "arrow.triangle.2.circlepath")
             .labelStyle(.iconOnly).font(.body.weight(.semibold))
-            .frame(minWidth: ShelvrStyle.hitTarget, minHeight: ShelvrStyle.hitTarget)
+            .frame(width: ShelvrStyle.hitTarget, height: ShelvrStyle.hitTarget)
+            .foregroundStyle(palette.primaryText)
+            .overlay { Circle().strokeBorder(palette.border) }
+            .contentShape(Circle())
         }
-        .buttonStyle(.bordered).buttonBorderShape(.circle).tint(palette.primaryText)
+        .buttonStyle(HomeChromePressStyle())
         .accessibilityLabel(Text(swapLabel))
       }
     }
@@ -140,10 +143,9 @@ struct DateWhenSheet: View {
               .font(.headline)
           } else {
             Button { minutes = 19 * 60; timeEdited() } label: {
-              Label(copy("datePlan.addTime"), systemImage: "clock").font(.headline)
-                .frame(maxWidth: .infinity, minHeight: ShelvrStyle.hitTarget)
+              Label(copy("datePlan.addTime"), systemImage: "clock")
             }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).tint(palette.primaryText)
+            .buttonStyle(ShelvrSecondaryStyle(fills: true))
           }
           Text(copy("datePlan.timeNote", ["city": city])).font(.footnote).foregroundStyle(palette.muted)
         }

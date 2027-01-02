@@ -68,5 +68,6 @@
     "SavePhotoPreview.swift": 1,
     "ShelvrControls.swift": 1,
     "StarterReels.swift": 4
-  }
+  },
+  "systemButton": {}
 }

@@ -4,6 +4,7 @@ description: A travel scrapbook for turning saved places into dates and trips.
 colors:
   paper: "#F1EBE3"
   surface: "#FFFDF8"
+  card: "#FFFFFF"
   text: "#2B2418"
   muted: "#6F6455"
   action: "#1E1B16"
@@ -14,6 +15,7 @@ colors:
   border: "#ECE3D1"
   night-paper: "#171512"
   night-surface: "#25221D"
+  night-card: "#25221D"
   night-text: "#F3EEE6"
   night-muted: "#A8A093"
   night-action: "#F3EEE6"
@@ -59,6 +61,10 @@ components:
     backgroundColor: "{colors.action}"
     textColor: "{colors.on-action}"
     height: "52pt"
+  secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.accent-text}"
+    height: "44pt"
   choice:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text}"
@@ -106,6 +112,7 @@ Read the SwiftUI palette through `@Environment(\.palette)`. The [color assets](S
 | ------------ | ------------------ | ------------------------------ | ---------------------------------------- |
 | Background   | paper              | night-paper                    | Canvas behind content                    |
 | Surface      | surface            | night-surface                  | Choices and plan cards                   |
+| Card         | card               | night-card                     | `palette.frame`: lists, photo cards, map |
 | Foreground   | text               | night-text                     | Titles, names, values                    |
 | Muted        | muted              | night-muted                    | Source, distance, secondary labels       |
 | Action pair  | action / on-action | night-action / night-on-action | Primary action and its label             |
@@ -113,6 +120,8 @@ Read the SwiftUI palette through `@Environment(\.palette)`. The [color assets](S
 | Border       | border             | night-border                   | Nonessential separators and edges        |
 
 **The Honey Rule.** Use honey for a highlight with dark ink (`palette.onHoney`). Small text on paper uses the darker accent-text role. Never place white body text directly on honey.
+
+**The Highlight Rule.** Tint a selected choice or a gentle notice with `palette.highlight`, honey at 13%. Calendar ranges use a stronger honey so they read across many days.
 
 **The Day Rule.** Pair `palette.tripDay(day)` with `palette.onTripDay` and an explicit day or stop number. Keep food, coffee, activities and other category colors in [MapPinPalette](Shelvr/MapPinPalette.swift). A green day is a position in the itinerary, independent of the kind of place.
 
@@ -137,7 +146,7 @@ Use the surface color and a hairline to separate a choice from paper. Use the ra
 
 ## Shapes
 
-Use continuous corners. Tiles have a 14 pt radius, compact choices 16, action cards 18, goal cards 20 and itineraries 24. Use a capsule for a primary first-run action. Keep interactive elements level. Only collectible artwork such as a passport stamp gets a tilt.
+Use continuous corners. Tiles have a 14 pt radius, compact choices 16, action cards 18, goal cards 20 and itineraries 24. Use a capsule for every text button. Keep interactive elements level. Only collectible artwork such as a passport stamp gets a tilt.
 
 ## Components
 
@@ -145,8 +154,10 @@ Use continuous corners. Tiles have a 14 pt radius, compact choices 16, action ca
 
 | Job                  | Component                                    | Behavior                                                                                                                                           |
 | -------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Move forward         | `ShelvrPrimaryStyle`                         | Full-width ink capsule. Pressed feedback, disabled state and a wrapping label. Use `compact: true` on the opener.                                  |
-| Main city action     | `ShelvrHoneyStyle`                           | Honey fill with on-honey ink. Only the one main action on a photo-first page, such as Plan a trip in the city bar.                                 |
+| Move forward         | `ShelvrPrimaryStyle`                         | Full-width ink capsule with a wrapping label. Use `compact: true` outside first-run and `fills: false` in an empty state.                          |
+| Offer another action | `ShelvrSecondaryStyle`                       | Outlined capsule with accent text, 44 pt high. Hugs its label, or `fills: true` under a primary action. A destructive role turns the text red.     |
+| Follow a text link   | Accent-text label                            | An arrow opens another page. No arrow changes this page in place. Underline only legal and photo-credit links.                                     |
+| Main city action     | `ShelvrHoneyStyle`                           | Honey capsule with on-honey ink. Only the one main action on a photo-first page, such as Plan a trip in the city bar.                              |
 | Mark a category      | `ClayArtwork`                                | Clay icon for a category, shortcut or empty photo. Line SF Symbols stay on commands. Hidden from VoiceOver beside a visible label.                 |
 | Choose an answer     | `ShelvrChoice`                               | Standard for one answer, prominent for the date/trip fork. A check, an outline and the selected VoiceOver trait agree. The caller owns navigation. |
 | Choose a destination | `CityPhotoChoice`                            | Caption at the lower leading corner. The selected photo gains a check and honey rim.                                                               |

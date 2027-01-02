@@ -550,8 +550,7 @@ struct SavedPlacesMap: View {
         retry += 1
         discoverRequest = AreaRequest(area: discoverRequest.area)
       }
-        .padding(.horizontal, 12).frame(minHeight: 44)
-        .background(palette.frame, in: Capsule())
+      .buttonStyle(ShelvrSecondaryStyle())
     }
   }
 

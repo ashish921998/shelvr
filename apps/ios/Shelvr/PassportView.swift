@@ -186,14 +186,15 @@ struct PassportView: View {
       layout {
         if let city = section.city, let counts = section.completion, counts.stamped < counts.total,
           let link = nextLink(city) {
-          NavigationLink(value: link) { pill(copy("passport.nextTitle"), "seal", palette) }
+          NavigationLink(value: link) { Label(copy("passport.nextTitle"), systemImage: "seal") }
         }
         if let city = section.city, !section.places.isEmpty {
           NavigationLink { PassportCard(section: section) } label: {
-            pill(copy("passport.shareCity", ["city": city]), "square.and.arrow.up", palette)
+            Label(copy("passport.shareCity", ["city": city]), systemImage: "square.and.arrow.up")
           }
         }
       }
+      .buttonStyle(ShelvrSecondaryStyle())
     }
     .paperCard(palette)
   }
@@ -203,13 +204,6 @@ struct PassportView: View {
     parts.path = "/next-to-stamp"
     parts.queryItems = [URLQueryItem(name: "city", value: city)]
     return parts.string.flatMap { AppLink($0) }
-  }
-
-  private func pill(_ title: String, _ symbol: String, _ palette: HomeChromePalette) -> some View {
-    Label(title, systemImage: symbol)
-      .font(.subheadline.bold()).foregroundStyle(palette.primaryText)
-      .padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 44)
-      .background(palette.background, in: Capsule())
   }
 
   private func stampRow(_ stamp: PassportStamp, _ palette: HomeChromePalette) -> some View {
@@ -250,7 +244,7 @@ private struct PassportCard: View {
         let image = Image(uiImage: share)
         ShareLink(item: image, preview: SharePreview(section.city ?? copy("passport.title"), image: image)) {
           Label(copy("passport.shareCity", ["city": section.city ?? ""]), systemImage: "square.and.arrow.up")
-        }.inkButton(palette)
+        }.buttonStyle(ShelvrPrimaryStyle(compact: true, fills: false))
       }
     }
     .background(palette.background.ignoresSafeArea())
