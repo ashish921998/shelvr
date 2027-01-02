@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { request } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -13,6 +12,7 @@ import {
   parsePoint,
   parseRange,
 } from "./place-editor/form.mjs";
+import { assertLocalOnly, runTool } from "./run-tool.mjs";
 
 const TOKEN = "t".repeat(43);
 const TOOL = fileURLToPath(new URL("./place-editor.mjs", import.meta.url));
@@ -206,18 +206,6 @@ test("the page loads without the token and holds no secret", async () => {
   );
 });
 
-const runTool = (script, args, env) =>
-  spawnSync(process.execPath, [script, ...args], {
-    encoding: "utf8",
-    env: {
-      PATH: "",
-      CONVEX_DEPLOY_KEY: "",
-      CONVEX_DEPLOYMENT_TOKEN: "",
-      CONVEX_SELF_HOSTED_URL: "",
-      ...env,
-    },
-  });
-
 test("editing is off by default, and production needs every flag", () => {
   assert.equal(readOptions([]).edit, false);
   assert.equal(readOptions(["--port=80"]), null);
@@ -234,18 +222,7 @@ test("editing is off by default, and production needs every flag", () => {
 });
 
 test("the local verification refuses every other deployment", () => {
-  for (const env of [
-    { CONVEX_DEPLOYMENT: "dev:example" },
-    { CONVEX_DEPLOYMENT: "prod:example" },
-    { CONVEX_DEPLOYMENT: "" },
-    { CONVEX_DEPLOYMENT: "local:x", CONVEX_DEPLOY_KEY: "prod:example|secret" },
-  ]) {
-    const { status, stdout, stderr } = runTool(VERIFY, [], env);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.match(stderr, /only runs on a local Convex deployment/);
-    assert.doesNotMatch(stderr, /secret/);
-  }
+  assertLocalOnly(VERIFY);
 });
 
 test("hours are read as they are written", () => {

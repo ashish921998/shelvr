@@ -131,6 +131,13 @@ const checksFor = (lines) =>
   lines.map((line) => line.split(" exec ")[1].split(" ")[0]).sort();
 
 describe("the stop hook", { concurrency: 4 }, () => {
+  const A = "apps/web/src/lib/a.ts";
+  const NOW = 1_750_000_000;
+  function edit(repo, file, seconds = NOW, text = "export const a = 2;\n") {
+    writeFileSync(join(repo.dir, file), text);
+    utimesSync(join(repo.dir, file), seconds, seconds);
+  }
+
   hookTest(
     "no changed app file lets Claude stop without running a check",
     async (t) => {
@@ -145,10 +152,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
     "a failing check sends Claude back three times, then settles until the files change",
     async (t) => {
       const { repo, stop, calls } = setup(t);
-      writeFileSync(
-        join(repo.dir, "apps/web/src/lib/a.ts"),
-        "export const a = 2;\n",
-      );
+      edit(repo, A);
 
       const first = await stop({ fail: "vitest" });
       assert.equal(first.status, 2);
@@ -164,10 +168,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
       assert.equal((await stop({ fail: "vitest" })).status, 0);
       assert.deepEqual(calls(), []);
 
-      writeFileSync(
-        join(repo.dir, "apps/web/src/lib/a.ts"),
-        "export const a = 3;\n",
-      );
+      edit(repo, A, NOW, "export const a = 3;\n");
       assert.equal((await stop({ fail: "vitest" })).status, 2);
     },
   );
@@ -176,10 +177,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
     "a passing run is not repeated while the files stay the same",
     async (t) => {
       const { repo, stop, calls } = setup(t);
-      writeFileSync(
-        join(repo.dir, "apps/web/src/lib/b.ts"),
-        "export const b = 1;\n",
-      );
+      edit(repo, "apps/web/src/lib/b.ts", NOW, "export const b = 1;\n");
       assert.equal((await stop()).status, 0);
       assert.equal(calls().length, 3);
       assert.equal((await stop()).status, 0);
@@ -245,10 +243,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
 
   hookTest("a path with non-ASCII characters is still checked", async (t) => {
     const { repo, stop, calls } = setup(t);
-    writeFileSync(
-      join(repo.dir, "apps/web/src/lib/café.ts"),
-      "export const c = 1;\n",
-    );
+    edit(repo, "apps/web/src/lib/café.ts", NOW, "export const c = 1;\n");
     assert.equal((await stop()).status, 0);
     assert.ok(calls().some((line) => line.includes("café.ts")));
   });
@@ -271,10 +266,8 @@ describe("the stop hook", { concurrency: 4 }, () => {
     "a path with a tab or a double quote is still checked",
     async (t) => {
       const { repo, stop, calls } = setup(t);
-      writeFileSync(
-        join(repo.dir, 'apps/web/src/lib/odd\t"name.ts'),
-        "export const o = 1;\n",
-      );
+      const file = 'apps/web/src/lib/odd\t"name.ts';
+      edit(repo, file, NOW, "export const o = 1;\n");
       assert.equal((await stop()).status, 0);
       assert.ok(calls().some((line) => line.includes('odd\t"name.ts')));
     },
@@ -301,10 +294,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
 
   hookTest("a run where a check only timed out is not settled", async (t) => {
     const { repo, stop, calls } = setup(t);
-    writeFileSync(
-      join(repo.dir, "apps/web/src/lib/a.ts"),
-      "export const a = 2;\n",
-    );
+    edit(repo, A);
     const timedOut = await stop({ timeout: "tsc" });
     assert.equal(timedOut.status, 0);
     assert.match(timedOut.stderr, /timed out/);
@@ -317,10 +307,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
     "a file name that looks like an option reaches the tools as a path",
     async (t) => {
       const { repo, stop, calls } = setup(t);
-      writeFileSync(
-        join(repo.dir, "apps/web/--output-file=x.ts"),
-        "export const x = 1;\n",
-      );
+      edit(repo, "apps/web/--output-file=x.ts", NOW, "export const x = 1;\n");
       assert.equal((await stop()).status, 0);
       const lines = calls().filter((line) => !line.includes(" tsc "));
       assert.equal(lines.length, 2);
@@ -335,10 +322,7 @@ describe("the stop hook", { concurrency: 4 }, () => {
     "changing an app's config or the lockfile after a pass checks again",
     async (t) => {
       const { repo, stop, calls } = setup(t);
-      writeFileSync(
-        join(repo.dir, "apps/web/src/lib/a.ts"),
-        "export const a = 2;\n",
-      );
+      edit(repo, A);
       assert.equal((await stop()).status, 0);
       calls();
       writeFileSync(join(repo.dir, "apps/web/tsconfig.json"), "{}\n");
@@ -367,7 +351,6 @@ describe("the stop hook", { concurrency: 4 }, () => {
     assert.deepEqual(calls(), []);
   });
 
-  const A = "apps/web/src/lib/a.ts";
   const at = (seconds) => new Date(seconds * 1000).toISOString();
   const use = (name, input, seconds, id = "x") => ({
     type: "assistant",
@@ -379,11 +362,6 @@ describe("the stop hook", { concurrency: 4 }, () => {
     timestamp: at(seconds),
     message: { content: [{ type: "tool_result", tool_use_id: id }] },
   });
-  const NOW = 1_750_000_000;
-  function edit(repo, file, seconds, text = "export const a = 2;\n") {
-    writeFileSync(join(repo.dir, file), text);
-    utimesSync(join(repo.dir, file), seconds, seconds);
-  }
 
   hookTest("a file another session changed is not checked", async (t) => {
     const { repo, stop, calls, transcript } = setup(t);
