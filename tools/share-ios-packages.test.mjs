@@ -229,6 +229,12 @@ test("a build that does not name its folder counts where it may write", () => {
     const command = [`xcodebuild -derivedDataPath ${path} test`];
     assert.equal(inUse(derived, [], command), true, path);
   }
+  const dotted = [
+    "xcodebuild -derivedDataPath /r/apps/ios/./build/e2e/derived/",
+  ];
+  assert.equal(inUse(derived, [], dotted), true);
+  const linked = ["xcodebuild -derivedDataPath /tmp/r/./derived test"];
+  assert.equal(inUse("/private/tmp/r/derived", [], linked), true);
   const run = "/r/apps/ios/build/e2e";
   assert.equal(inUse(derived, [], relative, run), true);
   assert.equal(inUse(derived, [`${run}/run.lock.sqlite`], [], run), true);

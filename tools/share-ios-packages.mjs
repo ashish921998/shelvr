@@ -113,9 +113,10 @@ function mayBuildIn(folder, command) {
   if (command.includes(folder)) return true;
   const path = /-derivedDataPath (\S+)/.exec(command)?.[1];
   if (!path) return folder.includes("/DerivedData/");
-  if (path.startsWith("/")) return false;
-  const inside = normalize(`${path}/`).replace(/^(\.\.\/)+|\/$/g, "");
-  return folder.endsWith(`/${inside}`);
+  const place = normalize(`${path}/`).replace(/^(\.\.\/)+|\/$/g, "");
+  return place.startsWith("/")
+    ? [place, `/private${place}`].includes(folder)
+    : folder.endsWith(`/${place}`);
 }
 
 export function inUse(folder, openPaths, commands, run = folder) {
