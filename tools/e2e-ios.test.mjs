@@ -270,13 +270,18 @@ function fixture(t) {
   ])
     mkdirSync(dir, { recursive: true });
   mkdirSync(join(root, "tools"));
-  for (const file of ["main-module.mjs", "e2e-ios.mjs"])
+  for (const file of [
+    "main-module.mjs",
+    "share-ios-packages.mjs",
+    "e2e-ios.mjs",
+  ])
     copyFileSync(new URL(file, import.meta.url), join(root, "tools", file));
   const stub = (name, body) =>
     writeFileSync(join(bin, name), "#!/bin/sh\n" + body + "\n", {
       mode: 0o755,
     });
   stub("ps", "exit 0");
+  stub("git", "exit 1");
   stub(
     "xcrun",
     `
@@ -333,9 +338,10 @@ function fixture(t) {
       },
     );
     let output = "";
-    child.stderr.on("data", (chunk) => {
-      output += chunk;
-    });
+    for (const stream of [child.stdout, child.stderr])
+      stream.on("data", (chunk) => {
+        output += chunk;
+      });
     const result = once(child, "close").then(([code]) => ({ code, output }));
     t.after(() => {
       if (child.exitCode === null && !child.signalCode) child.kill();
@@ -407,6 +413,25 @@ test("only GitHub Actions can boot a fresh journey device", async (t) => {
     readFileSync(join(work, "device-commands"), "utf8").trim(),
     "simctl bootstatus fake-device -b",
   );
+});
+
+test("package sharing runs only locally and cannot fail a passing run", async (t) => {
+  const { work, run } = fixture(t);
+  const artifacts = join(work, "derived/SourcePackages/artifacts");
+  mkdirSync(artifacts, { recursive: true });
+  writeFileSync(join(artifacts, "lib"), "package");
+  const CASES = requiredJourneys
+    .map(
+      (name) =>
+        `Test Case '-[ShelvrUITests.${name} testFlow]' passed (1 second).`,
+    )
+    .join("\n");
+  const local = await run({ CI: "false", CASES }).result;
+  assert.equal(local.code, 0, local.output);
+  assert.match(local.output, /Could not share package files/);
+  const ci = await run({ CI: "true", CASES }).result;
+  assert.equal(ci.code, 0, ci.output);
+  assert.doesNotMatch(ci.output, /package files/);
 });
 
 test("local journeys leave another session's simulator alone", async (t) => {
