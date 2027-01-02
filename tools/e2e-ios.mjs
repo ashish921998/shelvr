@@ -149,21 +149,19 @@ function signal(group, name) {
   try {
     process.kill(-group, name);
   } catch (error) {
+    if (error.code === "ESRCH") return false;
     // macOS answers EPERM for a group whose only processes have exited but are not reaped yet.
-    if (error.code !== "ESRCH" && error.code !== "EPERM") {
-      throw stuck(group, error);
-    }
+    if (error.code !== "EPERM") throw stuck(group, error);
   }
+  return true;
 }
 
 export async function stopGroup(group, graceMs = 10_000) {
   if (!Number.isInteger(group) || group < 2) {
     throw new RangeError(`Not a process group the runner started: ${group}`);
   }
-  signal(group, "SIGTERM");
-  if (await exited(group, graceMs)) return;
-  signal(group, "SIGKILL");
-  if (await exited(group, 5_000)) return;
+  if (!signal(group, "SIGTERM") || (await exited(group, graceMs))) return;
+  if (!signal(group, "SIGKILL") || (await exited(group, 5_000))) return;
   throw stuck(group);
 }
 

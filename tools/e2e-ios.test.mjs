@@ -211,6 +211,14 @@ test("a group that has exited but is not reaped yet counts as stopped once it is
   assert.deepEqual(answers, []);
 });
 
+test("a group that is already gone is never looked up or signalled again", async (t) => {
+  const { mock } = t.mock.method(process, "kill", () => {
+    throw Object.assign(new Error("kill"), { code: "ESRCH" });
+  });
+  await stopGroup(4242, 1_000);
+  assert.equal(mock.callCount(), 1);
+});
+
 test("a group that stays out of reach still stops the run", async (t) => {
   let now = 0;
   t.mock.method(Date, "now", () => (now += 1_000));
