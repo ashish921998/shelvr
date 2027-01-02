@@ -154,6 +154,11 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   the contents of that sheet with a local Close button. It grants no entitlement.
   To check the real pre-sign-in offer with the development RevenueCat project, run
   `TEST_RUNNER_SHELVR_LIVE_WELCOME_OFFER=1 pnpm e2e:ios SignInJourney`.
+- `pnpm e2e:ios SignInJourney/testStalledWelcomeOfferContinuesToSignIn`
+  runs the timeout case alone. The Debug-only `-ShelvrE2EStalledWelcomeOffer`
+  delays billing setup while the normal 10-second loading deadline runs.
+  The test checks the spinner, automatic transition to sign-in and arrival at
+  Home and Profile. The live-offer setting does not change this case.
 - The paywall journey stops at the Test Store purchase sheet. A completed purchase
   needs RevenueCat's server credentials, which the local backend does not have, and
   the paywall's steps and copy come from the RevenueCat dashboard, so it needs

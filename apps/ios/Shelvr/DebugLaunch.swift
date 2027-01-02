@@ -11,6 +11,7 @@ enum DebugLaunch {
     ProcessInfo.processInfo.arguments.contains(argument)
   }
 
+  static var stalledWelcomeOffer: Bool { has("-ShelvrE2EStalledWelcomeOffer") }
   static var localWelcomeOffer: Bool { has("-ShelvrE2ELocalWelcomeOffer") }
 
   static func prepare() {

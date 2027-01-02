@@ -58,6 +58,12 @@ struct BillingSheet: View {
   @State private var transacting = false
   @State private var confirmation = BillingConfirmation()
   @State private var paywall: PaywallAttempt?
+  @State private var welcomeLoad: WelcomeLoad?
+
+  private struct WelcomeLoad: Equatable {
+    let attemptID: String
+    let generation: UUID
+  }
 
   var body: some View {
     #if DEBUG
@@ -116,13 +122,26 @@ struct BillingSheet: View {
           } message: {
             Text(copy("pro.notFoundBody", ["store": "App Store"]))
           }
+      } else if beforeSignIn {
+        ProgressView().accessibilityIdentifier("welcomeOffer.loading")
       } else {
         ProgressView()
       }
     }
     .scrollContentBackground(.visible)
     .interactiveDismissDisabled(transacting || confirmation.state == .syncing)
-    .onDisappear { capture(paywall?.finish(.cancelled) ?? []) }
+    .onDisappear {
+      welcomeLoad = nil
+      capture(paywall?.finish(.cancelled) ?? [])
+    }
+    .task(id: welcomeLoad) { [load = welcomeLoad] in
+      guard let load else { return }
+      do { try await Task.sleep(for: .seconds(10)) } catch { return }
+      guard !Task.isCancelled, welcomeLoad == load, backend.sessionGeneration == load.generation,
+        backend.status == .signedOut, paywall?.id == load.attemptID, userID == nil
+      else { return }
+      failLoad("load_timeout")
+    }
     .task(id: attempt) {
       let generation = backend.sessionGeneration
       failed = false
@@ -130,14 +149,20 @@ struct BillingSheet: View {
       if destination == .paywall {
         let next = PaywallAttempt(placement: attempt == 0 ? placement : "retry")
         paywall = next
+        if beforeSignIn { welcomeLoad = WelcomeLoad(attemptID: next.id, generation: generation) }
         Analytics.capture("paywall_requested", next.requested)
       }
+      let load = welcomeLoad
       var reason = "identity_not_ready"
       do {
         let id: String
         if beforeSignIn {
           guard destination == .paywall, backend.status == .signedOut else { return }
+          #if DEBUG
+          if DebugLaunch.stalledWelcomeOffer { try await Task.sleep(for: .seconds(60)) }
+          #endif
           try await BillingIdentity.select(nil, environment: backend.environment)
+          guard !Task.isCancelled, welcomeLoad == load else { return }
           guard Purchases.shared.isAnonymous else { throw BillingFailure.unavailable }
           id = Purchases.shared.appUserID
         } else {
@@ -150,8 +175,9 @@ struct BillingSheet: View {
         if beforeSignIn {
           let info = try await Purchases.shared.customerInfo(fetchPolicy: .fetchCurrent)
           try Task.checkCancellation()
-          guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
+          guard welcomeLoad == load, backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
           if let entitlement = info.entitlements.active[proKey] {
+            welcomeLoad = nil
             welcomeProduct(entitlement.productIdentifier)
             confirmed()
             dismiss()
@@ -161,10 +187,11 @@ struct BillingSheet: View {
         if destination == .paywall {
           reason = "sdk_unavailable"
           guard let current = try await PaywallOffer.load(copy: copy) else { throw BillingFailure.unavailable }
+          guard !Task.isCancelled, welcomeLoad == load, backend.sessionGeneration == generation,
+            Purchases.shared.appUserID == id else { return }
+          welcomeLoad = nil
           offer = current
         }
-        try Task.checkCancellation()
-        guard backend.sessionGeneration == generation, Purchases.shared.appUserID == id else { return }
         session = generation
         userID = id
         if destination == .paywall, let offer,
@@ -182,13 +209,17 @@ struct BillingSheet: View {
           }
         }
       } catch {
-        if !Task.isCancelled {
-          failed = true
-          availabilityChanged(false)
-          if let event = paywall?.failed(reason) { Analytics.capture("paywall_failed", event) }
-        }
+        guard !Task.isCancelled, welcomeLoad == load, backend.sessionGeneration == generation else { return }
+        failLoad(reason)
       }
     }
+  }
+
+  private func failLoad(_ reason: String) {
+    welcomeLoad = nil
+    failed = true
+    availabilityChanged(false)
+    if let event = paywall?.failed(reason) { Analytics.capture("paywall_failed", event) }
   }
 
   private var proKey: String { backend.environment.variant == .production ? "Shelvr Pro" : "shelvr_pro" }
