@@ -23,6 +23,7 @@ const exec = promisify(execFile);
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const DERIVED = "apps/ios/build/e2e/derived";
 const ARTIFACTS = "SourcePackages/artifacts";
+const BACKGROUND = ["-c", "^mdworker", "-c", "^fileprovi"];
 const OUTPUT = { maxBuffer: 256 * 1024 * 1024 };
 
 async function cloneTree(from, to) {
@@ -50,6 +51,8 @@ async function replaceIfSame(clone, path, stat) {
   if (!ours.equals(theirs)) return false;
   await chmod(clone, stat.mode & 0o7777);
   await utimes(clone, stat.atime, stat.mtime);
+  const now = await lstat(path);
+  if (now.ino !== stat.ino || now.ctimeMs !== stat.ctimeMs) return false;
   await rename(clone, path);
   return true;
 }
@@ -98,7 +101,7 @@ export function inUse(folder, openPaths, commands) {
 
 async function activity() {
   const [open, processes] = await Promise.all([
-    exec("/usr/sbin/lsof", ["-wnP", "-c", "^mdworker", "-Fn"], OUTPUT).catch(
+    exec("/usr/sbin/lsof", ["-wnP", ...BACKGROUND, "-Fn"], OUTPUT).catch(
       (error) => error,
     ),
     exec("/bin/ps", ["-axo", "args="], OUTPUT),

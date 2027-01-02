@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   chmodSync,
   cpSync,
@@ -17,6 +19,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
+import { createRepo } from "./temp-repo.mjs";
 import { inUse, sharePackages } from "./share-ios-packages.mjs";
 
 const clone = async (from, to) => cpSync(from, to, { recursive: true });
@@ -128,6 +131,61 @@ test(
     assert.equal(await sharePackages(target, [donor]), 4);
     writeFileSync(path("target", "lib"), "edit");
     assert.equal(readFileSync(path("donor", "lib"), "utf8"), "same");
+  },
+);
+
+test("a file rebuilt during the comparison keeps its new content", async (t) => {
+  const { build, path } = workspace(t);
+  const donor = build("donor", { lib: "v1" });
+  const target = build("target", { lib: "v1" });
+  const racing = async (from, to) => {
+    cpSync(from, to, { recursive: true });
+    await new Promise((done) => setTimeout(done, 20));
+    writeFileSync(path("target", "lib"), "v1");
+  };
+  const { ino } = statSync(path("target", "lib"));
+
+  assert.equal(await sharePackages(target, [donor], racing), 0);
+
+  assert.equal(statSync(path("target", "lib")).ino, ino);
+});
+
+test(
+  "the command shares idle checkouts and skips one in use",
+  { skip: process.platform !== "darwin" },
+  async (t) => {
+    const repo = createRepo("share-command-");
+    t.after(repo.remove);
+    const tools = new URL(".", import.meta.url);
+    for (const name of ["main-module.mjs", "share-ios-packages.mjs"])
+      cpSync(new URL(name, tools), join(repo.dir, "tools", name));
+    repo.commit("start");
+    const files = ["", "idle", "busy"].map((name) => {
+      const checkout = join(repo.dir, name);
+      if (name) repo.git("worktree", "add", "--quiet", "--detach", checkout);
+      const file = join(
+        checkout,
+        "apps/ios/build/e2e/derived/SourcePackages/artifacts/lib",
+      );
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, "same");
+      return file;
+    });
+    const before = files.map((file) => statSync(file).ino);
+    const holder = spawn("/usr/bin/tail", ["-f", files[2]]);
+    t.after(() => holder.kill());
+    await once(holder.stdout, "data");
+
+    const result = spawnSync(
+      process.execPath,
+      [join(repo.dir, "tools/share-ios-packages.mjs")],
+      { encoding: "utf8", env: { ...process.env, HOME: repo.dir } },
+    );
+
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Skipped, in use: .*busy/);
+    const changed = files.map((file, i) => statSync(file).ino !== before[i]);
+    assert.deepEqual(changed, [false, true, false]);
   },
 );
 

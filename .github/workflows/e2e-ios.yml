@@ -9,6 +9,7 @@ on:
       - "!apps/backend/convex/**/*.test.ts"
       - "locales/**"
       - "tools/e2e-ios.mjs"
+      - "tools/share-ios-packages.mjs"
       - "tools/configure-journeys.py"
       - "tools/journey-simulator-services-off.plist"
       - "tools/main-module.mjs"
