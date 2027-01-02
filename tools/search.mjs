@@ -142,6 +142,16 @@ function find(repo, terms, options) {
   return groups;
 }
 
+function hintSource(repo, file) {
+  try {
+    return repo.read(file);
+  } catch (error) {
+    if (["ENOENT", "ENOTDIR", "EACCES", "EPERM"].includes(error.code))
+      return [];
+    throw error;
+  }
+}
+
 function constants(repo, groups) {
   const imports = /^\s*import\s*\{([^{}]+)\}\s*from\s*["'](\.[^"']+)["']/gm;
   const definitions = /^\s*export\s+const\s+(\w+)\b/;
@@ -168,7 +178,7 @@ function constants(repo, groups) {
         .filter((f) => repo.tracked.has(f));
       if (candidates.length !== 1) continue;
       const target = candidates[0];
-      repo.read(target).forEach((line, i) => {
+      hintSource(repo, target).forEach((line, i) => {
         const name = definitions.exec(line)?.[1];
         if (wanted.has(name) && !groups.get(target)?.has(i + 1))
           add(hints, target, i + 1, i + 1);

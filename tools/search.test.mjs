@@ -6,6 +6,7 @@ import {
   mkdirSync,
   writeFileSync,
   symlinkSync,
+  renameSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -221,4 +222,17 @@ test("accepts a combined -iE query and lists the same files with -l", (t) => {
   assert.match(ok("-iE", "last_?day"), /lastDay = 7/);
   assert.equal(ok("--no-ignore-case", "-lE", "last_?day"), "chat.kt\n");
   assert.equal(ok("-ilE", "last_?day"), "chat.kt\nnotify.swift\n");
+});
+
+test("an unstaged move leaves real hits visible without following the old import", (t) => {
+  const { run, ok, root } = fixture(t, {
+    "policy.ts": "export const MAX_SIZE = 6;\n",
+    "use.ts":
+      'import { MAX_SIZE } from "./policy";\nconst fits = size < MAX_SIZE;\n',
+  });
+  renameSync(join(root, "policy.ts"), join(root, "moved.ts"));
+  const out = ok("-g", "use.ts", "fits");
+  assert.match(out, /use.ts\n2:const fits = size < MAX_SIZE;/);
+  assert.doesNotMatch(out, /MAX_SIZE = 6/);
+  assert.equal(run("--lines", "policy.ts:1").status, 2);
 });
