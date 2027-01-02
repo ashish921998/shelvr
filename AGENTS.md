@@ -89,7 +89,9 @@ supports marketing, public share pages and free tools, without accounts.
 - For simulator QA, follow `.agents/skills/verify-shelvr/SKILL.md`. Look up related Argent tools together.
 - Fix a lint or complexity failure instead of disabling the rule.
 - Do not add code comments, unless they explain an outside constraint we cannot change.
-  Check with `pnpm verify:comments`. It finds its base and preserves the working tree and index.
+  Run `pnpm verify:comments` for JavaScript and TypeScript under `apps/` and `tools/`. It finds
+  its base and preserves the working tree and index. Check Swift, Kotlin and other uncovered
+  files manually.
 - New visible copy ships in every language the apps support.
 - Read growing tables through an index, never by filtering a full scan.
 - Never edit generated files by hand. Run their generator.
