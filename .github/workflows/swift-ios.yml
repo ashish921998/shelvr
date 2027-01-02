@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - "apps/ios/**"
+      - "!apps/ios/ShelvrUITests/**"
+      - "!apps/ios/ci_scripts/**"
+      - "!apps/ios/Config/release.sh"
       - "locales/*.json"
       - "apps/backend/convex/testdata/push/**"
       - "apps/backend/convex/model/tripCountries.json"
@@ -45,7 +48,10 @@ jobs:
             echo "swift=true" >> "$GITHUB_OUTPUT"
             exit
           fi
-          paths=$(sed -n 's/^ *- "\(.*\)"$/:(glob)\1/p' .github/workflows/swift-ios.yml)
+          paths=$(sed -n '
+            s/^ *- "!\(.*\)"$/:(glob,exclude)\1/p
+            s/^ *- "\(.*\)"$/:(glob)\1/p
+          ' .github/workflows/swift-ios.yml)
           IFS=$'\n'
           set -f
           merged=$(git diff --name-only --no-renames HEAD^1 HEAD -- $paths)
