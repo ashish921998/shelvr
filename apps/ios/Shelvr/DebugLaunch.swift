@@ -11,6 +11,8 @@ enum DebugLaunch {
     ProcessInfo.processInfo.arguments.contains(argument)
   }
 
+  static var resetsAppData: Bool { has("-ShelvrE2EReset") }
+  static var stalledWelcomeOffer: Bool { has("-ShelvrE2EStalledWelcomeOffer") }
   static var localWelcomeOffer: Bool { has("-ShelvrE2ELocalWelcomeOffer") }
 
   static func prepare() {
@@ -21,9 +23,17 @@ enum DebugLaunch {
     guard bundle == e2eBundle, host == "127.0.0.1" else {
       fatalError("E2E launches run only as \(e2eBundle) against a local backend. Use pnpm e2e:ios.")
     }
-    guard has("-ShelvrE2EReset"), let bundle else { return }
+    guard resetsAppData, let bundle else { return }
     KeychainTokenVault().write(nil)
     UserDefaults.standard.removePersistentDomain(forName: bundle)
+  }
+
+  static var startsSignedIn: Bool { has("-ShelvrE2ESignIn") }
+
+  @MainActor static func signIn(_ backend: Backend) async {
+    guard startsSignedIn else { return }
+    do { try await backend.signIn(.anonymous) } catch { fatalError("E2E sign-in failed: \(error)") }
+    guard backend.status == .signedIn else { fatalError("E2E sign-in ended \(backend.status)") }
   }
 
   static func skipOnboarding(for account: String) {
@@ -37,7 +47,9 @@ enum DebugLaunch {
     if free { let _: Seeded? = try? await backend.client.mutation("devFixtures:lapseProForE2e") }
   }
   #else
+  static let startsSignedIn = false
   static func prepare() {}
+  @MainActor static func signIn(_ backend: Backend) async {}
   static func skipOnboarding(for account: String) {}
   @MainActor static func seed(_ backend: Backend) async {}
   #endif

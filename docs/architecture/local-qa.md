@@ -145,10 +145,16 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   `ios-screenshots` artifact, kept for a week. The repository is public, so anyone signed
   in to GitHub can download it: call `capture` only on screens with test data. Other runs
   take no screenshots. For a local run, set `TEST_RUNNER_JOURNEY_SCREENSHOTS` to the
-  absolute path of an existing folder.
+  absolute path of an existing folder. Only the normal sign-in case captures the
+  onboarding, Home and Profile screens. It waits for the starter reel on Home
+  before capturing the map. The stalled-offer case leaves those images intact.
 - Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
-  `-ShelvrE2EReset` clears the Keychain tokens and defaults, `-ShelvrE2ESkipOnboarding`
-  marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs
+  `-ShelvrE2EReset` clears the Keychain tokens and app defaults, including the RevenueCat test
+  identity. Reset launches use the app defaults for RevenueCat so the previous
+  journey cannot supply a signed-in identity. `-ShelvrE2ESkipOnboarding`
+  marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESignIn` skips the
+  launch film and signs in anonymously without the sign-in screen (`SignInJourney` and
+  `DeleteAccountJourney` still sign in by hand), `-ShelvrE2ESeed` runs
   `devFixtures:resetCurrentUser` after sign-in, and `-ShelvrE2EFree` seeds and then
   takes Pro away through `devFixtures:lapseProForE2e`, which the backend refuses
   unless it is the local e2e backend. The app stops at launch when it gets any of
@@ -160,12 +166,18 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   the contents of that sheet with a local Close button. It grants no entitlement.
   To check the real pre-sign-in offer with the development RevenueCat project, run
   `TEST_RUNNER_SHELVR_LIVE_WELCOME_OFFER=1 pnpm e2e:ios SignInJourney`.
+- `pnpm e2e:ios SignInJourney/testStalledWelcomeOfferContinuesToSignIn`
+  runs the timeout case alone. The Debug-only `-ShelvrE2EStalledWelcomeOffer`
+  delays billing setup while the normal 10-second loading deadline runs.
+  The test checks the spinner, automatic transition to sign-in and arrival at
+  Home and Profile. The live-offer setting does not change this case.
 - The paywall journey stops at the Test Store purchase sheet. A completed purchase
   needs RevenueCat's server credentials, which the local backend does not have, and
   the paywall's steps and copy come from the RevenueCat dashboard, so it needs
   internet and matches buttons by label only.
-- A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.app`,
-  `app.tap` and `app.expect` from `Support/`. The simulator sometimes cancels a
+- A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.signedIn`,
+  `app.tap` and `app.expect` from `Support/`, or `Launch.app` when it tests the
+  signed-out start. The simulator sometimes cancels a
   touch before the app sees a tap. So `app.tap` takes an `until` element that the
   tap should bring up, or take away with `exists: false`, and taps once more if that
   has not happened in time and the control is still usable. The `until` element must

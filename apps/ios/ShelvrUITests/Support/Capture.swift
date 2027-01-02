@@ -1,8 +1,9 @@
 import XCTest
 
 @MainActor
-func capture(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+func capture(_ name: String, file: StaticString = #filePath, line: UInt = #line, whenReady: () -> Void = {}) {
   guard let folder = ProcessInfo.processInfo.environment["JOURNEY_SCREENSHOTS"], !folder.isEmpty else { return }
+  whenReady()
   let image = settledScreen()
   XCTAssertNoThrow(
     try image.write(to: URL(filePath: folder).appending(path: "\(name).png")),

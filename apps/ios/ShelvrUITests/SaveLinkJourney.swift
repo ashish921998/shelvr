@@ -9,8 +9,7 @@ final class SaveLinkJourney: XCTestCase {
   }
 
   func testSavedReelSettlesWithItsCityAndPlaces() {
-    let app = Launch.app()
-    Launch.signInAnonymously(app)
+    let app = Launch.signedIn()
     let link = "https://fixtures.e2e.invalid/lisbon-date-night"
     let field = app.textFields["Paste or type a link…"]
     app.tap(app.buttons["Add"], "the Add button on Home", until: app.buttons["Paste a link"])
