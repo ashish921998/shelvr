@@ -73,10 +73,9 @@ import Testing
 
 @MainActor @Test func copyingOneRetainedNoteRemovesOnlyItsManifestAfterTheCopySucceeds() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
     let second = InboxPayload(kind: .note, value: "second", siri: true)
     let first = InboxPayload(kind: .note, value: "first", siri: true)
-    try inbox.publish([second, first], in: stage)
+    try inbox.publish([second, first], in: inbox.stage(owner: "first"))
 
     let target = try #require(await inbox.drain(owner: "first") { _ in throw ShareInboxError.longNoteNeedsRecovery })
     #expect(try !target.share.copyAndRemoveNote(for: "first") { _ in false })
@@ -91,10 +90,9 @@ import Testing
 
 @MainActor @Test func queuedSiriLookupRequiresExactOperationAndActiveOwner() async throws {
   try await withShareInbox { inbox in
-    let stage = try inbox.stage(owner: "first")
     let note = InboxPayload(kind: .note, value: "fixture", operationID: "siri:lookup", siri: true)
     let share = InboxPayload(kind: .link, value: "https://example.com")
-    try inbox.publish([note, share], in: stage)
+    try inbox.publish([note, share], in: inbox.stage(owner: "first"))
 
     #expect(inbox.queuedSiriDelivery(operationID: note.operationID, owner: "first")?.operationID == note.operationID)
     #expect(inbox.queuedSiriDelivery(operationID: share.operationID, owner: "first") == nil)
@@ -106,9 +104,7 @@ import Testing
 
 
 @Test func queuedSiriNoteUsesItsOwnBearerAndRecognizesTheMissingFolder() async throws {
-  let configuration = URLSessionConfiguration.ephemeral
-  configuration.protocolClasses = [SiriNoteHTTPFixture.self]
-  let session = URLSession(configuration: configuration)
+  let session = SiriNoteHTTPFixture.session
   let missing = ConvexHTTPAuthTransport(deployment: URL(string: "https://missing.convex.cloud")!, session: session)
   let args = ["text": "fixture", "spaceId": "folder", "operationId": "siri:fixture"]
   guard case .folderUnavailable = try await missing.saveSiriNote(args, authorization: "fixture-owner") else {
@@ -124,23 +120,16 @@ import Testing
   }
 }
 
-private final class SiriNoteHTTPFixture: URLProtocol, @unchecked Sendable {
-  override class func canInit(with request: URLRequest) -> Bool { true }
-  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-  override func stopLoading() {}
-
+private final class SiriNoteHTTPFixture: StubProtocol, @unchecked Sendable {
   override func startLoading() {
     let url = request.url!
     #expect(request.httpMethod == "POST")
     #expect(url.path == "/api/mutation")
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-owner")
-    let reply = url.host == "missing.convex.cloud"
+    let body = url.host == "missing.convex.cloud"
       ? #"{"status":"error","errorMessage":"Server Error","errorData":{"code":"space_not_found"}}"#
       : #"{"status":"error","errorMessage":"Pro required","errorData":{"code":"pro_required"}}"#
-    let response = HTTPURLResponse(url: url, statusCode: 560, httpVersion: nil, headerFields: nil)!
-    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    client?.urlProtocol(self, didLoad: Data(reply.utf8))
-    client?.urlProtocolDidFinishLoading(self)
+    reply(560, body)
   }
 }
 

@@ -372,47 +372,32 @@ private actor ProgressServer {
     let args = try JSONDecoder().decode([String: String].self, from: body)
     #expect(args == ["operationId": operationID])
     try #require(!replies.isEmpty)
-    let status: Int
+    var status = 200
     let json: String
     switch replies.removeFirst() {
     case .http(let code): status = code; json = "{}"
     case .timeout: throw URLError(.timedOut)
-    case .processing:
-      status = 200
-      json = #"{"status":"processing","previewNames":["Park"]}"#
+    case .processing: json = #"{"status":"processing","previewNames":["Park"]}"#
     case let .previewing(entered, release, names):
       entered.open()
       await release.wait()
-      status = 200
       json = #"{"status":"processing","previewNames":\#(String(decoding: try JSONEncoder().encode(names), as: UTF8.self))}"#
     case .suspended(let entered, let release):
       entered.open()
       await release.wait()
-      status = 200
       json = #"{"status":"ready","places":["Late"]}"#
     case .suspendedPartial(let entered, let release):
       entered.open()
       await release.wait()
-      status = 200
       json = #"{"status":"ready","places":[],"partial":true}"#
-    case .ready:
-      status = 200
-      json = #"{"status":"ready","places":["Garden"]}"#
+    case .ready: json = #"{"status":"ready","places":["Garden"]}"#
     case .located:
-      status = 200
       json = #"{"status":"ready","places":["Garden"],"placePins":[{"name":"Garden","lat":1,"lng":2,"category":"Park"}]}"#
-    case .readyPair:
-      status = 200
-      json = #"{"status":"ready","places":["Garden","Bodhi"]}"#
+    case .readyPair: json = #"{"status":"ready","places":["Garden","Bodhi"]}"#
     case .locatedOneOfPair:
-      status = 200
       json = #"{"status":"ready","places":["Garden","Bodhi"],"placePins":[{"name":"Garden","lat":1,"lng":2,"category":"Park"}]}"#
-    case .partial:
-      status = 200
-      json = #"{"status":"ready","places":[],"partial":true}"#
-    case .skipped:
-      status = 200
-      json = #"{"status":"ready","places":[],"placesSkipped":true}"#
+    case .partial: json = #"{"status":"ready","places":[],"partial":true}"#
+    case .skipped: json = #"{"status":"ready","places":[],"placesSkipped":true}"#
     }
     let response = try #require(HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil))
     return (Data(json.utf8), response)

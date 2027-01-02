@@ -3,20 +3,25 @@ import Testing
 import ShelvrInbox
 @testable import ShelvrKit
 
-@Test func everyReelCityHasDistinctDateAndTripSuggestions() throws {
-  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-    .appendingPathComponent("../../../Shelvr")
-  struct Reel: Decodable {
-    struct Place: Decodable {
-      let name: String
-      let lat, lng: Double
-    }
-    let id, creator: String
-    let url: URL
-    let places: [Place]
+let appSources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Shelvr")
+
+func appJSON<Value: Decodable>(_ name: String) throws -> Value {
+  try JSONDecoder().decode(Value.self, from: Data(contentsOf: appSources.appendingPathComponent(name)))
+}
+
+private struct Reel: Decodable {
+  struct Place: Decodable {
+    let name: String
+    let lat, lng: Double
   }
-  let reels = try JSONDecoder().decode([Reel].self, from: Data(contentsOf: folder.appendingPathComponent("OnboardingReels.json")))
-  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
+  let id, creator: String
+  let url: URL
+  let places: [Place]
+}
+
+@Test func everyReelCityHasDistinctDateAndTripSuggestions() throws {
+  let reels: [Reel] = try appJSON("OnboardingReels.json")
+  let cities: [String: FirstPlan.City] = try appJSON("FirstPlans.json")
   #expect(reels.count == 50)
   #expect(Set(reels.map(\.url)).count == reels.count)
   #expect(Set(reels.map(\.id)).count == reels.count)
@@ -28,7 +33,7 @@ import ShelvrInbox
     for place in reel.places {
       #expect(!place.name.isEmpty && abs(place.lat) <= 90 && abs(place.lng) <= 180)
     }
-    let image = try Data(contentsOf: folder.appendingPathComponent("CityPictures/library-city-\(reel.id).jpg"))
+    let image = try Data(contentsOf: appSources.appendingPathComponent("CityPictures/library-city-\(reel.id).jpg"))
     #expect(image.starts(with: [0xff, 0xd8, 0xff]), "\(reel.id)")
   }
   for locale in Copy.supportedLocales {
@@ -128,14 +133,8 @@ import ShelvrInbox
 }
 
 @Test func miamiReelSourcesSurviveReopeningAndTorontoDoesNotRepeatPai() throws {
-  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Shelvr")
-  struct Reel: Decodable {
-    struct Place: Decodable { let name: String }
-    let id: String
-    let places: [Place]
-  }
-  let reels = try JSONDecoder().decode([Reel].self, from: Data(contentsOf: folder.appendingPathComponent("OnboardingReels.json")))
-  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
+  let reels: [Reel] = try appJSON("OnboardingReels.json")
+  let cities: [String: FirstPlan.City] = try appJSON("FirstPlans.json")
   var progress = OnboardingProgress()
   progress.choose(goal: "travel")
   progress.party = .solo
@@ -156,8 +155,7 @@ import ShelvrInbox
 }
 
 @Test func combinedChoicesSurviveReopeningAndRespectStopLimits() throws {
-  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Shelvr")
-  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
+  let cities: [String: FirstPlan.City] = try appJSON("FirstPlans.json")
   let places = try #require(cities["barcelona"])
   let reel = ["Reel A", "Reel B", "Reel C"]
   var draft = OnboardingProgress()
@@ -195,14 +193,8 @@ import ShelvrInbox
 }
 
 @Test func onboardingCoversEveryTripLengthWithoutDuplicateStops() throws {
-  struct Reel: Decodable {
-    struct Place: Decodable { let name: String }
-    let id: String
-    let places: [Place]
-  }
-  let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../Shelvr")
-  let cities = try JSONDecoder().decode([String: FirstPlan.City].self, from: Data(contentsOf: folder.appendingPathComponent("FirstPlans.json")))
-  let reels = try JSONDecoder().decode([Reel].self, from: Data(contentsOf: folder.appendingPathComponent("OnboardingReels.json")))
+  let cities: [String: FirstPlan.City] = try appJSON("FirstPlans.json")
+  let reels: [Reel] = try appJSON("OnboardingReels.json")
   for reel in reels {
     let city = try #require(cities[reel.id])
     let names = reel.places.map(\.name)

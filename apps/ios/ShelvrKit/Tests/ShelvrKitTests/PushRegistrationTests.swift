@@ -17,10 +17,7 @@ import Testing
   #expect(ExpoPushRequest(bundleID: "app.shelvr.save", apns: Data([1]), installation: "ABC", development: false).nativeKind == "apns")
 }
 
-private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
-  override class func canInit(with request: URLRequest) -> Bool { true }
-  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-  override func stopLoading() {}
+private final class NativeTokenRegistration: StubProtocol, @unchecked Sendable {
   override func startLoading() {
     var body = Data()
     if let stream = request.httpBodyStream {
@@ -37,17 +34,12 @@ private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
     let args = object?["args"] as? [String: String]
     let exact = object?["path"] as? String == "notifications:registerDevice"
       && args?["platform"] == "ios" && args?["nativeToken"] == "000aff" && args?["nativeKind"] == "apns-sandbox"
-    let response = HTTPURLResponse(url: request.url!, statusCode: exact ? 200 : 400, httpVersion: nil, headerFields: nil)!
-    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    client?.urlProtocol(self, didLoad: Data((exact ? #"{"status":"success"}"# : #"{"status":"error"}"#).utf8))
-    client?.urlProtocolDidFinishLoading(self)
+    reply(exact ? 200 : 400, exact ? #"{"status":"success"}"# : #"{"status":"error"}"#)
   }
 }
 
 @Test func registerDeviceSendsTheLowercaseAPNsTokenAndItsEnvironment() async throws {
-  let config = URLSessionConfiguration.ephemeral
-  config.protocolClasses = [NativeTokenRegistration.self]
-  let transport = PushTransport(deployment: URL(string: "https://example.convex.cloud")!, session: URLSession(configuration: config))
+  let transport = PushTransport(deployment: URL(string: "https://example.convex.cloud")!, session: NativeTokenRegistration.session)
   let exchange = ExpoPushRequest(bundleID: "app.shelvr.save.preview", apns: Data([0, 10, 255]), installation: "ABC", development: true)
   try await transport.registerDevice(PushRegistrationRecord(token: "expo", registrationId: UUID().uuidString),
     exchange: exchange, installSecret: "fixture", locale: "en", bearer: "account")
@@ -120,10 +112,8 @@ private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
   let pauseAfterCallback = delivery.receive(apns)
   #expect(pauseBeforeProbe && !pauseAfterCallback)
   #expect(!delivery.permitsPresentation)
-  let config = URLSessionConfiguration.ephemeral
-  config.protocolClasses = [UnavailableExpo.self]
   let exchange = ExpoPushRequest(bundleID: "app.shelvr.save.preview", apns: apns, installation: "install", development: true)
-  await #expect(throws: URLError(.badServerResponse)) { try await exchange.exchange(session: URLSession(configuration: config)) }
+  await #expect(throws: URLError(.badServerResponse)) { try await exchange.exchange(session: UnavailableExpo.session) }
   #expect(try store.read().isEmpty)
   #expect(try store.legacyTokens(service: baseService) == ["original-phone", "replacement-phone"])
   var registered: [String] = []
@@ -137,15 +127,8 @@ private final class NativeTokenRegistration: URLProtocol, @unchecked Sendable {
   #expect(resumed && delivery.permitsPresentation)
 }
 
-private final class UnavailableExpo: URLProtocol, @unchecked Sendable {
-  override class func canInit(with request: URLRequest) -> Bool { true }
-  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-  override func stopLoading() {}
-  override func startLoading() {
-    let response = HTTPURLResponse(url: request.url!, statusCode: 503, httpVersion: nil, headerFields: nil)!
-    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    client?.urlProtocolDidFinishLoading(self)
-  }
+private final class UnavailableExpo: StubProtocol, @unchecked Sendable {
+  override func startLoading() { reply(503) }
 }
 
 private func expoKey(_ value: String, service: String) -> [String: Any] {
@@ -183,15 +166,9 @@ private func expoKey(_ value: String, service: String) -> [String: Any] {
   #expect(same.hasExpoDeviceIdentity && same.id == "original" && same.secret == "copied-secret")
 }
 
-private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
-  override class func canInit(with request: URLRequest) -> Bool { true }
-  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-  override func stopLoading() {}
+private final class OtherPushOwner: StubProtocol, @unchecked Sendable {
   override func startLoading() {
-    let response = HTTPURLResponse(url: request.url!, statusCode: 560, httpVersion: nil, headerFields: nil)!
-    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    client?.urlProtocol(self, didLoad: Data(#"{"status":"error","errorData":{"code":"notification_token_owned_by_another_account"}}"#.utf8))
-    client?.urlProtocolDidFinishLoading(self)
+    reply(560, #"{"status":"error","errorData":{"code":"notification_token_owned_by_another_account"}}"#)
   }
 }
 
@@ -201,9 +178,7 @@ private final class OtherPushOwner: URLProtocol, @unchecked Sendable {
   let store = PushTokenStore(serviceURL: endpoint, keychainService: legacy + ":no-auth")
   defer { try? store.write([]); try? store.writeLegacy([], service: legacy) }
   try store.writeLegacy(["original"], service: legacy)
-  let config = URLSessionConfiguration.ephemeral
-  config.protocolClasses = [OtherPushOwner.self]
-  let transport = PushTransport(deployment: endpoint, session: URLSession(configuration: config))
+  let transport = PushTransport(deployment: endpoint, session: OtherPushOwner.session)
   await #expect(throws: PushRegistrationError.ownedByAnotherAccount) {
     try await PushRetry.run(while: { true }, sleep: { _ in Issue.record("Permanent ownership refusals must not retry") }) {
       try await store.registerFresh("original", native: Data([1]), for: UUID(), register: { record in
