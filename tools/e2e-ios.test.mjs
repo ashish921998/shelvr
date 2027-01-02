@@ -411,7 +411,8 @@ test("local journeys leave another session's simulator alone", async (t) => {
       DEVICES: JSON.stringify({ devices }),
     }).result;
     assert.equal(result.code, 1);
-    assert.match(result.output, /busy-device is active/);
+    assert.match(result.output, /fake-device must already be booted/);
+    assert.match(result.output, /busy-device is active\. Leave it running/);
     assert.ok(!existsSync(join(work, "device-commands")));
     assert.ok(!existsSync(join(work, "backend.pid")));
   }

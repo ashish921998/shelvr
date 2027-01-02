@@ -77,8 +77,9 @@ To build, install and drive the SwiftUI app, follow
   launched with `SHELVR_WEB_URL` in its environment.
 - **First-vote push:** needs `PLAN_VOTE_PUSH_ENABLED=true` on the backend. The
   fixture link already has a sent notice, so only a link made during QA
-  pushes. A simulator cannot receive the real push; simulate the banner with
-  `xcrun simctl push "$simulator_udid" app.shelvr.save.preview <payload.json>`, putting the
+  pushes. To simulate the banner, replace `<udid>` with the selected, already
+  booted simulator's ID and run
+  `xcrun simctl push "<udid>" app.shelvr.save.preview payload.json`. Put the
   data (`url`, `kind`, `notificationId`) under `body`, where
   `PushNotificationOpen` (`apps/ios/ShelvrKit`) reads it.
 - **Fixture shared list:** the reset also makes "Date night spots" with a

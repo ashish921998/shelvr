@@ -18,15 +18,20 @@ Use this order:
    exported in the environment, otherwise the file's `E2E_DEVICE`. An exported
    value wins.
 
-List devices through Argent before building or launching. Use only the selected
-simulator, and only if already booted. If unavailable, skip the device check
-and report it. Never create, clone, boot, restart, shut down or swap a device. Leave other sessions alone. The chosen simulator is
-busy while `list-devices` shows `claim: 'another session'`; `holder.endsInSeconds`
-says when to list again. That covers only Argent, so also look for another
-session's build or test with `pgrep -fl "<UDID>"`. Wait up to five minutes before
-you report it. `inUse: true` alone does not mean busy. If the chosen simulator is unset or
-missing, report that and stop. Keep the final-QA simulator stock. Set
-`simulator_udid` to the chosen simulator's UDID and use it for the entire check.
+List devices through Argent before building or launching. Use only the selected,
+already booted simulator. Never create, clone, boot, restart, shut down or swap
+a device. Leave other sessions alone and keep the final-QA simulator stock.
+
+If the selection is unset, missing or not booted, report the skipped check and
+stop simulator verification immediately. Do not build for, install on or launch
+a simulator. Continue only work that does not require a device.
+
+Check for another session's Argent claim (`claim: 'another session'` in
+`list-devices`) and for a build or test using `pgrep -fl "<UDID>"`.
+`inUse: true` alone does not mean busy. If busy, wait up to five minutes,
+using `holder.endsInSeconds` to time the next Argent check. If still busy,
+report the skipped check and stop simulator verification. Once the device
+is free, set `simulator_udid` to its UDID and use it for the entire check.
 
 ## Local build capacity
 

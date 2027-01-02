@@ -307,11 +307,11 @@ function checkDevice(udid) {
       (device) =>
         device.udid !== udid && ["Booted", "Booting"].includes(device.state),
     );
-    if (other) {
-      throw new Error(`Simulator ${other.udid} is active. Leave it running.`);
-    }
+    const reason = `Simulator ${udid} must already be booted for local journeys.`;
     throw new Error(
-      `Simulator ${udid} must already be booted for local journeys.`,
+      other
+        ? `${reason} Simulator ${other.udid} is active. Leave it running.`
+        : reason,
     );
   }
   const busy = deviceInUse(udid);
