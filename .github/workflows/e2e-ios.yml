@@ -77,7 +77,8 @@ jobs:
           sdk=$(xcrun --sdk iphonesimulator --show-sdk-build-version)
           test -n "$toolchain" && test -n "$sdk" || exit 1
           echo "platform=$RUNNER_ARCH-$toolchain-$sdk" >> "$GITHUB_OUTPUT"
-          git rev-parse HEAD:apps/ios HEAD:locales HEAD:.github/workflows/e2e-ios.yml > "$RUNNER_TEMP/build-inputs"
+          git ls-files --stage -z -- apps/ios locales .github/workflows/e2e-ios.yml \
+            ':(exclude)apps/ios/ShelvrKit/Tests/ShelvrKitTests/**' > "$RUNNER_TEMP/build-inputs"
           echo "inputs=$(shasum -a 256 "$RUNNER_TEMP/build-inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - name: Restore the exact simulator test products

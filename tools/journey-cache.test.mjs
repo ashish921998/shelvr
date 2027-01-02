@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { parse } from "yaml";
@@ -17,20 +17,62 @@ const workflow = readFileSync(".github/workflows/e2e-ios.yml", "utf8");
 const { jobs, on } = parse(workflow);
 const steps = jobs.journeys.steps;
 
+test("edits to the package test target reuse the app but changes to build inputs never do", (t) => {
+  const cwd = mkdtempSync(join(tmpdir(), "journey-key-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync("git", args, { cwd });
+  git("init", "-q");
+  const script = steps.find((step) => step.id === "build").run;
+  const key = (path, content = "first") => {
+    mkdirSync(dirname(join(cwd, path)), { recursive: true });
+    writeFileSync(join(cwd, path), content);
+    git("add", "--", path);
+    const output = join(cwd, "output");
+    writeFileSync(output, "");
+    execFileSync(
+      "bash",
+      [
+        "-e",
+        "-c",
+        `xcodebuild() { [[ "$*" == "-version" ]] && echo 'Build version X'; }
+        xcrun() { [[ "$*" == "--sdk iphonesimulator --show-sdk-build-version" ]] && echo SDK; }
+        ${script}`,
+      ],
+      {
+        cwd,
+        env: {
+          ...process.env,
+          RUNNER_TEMP: cwd,
+          RUNNER_ARCH: "arm64",
+          GITHUB_OUTPUT: output,
+        },
+      },
+    );
+    const result = readFileSync(output, "utf8");
+    assert.match(result, /platform=arm64-X-SDK/);
+    assert.match(result, /inputs=[a-f0-9]{64}/);
+    return result;
+  };
+  const unit = "apps/ios/ShelvrKit/Tests/ShelvrKitTests/ModelTests.swift";
+  const original = key("apps/ios/Shelvr/App.swift");
+  assert.equal(key(unit), original);
+  assert.equal(key(unit, "changed"), original);
+  for (const input of [
+    "apps/ios/Shelvr/App.swift",
+    "apps/ios/ShelvrKit/Package.swift",
+    "apps/ios/ShelvrKit/Sources/ShelvrKit/Model.swift",
+    "apps/ios/ShelvrUITests/Journey.swift",
+    "apps/ios/ShareExtension/Share.swift",
+    "locales/en.json",
+    ".github/workflows/e2e-ios.yml",
+  ]) {
+    assert.notEqual(key(input), key(input, "changed"), input);
+  }
+});
+
 test("only an exact match for the current simulator build can skip Xcode", () => {
   const lookup = steps.find((step) => step.id === "products");
   const build = steps.find((step) => step.run?.includes("build-for-testing"));
-  const inputs = steps.find((step) => step.id === "build").run;
-  for (const input of [
-    "HEAD:apps/ios",
-    "HEAD:locales",
-    "HEAD:.github/workflows/e2e-ios.yml",
-    "xcodebuild -version",
-    "--show-sdk-build-version",
-    "RUNNER_ARCH",
-  ]) {
-    assert.ok(inputs.includes(input), input);
-  }
   assert.ok(lookup.with.key.includes("steps.build.outputs.inputs"));
   assert.ok(lookup.with.key.includes("steps.build.outputs.platform"));
   assert.equal(lookup.with["restore-keys"], undefined);
