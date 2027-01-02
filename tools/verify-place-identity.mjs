@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isMainModule } from "./main-module.mjs";
 import {
   checkedDataset,
   PREVIEW,
@@ -13,12 +12,11 @@ import { WHOLE_CATALOG } from "./place-import-run.mjs";
 import { merge, resume, settle } from "./place-identity.mjs";
 import { execute, preview as previewVisibility } from "./place-visibility.mjs";
 import {
+  assertEmpty,
   city,
-  convexRows,
   dataset,
   feature,
-  localCall,
-  requireLocal,
+  runLocally,
 } from "./verify-place-import.mjs";
 import { searchAs, seedRows } from "./verify-place-visibility.mjs";
 
@@ -202,12 +200,7 @@ export async function verifyPlaceIdentity({
     return done;
   };
   try {
-    for (const table of [...TABLES, "cities", "users"])
-      assert.deepEqual(
-        await rows(table),
-        [],
-        `${table} is not empty. Use a new local deployment`,
-      );
+    await assertEmpty(rows, [...TABLES, "cities", "users"]);
     log("1. The local deployment is empty");
 
     await call("cityIdentity:seedCity", city("Plain City", 0, "Q990000001"));
@@ -563,19 +556,6 @@ export async function verifyPlaceIdentity({
   }
 }
 
-if (isMainModule(import.meta.url)) {
-  try {
-    requireLocal();
-    await verifyPlaceIdentity({
-      call: localCall,
-      rows: convexRows,
-      seed: seedRows,
-      search: searchAs,
-      log: (line) => process.stdout.write(`${line}\n`),
-    });
-    process.stdout.write("The place identity workflow passed\n");
-  } catch (error) {
-    process.stderr.write(`FAILED: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+await runLocally(import.meta.url, "place identity", (local) =>
+  verifyPlaceIdentity({ ...local, seed: seedRows, search: searchAs }),
+);

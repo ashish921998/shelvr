@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { isMainModule } from "./main-module.mjs";
 import { BACKEND } from "./place-import-run.mjs";
-import { convexRows, localCall, requireLocal } from "./verify-place-import.mjs";
+import { runLocally } from "./verify-place-import.mjs";
 
 const SITE = "https://casa-exemplo.invalid/";
 const PREVIEW = "placeEnrichmentPage:preview";
@@ -161,18 +160,6 @@ export function setLocalMode(mode) {
   });
 }
 
-if (isMainModule(import.meta.url)) {
-  try {
-    requireLocal();
-    await verifyPlaceEnrichment({
-      call: localCall,
-      rows: convexRows,
-      setMode: setLocalMode,
-      log: (line) => process.stdout.write(`${line}\n`),
-    });
-    process.stdout.write("The place enrichment workflow passed\n");
-  } catch (error) {
-    process.stderr.write(`FAILED: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+await runLocally(import.meta.url, "place enrichment", (local) =>
+  verifyPlaceEnrichment({ ...local, setMode: setLocalMode }),
+);

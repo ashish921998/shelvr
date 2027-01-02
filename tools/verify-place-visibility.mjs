@@ -3,7 +3,6 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { isMainModule } from "./main-module.mjs";
 import {
   checkedDataset,
   PREVIEW,
@@ -13,12 +12,11 @@ import {
 import { BACKEND, WHOLE_CATALOG } from "./place-import-run.mjs";
 import { execute, preview, resume } from "./place-visibility.mjs";
 import {
+  assertEmpty,
   city,
-  convexRows,
   dataset,
   feature,
-  localCall,
-  requireLocal,
+  runLocally,
 } from "./verify-place-import.mjs";
 
 const TARGET = "local verification";
@@ -123,12 +121,7 @@ export async function verifyPlaceVisibility({
     [...(await places()).values()].filter((place) => place.status === status)
       .length;
   try {
-    for (const table of [...TABLES, "cities", "users"])
-      assert.deepEqual(
-        await rows(table),
-        [],
-        `${table} is not empty. Use a new local deployment`,
-      );
+    await assertEmpty(rows, [...TABLES, "cities", "users"]);
     log("1. The local deployment is empty");
 
     await call("cityIdentity:seedCity", city("Plain City", 0, "Q990000001"));
@@ -402,19 +395,6 @@ export function searchAs(userId, text) {
   return JSON.parse(output);
 }
 
-if (isMainModule(import.meta.url)) {
-  try {
-    requireLocal();
-    await verifyPlaceVisibility({
-      call: localCall,
-      rows: convexRows,
-      seed: seedRows,
-      search: searchAs,
-      log: (line) => process.stdout.write(`${line}\n`),
-    });
-    process.stdout.write("The place visibility workflow passed\n");
-  } catch (error) {
-    process.stderr.write(`FAILED: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+await runLocally(import.meta.url, "place visibility", (local) =>
+  verifyPlaceVisibility({ ...local, seed: seedRows, search: searchAs }),
+);
