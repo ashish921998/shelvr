@@ -1,19 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { tempDir } from "./temp-repo.mjs";
 
 function workspace(t) {
-  const root = mkdtempSync(join(tmpdir(), "workspace-tests-"));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const root = tempDir(t, "workspace-tests-");
   const helper = join(root, "tools/test-workspace.sh");
   for (const folder of ["tools", "apps/backend", "apps/web"]) {
     mkdirSync(join(root, folder), { recursive: true });

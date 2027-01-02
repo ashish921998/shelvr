@@ -1,17 +1,11 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { summarizeThreads } from "./pr-threads.mjs";
+import { tempDir } from "./temp-repo.mjs";
 
 const thread = (id, fields = {}) => ({
   id,
@@ -141,8 +135,7 @@ test("reject a retargeted PR or changed review decision on the same head", () =>
 const script = fileURLToPath(new URL("./pr-threads.mjs", import.meta.url));
 
 function cli(t) {
-  const dir = mkdtempSync(join(tmpdir(), "pr-threads-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, "pr-threads-");
   writeFileSync(
     join(dir, "gh"),
     `#!/bin/sh

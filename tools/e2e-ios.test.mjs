@@ -4,7 +4,6 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   rmSync,
   readdirSync,
   readFileSync,
@@ -13,7 +12,6 @@ import {
 } from "node:fs";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
@@ -32,6 +30,7 @@ import {
   takeLock,
   testSelectors,
 } from "./e2e-ios.mjs";
+import { tempDir } from "./temp-repo.mjs";
 
 test("the backend must be on 127.0.0.1", () => {
   assert.equal(
@@ -123,45 +122,45 @@ test("a journey that only started is reported as not run", () => {
   );
 });
 
-test("a second run in the same checkout is refused while the first is alive", () => {
-  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+test("a second run in the same checkout is refused while the first is alive", (t) => {
+  const lock = join(tempDir(t, "e2e-lock-"), "run.lock");
   writeFileSync(lock, "4242");
   assert.throws(() => takeLock(lock, () => true), /pid 4242/);
   assert.equal(readFileSync(lock, "utf8"), "4242");
 });
 
-test("a lock left by a run that died is taken over", () => {
-  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+test("a lock left by a run that died is taken over", (t) => {
+  const lock = join(tempDir(t, "e2e-lock-"), "run.lock");
   writeFileSync(lock, "4242");
   takeLock(lock, () => false);
   assert.equal(readFileSync(lock, "utf8"), String(process.pid));
 });
 
-test("an empty lock file is treated as left by a dead run", () => {
-  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+test("an empty lock file is treated as left by a dead run", (t) => {
+  const lock = join(tempDir(t, "e2e-lock-"), "run.lock");
   writeFileSync(lock, "");
   takeLock(lock, () => true);
   assert.equal(readFileSync(lock, "utf8"), String(process.pid));
 });
 
-test("a backend left running by a killed run blocks the next run", () => {
-  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+test("a backend left running by a killed run blocks the next run", (t) => {
+  const lock = join(tempDir(t, "e2e-lock-"), "run.lock");
   writeFileSync(lock, "4242 4343");
   const alive = (pid) => pid === -4343;
   assert.throws(() => takeLock(lock, alive, 0), /kill -TERM -4343/);
   assert.equal(readFileSync(lock, "utf8"), "4242 4343");
 });
 
-test("a backend that is still shutting down is waited for", () => {
-  const lock = join(mkdtempSync(join(tmpdir(), "e2e-lock-")), "run.lock");
+test("a backend that is still shutting down is waited for", (t) => {
+  const lock = join(tempDir(t, "e2e-lock-"), "run.lock");
   writeFileSync(lock, "4242 4343");
   let checks = 0;
   takeLock(lock, (pid) => pid === -4343 && ++checks < 3, 5_000);
   assert.equal(readFileSync(lock, "utf8"), String(process.pid));
 });
 
-test("recording the backend replaces the lock record whole", () => {
-  const dir = mkdtempSync(join(tmpdir(), "e2e-lock-"));
+test("recording the backend replaces the lock record whole", (t) => {
+  const dir = tempDir(t, "e2e-lock-");
   const lock = join(dir, "run.lock");
   writeFileSync(lock, String(process.pid));
   const before = statSync(lock).ino;
@@ -171,31 +170,28 @@ test("recording the backend replaces the lock record whole", () => {
   assert.deepEqual(readdirSync(dir), ["run.lock"]);
 });
 
+const STUBBORN =
+  'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000);';
+const POLITE = 'console.log("ready"); setInterval(() => {}, 1000);';
+
+async function startGroup(code) {
+  const child = spawn(process.execPath, ["-e", code], {
+    detached: true,
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  await once(child.stdout, "data");
+  return child;
+}
+
 test("stopping a backend waits for it and kills one that ignores SIGTERM", async () => {
-  const backend = spawn(
-    process.execPath,
-    [
-      "-e",
-      'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000);',
-    ],
-    { detached: true, stdio: ["ignore", "pipe", "ignore"] },
-  );
-  await new Promise((done) => backend.stdout.once("data", done));
+  const backend = await startGroup(STUBBORN);
   await stopGroup(backend.pid, 300);
   assert.equal(backend.signalCode, "SIGKILL");
   assert.throws(() => process.kill(-backend.pid, 0), { code: "ESRCH" });
 });
 
 test("stopping a backend that exits on SIGTERM returns as soon as it is gone", async () => {
-  const backend = spawn(
-    process.execPath,
-    ["-e", "setInterval(() => {}, 1000);"],
-    {
-      detached: true,
-      stdio: "ignore",
-    },
-  );
-  await new Promise((done) => setTimeout(done, 300));
+  const backend = await startGroup(POLITE);
   const started = Date.now();
   await stopGroup(backend.pid, 10_000);
   assert.ok(Date.now() - started < 2_000);
@@ -235,19 +231,8 @@ test("stopping refuses a group number that would signal other processes", async 
 });
 
 test("an interrupted run stops every tracked group, even one that ignores SIGTERM", async () => {
-  const start = (code) => {
-    const child = spawn(process.execPath, ["-e", code], {
-      detached: true,
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-    return new Promise((done) => child.stdout.once("data", () => done(child)));
-  };
-  const stubborn = await start(
-    'process.on("SIGTERM", () => {}); console.log("ready"); setInterval(() => {}, 1000);',
-  );
-  const polite = await start(
-    'console.log("ready"); setInterval(() => {}, 1000);',
-  );
+  const stubborn = await startGroup(STUBBORN);
+  const polite = await startGroup(POLITE);
   await stopAll(new Set([stubborn.pid, polite.pid]), 300);
   assert.equal(stubborn.signalCode, "SIGKILL");
   assert.equal(polite.signalCode, "SIGTERM");
@@ -262,8 +247,8 @@ const requiredJourneys = [
   "SignInJourney",
 ];
 
-test("default runs require the original six even after deletion and add new journeys", () => {
-  const dir = mkdtempSync(join(tmpdir(), "journeys-"));
+test("default runs require the original six even after deletion and add new journeys", (t) => {
+  const dir = tempDir(t, "journeys-");
   writeFileSync(join(dir, "ExtraJourney.swift"), "");
   writeFileSync(join(dir, "Helpers.swift"), "");
   assert.deepEqual(
@@ -273,10 +258,9 @@ test("default runs require the original six even after deletion and add new jour
 });
 
 function fixture(t) {
-  const root = mkdtempSync(join(tmpdir(), "journey-run-"));
+  const root = tempDir(t, "journey-run-");
   const work = join(root, "apps/ios/build/e2e");
   const bin = join(root, "node_modules/.bin");
-  t.after(() => rmSync(root, { recursive: true, force: true }));
   for (const dir of [
     bin,
     work,
@@ -512,8 +496,8 @@ test("the backend log is available while serving and survives SIGTERM", async (t
   assert.match(readFileSync(path, "utf8"), /listening/);
 });
 
-test("a competing process cannot replace the owner during stale recovery", () => {
-  const dir = mkdtempSync(join(tmpdir(), "e2e-lock-"));
+test("a competing process cannot replace the owner during stale recovery", (t) => {
+  const dir = tempDir(t, "e2e-lock-");
   const path = join(dir, "run.lock");
   writeFileSync(path, "4242");
   const runner = new URL("./e2e-ios.mjs", import.meta.url).href;

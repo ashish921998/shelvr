@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { tempDir } from "./temp-repo.mjs";
 
 const device = `
 sleep() { SECONDS=$((SECONDS + $1)); }
@@ -65,8 +65,7 @@ source apps/android/tools/account-checks.sh "$1"
 `;
 
 function run(t, second) {
-  const dir = mkdtempSync(join(tmpdir(), "account-checks-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t, "account-checks-");
   const result = spawnSync("bash", ["-c", device, "fixture", dir], {
     env: {
       ...process.env,
