@@ -47,7 +47,10 @@ struct ShelvrApp: App {
       .modifier(PushRegistrationView(device: pushDevice))
       .environment(backend)
       .environment(\.copy, copy)
-      .task { await backend.start() }
+      .task {
+        await backend.start()
+        await DebugLaunch.signIn(backend)
+      }
       .onChange(of: scenePhase) { _, phase in
         if phase == .active || phase == .background { Analytics.active(phase == .active) }
         if phase == .active { Task { await backend.start() } }

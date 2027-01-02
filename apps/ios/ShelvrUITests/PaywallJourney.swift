@@ -7,8 +7,7 @@ final class PaywallJourney: XCTestCase {
   }
 
   func testAccountWithoutProIsGatedSeesPlansAndReachesThePurchaseSheet() {
-    let app = Launch.app(free: true)
-    Launch.signInAnonymously(app)
+    let app = Launch.signedIn(free: true)
 
     app.expect(app.staticTexts["Pick a plan to open Shelvr"], "the plan gate for an account without Pro")
     app.expectGone(app.buttons["Library"], "the Library tab behind the gate", timeout: 5)

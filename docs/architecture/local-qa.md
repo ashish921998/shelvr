@@ -144,7 +144,9 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   `-ShelvrE2EReset` clears the Keychain tokens and app defaults, including the RevenueCat test
   identity. Reset launches use the app defaults for RevenueCat so the previous
   journey cannot supply a signed-in identity. `-ShelvrE2ESkipOnboarding`
-  marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESeed` runs
+  marks onboarding done (`SignInJourney` leaves it on), `-ShelvrE2ESignIn` skips the
+  launch film and signs in anonymously without the sign-in screen (`SignInJourney` and
+  `DeleteAccountJourney` still sign in by hand), `-ShelvrE2ESeed` runs
   `devFixtures:resetCurrentUser` after sign-in, and `-ShelvrE2EFree` seeds and then
   takes Pro away through `devFixtures:lapseProForE2e`, which the backend refuses
   unless it is the local e2e backend. The app stops at launch when it gets any of
@@ -165,8 +167,9 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   needs RevenueCat's server credentials, which the local backend does not have, and
   the paywall's steps and copy come from the RevenueCat dashboard, so it needs
   internet and matches buttons by label only.
-- A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.app`,
-  `app.tap` and `app.expect` from `Support/`. The simulator sometimes cancels a
+- A new journey is one file in `apps/ios/ShelvrUITests`, using `Launch.signedIn`,
+  `app.tap` and `app.expect` from `Support/`, or `Launch.app` when it tests the
+  signed-out start. The simulator sometimes cancels a
   touch before the app sees a tap. So `app.tap` takes an `until` element that the
   tap should bring up, or take away with `exists: false`, and taps once more if that
   has not happened in time and the control is still usable. The `until` element must
