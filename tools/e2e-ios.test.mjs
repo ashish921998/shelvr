@@ -202,6 +202,24 @@ test("stopping a backend that exits on SIGTERM returns as soon as it is gone", a
   assert.equal(backend.signalCode, "SIGTERM");
 });
 
+test("a group that has exited but is not reaped yet counts as stopped once it is gone", async (t) => {
+  const answers = ["EPERM", "EPERM", "ESRCH"];
+  t.mock.method(process, "kill", () => {
+    throw Object.assign(new Error("kill"), { code: answers.shift() });
+  });
+  await stopGroup(4242, 1_000);
+  assert.deepEqual(answers, []);
+});
+
+test("a group that stays out of reach still stops the run", async (t) => {
+  let now = 0;
+  t.mock.method(Date, "now", () => (now += 1_000));
+  t.mock.method(process, "kill", () => {
+    throw Object.assign(new Error("kill"), { code: "EPERM" });
+  });
+  await assert.rejects(stopGroup(4242, 1_000), { code: "E2E_STUCK" });
+});
+
 test("stopping refuses a group number that would signal other processes", async () => {
   for (const group of [0, 1, -5, Number.NaN]) {
     await assert.rejects(stopGroup(group, 0), RangeError);
