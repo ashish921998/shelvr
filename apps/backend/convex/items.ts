@@ -170,13 +170,9 @@ const itemFields = {
 };
 
 /** Every write that sets `status: "processing"` must spread this in. */
-function beginProcessingRun(): {
-  status: "processing";
-  processingRunId: string;
-  processingStartedAt: number;
-} {
+function beginProcessingRun() {
   return {
-    status: "processing",
+    status: "processing" as const,
     processingRunId: crypto.randomUUID(),
     processingStartedAt: Date.now(),
   };
@@ -218,20 +214,7 @@ export const itemCardValidator = enrichedItemValidator.omit(
 
 export type ItemCard = Infer<typeof itemCardValidator>;
 
-function withoutServerFields(
-  item: Doc<"items">,
-): Omit<
-  Doc<"items">,
-  | "productsSearchStartedAt"
-  | "places"
-  | "placesHeard"
-  | "placeCountries"
-  | "placeLocations"
-  | "placeCuisines"
-  | "placesEdited"
-  | "ambiguousShareKeys"
-  | "confirmedPlaces"
-> {
+function withoutServerFields(item: Doc<"items">) {
   const {
     confirmedPlaces: _confirmedPlaces,
     placesEdited: _placesEdited,
@@ -1537,11 +1520,12 @@ export const cleanupOrphanStorage = internalMutation({
   },
 });
 
+type NewSave = { kind: "link"; url: string } | { kind: "note"; note: string };
+
 export async function createItemWithOperation(
   ctx: MutationCtx,
   userId: Id<"users">,
-  kind: Extract<OperationKind, "link" | "note">,
-  payload: { url: string } | { note: string },
+  save: NewSave,
   options: {
     operationId?: string;
     shareCredential?: Id<"captureTokens">;
@@ -1553,11 +1537,16 @@ export async function createItemWithOperation(
 ): Promise<Id<"items">> {
   const now = Date.now();
 
-  validateLinkOrNotePayload(kind, payload);
+  if (save.kind === "note") requireNoteText(save.note);
 
   if (options.operationId !== undefined) {
     requireOperationId(options.operationId);
-    const op = await loadItemOperation(ctx, userId, options.operationId, kind);
+    const op = await loadItemOperation(
+      ctx,
+      userId,
+      options.operationId,
+      save.kind,
+    );
     if (op !== null) {
       if (op.status === "complete" && op.itemId !== undefined) {
         const item = await ctx.db.get(op.itemId);
@@ -1569,12 +1558,12 @@ export async function createItemWithOperation(
     }
 
     await rateLimiter.limit(ctx, "itemCreate", { key: userId, throws: true });
-    const itemId = await createLinkOrNote(ctx, userId, kind, payload, options);
+    const itemId = await createLinkOrNote(ctx, userId, save, options);
     if (op === null) {
       await ctx.db.insert("itemOperations", {
         userId,
         operationId: options.operationId,
-        kind,
+        kind: save.kind,
         status: "complete",
         itemId,
         shareCredential: options.shareCredential,
@@ -1592,27 +1581,14 @@ export async function createItemWithOperation(
   }
 
   await rateLimiter.limit(ctx, "itemCreate", { key: userId, throws: true });
-  return await createLinkOrNote(ctx, userId, kind, payload, options);
+  return await createLinkOrNote(ctx, userId, save, options);
 }
 
-function validateLinkOrNotePayload(
-  kind: Extract<OperationKind, "link" | "note">,
-  payload: { url: string } | { note: string },
-): void {
-  if (kind === "link") {
-    if (
-      !("url" in payload) ||
-      typeof payload.url !== "string" ||
-      payload.url === ""
-    ) {
-      throw new Error("Invalid URL");
-    }
-    return;
-  }
-  if (!("note" in payload) || payload.note.trim() === "") {
+function requireNoteText(note: string): void {
+  if (note.trim() === "") {
     throw new Error("Note text is empty");
   }
-  if (payload.note.length > MAX_NOTE_TEXT_CHARS) {
+  if (note.length > MAX_NOTE_TEXT_CHARS) {
     throw new Error("Note text is too long");
   }
 }
@@ -1620,8 +1596,7 @@ function validateLinkOrNotePayload(
 async function createLinkOrNote(
   ctx: MutationCtx,
   userId: Id<"users">,
-  kind: Extract<OperationKind, "link" | "note">,
-  payload: { url: string } | { note: string },
+  save: NewSave,
   options: {
     spaceId?: Id<"spaces">;
     analyticsSessionId?: string;
@@ -1634,14 +1609,13 @@ async function createLinkOrNote(
   const run = beginProcessingRun();
   const itemId = await ctx.db.insert("items", {
     userId,
-    type: kind,
+    type: save.kind,
     ...run,
-    ...(kind === "link" && "url" in payload ? { url: payload.url } : {}),
-    ...(kind === "note" && "note" in payload ? { note: payload.note } : {}),
+    ...(save.kind === "link" ? { url: save.url } : { note: save.note }),
     tags: [],
     searchText:
-      kind === "note" && "note" in payload
-        ? buildSearchText({ tags: [], note: payload.note })
+      save.kind === "note"
+        ? buildSearchText({ tags: [], note: save.note })
         : "",
   });
   const item = await syncNewSave(ctx, itemId);
@@ -1653,7 +1627,7 @@ async function createLinkOrNote(
     itemId,
     runId: run.processingRunId,
     captureContext: options.captureContext,
-    ...(kind === "link" &&
+    ...(save.kind === "link" &&
     options.saveSource === "share_extension" &&
     options.operationId
       ? { previewShare: true }
@@ -1828,8 +1802,7 @@ export const createLinkItem = authedMutation({
     return await createItemWithOperation(
       ctx,
       userId,
-      "link",
-      { url },
+      { kind: "link", url },
       {
         operationId: args.operationId,
         shareCredential,
@@ -1855,8 +1828,7 @@ export const createNoteItem = authedMutation({
     return await createItemWithOperation(
       ctx,
       userId,
-      "note",
-      { note: args.text },
+      { kind: "note", note: args.text },
       {
         operationId: args.operationId,
         spaceId: args.spaceId,

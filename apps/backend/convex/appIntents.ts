@@ -294,22 +294,14 @@ export const captureLinkOrNote = internalMutation({
       spaceId: await ownedSpaceId(ctx, userId, args.spaceId),
       saveSource: "siri" as const,
     };
-    const itemId =
+    const itemId = await createItemWithOperation(
+      ctx,
+      userId,
       args.kind === "link"
-        ? await createItemWithOperation(
-            ctx,
-            userId,
-            "link",
-            { url: normalizeExternalUrl(args.url ?? "") },
-            options,
-          )
-        : await createItemWithOperation(
-            ctx,
-            userId,
-            "note",
-            { note: args.text ?? "" },
-            options,
-          );
+        ? { kind: "link", url: normalizeExternalUrl(args.url ?? "") }
+        : { kind: "note", note: args.text ?? "" },
+      options,
+    );
     return { kind: "saved" as const, itemId };
   },
 });
@@ -356,8 +348,7 @@ export const saveSharedLink = internalMutation({
     await createItemWithOperation(
       ctx,
       credential.userId,
-      "link",
-      { url: normalized },
+      { kind: "link", url: normalized },
       {
         operationId,
         saveSource: "share_extension",
