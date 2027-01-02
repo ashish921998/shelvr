@@ -117,6 +117,13 @@ test("only a run started by hand takes screenshots and keeps them where the test
     ),
   );
   assert.equal(keep.with.path, "${{ runner.temp }}/screenshots/*.png");
+  const missing = keep.with["if-no-files-found"].slice(3, -2);
+  for (const [status, expected] of [
+    ["success", "error"],
+    ["failure", "ignore"],
+  ]) {
+    assert.equal(runInNewContext(missing, { job: { status } }), expected);
+  }
   const helper = readFileSync(
     "apps/ios/ShelvrUITests/Support/Capture.swift",
     "utf8",

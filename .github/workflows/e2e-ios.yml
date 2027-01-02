@@ -132,7 +132,7 @@ jobs:
         with:
           name: ios-screenshots
           path: ${{ runner.temp }}/screenshots/*.png
-          if-no-files-found: error
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
           retention-days: 7
 
       - name: Keep the logs and result bundle of a failed run
