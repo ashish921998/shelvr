@@ -1,15 +1,9 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { beforeEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
 import ConfirmButton from "./ConfirmButton";
-
-beforeEach(() => {
-  (
-    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-  ).IS_REACT_ACT_ENVIRONMENT = true;
-});
 
 it("disables itself while the confirmation runs, so a second tap cannot submit again", async () => {
   let submits = 0;

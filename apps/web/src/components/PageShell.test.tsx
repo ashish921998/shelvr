@@ -14,9 +14,6 @@ import SharePageView from "./SharePageView";
 
 describe("PageShell", () => {
   beforeEach(() => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     analytics.capture.mockClear();
     window.sessionStorage.clear();
     window.history.replaceState({}, "", "/i/abc");

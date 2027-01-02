@@ -11,6 +11,7 @@ import { pageViewProperties } from "./pageView";
 import { maskTokenPath } from "./tokenPath";
 
 const fetchMock = vi.fn();
+const sent = () => JSON.parse(String(fetchMock.mock.calls[0][1].body));
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), "../app");
 
@@ -31,18 +32,24 @@ function tokenRoutes(dir: string): string[] {
     );
 }
 
-describe("web analytics", () => {
-  beforeEach(() => {
-    vi.stubGlobal("fetch", fetchMock);
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://us.i.posthog.com/");
-    window.localStorage.clear();
-    window.localStorage.setItem("shelvr_web_distinct_id", "browser-123");
-    document.documentElement.removeAttribute("data-cta");
-    fetchMock.mockReset();
-    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
-  });
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
+  vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://us.i.posthog.com/");
+  window.localStorage.clear();
+  window.localStorage.setItem("shelvr_web_distinct_id", "browser-123");
+  document.documentElement.removeAttribute("data-cta");
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+});
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  window.history.replaceState({}, "", "/");
+});
+
+describe("web analytics", () => {
   it("sends events with a stable browser identifier", () => {
     captureWebAnalyticsEvent("app_store_clicked", { source: "hero" });
 
@@ -53,8 +60,7 @@ describe("web analytics", () => {
         keepalive: true,
       }),
     );
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body))).toMatchObject({
+    expect(sent()).toMatchObject({
       api_key: "test-token",
       event: "app_store_clicked",
       properties: {
@@ -73,13 +79,11 @@ describe("web analytics", () => {
       $pathname: "/spoofed",
     });
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body)).properties).toMatchObject({
+    expect(sent().properties).toMatchObject({
       $pathname: "/save-tiktok-places-to-map",
       $raw_user_agent: window.navigator.userAgent,
     });
     expect(window.navigator.userAgent).not.toBe("");
-    window.history.replaceState({}, "", "/");
   });
 
   it("sends the browser's button variant with every event", () => {
@@ -87,8 +91,7 @@ describe("web analytics", () => {
 
     captureWebAnalyticsEvent("app_store_clicked", { source: "hero" });
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body)).properties).toMatchObject({
+    expect(sent().properties).toMatchObject({
       distinct_id: "browser-123",
       source: "hero",
       cta_variant: "emoji",
@@ -98,10 +101,7 @@ describe("web analytics", () => {
   it("sends no button variant when the browser has none", () => {
     captureWebAnalyticsEvent("app_store_clicked", { source: "hero" });
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(init.body)).properties).not.toHaveProperty(
-      "cta_variant",
-    );
+    expect(sent().properties).not.toHaveProperty("cta_variant");
   });
 
   it("sanitizes email addresses and URLs in exception events", () => {
@@ -112,8 +112,7 @@ describe("web analytics", () => {
       { boundary: "route" },
     );
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    const payload = JSON.parse(String(init.body));
+    const payload = sent();
     expect(payload.properties).toMatchObject({
       $exception_type: "Error",
       boundary: "route",
@@ -135,10 +134,6 @@ describe("web analytics", () => {
     const routes = tokenRoutes(APP);
     const token = "route-secret-4821";
 
-    afterEach(() => {
-      window.history.replaceState({}, "", "/");
-    });
-
     it("finds the site's [token] pages", () => {
       expect(routes.length).toBeGreaterThan(0);
     });
@@ -154,12 +149,11 @@ describe("web analytics", () => {
         });
 
         captureWebAnalyticsEvent("app_store_clicked", { source: "share" });
-        const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-        expect(JSON.parse(String(init.body)).properties).toMatchObject({
+        expect(sent().properties).toMatchObject({
           $current_url: `${window.location.origin}/${route}/[token]`,
           $pathname: `/${route}/[token]`,
         });
-        expect(String(init.body)).not.toContain(token);
+        expect(String(fetchMock.mock.calls[0][1].body)).not.toContain(token);
       },
     );
 
@@ -172,51 +166,35 @@ describe("web analytics", () => {
 });
 
 it("redacts capability URLs even when event properties try to override them", () => {
-  vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
-  vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://example.com");
   window.history.replaceState({}, "", "/i/private-capability?input=private");
-  const spy = vi.fn().mockResolvedValue(new Response());
-  vi.stubGlobal("fetch", spy);
   captureWebException(new Error("render failed"), {
     $current_url: "https://example.com/i/private-capability",
   });
-  const body = JSON.parse(spy.mock.calls[0][1].body);
-  expect(body.properties.$current_url).toBe(
+  expect(sent().properties.$current_url).toBe(
     `${window.location.origin}/i/[token]`,
   );
-  window.history.replaceState({}, "", "/");
 });
 
 it("redacts plan vote links too", () => {
-  vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
-  vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://example.com");
   window.history.replaceState({}, "", "/p/private-plan");
-  const spy = vi.fn().mockResolvedValue(new Response());
-  vi.stubGlobal("fetch", spy);
   captureWebException(new Error("render failed"), {});
-  const body = JSON.parse(spy.mock.calls[0][1].body);
-  expect(body.properties.$current_url).toBe(
+  expect(sent().properties.$current_url).toBe(
     `${window.location.origin}/p/[token]`,
   );
-  window.history.replaceState({}, "", "/");
 });
 
 it.each(["l", "m"])(
   "redacts /%s/ list invite and map page links too",
   (prefix) => {
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "test-token");
-    vi.stubEnv("NEXT_PUBLIC_POSTHOG_HOST", "https://example.com");
     window.history.replaceState({}, "", `/${prefix}/private-capability123`);
-    const spy = vi.fn().mockResolvedValue(new Response());
-    vi.stubGlobal("fetch", spy);
     captureWebAnalyticsEvent("map_page_viewed", {
       $current_url: `https://example.com/${prefix}/private-capability123`,
     });
-    const body = JSON.parse(spy.mock.calls[0][1].body);
-    expect(body.properties.$current_url).toBe(
+    expect(sent().properties.$current_url).toBe(
       `${window.location.origin}/${prefix}/[token]`,
     );
-    expect(spy.mock.calls[0][1].body).not.toContain("private-capability123");
-    window.history.replaceState({}, "", "/");
+    expect(fetchMock.mock.calls[0][1].body).not.toContain(
+      "private-capability123",
+    );
   },
 );

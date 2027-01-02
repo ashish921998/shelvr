@@ -101,7 +101,6 @@ describe("Reel Place Finder page", () => {
 
 describe("ReelPlaceFinder results", () => {
   beforeEach(() => {
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     document.body.innerHTML = "";
     window.sessionStorage.clear();
     analytics.capture.mockClear();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   dismissPlaceBanner,
@@ -12,110 +12,82 @@ function runScript() {
   new Function(PLACE_BANNER_SCRIPT)();
 }
 
-function stubStorage(storage: Partial<Storage>) {
-  Object.defineProperty(window, "localStorage", {
-    configurable: true,
-    value: storage,
+function blockStorage(method: "getItem" | "setItem") {
+  vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+    throw new Error("storage is blocked");
   });
 }
 
+function shown() {
+  return document.documentElement.getAttribute("data-place-banner");
+}
+
 beforeEach(() => {
+  window.localStorage.clear();
   document.documentElement.removeAttribute("data-place-banner");
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("the place banner script", () => {
   it("hides the banner before paint for a visitor who dismissed it", () => {
-    stubStorage({
-      getItem: (key) => (key === PLACE_BANNER_DISMISSED_KEY ? "1" : null),
-    });
+    window.localStorage.setItem(PLACE_BANNER_DISMISSED_KEY, "1");
 
     runScript();
 
-    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
-      "dismissed",
-    );
+    expect(shown()).toBe("dismissed");
   });
 
   it("leaves the banner showing for a first visit", () => {
-    stubStorage({ getItem: () => null });
-
     runScript();
 
-    expect(document.documentElement.hasAttribute("data-place-banner")).toBe(
-      false,
-    );
+    expect(shown()).toBeNull();
   });
 
   it("leaves the banner showing when storage is blocked", () => {
-    stubStorage({
-      getItem: () => {
-        throw new Error("storage is blocked");
-      },
-    });
+    blockStorage("getItem");
 
     expect(runScript).not.toThrow();
-    expect(document.documentElement.hasAttribute("data-place-banner")).toBe(
-      false,
-    );
+    expect(shown()).toBeNull();
   });
 
   it("shows the banner again when another tab clears the dismissal", () => {
-    let stored: string | null = "1";
-    stubStorage({ getItem: () => stored });
+    window.localStorage.setItem(PLACE_BANNER_DISMISSED_KEY, "1");
     runScript();
-    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
-      "dismissed",
-    );
+    expect(shown()).toBe("dismissed");
 
-    stored = null;
+    window.localStorage.clear();
     window.dispatchEvent(
       new StorageEvent("storage", { key: PLACE_BANNER_DISMISSED_KEY }),
     );
 
-    expect(document.documentElement.hasAttribute("data-place-banner")).toBe(
-      false,
-    );
+    expect(shown()).toBeNull();
   });
 
   it("hides the banner when another tab dismisses it or clears all storage", () => {
-    let stored: string | null = null;
-    stubStorage({ getItem: () => stored });
     runScript();
 
-    stored = "1";
+    window.localStorage.setItem(PLACE_BANNER_DISMISSED_KEY, "1");
     window.dispatchEvent(new StorageEvent("storage", { key: null }));
 
-    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
-      "dismissed",
-    );
+    expect(shown()).toBe("dismissed");
   });
 });
 
 describe("dismissing the place banner", () => {
   it("hides it now and remembers it for the next page", () => {
-    const stored = new Map<string, string>();
-    stubStorage({
-      setItem: (key, value) => void stored.set(key, value),
-    });
-
     dismissPlaceBanner();
 
-    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
-      "dismissed",
-    );
-    expect(stored.get(PLACE_BANNER_DISMISSED_KEY)).toBe("1");
+    expect(shown()).toBe("dismissed");
+    expect(window.localStorage.getItem(PLACE_BANNER_DISMISSED_KEY)).toBe("1");
   });
 
   it("still hides it when storage is blocked", () => {
-    stubStorage({
-      setItem: () => {
-        throw new Error("storage is blocked");
-      },
-    });
+    blockStorage("setItem");
 
     expect(dismissPlaceBanner).not.toThrow();
-    expect(document.documentElement.getAttribute("data-place-banner")).toBe(
-      "dismissed",
-    );
+    expect(shown()).toBe("dismissed");
   });
 });
