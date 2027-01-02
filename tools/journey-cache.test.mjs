@@ -13,15 +13,15 @@ import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { parse } from "yaml";
 
+import { createRepo } from "./temp-repo.mjs";
+
 const workflow = readFileSync(".github/workflows/e2e-ios.yml", "utf8");
 const { jobs, on } = parse(workflow);
 const steps = jobs.journeys.steps;
 
 test("edits to the package test target reuse the app but changes to build inputs never do", (t) => {
-  const cwd = mkdtempSync(join(tmpdir(), "journey-key-"));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const git = (...args) => execFileSync("git", args, { cwd });
-  git("init", "-q");
+  const { dir: cwd, git, remove } = createRepo("journey-key-");
+  t.after(remove);
   const script = steps.find((step) => step.id === "build").run;
   const key = (path, content = "first") => {
     mkdirSync(dirname(join(cwd, path)), { recursive: true });
