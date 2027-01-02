@@ -3,6 +3,7 @@ import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import { env, type QueryCtx } from "../_generated/server";
 import { sha256Hex } from "./captureTokens";
+import { detailsOf, isHidden } from "./editorialCandidates";
 import { isPinterestHost, normalizeExternalUrl } from "./externalUrl";
 import {
   decide,
@@ -153,14 +154,10 @@ export async function readTarget(
   const place = await ctx.db.get(placeId);
   if (place === null) return { problem: "not_found" };
   if (place.mergedInto !== undefined) return { problem: "merged" };
-  if (place.status === "hidden" || place.hiddenBy !== undefined)
-    return { problem: "hidden" };
+  if (isHidden(place)) return { problem: "hidden" };
   if ((place.operatingStatus ?? "open") !== "open")
     return { problem: "not_operating" };
-  const details = await ctx.db
-    .query("placeDetails")
-    .withIndex("by_place", (q) => q.eq("placeId", placeId))
-    .unique();
+  const details = await detailsOf(ctx, placeId);
   if (details?.website === undefined) return { problem: "no_website" };
   const approval = await provenanceRow(ctx, placeId, "contact");
   if (approval === null || !approves(approval, details.website))
