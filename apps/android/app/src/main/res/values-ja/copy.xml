@@ -115,7 +115,6 @@
     <string name="paywallGoal_travelBenefitTitle" formatted="false">保存した場所で旅を計画</string>
     <string name="paywallGoal_travelBenefitBody" formatted="false">保存した場所が、日ごとのプランになります。</string>
     <string name="paywallGoal_foodHeadline" formatted="false">次に食べに行くお店を見つけよう。</string>
-    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">次に食べに行くお店を見つけよう。</string>
     <string name="paywallGoal_foodSubline" formatted="false">保存したレストランを、ひとつの地図に。</string>
     <string name="paywallGoal_foodPhotoTag" formatted="false">サンプルの場所</string>
     <string name="paywallGoal_foodAnswerOne" formatted="false">食事</string>
@@ -123,7 +122,6 @@
     <string name="paywallGoal_foodToday" formatted="false">保存した%{city}のお店を、今週末向けに絞り込み。</string>
     <string name="paywallGoal_foodTodayNoCity" formatted="false">保存したお店を、今週末向けに絞り込み。</string>
     <string name="paywallGoal_foodPlanTitle" formatted="false">次に食べに行くお店を見つけよう</string>
-    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">次に食べに行くお店を見つけよう</string>
     <string name="paywallGoal_foodBenefitTitle" formatted="false">食べに行くお店を選ぶ</string>
     <string name="paywallGoal_foodBenefitBody" formatted="false">保存したお店から、今週末向けに数軒を選びます。</string>
     <string name="paywallGoal_dateHeadline" formatted="false">デートの計画を、もっと簡単に。</string>

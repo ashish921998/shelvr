@@ -117,7 +117,6 @@
     <string name="paywallGoal_travelBenefitTitle" formatted="false">Préparez un voyage avec vos lieux enregistrés</string>
     <string name="paywallGoal_travelBenefitBody" formatted="false">Les lieux enregistrés deviennent un programme jour par jour.</string>
     <string name="paywallGoal_foodHeadline" formatted="false">Trouvez où manger la prochaine fois.</string>
-    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">Trouvez où manger la prochaine fois.</string>
     <string name="paywallGoal_foodSubline" formatted="false">Vos restaurants enregistrés sur une seule carte.</string>
     <string name="paywallGoal_foodPhotoTag" formatted="false">Vos lieux d’exemple</string>
     <string name="paywallGoal_foodAnswerOne" formatted="false">Où manger</string>
@@ -125,7 +124,6 @@
     <string name="paywallGoal_foodToday" formatted="false">Vos adresses à %{city}, resserrées pour ce week-end.</string>
     <string name="paywallGoal_foodTodayNoCity" formatted="false">Vos adresses, resserrées pour ce week-end.</string>
     <string name="paywallGoal_foodPlanTitle" formatted="false">Trouvez où manger la prochaine fois</string>
-    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">Trouvez où manger la prochaine fois</string>
     <string name="paywallGoal_foodBenefitTitle" formatted="false">Choisissez où manger</string>
     <string name="paywallGoal_foodBenefitBody" formatted="false">Quelques-unes de vos adresses enregistrées, choisies pour ce week-end.</string>
     <string name="paywallGoal_dateHeadline" formatted="false">Organisez votre rendez-vous simplement.</string>

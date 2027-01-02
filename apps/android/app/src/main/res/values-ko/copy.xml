@@ -115,7 +115,6 @@
     <string name="paywallGoal_travelBenefitTitle" formatted="false">저장한 장소로 여행 계획하기</string>
     <string name="paywallGoal_travelBenefitBody" formatted="false">저장한 장소가 날짜별 일정이 됩니다.</string>
     <string name="paywallGoal_foodHeadline" formatted="false">다음에 먹으러 갈 곳을 찾아보세요.</string>
-    <string name="paywallGoal_foodHeadlineNoCity" formatted="false">다음에 먹으러 갈 곳을 찾아보세요.</string>
     <string name="paywallGoal_foodSubline" formatted="false">저장한 식당을 하나의 지도에서 보세요.</string>
     <string name="paywallGoal_foodPhotoTag" formatted="false">예시 장소</string>
     <string name="paywallGoal_foodAnswerOne" formatted="false">식사할 곳</string>
@@ -123,7 +122,6 @@
     <string name="paywallGoal_foodToday" formatted="false">저장한 %{city} 맛집을 이번 주말에 맞게 추렸어요.</string>
     <string name="paywallGoal_foodTodayNoCity" formatted="false">저장한 맛집을 이번 주말에 맞게 추렸어요.</string>
     <string name="paywallGoal_foodPlanTitle" formatted="false">다음에 먹으러 갈 곳을 찾아보세요</string>
-    <string name="paywallGoal_foodPlanTitleNoCity" formatted="false">다음에 먹으러 갈 곳을 찾아보세요</string>
     <string name="paywallGoal_foodBenefitTitle" formatted="false">먹으러 갈 곳 고르기</string>
     <string name="paywallGoal_foodBenefitBody" formatted="false">저장한 맛집 중 이번 주말에 맞는 몇 곳을 골랐어요.</string>
     <string name="paywallGoal_dateHeadline" formatted="false">데이트 계획을 쉽게.</string>
