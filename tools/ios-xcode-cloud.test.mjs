@@ -316,6 +316,7 @@ function postBuild(t, env, { mode = "ok", dsyms = true } = {}) {
   const archive = join(root, "A.xcarchive");
   if (dsyms) mkdirSync(join(archive, "dSYMs"), { recursive: true });
   const called = join(root, "curl-called");
+  command(ios, "mktemp", 'exec /usr/bin/mktemp "$@" "$TMPDIR/tmp.XXXXXXXXXX"');
   command(
     ios,
     "curl",
@@ -325,6 +326,7 @@ while [ $# -gt 0 ]; do [ "$1" = -o ] && echo tampered >"$2"; shift; done`,
   );
   const result = run(ios, "ci_scripts/ci_post_xcodebuild.sh", [], {
     PATH: `${ios}:${process.env.PATH}`,
+    TMPDIR: root,
     CI_ARCHIVE_PATH: archive,
     SENTRY_AUTH_TOKEN: SENTRY,
     ...env,
