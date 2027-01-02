@@ -49,15 +49,18 @@ test("only an exact match for the current simulator build can skip Xcode", () =>
   assert.ok(on.pull_request.paths.includes("tools/configure-journeys.py"));
 });
 
-test("a PR miss keeps the ordinary test command and only trusted misses compile for reuse", () => {
+test("every miss builds before the secrets step, and only trusted runs save the build", () => {
   const build = steps.find((step) => step.id === "compile");
-  const use = steps.find((step) => step.run?.includes("E2E_TEST_PRODUCTS="));
   const save = steps.find((step) =>
     step.uses?.startsWith("actions/cache/save@"),
   );
   const tests = steps.find((step) => step.run === "pnpm e2e:ios");
-  assert.ok(steps.indexOf(use) < steps.indexOf(tests));
-  assert.equal(tests.env.E2E_TEST_PRODUCTS, undefined);
+  const lookup = steps.find((step) => step.id === "products");
+  assert.ok(steps.indexOf(build) < steps.indexOf(tests));
+  assert.equal(build["continue-on-error"], undefined);
+  assert.doesNotMatch(build.run, /\|\|/);
+  assert.equal(tests.if, undefined);
+  assert.equal(tests.env.E2E_TEST_PRODUCTS, lookup.with.path);
   for (const event of ["pull_request", "push", "workflow_dispatch"]) {
     for (const hit of ["true", "false", ""]) {
       const context = {
@@ -66,11 +69,8 @@ test("a PR miss keeps the ordinary test command and only trusted misses compile 
       };
       const enabled = (step) =>
         runInNewContext(step.if.replaceAll("cache-hit", "hit"), context);
-      const compile = event !== "pull_request" && hit !== "true";
-      assert.equal(enabled(build), compile);
-      assert.equal(enabled(save), compile);
-      context.steps.compile = { outcome: compile ? "success" : "skipped" };
-      assert.equal(enabled(use), compile || hit === "true");
+      assert.equal(enabled(build), hit !== "true");
+      assert.equal(enabled(save), event !== "pull_request" && hit !== "true");
     }
   }
 });
