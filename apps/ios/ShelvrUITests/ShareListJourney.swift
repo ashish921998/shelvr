@@ -15,6 +15,7 @@ final class ShareListJourney: XCTestCase {
     app.tap(list, "the Date night spots list", until: app.buttons["Invite"])
 
     app.expect(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Priya'")).firstMatch, "Priya as a member of the list")
+    capture("shared-list")
     app.tap(app.buttons["Invite"], "the Invite button", until: app.otherElements["ActivityListView"])
     app.expect(app.otherElements["ActivityListView"], "the share sheet with the invite link")
   }

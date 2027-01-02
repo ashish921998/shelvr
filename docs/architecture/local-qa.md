@@ -140,6 +140,14 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
 - CI creates its own simulator and turns off the services listed in
   `tools/journey-simulator-services-off.plist`, such as push, Siri, widgets, health and
   messaging. A journey that comes to need one must remove it from that file.
+- To see the main screens without a Mac, start the iOS journeys workflow by hand for a
+  branch: `gh workflow run e2e-ios.yml --ref <branch>`. The run uploads an
+  `ios-screenshots` artifact, kept for a week. The repository is public, so anyone signed
+  in to GitHub can download it: call `capture` only on screens with test data. Other runs
+  take no screenshots. For a local run, set `TEST_RUNNER_JOURNEY_SCREENSHOTS` to the
+  absolute path of an existing folder. Only the normal sign-in case captures the
+  onboarding, Home and Profile screens. It waits for the starter reel on Home
+  before capturing the map. The stalled-offer case leaves those images intact.
 - Each test starts clean with Debug-only launch arguments (`DebugLaunch.swift`):
   `-ShelvrE2EReset` clears the Keychain tokens and app defaults, including the RevenueCat test
   identity. Reset launches use the app defaults for RevenueCat so the previous

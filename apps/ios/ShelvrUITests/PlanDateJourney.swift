@@ -15,6 +15,7 @@ final class PlanDateJourney: XCTestCase {
 
     app.expect(app.staticTexts["Houston"], "the Houston city page title")
     app.expect(app.staticTexts["Map"], "the map section on the city page")
+    capture("city")
     app.tap(app.buttons["Plan a date"], "the Plan a date button", until: app.staticTexts["Dinner & drinks"])
 
     app.expect(app.staticTexts["Dinner & drinks"], "an evening titled Dinner & drinks")
@@ -22,5 +23,6 @@ final class PlanDateJourney: XCTestCase {
     app.expect(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Lucy'")).firstMatch, "Lucy's as the first stop")
     app.expect(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Marlowe'")).firstMatch, "Marlowe's as the second stop")
     app.expect(app.buttons["Invite your date"], "the Invite your date button")
+    capture("date-plan")
   }
 }

@@ -96,6 +96,41 @@ test("only test products are saved, before runtime configuration and never by PR
   );
 });
 
+test("only a run started by hand takes screenshots and keeps them where the tests wrote them", () => {
+  const ask = steps.find((step) => step.run?.includes("JOURNEY_SCREENSHOTS="));
+  const keep = steps.find((step) => step.with?.name === "ios-screenshots");
+  const tests = steps.find((step) => step.run === "pnpm e2e:ios");
+  assert.ok(steps.indexOf(ask) < steps.indexOf(tests));
+  assert.ok(steps.indexOf(keep) > steps.indexOf(tests));
+  for (const event of ["pull_request", "push", "workflow_dispatch"]) {
+    const context = { github: { event_name: event }, cancelled: () => false };
+    for (const step of [ask, keep]) {
+      assert.equal(
+        runInNewContext(step.if, context),
+        event === "workflow_dispatch",
+      );
+    }
+  }
+  assert.ok(
+    ask.run.includes(
+      'TEST_RUNNER_JOURNEY_SCREENSHOTS=$RUNNER_TEMP/screenshots" >>',
+    ),
+  );
+  assert.equal(keep.with.path, "${{ runner.temp }}/screenshots/*.png");
+  const missing = keep.with["if-no-files-found"].slice(3, -2);
+  for (const [status, expected] of [
+    ["success", "error"],
+    ["failure", "ignore"],
+  ]) {
+    assert.equal(runInNewContext(missing, { job: { status } }), expected);
+  }
+  const helper = readFileSync(
+    "apps/ios/ShelvrUITests/Support/Capture.swift",
+    "utf8",
+  );
+  assert.ok(helper.includes('environment["JOURNEY_SCREENSHOTS"]'));
+});
+
 test("the journeys boot without background services but keep those their screens use", () => {
   const { run } = steps.find((step) => step.run?.includes("simctl create"));
   const list = "tools/journey-simulator-services-off.plist";
