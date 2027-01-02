@@ -17,6 +17,7 @@ import app.shelvr.kit.auth.respond
 import app.shelvr.kit.auth.tokens
 import app.shelvr.kit.pro.BillingAccount
 import app.shelvr.kit.pro.BillingConfirmation
+import app.shelvr.kit.saving.assertThrows
 import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,7 +34,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -81,6 +81,16 @@ class BackendTest {
         val backend = Backend(environment, session, oauth, connection, backgroundScope, confined)
         runCurrent()
         return Triple(backend, connection, session)
+    }
+
+    private suspend fun TestScope.signedIn(transport: FakeTransport) = backend(transport).also { (backend) ->
+        backend.start()
+        backend.signIn(SignInCredential.Anonymous)
+    }
+
+    private suspend fun TestScope.restored(transport: FakeTransport): Triple<Backend, FakeConnection, AuthSession> {
+        vault.tokens = tokens("a")
+        return backend(transport).also { (backend) -> backend.start() }
     }
 
     @Test
@@ -160,9 +170,7 @@ class BackendTest {
 
     @Test
     fun aDroppedConnectionWithTheSessionStillStoredIsOfflineNotSignedOut() = runTest {
-        vault.tokens = tokens("a")
-        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
-        backend.start()
+        val (backend, connection) = restored(FakeTransport(respond(tokens("b"))))
         assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
         connection.authenticated.value = false
         runCurrent()
@@ -174,9 +182,7 @@ class BackendTest {
 
     @Test
     fun aDroppedConnectionAfterTheSessionIsForgottenIsSignedOut() = runTest {
-        vault.tokens = tokens("a")
-        val (backend, connection, session) = backend(FakeTransport(respond(tokens("b")), respond(null)))
-        backend.start()
+        val (backend, connection, session) = restored(FakeTransport(respond(tokens("b")), respond(null)))
         assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
         clock.advance(2 * 3_600 * 1000L)
         assertNull(session.validToken())
@@ -198,25 +204,15 @@ class BackendTest {
         val transport = FakeTransport(respond(tokens("a")))
         val (backend) = backend(transport, AppEnvironment(AppEnvironment.Variant.PRODUCTION, AppEnvironment.PRODUCTION_CONVEX_URL))
         backend.start()
-        try {
-            backend.signIn(SignInCredential.Anonymous)
-            fail()
-        } catch (_: AuthSessionException.SignInRefused) {
-        }
+        assertThrows<AuthSessionException.SignInRefused> { backend.signIn(SignInCredential.Anonymous) }
         assertEquals(Backend.State.SignedOut, backend.state.value)
         assertEquals(0, transport.requests.size)
     }
 
     @Test
     fun signInIsRefusedWhileSignedIn() = runTest {
-        val (backend) = backend(FakeTransport(respond(tokens("a"))))
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
-        try {
-            backend.signIn(SignInCredential.Anonymous)
-            fail()
-        } catch (_: AuthSessionException.SignInRefused) {
-        }
+        val (backend) = signedIn(FakeTransport(respond(tokens("a"))))
+        assertThrows<AuthSessionException.SignInRefused> { backend.signIn(SignInCredential.Anonymous) }
     }
 
     @Test
@@ -267,9 +263,7 @@ class BackendTest {
 
     @Test
     fun signOutDisconnectsAndForgetsTheAccount() = runTest {
-        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
+        val (backend, connection) = signedIn(FakeTransport(respond(tokens("a"))))
         backend.signOut()
         assertEquals(Backend.State.SignedOut, backend.state.value)
         assertNull(vault.tokens)
@@ -278,9 +272,7 @@ class BackendTest {
 
     @Test
     fun localSignOutListenersRunBeforeTheServerLogoutFinishes() = runTest {
-        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
+        val (backend, connection) = signedIn(FakeTransport(respond(tokens("a"))))
         val seen = mutableListOf<Pair<Backend.State, AuthTokens?>>()
         val departing = mutableListOf<String?>()
         backend.onLocalSignOut {
@@ -303,9 +295,7 @@ class BackendTest {
 
     @Test
     fun aSignOutThatHasNotPublishedYetAlreadyRefusesWorkForTheAccount() = runTest {
-        vault.tokens = tokens("a")
-        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
-        backend.start()
+        val (backend, connection) = restored(FakeTransport(respond(tokens("b"))))
         assertEquals("userb", backend.withAccount { it })
         val logout = CompletableDeferred<Unit>()
         connection.logoutGate = logout
@@ -324,9 +314,7 @@ class BackendTest {
 
     @Test
     fun aPurchaseConfirmedDuringAPendingSignOutDoesNotResume() = runTest {
-        vault.tokens = tokens("a")
-        val (backend, connection) = backend(FakeTransport(respond(tokens("b"))))
-        backend.start()
+        val (backend, connection) = restored(FakeTransport(respond(tokens("b"))))
         val live = { backend.currentSession?.let { BillingAccount(it.number, it.userId) } }
         val account = checkNotNull(live())
         val confirmation = BillingConfirmation()
@@ -353,9 +341,7 @@ class BackendTest {
 
     @Test
     fun workForTheAccountFinishesBeforeASignOutCanStart() = runTest {
-        vault.tokens = tokens("a")
-        val (backend) = backend(FakeTransport(respond(tokens("b"))))
-        backend.start()
+        val (backend) = restored(FakeTransport(respond(tokens("b"))))
         val order = mutableListOf<String>()
         val delivering = async { backend.withAccount { order += "delivered" } }
         val signingOut = launch {
@@ -371,9 +357,7 @@ class BackendTest {
     @Test
     fun aFailedDisconnectStillEndsSignedOut() = runTest {
         val transport = FakeTransport(respond(tokens("a")))
-        val (backend, connection) = backend(transport)
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
+        val (backend, connection) = signedIn(transport)
         connection.failLogout = true
         backend.signOut()
         assertEquals(Backend.State.SignedOut, backend.state.value)
@@ -383,9 +367,7 @@ class BackendTest {
 
     @Test
     fun aCancelledSignOutStillEndsSignedOut() = runTest {
-        val (backend, connection) = backend(FakeTransport(respond(tokens("a"))))
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
+        val (backend, connection) = signedIn(FakeTransport(respond(tokens("a"))))
         val gate = CompletableDeferred<Unit>()
         connection.logoutGate = gate
         val signingOut = launch { backend.signOut() }
@@ -402,9 +384,7 @@ class BackendTest {
     @Test
     fun signingOutAgainWorksWhileTheLastServerSignOutIsStillOpen() = runTest {
         val transport = FakeTransport(respond(tokens("a")), respond(tokens("b")))
-        val (backend) = backend(transport)
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
+        val (backend) = signedIn(transport)
         transport.signOutGate = CompletableDeferred()
         launch { backend.signOut() }
         runCurrent()
@@ -420,9 +400,7 @@ class BackendTest {
     @Test
     fun anEarlierSignOutFinishingDoesNotEndTheOneInProgress() = runTest {
         val transport = FakeTransport(respond(tokens("a")), respond(tokens("b")))
-        val (backend, connection) = backend(transport)
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
+        val (backend, connection) = signedIn(transport)
         val firstServerSignOut = CompletableDeferred<Unit>()
         transport.signOutGate = firstServerSignOut
         launch { backend.signOut() }
@@ -525,9 +503,7 @@ class BackendTest {
 
     @Test
     fun reconnectingTheSameAccountStartsANewSession() = runTest {
-        val (backend, connection) = backend(FakeTransport(respond(tokens("a")), respond(tokens("b"))))
-        backend.start()
-        backend.signIn(SignInCredential.Anonymous)
+        val (backend, connection) = signedIn(FakeTransport(respond(tokens("a")), respond(tokens("b"))))
         runCurrent()
         val first = backend.sessions.value
         val before = backend.currentSession
@@ -553,9 +529,7 @@ class BackendTest {
 
     @Test
     fun aSignInQueuedBehindAReconnectCannotReplaceTheRestoredAccount() = runTest {
-        vault.tokens = tokens("a")
-        val (backend, connection, session) = backend(FakeTransport(respond(tokens("b")), respond(tokens("c"))))
-        backend.start()
+        val (backend, connection, session) = restored(FakeTransport(respond(tokens("b")), respond(tokens("c"))))
         assertEquals(Backend.State.SignedIn("userb"), backend.state.value)
         connection.authenticated.value = false
         runCurrent()

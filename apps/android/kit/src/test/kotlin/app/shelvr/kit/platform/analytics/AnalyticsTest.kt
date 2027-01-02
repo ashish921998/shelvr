@@ -1,11 +1,6 @@
 package app.shelvr.kit.platform.analytics
 
 import java.io.File
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,7 +32,7 @@ class AnalyticsTest {
             ),
             "\$exception",
         )
-        assertFalse(encode(result).toString().contains(diagnostic))
+        assertFalse(result.toString().contains(diagnostic))
         assertNull(result["\$exception_message"])
         val chain = result["\$exception_list"] as List<*>
         assertEquals(mapOf("type" to "Error", "value" to "Error", "mechanism" to mapOf("handled" to true)), chain[0])
@@ -79,14 +74,5 @@ class AnalyticsTest {
         for (event in AnalyticsEvent.product) assertTrue("$event is not an event the Swift app sends", event in names)
         val open = File(swift, "ShelvrKit/Sources/ShelvrKit/PushNotificationOpen.swift").readText()
         for (key in listOf("notification_kind", "notification_id")) assertTrue("$key is not in PushNotificationOpen.swift", "\"$key\":" in open)
-    }
-
-    private fun encode(value: Any?): JsonElement = when (value) {
-        is Map<*, *> -> JsonObject(value.entries.associate { it.key.toString() to encode(it.value) })
-        is List<*> -> JsonArray(value.map(::encode))
-        is Boolean -> JsonPrimitive(value)
-        is Number -> JsonPrimitive(value)
-        null -> Json.parseToJsonElement("null")
-        else -> JsonPrimitive(value.toString())
     }
 }

@@ -1,5 +1,6 @@
 package app.shelvr.kit.auth
 
+import app.shelvr.kit.saving.assertThrows
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -179,10 +180,6 @@ class OAuthFlowTest {
     fun startFailsWhenTheVerifierCannotBeStored() = runTest {
         pending.canWrite = false
         val (_, flow) = flow(FakeTransport(startReply()))
-        try {
-            flow.start("google")
-            org.junit.Assert.fail()
-        } catch (_: AuthSessionException.SessionStorageUnavailable) {
-        }
+        assertThrows<AuthSessionException.SessionStorageUnavailable> { flow.start("google") }
     }
 }
