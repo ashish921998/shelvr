@@ -78,12 +78,12 @@ supports marketing, public share pages and free tools, without accounts.
 
 - Make the smallest complete change that matches nearby code. Read the current file before
   editing, even after resuming. Preserve concurrent edits.
-- For code questions, start with one focused `pnpm -w --silent code:search -E 'nameA|nameB'`.
-  It groups tracked matches with line numbers. Scope with `-g '*.swift'` or add `-C 2` for context.
-  Read the missing pieces together with `pnpm -w --silent code:search --lines File.ts:10-25 Other.kt`.
-  Unique filenames work from any project directory. Reuse current results. Verify imported values,
-  untracked files when relevant, errors and any omitted pages before claiming coverage.
-  Quote queries and globs, brace variables before punctuation and check pipeline diagnostics.
+- For code questions, aim for one focused search and one batched read from the repo root.
+  `node tools/search.mjs -E 'nameA|nameB'` groups tracked matches. Narrow with `-g '*.swift'`.
+  Read missing evidence together with `node tools/search.mjs --lines File.ts:10-25 Other.kt`.
+  Unique filenames work. Verify values at their definitions across imports, even when tests agree.
+  Include untracked files when relevant. Check errors, omissions and remaining pages. Quote queries
+  and globs, brace shell variables before punctuation and check pipeline diagnostics.
 - Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
   to CI.
 - For a focused Vitest run, follow `.agents/skills/workspace-tests/SKILL.md`. Let the helper
