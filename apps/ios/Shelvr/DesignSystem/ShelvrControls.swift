@@ -35,7 +35,7 @@ struct ShelvrSecondaryStyle: ButtonStyle {
       .frame(maxWidth: fills ? .infinity : nil, minHeight: ShelvrStyle.hitTarget)
       .foregroundStyle(configuration.role == .destructive ? palette.danger : palette.primaryText)
       .background(palette.surface, in: Capsule())
-      .overlay { Capsule().strokeBorder(palette.border) }
+      .overlay { Capsule().strokeBorder(palette.secondaryBorder) }
       .contentShape(Capsule())
       .opacity(enabled ? (configuration.isPressed ? 0.78 : 1) : 0.4)
   }

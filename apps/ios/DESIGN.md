@@ -13,6 +13,7 @@ colors:
   on-honey: "#1E1B16"
   accent-text: "#935D09"
   border: "#ECE3D1"
+  secondary-border: "#A17F55"
   night-paper: "#171512"
   night-surface: "#25221D"
   night-card: "#25221D"
@@ -22,6 +23,7 @@ colors:
   night-on-action: "#171512"
   night-accent-text: "#F0B860"
   night-border: "#3D382F"
+  night-secondary-border: "#927650"
 typography:
   display:
     fontFamily: "Bricolage Grotesque"
@@ -64,6 +66,7 @@ components:
   secondary:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.accent-text}"
+    borderColor: "{colors.secondary-border}"
     height: "44pt"
   choice:
     backgroundColor: "{colors.surface}"
@@ -118,6 +121,9 @@ Read the SwiftUI palette through `@Environment(\.palette)`. The [color assets](S
 | Action pair  | action / on-action | night-action / night-on-action | Primary action and its label             |
 | Primary text | accent-text        | night-accent-text              | Links, selected outlines and accent copy |
 | Border       | border             | night-border                   | Nonessential separators and edges        |
+| Button edge  | secondary-border   | night-secondary-border         | Secondary capsules on paper and cards    |
+
+Keep the secondary button outline at 3:1 contrast or higher against the button fill and surrounding paper or card. Use the lighter border for separators.
 
 **The Honey Rule.** Use honey for a highlight with dark ink (`palette.onHoney`). Small text on paper uses the darker accent-text role. Never place white body text directly on honey.
 

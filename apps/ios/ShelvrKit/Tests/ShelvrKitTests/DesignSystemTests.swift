@@ -45,9 +45,15 @@ struct DesignSystemTests {
       let recorded = try token(role)
       #expect(compiled == recorded, "\(name) should match DESIGN.md")
     }
-    for role in ["surface", "accent-text", "border", "action", "on-action"] {
+    for role in ["surface", "accent-text", "border", "secondary-border", "action", "on-action"] {
       let hex = try token(role)
       if hex != "FFFFFF" { #expect(chrome.contains("0x" + hex.lowercased())) }
+    }
+    let outline = try luminance(token("secondary-border"))
+    for role in ["paper", "surface", "card"] {
+      let background = try luminance(token(role))
+      let ratio = (max(outline, background) + 0.05) / (min(outline, background) + 0.05)
+      #expect(ratio >= 3, "\(prefix)secondary-border on \(role)")
     }
     for pair in [("text", "paper"), ("muted", "paper"), ("accent-text", "paper"),
       ("text", "surface"), ("muted", "surface"), ("accent-text", "surface"), ("action", "on-action")] {
