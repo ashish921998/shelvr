@@ -1,26 +1,12 @@
 name: iOS journeys
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
-    paths: &journey-paths
-      - "apps/ios/**"
-      - "apps/backend/convex/**"
-      - "!apps/backend/convex/**/*.test.ts"
-      - "locales/**"
-      - "tools/e2e-ios.mjs"
-      - "tools/configure-journeys.py"
-      - "tools/journey-simulator-services-off.plist"
-      - "tools/main-module.mjs"
-      - "apps/backend/package.json"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/e2e-ios.yml"
-  push:
-    branches: [main]
-    paths: *journey-paths
   workflow_dispatch:
+    inputs:
+      variant:
+        type: choice
+        required: true
+        options: [seed, control, compiler, incremental]
 
 permissions:
   contents: read
@@ -43,6 +29,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          ref: ${{ inputs.variant == 'seed' && '83e613e17a53b76ed34bdc98fa7056fae19794db' || '4ec8e1411f87442eb2838a588044aff9f3df5f8d' }}
 
       - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
@@ -80,20 +67,37 @@ jobs:
           git rev-parse HEAD:apps/ios HEAD:locales HEAD:.github/workflows/e2e-ios.yml > "$RUNNER_TEMP/build-inputs"
           echo "inputs=$(shasum -a 256 "$RUNNER_TEMP/build-inputs" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      - name: Restore the exact simulator test products
-        id: products
+      - name: Restore compiler outputs
+        if: inputs.variant == 'compiler'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
-          path: ${{ runner.temp }}/journeys/Build/Products
-          key: ios-journeys-${{ steps.build.outputs.platform }}-${{ steps.build.outputs.inputs }}
+          path: ${{ runner.temp }}/compiler
+          key: trial-ios-compiler-v1-${{ steps.build.outputs.platform }}
+          fail-on-cache-miss: true
 
-      - name: Build the app and UI tests without runtime credentials
+      - name: Restore incremental state
+        if: inputs.variant == 'incremental'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/journeys/Build
+            ${{ runner.temp }}/journeys/ModuleCache.noindex
+            ${{ runner.temp }}/journeys/SDKStatCaches.noindex
+          key: trial-ios-build-v1-${{ steps.build.outputs.platform }}
+          fail-on-cache-miss: true
+
+      - name: Build for testing and time compilation
         id: compile
-        if: github.event_name != 'pull_request' && steps.products.outputs.cache-hit != 'true'
+        env:
+          VARIANT: ${{ inputs.variant }}
         run: |
+          settings=()
+          if [[ "$VARIANT" != control ]]; then
+            settings=(COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH="$RUNNER_TEMP/compiler")
+          fi
           xcrun simctl boot "$E2E_DEVICE"
           mkdir -p apps/ios/build/e2e
-          xcodebuild build-for-testing -quiet \
+          time xcodebuild build-for-testing -showBuildTimingSummary "${settings[@]}" \
             -resultBundlePath apps/ios/build/e2e/build.xcresult \
             -project apps/ios/Shelvr.xcodeproj -scheme ShelvrE2E -configuration Debug \
             -destination "platform=iOS Simulator,id=$E2E_DEVICE" \
@@ -101,46 +105,40 @@ jobs:
             COMPILER_INDEX_STORE_ENABLE=NO SHELVR_APP_ID=app.shelvr.save.e2e \
             "INFOPLIST_KEY_CFBundleDisplayName=Shelvr E2E" SHELVR_URL_SCHEME=shelvr-e2e \
             SHELVR_CONVEX_URL=http://127.0.0.1:1 SHELVR_REVENUECAT_KEY= \
-            SHELVR_POSTHOG_TOKEN= SHELVR_SENTRY_DSN=
+            SHELVR_POSTHOG_TOKEN= SHELVR_SENTRY_DSN= > "$RUNNER_TEMP/timing.log" || { tail -30 "$RUNNER_TEMP/timing.log"; exit 1; }
+          tail -45 "$RUNNER_TEMP/timing.log" | grep -E '^[a-zA-Z]+[[:space:]]+\(|BUILD|TEST|Timing|cache hit' || :
+          grep -E 'cache hit|cache miss|caching is disabled|[Cc]ompilation [Cc]ache' "$RUNNER_TEMP/timing.log" | cut -c 1-150 | head -8 || :
+          du -sh "$RUNNER_TEMP"/journeys/* "$RUNNER_TEMP"/compiler "$HOME"/Library/Developer/Xcode/DerivedData/* || :
+          du -sh "$RUNNER_TEMP"/journeys/Build/* "$RUNNER_TEMP"/journeys/SourcePackages/* || :
+          df -h .
+          if [[ "$VARIANT" == seed && ! -d "$RUNNER_TEMP/compiler" ]]; then
+            for cas in "$RUNNER_TEMP/journeys/CompilationCache.noindex" "$HOME/Library/Developer/Xcode/DerivedData/CompilationCache.noindex"; do
+              if [[ -d "$cas" ]]; then cp -cR "$cas" "$RUNNER_TEMP/compiler"; break; fi
+            done
+          fi
 
-      - name: Save simulator test products before configuration
-        if: github.event_name != 'pull_request' && steps.products.outputs.cache-hit != 'true'
+      - name: Save compiler state
+        if: inputs.variant == 'seed'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
-          path: ${{ runner.temp }}/journeys/Build/Products
-          key: ${{ steps.products.outputs.cache-primary-key }}
+          path: ${{ runner.temp }}/compiler
+          key: trial-ios-compiler-v1-${{ steps.build.outputs.platform }}
 
-      - name: Use prebuilt tests after an exact hit or a successful build
-        if: steps.products.outputs.cache-hit == 'true' || steps.compile.outcome == 'success'
+      - name: Save incremental state
+        if: inputs.variant == 'seed'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          path: |
+            ${{ runner.temp }}/journeys/Build
+            ${{ runner.temp }}/journeys/ModuleCache.noindex
+            ${{ runner.temp }}/journeys/SDKStatCaches.noindex
+          key: trial-ios-build-v1-${{ steps.build.outputs.platform }}
+
+      - name: Use test products
         run: echo "E2E_TEST_PRODUCTS=$RUNNER_TEMP/journeys/Build/Products" >> "$GITHUB_ENV"
-
-      - name: Ask for screenshots in a run started by hand
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          mkdir -p "$RUNNER_TEMP/screenshots"
-          echo "TEST_RUNNER_JOURNEY_SCREENSHOTS=$RUNNER_TEMP/screenshots" >> "$GITHUB_ENV"
 
       - name: Run the journeys
         env:
           EXPO_PUBLIC_REVENUECAT_TEST_KEY: ${{ secrets.SHELVR_REVENUECAT_TEST_KEY }}
           DATABASE_UDF_USER_TIMEOUT_SECONDS: "10"
         run: pnpm e2e:ios
-
-      - name: Keep the screenshots of a run started by hand
-        if: github.event_name == 'workflow_dispatch' && !cancelled()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: ios-screenshots
-          path: ${{ runner.temp }}/screenshots/*.png
-          if-no-files-found: ${{ job.status == 'success' && 'error' || 'ignore' }}
-          retention-days: 7
-
-      - name: Keep the logs and result bundle of a failed run
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: ios-journeys
-          path: |
-            apps/ios/build/e2e/*.log
-            apps/ios/build/e2e/*.xcresult
-          retention-days: 7
