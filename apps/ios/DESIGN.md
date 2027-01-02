@@ -123,7 +123,7 @@ Read the SwiftUI palette through `@Environment(\.palette)`. The [color assets](S
 | Border       | border             | night-border                   | Nonessential separators and edges        |
 | Button edge  | secondary-border   | night-secondary-border         | Secondary capsules on paper and cards    |
 
-Keep the secondary button outline at 3:1 contrast or higher against the button fill and surrounding paper or card. Use the lighter border for separators.
+Keep the secondary button outline at 3:1 contrast or higher against the button fill and surrounding paper or card. For separators, use `border` in light mode and `night-border` in dark mode.
 
 **The Honey Rule.** Use honey for a highlight with dark ink (`palette.onHoney`). Small text on paper uses the darker accent-text role. Never place white body text directly on honey.
 
