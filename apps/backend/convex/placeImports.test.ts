@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import type { OpenPlace, SentPlace } from "./model/openPlaces";
@@ -30,18 +30,13 @@ import {
   venues,
 } from "./placeImports.test.helpers";
 import { insertPlace } from "./placeRefs.test.helpers";
-import { newConvexTest, type TestBackend } from "./test.setup";
+import { freezeDate, newConvexTest, type TestBackend } from "./test.setup";
 
 const FOURSQUARE_ID = "0123456789abcdef01234567";
 const METRES = 1 / 111_195;
 const north = (metres: number) => ({ lat: 38.72 + metres * METRES });
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 async function importChecked(
   t: TestBackend,

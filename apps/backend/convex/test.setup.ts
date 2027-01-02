@@ -6,7 +6,7 @@ import type { MutationCtx } from "./_generated/server";
 import { AI_CONSENT_VERSION } from "./model/aiConsent";
 import { senderOf } from "./model/providerRefs";
 import schema from "./schema";
-import { expect, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi } from "vitest";
 import type { FunctionArgs, WithoutSystemFields } from "convex/server";
 import { syncSavePlace } from "./model/savePlaces";
 import { api, internal } from "./_generated/api";
@@ -393,4 +393,13 @@ export async function expectProviderRefsConsistent(
         expect(mirror, `${place.name} ${provider} mirror`).toBe(active[0].ref);
     }
   }
+}
+
+export function freezeDate(now: number) {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 }

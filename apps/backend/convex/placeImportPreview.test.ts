@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import { importContext, importPlace } from "./model/catalogImport";
 import { releaseTime } from "./model/openRelease";
@@ -17,17 +17,12 @@ import {
   seedLisbon,
 } from "./placeImportPreview.test.helpers";
 import { insertPlace, OVERTURE_RELEASE } from "./placeRefs.test.helpers";
-import { newConvexTest } from "./test.setup";
+import { freezeDate, newConvexTest } from "./test.setup";
 
 const NOW = Date.UTC(2026, 11, 22);
 const FOURSQUARE_ID = "0123456789abcdef01234567";
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(NOW);
 
 describe("a preview batch", () => {
   it("sorts every record into exactly one place", async () => {

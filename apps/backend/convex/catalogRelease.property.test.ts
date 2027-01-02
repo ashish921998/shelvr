@@ -1,21 +1,17 @@
 import * as fc from "fast-check";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { internal } from "./_generated/api";
 import { everything } from "./placeImportPreview.test.helpers";
 import {
   expectProviderRefsConsistent,
+  freezeDate,
   newConvexTest,
   type TestBackend,
 } from "./test.setup";
 
 const RELEASES = ["2026-10-21.0", "2026-11-18.0", "2026-12-16.0"] as const;
 
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 22) });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
+freezeDate(Date.UTC(2026, 11, 22));
 
 const delivery = fc.record({
   kind: fc.constant("import" as const),
