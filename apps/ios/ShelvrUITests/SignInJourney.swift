@@ -15,6 +15,7 @@ final class SignInJourney: XCTestCase {
     let share = app.staticTexts["Try sharing a reel"]
     let spots = app.staticTexts["Spots from a reel in Austin"]
     let plan = app.staticTexts["Your date in Austin"]
+    let closeOffer = app.buttons[Launch.liveWelcomeOffer ? "Close" : "e2e.welcomeOffer.close"]
     let anonymous = app.buttons["Continue without an account"]
     let summary = app.buttons["Open my map"]
 
@@ -32,8 +33,8 @@ final class SignInJourney: XCTestCase {
     app.tap(app.buttons["Plan a date"], "the Plan a date button", until: plan)
     app.expect(plan, "the first date plan")
     capture("onboarding-first-plan")
-    app.tap(next, "the Continue button under the first date plan", until: app.buttons["Close"])
-    app.tap(app.buttons["Close"], "the plans offered before sign-in, loaded from RevenueCat", until: anonymous)
+    app.tap(next, "the Continue button under the first date plan", until: closeOffer)
+    app.tap(closeOffer, "the welcome offer before sign-in", until: anonymous)
 
     app.tap(anonymous, "the debug anonymous sign-in button", until: summary)
     app.tap(summary, "the signed-in plan summary", until: summary, exists: false)
