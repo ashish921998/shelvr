@@ -7,9 +7,28 @@ line does not belong here.
 
 ## Product
 
-Shelvr is a save-for-later app. People save links, images and notes, most often a reel or TikTok,
-and use the places in them to plan dates and trips. The phone apps are the product. The website is
-for marketing: no accounts, only public share pages and free tools.
+Shelvr helps people turn something they saved into something they do. Someone who saves a reel,
+TikTok, link, image or note should be able to recognize it later, find the place and use it in a
+date or trip without organizing everything first. The phone apps are the product. The website
+supports marketing, public share pages and free tools, without accounts.
+
+- For a product decision, name what the person is trying to do and where they get stuck. Prefer
+  removing a step or using a reversible default over adding a setting.
+- Keep the original inspiration recognizable. When extraction misses a place or gets one wrong,
+  make correction easy and preserve the person's edits through retries and replanning.
+- For an experiment, define success before reading results. Reuse the definitions in
+  `docs/analytics` where they fit. Protect comparisons across builds and distinguish what we
+  observed from what we infer. A tap on Share alone cannot tell us whether someone sent a plan.
+
+## Design and UX
+
+- Follow `apps/ios/DESIGN.md` for iOS. For substantial design decisions, compare actual screens
+  or flows when useful. Discuss changes to navigation or visual identity before implementing them.
+- Check how someone enters the flow, recognizes the next action and gets back without losing work.
+  Consider partial results, loading, empty and error states where they affect that journey.
+- Inspect the rendered change with representative content. Check for clipped translations,
+  unclear controls and accessibility issues. Fix visible problems within scope and report any
+  states you could not inspect.
 
 ## Stack
 
@@ -23,10 +42,10 @@ for marketing: no accounts, only public share pages and free tools.
 
 ## Decisions
 
-- **Installed apps outlive a deploy.** Merging to `main` deploys the backend to production at once,
-  while people update their apps weeks later. Never change or remove what a public Convex function
-  accepts or returns in the release that moves the client. Expand, deploy, move the client, then
-  contract once no supported build uses the old shape.
+- **Installed apps outlive a deploy.** The backend can reach production weeks before people
+  update their apps. Never change or remove what a public Convex function accepts or returns in
+  the release that moves the client. Expand, deploy, move the client, then contract once no
+  supported build uses the old shape.
 - **No caller in this repo does not mean unused.** Before deleting a backend function, search the
   Git history of the released apps for it, and consider jobs already queued in production.
 - **The Expo app is retired and unsupported.** Its builds do not hold back a backend change.
@@ -57,12 +76,22 @@ for marketing: no accounts, only public share pages and free tools.
 
 ## How to work
 
-- Make the smallest complete change that matches nearby code. Keep other people's edits.
+- Make the smallest complete change that matches nearby code. Read the current file before
+  editing, even after resuming. Preserve concurrent edits.
+- From the repo root, group related tracked searches with `git grep -nE --heading 'nameA|nameB'`.
+  Include untracked files when relevant. Verify imported values at their definitions.
+  Quote queries and globs, brace variables before punctuation and check for truncated output or
+  errors even when a pipeline succeeds.
 - Test behavior, not implementation. Run the narrowest useful check locally and leave the full gate
   to CI.
-- Before a focused Vitest run, use the workspace-tests skill to check dependencies in this checkout.
+- For a focused Vitest run, follow `.agents/skills/workspace-tests/SKILL.md`. Let the helper
+  check dependencies. Inspect the installation only if setup fails.
+- For simulator QA, follow `.agents/skills/verify-shelvr/SKILL.md`. Look up related Argent tools together.
 - Fix a lint or complexity failure instead of disabling the rule.
 - Do not add code comments, unless they explain an outside constraint we cannot change.
+  Run `pnpm verify:comments` for JavaScript and TypeScript under `apps/` and `tools/`. It finds
+  its base and preserves the working tree and index. Check Swift, Kotlin and other uncovered
+  files manually.
 - New visible copy ships in every language the apps support.
 - Read growing tables through an index, never by filtering a full scan.
 - Never edit generated files by hand. Run their generator.
@@ -72,6 +101,7 @@ for marketing: no accounts, only public share pages and free tools.
 - Only the person runs production Convex. Hand over one checked command to paste at the repository
   root. For counts on growing tables, use an existing aggregate or a bounded, indexed counting
   operation. Never hand over a full scan or present a sample or partial result as the total.
+  For total and anonymous user counts, follow [the operator procedure](docs/analytics/user-counts.md).
 - Before changing code that deletes, imports or processes a person's data, look for a matching skill
   in `.agents/skills` or model in `tools/formal`, and use it.
 - Use the simulator the user asks for. Otherwise use the final QA simulator for final QA and the
@@ -85,9 +115,19 @@ for marketing: no accounts, only public share pages and free tools.
 
 ## Pull requests
 
-- Without asking: commit on your own branch, push, open a ready pull request, fix valid findings.
-  Then end the turn without watching CI. Merging deploys, so merge only when told. Ask first about a
-  choice that changes what people see, costs money or touches production.
+Ask before making a new choice that changes what people see, costs money or touches production.
+For implementation work, proceed through these steps without asking again.
+
+1. Verify the change locally, commit on your own branch and push.
+2. Get a fresh review under `REVIEW.md` from someone who did not write the change. Address
+   findings, test fixes and push them. A tested fix for a finding needs no new round.
+3. Open a ready PR with the completed template, including review results, evidence and what was
+   skipped. Show a screenshot or recording for visible changes. Keep media out of the final diff.
+4. Report the PR and end the turn without watching CI unless asked to follow through.
+
+## Review and merge
+
+- Merge only when told. Count and filter PR files from the same paginated response.
 - For review triage, run `node tools/pr-threads.mjs <number>` directly. It uses `gh api graphql`
   to return the head and all unresolved thread locations, including outdated ones. Read the
   relevant discussion before acting on a finding.
@@ -105,11 +145,14 @@ for marketing: no accounts, only public share pages and free tools.
   Android or iOS journeys job runs, wait for it to pass too, unless only documentation changed.
   Vercel blocks nothing.
 - Leave out `--base main`: it is refused.
-- Fill in the pull request template. Say what ran, show evidence, and name what was not checked.
-- Every change gets a review under `REVIEW.md` from someone who did not write it. Push first. A
-  tested fix for a finding needs no new round.
-- Show a screenshot or recording for any visible change. Do not leave them in the repository.
-- Report what changed, what was checked and what was skipped.
+
+## Release verification
+
+- A merge can trigger an automatic production backend deploy after CI passes on `main` and
+  the commit is still current. Verify the deployment result for the relevant revision.
+- Report each stage you can prove separately. Identify the commit, environment or app build
+  where relevant. Distinguish local tests, CI, merge, deployment, distribution and live behavior.
+  Say when a check used mocks, a simulator or a physical device, and what remains unverified.
 - In a message about a merge or a decision, the first two sentences are your recommendation and what
   someone using the app will notice, or that nothing visible changes.
 - End every turn with where the original request stands and who moves next.
