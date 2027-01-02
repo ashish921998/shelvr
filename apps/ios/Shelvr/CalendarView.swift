@@ -503,14 +503,11 @@ private struct CalendarStopPhoto: View {
   let number: Int
   let color: Color
   let onColor: Color
-  @State private var image: UIImage?
 
   var body: some View {
-    let source = PlacePhotos.Source.spot(point)
     Color.clear
       .overlay {
-        if let image = image ?? PlacePhotos.shared.cached(source) { Image(uiImage: image).resizable().scaledToFill() }
-        else {
+        PlacePhoto(source: .spot(point)) {
           color.opacity(0.12).overlay {
             PlacePinGlyph().foregroundStyle(color)
           }
@@ -519,11 +516,6 @@ private struct CalendarStopPhoto: View {
       .overlay(alignment: .topLeading) {
         PlanStopBadge(number: number, color: color, onColor: onColor)
           .padding(4)
-      }
-      .task(id: source.id) {
-        image = PlacePhotos.shared.cached(source)
-        let loaded = await PlacePhotos.shared.photo(for: source)
-        if !Task.isCancelled { image = loaded }
       }
   }
 }
