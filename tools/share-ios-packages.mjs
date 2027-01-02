@@ -13,7 +13,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -57,11 +57,31 @@ async function replaceIfSame(clone, path, stat) {
   return true;
 }
 
+const scratchName = (pid) => `packages-shared.${pid}.noindex`;
+
+function exited(pid) {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error) {
+    return error.code === "ESRCH";
+  }
+}
+
+async function clearCrashedRuns(target) {
+  for (const name of await readdir(target)) {
+    const pid = Number(/^packages-shared\.(\d+)\.noindex$/.exec(name)?.[1]);
+    if (pid > 0 && exited(pid))
+      await rm(join(target, name), { recursive: true, force: true });
+  }
+}
+
 export async function sharePackages(target, donors, clone = cloneTree) {
   const artifacts = join(target, ARTIFACTS);
   if (!existsSync(artifacts)) return 0;
   const marker = join(target, "packages-shared");
-  const scratch = join(target, "packages-shared.noindex");
+  const scratch = join(target, scratchName(process.pid));
+  await clearCrashedRuns(target);
   const pending = await regularFiles(artifacts);
   if (pending.size === 0 || (await unchangedSince(marker, pending))) return 0;
   let bytes = 0;
@@ -93,16 +113,15 @@ function mayBuildIn(folder, command) {
   if (command.includes(folder)) return true;
   const path = /-derivedDataPath (\S+)/.exec(command)?.[1];
   if (!path) return folder.includes("/DerivedData/");
-  return (
-    !path.startsWith("/") && folder.endsWith(path.replace(/^(\.\.?\/)+/, "/"))
-  );
+  if (path.startsWith("/")) return false;
+  const inside = normalize(`${path}/`).replace(/^(\.\.\/)+|\/$/g, "");
+  return folder.endsWith(`/${inside}`);
 }
 
-export function inUse(folder, openPaths, commands) {
+export function inUse(folder, openPaths, commands, run = folder) {
   return (
-    openPaths.some(
-      (path) => path === folder || path.startsWith(`${folder}/`),
-    ) || commands.some((command) => mayBuildIn(folder, command))
+    openPaths.some((path) => path === run || path.startsWith(`${run}/`)) ||
+    commands.some((command) => mayBuildIn(folder, command))
   );
 }
 
@@ -147,7 +166,7 @@ function report(folder, bytes) {
 
 async function shareFolder(folder, run = folder) {
   const active = await activity();
-  if (inUse(run, ...active)) {
+  if (inUse(folder, ...active, run)) {
     console.log(`Skipped sharing package files: ${folder} is in use`);
     return;
   }

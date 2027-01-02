@@ -24,6 +24,9 @@ import { inUse, sharePackages } from "./share-ios-packages.mjs";
 
 const clone = async (from, to) => cpSync(from, to, { recursive: true });
 
+const scratch = (target, pid = process.pid) =>
+  join(target, `packages-shared.${pid}.noindex`);
+
 function workspace(t) {
   const dir = mkdtempSync(join(tmpdir(), "share-packages-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -55,7 +58,7 @@ test("identical files are replaced and keep their mode and time", async (t) => {
   assert.equal(after.mode, before.mode);
   assert.equal(after.mtimeMs, before.mtimeMs);
   assert.equal(readFileSync(file, "utf8"), "same");
-  assert.equal(existsSync(join(target, "packages-shared.noindex")), false);
+  assert.equal(existsSync(scratch(target)), false);
 });
 
 test("linked folders inside a framework are left alone", async (t) => {
@@ -118,7 +121,7 @@ test("a failed clone leaves the build as it was", async (t) => {
   await assert.rejects(sharePackages(target, [donor], broken), /disk full/);
 
   assert.equal(readFileSync(path("target", "lib"), "utf8"), "same");
-  assert.equal(existsSync(join(target, "packages-shared.noindex")), false);
+  assert.equal(existsSync(scratch(target)), false);
 });
 
 test(
@@ -148,6 +151,19 @@ test("a file rebuilt during the comparison keeps its new content", async (t) => 
   assert.equal(await sharePackages(target, [donor], racing), 0);
 
   assert.equal(statSync(path("target", "lib")).ino, ino);
+});
+
+test("a run clears what a crashed run left and no other run's files", async (t) => {
+  const { build } = workspace(t);
+  const donor = build("donor", { lib: "same" });
+  const target = build("target", { lib: "same" });
+  const crashed = spawnSync(process.execPath, ["-e", ""]).pid;
+  for (const pid of [crashed, process.ppid]) mkdirSync(scratch(target, pid));
+
+  assert.equal(await sharePackages(target, [donor], clone), 4);
+
+  assert.equal(existsSync(scratch(target, crashed)), false);
+  assert.equal(existsSync(scratch(target, process.ppid)), true);
 });
 
 test(
@@ -209,6 +225,13 @@ test("a build that does not name its folder counts where it may write", () => {
   assert.equal(inUse(derived, [], relative), true);
   const nearby = ["xcodebuild -derivedDataPath ../build/e2e/derived test"];
   assert.equal(inUse(derived, [], nearby), true);
+  for (const path of ["build/e2e/derived/", "./build/e2e/x/../derived"]) {
+    const command = [`xcodebuild -derivedDataPath ${path} test`];
+    assert.equal(inUse(derived, [], command), true, path);
+  }
+  const run = "/r/apps/ios/build/e2e";
+  assert.equal(inUse(derived, [], relative, run), true);
+  assert.equal(inUse(derived, [`${run}/run.lock.sqlite`], [], run), true);
   const shell = ['zsh -c "xcodebuild -derivedDataPath build/e2e/derived"'];
   assert.equal(inUse(derived, [], shell), false);
   const elsewhere = ["xcodebuild -derivedDataPath /other/derived test"];

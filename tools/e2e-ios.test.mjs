@@ -271,6 +271,7 @@ function fixture(t) {
       mode: 0o755,
     });
   stub("ps", "exit 0");
+  stub("git", "exit 1");
   stub(
     "xcrun",
     `
