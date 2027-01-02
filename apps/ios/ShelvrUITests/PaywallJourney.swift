@@ -12,6 +12,7 @@ final class PaywallJourney: XCTestCase {
 
     app.expect(app.staticTexts["Pick a plan to open Shelvr"], "the plan gate for an account without Pro")
     app.expectGone(app.buttons["Library"], "the Library tab behind the gate", timeout: 5)
+    capture("plan-gate")
     let trial = app.buttons["See how the trial works"]
     app.tap(app.buttons["See plans"], "the See plans button", until: trial)
 
@@ -23,6 +24,7 @@ final class PaywallJourney: XCTestCase {
     app.expect(app.staticTexts["Choose your plan"], "the plans step of the paywall")
     app.expect(plan(app, "Yearly"), "the yearly plan on the paywall")
     app.expect(plan(app, "Weekly"), "the weekly plan on the paywall")
+    capture("paywall-plans")
     let purchase = app.staticTexts["Test Store Purchase"]
     app.tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Try '")).firstMatch, "the trial button", until: purchase)
 
