@@ -60,6 +60,19 @@ struct BillingSheet: View {
   @State private var paywall: PaywallAttempt?
 
   var body: some View {
+    #if DEBUG
+    if beforeSignIn && destination == .paywall && DebugLaunch.localWelcomeOffer {
+      Button(copy("common.close")) { dismiss() }
+        .accessibilityIdentifier("e2e.welcomeOffer.close")
+    } else {
+      billingContent
+    }
+    #else
+    billingContent
+    #endif
+  }
+
+  private var billingContent: some View {
     Group {
       if noPurchase && destination == .restore {
         ContentUnavailableView(copy("pro.notFoundTitle"), systemImage: "creditcard",

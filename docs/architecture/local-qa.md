@@ -149,6 +149,11 @@ a backend URL that is not 127.0.0.1, and exits 0 only if every test passes.
   these arguments as another bundle or against a backend that is not 127.0.0.1, so
   running the journeys straight from Xcode never resets the Preview app or the shared
   dev deployment.
+- `SignInJourney` opens the onboarding offer and dismisses it before signing in
+  against local Convex. The Debug-only `-ShelvrE2ELocalWelcomeOffer` flag replaces
+  the contents of that sheet with a local Close button. It grants no entitlement.
+  To check the real pre-sign-in offer with the development RevenueCat project, run
+  `TEST_RUNNER_SHELVR_LIVE_WELCOME_OFFER=1 pnpm e2e:ios SignInJourney`.
 - The paywall journey stops at the Test Store purchase sheet. A completed purchase
   needs RevenueCat's server credentials, which the local backend does not have, and
   the paywall's steps and copy come from the RevenueCat dashboard, so it needs
